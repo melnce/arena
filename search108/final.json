@@ -1,0 +1,2334 @@
+{
+ "tag": "search108",
+ "stages": {
+  "1": [
+   {
+    "name": "c-combo",
+    "kind": "control",
+    "wins": 270,
+    "games": 512,
+    "rate": 0.5273,
+    "ci95": [
+     0.4841,
+     0.5702
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      23,
+      32
+     ],
+     "meta-abyss-midrange": [
+      18,
+      32
+     ],
+     "meta-dragon-aggro": [
+      23,
+      32
+     ],
+     "meta-dragon-ramp": [
+      20,
+      32
+     ],
+     "meta-forest-combo": [
+      12,
+      32
+     ],
+     "meta-haven-amulet": [
+      22,
+      32
+     ],
+     "meta-haven-evo": [
+      14,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      18,
+      32
+     ],
+     "meta-portal-af": [
+      15,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      18,
+      32
+     ],
+     "meta-portal-evo": [
+      8,
+      32
+     ],
+     "meta-rune-crystal": [
+      17,
+      32
+     ],
+     "meta-rune-spell": [
+      18,
+      32
+     ],
+     "meta-rune-test-subject": [
+      10,
+      32
+     ],
+     "meta-sword-loot": [
+      20,
+      32
+     ],
+     "meta-sword-rally": [
+      14,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0,
+    "diff_se": 0.0,
+    "model_rate": 0.4418,
+    "games_before": 2368,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Grace of the Swarmpetal",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Crimson Incense",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10513310": 1,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 3,
+     "10913310": 1,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k01",
+    "kind": "candidate",
+    "wins": 240,
+    "games": 512,
+    "rate": 0.4688,
+    "ci95": [
+     0.4259,
+     0.512
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      24,
+      32
+     ],
+     "meta-abyss-midrange": [
+      16,
+      32
+     ],
+     "meta-dragon-aggro": [
+      23,
+      32
+     ],
+     "meta-dragon-ramp": [
+      11,
+      32
+     ],
+     "meta-forest-combo": [
+      18,
+      32
+     ],
+     "meta-haven-amulet": [
+      14,
+      32
+     ],
+     "meta-haven-evo": [
+      9,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      16,
+      32
+     ],
+     "meta-portal-af": [
+      14,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      19,
+      32
+     ],
+     "meta-portal-evo": [
+      6,
+      32
+     ],
+     "meta-rune-crystal": [
+      19,
+      32
+     ],
+     "meta-rune-spell": [
+      19,
+      32
+     ],
+     "meta-rune-test-subject": [
+      5,
+      32
+     ],
+     "meta-sword-loot": [
+      12,
+      32
+     ],
+     "meta-sword-rally": [
+      15,
+      32
+     ]
+    },
+    "diff_vs_control": -0.0586,
+    "diff_se": 0.0286,
+    "model_rate": 0.4723,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 3,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10514120": 3,
+     "10614120": 2,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 3,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 2,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k02",
+    "kind": "candidate",
+    "wins": 244,
+    "games": 512,
+    "rate": 0.4766,
+    "ci95": [
+     0.4336,
+     0.5198
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      26,
+      32
+     ],
+     "meta-abyss-midrange": [
+      13,
+      32
+     ],
+     "meta-dragon-aggro": [
+      23,
+      32
+     ],
+     "meta-dragon-ramp": [
+      18,
+      32
+     ],
+     "meta-forest-combo": [
+      18,
+      32
+     ],
+     "meta-haven-amulet": [
+      16,
+      32
+     ],
+     "meta-haven-evo": [
+      12,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      17,
+      32
+     ],
+     "meta-portal-af": [
+      11,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      11,
+      32
+     ],
+     "meta-portal-evo": [
+      6,
+      32
+     ],
+     "meta-rune-crystal": [
+      19,
+      32
+     ],
+     "meta-rune-spell": [
+      17,
+      32
+     ],
+     "meta-rune-test-subject": [
+      8,
+      32
+     ],
+     "meta-sword-loot": [
+      14,
+      32
+     ],
+     "meta-sword-rally": [
+      15,
+      32
+     ]
+    },
+    "diff_vs_control": -0.0508,
+    "diff_se": 0.0277,
+    "model_rate": 0.4707,
+    "games_before": 320,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 2
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 2,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k03",
+    "kind": "candidate",
+    "wins": 227,
+    "games": 512,
+    "rate": 0.4434,
+    "ci95": [
+     0.4009,
+     0.4867
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      24,
+      32
+     ],
+     "meta-abyss-midrange": [
+      13,
+      32
+     ],
+     "meta-dragon-aggro": [
+      22,
+      32
+     ],
+     "meta-dragon-ramp": [
+      14,
+      32
+     ],
+     "meta-forest-combo": [
+      15,
+      32
+     ],
+     "meta-haven-amulet": [
+      12,
+      32
+     ],
+     "meta-haven-evo": [
+      7,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      12,
+      32
+     ],
+     "meta-portal-af": [
+      16,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      10,
+      32
+     ],
+     "meta-portal-evo": [
+      6,
+      32
+     ],
+     "meta-rune-crystal": [
+      18,
+      32
+     ],
+     "meta-rune-spell": [
+      20,
+      32
+     ],
+     "meta-rune-test-subject": [
+      10,
+      32
+     ],
+     "meta-sword-loot": [
+      12,
+      32
+     ],
+     "meta-sword-rally": [
+      16,
+      32
+     ]
+    },
+    "diff_vs_control": -0.084,
+    "diff_se": 0.0297,
+    "model_rate": 0.4668,
+    "games_before": 192,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Initiation of Rebirth",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10901310": 2,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k04",
+    "kind": "candidate",
+    "wins": 238,
+    "games": 512,
+    "rate": 0.4648,
+    "ci95": [
+     0.4221,
+     0.5081
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      21,
+      32
+     ],
+     "meta-abyss-midrange": [
+      15,
+      32
+     ],
+     "meta-dragon-aggro": [
+      20,
+      32
+     ],
+     "meta-dragon-ramp": [
+      14,
+      32
+     ],
+     "meta-forest-combo": [
+      14,
+      32
+     ],
+     "meta-haven-amulet": [
+      16,
+      32
+     ],
+     "meta-haven-evo": [
+      6,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      14,
+      32
+     ],
+     "meta-portal-af": [
+      17,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      20,
+      32
+     ],
+     "meta-portal-evo": [
+      9,
+      32
+     ],
+     "meta-rune-crystal": [
+      20,
+      32
+     ],
+     "meta-rune-spell": [
+      19,
+      32
+     ],
+     "meta-rune-test-subject": [
+      6,
+      32
+     ],
+     "meta-sword-loot": [
+      15,
+      32
+     ],
+     "meta-sword-rally": [
+      12,
+      32
+     ]
+    },
+    "diff_vs_control": -0.0625,
+    "diff_se": 0.029,
+    "model_rate": 0.4658,
+    "games_before": 192,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 3,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 2,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k05",
+    "kind": "candidate",
+    "wins": 233,
+    "games": 512,
+    "rate": 0.4551,
+    "ci95": [
+     0.4124,
+     0.4984
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      27,
+      32
+     ],
+     "meta-abyss-midrange": [
+      12,
+      32
+     ],
+     "meta-dragon-aggro": [
+      22,
+      32
+     ],
+     "meta-dragon-ramp": [
+      15,
+      32
+     ],
+     "meta-forest-combo": [
+      14,
+      32
+     ],
+     "meta-haven-amulet": [
+      12,
+      32
+     ],
+     "meta-haven-evo": [
+      9,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      10,
+      32
+     ],
+     "meta-portal-af": [
+      14,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      13,
+      32
+     ],
+     "meta-portal-evo": [
+      7,
+      32
+     ],
+     "meta-rune-crystal": [
+      26,
+      32
+     ],
+     "meta-rune-spell": [
+      15,
+      32
+     ],
+     "meta-rune-test-subject": [
+      8,
+      32
+     ],
+     "meta-sword-loot": [
+      16,
+      32
+     ],
+     "meta-sword-rally": [
+      13,
+      32
+     ]
+    },
+    "diff_vs_control": -0.0723,
+    "diff_se": 0.0294,
+    "model_rate": 0.4656,
+    "games_before": 256,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 5,
+      "name": "Spirited Skipper",
+      "copies": 2
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10513110": 2,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k06",
+    "kind": "candidate",
+    "wins": 223,
+    "games": 512,
+    "rate": 0.4355,
+    "ci95": [
+     0.3932,
+     0.4788
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      23,
+      32
+     ],
+     "meta-abyss-midrange": [
+      14,
+      32
+     ],
+     "meta-dragon-aggro": [
+      22,
+      32
+     ],
+     "meta-dragon-ramp": [
+      15,
+      32
+     ],
+     "meta-forest-combo": [
+      15,
+      32
+     ],
+     "meta-haven-amulet": [
+      7,
+      32
+     ],
+     "meta-haven-evo": [
+      5,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      12,
+      32
+     ],
+     "meta-portal-af": [
+      11,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      17,
+      32
+     ],
+     "meta-portal-evo": [
+      9,
+      32
+     ],
+     "meta-rune-crystal": [
+      19,
+      32
+     ],
+     "meta-rune-spell": [
+      19,
+      32
+     ],
+     "meta-rune-test-subject": [
+      5,
+      32
+     ],
+     "meta-sword-loot": [
+      17,
+      32
+     ],
+     "meta-sword-rally": [
+      13,
+      32
+     ]
+    },
+    "diff_vs_control": -0.0918,
+    "diff_se": 0.0303,
+    "model_rate": 0.4656,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Citrus, Heretical Hermit",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 5,
+      "name": "Spirited Skipper",
+      "copies": 2
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 1,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10513110": 2,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811120": 1,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 1,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k07",
+    "kind": "candidate",
+    "wins": 230,
+    "games": 512,
+    "rate": 0.4492,
+    "ci95": [
+     0.4067,
+     0.4925
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      24,
+      32
+     ],
+     "meta-abyss-midrange": [
+      17,
+      32
+     ],
+     "meta-dragon-aggro": [
+      24,
+      32
+     ],
+     "meta-dragon-ramp": [
+      12,
+      32
+     ],
+     "meta-forest-combo": [
+      15,
+      32
+     ],
+     "meta-haven-amulet": [
+      12,
+      32
+     ],
+     "meta-haven-evo": [
+      3,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      8,
+      32
+     ],
+     "meta-portal-af": [
+      10,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      13,
+      32
+     ],
+     "meta-portal-evo": [
+      14,
+      32
+     ],
+     "meta-rune-crystal": [
+      22,
+      32
+     ],
+     "meta-rune-spell": [
+      20,
+      32
+     ],
+     "meta-rune-test-subject": [
+      9,
+      32
+     ],
+     "meta-sword-loot": [
+      14,
+      32
+     ],
+     "meta-sword-rally": [
+      13,
+      32
+     ]
+    },
+    "diff_vs_control": -0.0781,
+    "diff_se": 0.0288,
+    "model_rate": 0.4704,
+    "games_before": 64,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 2
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 5,
+      "name": "Spirited Skipper",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 2,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 1,
+     "10513110": 3,
+     "10514120": 3,
+     "10614120": 2,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k08",
+    "kind": "candidate",
+    "wins": 212,
+    "games": 512,
+    "rate": 0.4141,
+    "ci95": [
+     0.3722,
+     0.4572
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      18,
+      32
+     ],
+     "meta-abyss-midrange": [
+      10,
+      32
+     ],
+     "meta-dragon-aggro": [
+      18,
+      32
+     ],
+     "meta-dragon-ramp": [
+      17,
+      32
+     ],
+     "meta-forest-combo": [
+      15,
+      32
+     ],
+     "meta-haven-amulet": [
+      9,
+      32
+     ],
+     "meta-haven-evo": [
+      8,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      10,
+      32
+     ],
+     "meta-portal-af": [
+      10,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      11,
+      32
+     ],
+     "meta-portal-evo": [
+      18,
+      32
+     ],
+     "meta-rune-crystal": [
+      15,
+      32
+     ],
+     "meta-rune-spell": [
+      18,
+      32
+     ],
+     "meta-rune-test-subject": [
+      12,
+      32
+     ],
+     "meta-sword-loot": [
+      8,
+      32
+     ],
+     "meta-sword-rally": [
+      15,
+      32
+     ]
+    },
+    "diff_vs_control": -0.1133,
+    "diff_se": 0.0294,
+    "model_rate": 0.4674,
+    "games_before": 64,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Citrus, Heretical Hermit",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 5,
+      "name": "Spirited Skipper",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 1,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10513110": 3,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811120": 1,
+     "10811130": 2,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 1,
+     "10914110": 3
+    }
+   }
+  ],
+  "2": [
+   {
+    "name": "c-combo",
+    "kind": "control",
+    "wins": 709,
+    "games": 1536,
+    "rate": 0.4616,
+    "ci95": [
+     0.4368,
+     0.4866
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      55,
+      96
+     ],
+     "meta-abyss-midrange": [
+      39,
+      96
+     ],
+     "meta-dragon-aggro": [
+      70,
+      96
+     ],
+     "meta-dragon-ramp": [
+      51,
+      96
+     ],
+     "meta-forest-combo": [
+      47,
+      96
+     ],
+     "meta-haven-amulet": [
+      42,
+      96
+     ],
+     "meta-haven-evo": [
+      28,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      40,
+      96
+     ],
+     "meta-portal-af": [
+      39,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      36,
+      96
+     ],
+     "meta-portal-evo": [
+      28,
+      96
+     ],
+     "meta-rune-crystal": [
+      65,
+      96
+     ],
+     "meta-rune-spell": [
+      53,
+      96
+     ],
+     "meta-rune-test-subject": [
+      27,
+      96
+     ],
+     "meta-sword-loot": [
+      43,
+      96
+     ],
+     "meta-sword-rally": [
+      46,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0,
+    "diff_se": 0.0,
+    "model_rate": 0.4669,
+    "games_before": 2880,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Grace of the Swarmpetal",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Crimson Incense",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10513310": 1,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 3,
+     "10913310": 1,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k01",
+    "kind": "candidate",
+    "wins": 784,
+    "games": 1536,
+    "rate": 0.5104,
+    "ci95": [
+     0.4854,
+     0.5354
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      74,
+      96
+     ],
+     "meta-abyss-midrange": [
+      47,
+      96
+     ],
+     "meta-dragon-aggro": [
+      70,
+      96
+     ],
+     "meta-dragon-ramp": [
+      54,
+      96
+     ],
+     "meta-forest-combo": [
+      47,
+      96
+     ],
+     "meta-haven-amulet": [
+      50,
+      96
+     ],
+     "meta-haven-evo": [
+      26,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      47,
+      96
+     ],
+     "meta-portal-af": [
+      50,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      46,
+      96
+     ],
+     "meta-portal-evo": [
+      38,
+      96
+     ],
+     "meta-rune-crystal": [
+      66,
+      96
+     ],
+     "meta-rune-spell": [
+      57,
+      96
+     ],
+     "meta-rune-test-subject": [
+      20,
+      96
+     ],
+     "meta-sword-loot": [
+      51,
+      96
+     ],
+     "meta-sword-rally": [
+      41,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0488,
+    "diff_se": 0.0168,
+    "model_rate": 0.4713,
+    "games_before": 832,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 2
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 2,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 3,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k02",
+    "kind": "candidate",
+    "wins": 718,
+    "games": 1536,
+    "rate": 0.4674,
+    "ci95": [
+     0.4426,
+     0.4925
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      73,
+      96
+     ],
+     "meta-abyss-midrange": [
+      42,
+      96
+     ],
+     "meta-dragon-aggro": [
+      71,
+      96
+     ],
+     "meta-dragon-ramp": [
+      46,
+      96
+     ],
+     "meta-forest-combo": [
+      37,
+      96
+     ],
+     "meta-haven-amulet": [
+      47,
+      96
+     ],
+     "meta-haven-evo": [
+      30,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      39,
+      96
+     ],
+     "meta-portal-af": [
+      35,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      37,
+      96
+     ],
+     "meta-portal-evo": [
+      32,
+      96
+     ],
+     "meta-rune-crystal": [
+      53,
+      96
+     ],
+     "meta-rune-spell": [
+      52,
+      96
+     ],
+     "meta-rune-test-subject": [
+      25,
+      96
+     ],
+     "meta-sword-loot": [
+      56,
+      96
+     ],
+     "meta-sword-rally": [
+      43,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0059,
+    "diff_se": 0.0167,
+    "model_rate": 0.4713,
+    "games_before": 640,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 3,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10514120": 3,
+     "10614120": 2,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 3,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 2,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   },
+   {
+    "name": "k03",
+    "kind": "candidate",
+    "wins": 718,
+    "games": 1536,
+    "rate": 0.4674,
+    "ci95": [
+     0.4426,
+     0.4925
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      69,
+      96
+     ],
+     "meta-abyss-midrange": [
+      39,
+      96
+     ],
+     "meta-dragon-aggro": [
+      68,
+      96
+     ],
+     "meta-dragon-ramp": [
+      42,
+      96
+     ],
+     "meta-forest-combo": [
+      49,
+      96
+     ],
+     "meta-haven-amulet": [
+      47,
+      96
+     ],
+     "meta-haven-evo": [
+      26,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      30,
+      96
+     ],
+     "meta-portal-af": [
+      40,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      48,
+      96
+     ],
+     "meta-portal-evo": [
+      32,
+      96
+     ],
+     "meta-rune-crystal": [
+      64,
+      96
+     ],
+     "meta-rune-spell": [
+      55,
+      96
+     ],
+     "meta-rune-test-subject": [
+      18,
+      96
+     ],
+     "meta-sword-loot": [
+      46,
+      96
+     ],
+     "meta-sword-rally": [
+      45,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0059,
+    "diff_se": 0.0171,
+    "model_rate": 0.467,
+    "games_before": 704,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Moelle, Gloomy Maiden",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sathanid, Eld Lance",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Sprouting Initiate",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Ewiyar, Wind Personified",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Leafshadow Assassin",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Virewind Fencer",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Virid Lieutenant",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Magachiyo, Aromatic Convict",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Miroku, Swarmpetal",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Thestae, Anathema of Distortion",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Great Hart of the Glacial Realm",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Setus & Maisha, Bladerights",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10403110": 3,
+     "10403120": 2,
+     "10414110": 1,
+     "10503210": 3,
+     "10514120": 3,
+     "10614120": 3,
+     "10712110": 3,
+     "10714110": 3,
+     "10714120": 2,
+     "10811130": 3,
+     "10814110": 3,
+     "10911110": 2,
+     "10912110": 3,
+     "10913110": 3,
+     "10914110": 3
+    }
+   }
+  ]
+ },
+ "best": {
+  "name": "k01",
+  "rate": 0.5104,
+  "games": 1536,
+  "diff_vs_control": 0.0488,
+  "diff_se": 0.0168,
+  "z": 2.9
+ }
+}
