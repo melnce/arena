@@ -8,34 +8,524 @@
    "games": 4096,
    "decks": 64,
    "verdict": "verdict: DATA OK"
+  },
+  {
+   "round": 2,
+   "tag": "search109",
+   "policy": "coverage",
+   "games": 4096,
+   "decks": 64,
+   "verdict": "verdict: DATA OK"
   }
  ],
- "decks": 64,
- "games": 4096,
+ "decks": 119,
+ "games": 8192,
  "control": {
-  "rate": 0.6719,
-  "games": 64,
+  "rate": 0.5781,
+  "games": 128,
   "ci95": [
-   0.55,
-   0.7743
+   0.4915,
+   0.6602
   ]
  },
- "best_with_128_games": [],
- "trials": [
+ "best_with_128_games": [
   {
-   "card": "10901110",
-   "name": "Jailor of Antiquity",
-   "kind": "cover-add",
-   "copies": 1,
-   "rate": 0.6406,
-   "games": 64,
+   "id": "e81d87bc300540bf",
+   "rate": 0.5781,
+   "games": 128,
    "ci95": [
-    0.5182,
-    0.7471
+    0.4915,
+    0.6602
    ],
-   "swaps": "-1 World of Games, +1 Jailor of Antiquity",
-   "id": "5a32da3cc47d315e"
+   "names": [
+    "r01:c-cutthroat",
+    "r02:c-cutthroat"
+   ],
+   "model_rate": 0.5365,
+   "swaps": "Cutthroat Portal as it is",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10503210": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
   },
+  {
+   "id": "364777411113cd50",
+   "rate": 0.5703,
+   "games": 128,
+   "ci95": [
+    0.4837,
+    0.6528
+   ],
+   "names": [
+    "r01:a04",
+    "r02:i02"
+   ],
+   "model_rate": 0.5396,
+   "swaps": "-1 World of Games, +1 Myriad Designs",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10672310": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  },
+  {
+   "id": "5a32da3cc47d315e",
+   "rate": 0.5469,
+   "games": 128,
+   "ci95": [
+    0.4605,
+    0.6305
+   ],
+   "names": [
+    "r01:a33",
+    "r02:i07"
+   ],
+   "model_rate": 0.5362,
+   "swaps": "-1 World of Games, +1 Jailor of Antiquity",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10901110": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  },
+  {
+   "id": "6b4e9a960d57547f",
+   "rate": 0.5391,
+   "games": 128,
+   "ci95": [
+    0.4528,
+    0.623
+   ],
+   "names": [
+    "r01:a13",
+    "r02:i05"
+   ],
+   "model_rate": 0.5385,
+   "swaps": "-1 World of Games, +1 Brusque Barkeep",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771110": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  },
+  {
+   "id": "0737bd7d9a6bb8ad",
+   "rate": 0.5391,
+   "games": 128,
+   "ci95": [
+    0.4528,
+    0.623
+   ],
+   "names": [
+    "r01:a15",
+    "r02:i06"
+   ],
+   "model_rate": 0.5368,
+   "swaps": "-1 World of Games, +1 Warden of Selflessness",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10903110": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  },
+  {
+   "id": "cf7e3f4c05506952",
+   "rate": 0.5312,
+   "games": 128,
+   "ci95": [
+    0.4452,
+    0.6155
+   ],
+   "names": [
+    "r01:a02",
+    "r02:i01"
+   ],
+   "model_rate": 0.5483,
+   "swaps": "-1 World of Games, +1 Substandard Puppet",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10672110": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  },
+  {
+   "id": "66c6dff58ab0315f",
+   "rate": 0.5234,
+   "games": 128,
+   "ci95": [
+    0.4375,
+    0.608
+   ],
+   "names": [
+    "r01:a09",
+    "r02:i03"
+   ],
+   "model_rate": 0.5389,
+   "swaps": "-1 World of Games, +1 Twindrone Engineer",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10971110": 1,
+    "10971120": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  },
+  {
+   "id": "4fe0b7e6b9a4e9dd",
+   "rate": 0.5078,
+   "games": 128,
+   "ci95": [
+    0.4222,
+    0.5929
+   ],
+   "names": [
+    "r01:a16",
+    "r02:i04"
+   ],
+   "model_rate": 0.5385,
+   "swaps": "-1 World of Games, +1 Ilsa, Brutal Drill Sergeant",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472120": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  },
+  {
+   "id": "96c9c9e4459b0254",
+   "rate": 0.4766,
+   "games": 128,
+   "ci95": [
+    0.392,
+    0.5625
+   ],
+   "names": [
+    "r01:a10",
+    "r02:s01"
+   ],
+   "model_rate": 0.5262,
+   "swaps": "-1 World of Games, +1 New-Age Cartographer",
+   "deck": {
+    "10071120": 1,
+    "10072210": 1,
+    "10401110": 1,
+    "10403110": 1,
+    "10403120": 1,
+    "10404110": 1,
+    "10471110": 1,
+    "10471130": 1,
+    "10472310": 1,
+    "10473310": 1,
+    "10474120": 1,
+    "10571310": 1,
+    "10572110": 1,
+    "10573310": 1,
+    "10574110": 1,
+    "10574120": 1,
+    "10602210": 1,
+    "10671110": 1,
+    "10671120": 1,
+    "10673110": 1,
+    "10674110": 1,
+    "10674120": 1,
+    "10771310": 1,
+    "10772110": 1,
+    "10773110": 1,
+    "10774110": 1,
+    "10774120": 1,
+    "10871130": 1,
+    "10872120": 1,
+    "10874110": 1,
+    "10874120": 1,
+    "10971110": 1,
+    "10972110": 1,
+    "10972310": 1,
+    "10973110": 1,
+    "10973310": 1,
+    "10974110": 3,
+    "10974120": 1
+   }
+  }
+ ],
+ "trials": [
   {
    "card": "10572310",
    "name": "Resurrection Tuner",
@@ -49,6 +539,20 @@
    ],
    "swaps": "-1 World of Games, +1 Resurrection Tuner",
    "id": "f4259c624d6963a5"
+  },
+  {
+   "card": "10974110",
+   "name": "Cutthroat, Fluxblade Convict",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.6406,
+   "games": 64,
+   "ci95": [
+    0.5182,
+    0.7471
+   ],
+   "swaps": "-1 Cutthroat, Fluxblade Convict, +1 Monster Litterateur",
+   "id": "8bc458933459c75a"
   },
   {
    "card": "10702110",
@@ -93,20 +597,6 @@
    "id": "cc265428560a4981"
   },
   {
-   "card": "10903110",
-   "name": "Warden of Selflessness",
-   "kind": "cover-add",
-   "copies": 1,
-   "rate": 0.6094,
-   "games": 64,
-   "ci95": [
-    0.4869,
-    0.7194
-   ],
-   "swaps": "-1 World of Games, +1 Warden of Selflessness",
-   "id": "0737bd7d9a6bb8ad"
-  },
-  {
    "card": "10502110",
    "name": "Goddess of Starlight",
    "kind": "cover-add",
@@ -119,20 +609,6 @@
    ],
    "swaps": "-1 World of Games, +1 Goddess of Starlight",
    "id": "3c93bbd17a435f42"
-  },
-  {
-   "card": "10771110",
-   "name": "Brusque Barkeep",
-   "kind": "cover-add",
-   "copies": 1,
-   "rate": 0.5938,
-   "games": 64,
-   "ci95": [
-    0.4714,
-    0.7054
-   ],
-   "swaps": "-1 World of Games, +1 Brusque Barkeep",
-   "id": "6b4e9a960d57547f"
   },
   {
    "card": "10603210",
@@ -149,18 +625,32 @@
    "id": "3429750ea132e08b"
   },
   {
-   "card": "10672110",
-   "name": "Substandard Puppet",
-   "kind": "cover-add",
+   "card": "10571310",
+   "name": "Light of the Dewdrop",
+   "kind": "cover-cut",
    "copies": 1,
-   "rate": 0.5781,
+   "rate": 0.5938,
    "games": 64,
    "ci95": [
-    0.4561,
-    0.6913
+    0.4714,
+    0.7054
    ],
-   "swaps": "-1 World of Games, +1 Substandard Puppet",
-   "id": "cf7e3f4c05506952"
+   "swaps": "-1 Light of the Dewdrop, +1 Monster Litterateur",
+   "id": "e26db48810fe27a3"
+  },
+  {
+   "card": "10874110",
+   "name": "Asher & Lydia, Paths Beyond",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5938,
+   "games": 64,
+   "ci95": [
+    0.4714,
+    0.7054
+   ],
+   "swaps": "-1 Asher & Lydia, Paths Beyond, +1 Monster Litterateur",
+   "id": "8a03b43fc29c7d58"
   },
   {
    "card": "10772120",
@@ -219,32 +709,32 @@
    "id": "5cdfd5d8ef40f2aa"
   },
   {
+   "card": "10574110",
+   "name": "Slaus, Revolving Wheel of Fortune",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5781,
+   "games": 64,
+   "ci95": [
+    0.4561,
+    0.6913
+   ],
+   "swaps": "-1 Slaus, Revolving Wheel of Fortune, +1 Monster Litterateur",
+   "id": "5aaaa0925491b7bb"
+  },
+  {
    "card": "10672310",
    "name": "Myriad Designs",
    "kind": "cover-add",
    "copies": 1,
-   "rate": 0.5625,
-   "games": 64,
+   "rate": 0.5703,
+   "games": 128,
    "ci95": [
-    0.4409,
-    0.6771
+    0.4837,
+    0.6528
    ],
    "swaps": "-1 World of Games, +1 Myriad Designs",
    "id": "364777411113cd50"
-  },
-  {
-   "card": "10472120",
-   "name": "Ilsa, Brutal Drill Sergeant",
-   "kind": "cover-add",
-   "copies": 1,
-   "rate": 0.5625,
-   "games": 64,
-   "ci95": [
-    0.4409,
-    0.6771
-   ],
-   "swaps": "-1 World of Games, +1 Ilsa, Brutal Drill Sergeant",
-   "id": "4fe0b7e6b9a4e9dd"
   },
   {
    "card": "10803110",
@@ -289,6 +779,90 @@
    "id": "d357f9ee3e75c60d"
   },
   {
+   "card": "10801120",
+   "name": "Reina, Timeless Wanderer",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5625,
+   "games": 64,
+   "ci95": [
+    0.4409,
+    0.6771
+   ],
+   "swaps": "-1 World of Games, +1 Reina, Timeless Wanderer",
+   "id": "ad9d72a37c8b4b91"
+  },
+  {
+   "card": "10973310",
+   "name": "Soulforge",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5625,
+   "games": 64,
+   "ci95": [
+    0.4409,
+    0.6771
+   ],
+   "swaps": "-1 Soulforge, +1 Monster Litterateur",
+   "id": "4d62a37aeb05cf7f"
+  },
+  {
+   "card": "10971110",
+   "name": "Bluerust Underling",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5625,
+   "games": 64,
+   "ci95": [
+    0.4409,
+    0.6771
+   ],
+   "swaps": "-1 Bluerust Underling, +1 Monster Litterateur",
+   "id": "7c6fda3fd9257d39"
+  },
+  {
+   "card": "10401110",
+   "name": "Katalina, Sky's Protector",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5625,
+   "games": 64,
+   "ci95": [
+    0.4409,
+    0.6771
+   ],
+   "swaps": "-1 Katalina, Sky's Protector, +1 Monster Litterateur",
+   "id": "3b6fa56a626f1118"
+  },
+  {
+   "card": "10573310",
+   "name": "Sincerity of the Dewdrop",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5625,
+   "games": 64,
+   "ci95": [
+    0.4409,
+    0.6771
+   ],
+   "swaps": "-1 Sincerity of the Dewdrop, +1 Monster Litterateur",
+   "id": "fbc1e398f7380e7d"
+  },
+  {
+   "card": "10771310",
+   "name": "Freerunning",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5625,
+   "games": 64,
+   "ci95": [
+    0.4409,
+    0.6771
+   ],
+   "swaps": "-1 Freerunning, +1 Monster Litterateur",
+   "id": "da8c1e0a707190d0"
+  },
+  {
    "card": "10502120",
    "name": "Behemoth General",
    "kind": "cover-add",
@@ -303,20 +877,6 @@
    "id": "18ee14d1835b35b8"
   },
   {
-   "card": "10971120",
-   "name": "Twindrone Engineer",
-   "kind": "cover-add",
-   "copies": 1,
-   "rate": 0.5469,
-   "games": 64,
-   "ci95": [
-    0.4257,
-    0.6627
-   ],
-   "swaps": "-1 World of Games, +1 Twindrone Engineer",
-   "id": "66c6dff58ab0315f"
-  },
-  {
    "card": "10704110",
    "name": "Illamrita, Designated Target",
    "kind": "cover-add",
@@ -329,6 +889,20 @@
    ],
    "swaps": "-1 World of Games, +1 Illamrita, Designated Target",
    "id": "281544e69cdcda6d"
+  },
+  {
+   "card": "10901110",
+   "name": "Jailor of Antiquity",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5469,
+   "games": 128,
+   "ci95": [
+    0.4605,
+    0.6305
+   ],
+   "swaps": "-1 World of Games, +1 Jailor of Antiquity",
+   "id": "5a32da3cc47d315e"
   },
   {
    "card": "10872310",
@@ -359,6 +933,62 @@
    "id": "f2444d9a065229db"
   },
   {
+   "card": "10403110",
+   "name": "Gran & Djeeta, Valiant Skyfarers",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5469,
+   "games": 64,
+   "ci95": [
+    0.4257,
+    0.6627
+   ],
+   "swaps": "-1 Gran & Djeeta, Valiant Skyfarers, +1 Monster Litterateur",
+   "id": "691ca306a425c11f"
+  },
+  {
+   "card": "10771110",
+   "name": "Brusque Barkeep",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5391,
+   "games": 128,
+   "ci95": [
+    0.4528,
+    0.623
+   ],
+   "swaps": "-1 World of Games, +1 Brusque Barkeep",
+   "id": "6b4e9a960d57547f"
+  },
+  {
+   "card": "10903110",
+   "name": "Warden of Selflessness",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5391,
+   "games": 128,
+   "ci95": [
+    0.4528,
+    0.623
+   ],
+   "swaps": "-1 World of Games, +1 Warden of Selflessness",
+   "id": "0737bd7d9a6bb8ad"
+  },
+  {
+   "card": "10672110",
+   "name": "Substandard Puppet",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5312,
+   "games": 128,
+   "ci95": [
+    0.4452,
+    0.6155
+   ],
+   "swaps": "-1 World of Games, +1 Substandard Puppet",
+   "id": "cf7e3f4c05506952"
+  },
+  {
    "card": "10571110",
    "name": "Marionette Master",
    "kind": "cover-add",
@@ -371,20 +1001,6 @@
    ],
    "swaps": "-1 World of Games, +1 Marionette Master",
    "id": "23ce4df86aa59dc1"
-  },
-  {
-   "card": "10572110",
-   "name": "New-Age Cartographer",
-   "kind": "cover-add",
-   "copies": 1,
-   "rate": 0.5312,
-   "games": 64,
-   "ci95": [
-    0.4107,
-    0.6482
-   ],
-   "swaps": "-1 World of Games, +1 New-Age Cartographer",
-   "id": "96c9c9e4459b0254"
   },
   {
    "card": "10971310",
@@ -427,6 +1043,76 @@
    ],
    "swaps": "-1 World of Games, +1 City of Babelon",
    "id": "ec86ebe18c803619"
+  },
+  {
+   "card": "10602210",
+   "name": "Encroached World",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5312,
+   "games": 64,
+   "ci95": [
+    0.4107,
+    0.6482
+   ],
+   "swaps": "-1 Encroached World, +1 Monster Litterateur",
+   "id": "efecfd9f5ab54eed"
+  },
+  {
+   "card": "10471130",
+   "name": "Isaac, Congenial Engineer",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5312,
+   "games": 64,
+   "ci95": [
+    0.4107,
+    0.6482
+   ],
+   "swaps": "-1 Isaac, Congenial Engineer, +1 Monster Litterateur",
+   "id": "aaa635fb41660a91"
+  },
+  {
+   "card": "10774110",
+   "name": "Scarlet, Anathema of Dislocation",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5312,
+   "games": 64,
+   "ci95": [
+    0.4107,
+    0.6482
+   ],
+   "swaps": "-1 Scarlet, Anathema of Dislocation, +1 Monster Litterateur",
+   "id": "4f90c48b109a8ff5"
+  },
+  {
+   "card": "10404110",
+   "name": "Sandalphon, Primarch Successor",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5312,
+   "games": 64,
+   "ci95": [
+    0.4107,
+    0.6482
+   ],
+   "swaps": "-1 Sandalphon, Primarch Successor, +1 Monster Litterateur",
+   "id": "8b493620b49f79d7"
+  },
+  {
+   "card": "10971120",
+   "name": "Twindrone Engineer",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5234,
+   "games": 128,
+   "ci95": [
+    0.4375,
+    0.608
+   ],
+   "swaps": "-1 World of Games, +1 Twindrone Engineer",
+   "id": "66c6dff58ab0315f"
   },
   {
    "card": "10071110",
@@ -499,6 +1185,104 @@
    "id": "ca8ee7977dabda41"
   },
   {
+   "card": "10601110",
+   "name": "Muddled Onlooker",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5156,
+   "games": 64,
+   "ci95": [
+    0.3958,
+    0.6337
+   ],
+   "swaps": "-1 World of Games, +1 Muddled Onlooker",
+   "id": "25a53bf5ad2627a2"
+  },
+  {
+   "card": "10471110",
+   "name": "Sho, Reborn Night King",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5156,
+   "games": 64,
+   "ci95": [
+    0.3958,
+    0.6337
+   ],
+   "swaps": "-1 Sho, Reborn Night King, +1 Monster Litterateur",
+   "id": "711459b6d04716cb"
+  },
+  {
+   "card": "10674120",
+   "name": "Yog-Zentha, Eld Axe",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5156,
+   "games": 64,
+   "ci95": [
+    0.3958,
+    0.6337
+   ],
+   "swaps": "-1 Yog-Zentha, Eld Axe, +1 Monster Litterateur",
+   "id": "56f2fb9104e39289"
+  },
+  {
+   "card": "10673110",
+   "name": "Ludicrous Ordnance",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5156,
+   "games": 64,
+   "ci95": [
+    0.3958,
+    0.6337
+   ],
+   "swaps": "-1 Ludicrous Ordnance, +1 Monster Litterateur",
+   "id": "36013dc8517819b9"
+  },
+  {
+   "card": "10874120",
+   "name": "Eudie, Your Dependable Mentor",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5156,
+   "games": 64,
+   "ci95": [
+    0.3958,
+    0.6337
+   ],
+   "swaps": "-1 Eudie, Your Dependable Mentor, +1 Monster Litterateur",
+   "id": "94d4e5173a6ff894"
+  },
+  {
+   "card": "10974120",
+   "name": "Aizeden, Killshot Revenant",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5156,
+   "games": 64,
+   "ci95": [
+    0.3958,
+    0.6337
+   ],
+   "swaps": "-1 Aizeden, Killshot Revenant, +1 Monster Litterateur",
+   "id": "5e07220d8b6d73fe"
+  },
+  {
+   "card": "10472120",
+   "name": "Ilsa, Brutal Drill Sergeant",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5078,
+   "games": 128,
+   "ci95": [
+    0.4222,
+    0.5929
+   ],
+   "swaps": "-1 World of Games, +1 Ilsa, Brutal Drill Sergeant",
+   "id": "4fe0b7e6b9a4e9dd"
+  },
+  {
    "card": "10501110",
    "name": "Monster Litterateur",
    "kind": "cover-add",
@@ -553,6 +1337,76 @@
    ],
    "swaps": "-1 World of Games, +1 Mecha Cavalier",
    "id": "fc786565cfb8ecd8"
+  },
+  {
+   "card": "10001210",
+   "name": "Detective's Lens",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.5,
+   "games": 64,
+   "ci95": [
+    0.381,
+    0.619
+   ],
+   "swaps": "-1 World of Games, +1 Detective's Lens",
+   "id": "c4c73c1a152745f1"
+  },
+  {
+   "card": "10871130",
+   "name": "Zerk, Artifact Manipulator",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5,
+   "games": 64,
+   "ci95": [
+    0.381,
+    0.619
+   ],
+   "swaps": "-1 Zerk, Artifact Manipulator, +1 Monster Litterateur",
+   "id": "fe2de58fb887f605"
+  },
+  {
+   "card": "10472310",
+   "name": "Stone Breaker",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5,
+   "games": 64,
+   "ci95": [
+    0.381,
+    0.619
+   ],
+   "swaps": "-1 Stone Breaker, +1 Monster Litterateur",
+   "id": "a04fbf239fc854ed"
+  },
+  {
+   "card": "10671120",
+   "name": "Brilliant Inventor",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5,
+   "games": 64,
+   "ci95": [
+    0.381,
+    0.619
+   ],
+   "swaps": "-1 Brilliant Inventor, +1 Monster Litterateur",
+   "id": "baf84a90222f772b"
+  },
+  {
+   "card": "10774120",
+   "name": "Myuu, Hot on His Heels",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.5,
+   "games": 64,
+   "ci95": [
+    0.381,
+    0.619
+   ],
+   "swaps": "-1 Myuu, Hot on His Heels, +1 Monster Litterateur",
+   "id": "2e7278457955fffa"
   },
   {
    "card": "10473110",
@@ -695,6 +1549,104 @@
    "id": "c94f9dcdc16d6cb2"
   },
   {
+   "card": "10604110",
+   "name": "Omegotep, the Dreaded One",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4844,
+   "games": 64,
+   "ci95": [
+    0.3663,
+    0.6042
+   ],
+   "swaps": "-1 World of Games, +1 Omegotep, the Dreaded One",
+   "id": "1d091fb0873ada5f"
+  },
+  {
+   "card": "10002120",
+   "name": "Caravan Mammoth",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4844,
+   "games": 64,
+   "ci95": [
+    0.3663,
+    0.6042
+   ],
+   "swaps": "-1 World of Games, +1 Caravan Mammoth",
+   "id": "bd01dde0d551b9bf"
+  },
+  {
+   "card": "10071120",
+   "name": "Puppet Lancer",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4844,
+   "games": 64,
+   "ci95": [
+    0.3663,
+    0.6042
+   ],
+   "swaps": "-1 Puppet Lancer, +1 Monster Litterateur",
+   "id": "a001afa7703fe834"
+  },
+  {
+   "card": "10671110",
+   "name": "Shoddy Plaything",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4844,
+   "games": 64,
+   "ci95": [
+    0.3663,
+    0.6042
+   ],
+   "swaps": "-1 Shoddy Plaything, +1 Monster Litterateur",
+   "id": "21ee4f41661ec072"
+  },
+  {
+   "card": "10872120",
+   "name": "Lazuli, Gateway Connector",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4844,
+   "games": 64,
+   "ci95": [
+    0.3663,
+    0.6042
+   ],
+   "swaps": "-1 Lazuli, Gateway Connector, +1 Monster Litterateur",
+   "id": "2e89bbe86fd3bb00"
+  },
+  {
+   "card": "10772110",
+   "name": "Cool Courier",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4844,
+   "games": 64,
+   "ci95": [
+    0.3663,
+    0.6042
+   ],
+   "swaps": "-1 Cool Courier, +1 Monster Litterateur",
+   "id": "92c0d4782085b645"
+  },
+  {
+   "card": "10572110",
+   "name": "New-Age Cartographer",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4766,
+   "games": 128,
+   "ci95": [
+    0.392,
+    0.5625
+   ],
+   "swaps": "-1 World of Games, +1 New-Age Cartographer",
+   "id": "96c9c9e4459b0254"
+  },
+  {
    "card": "10571120",
    "name": "Flowering Artisan",
    "kind": "cover-add",
@@ -737,6 +1689,48 @@
    "id": "303632fc34614d52"
   },
   {
+   "card": "10474120",
+   "name": "Beelzebub, Supreme King",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4688,
+   "games": 64,
+   "ci95": [
+    0.3518,
+    0.5893
+   ],
+   "swaps": "-1 Beelzebub, Supreme King, +1 Monster Litterateur",
+   "id": "8e3a5be43d2ad51a"
+  },
+  {
+   "card": "10973110",
+   "name": "Steelforged Right Hand",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4688,
+   "games": 64,
+   "ci95": [
+    0.3518,
+    0.5893
+   ],
+   "swaps": "-1 Steelforged Right Hand, +1 Monster Litterateur",
+   "id": "6fb30f6507f1671d"
+  },
+  {
+   "card": "10403120",
+   "name": "Lyria, Skydestined",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4688,
+   "games": 64,
+   "ci95": [
+    0.3518,
+    0.5893
+   ],
+   "swaps": "-1 Lyria, Skydestined, +1 Monster Litterateur",
+   "id": "9002f10f963f67b3"
+  },
+  {
    "card": "10603110",
    "name": "Beast Lost to the Dark",
    "kind": "cover-add",
@@ -763,6 +1757,76 @@
    ],
    "swaps": "-1 World of Games, +1 Mechanized Beast",
    "id": "f6460feb1d05ac2d"
+  },
+  {
+   "card": "10572120",
+   "name": "Lunar Bunny",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4531,
+   "games": 64,
+   "ci95": [
+    0.3373,
+    0.5743
+   ],
+   "swaps": "-1 World of Games, +1 Lunar Bunny",
+   "id": "1e9781206ea09086"
+  },
+  {
+   "card": "10901310",
+   "name": "Initiation of Rebirth",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4531,
+   "games": 64,
+   "ci95": [
+    0.3373,
+    0.5743
+   ],
+   "swaps": "-1 World of Games, +1 Initiation of Rebirth",
+   "id": "68ef64618a28abd5"
+  },
+  {
+   "card": "10972110",
+   "name": "Ironwork Bodyguard",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4531,
+   "games": 64,
+   "ci95": [
+    0.3373,
+    0.5743
+   ],
+   "swaps": "-1 Ironwork Bodyguard, +1 Monster Litterateur",
+   "id": "9afc7094c4d6eead"
+  },
+  {
+   "card": "10574120",
+   "name": "Imari, Dewdrop",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4531,
+   "games": 64,
+   "ci95": [
+    0.3373,
+    0.5743
+   ],
+   "swaps": "-1 Imari, Dewdrop, +1 Monster Litterateur",
+   "id": "5b2f84ee5f790c67"
+  },
+  {
+   "card": "10674110",
+   "name": "Camiscilla, Unfeeling Heart",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4531,
+   "games": 64,
+   "ci95": [
+    0.3373,
+    0.5743
+   ],
+   "swaps": "-1 Camiscilla, Unfeeling Heart, +1 Monster Litterateur",
+   "id": "34d3302f6d9ac0fd"
   },
   {
    "card": "10001110",
@@ -849,6 +1913,48 @@
    "id": "6b94fca0410f3530"
   },
   {
+   "card": "10771120",
+   "name": "Beat Breaker",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4375,
+   "games": 64,
+   "ci95": [
+    0.3229,
+    0.5591
+   ],
+   "swaps": "-1 World of Games, +1 Beat Breaker",
+   "id": "fac5023eea2839c5"
+  },
+  {
+   "card": "10473310",
+   "name": "Chaos Legion",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4375,
+   "games": 64,
+   "ci95": [
+    0.3229,
+    0.5591
+   ],
+   "swaps": "-1 Chaos Legion, +1 Monster Litterateur",
+   "id": "bff6de0a968ebcc5"
+  },
+  {
+   "card": "10773110",
+   "name": "Brazen Broadcaster",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4375,
+   "games": 64,
+   "ci95": [
+    0.3229,
+    0.5591
+   ],
+   "swaps": "-1 Brazen Broadcaster, +1 Monster Litterateur",
+   "id": "3c94a1e6363496be"
+  },
+  {
    "card": "10803310",
    "name": "Wills United",
    "kind": "cover-add",
@@ -889,6 +1995,76 @@
    ],
    "swaps": "-1 World of Games, +1 Warp Slash",
    "id": "7fd53dd73348d415"
+  },
+  {
+   "card": "10902110",
+   "name": "Blade Angel",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4219,
+   "games": 64,
+   "ci95": [
+    0.3087,
+    0.5439
+   ],
+   "swaps": "-1 World of Games, +1 Blade Angel",
+   "id": "3a91dbd411279fb4"
+  },
+  {
+   "card": "10972310",
+   "name": "Disgraceful Banishment",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4219,
+   "games": 64,
+   "ci95": [
+    0.3087,
+    0.5439
+   ],
+   "swaps": "-1 Disgraceful Banishment, +1 Monster Litterateur",
+   "id": "1be77348ff281259"
+  },
+  {
+   "card": "10072210",
+   "name": "Puppet Theater",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.4219,
+   "games": 64,
+   "ci95": [
+    0.3087,
+    0.5439
+   ],
+   "swaps": "-1 Puppet Theater, +1 Monster Litterateur",
+   "id": "f4ad987c29c819bb"
+  },
+  {
+   "card": "10503310",
+   "name": "Fate of the World",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4062,
+   "games": 64,
+   "ci95": [
+    0.2946,
+    0.5286
+   ],
+   "swaps": "-1 World of Games, +1 Fate of the World",
+   "id": "8ac9fe5245210206"
+  },
+  {
+   "card": "10903210",
+   "name": "Azvaldt, Penitentiary of Chaos",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.3906,
+   "games": 64,
+   "ci95": [
+    0.2806,
+    0.5131
+   ],
+   "swaps": "-1 World of Games, +1 Azvaldt, Penitentiary of Chaos",
+   "id": "11a9d3b38f1bf25f"
   },
   {
    "card": "10601120",
