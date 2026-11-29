@@ -1,0 +1,4086 @@
+{
+ "tag": "search110",
+ "stages": {
+  "1": [
+   {
+    "name": "c-cutthroat",
+    "kind": "control",
+    "wins": 272,
+    "games": 512,
+    "rate": 0.5312,
+    "ci95": [
+     0.488,
+     0.5741
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      15,
+      32
+     ],
+     "meta-abyss-midrange": [
+      20,
+      32
+     ],
+     "meta-dragon-aggro": [
+      18,
+      32
+     ],
+     "meta-dragon-ramp": [
+      13,
+      32
+     ],
+     "meta-forest-combo": [
+      22,
+      32
+     ],
+     "meta-haven-amulet": [
+      17,
+      32
+     ],
+     "meta-haven-evo": [
+      17,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      20,
+      32
+     ],
+     "meta-portal-af": [
+      18,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      15,
+      32
+     ],
+     "meta-portal-evo": [
+      17,
+      32
+     ],
+     "meta-rune-crystal": [
+      25,
+      32
+     ],
+     "meta-rune-spell": [
+      17,
+      32
+     ],
+     "meta-rune-test-subject": [
+      9,
+      32
+     ],
+     "meta-sword-loot": [
+      12,
+      32
+     ],
+     "meta-sword-rally": [
+      17,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0,
+    "diff_se": 0.0,
+    "model_rate": 0.5354,
+    "games_before": 2368,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Encroached World",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Katalina, Sky's Protector",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10401110": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10602210": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k01",
+    "kind": "candidate",
+    "wins": 296,
+    "games": 512,
+    "rate": 0.5781,
+    "ci95": [
+     0.5349,
+     0.6202
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      20,
+      32
+     ],
+     "meta-abyss-midrange": [
+      14,
+      32
+     ],
+     "meta-dragon-aggro": [
+      21,
+      32
+     ],
+     "meta-dragon-ramp": [
+      19,
+      32
+     ],
+     "meta-forest-combo": [
+      18,
+      32
+     ],
+     "meta-haven-amulet": [
+      28,
+      32
+     ],
+     "meta-haven-evo": [
+      15,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      14,
+      32
+     ],
+     "meta-portal-af": [
+      20,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      13,
+      32
+     ],
+     "meta-portal-evo": [
+      22,
+      32
+     ],
+     "meta-rune-crystal": [
+      20,
+      32
+     ],
+     "meta-rune-spell": [
+      25,
+      32
+     ],
+     "meta-rune-test-subject": [
+      10,
+      32
+     ],
+     "meta-sword-loot": [
+      21,
+      32
+     ],
+     "meta-sword-rally": [
+      16,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0469,
+    "diff_se": 0.0296,
+    "model_rate": 0.5528,
+    "games_before": 192,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10803310": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k02",
+    "kind": "candidate",
+    "wins": 279,
+    "games": 512,
+    "rate": 0.5449,
+    "ci95": [
+     0.5016,
+     0.5876
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      16,
+      32
+     ],
+     "meta-abyss-midrange": [
+      17,
+      32
+     ],
+     "meta-dragon-aggro": [
+      20,
+      32
+     ],
+     "meta-dragon-ramp": [
+      18,
+      32
+     ],
+     "meta-forest-combo": [
+      21,
+      32
+     ],
+     "meta-haven-amulet": [
+      22,
+      32
+     ],
+     "meta-haven-evo": [
+      10,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      14,
+      32
+     ],
+     "meta-portal-af": [
+      24,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      14,
+      32
+     ],
+     "meta-portal-evo": [
+      22,
+      32
+     ],
+     "meta-rune-crystal": [
+      22,
+      32
+     ],
+     "meta-rune-spell": [
+      21,
+      32
+     ],
+     "meta-rune-test-subject": [
+      10,
+      32
+     ],
+     "meta-sword-loot": [
+      13,
+      32
+     ],
+     "meta-sword-rally": [
+      15,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0137,
+    "diff_se": 0.0297,
+    "model_rate": 0.5462,
+    "games_before": 192,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Encroached World",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10602210": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k03",
+    "kind": "candidate",
+    "wins": 271,
+    "games": 512,
+    "rate": 0.5293,
+    "ci95": [
+     0.486,
+     0.5722
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      17,
+      32
+     ],
+     "meta-abyss-midrange": [
+      13,
+      32
+     ],
+     "meta-dragon-aggro": [
+      22,
+      32
+     ],
+     "meta-dragon-ramp": [
+      15,
+      32
+     ],
+     "meta-forest-combo": [
+      21,
+      32
+     ],
+     "meta-haven-amulet": [
+      15,
+      32
+     ],
+     "meta-haven-evo": [
+      9,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      16,
+      32
+     ],
+     "meta-portal-af": [
+      23,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      12,
+      32
+     ],
+     "meta-portal-evo": [
+      13,
+      32
+     ],
+     "meta-rune-crystal": [
+      24,
+      32
+     ],
+     "meta-rune-spell": [
+      20,
+      32
+     ],
+     "meta-rune-test-subject": [
+      9,
+      32
+     ],
+     "meta-sword-loot": [
+      19,
+      32
+     ],
+     "meta-sword-rally": [
+      23,
+      32
+     ]
+    },
+    "diff_vs_control": -0.002,
+    "diff_se": 0.0295,
+    "model_rate": 0.5454,
+    "games_before": 192,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Dark Dimensions",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Katalina, Sky's Protector",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Myriad Designs",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10401110": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10603210": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10672310": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k04",
+    "kind": "candidate",
+    "wins": 290,
+    "games": 512,
+    "rate": 0.5664,
+    "ci95": [
+     0.5231,
+     0.6087
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      18,
+      32
+     ],
+     "meta-abyss-midrange": [
+      14,
+      32
+     ],
+     "meta-dragon-aggro": [
+      26,
+      32
+     ],
+     "meta-dragon-ramp": [
+      21,
+      32
+     ],
+     "meta-forest-combo": [
+      19,
+      32
+     ],
+     "meta-haven-amulet": [
+      25,
+      32
+     ],
+     "meta-haven-evo": [
+      12,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      16,
+      32
+     ],
+     "meta-portal-af": [
+      19,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      16,
+      32
+     ],
+     "meta-portal-evo": [
+      19,
+      32
+     ],
+     "meta-rune-crystal": [
+      20,
+      32
+     ],
+     "meta-rune-spell": [
+      21,
+      32
+     ],
+     "meta-rune-test-subject": [
+      13,
+      32
+     ],
+     "meta-sword-loot": [
+      15,
+      32
+     ],
+     "meta-sword-rally": [
+      16,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0352,
+    "diff_se": 0.0293,
+    "model_rate": 0.5447,
+    "games_before": 256,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Katalina, Sky's Protector",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10401110": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k05",
+    "kind": "candidate",
+    "wins": 279,
+    "games": 512,
+    "rate": 0.5449,
+    "ci95": [
+     0.5016,
+     0.5876
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      24,
+      32
+     ],
+     "meta-abyss-midrange": [
+      13,
+      32
+     ],
+     "meta-dragon-aggro": [
+      20,
+      32
+     ],
+     "meta-dragon-ramp": [
+      11,
+      32
+     ],
+     "meta-forest-combo": [
+      20,
+      32
+     ],
+     "meta-haven-amulet": [
+      19,
+      32
+     ],
+     "meta-haven-evo": [
+      14,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      19,
+      32
+     ],
+     "meta-portal-af": [
+      24,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      10,
+      32
+     ],
+     "meta-portal-evo": [
+      24,
+      32
+     ],
+     "meta-rune-crystal": [
+      19,
+      32
+     ],
+     "meta-rune-spell": [
+      20,
+      32
+     ],
+     "meta-rune-test-subject": [
+      11,
+      32
+     ],
+     "meta-sword-loot": [
+      13,
+      32
+     ],
+     "meta-sword-rally": [
+      18,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0137,
+    "diff_se": 0.0303,
+    "model_rate": 0.5366,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Encroached World",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Behemoth General",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10501110": 1,
+     "10502120": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10602210": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k06",
+    "kind": "candidate",
+    "wins": 275,
+    "games": 512,
+    "rate": 0.5371,
+    "ci95": [
+     0.4938,
+     0.5799
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      22,
+      32
+     ],
+     "meta-abyss-midrange": [
+      18,
+      32
+     ],
+     "meta-dragon-aggro": [
+      19,
+      32
+     ],
+     "meta-dragon-ramp": [
+      21,
+      32
+     ],
+     "meta-forest-combo": [
+      15,
+      32
+     ],
+     "meta-haven-amulet": [
+      20,
+      32
+     ],
+     "meta-haven-evo": [
+      12,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      15,
+      32
+     ],
+     "meta-portal-af": [
+      17,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      17,
+      32
+     ],
+     "meta-portal-evo": [
+      15,
+      32
+     ],
+     "meta-rune-crystal": [
+      23,
+      32
+     ],
+     "meta-rune-spell": [
+      21,
+      32
+     ],
+     "meta-rune-test-subject": [
+      17,
+      32
+     ],
+     "meta-sword-loot": [
+      13,
+      32
+     ],
+     "meta-sword-rally": [
+      10,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0059,
+    "diff_se": 0.0302,
+    "model_rate": 0.5339,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Encroached World",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Katalina, Sky's Protector",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10401110": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574120": 1,
+     "10602210": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k07",
+    "kind": "candidate",
+    "wins": 282,
+    "games": 512,
+    "rate": 0.5508,
+    "ci95": [
+     0.5075,
+     0.5933
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      22,
+      32
+     ],
+     "meta-abyss-midrange": [
+      16,
+      32
+     ],
+     "meta-dragon-aggro": [
+      25,
+      32
+     ],
+     "meta-dragon-ramp": [
+      18,
+      32
+     ],
+     "meta-forest-combo": [
+      20,
+      32
+     ],
+     "meta-haven-amulet": [
+      24,
+      32
+     ],
+     "meta-haven-evo": [
+      5,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      16,
+      32
+     ],
+     "meta-portal-af": [
+      17,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      16,
+      32
+     ],
+     "meta-portal-evo": [
+      21,
+      32
+     ],
+     "meta-rune-crystal": [
+      23,
+      32
+     ],
+     "meta-rune-spell": [
+      19,
+      32
+     ],
+     "meta-rune-test-subject": [
+      9,
+      32
+     ],
+     "meta-sword-loot": [
+      17,
+      32
+     ],
+     "meta-sword-rally": [
+      14,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0195,
+    "diff_se": 0.0296,
+    "model_rate": 0.5512,
+    "games_before": 64,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Marionette Master",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571110": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10803310": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k08",
+    "kind": "candidate",
+    "wins": 273,
+    "games": 512,
+    "rate": 0.5332,
+    "ci95": [
+     0.4899,
+     0.576
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      18,
+      32
+     ],
+     "meta-abyss-midrange": [
+      14,
+      32
+     ],
+     "meta-dragon-aggro": [
+      21,
+      32
+     ],
+     "meta-dragon-ramp": [
+      14,
+      32
+     ],
+     "meta-forest-combo": [
+      23,
+      32
+     ],
+     "meta-haven-amulet": [
+      21,
+      32
+     ],
+     "meta-haven-evo": [
+      7,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      12,
+      32
+     ],
+     "meta-portal-af": [
+      21,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      15,
+      32
+     ],
+     "meta-portal-evo": [
+      13,
+      32
+     ],
+     "meta-rune-crystal": [
+      24,
+      32
+     ],
+     "meta-rune-spell": [
+      23,
+      32
+     ],
+     "meta-rune-test-subject": [
+      14,
+      32
+     ],
+     "meta-sword-loot": [
+      18,
+      32
+     ],
+     "meta-sword-rally": [
+      15,
+      32
+     ]
+    },
+    "diff_vs_control": 0.002,
+    "diff_se": 0.0302,
+    "model_rate": 0.5448,
+    "games_before": 64,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Hedonistic Socialite",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Dark Dimensions",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Katalina, Sky's Protector",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Myriad Designs",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10401110": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10603210": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10672310": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10703110": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   }
+  ],
+  "2": [
+   {
+    "name": "c-cutthroat",
+    "kind": "control",
+    "wins": 793,
+    "games": 1536,
+    "rate": 0.5163,
+    "ci95": [
+     0.4913,
+     0.5412
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      58,
+      96
+     ],
+     "meta-abyss-midrange": [
+      46,
+      96
+     ],
+     "meta-dragon-aggro": [
+      53,
+      96
+     ],
+     "meta-dragon-ramp": [
+      51,
+      96
+     ],
+     "meta-forest-combo": [
+      60,
+      96
+     ],
+     "meta-haven-amulet": [
+      62,
+      96
+     ],
+     "meta-haven-evo": [
+      35,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      44,
+      96
+     ],
+     "meta-portal-af": [
+      52,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      48,
+      96
+     ],
+     "meta-portal-evo": [
+      51,
+      96
+     ],
+     "meta-rune-crystal": [
+      59,
+      96
+     ],
+     "meta-rune-spell": [
+      56,
+      96
+     ],
+     "meta-rune-test-subject": [
+      32,
+      96
+     ],
+     "meta-sword-loot": [
+      38,
+      96
+     ],
+     "meta-sword-rally": [
+      48,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0,
+    "diff_se": 0.0,
+    "model_rate": 0.5358,
+    "games_before": 2880,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Encroached World",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Katalina, Sky's Protector",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10401110": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10602210": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k01",
+    "kind": "candidate",
+    "wins": 805,
+    "games": 1536,
+    "rate": 0.5241,
+    "ci95": [
+     0.4991,
+     0.549
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      58,
+      96
+     ],
+     "meta-abyss-midrange": [
+      45,
+      96
+     ],
+     "meta-dragon-aggro": [
+      54,
+      96
+     ],
+     "meta-dragon-ramp": [
+      53,
+      96
+     ],
+     "meta-forest-combo": [
+      50,
+      96
+     ],
+     "meta-haven-amulet": [
+      62,
+      96
+     ],
+     "meta-haven-evo": [
+      33,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      46,
+      96
+     ],
+     "meta-portal-af": [
+      64,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      53,
+      96
+     ],
+     "meta-portal-evo": [
+      48,
+      96
+     ],
+     "meta-rune-crystal": [
+      54,
+      96
+     ],
+     "meta-rune-spell": [
+      62,
+      96
+     ],
+     "meta-rune-test-subject": [
+      37,
+      96
+     ],
+     "meta-sword-loot": [
+      41,
+      96
+     ],
+     "meta-sword-rally": [
+      45,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0078,
+    "diff_se": 0.0171,
+    "model_rate": 0.5614,
+    "games_before": 704,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10803310": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k02",
+    "kind": "candidate",
+    "wins": 860,
+    "games": 1536,
+    "rate": 0.5599,
+    "ci95": [
+     0.535,
+     0.5845
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      55,
+      96
+     ],
+     "meta-abyss-midrange": [
+      52,
+      96
+     ],
+     "meta-dragon-aggro": [
+      62,
+      96
+     ],
+     "meta-dragon-ramp": [
+      56,
+      96
+     ],
+     "meta-forest-combo": [
+      53,
+      96
+     ],
+     "meta-haven-amulet": [
+      61,
+      96
+     ],
+     "meta-haven-evo": [
+      40,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      55,
+      96
+     ],
+     "meta-portal-af": [
+      56,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      47,
+      96
+     ],
+     "meta-portal-evo": [
+      53,
+      96
+     ],
+     "meta-rune-crystal": [
+      61,
+      96
+     ],
+     "meta-rune-spell": [
+      70,
+      96
+     ],
+     "meta-rune-test-subject": [
+      41,
+      96
+     ],
+     "meta-sword-loot": [
+      47,
+      96
+     ],
+     "meta-sword-rally": [
+      51,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0436,
+    "diff_se": 0.0174,
+    "model_rate": 0.5541,
+    "games_before": 576,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Marionette Master",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571110": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10803310": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   },
+   {
+    "name": "k03",
+    "kind": "candidate",
+    "wins": 821,
+    "games": 1536,
+    "rate": 0.5345,
+    "ci95": [
+     0.5095,
+     0.5593
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      60,
+      96
+     ],
+     "meta-abyss-midrange": [
+      40,
+      96
+     ],
+     "meta-dragon-aggro": [
+      65,
+      96
+     ],
+     "meta-dragon-ramp": [
+      46,
+      96
+     ],
+     "meta-forest-combo": [
+      55,
+      96
+     ],
+     "meta-haven-amulet": [
+      53,
+      96
+     ],
+     "meta-haven-evo": [
+      28,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      51,
+      96
+     ],
+     "meta-portal-af": [
+      56,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      52,
+      96
+     ],
+     "meta-portal-evo": [
+      56,
+      96
+     ],
+     "meta-rune-crystal": [
+      67,
+      96
+     ],
+     "meta-rune-spell": [
+      61,
+      96
+     ],
+     "meta-rune-test-subject": [
+      30,
+      96
+     ],
+     "meta-sword-loot": [
+      49,
+      96
+     ],
+     "meta-sword-rally": [
+      52,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0182,
+    "diff_se": 0.0166,
+    "model_rate": 0.5497,
+    "games_before": 768,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Bluerust Underling",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Cutthroat, Fluxblade Convict",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Disgraceful Banishment",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Freerunning",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Light of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Monster Litterateur",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Sincerity of the Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Zerk, Artifact Manipulator",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Cool Courier",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Eudie, Your Dependable Mentor",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Imari, Dewdrop",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Isaac, Congenial Engineer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Lyria, Skydestined",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Lancer",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Puppet Theater",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Yog-Zentha, Eld Axe",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Brazen Broadcaster",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Lazuli, Gateway Connector",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Sho, Reborn Night King",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Slaus, Revolving Wheel of Fortune",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Soulforge",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Stone Breaker",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Gran & Djeeta, Valiant Skyfarers",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Ironwork Bodyguard",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Myuu, Hot on His Heels",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Asher & Lydia, Paths Beyond",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Katalina, Sky's Protector",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Steelforged Right Hand",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Brilliant Inventor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Chaos Legion",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Sandalphon, Primarch Successor",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Shoddy Plaything",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Aizeden, Killshot Revenant",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Camiscilla, Unfeeling Heart",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Ludicrous Ordnance",
+      "copies": 1
+     },
+     {
+      "cost": 8,
+      "name": "Scarlet, Anathema of Dislocation",
+      "copies": 1
+     },
+     {
+      "cost": 9,
+      "name": "Beelzebub, Supreme King",
+      "copies": 1
+     }
+    ],
+    "deck": {
+     "10071120": 1,
+     "10072210": 1,
+     "10401110": 1,
+     "10403110": 1,
+     "10403120": 1,
+     "10404110": 1,
+     "10471110": 1,
+     "10471130": 1,
+     "10472310": 1,
+     "10473310": 1,
+     "10474120": 1,
+     "10501110": 1,
+     "10503210": 1,
+     "10571310": 1,
+     "10573310": 1,
+     "10574110": 1,
+     "10574120": 1,
+     "10671110": 1,
+     "10671120": 1,
+     "10673110": 1,
+     "10674110": 1,
+     "10674120": 1,
+     "10771310": 1,
+     "10772110": 1,
+     "10773110": 1,
+     "10774110": 1,
+     "10774120": 1,
+     "10871130": 1,
+     "10872120": 1,
+     "10874110": 1,
+     "10874120": 1,
+     "10971110": 1,
+     "10972110": 1,
+     "10972310": 1,
+     "10973110": 1,
+     "10973310": 1,
+     "10974110": 3,
+     "10974120": 1
+    }
+   }
+  ]
+ },
+ "best": {
+  "name": "k02",
+  "rate": 0.5599,
+  "games": 1536,
+  "diff_vs_control": 0.0436,
+  "diff_se": 0.0174,
+  "z": 2.51
+ }
+}
