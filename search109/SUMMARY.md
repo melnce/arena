@@ -1,33 +1,42 @@
 # search109: the Highlander Portal deck search, all rounds (runbook 109)
 
-- rounds: 1 (search109, coverage, 4096 games, 64 decks, verdict: DATA OK), 2 (search109, coverage, 4096 games, 64 decks, verdict: DATA OK)
-- decks played: 119; games: 8192
-- the control (Cutthroat Portal as it is): 0.5781 over 128 games, 95 % [0.4915, 0.6602]
+- rounds: 1 (search109, coverage, 4096 games, 64 decks, verdict: DATA OK), 2 (search109, coverage, 4096 games, 64 decks, verdict: DATA OK), 3 (search109, exploit, 4096 games, 64 decks, verdict: DATA OK)
+- decks played: 170; games: 12288
+- the control (Cutthroat Portal as it is): 0.5677 over 192 games, 95 % [0.497, 0.6358]
 - coverage trials (a card's copy added to or cut from Cutthroat Portal's shell): 111
 
 ## The best decks with 128 games or more (Wilson 95 %)
 
 | deck | its swaps from Cutthroat Portal | games | win rate | 95 % | rounds | the model's rate when proposed |
 |---|---|---:|---:|---|---|---:|
-| e81d87bc300540bf | Cutthroat Portal as it is | 128 | 0.5781 | [0.4915, 0.6602] | r01:c-cutthroat, r02:c-cutthroat | 0.5365 |
-| 364777411113cd50 | -1 World of Games, +1 Myriad Designs | 128 | 0.5703 | [0.4837, 0.6528] | r01:a04, r02:i02 | 0.5396 |
+| f4259c624d6963a5 | -1 World of Games, +1 Resurrection Tuner | 128 | 0.6094 | [0.5228, 0.6895] | r01:a42, r03:i07 | 0.5288 |
+| 5aaaa0925491b7bb | -1 Slaus, Revolving Wheel of Fortune, +1 Monster Litterateur | 128 | 0.5781 | [0.4915, 0.6602] | r02:x06, r03:i06 | 0.5289 |
+| 3b6fa56a626f1118 | -1 Katalina, Sky's Protector, +1 Monster Litterateur | 128 | 0.5781 | [0.4915, 0.6602] | r02:x16, r03:i05 | 0.531 |
+| e81d87bc300540bf | Cutthroat Portal as it is | 192 | 0.5677 | [0.497, 0.6358] | r01:c-cutthroat, r02:c-cutthroat, r03:c-cutthroat | 0.523 |
+| 364777411113cd50 | -1 World of Games, +1 Myriad Designs | 192 | 0.5625 | [0.4918, 0.6308] | r01:a04, r02:i02, r03:i03 | 0.5348 |
+| 18ee14d1835b35b8 | -1 World of Games, +1 Behemoth General | 128 | 0.5547 | [0.4682, 0.6379] | r01:a03, r03:i10 | 0.5278 |
 | 5a32da3cc47d315e | -1 World of Games, +1 Jailor of Antiquity | 128 | 0.5469 | [0.4605, 0.6305] | r01:a33, r02:i07 | 0.5362 |
-| 6b4e9a960d57547f | -1 World of Games, +1 Brusque Barkeep | 128 | 0.5391 | [0.4528, 0.623] | r01:a13, r02:i05 | 0.5385 |
+| 711459b6d04716cb | -1 Sho, Reborn Night King, +1 Monster Litterateur | 128 | 0.5469 | [0.4605, 0.6305] | r02:x04, r03:i12 | 0.5269 |
+| f0153d8c7edca153 | -1 Light of the Dewdrop, -1 Sho, Reborn Night King, -1 World of Games, +1 Intrepid Newshound, +1 Jailor of Antiquity, +1 Monster Litterateur | 128 | 0.5469 | [0.4605, 0.6305] | r02:s05, r03:i09 | 0.5281 |
 | 0737bd7d9a6bb8ad | -1 World of Games, +1 Warden of Selflessness | 128 | 0.5391 | [0.4528, 0.623] | r01:a15, r02:i06 | 0.5368 |
-| cf7e3f4c05506952 | -1 World of Games, +1 Substandard Puppet | 128 | 0.5312 | [0.4452, 0.6155] | r01:a02, r02:i01 | 0.5483 |
+| 6b4e9a960d57547f | -1 World of Games, +1 Brusque Barkeep | 192 | 0.5365 | [0.4659, 0.6056] | r01:a13, r02:i05, r03:i11 | 0.5272 |
+| efecfd9f5ab54eed | -1 Encroached World, +1 Monster Litterateur | 128 | 0.5312 | [0.4452, 0.6155] | r02:x02, r03:i01 | 0.5406 |
 | 66c6dff58ab0315f | -1 World of Games, +1 Twindrone Engineer | 128 | 0.5234 | [0.4375, 0.608] | r01:a09, r02:i03 | 0.5389 |
+| cf7e3f4c05506952 | -1 World of Games, +1 Substandard Puppet | 192 | 0.5208 | [0.4505, 0.5904] | r01:a02, r02:i01, r03:i08 | 0.5284 |
+| aaa635fb41660a91 | -1 Isaac, Congenial Engineer, +1 Monster Litterateur | 128 | 0.5156 | [0.4299, 0.6005] | r02:x15, r03:i02 | 0.537 |
 | 4fe0b7e6b9a4e9dd | -1 World of Games, +1 Ilsa, Brutal Drill Sergeant | 128 | 0.5078 | [0.4222, 0.5929] | r01:a16, r02:i04 | 0.5385 |
+| a04fbf239fc854ed | -1 Stone Breaker, +1 Monster Litterateur | 128 | 0.5078 | [0.4222, 0.5929] | r02:x03, r03:i04 | 0.5331 |
 | 96c9c9e4459b0254 | -1 World of Games, +1 New-Age Cartographer | 128 | 0.4766 | [0.392, 0.5625] | r01:a10, r02:s01 | 0.5262 |
 
 ## Every card's trial in Cutthroat Portal's shell (coverage decks, best first)
 
 | card | trial | games | win rate | 95 % | the deck's swaps from Cutthroat Portal |
 |---|---|---:|---:|---|---|
-| Resurrection Tuner | +1 | 64 | 0.6406 | [0.5182, 0.7471] | -1 World of Games, +1 Resurrection Tuner |
 | Cutthroat, Fluxblade Convict | -1 | 64 | 0.6406 | [0.5182, 0.7471] | -1 Cutthroat, Fluxblade Convict, +1 Monster Litterateur |
 | Intrepid Newshound | +1 | 64 | 0.625 | [0.5025, 0.7333] | -1 World of Games, +1 Intrepid Newshound |
 | Getenou, Eightfold Glory | +1 | 64 | 0.625 | [0.5025, 0.7333] | -1 World of Games, +1 Getenou, Eightfold Glory |
 | Advent of the Eld Axe | +1 | 64 | 0.625 | [0.5025, 0.7333] | -1 World of Games, +1 Advent of the Eld Axe |
+| Resurrection Tuner | +1 | 128 | 0.6094 | [0.5228, 0.6895] | -1 World of Games, +1 Resurrection Tuner |
 | Goddess of Starlight | +1 | 64 | 0.6094 | [0.4869, 0.7194] | -1 World of Games, +1 Goddess of Starlight |
 | Dark Dimensions | +1 | 64 | 0.5938 | [0.4714, 0.7054] | -1 World of Games, +1 Dark Dimensions |
 | Light of the Dewdrop | -1 | 64 | 0.5938 | [0.4714, 0.7054] | -1 Light of the Dewdrop, +1 Monster Litterateur |
@@ -36,54 +45,54 @@
 | Unfeeling Eld Axe | +1 | 64 | 0.5781 | [0.4561, 0.6913] | -1 World of Games, +1 Unfeeling Eld Axe |
 | Neuron Disrupter | +1 | 64 | 0.5781 | [0.4561, 0.6913] | -1 World of Games, +1 Neuron Disrupter |
 | Timid Pioneer | +1 | 64 | 0.5781 | [0.4561, 0.6913] | -1 World of Games, +1 Timid Pioneer |
-| Slaus, Revolving Wheel of Fortune | -1 | 64 | 0.5781 | [0.4561, 0.6913] | -1 Slaus, Revolving Wheel of Fortune, +1 Monster Litterateur |
-| Myriad Designs | +1 | 128 | 0.5703 | [0.4837, 0.6528] | -1 World of Games, +1 Myriad Designs |
+| Slaus, Revolving Wheel of Fortune | -1 | 128 | 0.5781 | [0.4915, 0.6602] | -1 Slaus, Revolving Wheel of Fortune, +1 Monster Litterateur |
+| Katalina, Sky's Protector | -1 | 128 | 0.5781 | [0.4915, 0.6602] | -1 Katalina, Sky's Protector, +1 Monster Litterateur |
+| Myriad Designs | +1 | 192 | 0.5625 | [0.4918, 0.6308] | -1 World of Games, +1 Myriad Designs |
 | Aika, Elegy of Loss | +1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 World of Games, +1 Aika, Elegy of Loss |
 | Tears of Degradation | +1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 World of Games, +1 Tears of Degradation |
 | Adventurers' Guild | +1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 World of Games, +1 Adventurers' Guild |
 | Reina, Timeless Wanderer | +1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 World of Games, +1 Reina, Timeless Wanderer |
 | Soulforge | -1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 Soulforge, +1 Monster Litterateur |
 | Bluerust Underling | -1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 Bluerust Underling, +1 Monster Litterateur |
-| Katalina, Sky's Protector | -1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 Katalina, Sky's Protector, +1 Monster Litterateur |
 | Sincerity of the Dewdrop | -1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 Sincerity of the Dewdrop, +1 Monster Litterateur |
 | Freerunning | -1 | 64 | 0.5625 | [0.4409, 0.6771] | -1 Freerunning, +1 Monster Litterateur |
-| Behemoth General | +1 | 64 | 0.5469 | [0.4257, 0.6627] | -1 World of Games, +1 Behemoth General |
+| Behemoth General | +1 | 128 | 0.5547 | [0.4682, 0.6379] | -1 World of Games, +1 Behemoth General |
 | Illamrita, Designated Target | +1 | 64 | 0.5469 | [0.4257, 0.6627] | -1 World of Games, +1 Illamrita, Designated Target |
 | Jailor of Antiquity | +1 | 128 | 0.5469 | [0.4605, 0.6305] | -1 World of Games, +1 Jailor of Antiquity |
 | Unsullied Days | +1 | 64 | 0.5469 | [0.4257, 0.6627] | -1 World of Games, +1 Unsullied Days |
 | Miriam, Reciprocator | +1 | 64 | 0.5469 | [0.4257, 0.6627] | -1 World of Games, +1 Miriam, Reciprocator |
+| Sho, Reborn Night King | -1 | 128 | 0.5469 | [0.4605, 0.6305] | -1 Sho, Reborn Night King, +1 Monster Litterateur |
 | Gran & Djeeta, Valiant Skyfarers | -1 | 64 | 0.5469 | [0.4257, 0.6627] | -1 Gran & Djeeta, Valiant Skyfarers, +1 Monster Litterateur |
-| Brusque Barkeep | +1 | 128 | 0.5391 | [0.4528, 0.623] | -1 World of Games, +1 Brusque Barkeep |
 | Warden of Selflessness | +1 | 128 | 0.5391 | [0.4528, 0.623] | -1 World of Games, +1 Warden of Selflessness |
-| Substandard Puppet | +1 | 128 | 0.5312 | [0.4452, 0.6155] | -1 World of Games, +1 Substandard Puppet |
+| Brusque Barkeep | +1 | 192 | 0.5365 | [0.4659, 0.6056] | -1 World of Games, +1 Brusque Barkeep |
 | Marionette Master | +1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 World of Games, +1 Marionette Master |
 | Dimensional Selection | +1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 World of Games, +1 Dimensional Selection |
 | Electric Whip Lass | +1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 World of Games, +1 Electric Whip Lass |
 | City of Babelon | +1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 World of Games, +1 City of Babelon |
-| Encroached World | -1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 Encroached World, +1 Monster Litterateur |
-| Isaac, Congenial Engineer | -1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 Isaac, Congenial Engineer, +1 Monster Litterateur |
+| Encroached World | -1 | 128 | 0.5312 | [0.4452, 0.6155] | -1 Encroached World, +1 Monster Litterateur |
 | Scarlet, Anathema of Dislocation | -1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 Scarlet, Anathema of Dislocation, +1 Monster Litterateur |
 | Sandalphon, Primarch Successor | -1 | 64 | 0.5312 | [0.4107, 0.6482] | -1 Sandalphon, Primarch Successor, +1 Monster Litterateur |
 | Twindrone Engineer | +1 | 128 | 0.5234 | [0.4375, 0.608] | -1 World of Games, +1 Twindrone Engineer |
+| Substandard Puppet | +1 | 192 | 0.5208 | [0.4505, 0.5904] | -1 World of Games, +1 Substandard Puppet |
 | Kitty Cannoneer | +1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 World of Games, +1 Kitty Cannoneer |
 | Quake Goliath | +1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 World of Games, +1 Quake Goliath |
 | Leah, Bellringer Angel | +1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 World of Games, +1 Leah, Bellringer Angel |
 | Vyrn, Bestest Pal | +1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 World of Games, +1 Vyrn, Bestest Pal |
 | Altaro Superfan | +1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 World of Games, +1 Altaro Superfan |
 | Muddled Onlooker | +1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 World of Games, +1 Muddled Onlooker |
-| Sho, Reborn Night King | -1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 Sho, Reborn Night King, +1 Monster Litterateur |
+| Isaac, Congenial Engineer | -1 | 128 | 0.5156 | [0.4299, 0.6005] | -1 Isaac, Congenial Engineer, +1 Monster Litterateur |
 | Yog-Zentha, Eld Axe | -1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 Yog-Zentha, Eld Axe, +1 Monster Litterateur |
 | Ludicrous Ordnance | -1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 Ludicrous Ordnance, +1 Monster Litterateur |
 | Eudie, Your Dependable Mentor | -1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 Eudie, Your Dependable Mentor, +1 Monster Litterateur |
 | Aizeden, Killshot Revenant | -1 | 64 | 0.5156 | [0.3958, 0.6337] | -1 Aizeden, Killshot Revenant, +1 Monster Litterateur |
 | Ilsa, Brutal Drill Sergeant | +1 | 128 | 0.5078 | [0.4222, 0.5929] | -1 World of Games, +1 Ilsa, Brutal Drill Sergeant |
+| Stone Breaker | -1 | 128 | 0.5078 | [0.4222, 0.5929] | -1 Stone Breaker, +1 Monster Litterateur |
 | Monster Litterateur | +1 | 64 | 0.5 | [0.381, 0.619] | -1 World of Games, +1 Monster Litterateur |
 | Hamsa, Sculpted Divinity | +1 | 64 | 0.5 | [0.381, 0.619] | -1 World of Games, +1 Hamsa, Sculpted Divinity |
 | Hedonistic Socialite | +1 | 64 | 0.5 | [0.381, 0.619] | -1 World of Games, +1 Hedonistic Socialite |
 | Mecha Cavalier | +1 | 64 | 0.5 | [0.381, 0.619] | -1 World of Games, +1 Mecha Cavalier |
 | Detective's Lens | +1 | 64 | 0.5 | [0.381, 0.619] | -1 World of Games, +1 Detective's Lens |
 | Zerk, Artifact Manipulator | -1 | 64 | 0.5 | [0.381, 0.619] | -1 Zerk, Artifact Manipulator, +1 Monster Litterateur |
-| Stone Breaker | -1 | 64 | 0.5 | [0.381, 0.619] | -1 Stone Breaker, +1 Monster Litterateur |
 | Brilliant Inventor | -1 | 64 | 0.5 | [0.381, 0.619] | -1 Brilliant Inventor, +1 Monster Litterateur |
 | Myuu, Hot on His Heels | -1 | 64 | 0.5 | [0.381, 0.619] | -1 Myuu, Hot on His Heels, +1 Monster Litterateur |
 | Cassius, Sky-Yearning Arrival | +1 | 64 | 0.4844 | [0.3663, 0.6042] | -1 World of Games, +1 Cassius, Sky-Yearning Arrival |
