@@ -3,67 +3,67 @@
 - verdict: DATA OK
 - teacher: `h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=results/run106/leaf106rq.json,mull=leaf,mulls=256`
 - engine: `6eb75b762615ff5ea2df9fa533f6131b95a8df49`, seed 11101
-- games: 8192 of 8192 planned (0 stopped at 1000 decisions, 0 raised errors, 0 unreadable files moved aside); 5.06 h in 2 segment(s), 1617.6 games/h
-- replay check (every game replayed from its seed and actions): 8192 of 8192 (100.00 %)
-- check: search decisions that played a candidate with the best aggregate: 500138 of 500138 (100.00 %)
-- check: candidates whose aggregate is the mean of their worlds: 2675054 of 2675054 (100.00 %)
-- decisions: 670800; with two or more candidates: 510884
-- paths: {'search': 507728, 'single_legal': 107966, 'take_kill': 32520, 'mulligan': 16384, 'take_kill_roll': 2962, 'holdback_trade': 2120, 'holdback_resample': 1036, 'consensus_lethal': 84}
-- candidates per decision (2+): {'n': 510884, 'mean': 5.236, 'median': 4, 'p90': 9, 'p99': 16, 'max': 36}
-- duplicate candidates (same values, line ends and lengths in every world as an earlier candidate): 133451 of 2540098 (5.25 %)
-- gap between the best and second-best aggregate: {'n': 510884, 'mean': 3.669, 'median': 1.005, 'p90': 9.556, 'p99': 36.881, 'max': 160.0}
-- hbk ran 5164 times, flipped 1036; hbcheck ran 4128 times; lostrank ran 7590 times (played another move than the first best-scored one: 5829; left out of the search check)
-- world line ends over all candidates (21400432; O = opp_open, N = opp_next, W = own_next, X = next_leaf, ? = unknown): {'o': 7427264, 'O': 6717040, 'C': 3039631, 'L': 1664357, 't': 1410892, 'D': 1065588, 'T': 39900, 'c': 35319, 'd': 441}
-- seconds per decision, one core: {'n': 670800, 'mean': 0.756, 'median': 0.187, 'p90': 2.307, 'p99': 5.795, 'max': 31.87}
-- seconds per search decision, one core: {'n': 507728, 'mean': 0.984, 'median': 0.398, 'p90': 2.724, 'p99': 6.238, 'max': 21.744}
-- seconds per turn (all of one player's decisions in a turn), one core: {'n': 135463, 'mean': 3.718, 'median': 1.166, 'p90': 10.824, 'p99': 28.325, 'max': 108.513}
-- decisions per game: {'n': 8192, 'mean': 81.885, 'median': 78, 'p90': 117, 'p99': 164, 'max': 219}; turns: {'n': 8192, 'mean': 8.539, 'median': 8, 'p90': 11, 'p99': 15, 'max': 19}
-- first-seat win rate: 0.5277 over 8192 decisive games
-- data: 157.1 MB in 8192 files; archive teach111-games.jsonl.gz 152.8 MB
+- games: 32768 of 32768 planned (0 stopped at 1000 decisions, 0 raised errors, 0 unreadable files moved aside); 19.32 h in 26 segment(s), 1695.9 games/h
+- replay check (every game replayed from its seed and actions): 32768 of 32768 (100.00 %)
+- check: search decisions that played a candidate with the best aggregate: 2005119 of 2005119 (100.00 %)
+- check: candidates whose aggregate is the mean of their worlds: 10722169 of 10722169 (100.00 %)
+- decisions: 2687565; with two or more candidates: 2047717
+- paths: {'search': 2035036, 'single_legal': 431480, 'take_kill': 130940, 'mulligan': 65536, 'take_kill_roll': 11519, 'holdback_trade': 8478, 'holdback_resample': 4203, 'consensus_lethal': 373}
+- candidates per decision (2+): {'n': 2047717, 'mean': 5.236, 'median': 4, 'p90': 9, 'p99': 16, 'max': 39}
+- duplicate candidates (same values, line ends and lengths in every world as an earlier candidate): 534484 of 10179659 (5.25 %)
+- gap between the best and second-best aggregate: {'n': 2047717, 'mean': 3.696, 'median': 1.01, 'p90': 9.591, 'p99': 37.398, 'max': 160.0}
+- hbk ran 20746 times, flipped 4203; hbcheck ran 16543 times; lostrank ran 29917 times (played another move than the first best-scored one: 23154; left out of the search check)
+- world line ends over all candidates (85777352; O = opp_open, N = opp_next, W = own_next, X = next_leaf, ? = unknown): {'o': 29774253, 'O': 26867004, 'C': 12178853, 'L': 6749360, 't': 5642824, 'D': 4279661, 'T': 148619, 'c': 134306, 'd': 2472}
+- seconds per decision, one core: {'n': 2687565, 'mean': 0.714, 'median': 0.169, 'p90': 2.185, 'p99': 5.522, 'max': 31.87}
+- seconds per search decision, one core: {'n': 2035036, 'mean': 0.929, 'median': 0.369, 'p90': 2.582, 'p99': 5.948, 'max': 23.211}
+- seconds per turn (all of one player's decisions in a turn), one core: {'n': 542071, 'mean': 3.515, 'median': 1.06, 'p90': 10.289, 'p99': 27.207, 'max': 108.513}
+- decisions per game: {'n': 32768, 'mean': 82.018, 'median': 78, 'p90': 117, 'p99': 160, 'max': 260}; turns: {'n': 32768, 'mean': 8.538, 'median': 8, 'p90': 11, 'p99': 14, 'max': 21}
+- first-seat win rate: 0.5226 over 32768 decisive games
+- data: 629.4 MB in 32768 files; archive teach111-games.jsonl.gz 612.4 MB
 
 ## Exploration
 
-- the exploring seat: win rate 0.1385 over 8192 games; runecraft 0.1191 (2048), swordcraft 0.1914 (2048), havencraft 0.1255 (2048), dragoncraft 0.1182 (2048); rebuilt decks 0.2078, scratch decks 0.0693; going first 0.1663, second 0.1108
-- exploration-pool cards played in a deck: 315 of 315; decks per card: {'n': 315, 'mean': 628.146, 'median': 492, 'p90': 1339, 'p99': 2153, 'max': 2698}; fewest: [(236, '10532110'), (239, '10432310'), (245, '10731310'), (247, '10921120'), (251, '10061210')]
+- the exploring seat: win rate 0.1327 over 32768 games; runecraft 0.1079 (8192), swordcraft 0.1783 (8192), havencraft 0.1168 (8192), dragoncraft 0.1277 (8192); rebuilt decks 0.1985, scratch decks 0.0668; going first 0.1553, second 0.11
+- exploration-pool cards played in a deck: 315 of 315; decks per card: {'n': 315, 'mean': 2513.451, 'median': 2025, 'p90': 5265, 'p99': 8714, 'max': 10465}; fewest: [(1000, '10523110'), (1014, '10021120'), (1014, '10061210'), (1014, '10623110'), (1024, '10532110')]
 - cards in the exploring decks of the games that raised errors (most often first): none
 
 | opponent list | the exploring seat's win rate (games) | runecraft | swordcraft | havencraft | dragoncraft |
 |---|---|---|---|---|---|
-| meta-abyss-aggro | 0.2246 (512) | 0.2188 | 0.2656 | 0.2188 | 0.1953 |
-| meta-abyss-midrange | 0.1113 (512) | 0.0859 | 0.1406 | 0.1562 | 0.0625 |
-| meta-dragon-aggro | 0.2754 (512) | 0.3281 | 0.3594 | 0.2812 | 0.1328 |
-| meta-dragon-ramp | 0.1094 (512) | 0.0938 | 0.2188 | 0.0547 | 0.0703 |
-| meta-forest-combo | 0.1348 (512) | 0.1172 | 0.1641 | 0.1484 | 0.1094 |
-| meta-haven-amulet | 0.1777 (512) | 0.1406 | 0.2266 | 0.1172 | 0.2266 |
-| meta-haven-evo | 0.0859 (512) | 0.0781 | 0.0859 | 0.0312 | 0.1484 |
-| meta-haven-kukishiro | 0.1348 (512) | 0.1016 | 0.2031 | 0.0938 | 0.1406 |
-| meta-portal-af | 0.0527 (512) | 0.0234 | 0.0859 | 0.0625 | 0.0391 |
-| meta-portal-cutthroat | 0.1055 (512) | 0.0781 | 0.1875 | 0.0547 | 0.1016 |
-| meta-portal-evo | 0.0879 (512) | 0.0547 | 0.1094 | 0.0938 | 0.0938 |
-| meta-rune-crystal | 0.2363 (512) | 0.1953 | 0.3125 | 0.2578 | 0.1797 |
-| meta-rune-spell | 0.1816 (512) | 0.1797 | 0.2344 | 0.1797 | 0.1328 |
-| meta-rune-test-subject | 0.0801 (512) | 0.0547 | 0.1016 | 0.0781 | 0.0859 |
-| meta-sword-loot | 0.1309 (512) | 0.1016 | 0.2109 | 0.0938 | 0.1172 |
-| meta-sword-rally | 0.0879 (512) | 0.0547 | 0.1562 | 0.0859 | 0.0547 |
+| meta-abyss-aggro | 0.2314 (2048) | 0.2207 | 0.293 | 0.207 | 0.2051 |
+| meta-abyss-midrange | 0.1064 (2048) | 0.0723 | 0.1191 | 0.1348 | 0.0996 |
+| meta-dragon-aggro | 0.2603 (2048) | 0.2637 | 0.3594 | 0.2344 | 0.1836 |
+| meta-dragon-ramp | 0.1279 (2048) | 0.0938 | 0.207 | 0.0605 | 0.1504 |
+| meta-forest-combo | 0.1289 (2048) | 0.1016 | 0.1641 | 0.1465 | 0.1035 |
+| meta-haven-amulet | 0.1704 (2048) | 0.1426 | 0.2266 | 0.1133 | 0.1992 |
+| meta-haven-evo | 0.0933 (2048) | 0.0605 | 0.1191 | 0.0508 | 0.1426 |
+| meta-haven-kukishiro | 0.1196 (2048) | 0.0762 | 0.168 | 0.1016 | 0.1328 |
+| meta-portal-af | 0.0571 (2048) | 0.0371 | 0.0664 | 0.0742 | 0.0508 |
+| meta-portal-cutthroat | 0.103 (2048) | 0.084 | 0.1602 | 0.0742 | 0.0938 |
+| meta-portal-evo | 0.0771 (2048) | 0.0566 | 0.0957 | 0.0859 | 0.0703 |
+| meta-rune-crystal | 0.2124 (2048) | 0.1797 | 0.3047 | 0.1914 | 0.1738 |
+| meta-rune-spell | 0.1763 (2048) | 0.1348 | 0.2168 | 0.1953 | 0.1582 |
+| meta-rune-test-subject | 0.0703 (2048) | 0.0566 | 0.0781 | 0.0605 | 0.0859 |
+| meta-sword-loot | 0.1064 (2048) | 0.0898 | 0.1582 | 0.0703 | 0.1074 |
+| meta-sword-rally | 0.082 (2048) | 0.0566 | 0.1172 | 0.0684 | 0.0859 |
 
 ## Win rate by deck (both seats; the exploration decks together as one row)
 
 | deck | win rate |
 |---|---|
-| meta-portal-af | 0.947 |
-| meta-rune-test-subject | 0.920 |
-| meta-haven-evo | 0.914 |
-| meta-portal-evo | 0.912 |
-| meta-sword-rally | 0.912 |
-| meta-portal-cutthroat | 0.894 |
-| meta-dragon-ramp | 0.891 |
-| meta-abyss-midrange | 0.889 |
-| meta-sword-loot | 0.869 |
-| meta-forest-combo | 0.865 |
-| meta-haven-kukishiro | 0.865 |
-| meta-haven-amulet | 0.822 |
-| meta-rune-spell | 0.818 |
-| meta-abyss-aggro | 0.775 |
-| meta-rune-crystal | 0.764 |
-| meta-dragon-aggro | 0.725 |
-| rshd-explore | 0.139 |
+| meta-portal-af | 0.943 |
+| meta-rune-test-subject | 0.930 |
+| meta-portal-evo | 0.923 |
+| meta-sword-rally | 0.918 |
+| meta-haven-evo | 0.907 |
+| meta-portal-cutthroat | 0.897 |
+| meta-abyss-midrange | 0.894 |
+| meta-sword-loot | 0.894 |
+| meta-haven-kukishiro | 0.880 |
+| meta-dragon-ramp | 0.872 |
+| meta-forest-combo | 0.871 |
+| meta-haven-amulet | 0.830 |
+| meta-rune-spell | 0.824 |
+| meta-rune-crystal | 0.788 |
+| meta-abyss-aggro | 0.769 |
+| meta-dragon-aggro | 0.740 |
+| rshd-explore | 0.133 |

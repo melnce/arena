@@ -3,589 +3,589 @@
   "teacher": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=results/run106/leaf106rq.json,mull=leaf,mulls=256",
   "engine": "6eb75b762615ff5ea2df9fa533f6131b95a8df49",
   "seed": 11101,
-  "games": 8192,
-  "games_planned": 8192,
-  "replay_ok": 8192,
+  "games": 32768,
+  "games_planned": 32768,
+  "replay_ok": 32768,
   "replay_mismatch": [],
   "unreadable_moved_aside": [],
   "aborted": 0,
   "games_with_errors": [],
-  "decisions": 670800,
-  "decisions_with_2plus_candidates": 510884,
+  "decisions": 2687565,
+  "decisions_with_2plus_candidates": 2047717,
   "paths": {
-    "search": 507728,
-    "single_legal": 107966,
-    "take_kill": 32520,
-    "mulligan": 16384,
-    "take_kill_roll": 2962,
-    "holdback_trade": 2120,
-    "holdback_resample": 1036,
-    "consensus_lethal": 84
+    "search": 2035036,
+    "single_legal": 431480,
+    "take_kill": 130940,
+    "mulligan": 65536,
+    "take_kill_roll": 11519,
+    "holdback_trade": 8478,
+    "holdback_resample": 4203,
+    "consensus_lethal": 373
   },
   "candidates_per_decision": {
-    "n": 510884,
+    "n": 2047717,
     "mean": 5.236,
     "median": 4,
     "p90": 9,
     "p99": 16,
-    "max": 36
+    "max": 39
   },
   "duplicate_candidates": {
     "share": 0.0525,
-    "count": 133451,
-    "of": 2540098
+    "count": 534484,
+    "of": 10179659
   },
   "top_gap": {
-    "n": 510884,
-    "mean": 3.669,
-    "median": 1.005,
-    "p90": 9.556,
-    "p99": 36.881,
+    "n": 2047717,
+    "mean": 3.696,
+    "median": 1.01,
+    "p90": 9.591,
+    "p99": 37.398,
     "max": 160.0
   },
   "check_search_played_best": {
-    "ok": 500138,
-    "of": 500138
+    "ok": 2005119,
+    "of": 2005119
   },
   "check_aggregate_is_world_mean": {
-    "ok": 2675054,
-    "of": 2675054
+    "ok": 10722169,
+    "of": 10722169
   },
-  "hbk_ran": 5164,
-  "hbk_flipped": 1036,
-  "hbcheck_ran": 4128,
-  "lostrank_ran": 7590,
-  "lostrank_not_first_best": 5829,
+  "hbk_ran": 20746,
+  "hbk_flipped": 4203,
+  "hbcheck_ran": 16543,
+  "lostrank_ran": 29917,
+  "lostrank_not_first_best": 23154,
   "line_ends": {
-    "o": 7427264,
-    "O": 6717040,
-    "C": 3039631,
-    "L": 1664357,
-    "t": 1410892,
-    "D": 1065588,
-    "T": 39900,
-    "c": 35319,
-    "d": 441
+    "o": 29774253,
+    "O": 26867004,
+    "C": 12178853,
+    "L": 6749360,
+    "t": 5642824,
+    "D": 4279661,
+    "T": 148619,
+    "c": 134306,
+    "d": 2472
   },
   "decision_seconds": {
-    "n": 670800,
-    "mean": 0.756,
-    "median": 0.187,
-    "p90": 2.307,
-    "p99": 5.795,
+    "n": 2687565,
+    "mean": 0.714,
+    "median": 0.169,
+    "p90": 2.185,
+    "p99": 5.522,
     "max": 31.87
   },
   "search_decision_seconds": {
-    "n": 507728,
-    "mean": 0.984,
-    "median": 0.398,
-    "p90": 2.724,
-    "p99": 6.238,
-    "max": 21.744
+    "n": 2035036,
+    "mean": 0.929,
+    "median": 0.369,
+    "p90": 2.582,
+    "p99": 5.948,
+    "max": 23.211
   },
   "turn_seconds": {
-    "n": 135463,
-    "mean": 3.718,
-    "median": 1.166,
-    "p90": 10.824,
-    "p99": 28.325,
+    "n": 542071,
+    "mean": 3.515,
+    "median": 1.06,
+    "p90": 10.289,
+    "p99": 27.207,
     "max": 108.513
   },
   "game_seconds_per_core": {
-    "n": 8192,
-    "mean": 61.941,
-    "median": 51.865,
-    "p90": 117.752,
-    "p99": 198.682,
+    "n": 32768,
+    "mean": 58.555,
+    "median": 49.204,
+    "p90": 111.657,
+    "p99": 189.685,
     "max": 377.617
   },
   "decisions_per_game": {
-    "n": 8192,
-    "mean": 81.885,
+    "n": 32768,
+    "mean": 82.018,
     "median": 78,
     "p90": 117,
-    "p99": 164,
-    "max": 219
+    "p99": 160,
+    "max": 260
   },
   "turns": {
-    "n": 8192,
-    "mean": 8.539,
+    "n": 32768,
+    "mean": 8.538,
     "median": 8,
     "p90": 11,
-    "p99": 15,
-    "max": 19
+    "p99": 14,
+    "max": 21
   },
-  "first_seat_win_rate": 0.5277,
-  "decisive": 8192,
+  "first_seat_win_rate": 0.5226,
+  "decisive": 32768,
   "deck_win_rate": {
-    "meta-abyss-aggro": 0.7754,
-    "meta-abyss-midrange": 0.8887,
-    "meta-dragon-aggro": 0.7246,
-    "meta-dragon-ramp": 0.8906,
-    "meta-forest-combo": 0.8652,
-    "meta-haven-amulet": 0.8223,
-    "meta-haven-evo": 0.9141,
-    "meta-haven-kukishiro": 0.8652,
-    "meta-portal-af": 0.9473,
-    "meta-portal-cutthroat": 0.8945,
-    "meta-portal-evo": 0.9121,
-    "meta-rune-crystal": 0.7637,
-    "meta-rune-spell": 0.8184,
-    "meta-rune-test-subject": 0.9199,
-    "meta-sword-loot": 0.8691,
-    "meta-sword-rally": 0.9121,
-    "rshd-explore": 0.1385
+    "meta-abyss-aggro": 0.7686,
+    "meta-abyss-midrange": 0.8936,
+    "meta-dragon-aggro": 0.7397,
+    "meta-dragon-ramp": 0.8721,
+    "meta-forest-combo": 0.8711,
+    "meta-haven-amulet": 0.8296,
+    "meta-haven-evo": 0.9067,
+    "meta-haven-kukishiro": 0.8804,
+    "meta-portal-af": 0.9429,
+    "meta-portal-cutthroat": 0.897,
+    "meta-portal-evo": 0.9229,
+    "meta-rune-crystal": 0.7876,
+    "meta-rune-spell": 0.8237,
+    "meta-rune-test-subject": 0.9297,
+    "meta-sword-loot": 0.8936,
+    "meta-sword-rally": 0.918,
+    "rshd-explore": 0.1327
   },
-  "segments": 2,
-  "wall_hours": 5.06,
-  "games_per_hour": 1617.6,
-  "data_mb": 157.1,
-  "archive_mb": 152.8,
+  "segments": 26,
+  "wall_hours": 19.32,
+  "games_per_hour": 1695.9,
+  "data_mb": 629.4,
+  "archive_mb": 612.4,
   "explore_win_rate": {
     "all": [
-      1135,
-      8192,
-      0.1385
+      4348,
+      32768,
+      0.1327
     ],
     "class dragoncraft": [
-      242,
-      2048,
-      0.1182
+      1046,
+      8192,
+      0.1277
     ],
     "class havencraft": [
-      257,
-      2048,
-      0.1255
+      957,
+      8192,
+      0.1168
     ],
     "class runecraft": [
-      244,
-      2048,
-      0.1191
+      884,
+      8192,
+      0.1079
     ],
     "class swordcraft": [
-      392,
-      2048,
-      0.1914
+      1461,
+      8192,
+      0.1783
     ],
     "dragoncraft vs meta-abyss-aggro": [
-      25,
-      128,
-      0.1953
+      105,
+      512,
+      0.2051
     ],
     "dragoncraft vs meta-abyss-midrange": [
-      8,
-      128,
-      0.0625
+      51,
+      512,
+      0.0996
     ],
     "dragoncraft vs meta-dragon-aggro": [
-      17,
-      128,
-      0.1328
+      94,
+      512,
+      0.1836
     ],
     "dragoncraft vs meta-dragon-ramp": [
-      9,
-      128,
-      0.0703
+      77,
+      512,
+      0.1504
     ],
     "dragoncraft vs meta-forest-combo": [
-      14,
-      128,
-      0.1094
+      53,
+      512,
+      0.1035
     ],
     "dragoncraft vs meta-haven-amulet": [
-      29,
-      128,
-      0.2266
+      102,
+      512,
+      0.1992
     ],
     "dragoncraft vs meta-haven-evo": [
-      19,
-      128,
-      0.1484
+      73,
+      512,
+      0.1426
     ],
     "dragoncraft vs meta-haven-kukishiro": [
-      18,
-      128,
-      0.1406
-    ],
-    "dragoncraft vs meta-portal-af": [
-      5,
-      128,
-      0.0391
-    ],
-    "dragoncraft vs meta-portal-cutthroat": [
-      13,
-      128,
-      0.1016
-    ],
-    "dragoncraft vs meta-portal-evo": [
-      12,
-      128,
-      0.0938
-    ],
-    "dragoncraft vs meta-rune-crystal": [
-      23,
-      128,
-      0.1797
-    ],
-    "dragoncraft vs meta-rune-spell": [
-      17,
-      128,
+      68,
+      512,
       0.1328
     ],
-    "dragoncraft vs meta-rune-test-subject": [
-      11,
-      128,
-      0.0859
-    ],
-    "dragoncraft vs meta-sword-loot": [
-      15,
-      128,
-      0.1172
-    ],
-    "dragoncraft vs meta-sword-rally": [
-      7,
-      128,
-      0.0547
-    ],
-    "havencraft vs meta-abyss-aggro": [
-      28,
-      128,
-      0.2188
-    ],
-    "havencraft vs meta-abyss-midrange": [
-      20,
-      128,
-      0.1562
-    ],
-    "havencraft vs meta-dragon-aggro": [
-      36,
-      128,
-      0.2812
-    ],
-    "havencraft vs meta-dragon-ramp": [
-      7,
-      128,
-      0.0547
-    ],
-    "havencraft vs meta-forest-combo": [
-      19,
-      128,
-      0.1484
-    ],
-    "havencraft vs meta-haven-amulet": [
-      15,
-      128,
-      0.1172
-    ],
-    "havencraft vs meta-haven-evo": [
-      4,
-      128,
-      0.0312
-    ],
-    "havencraft vs meta-haven-kukishiro": [
-      12,
-      128,
-      0.0938
-    ],
-    "havencraft vs meta-portal-af": [
-      8,
-      128,
-      0.0625
-    ],
-    "havencraft vs meta-portal-cutthroat": [
-      7,
-      128,
-      0.0547
-    ],
-    "havencraft vs meta-portal-evo": [
-      12,
-      128,
-      0.0938
-    ],
-    "havencraft vs meta-rune-crystal": [
-      33,
-      128,
-      0.2578
-    ],
-    "havencraft vs meta-rune-spell": [
-      23,
-      128,
-      0.1797
-    ],
-    "havencraft vs meta-rune-test-subject": [
-      10,
-      128,
-      0.0781
-    ],
-    "havencraft vs meta-sword-loot": [
-      12,
-      128,
-      0.0938
-    ],
-    "havencraft vs meta-sword-rally": [
-      11,
-      128,
-      0.0859
-    ],
-    "kind rebuilt": [
-      851,
-      4096,
-      0.2078
-    ],
-    "kind scratch": [
-      284,
-      4096,
-      0.0693
-    ],
-    "runecraft vs meta-abyss-aggro": [
-      28,
-      128,
-      0.2188
-    ],
-    "runecraft vs meta-abyss-midrange": [
-      11,
-      128,
-      0.0859
-    ],
-    "runecraft vs meta-dragon-aggro": [
-      42,
-      128,
-      0.3281
-    ],
-    "runecraft vs meta-dragon-ramp": [
-      12,
-      128,
-      0.0938
-    ],
-    "runecraft vs meta-forest-combo": [
-      15,
-      128,
-      0.1172
-    ],
-    "runecraft vs meta-haven-amulet": [
-      18,
-      128,
-      0.1406
-    ],
-    "runecraft vs meta-haven-evo": [
-      10,
-      128,
-      0.0781
-    ],
-    "runecraft vs meta-haven-kukishiro": [
-      13,
-      128,
-      0.1016
-    ],
-    "runecraft vs meta-portal-af": [
-      3,
-      128,
-      0.0234
-    ],
-    "runecraft vs meta-portal-cutthroat": [
-      10,
-      128,
-      0.0781
-    ],
-    "runecraft vs meta-portal-evo": [
-      7,
-      128,
-      0.0547
-    ],
-    "runecraft vs meta-rune-crystal": [
-      25,
-      128,
-      0.1953
-    ],
-    "runecraft vs meta-rune-spell": [
-      23,
-      128,
-      0.1797
-    ],
-    "runecraft vs meta-rune-test-subject": [
-      7,
-      128,
-      0.0547
-    ],
-    "runecraft vs meta-sword-loot": [
-      13,
-      128,
-      0.1016
-    ],
-    "runecraft vs meta-sword-rally": [
-      7,
-      128,
-      0.0547
-    ],
-    "swordcraft vs meta-abyss-aggro": [
-      34,
-      128,
-      0.2656
-    ],
-    "swordcraft vs meta-abyss-midrange": [
-      18,
-      128,
-      0.1406
-    ],
-    "swordcraft vs meta-dragon-aggro": [
-      46,
-      128,
-      0.3594
-    ],
-    "swordcraft vs meta-dragon-ramp": [
-      28,
-      128,
-      0.2188
-    ],
-    "swordcraft vs meta-forest-combo": [
-      21,
-      128,
-      0.1641
-    ],
-    "swordcraft vs meta-haven-amulet": [
-      29,
-      128,
-      0.2266
-    ],
-    "swordcraft vs meta-haven-evo": [
-      11,
-      128,
-      0.0859
-    ],
-    "swordcraft vs meta-haven-kukishiro": [
+    "dragoncraft vs meta-portal-af": [
       26,
-      128,
-      0.2031
-    ],
-    "swordcraft vs meta-portal-af": [
-      11,
-      128,
-      0.0859
-    ],
-    "swordcraft vs meta-portal-cutthroat": [
-      24,
-      128,
-      0.1875
-    ],
-    "swordcraft vs meta-portal-evo": [
-      14,
-      128,
-      0.1094
-    ],
-    "swordcraft vs meta-rune-crystal": [
-      40,
-      128,
-      0.3125
-    ],
-    "swordcraft vs meta-rune-spell": [
-      30,
-      128,
-      0.2344
-    ],
-    "swordcraft vs meta-rune-test-subject": [
-      13,
-      128,
-      0.1016
-    ],
-    "swordcraft vs meta-sword-loot": [
-      27,
-      128,
-      0.2109
-    ],
-    "swordcraft vs meta-sword-rally": [
-      20,
-      128,
-      0.1562
-    ],
-    "vs meta-abyss-aggro": [
-      115,
       512,
-      0.2246
+      0.0508
     ],
-    "vs meta-abyss-midrange": [
-      57,
+    "dragoncraft vs meta-portal-cutthroat": [
+      48,
       512,
-      0.1113
+      0.0938
     ],
-    "vs meta-dragon-aggro": [
-      141,
+    "dragoncraft vs meta-portal-evo": [
+      36,
       512,
-      0.2754
+      0.0703
     ],
-    "vs meta-dragon-ramp": [
-      56,
+    "dragoncraft vs meta-rune-crystal": [
+      89,
       512,
-      0.1094
+      0.1738
     ],
-    "vs meta-forest-combo": [
-      69,
+    "dragoncraft vs meta-rune-spell": [
+      81,
       512,
-      0.1348
+      0.1582
     ],
-    "vs meta-haven-amulet": [
-      91,
-      512,
-      0.1777
-    ],
-    "vs meta-haven-evo": [
+    "dragoncraft vs meta-rune-test-subject": [
       44,
       512,
       0.0859
     ],
-    "vs meta-haven-kukishiro": [
+    "dragoncraft vs meta-sword-loot": [
+      55,
+      512,
+      0.1074
+    ],
+    "dragoncraft vs meta-sword-rally": [
+      44,
+      512,
+      0.0859
+    ],
+    "havencraft vs meta-abyss-aggro": [
+      106,
+      512,
+      0.207
+    ],
+    "havencraft vs meta-abyss-midrange": [
       69,
       512,
       0.1348
     ],
-    "vs meta-portal-af": [
-      27,
+    "havencraft vs meta-dragon-aggro": [
+      120,
       512,
-      0.0527
+      0.2344
+    ],
+    "havencraft vs meta-dragon-ramp": [
+      31,
+      512,
+      0.0605
+    ],
+    "havencraft vs meta-forest-combo": [
+      75,
+      512,
+      0.1465
+    ],
+    "havencraft vs meta-haven-amulet": [
+      58,
+      512,
+      0.1133
+    ],
+    "havencraft vs meta-haven-evo": [
+      26,
+      512,
+      0.0508
+    ],
+    "havencraft vs meta-haven-kukishiro": [
+      52,
+      512,
+      0.1016
+    ],
+    "havencraft vs meta-portal-af": [
+      38,
+      512,
+      0.0742
+    ],
+    "havencraft vs meta-portal-cutthroat": [
+      38,
+      512,
+      0.0742
+    ],
+    "havencraft vs meta-portal-evo": [
+      44,
+      512,
+      0.0859
+    ],
+    "havencraft vs meta-rune-crystal": [
+      98,
+      512,
+      0.1914
+    ],
+    "havencraft vs meta-rune-spell": [
+      100,
+      512,
+      0.1953
+    ],
+    "havencraft vs meta-rune-test-subject": [
+      31,
+      512,
+      0.0605
+    ],
+    "havencraft vs meta-sword-loot": [
+      36,
+      512,
+      0.0703
+    ],
+    "havencraft vs meta-sword-rally": [
+      35,
+      512,
+      0.0684
+    ],
+    "kind rebuilt": [
+      3253,
+      16384,
+      0.1985
+    ],
+    "kind scratch": [
+      1095,
+      16384,
+      0.0668
+    ],
+    "runecraft vs meta-abyss-aggro": [
+      113,
+      512,
+      0.2207
+    ],
+    "runecraft vs meta-abyss-midrange": [
+      37,
+      512,
+      0.0723
+    ],
+    "runecraft vs meta-dragon-aggro": [
+      135,
+      512,
+      0.2637
+    ],
+    "runecraft vs meta-dragon-ramp": [
+      48,
+      512,
+      0.0938
+    ],
+    "runecraft vs meta-forest-combo": [
+      52,
+      512,
+      0.1016
+    ],
+    "runecraft vs meta-haven-amulet": [
+      73,
+      512,
+      0.1426
+    ],
+    "runecraft vs meta-haven-evo": [
+      31,
+      512,
+      0.0605
+    ],
+    "runecraft vs meta-haven-kukishiro": [
+      39,
+      512,
+      0.0762
+    ],
+    "runecraft vs meta-portal-af": [
+      19,
+      512,
+      0.0371
+    ],
+    "runecraft vs meta-portal-cutthroat": [
+      43,
+      512,
+      0.084
+    ],
+    "runecraft vs meta-portal-evo": [
+      29,
+      512,
+      0.0566
+    ],
+    "runecraft vs meta-rune-crystal": [
+      92,
+      512,
+      0.1797
+    ],
+    "runecraft vs meta-rune-spell": [
+      69,
+      512,
+      0.1348
+    ],
+    "runecraft vs meta-rune-test-subject": [
+      29,
+      512,
+      0.0566
+    ],
+    "runecraft vs meta-sword-loot": [
+      46,
+      512,
+      0.0898
+    ],
+    "runecraft vs meta-sword-rally": [
+      29,
+      512,
+      0.0566
+    ],
+    "swordcraft vs meta-abyss-aggro": [
+      150,
+      512,
+      0.293
+    ],
+    "swordcraft vs meta-abyss-midrange": [
+      61,
+      512,
+      0.1191
+    ],
+    "swordcraft vs meta-dragon-aggro": [
+      184,
+      512,
+      0.3594
+    ],
+    "swordcraft vs meta-dragon-ramp": [
+      106,
+      512,
+      0.207
+    ],
+    "swordcraft vs meta-forest-combo": [
+      84,
+      512,
+      0.1641
+    ],
+    "swordcraft vs meta-haven-amulet": [
+      116,
+      512,
+      0.2266
+    ],
+    "swordcraft vs meta-haven-evo": [
+      61,
+      512,
+      0.1191
+    ],
+    "swordcraft vs meta-haven-kukishiro": [
+      86,
+      512,
+      0.168
+    ],
+    "swordcraft vs meta-portal-af": [
+      34,
+      512,
+      0.0664
+    ],
+    "swordcraft vs meta-portal-cutthroat": [
+      82,
+      512,
+      0.1602
+    ],
+    "swordcraft vs meta-portal-evo": [
+      49,
+      512,
+      0.0957
+    ],
+    "swordcraft vs meta-rune-crystal": [
+      156,
+      512,
+      0.3047
+    ],
+    "swordcraft vs meta-rune-spell": [
+      111,
+      512,
+      0.2168
+    ],
+    "swordcraft vs meta-rune-test-subject": [
+      40,
+      512,
+      0.0781
+    ],
+    "swordcraft vs meta-sword-loot": [
+      81,
+      512,
+      0.1582
+    ],
+    "swordcraft vs meta-sword-rally": [
+      60,
+      512,
+      0.1172
+    ],
+    "vs meta-abyss-aggro": [
+      474,
+      2048,
+      0.2314
+    ],
+    "vs meta-abyss-midrange": [
+      218,
+      2048,
+      0.1064
+    ],
+    "vs meta-dragon-aggro": [
+      533,
+      2048,
+      0.2603
+    ],
+    "vs meta-dragon-ramp": [
+      262,
+      2048,
+      0.1279
+    ],
+    "vs meta-forest-combo": [
+      264,
+      2048,
+      0.1289
+    ],
+    "vs meta-haven-amulet": [
+      349,
+      2048,
+      0.1704
+    ],
+    "vs meta-haven-evo": [
+      191,
+      2048,
+      0.0933
+    ],
+    "vs meta-haven-kukishiro": [
+      245,
+      2048,
+      0.1196
+    ],
+    "vs meta-portal-af": [
+      117,
+      2048,
+      0.0571
     ],
     "vs meta-portal-cutthroat": [
-      54,
-      512,
-      0.1055
+      211,
+      2048,
+      0.103
     ],
     "vs meta-portal-evo": [
-      45,
-      512,
-      0.0879
+      158,
+      2048,
+      0.0771
     ],
     "vs meta-rune-crystal": [
-      121,
-      512,
-      0.2363
+      435,
+      2048,
+      0.2124
     ],
     "vs meta-rune-spell": [
-      93,
-      512,
-      0.1816
+      361,
+      2048,
+      0.1763
     ],
     "vs meta-rune-test-subject": [
-      41,
-      512,
-      0.0801
+      144,
+      2048,
+      0.0703
     ],
     "vs meta-sword-loot": [
-      67,
-      512,
-      0.1309
+      218,
+      2048,
+      0.1064
     ],
     "vs meta-sword-rally": [
-      45,
-      512,
-      0.0879
+      168,
+      2048,
+      0.082
     ],
     "went first": [
-      681,
-      4096,
-      0.1663
+      2545,
+      16384,
+      0.1553
     ],
     "went second": [
-      454,
-      4096,
-      0.1108
+      1803,
+      16384,
+      0.11
     ]
   },
   "explore_pool": 315,
@@ -598,52 +598,52 @@
   "explore_pool_cards_played": 315,
   "decks_per_card": {
     "n": 315,
-    "mean": 628.146,
-    "median": 492,
-    "p90": 1339,
-    "p99": 2153,
-    "max": 2698
+    "mean": 2513.451,
+    "median": 2025,
+    "p90": 5265,
+    "p99": 8714,
+    "max": 10465
   },
   "fewest_decks": [
     [
-      236,
-      "10532110"
-    ],
-    [
-      239,
-      "10432310"
-    ],
-    [
-      245,
-      "10731310"
-    ],
-    [
-      247,
-      "10921120"
-    ],
-    [
-      251,
-      "10061210"
-    ],
-    [
-      252,
-      "10061110"
-    ],
-    [
-      252,
-      "10424120"
-    ],
-    [
-      252,
-      "10462110"
-    ],
-    [
-      254,
+      1000,
       "10523110"
     ],
     [
-      254,
+      1014,
+      "10021120"
+    ],
+    [
+      1014,
+      "10061210"
+    ],
+    [
+      1014,
       "10623110"
+    ],
+    [
+      1024,
+      "10532110"
+    ],
+    [
+      1027,
+      "10821130"
+    ],
+    [
+      1029,
+      "10022210"
+    ],
+    [
+      1030,
+      "10822310"
+    ],
+    [
+      1031,
+      "10761110"
+    ],
+    [
+      1032,
+      "10731310"
     ]
   ],
   "cards_in_error_games": {},
