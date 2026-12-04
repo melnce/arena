@@ -8,23 +8,321 @@
    "games": 4096,
    "decks": 64,
    "verdict": "verdict: DATA OK"
+  },
+  {
+   "round": 2,
+   "tag": "search114",
+   "policy": "coverage",
+   "games": 4096,
+   "decks": 64,
+   "verdict": "verdict: DATA OK"
   }
  ],
- "decks": 64,
- "games": 4096,
+ "decks": 120,
+ "games": 8192,
  "control": {
-  "rate": 0.4062,
-  "games": 64,
+  "rate": 0.3516,
+  "games": 128,
   "ci95": [
-   0.2946,
-   0.5286
+   0.2743,
+   0.4375
   ]
  },
- "best_with_128_games": [],
+ "best_with_128_games": [
+  {
+   "id": "76e86c0d82683d44",
+   "rate": 0.3906,
+   "games": 128,
+   "ci95": [
+    0.3105,
+    0.4772
+   ],
+   "names": [
+    "r01:a02",
+    "r02:i02"
+   ],
+   "model_rate": 0.373,
+   "swaps": "-2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831110": 2,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "5e059a0fd0b069a6",
+   "rate": 0.3516,
+   "games": 128,
+   "ci95": [
+    0.2743,
+    0.4375
+   ],
+   "names": [
+    "r01:c-crystal",
+    "r02:c-crystal"
+   ],
+   "model_rate": 0.2917,
+   "swaps": "Crystal Rune as it is",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 3,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "6cc7212b081d0cc2",
+   "rate": 0.3516,
+   "games": 128,
+   "ci95": [
+    0.2743,
+    0.4375
+   ],
+   "names": [
+    "r01:a04",
+    "r02:i03"
+   ],
+   "model_rate": 0.3596,
+   "swaps": "-2 Reaved Order, +2 Humane Love",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1,
+    "10932310": 2
+   }
+  },
+  {
+   "id": "cbd8a5f4bebd231b",
+   "rate": 0.3438,
+   "games": 128,
+   "ci95": [
+    0.2671,
+    0.4295
+   ],
+   "names": [
+    "r01:a17",
+    "r02:i05"
+   ],
+   "model_rate": 0.3431,
+   "swaps": "-2 Reaved Order, +2 Sammy & Marie, Flowers of Joy",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 3,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "242c0fab1cb0e436",
+   "rate": 0.3359,
+   "games": 128,
+   "ci95": [
+    0.26,
+    0.4215
+   ],
+   "names": [
+    "r01:a01",
+    "r02:i01"
+   ],
+   "model_rate": 0.4389,
+   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1,
+    "10934110": 2
+   }
+  },
+  {
+   "id": "eac77eb5ca69fb7a",
+   "rate": 0.3359,
+   "games": 128,
+   "ci95": [
+    0.26,
+    0.4215
+   ],
+   "names": [
+    "r01:a08",
+    "r02:i06"
+   ],
+   "model_rate": 0.3428,
+   "swaps": "-2 Reaved Order, +2 Ecstatic Scholar",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1,
+    "10933110": 2
+   }
+  },
+  {
+   "id": "0f311bcab7683784",
+   "rate": 0.3281,
+   "games": 128,
+   "ci95": [
+    0.2528,
+    0.4134
+   ],
+   "names": [
+    "r01:a37",
+    "r02:i07"
+   ],
+   "model_rate": 0.3344,
+   "swaps": "-2 Reaved Order, +2 Stormy Blast",
+   "deck": {
+    "10031310": 3,
+    "10131320": 2,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "5b60cf02c11f0833",
+   "rate": 0.2969,
+   "games": 128,
+   "ci95": [
+    0.2246,
+    0.381
+   ],
+   "names": [
+    "r01:a05",
+    "r02:i04"
+   ],
+   "model_rate": 0.3441,
+   "swaps": "-2 Reaved Order, +2 Tetra & Ladica, Forest BFFs",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 3
+   }
+  }
+ ],
  "trials": [
   {
-   "card": "10832110",
-   "name": "Sammy & Marie, Flowers of Joy",
+   "card": "10503310",
+   "name": "Fate of the World",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.4531,
+   "games": 64,
+   "ci95": [
+    0.3373,
+    0.5743
+   ],
+   "swaps": "-2 Reaved Order, +2 Fate of the World",
+   "id": "234f4604ebaa06ff"
+  },
+  {
+   "card": "10534120",
+   "name": "Ara, Dawnblossom",
+   "kind": "cover-add",
+   "copies": 1,
+   "rate": 0.4375,
+   "games": 64,
+   "ci95": [
+    0.3229,
+    0.5591
+   ],
+   "swaps": "-1 Reaved Order, +1 Ara, Dawnblossom",
+   "id": "bfde622a97a787a2"
+  },
+  {
+   "card": "10802310",
+   "name": "Legacy of the Brave",
    "kind": "cover-add",
    "copies": 2,
    "rate": 0.4219,
@@ -33,26 +331,12 @@
     0.3087,
     0.5439
    ],
-   "swaps": "-2 Reaved Order, +2 Sammy & Marie, Flowers of Joy",
-   "id": "cbd8a5f4bebd231b"
+   "swaps": "-2 Reaved Order, +2 Legacy of the Brave",
+   "id": "d33bbe1f5f9e31ec"
   },
   {
-   "card": "10131320",
-   "name": "Stormy Blast",
-   "kind": "cover-add",
-   "copies": 2,
-   "rate": 0.4219,
-   "games": 64,
-   "ci95": [
-    0.3087,
-    0.5439
-   ],
-   "swaps": "-2 Reaved Order, +2 Stormy Blast",
-   "id": "0f311bcab7683784"
-  },
-  {
-   "card": "10831110",
-   "name": "Meowskers, Roly-Poly Mk II & Djeana",
+   "card": "10802110",
+   "name": "Alfied, Squire of Joy",
    "kind": "cover-add",
    "copies": 2,
    "rate": 0.4062,
@@ -61,22 +345,22 @@
     0.2946,
     0.5286
    ],
-   "swaps": "-2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana",
-   "id": "76e86c0d82683d44"
+   "swaps": "-2 Reaved Order, +2 Alfied, Squire of Joy",
+   "id": "3ffe884d8edadce0"
   },
   {
-   "card": "10934110",
-   "name": "Sephie, Maven Convict",
+   "card": "10831110",
+   "name": "Meowskers, Roly-Poly Mk II & Djeana",
    "kind": "cover-add",
    "copies": 2,
    "rate": 0.3906,
-   "games": 64,
+   "games": 128,
    "ci95": [
-    0.2806,
-    0.5131
+    0.3105,
+    0.4772
    ],
-   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
-   "id": "242c0fab1cb0e436"
+   "swaps": "-2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana",
+   "id": "76e86c0d82683d44"
   },
   {
    "card": "10804120",
@@ -93,18 +377,18 @@
    "id": "b37277183e530afc"
   },
   {
-   "card": "10933110",
-   "name": "Ecstatic Scholar",
-   "kind": "cover-add",
-   "copies": 2,
-   "rate": 0.375,
+   "card": "10832110",
+   "name": "Sammy & Marie, Flowers of Joy",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.3906,
    "games": 64,
    "ci95": [
-    0.2667,
-    0.4975
+    0.2806,
+    0.5131
    ],
-   "swaps": "-2 Reaved Order, +2 Ecstatic Scholar",
-   "id": "eac77eb5ca69fb7a"
+   "swaps": "-1 Sammy & Marie, Flowers of Joy, +1 Sephie, Maven Convict",
+   "id": "19d528176da4089c"
   },
   {
    "card": "10001130",
@@ -121,18 +405,18 @@
    "id": "8bd7fe5a76661189"
   },
   {
-   "card": "10932310",
-   "name": "Humane Love",
+   "card": "10804110",
+   "name": "Alabaster Bahamut",
    "kind": "cover-add",
    "copies": 2,
-   "rate": 0.3594,
+   "rate": 0.375,
    "games": 64,
    "ci95": [
-    0.2529,
-    0.4818
+    0.2667,
+    0.4975
    ],
-   "swaps": "-2 Reaved Order, +2 Humane Love",
-   "id": "6cc7212b081d0cc2"
+   "swaps": "-2 Reaved Order, +2 Alabaster Bahamut",
+   "id": "1632877258b7f453"
   },
   {
    "card": "10701310",
@@ -177,6 +461,62 @@
    "id": "720ab7ffcbe096fe"
   },
   {
+   "card": "10534110",
+   "name": "Lhynkal, Wandering Fool",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 64,
+   "ci95": [
+    0.2529,
+    0.4818
+   ],
+   "swaps": "-2 Reaved Order, +2 Lhynkal, Wandering Fool",
+   "id": "f6876f6ba2757766"
+  },
+  {
+   "card": "10533310",
+   "name": "Grandeur of the Dawnblossom",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 64,
+   "ci95": [
+    0.2529,
+    0.4818
+   ],
+   "swaps": "-2 Reaved Order, +2 Grandeur of the Dawnblossom",
+   "id": "0af5ff7a39f19981"
+  },
+  {
+   "card": "10833310",
+   "name": "Amethyst's Naptime",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 64,
+   "ci95": [
+    0.2529,
+    0.4818
+   ],
+   "swaps": "-2 Amethyst's Naptime, +2 Sephie, Maven Convict",
+   "id": "0fe6bb73d62f6d66"
+  },
+  {
+   "card": "10932310",
+   "name": "Humane Love",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3516,
+   "games": 128,
+   "ci95": [
+    0.2743,
+    0.4375
+   ],
+   "swaps": "-2 Reaved Order, +2 Humane Love",
+   "id": "6cc7212b081d0cc2"
+  },
+  {
    "card": "10403120",
    "name": "Lyria, Skydestined",
    "kind": "cover-add",
@@ -189,6 +529,20 @@
    ],
    "swaps": "-2 Reaved Order, +2 Lyria, Skydestined",
    "id": "39a1a8046d2a73a2"
+  },
+  {
+   "card": "10832110",
+   "name": "Sammy & Marie, Flowers of Joy",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 128,
+   "ci95": [
+    0.2671,
+    0.4295
+   ],
+   "swaps": "-2 Reaved Order, +2 Sammy & Marie, Flowers of Joy",
+   "id": "cbd8a5f4bebd231b"
   },
   {
    "card": "10432310",
@@ -245,6 +599,76 @@
    ],
    "swaps": "-2 Reaved Order, +2 Arriet, Luxminstrel",
    "id": "0c3df5b292297f4a"
+  },
+  {
+   "card": "10632110",
+   "name": "Enraptured Student",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 Reaved Order, +2 Enraptured Student",
+   "id": "b333b0ebafada8d1"
+  },
+  {
+   "card": "10702110",
+   "name": "Intrepid Newshound",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 Reaved Order, +2 Intrepid Newshound",
+   "id": "181fe6b9c6441175"
+  },
+  {
+   "card": "10503210",
+   "name": "World of Games",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 World of Games, +2 Sephie, Maven Convict",
+   "id": "6929cc70ba174470"
+  },
+  {
+   "card": "10934110",
+   "name": "Sephie, Maven Convict",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3359,
+   "games": 128,
+   "ci95": [
+    0.26,
+    0.4215
+   ],
+   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
+   "id": "242c0fab1cb0e436"
+  },
+  {
+   "card": "10933110",
+   "name": "Ecstatic Scholar",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3359,
+   "games": 128,
+   "ci95": [
+    0.26,
+    0.4215
+   ],
+   "swaps": "-2 Reaved Order, +2 Ecstatic Scholar",
+   "id": "eac77eb5ca69fb7a"
   },
   {
    "card": "10431110",
@@ -331,6 +755,20 @@
    "id": "f5261e858052cd00"
   },
   {
+   "card": "10131320",
+   "name": "Stormy Blast",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 128,
+   "ci95": [
+    0.2528,
+    0.4134
+   ],
+   "swaps": "-2 Reaved Order, +2 Stormy Blast",
+   "id": "0f311bcab7683784"
+  },
+  {
    "card": "10032310",
    "name": "Arcane Eruption",
    "kind": "cover-add",
@@ -401,18 +839,60 @@
    "id": "1a5fdc548b8751a6"
   },
   {
-   "card": "10834110",
-   "name": "Tetra & Ladica, Forest BFFs",
+   "card": "10603210",
+   "name": "Dark Dimensions",
    "kind": "cover-add",
    "copies": 2,
-   "rate": 0.3125,
+   "rate": 0.3281,
    "games": 64,
    "ci95": [
-    0.2123,
-    0.4339
+    0.2257,
+    0.45
    ],
-   "swaps": "-2 Reaved Order, +2 Tetra & Ladica, Forest BFFs",
-   "id": "5b60cf02c11f0833"
+   "swaps": "-2 Reaved Order, +2 Dark Dimensions",
+   "id": "381e0f8865d96e4a"
+  },
+  {
+   "card": "10704120",
+   "name": "Altaro, Mayor of Babelon",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Altaro, Mayor of Babelon",
+   "id": "a2d6e900e1160715"
+  },
+  {
+   "card": "10031310",
+   "name": "Foresight",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Foresight, +2 Sephie, Maven Convict",
+   "id": "b7200998ae70b045"
+  },
+  {
+   "card": "10831310",
+   "name": "Stormy Blast",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Stormy Blast, +2 Sephie, Maven Convict",
+   "id": "b1da23b831d53512"
   },
   {
    "card": "10733110",
@@ -527,6 +1007,90 @@
    "id": "8df00d64da1d29a2"
   },
   {
+   "card": "10732120",
+   "name": "Pretty Predator",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Pretty Predator",
+   "id": "bdf9433fea0c0ae2"
+  },
+  {
+   "card": "10832310",
+   "name": "Harmonious Meal",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Harmonious Meal",
+   "id": "1328d5068e482344"
+  },
+  {
+   "card": "10002210",
+   "name": "Adventurers' Guild",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Adventurers' Guild",
+   "id": "98a85fc0b0e46729"
+  },
+  {
+   "card": "10903210",
+   "name": "Azvaldt, Penitentiary of Chaos",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Azvaldt, Penitentiary of Chaos",
+   "id": "1dec9e02709ab11b"
+  },
+  {
+   "card": "10803310",
+   "name": "Wills United",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Wills United, +2 Sephie, Maven Convict",
+   "id": "cc76125e7e015af5"
+  },
+  {
+   "card": "10834110",
+   "name": "Tetra & Ladica, Forest BFFs",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 128,
+   "ci95": [
+    0.2246,
+    0.381
+   ],
+   "swaps": "-2 Reaved Order, +2 Tetra & Ladica, Forest BFFs",
+   "id": "5b60cf02c11f0833"
+  },
+  {
    "card": "10433310",
    "name": "Alchemic Flare",
    "kind": "cover-add",
@@ -611,6 +1175,90 @@
    "id": "1f3b796ef3fea80d"
   },
   {
+   "card": "10531120",
+   "name": "Waterbending Charmwielder",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Waterbending Charmwielder",
+   "id": "634ac9cf21480113"
+  },
+  {
+   "card": "10732310",
+   "name": "Haphazard Snacking",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Haphazard Snacking",
+   "id": "a0ac9eecc4c3a56e"
+  },
+  {
+   "card": "10601120",
+   "name": "Disrupted Commoner",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Disrupted Commoner",
+   "id": "2d41d45eec0f643a"
+  },
+  {
+   "card": "10501110",
+   "name": "Monster Litterateur",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Monster Litterateur",
+   "id": "68523c83bccdf892"
+  },
+  {
+   "card": "10901310",
+   "name": "Initiation of Rebirth",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Initiation of Rebirth",
+   "id": "f93450cba2943afd"
+  },
+  {
+   "card": "10631110",
+   "name": "Crystalspawn",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Crystalspawn, +2 Sephie, Maven Convict",
+   "id": "51b7de72602add02"
+  },
+  {
    "card": "10504110",
    "name": "Getenou, Eightfold Glory",
    "kind": "cover-add",
@@ -681,6 +1329,76 @@
    "id": "07a3ba33ad913e9f"
   },
   {
+   "card": "10904110",
+   "name": "Zerael, Sundered Rebirth",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Zerael, Sundered Rebirth",
+   "id": "ab9fd08ad3e1d2e9"
+  },
+  {
+   "card": "10434110",
+   "name": "Wamdus, Water Personified",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Wamdus, Water Personified",
+   "id": "3a597fe7776c5c4a"
+  },
+  {
+   "card": "10032120",
+   "name": "Blaze Destroyer",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Blaze Destroyer",
+   "id": "d3de1eaee204ad61"
+  },
+  {
+   "card": "10534120",
+   "name": "Ara, Dawnblossom",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Ara, Dawnblossom, +2 Sephie, Maven Convict",
+   "id": "1a798d93d380bdbf"
+  },
+  {
+   "card": "10833110",
+   "name": "Tico, Mysterian Spellcrafter",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Tico, Mysterian Spellcrafter, +2 Sephie, Maven Convict",
+   "id": "04742e6f012a6544"
+  },
+  {
    "card": "10903110",
    "name": "Warden of Selflessness",
    "kind": "cover-add",
@@ -749,6 +1467,104 @@
    ],
    "swaps": "-2 Reaved Order, +2 Elmott, Remembrance Aflame",
    "id": "3d16e5821a24d6bb"
+  },
+  {
+   "card": "10731110",
+   "name": "Dainty Horror",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Dainty Horror",
+   "id": "478559459287e6b1"
+  },
+  {
+   "card": "10001120",
+   "name": "Leah, Bellringer Angel",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Leah, Bellringer Angel",
+   "id": "dc341207c303dac4"
+  },
+  {
+   "card": "10002120",
+   "name": "Caravan Mammoth",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Caravan Mammoth",
+   "id": "a4702f9883e0e65e"
+  },
+  {
+   "card": "10901110",
+   "name": "Jailor of Antiquity",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Jailor of Antiquity",
+   "id": "8f1188969dd404a8"
+  },
+  {
+   "card": "10401120",
+   "name": "Vyrn, Bestest Pal",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Vyrn, Bestest Pal",
+   "id": "52ffb51c2b1c7d71"
+  },
+  {
+   "card": "10634120",
+   "name": "Calge-Danthla, Eld Crystals",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Calge-Danthla, Eld Crystals, +2 Sephie, Maven Convict",
+   "id": "11d1a61caad571fc"
+  },
+  {
+   "card": "10633310",
+   "name": "Bewitching Eld Crystals",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Bewitching Eld Crystals, +2 Sephie, Maven Convict",
+   "id": "7d022a434de87923"
   },
   {
    "card": "10632120",
@@ -849,6 +1665,62 @@
    "id": "fa34f5e0004408cf"
   },
   {
+   "card": "10532110",
+   "name": "Insomniac Witch",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Insomniac Witch",
+   "id": "d70ad29902b7f09d"
+  },
+  {
+   "card": "10902110",
+   "name": "Blade Angel",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Blade Angel",
+   "id": "31e3390cf9e45402"
+  },
+  {
+   "card": "10431120",
+   "name": "Suframare, Wandering Tutor",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Suframare, Wandering Tutor",
+   "id": "fbddbde5dc972433"
+  },
+  {
+   "card": "10704110",
+   "name": "Illamrita, Designated Target",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Illamrita, Designated Target",
+   "id": "82931c9c60b2c886"
+  },
+  {
    "card": "10801120",
    "name": "Reina, Timeless Wanderer",
    "kind": "cover-add",
@@ -863,6 +1735,76 @@
    "id": "a98619b4d3c77c97"
   },
   {
+   "card": "10934120",
+   "name": "Phylene, Cleansing Revenant",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2344,
+   "games": 64,
+   "ci95": [
+    0.1475,
+    0.3513
+   ],
+   "swaps": "-2 Reaved Order, +2 Phylene, Cleansing Revenant",
+   "id": "5d25220372387900"
+  },
+  {
+   "card": "10001210",
+   "name": "Detective's Lens",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2344,
+   "games": 64,
+   "ci95": [
+    0.1475,
+    0.3513
+   ],
+   "swaps": "-2 Reaved Order, +2 Detective's Lens",
+   "id": "230df49cadc80169"
+  },
+  {
+   "card": "10031110",
+   "name": "Dazzling Runeknight",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2344,
+   "games": 64,
+   "ci95": [
+    0.1475,
+    0.3513
+   ],
+   "swaps": "-2 Reaved Order, +2 Dazzling Runeknight",
+   "id": "d52054387276d998"
+  },
+  {
+   "card": "10602210",
+   "name": "Encroached World",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2188,
+   "games": 64,
+   "ci95": [
+    0.135,
+    0.3343
+   ],
+   "swaps": "-2 Reaved Order, +2 Encroached World",
+   "id": "8437ac5aeb67be1f"
+  },
+  {
+   "card": "10634110",
+   "name": "Shymm, Love Bewitched",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.2188,
+   "games": 64,
+   "ci95": [
+    0.135,
+    0.3343
+   ],
+   "swaps": "-2 Shymm, Love Bewitched, +2 Sephie, Maven Convict",
+   "id": "33608d2ac756cca9"
+  },
+  {
    "card": "10932110",
    "name": "Enamored Researcher",
    "kind": "cover-add",
@@ -875,6 +1817,62 @@
    ],
    "swaps": "-2 Reaved Order, +2 Enamored Researcher",
    "id": "d5ed8d75205843b3"
+  },
+  {
+   "card": "10031320",
+   "name": "Truth Summons",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2031,
+   "games": 64,
+   "ci95": [
+    0.1227,
+    0.3171
+   ],
+   "swaps": "-2 Reaved Order, +2 Truth Summons",
+   "id": "681b60c98a94d85e"
+  },
+  {
+   "card": "10834110",
+   "name": "Tetra & Ladica, Forest BFFs",
+   "kind": "cover-cut",
+   "copies": 1,
+   "rate": 0.2031,
+   "games": 64,
+   "ci95": [
+    0.1227,
+    0.3171
+   ],
+   "swaps": "-1 Tetra & Ladica, Forest BFFs, +1 Sephie, Maven Convict",
+   "id": "ccdfc8ac4f72da7f"
+  },
+  {
+   "card": "10701110",
+   "name": "Altaro Superfan",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.1875,
+   "games": 64,
+   "ci95": [
+    0.1106,
+    0.2997
+   ],
+   "swaps": "-2 Reaved Order, +2 Altaro Superfan",
+   "id": "15e8ab6f136e19b3"
+  },
+  {
+   "card": "10631310",
+   "name": "Advent of the Eld Crystals",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.1875,
+   "games": 64,
+   "ci95": [
+    0.1106,
+    0.2997
+   ],
+   "swaps": "-2 Advent of the Eld Crystals, +2 Sephie, Maven Convict",
+   "id": "7fd9e79eb58fcaf3"
   },
   {
    "card": "10832320",
@@ -903,6 +1901,20 @@
    ],
    "swaps": "-2 Reaved Order, +2 Remi & Rami, Two-Faced Witch",
    "id": "c0f2bc48f2794538"
+  },
+  {
+   "card": "10404110",
+   "name": "Sandalphon, Primarch Successor",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.125,
+   "games": 64,
+   "ci95": [
+    0.0647,
+    0.2277
+   ],
+   "swaps": "-2 Reaved Order, +2 Sandalphon, Primarch Successor",
+   "id": "a62ac9083ae32a10"
   }
  ]
 }
