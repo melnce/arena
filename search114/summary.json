@@ -16,21 +16,94 @@
    "games": 4096,
    "decks": 64,
    "verdict": "verdict: DATA OK"
+  },
+  {
+   "round": 3,
+   "tag": "search114",
+   "policy": "exploit",
+   "games": 4096,
+   "decks": 64,
+   "verdict": "verdict: DATA OK"
   }
  ],
- "decks": 120,
- "games": 8192,
+ "decks": 171,
+ "games": 12288,
  "control": {
-  "rate": 0.3516,
-  "games": 128,
+  "rate": 0.3542,
+  "games": 192,
   "ci95": [
-   0.2743,
-   0.4375
+   0.29,
+   0.4241
   ]
  },
  "best_with_128_games": [
   {
-   "id": "76e86c0d82683d44",
+   "id": "234f4604ebaa06ff",
+   "rate": 0.4141,
+   "games": 128,
+   "ci95": [
+    0.3325,
+    0.5007
+   ],
+   "names": [
+    "r02:a07",
+    "r03:i03"
+   ],
+   "model_rate": 0.3632,
+   "swaps": "-2 Reaved Order, +2 Fate of the World",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10503310": 2,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "bfde622a97a787a2",
+   "rate": 0.4062,
+   "games": 128,
+   "ci95": [
+    0.3251,
+    0.4929
+   ],
+   "names": [
+    "r02:a18",
+    "r03:i04"
+   ],
+   "model_rate": 0.357,
+   "swaps": "-1 Reaved Order, +1 Ara, Dawnblossom",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 3,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 2,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "a532a7b6f123f6ef",
    "rate": 0.3906,
    "games": 128,
    "ci95": [
@@ -38,10 +111,109 @@
     0.4772
    ],
    "names": [
-    "r01:a02",
-    "r02:i02"
+    "r02:s01",
+    "r03:i02"
    ],
-   "model_rate": 0.373,
+   "model_rate": 0.3681,
+   "swaps": "-3 Reaved Order, +3 Sephie, Maven Convict",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1,
+    "10934110": 3
+   }
+  },
+  {
+   "id": "d33bbe1f5f9e31ec",
+   "rate": 0.3828,
+   "games": 128,
+   "ci95": [
+    0.3032,
+    0.4693
+   ],
+   "names": [
+    "r02:a20",
+    "r03:i06"
+   ],
+   "model_rate": 0.3427,
+   "swaps": "-2 Reaved Order, +2 Legacy of the Brave",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10802310": 2,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "b37277183e530afc",
+   "rate": 0.375,
+   "games": 128,
+   "ci95": [
+    0.2959,
+    0.4614
+   ],
+   "names": [
+    "r01:a42",
+    "r03:i09"
+   ],
+   "model_rate": 0.3354,
+   "swaps": "-2 Reaved Order, +2 Olivia, Proud Dark Angel",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10804120": 2,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "76e86c0d82683d44",
+   "rate": 0.3698,
+   "games": 192,
+   "ci95": [
+    0.3047,
+    0.44
+   ],
+   "names": [
+    "r01:a02",
+    "r02:i02",
+    "r03:i01"
+   ],
+   "model_rate": 0.3757,
    "swaps": "-2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana",
    "deck": {
     "10031310": 3,
@@ -63,18 +235,52 @@
    }
   },
   {
-   "id": "5e059a0fd0b069a6",
-   "rate": 0.3516,
+   "id": "8bd7fe5a76661189",
+   "rate": 0.3594,
    "games": 128,
    "ci95": [
-    0.2743,
-    0.4375
+    0.2815,
+    0.4455
+   ],
+   "names": [
+    "r01:a38",
+    "r03:i12"
+   ],
+   "model_rate": 0.3317,
+   "swaps": "-2 Reaved Order, +2 Quake Goliath",
+   "deck": {
+    "10001130": 2,
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "5e059a0fd0b069a6",
+   "rate": 0.3542,
+   "games": 192,
+   "ci95": [
+    0.29,
+    0.4241
    ],
    "names": [
     "r01:c-crystal",
-    "r02:c-crystal"
+    "r02:c-crystal",
+    "r03:c-crystal"
    ],
-   "model_rate": 0.2917,
+   "model_rate": 0.3174,
    "swaps": "Crystal Rune as it is",
    "deck": {
     "10031310": 3,
@@ -95,7 +301,7 @@
    }
   },
   {
-   "id": "6cc7212b081d0cc2",
+   "id": "3ffe884d8edadce0",
    "rate": 0.3516,
    "games": 128,
    "ci95": [
@@ -103,10 +309,44 @@
     0.4375
    ],
    "names": [
-    "r01:a04",
-    "r02:i03"
+    "r02:a02",
+    "r03:i08"
    ],
-   "model_rate": 0.3596,
+   "model_rate": 0.337,
+   "swaps": "-2 Reaved Order, +2 Alfied, Squire of Joy",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10802110": 2,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1
+   }
+  },
+  {
+   "id": "6cc7212b081d0cc2",
+   "rate": 0.3438,
+   "games": 192,
+   "ci95": [
+    0.2802,
+    0.4134
+   ],
+   "names": [
+    "r01:a04",
+    "r02:i03",
+    "r03:i05"
+   ],
+   "model_rate": 0.3512,
    "swaps": "-2 Reaved Order, +2 Humane Love",
    "deck": {
     "10031310": 3,
@@ -160,51 +400,19 @@
    }
   },
   {
-   "id": "242c0fab1cb0e436",
-   "rate": 0.3359,
-   "games": 128,
-   "ci95": [
-    0.26,
-    0.4215
-   ],
-   "names": [
-    "r01:a01",
-    "r02:i01"
-   ],
-   "model_rate": 0.4389,
-   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
-   "deck": {
-    "10031310": 3,
-    "10503210": 3,
-    "10534120": 2,
-    "10631110": 3,
-    "10631310": 3,
-    "10632310": 1,
-    "10633310": 3,
-    "10634110": 3,
-    "10634120": 3,
-    "10803310": 3,
-    "10831310": 3,
-    "10832110": 1,
-    "10833110": 3,
-    "10833310": 3,
-    "10834110": 1,
-    "10934110": 2
-   }
-  },
-  {
    "id": "eac77eb5ca69fb7a",
-   "rate": 0.3359,
-   "games": 128,
+   "rate": 0.3281,
+   "games": 192,
    "ci95": [
-    0.26,
-    0.4215
+    0.2656,
+    0.3973
    ],
    "names": [
     "r01:a08",
-    "r02:i06"
+    "r02:i06",
+    "r03:i10"
    ],
-   "model_rate": 0.3428,
+   "model_rate": 0.3334,
    "swaps": "-2 Reaved Order, +2 Ecstatic Scholar",
    "deck": {
     "10031310": 3,
@@ -259,6 +467,73 @@
    }
   },
   {
+   "id": "6929cc70ba174470",
+   "rate": 0.3281,
+   "games": 128,
+   "ci95": [
+    0.2528,
+    0.4134
+   ],
+   "names": [
+    "r02:x01",
+    "r03:i11"
+   ],
+   "model_rate": 0.332,
+   "swaps": "-2 World of Games, +2 Sephie, Maven Convict",
+   "deck": {
+    "10031310": 3,
+    "10503210": 1,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 3,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1,
+    "10934110": 2
+   }
+  },
+  {
+   "id": "242c0fab1cb0e436",
+   "rate": 0.3073,
+   "games": 192,
+   "ci95": [
+    0.2463,
+    0.3758
+   ],
+   "names": [
+    "r01:a01",
+    "r02:i01",
+    "r03:i07"
+   ],
+   "model_rate": 0.3377,
+   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
+   "deck": {
+    "10031310": 3,
+    "10503210": 3,
+    "10534120": 2,
+    "10631110": 3,
+    "10631310": 3,
+    "10632310": 1,
+    "10633310": 3,
+    "10634110": 3,
+    "10634120": 3,
+    "10803310": 3,
+    "10831310": 3,
+    "10832110": 1,
+    "10833110": 3,
+    "10833310": 3,
+    "10834110": 1,
+    "10934110": 2
+   }
+  },
+  {
    "id": "5b60cf02c11f0833",
    "rate": 0.2969,
    "games": 128,
@@ -297,11 +572,11 @@
    "name": "Fate of the World",
    "kind": "cover-add",
    "copies": 2,
-   "rate": 0.4531,
-   "games": 64,
+   "rate": 0.4141,
+   "games": 128,
    "ci95": [
-    0.3373,
-    0.5743
+    0.3325,
+    0.5007
    ],
    "swaps": "-2 Reaved Order, +2 Fate of the World",
    "id": "234f4604ebaa06ff"
@@ -311,70 +586,14 @@
    "name": "Ara, Dawnblossom",
    "kind": "cover-add",
    "copies": 1,
-   "rate": 0.4375,
-   "games": 64,
+   "rate": 0.4062,
+   "games": 128,
    "ci95": [
-    0.3229,
-    0.5591
+    0.3251,
+    0.4929
    ],
    "swaps": "-1 Reaved Order, +1 Ara, Dawnblossom",
    "id": "bfde622a97a787a2"
-  },
-  {
-   "card": "10802310",
-   "name": "Legacy of the Brave",
-   "kind": "cover-add",
-   "copies": 2,
-   "rate": 0.4219,
-   "games": 64,
-   "ci95": [
-    0.3087,
-    0.5439
-   ],
-   "swaps": "-2 Reaved Order, +2 Legacy of the Brave",
-   "id": "d33bbe1f5f9e31ec"
-  },
-  {
-   "card": "10802110",
-   "name": "Alfied, Squire of Joy",
-   "kind": "cover-add",
-   "copies": 2,
-   "rate": 0.4062,
-   "games": 64,
-   "ci95": [
-    0.2946,
-    0.5286
-   ],
-   "swaps": "-2 Reaved Order, +2 Alfied, Squire of Joy",
-   "id": "3ffe884d8edadce0"
-  },
-  {
-   "card": "10831110",
-   "name": "Meowskers, Roly-Poly Mk II & Djeana",
-   "kind": "cover-add",
-   "copies": 2,
-   "rate": 0.3906,
-   "games": 128,
-   "ci95": [
-    0.3105,
-    0.4772
-   ],
-   "swaps": "-2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana",
-   "id": "76e86c0d82683d44"
-  },
-  {
-   "card": "10804120",
-   "name": "Olivia, Proud Dark Angel",
-   "kind": "cover-add",
-   "copies": 2,
-   "rate": 0.3906,
-   "games": 64,
-   "ci95": [
-    0.2806,
-    0.5131
-   ],
-   "swaps": "-2 Reaved Order, +2 Olivia, Proud Dark Angel",
-   "id": "b37277183e530afc"
   },
   {
    "card": "10832110",
@@ -391,18 +610,32 @@
    "id": "19d528176da4089c"
   },
   {
-   "card": "10001130",
-   "name": "Quake Goliath",
+   "card": "10802310",
+   "name": "Legacy of the Brave",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3828,
+   "games": 128,
+   "ci95": [
+    0.3032,
+    0.4693
+   ],
+   "swaps": "-2 Reaved Order, +2 Legacy of the Brave",
+   "id": "d33bbe1f5f9e31ec"
+  },
+  {
+   "card": "10804120",
+   "name": "Olivia, Proud Dark Angel",
    "kind": "cover-add",
    "copies": 2,
    "rate": 0.375,
-   "games": 64,
+   "games": 128,
    "ci95": [
-    0.2667,
-    0.4975
+    0.2959,
+    0.4614
    ],
-   "swaps": "-2 Reaved Order, +2 Quake Goliath",
-   "id": "8bd7fe5a76661189"
+   "swaps": "-2 Reaved Order, +2 Olivia, Proud Dark Angel",
+   "id": "b37277183e530afc"
   },
   {
    "card": "10804110",
@@ -417,6 +650,20 @@
    ],
    "swaps": "-2 Reaved Order, +2 Alabaster Bahamut",
    "id": "1632877258b7f453"
+  },
+  {
+   "card": "10831110",
+   "name": "Meowskers, Roly-Poly Mk II & Djeana",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3698,
+   "games": 192,
+   "ci95": [
+    0.3047,
+    0.44
+   ],
+   "swaps": "-2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana",
+   "id": "76e86c0d82683d44"
   },
   {
    "card": "10701310",
@@ -461,6 +708,20 @@
    "id": "720ab7ffcbe096fe"
   },
   {
+   "card": "10001130",
+   "name": "Quake Goliath",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 128,
+   "ci95": [
+    0.2815,
+    0.4455
+   ],
+   "swaps": "-2 Reaved Order, +2 Quake Goliath",
+   "id": "8bd7fe5a76661189"
+  },
+  {
    "card": "10534110",
    "name": "Lhynkal, Wandering Fool",
    "kind": "cover-add",
@@ -503,8 +764,8 @@
    "id": "0fe6bb73d62f6d66"
   },
   {
-   "card": "10932310",
-   "name": "Humane Love",
+   "card": "10802110",
+   "name": "Alfied, Squire of Joy",
    "kind": "cover-add",
    "copies": 2,
    "rate": 0.3516,
@@ -512,6 +773,20 @@
    "ci95": [
     0.2743,
     0.4375
+   ],
+   "swaps": "-2 Reaved Order, +2 Alfied, Squire of Joy",
+   "id": "3ffe884d8edadce0"
+  },
+  {
+   "card": "10932310",
+   "name": "Humane Love",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 192,
+   "ci95": [
+    0.2802,
+    0.4134
    ],
    "swaps": "-2 Reaved Order, +2 Humane Love",
    "id": "6cc7212b081d0cc2"
@@ -629,43 +904,15 @@
    "id": "181fe6b9c6441175"
   },
   {
-   "card": "10503210",
-   "name": "World of Games",
-   "kind": "cover-cut",
-   "copies": 2,
-   "rate": 0.3438,
-   "games": 64,
-   "ci95": [
-    0.2392,
-    0.466
-   ],
-   "swaps": "-2 World of Games, +2 Sephie, Maven Convict",
-   "id": "6929cc70ba174470"
-  },
-  {
-   "card": "10934110",
-   "name": "Sephie, Maven Convict",
-   "kind": "cover-add",
-   "copies": 2,
-   "rate": 0.3359,
-   "games": 128,
-   "ci95": [
-    0.26,
-    0.4215
-   ],
-   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
-   "id": "242c0fab1cb0e436"
-  },
-  {
    "card": "10933110",
    "name": "Ecstatic Scholar",
    "kind": "cover-add",
    "copies": 2,
-   "rate": 0.3359,
-   "games": 128,
+   "rate": 0.3281,
+   "games": 192,
    "ci95": [
-    0.26,
-    0.4215
+    0.2656,
+    0.3973
    ],
    "swaps": "-2 Reaved Order, +2 Ecstatic Scholar",
    "id": "eac77eb5ca69fb7a"
@@ -865,6 +1112,20 @@
    ],
    "swaps": "-2 Reaved Order, +2 Altaro, Mayor of Babelon",
    "id": "a2d6e900e1160715"
+  },
+  {
+   "card": "10503210",
+   "name": "World of Games",
+   "kind": "cover-cut",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 128,
+   "ci95": [
+    0.2528,
+    0.4134
+   ],
+   "swaps": "-2 World of Games, +2 Sephie, Maven Convict",
+   "id": "6929cc70ba174470"
   },
   {
    "card": "10031310",
@@ -1075,6 +1336,20 @@
    ],
    "swaps": "-2 Wills United, +2 Sephie, Maven Convict",
    "id": "cc76125e7e015af5"
+  },
+  {
+   "card": "10934110",
+   "name": "Sephie, Maven Convict",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3073,
+   "games": 192,
+   "ci95": [
+    0.2463,
+    0.3758
+   ],
+   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
+   "id": "242c0fab1cb0e436"
   },
   {
    "card": "10834110",
