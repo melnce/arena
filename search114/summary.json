@@ -1,0 +1,908 @@
+{
+ "tag": "search114",
+ "rounds": [
+  {
+   "round": 1,
+   "tag": "search114",
+   "policy": "coverage",
+   "games": 4096,
+   "decks": 64,
+   "verdict": "verdict: DATA OK"
+  }
+ ],
+ "decks": 64,
+ "games": 4096,
+ "control": {
+  "rate": 0.4062,
+  "games": 64,
+  "ci95": [
+   0.2946,
+   0.5286
+  ]
+ },
+ "best_with_128_games": [],
+ "trials": [
+  {
+   "card": "10832110",
+   "name": "Sammy & Marie, Flowers of Joy",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.4219,
+   "games": 64,
+   "ci95": [
+    0.3087,
+    0.5439
+   ],
+   "swaps": "-2 Reaved Order, +2 Sammy & Marie, Flowers of Joy",
+   "id": "cbd8a5f4bebd231b"
+  },
+  {
+   "card": "10131320",
+   "name": "Stormy Blast",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.4219,
+   "games": 64,
+   "ci95": [
+    0.3087,
+    0.5439
+   ],
+   "swaps": "-2 Reaved Order, +2 Stormy Blast",
+   "id": "0f311bcab7683784"
+  },
+  {
+   "card": "10831110",
+   "name": "Meowskers, Roly-Poly Mk II & Djeana",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.4062,
+   "games": 64,
+   "ci95": [
+    0.2946,
+    0.5286
+   ],
+   "swaps": "-2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana",
+   "id": "76e86c0d82683d44"
+  },
+  {
+   "card": "10934110",
+   "name": "Sephie, Maven Convict",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3906,
+   "games": 64,
+   "ci95": [
+    0.2806,
+    0.5131
+   ],
+   "swaps": "-2 Reaved Order, +2 Sephie, Maven Convict",
+   "id": "242c0fab1cb0e436"
+  },
+  {
+   "card": "10804120",
+   "name": "Olivia, Proud Dark Angel",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3906,
+   "games": 64,
+   "ci95": [
+    0.2806,
+    0.5131
+   ],
+   "swaps": "-2 Reaved Order, +2 Olivia, Proud Dark Angel",
+   "id": "b37277183e530afc"
+  },
+  {
+   "card": "10933110",
+   "name": "Ecstatic Scholar",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.375,
+   "games": 64,
+   "ci95": [
+    0.2667,
+    0.4975
+   ],
+   "swaps": "-2 Reaved Order, +2 Ecstatic Scholar",
+   "id": "eac77eb5ca69fb7a"
+  },
+  {
+   "card": "10001130",
+   "name": "Quake Goliath",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.375,
+   "games": 64,
+   "ci95": [
+    0.2667,
+    0.4975
+   ],
+   "swaps": "-2 Reaved Order, +2 Quake Goliath",
+   "id": "8bd7fe5a76661189"
+  },
+  {
+   "card": "10932310",
+   "name": "Humane Love",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 64,
+   "ci95": [
+    0.2529,
+    0.4818
+   ],
+   "swaps": "-2 Reaved Order, +2 Humane Love",
+   "id": "6cc7212b081d0cc2"
+  },
+  {
+   "card": "10701310",
+   "name": "Tears of Degradation",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 64,
+   "ci95": [
+    0.2529,
+    0.4818
+   ],
+   "swaps": "-2 Reaved Order, +2 Tears of Degradation",
+   "id": "26b04555158e5673"
+  },
+  {
+   "card": "10731120",
+   "name": "Little Beastie",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 64,
+   "ci95": [
+    0.2529,
+    0.4818
+   ],
+   "swaps": "-2 Reaved Order, +2 Little Beastie",
+   "id": "c052d4c415da888e"
+  },
+  {
+   "card": "10734120",
+   "name": "Beloved Masterpiece",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3594,
+   "games": 64,
+   "ci95": [
+    0.2529,
+    0.4818
+   ],
+   "swaps": "-2 Reaved Order, +2 Beloved Masterpiece",
+   "id": "720ab7ffcbe096fe"
+  },
+  {
+   "card": "10403120",
+   "name": "Lyria, Skydestined",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 Reaved Order, +2 Lyria, Skydestined",
+   "id": "39a1a8046d2a73a2"
+  },
+  {
+   "card": "10432310",
+   "name": "Unleashed",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 Reaved Order, +2 Unleashed",
+   "id": "73a61f2904af7d48"
+  },
+  {
+   "card": "10733310",
+   "name": "Bottomless Gluttony",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 Reaved Order, +2 Bottomless Gluttony",
+   "id": "85852bf65885e889"
+  },
+  {
+   "card": "10703110",
+   "name": "Hedonistic Socialite",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 Reaved Order, +2 Hedonistic Socialite",
+   "id": "9438b07bacf6daf7"
+  },
+  {
+   "card": "10002110",
+   "name": "Arriet, Luxminstrel",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3438,
+   "games": 64,
+   "ci95": [
+    0.2392,
+    0.466
+   ],
+   "swaps": "-2 Reaved Order, +2 Arriet, Luxminstrel",
+   "id": "0c3df5b292297f4a"
+  },
+  {
+   "card": "10431110",
+   "name": "Philosophia, Cryptic Sophist",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Philosophia, Cryptic Sophist",
+   "id": "107f46e22d52c2a9"
+  },
+  {
+   "card": "10834120",
+   "name": "Ginger, Disastrous Word",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Ginger, Disastrous Word",
+   "id": "20c003e392c07a4c"
+  },
+  {
+   "card": "10403110",
+   "name": "Gran & Djeeta, Valiant Skyfarers",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Gran & Djeeta, Valiant Skyfarers",
+   "id": "364ecfccd309e659"
+  },
+  {
+   "card": "10502120",
+   "name": "Behemoth General",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Behemoth General",
+   "id": "bf38cceb32235d72"
+  },
+  {
+   "card": "10931120",
+   "name": "Key Spirit",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Key Spirit",
+   "id": "2aee66c8239b6e4b"
+  },
+  {
+   "card": "10434120",
+   "name": "Cagliostro, Genius Alchemist",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Cagliostro, Genius Alchemist",
+   "id": "f5261e858052cd00"
+  },
+  {
+   "card": "10032310",
+   "name": "Arcane Eruption",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Arcane Eruption",
+   "id": "33202cad6e6c6c63"
+  },
+  {
+   "card": "10932120",
+   "name": "Noble Philosopher",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Noble Philosopher",
+   "id": "7abc49fd9df46853"
+  },
+  {
+   "card": "10732110",
+   "name": "Charming Monster",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Charming Monster",
+   "id": "93460d6f1591056d"
+  },
+  {
+   "card": "10001110",
+   "name": "Indomitable Fighter",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Indomitable Fighter",
+   "id": "7ff72ed041aa1dd8"
+  },
+  {
+   "card": "10731310",
+   "name": "Heel, My Dearie",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3281,
+   "games": 64,
+   "ci95": [
+    0.2257,
+    0.45
+   ],
+   "swaps": "-2 Reaved Order, +2 Heel, My Dearie",
+   "id": "1a5fdc548b8751a6"
+  },
+  {
+   "card": "10834110",
+   "name": "Tetra & Ladica, Forest BFFs",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Tetra & Ladica, Forest BFFs",
+   "id": "5b60cf02c11f0833"
+  },
+  {
+   "card": "10733110",
+   "name": "Sweet Abomination",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Sweet Abomination",
+   "id": "c13c91653e9dbe9b"
+  },
+  {
+   "card": "10633110",
+   "name": "Spellbound Professor",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Spellbound Professor",
+   "id": "27748f12a9151c60"
+  },
+  {
+   "card": "10933310",
+   "name": "Obsidian Raven",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Obsidian Raven",
+   "id": "599229ccfe9dd2f6"
+  },
+  {
+   "card": "10703210",
+   "name": "City of Babelon",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 City of Babelon",
+   "id": "2938e9c6dac6422f"
+  },
+  {
+   "card": "10432120",
+   "name": "Mireille & Risette, Penitent Duo",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Mireille & Risette, Penitent Duo",
+   "id": "70acb3d8335d838d"
+  },
+  {
+   "card": "10831120",
+   "name": "Poppy, Mysterian Secretary",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Poppy, Mysterian Secretary",
+   "id": "3769073cb82033fc"
+  },
+  {
+   "card": "10801110",
+   "name": "Hamsa, Sculpted Divinity",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Hamsa, Sculpted Divinity",
+   "id": "d9cb30773013e80f"
+  },
+  {
+   "card": "10502110",
+   "name": "Goddess of Starlight",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.3125,
+   "games": 64,
+   "ci95": [
+    0.2123,
+    0.4339
+   ],
+   "swaps": "-2 Reaved Order, +2 Goddess of Starlight",
+   "id": "8df00d64da1d29a2"
+  },
+  {
+   "card": "10433310",
+   "name": "Alchemic Flare",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Alchemic Flare",
+   "id": "5a9bc293970830d4"
+  },
+  {
+   "card": "10031210",
+   "name": "Witch's New Brew",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Witch's New Brew",
+   "id": "2107325f00a58b0f"
+  },
+  {
+   "card": "10931110",
+   "name": "Obsessed Test Subject",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Obsessed Test Subject",
+   "id": "8f0cf1231267229c"
+  },
+  {
+   "card": "10803110",
+   "name": "Aika, Elegy of Loss",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Aika, Elegy of Loss",
+   "id": "0805e5b59f9e07d2"
+  },
+  {
+   "card": "10402110",
+   "name": "Yuni, Cosmic Legacy",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Yuni, Cosmic Legacy",
+   "id": "8977e80dced78d5a"
+  },
+  {
+   "card": "10734110",
+   "name": "Lilanthim, Anathema of Predation",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2969,
+   "games": 64,
+   "ci95": [
+    0.199,
+    0.4177
+   ],
+   "swaps": "-2 Reaved Order, +2 Lilanthim, Anathema of Predation",
+   "id": "1f3b796ef3fea80d"
+  },
+  {
+   "card": "10504110",
+   "name": "Getenou, Eightfold Glory",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Getenou, Eightfold Glory",
+   "id": "5f18394031c48c17"
+  },
+  {
+   "card": "10631120",
+   "name": "Daydream Librarian",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Daydream Librarian",
+   "id": "e120db5adf76dcfe"
+  },
+  {
+   "card": "10532120",
+   "name": "Woodsong Haikumaster",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Woodsong Haikumaster",
+   "id": "767aa7d6b68405aa"
+  },
+  {
+   "card": "10531310",
+   "name": "Metamorphosis of the Dawnblossom",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Metamorphosis of the Dawnblossom",
+   "id": "ba4c20c3d76291ec"
+  },
+  {
+   "card": "10431310",
+   "name": "Rune Portal",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2812,
+   "games": 64,
+   "ci95": [
+    0.1859,
+    0.4013
+   ],
+   "swaps": "-2 Reaved Order, +2 Rune Portal",
+   "id": "07a3ba33ad913e9f"
+  },
+  {
+   "card": "10903110",
+   "name": "Warden of Selflessness",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Warden of Selflessness",
+   "id": "039636df56b7a0a4"
+  },
+  {
+   "card": "10603110",
+   "name": "Beast Lost to the Dark",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Beast Lost to the Dark",
+   "id": "fcbe6becbfee9ed8"
+  },
+  {
+   "card": "10531110",
+   "name": "Terraforming Wizard",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Terraforming Wizard",
+   "id": "da906542af9721b3"
+  },
+  {
+   "card": "10401110",
+   "name": "Katalina, Sky's Protector",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Katalina, Sky's Protector",
+   "id": "ea9777c794932541"
+  },
+  {
+   "card": "10433110",
+   "name": "Elmott, Remembrance Aflame",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2656,
+   "games": 64,
+   "ci95": [
+    0.173,
+    0.3848
+   ],
+   "swaps": "-2 Reaved Order, +2 Elmott, Remembrance Aflame",
+   "id": "3d16e5821a24d6bb"
+  },
+  {
+   "card": "10632120",
+   "name": "Adventurous Grimoire",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Adventurous Grimoire",
+   "id": "16b27b67c8a93733"
+  },
+  {
+   "card": "10532310",
+   "name": "Kitty Cunning",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Kitty Cunning",
+   "id": "6e6b91abbb554b5c"
+  },
+  {
+   "card": "10601110",
+   "name": "Muddled Onlooker",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Muddled Onlooker",
+   "id": "451fafdd779467b8"
+  },
+  {
+   "card": "10604110",
+   "name": "Omegotep, the Dreaded One",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Omegotep, the Dreaded One",
+   "id": "a101549804a6b65f"
+  },
+  {
+   "card": "10931310",
+   "name": "Miscalculated Experiment",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Miscalculated Experiment",
+   "id": "a28c1a0a417c1ced"
+  },
+  {
+   "card": "10533110",
+   "name": "Emperor of Elements",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Emperor of Elements",
+   "id": "89e113d8e1fdf1aa"
+  },
+  {
+   "card": "10432110",
+   "name": "Ezecrain, Portent of Vengeance",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.25,
+   "games": 64,
+   "ci95": [
+    0.1601,
+    0.3682
+   ],
+   "swaps": "-2 Reaved Order, +2 Ezecrain, Portent of Vengeance",
+   "id": "fa34f5e0004408cf"
+  },
+  {
+   "card": "10801120",
+   "name": "Reina, Timeless Wanderer",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2344,
+   "games": 64,
+   "ci95": [
+    0.1475,
+    0.3513
+   ],
+   "swaps": "-2 Reaved Order, +2 Reina, Timeless Wanderer",
+   "id": "a98619b4d3c77c97"
+  },
+  {
+   "card": "10932110",
+   "name": "Enamored Researcher",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.2031,
+   "games": 64,
+   "ci95": [
+    0.1227,
+    0.3171
+   ],
+   "swaps": "-2 Reaved Order, +2 Enamored Researcher",
+   "id": "d5ed8d75205843b3"
+  },
+  {
+   "card": "10832320",
+   "name": "Earth-Shattering Bolt",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.1719,
+   "games": 64,
+   "ci95": [
+    0.0988,
+    0.2821
+   ],
+   "swaps": "-2 Reaved Order, +2 Earth-Shattering Bolt",
+   "id": "3caac034a3e781da"
+  },
+  {
+   "card": "10032110",
+   "name": "Remi & Rami, Two-Faced Witch",
+   "kind": "cover-add",
+   "copies": 2,
+   "rate": 0.1562,
+   "games": 64,
+   "ci95": [
+    0.0871,
+    0.2643
+   ],
+   "swaps": "-2 Reaved Order, +2 Remi & Rami, Two-Faced Witch",
+   "id": "c0f2bc48f2794538"
+  }
+ ]
+}
