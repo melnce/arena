@@ -1,14 +1,20 @@
 # search114: the Crystal Rune deck search, all rounds (runbook 114)
 
-- rounds: 1 (search114, coverage, 4096 games, 64 decks, verdict: DATA OK), 2 (search114, coverage, 4096 games, 64 decks, verdict: DATA OK), 3 (search114, exploit, 4096 games, 64 decks, verdict: DATA OK), 4 (search114, exploit, 4096 games, 64 decks, verdict: DATA OK)
-- decks played: 221; games: 16384
-- the control (Crystal Rune as it is): 0.3633 over 256 games, 95 % [0.3068, 0.4238]
+- rounds: 1 (search114, coverage, 4096 games, 64 decks, verdict: DATA OK), 2 (search114, coverage, 4096 games, 64 decks, verdict: DATA OK), 3 (search114, exploit, 4096 games, 64 decks, verdict: DATA OK), 4 (search114, exploit, 4096 games, 64 decks, verdict: DATA OK), 5 (search114, exploit, 4096 games, 64 decks, verdict: DATA OK)
+- decks played: 272; games: 20480
+- the control (Crystal Rune as it is): 0.3688 over 320 games, 95 % [0.3177, 0.4229]
 - coverage trials (a card's copies added to or cut from Crystal Rune's shell): 116
 
 ## The best decks with 128 games or more (Wilson 95 %)
 
 | deck | its swaps from Crystal Rune | games | win rate | 95 % | rounds | the model's rate when proposed |
 |---|---|---:|---:|---|---|---:|
+| 1998bbbee5256f86 | -2 Amethyst's Naptime, -2 Foresight, -3 Reaved Order, -3 World of Games, +3 Enamored Researcher, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict | 128 | 0.5 | [0.4147, 0.5853] | r04:s27, r05:i03 | 0.4599 |
+| 259b7fbedcb8cafb | -3 Crystalspawn, -1 Foresight, -3 Reaved Order, -1 Sammy & Marie, Flowers of Joy, -2 World of Games, +3 Enamored Researcher, +2 Humane Love, +3 Sephie, Maven Convict, +2 Tetra & Ladica, Forest BFFs | 128 | 0.4766 | [0.392, 0.5625] | r04:s30, r05:i02 | 0.4614 |
+| b1e7e0b0bbcb15b4 | -3 Bewitching Eld Crystals, -3 Calge-Danthla, Eld Crystals, -3 Reaved Order, -1 Sammy & Marie, Flowers of Joy, +2 Alchemic Flare, +3 Enamored Researcher, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict, +1 Tetra & Ladica, Forest BFFs | 128 | 0.4531 | [0.3695, 0.5395] | r04:s19, r05:i12 | 0.3988 |
+| ab1b4fec806c4c15 | -3 Calge-Danthla, Eld Crystals, -3 Foresight, -3 Reaved Order, -2 World of Games, +3 Enamored Researcher, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict, +1 Tears of Degradation | 128 | 0.4531 | [0.3695, 0.5395] | r04:s39, r05:i01 | 0.4659 |
+| b30561ecb9a89d23 | -2 Bewitching Eld Crystals, -3 Foresight, -3 Reaved Order, -3 World of Games, +2 Enamored Researcher, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict, +2 Tetra & Ladica, Forest BFFs | 128 | 0.4375 | [0.3546, 0.524] | r04:m04, r05:i04 | 0.4417 |
+| 4e746f5e2ae767fb | -1 Bewitching Eld Crystals, -2 Foresight, -3 Reaved Order, -3 World of Games, +2 Ginger, Disastrous Word, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict | 128 | 0.4375 | [0.3546, 0.524] | r04:s44, r05:i10 | 0.3999 |
 | 234f4604ebaa06ff | -2 Reaved Order, +2 Fate of the World | 128 | 0.4141 | [0.3325, 0.5007] | r02:a07, r03:i03 | 0.3632 |
 | bfde622a97a787a2 | -1 Reaved Order, +1 Ara, Dawnblossom | 128 | 0.4062 | [0.3251, 0.4929] | r02:a18, r03:i04 | 0.357 |
 | a532a7b6f123f6ef | -3 Reaved Order, +3 Sephie, Maven Convict | 128 | 0.3906 | [0.3105, 0.4772] | r02:s01, r03:i02 | 0.3681 |
@@ -16,19 +22,13 @@
 | d33bbe1f5f9e31ec | -2 Reaved Order, +2 Legacy of the Brave | 128 | 0.3828 | [0.3032, 0.4693] | r02:a20, r03:i06 | 0.3427 |
 | 050fa863191e8786 | -1 Calge-Danthla, Eld Crystals, -3 Reaved Order, -1 Sammy & Marie, Flowers of Joy, +1 Ara, Dawnblossom, +1 Humane Love, +3 Sephie, Maven Convict | 128 | 0.3828 | [0.3032, 0.4693] | r03:s26, r04:i02 | 0.3838 |
 | 1adb86702918906b | -2 Foresight, -3 Reaved Order, -2 World of Games, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict | 128 | 0.3828 | [0.3032, 0.4693] | r03:s39, r04:i01 | 0.4131 |
+| dcbbbd53cdae1d7f | -1 Bewitching Eld Crystals, -2 Foresight, -3 Reaved Order, -3 World of Games, +1 Enamored Researcher, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict, +1 Tetra & Ladica, Forest BFFs | 128 | 0.3828 | [0.3032, 0.4693] | r04:m02, r05:i11 | 0.3997 |
+| 224dd72fd3f7052d | -3 Foresight, -3 Reaved Order, -2 World of Games, +1 Enamored Researcher, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict | 128 | 0.3828 | [0.3032, 0.4693] | r04:s03, r05:i08 | 0.4043 |
 | b37277183e530afc | -2 Reaved Order, +2 Olivia, Proud Dark Angel | 128 | 0.375 | [0.2959, 0.4614] | r01:a42, r03:i09 | 0.3354 |
 | c3fac30b3f68dbc6 | -2 Foresight, -3 Reaved Order, +1 Humane Love, +1 Obsidian Raven, +3 Sephie, Maven Convict | 128 | 0.375 | [0.2959, 0.4614] | r03:s44, r04:i07 | 0.372 |
+| d3a205d10328d973 | -2 Bewitching Eld Crystals, -2 Foresight, -3 Reaved Order, -3 World of Games, +1 Enamored Researcher, +3 Humane Love, +1 Meowskers, Roly-Poly Mk II & Djeana, +3 Sephie, Maven Convict, +2 Tetra & Ladica, Forest BFFs | 128 | 0.375 | [0.2959, 0.4614] | r04:m03, r05:i07 | 0.4065 |
+| efc7328b7f8cfc8f | -3 Bewitching Eld Crystals, -2 Crystalspawn, -3 Reaved Order, +1 Ecstatic Scholar, +3 Enamored Researcher, +3 Sephie, Maven Convict, +1 Sweet Abomination | 128 | 0.375 | [0.2959, 0.4614] | r04:s28, r05:i06 | 0.4139 |
 | 76e86c0d82683d44 | -2 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana | 192 | 0.3698 | [0.3047, 0.44] | r01:a02, r02:i02, r03:i01 | 0.3757 |
-| 9e95094d4c2d1640 | -1 Crystalspawn, -3 Reaved Order, +1 Humane Love, +3 Sephie, Maven Convict | 128 | 0.3672 | [0.2887, 0.4534] | r03:s01, r04:i06 | 0.3722 |
-| 5e059a0fd0b069a6 | Crystal Rune as it is | 256 | 0.3633 | [0.3068, 0.4238] | r01:c-crystal, r02:c-crystal, r03:c-crystal, r04:c-crystal | 0.3131 |
-| 8bd7fe5a76661189 | -2 Reaved Order, +2 Quake Goliath | 128 | 0.3594 | [0.2815, 0.4455] | r01:a38, r03:i12 | 0.3317 |
-| aa4dccd73e40e336 | -1 Amethyst's Naptime, -3 Reaved Order, +2 Meowskers, Roly-Poly Mk II & Djeana, +2 Sephie, Maven Convict | 128 | 0.3594 | [0.2815, 0.4455] | r03:s04, r04:i11 | 0.3681 |
-| 210a9fa02dbeb87b | -1 Calge-Danthla, Eld Crystals, -3 Reaved Order, +2 Humane Love, +2 Sephie, Maven Convict | 128 | 0.3594 | [0.2815, 0.4455] | r03:s46, r04:i05 | 0.3735 |
-| 3ffe884d8edadce0 | -2 Reaved Order, +2 Alfied, Squire of Joy | 128 | 0.3516 | [0.2743, 0.4375] | r02:a02, r03:i08 | 0.337 |
-| 6cc7212b081d0cc2 | -2 Reaved Order, +2 Humane Love | 192 | 0.3438 | [0.2802, 0.4134] | r01:a04, r02:i03, r03:i05 | 0.3512 |
-| cbd8a5f4bebd231b | -2 Reaved Order, +2 Sammy & Marie, Flowers of Joy | 128 | 0.3438 | [0.2671, 0.4295] | r01:a17, r02:i05 | 0.3431 |
-| f1e5bc493ad14cda | -1 Bewitching Eld Crystals, -3 Reaved Order, +3 Sephie, Maven Convict, +1 Tetra & Ladica, Forest BFFs | 128 | 0.3438 | [0.2671, 0.4295] | r03:s23, r04:i09 | 0.3695 |
-| 36e473d64a7813c3 | -2 Bewitching Eld Crystals, -3 Reaved Order, +2 Enamored Researcher, +3 Sephie, Maven Convict | 128 | 0.3359 | [0.26, 0.4215] | r03:s06, r04:i12 | 0.368 |
 
 ## Every card's trial in Crystal Rune's shell (coverage decks, best first)
 
