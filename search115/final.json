@@ -1,0 +1,2366 @@
+{
+ "tag": "search115",
+ "stages": {
+  "1": [
+   {
+    "name": "c-crystal",
+    "kind": "control",
+    "wins": 163,
+    "games": 512,
+    "rate": 0.3184,
+    "ci95": [
+     0.2795,
+     0.3599
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      18,
+      32
+     ],
+     "meta-abyss-midrange": [
+      3,
+      32
+     ],
+     "meta-dragon-aggro": [
+      16,
+      32
+     ],
+     "meta-dragon-ramp": [
+      13,
+      32
+     ],
+     "meta-forest-combo": [
+      9,
+      32
+     ],
+     "meta-haven-amulet": [
+      11,
+      32
+     ],
+     "meta-haven-evo": [
+      7,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      10,
+      32
+     ],
+     "meta-portal-af": [
+      7,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      11,
+      32
+     ],
+     "meta-portal-evo": [
+      7,
+      32
+     ],
+     "meta-rune-crystal": [
+      15,
+      32
+     ],
+     "meta-rune-spell": [
+      13,
+      32
+     ],
+     "meta-rune-test-subject": [
+      4,
+      32
+     ],
+     "meta-sword-loot": [
+      15,
+      32
+     ],
+     "meta-sword-rally": [
+      4,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0,
+    "diff_se": 0.0,
+    "model_rate": 0.3266,
+    "games_before": 2368,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Foresight",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Reaved Order",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 1
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     },
+     {
+      "cost": 10,
+      "name": "Calge-Danthla, Eld Crystals",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10031310": 3,
+     "10503210": 3,
+     "10534120": 2,
+     "10631110": 3,
+     "10631310": 3,
+     "10632310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10634120": 3,
+     "10803310": 3,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 1
+    }
+   },
+   {
+    "name": "k01",
+    "kind": "candidate",
+    "wins": 231,
+    "games": 512,
+    "rate": 0.4512,
+    "ci95": [
+     0.4086,
+     0.4945
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      20,
+      32
+     ],
+     "meta-abyss-midrange": [
+      10,
+      32
+     ],
+     "meta-dragon-aggro": [
+      23,
+      32
+     ],
+     "meta-dragon-ramp": [
+      12,
+      32
+     ],
+     "meta-forest-combo": [
+      16,
+      32
+     ],
+     "meta-haven-amulet": [
+      17,
+      32
+     ],
+     "meta-haven-evo": [
+      8,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      14,
+      32
+     ],
+     "meta-portal-af": [
+      7,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      13,
+      32
+     ],
+     "meta-portal-evo": [
+      11,
+      32
+     ],
+     "meta-rune-crystal": [
+      20,
+      32
+     ],
+     "meta-rune-spell": [
+      12,
+      32
+     ],
+     "meta-rune-test-subject": [
+      10,
+      32
+     ],
+     "meta-sword-loot": [
+      21,
+      32
+     ],
+     "meta-sword-rally": [
+      17,
+      32
+     ]
+    },
+    "diff_vs_control": 0.1328,
+    "diff_se": 0.0281,
+    "model_rate": 0.463,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Tears of Degradation",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     }
+    ],
+    "deck": {
+     "10503210": 1,
+     "10534120": 2,
+     "10631110": 3,
+     "10631310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10701310": 1,
+     "10803310": 3,
+     "10831110": 1,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 1,
+     "10932110": 3,
+     "10932310": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k02",
+    "kind": "candidate",
+    "wins": 243,
+    "games": 512,
+    "rate": 0.4746,
+    "ci95": [
+     0.4317,
+     0.5179
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      22,
+      32
+     ],
+     "meta-abyss-midrange": [
+      8,
+      32
+     ],
+     "meta-dragon-aggro": [
+      23,
+      32
+     ],
+     "meta-dragon-ramp": [
+      14,
+      32
+     ],
+     "meta-forest-combo": [
+      16,
+      32
+     ],
+     "meta-haven-amulet": [
+      19,
+      32
+     ],
+     "meta-haven-evo": [
+      10,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      13,
+      32
+     ],
+     "meta-portal-af": [
+      9,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      17,
+      32
+     ],
+     "meta-portal-evo": [
+      8,
+      32
+     ],
+     "meta-rune-crystal": [
+      23,
+      32
+     ],
+     "meta-rune-spell": [
+      16,
+      32
+     ],
+     "meta-rune-test-subject": [
+      6,
+      32
+     ],
+     "meta-sword-loot": [
+      21,
+      32
+     ],
+     "meta-sword-rally": [
+      18,
+      32
+     ]
+    },
+    "diff_vs_control": 0.1562,
+    "diff_se": 0.0295,
+    "model_rate": 0.4482,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Foresight",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 1
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     },
+     {
+      "cost": 10,
+      "name": "Calge-Danthla, Eld Crystals",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10031310": 1,
+     "10534120": 2,
+     "10631110": 3,
+     "10631310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10634120": 3,
+     "10803310": 3,
+     "10831110": 1,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 1,
+     "10834110": 1,
+     "10932110": 3,
+     "10932310": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k03",
+    "kind": "candidate",
+    "wins": 246,
+    "games": 512,
+    "rate": 0.4805,
+    "ci95": [
+     0.4375,
+     0.5237
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      23,
+      32
+     ],
+     "meta-abyss-midrange": [
+      10,
+      32
+     ],
+     "meta-dragon-aggro": [
+      24,
+      32
+     ],
+     "meta-dragon-ramp": [
+      19,
+      32
+     ],
+     "meta-forest-combo": [
+      18,
+      32
+     ],
+     "meta-haven-amulet": [
+      25,
+      32
+     ],
+     "meta-haven-evo": [
+      11,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      9,
+      32
+     ],
+     "meta-portal-af": [
+      11,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      14,
+      32
+     ],
+     "meta-portal-evo": [
+      10,
+      32
+     ],
+     "meta-rune-crystal": [
+      19,
+      32
+     ],
+     "meta-rune-spell": [
+      17,
+      32
+     ],
+     "meta-rune-test-subject": [
+      6,
+      32
+     ],
+     "meta-sword-loot": [
+      20,
+      32
+     ],
+     "meta-sword-rally": [
+      10,
+      32
+     ]
+    },
+    "diff_vs_control": 0.1621,
+    "diff_se": 0.028,
+    "model_rate": 0.4454,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Foresight",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 2
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     },
+     {
+      "cost": 10,
+      "name": "Calge-Danthla, Eld Crystals",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10031310": 2,
+     "10503210": 1,
+     "10534120": 2,
+     "10631310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10634120": 3,
+     "10803310": 3,
+     "10831310": 3,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 3,
+     "10932110": 3,
+     "10932310": 2,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k04",
+    "kind": "candidate",
+    "wins": 221,
+    "games": 512,
+    "rate": 0.4316,
+    "ci95": [
+     0.3894,
+     0.4749
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      22,
+      32
+     ],
+     "meta-abyss-midrange": [
+      8,
+      32
+     ],
+     "meta-dragon-aggro": [
+      26,
+      32
+     ],
+     "meta-dragon-ramp": [
+      18,
+      32
+     ],
+     "meta-forest-combo": [
+      16,
+      32
+     ],
+     "meta-haven-amulet": [
+      20,
+      32
+     ],
+     "meta-haven-evo": [
+      9,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      12,
+      32
+     ],
+     "meta-portal-af": [
+      6,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      13,
+      32
+     ],
+     "meta-portal-evo": [
+      11,
+      32
+     ],
+     "meta-rune-crystal": [
+      20,
+      32
+     ],
+     "meta-rune-spell": [
+      10,
+      32
+     ],
+     "meta-rune-test-subject": [
+      5,
+      32
+     ],
+     "meta-sword-loot": [
+      16,
+      32
+     ],
+     "meta-sword-rally": [
+      9,
+      32
+     ]
+    },
+    "diff_vs_control": 0.1133,
+    "diff_se": 0.0283,
+    "model_rate": 0.4227,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 1
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 2
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     },
+     {
+      "cost": 10,
+      "name": "Calge-Danthla, Eld Crystals",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10534120": 2,
+     "10631110": 3,
+     "10631310": 3,
+     "10633310": 1,
+     "10634110": 3,
+     "10634120": 3,
+     "10803310": 3,
+     "10831110": 1,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 3,
+     "10932110": 2,
+     "10932310": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k05",
+    "kind": "candidate",
+    "wins": 192,
+    "games": 512,
+    "rate": 0.375,
+    "ci95": [
+     0.3341,
+     0.4177
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      20,
+      32
+     ],
+     "meta-abyss-midrange": [
+      7,
+      32
+     ],
+     "meta-dragon-aggro": [
+      21,
+      32
+     ],
+     "meta-dragon-ramp": [
+      14,
+      32
+     ],
+     "meta-forest-combo": [
+      16,
+      32
+     ],
+     "meta-haven-amulet": [
+      14,
+      32
+     ],
+     "meta-haven-evo": [
+      9,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      6,
+      32
+     ],
+     "meta-portal-af": [
+      9,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      7,
+      32
+     ],
+     "meta-portal-evo": [
+      10,
+      32
+     ],
+     "meta-rune-crystal": [
+      17,
+      32
+     ],
+     "meta-rune-spell": [
+      16,
+      32
+     ],
+     "meta-rune-test-subject": [
+      5,
+      32
+     ],
+     "meta-sword-loot": [
+      16,
+      32
+     ],
+     "meta-sword-rally": [
+      5,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0566,
+    "diff_se": 0.0275,
+    "model_rate": 0.4211,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Foresight",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Alchemic Flare",
+      "copies": 2
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     }
+    ],
+    "deck": {
+     "10031310": 3,
+     "10433310": 2,
+     "10503210": 3,
+     "10534120": 2,
+     "10631110": 3,
+     "10631310": 3,
+     "10634110": 3,
+     "10803310": 3,
+     "10831110": 1,
+     "10831310": 3,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 2,
+     "10932110": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k06",
+    "kind": "candidate",
+    "wins": 196,
+    "games": 512,
+    "rate": 0.3828,
+    "ci95": [
+     0.3417,
+     0.4256
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      21,
+      32
+     ],
+     "meta-abyss-midrange": [
+      8,
+      32
+     ],
+     "meta-dragon-aggro": [
+      24,
+      32
+     ],
+     "meta-dragon-ramp": [
+      18,
+      32
+     ],
+     "meta-forest-combo": [
+      16,
+      32
+     ],
+     "meta-haven-amulet": [
+      17,
+      32
+     ],
+     "meta-haven-evo": [
+      5,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      5,
+      32
+     ],
+     "meta-portal-af": [
+      7,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      7,
+      32
+     ],
+     "meta-portal-evo": [
+      9,
+      32
+     ],
+     "meta-rune-crystal": [
+      20,
+      32
+     ],
+     "meta-rune-spell": [
+      9,
+      32
+     ],
+     "meta-rune-test-subject": [
+      9,
+      32
+     ],
+     "meta-sword-loot": [
+      16,
+      32
+     ],
+     "meta-sword-rally": [
+      5,
+      32
+     ]
+    },
+    "diff_vs_control": 0.0645,
+    "diff_se": 0.0276,
+    "model_rate": 0.4025,
+    "games_before": 128,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Foresight",
+      "copies": 1
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 2
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 1
+     },
+     {
+      "cost": 7,
+      "name": "Ginger, Disastrous Word",
+      "copies": 2
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     },
+     {
+      "cost": 10,
+      "name": "Calge-Danthla, Eld Crystals",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10031310": 1,
+     "10534120": 2,
+     "10631110": 3,
+     "10631310": 3,
+     "10633310": 2,
+     "10634110": 3,
+     "10634120": 3,
+     "10803310": 3,
+     "10831110": 1,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 1,
+     "10834120": 2,
+     "10932310": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k07",
+    "kind": "candidate",
+    "wins": 263,
+    "games": 512,
+    "rate": 0.5137,
+    "ci95": [
+     0.4704,
+     0.5567
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      22,
+      32
+     ],
+     "meta-abyss-midrange": [
+      8,
+      32
+     ],
+     "meta-dragon-aggro": [
+      20,
+      32
+     ],
+     "meta-dragon-ramp": [
+      23,
+      32
+     ],
+     "meta-forest-combo": [
+      24,
+      32
+     ],
+     "meta-haven-amulet": [
+      23,
+      32
+     ],
+     "meta-haven-evo": [
+      11,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      13,
+      32
+     ],
+     "meta-portal-af": [
+      10,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      17,
+      32
+     ],
+     "meta-portal-evo": [
+      15,
+      32
+     ],
+     "meta-rune-crystal": [
+      23,
+      32
+     ],
+     "meta-rune-spell": [
+      10,
+      32
+     ],
+     "meta-rune-test-subject": [
+      12,
+      32
+     ],
+     "meta-sword-loot": [
+      23,
+      32
+     ],
+     "meta-sword-rally": [
+      9,
+      32
+     ]
+    },
+    "diff_vs_control": 0.1953,
+    "diff_se": 0.0292,
+    "model_rate": 0.5054,
+    "games_before": 64,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 2
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Tears of Degradation",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     }
+    ],
+    "deck": {
+     "10503210": 1,
+     "10534120": 2,
+     "10631310": 3,
+     "10633310": 2,
+     "10634110": 3,
+     "10701310": 1,
+     "10803310": 3,
+     "10831110": 3,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 3,
+     "10932110": 3,
+     "10932310": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k08",
+    "kind": "candidate",
+    "wins": 249,
+    "games": 512,
+    "rate": 0.4863,
+    "ci95": [
+     0.4433,
+     0.5296
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      21,
+      32
+     ],
+     "meta-abyss-midrange": [
+      11,
+      32
+     ],
+     "meta-dragon-aggro": [
+      28,
+      32
+     ],
+     "meta-dragon-ramp": [
+      17,
+      32
+     ],
+     "meta-forest-combo": [
+      18,
+      32
+     ],
+     "meta-haven-amulet": [
+      18,
+      32
+     ],
+     "meta-haven-evo": [
+      8,
+      32
+     ],
+     "meta-haven-kukishiro": [
+      16,
+      32
+     ],
+     "meta-portal-af": [
+      10,
+      32
+     ],
+     "meta-portal-cutthroat": [
+      17,
+      32
+     ],
+     "meta-portal-evo": [
+      10,
+      32
+     ],
+     "meta-rune-crystal": [
+      22,
+      32
+     ],
+     "meta-rune-spell": [
+      14,
+      32
+     ],
+     "meta-rune-test-subject": [
+      10,
+      32
+     ],
+     "meta-sword-loot": [
+      20,
+      32
+     ],
+     "meta-sword-rally": [
+      9,
+      32
+     ]
+    },
+    "diff_vs_control": 0.168,
+    "diff_se": 0.0272,
+    "model_rate": 0.4995,
+    "games_before": 64,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Tears of Degradation",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     }
+    ],
+    "deck": {
+     "10503210": 1,
+     "10534120": 2,
+     "10631110": 2,
+     "10631310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10701310": 1,
+     "10803310": 3,
+     "10831110": 1,
+     "10831310": 3,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 3,
+     "10932110": 3,
+     "10932310": 3,
+     "10934110": 3
+    }
+   }
+  ],
+  "2": [
+   {
+    "name": "c-crystal",
+    "kind": "control",
+    "wins": 532,
+    "games": 1536,
+    "rate": 0.3464,
+    "ci95": [
+     0.323,
+     0.3705
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      57,
+      96
+     ],
+     "meta-abyss-midrange": [
+      17,
+      96
+     ],
+     "meta-dragon-aggro": [
+      52,
+      96
+     ],
+     "meta-dragon-ramp": [
+      37,
+      96
+     ],
+     "meta-forest-combo": [
+      41,
+      96
+     ],
+     "meta-haven-amulet": [
+      30,
+      96
+     ],
+     "meta-haven-evo": [
+      28,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      34,
+      96
+     ],
+     "meta-portal-af": [
+      26,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      32,
+      96
+     ],
+     "meta-portal-evo": [
+      15,
+      96
+     ],
+     "meta-rune-crystal": [
+      52,
+      96
+     ],
+     "meta-rune-spell": [
+      37,
+      96
+     ],
+     "meta-rune-test-subject": [
+      24,
+      96
+     ],
+     "meta-sword-loot": [
+      32,
+      96
+     ],
+     "meta-sword-rally": [
+      18,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0,
+    "diff_se": 0.0,
+    "model_rate": 0.3235,
+    "games_before": 2880,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Foresight",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Reaved Order",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 1
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     },
+     {
+      "cost": 10,
+      "name": "Calge-Danthla, Eld Crystals",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10031310": 3,
+     "10503210": 3,
+     "10534120": 2,
+     "10631110": 3,
+     "10631310": 3,
+     "10632310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10634120": 3,
+     "10803310": 3,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 1
+    }
+   },
+   {
+    "name": "k01",
+    "kind": "candidate",
+    "wins": 776,
+    "games": 1536,
+    "rate": 0.5052,
+    "ci95": [
+     0.4802,
+     0.5302
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      74,
+      96
+     ],
+     "meta-abyss-midrange": [
+      39,
+      96
+     ],
+     "meta-dragon-aggro": [
+      80,
+      96
+     ],
+     "meta-dragon-ramp": [
+      47,
+      96
+     ],
+     "meta-forest-combo": [
+      46,
+      96
+     ],
+     "meta-haven-amulet": [
+      61,
+      96
+     ],
+     "meta-haven-evo": [
+      27,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      39,
+      96
+     ],
+     "meta-portal-af": [
+      37,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      44,
+      96
+     ],
+     "meta-portal-evo": [
+      34,
+      96
+     ],
+     "meta-rune-crystal": [
+      64,
+      96
+     ],
+     "meta-rune-spell": [
+      51,
+      96
+     ],
+     "meta-rune-test-subject": [
+      26,
+      96
+     ],
+     "meta-sword-loot": [
+      63,
+      96
+     ],
+     "meta-sword-rally": [
+      44,
+      96
+     ]
+    },
+    "diff_vs_control": 0.1589,
+    "diff_se": 0.0165,
+    "model_rate": 0.5102,
+    "games_before": 576,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 2
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Tears of Degradation",
+      "copies": 1
+     },
+     {
+      "cost": 5,
+      "name": "Sammy & Marie, Flowers of Joy",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     }
+    ],
+    "deck": {
+     "10503210": 1,
+     "10534120": 2,
+     "10631310": 3,
+     "10633310": 2,
+     "10634110": 3,
+     "10701310": 1,
+     "10803310": 3,
+     "10831110": 3,
+     "10831310": 3,
+     "10832110": 1,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 3,
+     "10932110": 3,
+     "10932310": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k02",
+    "kind": "candidate",
+    "wins": 722,
+    "games": 1536,
+    "rate": 0.4701,
+    "ci95": [
+     0.4452,
+     0.4951
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      70,
+      96
+     ],
+     "meta-abyss-midrange": [
+      34,
+      96
+     ],
+     "meta-dragon-aggro": [
+      67,
+      96
+     ],
+     "meta-dragon-ramp": [
+      39,
+      96
+     ],
+     "meta-forest-combo": [
+      54,
+      96
+     ],
+     "meta-haven-amulet": [
+      57,
+      96
+     ],
+     "meta-haven-evo": [
+      27,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      44,
+      96
+     ],
+     "meta-portal-af": [
+      32,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      34,
+      96
+     ],
+     "meta-portal-evo": [
+      27,
+      96
+     ],
+     "meta-rune-crystal": [
+      68,
+      96
+     ],
+     "meta-rune-spell": [
+      49,
+      96
+     ],
+     "meta-rune-test-subject": [
+      26,
+      96
+     ],
+     "meta-sword-loot": [
+      53,
+      96
+     ],
+     "meta-sword-rally": [
+      41,
+      96
+     ]
+    },
+    "diff_vs_control": 0.1237,
+    "diff_se": 0.0166,
+    "model_rate": 0.49,
+    "games_before": 576,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Crystalspawn",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Meowskers, Roly-Poly Mk II & Djeana",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Tears of Degradation",
+      "copies": 1
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     }
+    ],
+    "deck": {
+     "10503210": 1,
+     "10534120": 2,
+     "10631110": 2,
+     "10631310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10701310": 1,
+     "10803310": 3,
+     "10831110": 1,
+     "10831310": 3,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 3,
+     "10932110": 3,
+     "10932310": 3,
+     "10934110": 3
+    }
+   },
+   {
+    "name": "k03",
+    "kind": "candidate",
+    "wins": 683,
+    "games": 1536,
+    "rate": 0.4447,
+    "ci95": [
+     0.42,
+     0.4696
+    ],
+    "per_list": {
+     "meta-abyss-aggro": [
+      69,
+      96
+     ],
+     "meta-abyss-midrange": [
+      29,
+      96
+     ],
+     "meta-dragon-aggro": [
+      60,
+      96
+     ],
+     "meta-dragon-ramp": [
+      46,
+      96
+     ],
+     "meta-forest-combo": [
+      50,
+      96
+     ],
+     "meta-haven-amulet": [
+      62,
+      96
+     ],
+     "meta-haven-evo": [
+      31,
+      96
+     ],
+     "meta-haven-kukishiro": [
+      37,
+      96
+     ],
+     "meta-portal-af": [
+      24,
+      96
+     ],
+     "meta-portal-cutthroat": [
+      35,
+      96
+     ],
+     "meta-portal-evo": [
+      26,
+      96
+     ],
+     "meta-rune-crystal": [
+      51,
+      96
+     ],
+     "meta-rune-spell": [
+      38,
+      96
+     ],
+     "meta-rune-test-subject": [
+      20,
+      96
+     ],
+     "meta-sword-loot": [
+      61,
+      96
+     ],
+     "meta-sword-rally": [
+      44,
+      96
+     ]
+    },
+    "diff_vs_control": 0.0983,
+    "diff_se": 0.0165,
+    "model_rate": 0.4627,
+    "games_before": 640,
+    "cards": [
+     {
+      "cost": 1,
+      "name": "Foresight",
+      "copies": 2
+     },
+     {
+      "cost": 1,
+      "name": "Stormy Blast",
+      "copies": 3
+     },
+     {
+      "cost": 1,
+      "name": "World of Games",
+      "copies": 1
+     },
+     {
+      "cost": 2,
+      "name": "Advent of the Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 2,
+      "name": "Wills United",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Amethyst's Naptime",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Humane Love",
+      "copies": 2
+     },
+     {
+      "cost": 3,
+      "name": "Shymm, Love Bewitched",
+      "copies": 3
+     },
+     {
+      "cost": 3,
+      "name": "Tico, Mysterian Spellcrafter",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Bewitching Eld Crystals",
+      "copies": 3
+     },
+     {
+      "cost": 4,
+      "name": "Enamored Researcher",
+      "copies": 3
+     },
+     {
+      "cost": 6,
+      "name": "Tetra & Ladica, Forest BFFs",
+      "copies": 3
+     },
+     {
+      "cost": 7,
+      "name": "Sephie, Maven Convict",
+      "copies": 3
+     },
+     {
+      "cost": 10,
+      "name": "Ara, Dawnblossom",
+      "copies": 2
+     },
+     {
+      "cost": 10,
+      "name": "Calge-Danthla, Eld Crystals",
+      "copies": 3
+     }
+    ],
+    "deck": {
+     "10031310": 2,
+     "10503210": 1,
+     "10534120": 2,
+     "10631310": 3,
+     "10633310": 3,
+     "10634110": 3,
+     "10634120": 3,
+     "10803310": 3,
+     "10831310": 3,
+     "10833110": 3,
+     "10833310": 3,
+     "10834110": 3,
+     "10932110": 3,
+     "10932310": 2,
+     "10934110": 3
+    }
+   }
+  ]
+ },
+ "best": {
+  "name": "k01",
+  "rate": 0.5052,
+  "games": 1536,
+  "diff_vs_control": 0.1589,
+  "diff_se": 0.0165,
+  "z": 9.63
+ },
+ "best_two": {
+  "names": [
+   "k01",
+   "k02"
+  ],
+  "gap": 0.0351,
+  "equal": false
+ }
+}
