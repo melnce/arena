@@ -3660,15 +3660,7 @@ fn opponent_open_search(
     let mut scored: Vec<(f32, State, u64, Action, usize)> = Vec::new();
     let mut end_turn_score: Option<f32> = None;
     if eval.oppick_greedy {
-        let indices = greedy_action_indices(
-            db,
-            state,
-            opp,
-            &legal,
-            eval.bpp1,
-            eval.bpp2,
-            false,
-        );
+        let indices = greedy_action_indices(db, state, opp, &legal, eval.bpp1, eval.bpp2, false);
         for (rank, i) in indices.into_iter().enumerate() {
             if *nodes >= work_cap {
                 break;

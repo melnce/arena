@@ -1,6 +1,8 @@
 //! Default-off speed keys: `oopenmax`, `okillcap`, `okillskip`, `oppick=greedy`.
 
-use arena_engine::{apply, legal_actions, new_game, policy_rng, AnyPolicy, First, GameConfig, Policy};
+use arena_engine::{
+    apply, legal_actions, new_game, policy_rng, AnyPolicy, First, GameConfig, Policy,
+};
 
 mod common;
 use common::*;
@@ -56,9 +58,8 @@ fn speed_keys_off_match_default_h0_on_toy() {
         h.choose(&db, &state, &legal, &mut rng)
     };
     let off = {
-        let mut h = parse_h0(
-            "h0:nodes=4000,k=4,horizon=3,oopenmax=0,okillcap=0,okillskip=0,oppick=net",
-        );
+        let mut h =
+            parse_h0("h0:nodes=4000,k=4,horizon=3,oopenmax=0,okillcap=0,okillskip=0,oppick=net");
         let mut rng = policy_rng(seed);
         h.choose(&db, &state, &legal, &mut rng)
     };

@@ -679,14 +679,8 @@ fn write_lever_ab_artifact() {
         ("okill=7", "okill=7"),
         ("oevo=0", "oevo=0"),
         ("oppick=greedy", "oppick=greedy"),
-        (
-            "oppick=greedy,oopenmax=80",
-            "oppick=greedy,oopenmax=80",
-        ),
-        (
-            "okillcap=120,okillskip=3",
-            "okillcap=120,okillskip=3",
-        ),
+        ("oppick=greedy,oopenmax=80", "oppick=greedy,oopenmax=80"),
+        ("okillcap=120,okillskip=3", "okillcap=120,okillskip=3"),
         (
             "oppick=greedy,okillcap=120,oopenmax=80",
             "oppick=greedy,okillcap=120,oopenmax=80",
