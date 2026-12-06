@@ -398,9 +398,45 @@
       "wall_seconds": 8477.7,
       "cpu_seconds": 236195.9,
       "end": "2026-12-06 06:19:09 UTC"
+    },
+    {
+      "start": "2026-12-06 06:21:16 UTC",
+      "workers": 28,
+      "todo": 1024,
+      "engine": "6eb75b762615ff5ea2df9fa533f6131b95a8df49",
+      "games_per_pair": 20,
+      "games": 1024,
+      "error_games": 0,
+      "wall_seconds": 2096.9,
+      "cpu_seconds": 58225.8,
+      "end": "2026-12-06 06:56:13 UTC"
+    },
+    {
+      "start": "2026-12-06 06:57:12 UTC",
+      "workers": 28,
+      "todo": 1024,
+      "engine": "6eb75b762615ff5ea2df9fa533f6131b95a8df49",
+      "games_per_pair": 24,
+      "games": 1024,
+      "error_games": 0,
+      "wall_seconds": 2053.5,
+      "cpu_seconds": 56636.7,
+      "end": "2026-12-06 07:31:25 UTC"
+    },
+    {
+      "start": "2026-12-06 07:32:04 UTC",
+      "workers": 28,
+      "todo": 1024,
+      "engine": "6eb75b762615ff5ea2df9fa533f6131b95a8df49",
+      "games_per_pair": 28,
+      "games": 1024,
+      "error_games": 0,
+      "wall_seconds": 2114.3,
+      "cpu_seconds": 58187.7,
+      "end": "2026-12-06 08:07:18 UTC"
     }
   ],
-  "games_per_pair": 16,
-  "total_games": 4096,
-  "finished": "2026-12-06 06:19:09 UTC"
+  "games_per_pair": 28,
+  "total_games": 7168,
+  "finished": "2026-12-06 08:07:18 UTC"
 }
