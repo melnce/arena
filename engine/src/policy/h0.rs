@@ -317,6 +317,10 @@ struct Evaluator<'a> {
     onext: u32,
     onextwin: u32,
     onextleaf: bool,
+    oopenmax: u32,
+    okillcap: u32,
+    okillskip: u32,
+    oppick_greedy: bool,
 }
 
 impl Evaluator<'_> {
@@ -716,6 +720,14 @@ pub struct H0 {
     /// the leaf from the opponent's side at his turn start) instead of at the
     /// bot's turn start.
     pub onextleaf: bool,
+    /// Max nodes charged in one `oopen` reply look (`0` = pair cap only).
+    pub oopenmax: u32,
+    /// Per-sweep apply cap on opponent lethal (`0` = built-in envelope).
+    pub okillcap: u32,
+    /// Skip redundant opponent-lethal passes: bit `1` = slot prefix, `2` = two-play.
+    pub okillskip: u32,
+    /// `oppick=greedy`: heuristic opponent move order without the order net.
+    pub oppick_greedy: bool,
     /// Saturation bound on every accumulated value (`wv`). Default `80`
     /// is today's clamp — the same floor a detected opponent lethal
     /// returns (`-wv`).
@@ -871,6 +883,10 @@ impl Default for H0 {
             onext: 0,
             onextwin: 0,
             onextleaf: false,
+            oopenmax: 0,
+            okillcap: 0,
+            okillskip: 0,
+            oppick_greedy: false,
             wv: DEFAULT_WV,
             pess: 0.0,
             spreadpess: 0.0,
@@ -1009,6 +1025,10 @@ impl H0 {
             onext: self.onext,
             onextwin: self.onextwin,
             onextleaf: self.onextleaf,
+            oopenmax: self.oopenmax,
+            okillcap: self.okillcap,
+            okillskip: self.okillskip,
+            oppick_greedy: self.oppick_greedy,
         }
     }
 
@@ -2194,6 +2214,15 @@ fn greedy_index(
         eval.bpp2,
         skip_noop_fuse,
     );
+    if eval.oppick_greedy && choose_for != search_me {
+        let i = indices.first().copied().unwrap_or(0);
+        if *nodes >= cap {
+            return (i, None);
+        }
+        let a = &legal[i];
+        let best_s = try_apply_legal(db, state, a, nodes, cap, line);
+        return (i, best_s);
+    }
     let mut best_i = indices.first().copied().unwrap_or(0);
     let mut best_v = f32::NEG_INFINITY;
     let mut best_s: Option<State> = None;
@@ -3452,11 +3481,20 @@ fn opponent_open_search(
     stats: &mut SearchStats,
     mut track: Option<&mut PvTracker>,
 ) -> Option<(f32, Option<Line>)> {
-    if !opening_node(state, me, d, oopen, eval, *nodes, cap) {
+    let _prof = ZoneGuard::enter(Zone::Oopen);
+    prof::dup_probe(DupKind::Oopen, || {
+        search_key_id(state) ^ ((me as u64) << 52)
+    });
+    let nodes_start = *nodes;
+    let work_cap = if eval.oopenmax == 0 {
+        cap
+    } else {
+        nodes_start.saturating_add(eval.oopenmax).min(cap)
+    };
+    if !opening_node(state, me, d, oopen, eval, *nodes, work_cap) {
         return None;
     }
     let opp = me.opponent();
-    let nodes_start = *nodes;
     let legal = legal_actions(db, state);
     if legal.is_empty() {
         return None;
@@ -3464,36 +3502,79 @@ fn opponent_open_search(
 
     let mut scored: Vec<(f32, State, u64, Action, usize)> = Vec::new();
     let mut end_turn_score: Option<f32> = None;
-    let mut legal_idx = 0usize;
-    for a in &legal {
-        if *nodes >= cap {
-            break;
-        }
-        if !useful_action(state, opp, a, eval.bpp1, eval.bpp2) {
-            continue;
-        }
-        let Some(s) = try_apply_legal(db, state, a, nodes, cap, line) else {
-            continue;
-        };
-        if s.winner == Some(opp) {
-            let win_line = if let Some(t) = track.as_deref_mut() {
-                let plen = t.path_len();
-                t.push(a.clone());
-                t.set_leaf(-eval.wv, PvEnd::Terminal, &s);
-                t.pop_to(plen);
-                t.take_last()
-            } else {
-                None
+    if eval.oppick_greedy {
+        let indices = greedy_action_indices(
+            db,
+            state,
+            opp,
+            &legal,
+            eval.bpp1,
+            eval.bpp2,
+            false,
+        );
+        for (rank, i) in indices.into_iter().enumerate() {
+            if *nodes >= work_cap {
+                break;
+            }
+            let a = &legal[i];
+            let Some(s) = try_apply_legal(db, state, a, nodes, work_cap, line) else {
+                continue;
             };
-            stats.opp_open_nodes += u64::from(*nodes - nodes_start);
-            return Some((-eval.wv, win_line));
+            if s.winner == Some(opp) {
+                let win_line = if let Some(t) = track.as_deref_mut() {
+                    let plen = t.path_len();
+                    t.push(a.clone());
+                    t.set_leaf(-eval.wv, PvEnd::Terminal, &s);
+                    t.pop_to(plen);
+                    t.take_last()
+                } else {
+                    None
+                };
+                stats.opp_open_nodes += u64::from(*nodes - nodes_start);
+                return Some((-eval.wv, win_line));
+            }
+            let k = line_key(&s);
+            if matches!(a, Action::EndTurn) {
+                end_turn_score = Some(eval.pick_value(&s, opp, me));
+            } else {
+                scored.push((-(rank as f32), s, k, a.clone(), i));
+            }
+            if scored.len() >= obeam.max(1) {
+                break;
+            }
         }
-        let k = line_key(&s);
-        if matches!(a, Action::EndTurn) {
-            end_turn_score = Some(eval.pick_value(&s, opp, me));
-        } else {
-            scored.push((eval.pick_value(&s, opp, me), s, k, a.clone(), legal_idx));
-            legal_idx += 1;
+    } else {
+        let mut legal_idx = 0usize;
+        for a in &legal {
+            if *nodes >= work_cap {
+                break;
+            }
+            if !useful_action(state, opp, a, eval.bpp1, eval.bpp2) {
+                continue;
+            }
+            let Some(s) = try_apply_legal(db, state, a, nodes, work_cap, line) else {
+                continue;
+            };
+            if s.winner == Some(opp) {
+                let win_line = if let Some(t) = track.as_deref_mut() {
+                    let plen = t.path_len();
+                    t.push(a.clone());
+                    t.set_leaf(-eval.wv, PvEnd::Terminal, &s);
+                    t.pop_to(plen);
+                    t.take_last()
+                } else {
+                    None
+                };
+                stats.opp_open_nodes += u64::from(*nodes - nodes_start);
+                return Some((-eval.wv, win_line));
+            }
+            let k = line_key(&s);
+            if matches!(a, Action::EndTurn) {
+                end_turn_score = Some(eval.pick_value(&s, opp, me));
+            } else {
+                scored.push((eval.pick_value(&s, opp, me), s, k, a.clone(), legal_idx));
+                legal_idx += 1;
+            }
         }
     }
     scored.sort_by(|a, b| {
@@ -3507,7 +3588,7 @@ fn opponent_open_search(
     let mut best_line: Option<Line> = None;
 
     for (i, (score, s, k, a, _)) in scored.into_iter().enumerate() {
-        if *nodes >= cap {
+        if *nodes >= work_cap {
             break;
         }
         let skip_complete = i == 0 && end_turn_score.is_none_or(|e| score > e);
@@ -3527,7 +3608,7 @@ fn opponent_open_search(
                     opp,
                     me,
                     nodes,
-                    cap,
+                    work_cap,
                     &next_line,
                     eval,
                     track.as_deref_mut(),
@@ -3540,7 +3621,7 @@ fn opponent_open_search(
                     opp,
                     me,
                     nodes,
-                    cap,
+                    work_cap,
                     &next_line,
                     eval,
                     track.as_deref_mut(),
@@ -3558,7 +3639,7 @@ fn opponent_open_search(
                     me,
                     raw,
                     nodes,
-                    cap,
+                    work_cap,
                     &next_line,
                     eval,
                     eval.onext,
@@ -3587,7 +3668,7 @@ fn opponent_open_search(
             }
         }
 
-        if d + 1 < oopen && opening_node(&s, me, d + 1, oopen, eval, *nodes, cap) {
+        if d + 1 < oopen && opening_node(&s, me, d + 1, oopen, eval, *nodes, work_cap) {
             let plen = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
             if let Some(t) = track.as_deref_mut() {
                 t.push(a.clone());
@@ -5276,21 +5357,25 @@ fn opp_lethal_sweep(
     let okill = eval.okill;
     let oevo = eval.oevo;
     let play_through = okill & OKILL_THROUGH != 0;
-    let apply_limit = if okill != 0 {
+    let mut apply_limit = if okill != 0 {
         OPP_LETHAL_KILL_APPLY_CAP
     } else if oevo {
         OPP_LETHAL_EVO_APPLY_CAP
     } else {
         OPP_LETHAL_APPLY_CAP
     };
+    if eval.okillcap > 0 {
+        apply_limit = apply_limit.min(eval.okillcap);
+    }
     let mut evo_found = false;
     let mut through_used = false;
     let mut shape = KillShape::Base;
     let mut found = false;
 
     let sweep_end = (*nodes).saturating_add(apply_limit).min(cap);
-    let slot_pending =
-        okill & OKILL_SLOT != 0 && state.player(me.opponent()).field_count() >= FIELD_SIZE;
+    let slot_pending = eval.okillskip & 1 == 0
+        && okill & OKILL_SLOT != 0
+        && state.player(me.opponent()).field_count() >= FIELD_SIZE;
     let core_end = if slot_pending {
         sweep_end.saturating_sub(SLOT_PREFIX_APPLY_RESERVE.min(apply_limit))
     } else {
@@ -5363,6 +5448,7 @@ fn opp_lethal_sweep(
     }
 
     if !found
+        && eval.okillskip & 2 == 0
         && okill & OKILL_TWO != 0
         && opp_lethal_two_pass(
             db,
