@@ -704,6 +704,13 @@ pub struct SearchStats {
     pub opp_next_own_wins: u64,
     /// Reply lines scored after the greedy next bot turn (`onextleaf`, with `onext>0`).
     pub opp_next_leaf: u64,
+    /// Root worlds merged into the pick when `kstop>0` (sum over decisions).
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub worlds_scored: u64,
+}
+
+fn is_zero_u64(v: &u64) -> bool {
+    *v == 0
 }
 
 impl SearchStats {
@@ -783,6 +790,7 @@ impl SearchStats {
         self.opp_next_nodes += other.opp_next_nodes;
         self.opp_next_own_wins += other.opp_next_own_wins;
         self.opp_next_leaf += other.opp_next_leaf;
+        self.worlds_scored += other.worlds_scored;
     }
 }
 
@@ -989,6 +997,15 @@ pub struct H0 {
     /// candidate is a sure loss in every world, re-rank by the position at
     /// the end of the bot's own turn with the opponent reply off.
     pub lostrank: u32,
+    /// Early stop on clear root decisions: after each batch of [`kbatch`]
+    /// worlds, stop when the leader beats the runner-up by
+    /// `mean(d) > kstop × se(d)` over completed worlds (`0` = off).
+    pub kstop: f32,
+    /// Minimum completed worlds before a `kstop` check (default `4`).
+    pub kmin: u32,
+    /// Worlds per `kstop` check batch; one batch finishes before the check
+    /// (default `4`).
+    pub kbatch: u32,
     /// Drop no-op fuses from the bot's own root candidates and own-turn search.
     pub fuseguard: bool,
     /// Opponent hand dealing across roots. Default [`Deal::Indep`].
@@ -1064,6 +1081,9 @@ impl Default for H0 {
             wseed: Wseed::Off,
             wbase: None,
             lostrank: 0,
+            kstop: 0.0,
+            kmin: 4,
+            kbatch: 4,
             fuseguard: false,
             deal: Deal::Indep,
             hread: None,

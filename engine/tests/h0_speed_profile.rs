@@ -538,6 +538,116 @@ fn write_interleaved_ab_timing() {
     }
 }
 
+fn bench_case_pick_worlds(db: &CardDb, spec: &str, case: &Case, k_default: u32) -> (f64, usize, f64) {
+    let legal = legal_actions(db, &case.state);
+    let mut h0 = parse_h0(spec);
+    h0.threads = 1;
+    let mut rng = policy_rng(case.seed);
+    let t0 = Instant::now();
+    let pick = h0.choose(db, &case.state, &legal, &mut rng);
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let worlds = if h0.stats.worlds_scored > 0 {
+        h0.stats.worlds_scored as f64
+    } else {
+        f64::from(k_default)
+    };
+    (ms, pick, worlds)
+}
+
+#[derive(serde::Serialize)]
+struct KstopRow {
+    kstop: f32,
+    time_ratio: f64,
+    same_move: f64,
+    mean_worlds: f64,
+    equal_time_k: u32,
+    equal_time_nodes: u32,
+    equal_time_ratio: f64,
+}
+
+#[test]
+#[ignore = "writes /opt/cursor/artifacts/h0_kstop_measure.json"]
+fn write_kstop_measure() {
+    let db = load_recorded_db();
+    let mut cases = review_cases(&db);
+    cases.extend(meta_selfplay_cases(&db));
+  let k_base: u32 = 8;
+    let mut baseline_picks = Vec::with_capacity(cases.len());
+    let mut baseline_ms = Vec::with_capacity(cases.len());
+    for case in &cases {
+        let (ms, pick, _) = bench_case_pick_worlds(&db, SWEEP, case, k_base);
+        baseline_ms.push(ms);
+        baseline_picks.push(pick);
+    }
+    let base_mean_ms = baseline_ms.iter().sum::<f64>() / baseline_ms.len() as f64;
+    let sweep_core = SWEEP.trim_start_matches("h0:");
+    let mut rows: Vec<KstopRow> = Vec::new();
+    for &z in &[0.5f32, 1.0, 2.0] {
+        let spec = format!(
+            "h0:{sweep_core},kstop={},kmin=4,kbatch=4",
+            z
+        );
+        let mut ms_sum = 0.0;
+        let mut agree = 0usize;
+        let mut worlds_sum = 0.0;
+        for (i, case) in cases.iter().enumerate() {
+            let (ms, pick, worlds) = bench_case_pick_worlds(&db, &spec, case, k_base);
+            ms_sum += ms;
+            if pick == baseline_picks[i] {
+                agree += 1;
+            }
+            worlds_sum += worlds;
+            let (ms2, _, worlds2) =
+                bench_case_pick_worlds(&db, &spec, &cases[cases.len() - 1 - i], k_base);
+            ms_sum += ms2;
+            worlds_sum += worlds2;
+        }
+        let n = (cases.len() * 2) as f64;
+        let time_ratio = (ms_sum / n) / base_mean_ms;
+        let mut equal_k = k_base;
+        let mut equal_ratio = time_ratio;
+        while equal_k <= 32 {
+            let nodes = 4000 * equal_k;
+            let eq_spec = format!(
+                "h0:nodes={nodes},horizon=3,k={equal_k},tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v87,mull=leaf,mulls=256,kstop={z},kmin=4,kbatch=4"
+            );
+            let mut eq_ms = 0.0;
+            for case in &cases {
+                let (ms, _, _) = bench_case_pick_worlds(&db, &eq_spec, case, equal_k);
+                eq_ms += ms;
+            }
+            equal_ratio = (eq_ms / cases.len() as f64) / base_mean_ms;
+            if equal_ratio >= 0.95 && equal_ratio <= 1.03 {
+                break;
+            }
+            if equal_ratio < 0.95 {
+                equal_k += 1;
+            } else {
+                break;
+            }
+        }
+        rows.push(KstopRow {
+            kstop: z,
+            time_ratio,
+            same_move: agree as f64 / n,
+            mean_worlds: worlds_sum / n,
+            equal_time_k: equal_k,
+            equal_time_nodes: 4000 * equal_k,
+            equal_time_ratio: equal_ratio,
+        });
+    }
+    let report = serde_json::json!({
+        "cases": cases.len(),
+        "baseline_ms_mean": base_mean_ms,
+        "baseline_spec": SWEEP,
+        "at_budget": rows,
+    });
+    let path = std::path::Path::new("/opt/cursor/artifacts/h0_kstop_measure.json");
+    std::fs::create_dir_all(path.parent().unwrap()).ok();
+    fs::write(path, serde_json::to_string_pretty(&report).unwrap()).expect("write");
+    println!("{}", serde_json::to_string_pretty(&report).unwrap());
+}
+
 #[test]
 #[ignore = "quarter-scale self-play wall time"]
 fn write_quarter_selfplay_timing() {
