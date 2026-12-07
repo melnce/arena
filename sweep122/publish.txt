@@ -1,0 +1,5 @@
+From https://github.com/melnce/arena
+   8d51222..40e462b  captures             -> origin/captures
+   6609aae..9d16efd  cursor/h0-equal-time -> origin/cursor/h0-equal-time
+ * [new branch]      cursor/h0-kstop      -> origin/cursor/h0-kstop
+Already up to date.
