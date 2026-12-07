@@ -785,19 +785,26 @@
    }
   },
   {
-   "play": {
+   "evolve": {
     "player": "a",
-    "hand_pos": 7,
-    "card": "10634110"
+    "slot": 0,
+    "super": false
    }
   },
   {
    "attack": {
     "player": "a",
-    "attacker_slot": 2,
+    "attacker_slot": 0,
     "target": {
-     "slot": 1
+     "slot": 0
     }
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 7,
+    "card": "10634110"
    }
   },
   {
@@ -811,23 +818,62 @@
    "choose": {
     "player": "a",
     "option": {
-     "slot": 1,
+     "slot": 0,
      "player": "b"
-    }
-   }
-  },
-  {
-   "attack": {
-    "player": "a",
-    "attacker_slot": 2,
-    "target": {
-     "slot": 0
     }
    }
   },
   {
    "end_turn": {
     "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10633310",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10631310",
+    "hand_pos": 2,
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 4
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 2
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 3
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": "leader"
    }
   },
   {
@@ -839,7 +885,7 @@
   },
   {
    "attack": {
-    "attacker_slot": 1,
+    "attacker_slot": 3,
     "player": "b",
     "target": "leader"
    }
@@ -847,7 +893,7 @@
   {
    "play": {
     "card": "10803310",
-    "hand_pos": 3,
+    "hand_pos": 1,
     "player": "b"
    }
   },
@@ -861,24 +907,11 @@
   },
   {
    "attack": {
-    "attacker_slot": 2,
+    "attacker_slot": 1,
     "player": "b",
-    "target": "leader"
-   }
-  },
-  {
-   "play": {
-    "card": "10633310",
-    "hand_pos": 2,
-    "player": "b"
-   }
-  },
-  {
-   "choose": {
-    "option": {
-     "mode": 0
-    },
-    "player": "b"
+    "target": {
+     "slot": 0
+    }
    }
   },
   {
@@ -887,17 +920,73 @@
     "player": "b",
     "target": "leader"
    }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 5,
+    "card": "90034330"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 2,
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 0,
+    "target": "leader"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 1,
+    "target": "leader"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 2,
+    "card": "10634120"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 4,
+    "target": "leader"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 3,
+    "target": "leader"
+   }
   }
  ],
  "policy": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
  "strong": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
  "engine": "2e860c4f5ca4e8b796f54aa9ed2db8c3259c9fc7",
  "humanSide": "a",
- "winner": "b",
+ "winner": "a",
  "final": true,
  "created": "2026-12-07T17:19:23.954Z",
- "updated": "2026-12-07T17:25:26.618Z",
- "finished": "2026-12-07T17:25:26.618Z",
+ "updated": "2026-12-07T17:26:51.041Z",
+ "finished": "2026-12-07T17:26:51.041Z",
  "source": "browser",
  "session_id": "r16ir12yus",
  "bot_meta": [
@@ -1283,6 +1372,84 @@
    "ply": 119,
    "backend": "worker",
    "ms": 1.700000001117587,
+   "value": null
+  },
+  {
+   "ply": 112,
+   "backend": "worker",
+   "ms": 1249.3999999985099,
+   "value": null
+  },
+  {
+   "ply": 113,
+   "backend": "worker",
+   "ms": 3807.7999999988824,
+   "value": null
+  },
+  {
+   "ply": 114,
+   "backend": "worker",
+   "ms": 6787.799999998882,
+   "value": null
+  },
+  {
+   "ply": 115,
+   "backend": "worker",
+   "ms": 7122.799999998882,
+   "value": null
+  },
+  {
+   "ply": 116,
+   "backend": "worker",
+   "ms": 4787.5,
+   "value": null
+  },
+  {
+   "ply": 117,
+   "backend": "worker",
+   "ms": 2966.0999999996275,
+   "value": null
+  },
+  {
+   "ply": 118,
+   "backend": "worker",
+   "ms": 1841.5,
+   "value": null
+  },
+  {
+   "ply": 119,
+   "backend": "worker",
+   "ms": 2322.699999999255,
+   "value": null
+  },
+  {
+   "ply": 120,
+   "backend": "worker",
+   "ms": 1330.7999999988824,
+   "value": null
+  },
+  {
+   "ply": 121,
+   "backend": "worker",
+   "ms": 353.30000000074506,
+   "value": null
+  },
+  {
+   "ply": 122,
+   "backend": "worker",
+   "ms": 373.7000000011176,
+   "value": null
+  },
+  {
+   "ply": 123,
+   "backend": "worker",
+   "ms": 86.40000000037253,
+   "value": null
+  },
+  {
+   "ply": 124,
+   "backend": "worker",
+   "ms": 0.900000000372529,
    "value": null
   }
  ],
