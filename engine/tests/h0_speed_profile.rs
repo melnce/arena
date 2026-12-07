@@ -571,7 +571,7 @@ fn write_kstop_measure() {
     let db = load_recorded_db();
     let mut cases = review_cases(&db);
     cases.extend(meta_selfplay_cases(&db));
-  let k_base: u32 = 8;
+    let k_base: u32 = 8;
     let mut baseline_picks = Vec::with_capacity(cases.len());
     let mut baseline_ms = Vec::with_capacity(cases.len());
     for case in &cases {
@@ -602,8 +602,9 @@ fn write_kstop_measure() {
             ms_sum += ms2;
             worlds_sum += worlds2;
         }
-        let n = (cases.len() * 2) as f64;
-        let time_ratio = (ms_sum / n) / base_mean_ms;
+        let n_time = (cases.len() * 2) as f64;
+        let n_cases = cases.len() as f64;
+        let time_ratio = (ms_sum / n_time) / base_mean_ms;
         let mut equal_k = k_base;
         let mut equal_ratio = time_ratio;
         while equal_k <= 32 {
@@ -629,8 +630,8 @@ fn write_kstop_measure() {
         rows.push(KstopRow {
             kstop: z,
             time_ratio,
-            same_move: agree as f64 / n,
-            mean_worlds: worlds_sum / n,
+            same_move: agree as f64 / n_cases,
+            mean_worlds: worlds_sum / n_time,
             equal_time_k: equal_k,
             equal_time_nodes: 4000 * equal_k,
             equal_time_ratio: equal_ratio,
