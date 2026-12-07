@@ -170,7 +170,13 @@ impl AnyPolicy {
     /// (greedy opponent reply credits a `Play` with an evolve on the
     /// just-played slot; default `0` = off), `olsolve=<u32>` (after a
     /// sweep miss, run [`forced_lethal`] with this node budget charged to
-    /// the pair cap; default `0` = off), `tkill=<u32>` (on each own-turn
+    /// the pair cap; default `0` = off), `oopenmax=<u32>` (max nodes charged
+    /// per `oopen` reply look; default `0` = pair cap only), `okillcap=<u32>`
+    /// (per-sweep apply cap on opponent lethal; default `0` = built-in
+    /// envelope), `okillskip=<u32>` (skip redundant lethal passes: bit `1` =
+    /// slot prefix, `2` = two-play; default `0` = off), `oppick=greedy`
+    /// (heuristic opponent move order without the order net; default off),
+    /// `tkill=<u32>` (on each own-turn
     /// decision — Main, Combat, or Choice — run [`forced_lethal_det`] on the
     /// first determinization before search; default `0` = off),
     /// `tkroll=<u32>` (after a deterministic miss, run [`forced_lethal`] on the
@@ -236,6 +242,8 @@ impl AnyPolicy {
     /// printed), non-default
     /// `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
     /// `oevo=0` when the evolve branch is off, non-default `okill`,
+    /// non-default `oopenmax` / `okillcap` / `okillskip`,
+    /// `oppick=greedy` when on,
     /// `omacro=1` when the greedy reply fuses play→evolve, non-default `olsolve`,
     /// non-default `tkill`, non-default `tkroll`, non-default `hbk`,
     /// non-default `hbcheck`,
@@ -313,6 +321,18 @@ fn h0_spec(h: &H0) -> String {
     }
     if h.onextleaf != def.onextleaf {
         parts.push(format!("onextleaf={}", u32::from(h.onextleaf)));
+    }
+    if h.oopenmax != def.oopenmax {
+        parts.push(format!("oopenmax={}", h.oopenmax));
+    }
+    if h.okillcap != def.okillcap {
+        parts.push(format!("okillcap={}", h.okillcap));
+    }
+    if h.okillskip != def.okillskip {
+        parts.push(format!("okillskip={}", h.okillskip));
+    }
+    if h.oppick_greedy {
+        parts.push("oppick=greedy".to_string());
     }
     if !h.olethal {
         parts.push("olethal=0".to_string());
@@ -491,6 +511,10 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.onext == b.onext
         && a.onextwin == b.onextwin
         && a.onextleaf == b.onextleaf
+        && a.oopenmax == b.oopenmax
+        && a.okillcap == b.okillcap
+        && a.okillskip == b.okillskip
+        && a.oppick_greedy == b.oppick_greedy
         && a.olethal == b.olethal
         && a.oevo == b.oevo
         && a.okill == b.okill
@@ -619,6 +643,16 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     "0" => false,
                     "1" => true,
                     other => return Err(format!("unknown onextleaf '{other}'")),
+                }
+            }
+            "oopenmax" => h.oopenmax = parse_num(val)?,
+            "okillcap" => h.okillcap = parse_num(val)?,
+            "okillskip" => h.okillskip = parse_num(val)?,
+            "oppick" => {
+                h.oppick_greedy = match val {
+                    "0" | "net" => false,
+                    "1" | "greedy" => true,
+                    other => return Err(format!("unknown oppick '{other}'")),
                 }
             }
             "osteps" => h.osteps = parse_num(val)?,
