@@ -450,6 +450,15 @@ fn h0_spec(h: &H0) -> String {
     if h.lostrank != def.lostrank {
         parts.push(format!("lostrank={}", h.lostrank));
     }
+    if h.kstop != def.kstop {
+        parts.push(format!("kstop={}", h.kstop));
+    }
+    if h.kmin != def.kmin {
+        parts.push(format!("kmin={}", h.kmin));
+    }
+    if h.kbatch != def.kbatch {
+        parts.push(format!("kbatch={}", h.kbatch));
+    }
     if h.deal != def.deal {
         parts.push(match h.deal {
             Deal::Indep => unreachable!(),
@@ -541,6 +550,9 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.wseed == b.wseed
         && a.wbase == b.wbase
         && a.lostrank == b.lostrank
+        && a.kstop == b.kstop
+        && a.kmin == b.kmin
+        && a.kbatch == b.kbatch
         && a.deal == b.deal
         && a.hread == b.hread
         && a.hreadm == b.hreadm
@@ -822,6 +834,27 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     return Err(format!("lostrank out of range '{val}'"));
                 }
                 h.lostrank = v;
+            }
+            "kstop" => {
+                let v: f32 = val.parse().map_err(|_| format!("bad kstop '{val}'"))?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("kstop out of range '{val}'"));
+                }
+                h.kstop = v;
+            }
+            "kmin" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=64).contains(&v) {
+                    return Err(format!("kmin out of range '{val}'"));
+                }
+                h.kmin = v;
+            }
+            "kbatch" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=64).contains(&v) {
+                    return Err(format!("kbatch out of range '{val}'"));
+                }
+                h.kbatch = v;
             }
             "deal" => {
                 h.deal = match val {

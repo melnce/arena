@@ -232,6 +232,9 @@ pub struct ExplainRecord {
     /// Leaf mulligan scoring when `mull=leaf`; absent for other modes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mull: Option<MullExplainRecord>,
+    /// Worlds merged into search when fewer than [`ExplainRecord::k`] ran (`kstop>0`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worlds_scored: Option<u32>,
 }
 
 /// Hand-reading explain fields (`hread` spec key).
@@ -266,6 +269,7 @@ impl ExplainRecord {
             deal_seed: None,
             hread: None,
             mull: None,
+            worlds_scored: None,
         }
     }
 }

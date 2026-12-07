@@ -118,6 +118,339 @@ fn merge_world_results(
     world_nodes_sum
 }
 
+fn world_candidate_agg(wr: &WorldSearchResult, j: usize, h: &H0) -> Option<f32> {
+    if wr.n[j] == 0 {
+        return None;
+    }
+    Some(root_agg_spread(
+        wr.acc[j],
+        wr.n[j],
+        wr.worst[j],
+        wr.best[j],
+        h.pess,
+        h.spreadpess,
+        h.wv,
+    ))
+}
+
+/// Leader and runner-up by the same rule as [`pick_after_world_merge`], on partial merges.
+fn partial_leader_runner_up(
+    acc: &[f32],
+    n: &[u32],
+    worst: &[f32],
+    best: &[f32],
+    votes: &[u32],
+    wargmax: bool,
+    h: &H0,
+) -> Option<(usize, usize)> {
+    let agg = |j: usize, c: u32| -> f32 {
+        root_agg_spread(acc[j], c, worst[j], best[j], h.pess, h.spreadpess, h.wv)
+    };
+    let mut ranked: Vec<(usize, u32, f32)> = Vec::new();
+    if wargmax {
+        for (j, &c) in n.iter().enumerate() {
+            if c == 0 {
+                continue;
+            }
+            ranked.push((j, votes[j], agg(j, c)));
+        }
+        ranked.sort_by(|a, b| {
+            b.1
+                .cmp(&a.1)
+                .then_with(|| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal))
+                .then_with(|| a.0.cmp(&b.0))
+        });
+    } else {
+        for (j, &c) in n.iter().enumerate() {
+            if c == 0 {
+                continue;
+            }
+            ranked.push((j, 0, agg(j, c)));
+        }
+        ranked.sort_by(|a, b| {
+            b.2
+                .partial_cmp(&a.2)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.0.cmp(&b.0))
+        });
+    }
+    if ranked.len() < 2 {
+        return None;
+    }
+    Some((ranked[0].0, ranked[1].0))
+}
+
+fn kstop_significant(world_results: &[WorldSearchResult], b: usize, s: usize, h: &H0) -> bool {
+    let mut diffs = Vec::with_capacity(world_results.len());
+    for wr in world_results {
+        if let (Some(vb), Some(vs)) = (
+            world_candidate_agg(wr, b, h),
+            world_candidate_agg(wr, s, h),
+        ) {
+            diffs.push(vb - vs);
+        }
+    }
+    let n = diffs.len();
+    if n == 0 {
+        return false;
+    }
+    let mean = diffs.iter().sum::<f32>() / n as f32;
+    if n < 2 {
+        return mean > 0.0;
+    }
+    let var = diffs
+        .iter()
+        .map(|d| {
+            let e = *d - mean;
+            e * e
+        })
+        .sum::<f32>()
+        / (n as f32 - 1.0);
+    let sd = var.sqrt();
+    if sd == 0.0 {
+        mean > 0.0
+    } else {
+        let se = sd / (n as f32).sqrt();
+        mean > h.kstop * se
+    }
+}
+
+fn merge_one_world(
+    wr: &WorldSearchResult,
+    subset_len: usize,
+    acc: &mut [f32],
+    n: &mut [u32],
+    worst: &mut [f32],
+    best: &mut [f32],
+    votes: &mut [u32],
+    wargmax: bool,
+    dec_stats: &mut SearchStats,
+    explain_cands: &mut [CandidateRecord],
+    recording: bool,
+    attempted: &mut u64,
+) -> u32 {
+    merge_world_results(
+        std::slice::from_ref(wr),
+        subset_len,
+        acc,
+        n,
+        worst,
+        best,
+        votes,
+        wargmax,
+        dec_stats,
+        explain_cands,
+        recording,
+        attempted,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_alloc_world_searches(
+    h: &H0,
+    mode: JobExecMode,
+    db: &CardDb,
+    roots: &[State],
+    subset: &[Action],
+    me: PlayerId,
+    k: u32,
+    nodes_after_lethal: u32,
+    eval: super::Evaluator<'_>,
+    odepth: u32,
+    obeam: usize,
+    recording: bool,
+    explain_cands: &mut [CandidateRecord],
+    dec_stats: &mut SearchStats,
+    attempted: &mut u64,
+    acc: &mut [f32],
+    n: &mut [u32],
+    worst: &mut [f32],
+    best: &mut [f32],
+    votes: &mut [u32],
+) -> (Vec<WorldSearchResult>, u32) {
+    let leftover = h.node_cap.saturating_sub(nodes_after_lethal);
+    let base = leftover / k;
+    let extra = leftover % k;
+    let run_world = |r: usize| {
+        let world_budget = base + if (r as u32) < extra { 1 } else { 0 };
+        search_world(
+            db,
+            &roots[r],
+            r,
+            world_budget,
+            subset,
+            me,
+            h.depth,
+            h.beam,
+            h.tt,
+            h.info,
+            eval,
+            odepth,
+            obeam,
+            h.fusemacro,
+            h.horizon,
+            h.hres,
+            recording,
+        )
+    };
+    let kstop_on =
+        h.kstop > 0.0 && mode == JobExecMode::Direct && h.alloc == Alloc::World;
+    let batch = h.kbatch.max(1) as usize;
+    let mut world_results: Vec<WorldSearchResult> = Vec::with_capacity(roots.len());
+    let mut world_nodes_sum = 0u32;
+    if kstop_on {
+        let mut r = 0usize;
+        while r < roots.len() {
+            let batch_end = (r + batch).min(roots.len());
+            #[cfg(not(target_arch = "wasm32"))]
+            if h.threads > 1 {
+                use std::sync::atomic::{AtomicUsize, Ordering};
+                let slots: Vec<std::sync::Mutex<Option<WorldSearchResult>>> = (r..batch_end)
+                    .map(|_| std::sync::Mutex::new(None))
+                    .collect();
+                let next = AtomicUsize::new(r);
+                let workers = h
+                    .threads
+                    .min((batch_end - r) as u32)
+                    .max(1) as usize;
+                std::thread::scope(|s| {
+                    for _ in 0..workers {
+                        s.spawn(|| loop {
+                            let idx = next.fetch_add(1, Ordering::Relaxed);
+                            if idx >= batch_end {
+                                break;
+                            }
+                            let wr = run_world(idx);
+                            let slot = idx - r;
+                            *slots[slot].lock().unwrap() = Some(wr);
+                        });
+                    }
+                });
+                for slot in slots {
+                    let wr = slot.lock().unwrap().take().expect("world");
+                    world_nodes_sum += merge_one_world(
+                        &wr,
+                        subset.len(),
+                        acc,
+                        n,
+                        worst,
+                        best,
+                        votes,
+                        h.wargmax,
+                        dec_stats,
+                        explain_cands,
+                        recording,
+                        attempted,
+                    );
+                    world_results.push(wr);
+                }
+            } else {
+                for idx in r..batch_end {
+                    let wr = run_world(idx);
+                    world_nodes_sum += merge_one_world(
+                        &wr,
+                        subset.len(),
+                        acc,
+                        n,
+                        worst,
+                        best,
+                        votes,
+                        h.wargmax,
+                        dec_stats,
+                        explain_cands,
+                        recording,
+                        attempted,
+                    );
+                    world_results.push(wr);
+                }
+            }
+            #[cfg(target_arch = "wasm32")]
+            for idx in r..batch_end {
+                let wr = run_world(idx);
+                world_nodes_sum += merge_one_world(
+                    &wr,
+                    subset.len(),
+                    acc,
+                    n,
+                    worst,
+                    best,
+                    votes,
+                    h.wargmax,
+                    dec_stats,
+                    explain_cands,
+                    recording,
+                    attempted,
+                );
+                world_results.push(wr);
+            }
+            if world_results.len() as u32 >= h.kmin {
+                if let Some((b, s)) = partial_leader_runner_up(
+                    acc,
+                    n,
+                    worst,
+                    best,
+                    votes,
+                    h.wargmax,
+                    h,
+                ) {
+                    if kstop_significant(&world_results, b, s, h) {
+                        break;
+                    }
+                }
+            }
+            r = batch_end;
+        }
+    } else {
+        #[cfg(not(target_arch = "wasm32"))]
+        if mode == JobExecMode::Direct && h.threads > 1 {
+            use std::sync::atomic::{AtomicUsize, Ordering};
+            let slots: Vec<std::sync::Mutex<Option<WorldSearchResult>>> = (0..roots.len())
+                .map(|_| std::sync::Mutex::new(None))
+                .collect();
+            let next = AtomicUsize::new(0);
+            let workers = h.threads.min(k).max(1) as usize;
+            std::thread::scope(|s| {
+                for _ in 0..workers {
+                    s.spawn(|| loop {
+                        let r_idx = next.fetch_add(1, Ordering::Relaxed);
+                        if r_idx >= roots.len() {
+                            break;
+                        }
+                        let wr = run_world(r_idx);
+                        *slots[r_idx].lock().unwrap() = Some(wr);
+                    });
+                }
+            });
+            for slot in slots {
+                world_results.push(slot.lock().unwrap().take().expect("world"));
+            }
+        } else {
+            for r_idx in 0..roots.len() {
+                world_results.push(run_world(r_idx));
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        for r_idx in 0..roots.len() {
+            world_results.push(run_world(r_idx));
+        }
+        world_nodes_sum = merge_world_results(
+            &world_results,
+            subset.len(),
+            acc,
+            n,
+            worst,
+            best,
+            votes,
+            h.wargmax,
+            dec_stats,
+            explain_cands,
+            recording,
+            attempted,
+        );
+    }
+    (world_results, world_nodes_sum)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn pick_after_world_merge(
     h: &mut H0,
@@ -637,79 +970,40 @@ fn run_h0_decision_mode(
             let nodes_after_lethal = nodes;
             let mut cap_exhausted = false;
             if h.alloc == Alloc::World {
-                let leftover = h.node_cap.saturating_sub(nodes_after_lethal);
-                let base = leftover / k;
-                let extra = leftover % k;
-                let mut world_results: Vec<WorldSearchResult> = Vec::with_capacity(roots.len());
-                let run_world = |r: usize| {
-                    let world_budget = base + if (r as u32) < extra { 1 } else { 0 };
-                    search_world(
-                        db,
-                        &roots[r],
-                        r,
-                        world_budget,
-                        &subset,
-                        me,
-                        h.depth,
-                        h.beam,
-                        h.tt,
-                        h.info,
-                        eval,
-                        odepth,
-                        obeam,
-                        h.fusemacro,
-                        h.horizon,
-                        h.hres,
-                        recording,
-                    )
-                };
-                #[cfg(not(target_arch = "wasm32"))]
-                if mode == JobExecMode::Direct && h.threads > 1 {
-                    use std::sync::atomic::{AtomicUsize, Ordering};
-                    let slots: Vec<std::sync::Mutex<Option<WorldSearchResult>>> = (0..roots.len())
-                        .map(|_| std::sync::Mutex::new(None))
-                        .collect();
-                    let next = AtomicUsize::new(0);
-                    let workers = h.threads.min(k).max(1) as usize;
-                    std::thread::scope(|s| {
-                        for _ in 0..workers {
-                            s.spawn(|| loop {
-                                let r = next.fetch_add(1, Ordering::Relaxed);
-                                if r >= roots.len() {
-                                    break;
-                                }
-                                let wr = run_world(r);
-                                *slots[r].lock().unwrap() = Some(wr);
-                            });
-                        }
-                    });
-                    for slot in slots {
-                        world_results.push(slot.lock().unwrap().take().expect("world"));
-                    }
-                } else {
-                    for r in 0..roots.len() {
-                        world_results.push(run_world(r));
-                    }
-                }
-                #[cfg(target_arch = "wasm32")]
-                for r in 0..roots.len() {
-                    world_results.push(run_world(r));
-                }
-                let world_nodes_sum = merge_world_results(
-                    &world_results,
-                    subset.len(),
+                let (world_results, world_nodes_sum) = run_alloc_world_searches(
+                    h,
+                    mode,
+                    db,
+                    &roots,
+                    &subset,
+                    me,
+                    k,
+                    nodes_after_lethal,
+                    eval,
+                    odepth,
+                    obeam,
+                    recording,
+                    &mut explain_cands,
+                    &mut dec_stats,
+                    &mut attempted,
                     &mut acc,
                     &mut n,
                     &mut worst,
                     &mut best,
                     &mut votes,
-                    h.wargmax,
-                    &mut dec_stats,
-                    &mut explain_cands,
-                    recording,
-                    &mut attempted,
                 );
                 nodes = nodes_after_lethal + world_nodes_sum;
+                if h.kstop > 0.0 && mode == JobExecMode::Direct {
+                    let scored = world_results.len() as u64;
+                    dec_stats.worlds_scored += scored;
+                    if recording {
+                        if let Some(rec) = &mut explain_rec {
+                            if scored < u64::from(k) {
+                                rec.worlds_scored = Some(scored as u32);
+                            }
+                        }
+                    }
+                }
             } else {
                 for (r, root) in roots.iter().enumerate() {
                     let mut world_best_j = None;
