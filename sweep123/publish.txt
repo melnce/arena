@@ -1,0 +1,4 @@
+From https://github.com/melnce/arena
+ * [new branch]      bots/ownkill-on-3f5f2a6e -> origin/bots/ownkill-on-3f5f2a6e
+ * [new branch]      cursor/h0-ownkill -> origin/cursor/h0-ownkill
+Already up to date.
