@@ -65,6 +65,7 @@ pub use policy::{
     ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome, KillRollOutcome, MullMode,
     MulliganTable, NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample,
     SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord,
+    build_vsolve_smoke_state, vsolve_leader_switch_smoke,
     BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
     BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,

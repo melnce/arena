@@ -19,6 +19,8 @@ const SWEEP: &str = "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2
 const SERVED: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v87,mull=leaf,mulls=256";
 const QUARTER_K4: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v87,mull=leaf,mulls=256";
 const QUARTER_K8: &str = "h0:nodes=8000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v87,mull=leaf,mulls=256";
+/// Owner sweep-124 baseline (`oorder=h0-order-v59`, `osteps=12`).
+const BASELINE_M: &str = "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,osteps=12,oopen=1,onext=0,deal=block,net=h0-value-v87,mull=leaf,mulls=256";
 
 struct ReviewMoment {
     review: &'static str,
@@ -536,6 +538,120 @@ fn write_interleaved_ab_timing() {
         fs::write(path, serde_json::to_string_pretty(&all).unwrap()).expect("write");
         println!("{}", serde_json::to_string_pretty(&report_print).unwrap());
     }
+}
+
+#[derive(serde::Serialize)]
+struct VsolveRow {
+    vsolve: u32,
+    time_ratio: f64,
+    same_move: f64,
+    solver_calls_per_decision: f64,
+    kills_found_per_decision: f64,
+    leader_switches_per_decision: f64,
+}
+
+#[test]
+#[ignore = "writes /opt/cursor/artifacts/h0_vsolve_measure.json and docs/research/h0-vsolve-2026-12.md"]
+fn write_vsolve_measure() {
+    let db = load_recorded_db();
+    let mut cases = review_cases(&db);
+    cases.extend(meta_selfplay_cases(&db));
+    let mut baseline_picks = Vec::with_capacity(cases.len());
+    let mut baseline_ms = Vec::with_capacity(cases.len());
+    for case in &cases {
+        baseline_ms.push(bench_case_ms(&db, BASELINE_M, case));
+        let legal = legal_actions(&db, &case.state);
+        let mut h0 = parse_h0(BASELINE_M);
+        h0.threads = 1;
+        let mut rng = policy_rng(case.seed);
+        baseline_picks.push(h0.choose(&db, &case.state, &legal, &mut rng));
+    }
+    let base_mean_ms = baseline_ms.iter().sum::<f64>() / baseline_ms.len() as f64;
+    let core = BASELINE_M.trim_start_matches("h0:");
+    let mut rows: Vec<VsolveRow> = Vec::new();
+    for &budget in &[3_000u32, 20_000] {
+        let spec = format!("h0:{core},vsolve={budget},vsolvemax=3");
+        let mut ms_sum = 0.0;
+        let mut agree = 0usize;
+        let mut calls = 0u64;
+        let mut found = 0u64;
+        let mut switches = 0u64;
+        for (i, case) in cases.iter().enumerate() {
+            let ms = bench_case_ms(&db, &spec, case);
+            ms_sum += ms;
+            let legal = legal_actions(&db, &case.state);
+            let mut h0 = parse_h0(&spec);
+            h0.threads = 1;
+            let mut rng = policy_rng(case.seed);
+            let pick = h0.choose(&db, &case.state, &legal, &mut rng);
+            if pick == baseline_picks[i] {
+                agree += 1;
+            }
+            calls += h0.stats.vsolve_calls;
+            found += h0.stats.vsolve_found;
+            switches += h0.stats.vsolve_leader_switches;
+            let rev_i = cases.len() - 1 - i;
+            ms_sum += bench_case_ms(&db, &spec, &cases[rev_i]);
+        }
+        let n_cases = cases.len() as f64;
+        let n_time = n_cases * 2.0;
+        rows.push(VsolveRow {
+            vsolve: budget,
+            time_ratio: (ms_sum / n_time) / base_mean_ms,
+            same_move: agree as f64 / n_cases,
+            solver_calls_per_decision: calls as f64 / n_cases,
+            kills_found_per_decision: found as f64 / n_cases,
+            leader_switches_per_decision: switches as f64 / n_cases,
+        });
+    }
+    let md = format!(
+        r"# H0 root opponent solver (`vsolve`) — December 2026
+
+## Harness
+
+52 review + meta self-play decisions (`engine/tests/h0_speed_profile.rs`, same method as
+`docs/research/h0-speed-2026-11.md`). Two interleaved wall-time passes per spec. Baseline M′:
+
+`{BASELINE_M}`
+
+Reproduce: `cargo test --release -p arena-engine --test h0_speed_profile write_vsolve_measure -- --ignored --nocapture`
+
+## At baseline budget
+
+| `vsolve` | `vsolvemax` | time ratio vs M′ | same-move agreement | solver calls / decision | kills found / decision | leader switches / decision |
+|---------:|------------:|-----------------:|--------------------:|------------------------:|-----------------------:|---------------------------:|
+| 3000 | 3 | {r0_ratio:.3} | {r0_agree:.3} | {r0_call:.2} | {r0_kill:.2} | {r0_sw:.2} |
+| 20000 | 3 | {r1_ratio:.3} | {r1_agree:.3} | {r1_call:.2} | {r1_kill:.2} | {r1_sw:.2} |
+
+Baseline mean wall: **{base_mean_ms:.1} ms/decision** (`nproc={nproc}`).
+",
+        r0_ratio = rows[0].time_ratio,
+        r0_agree = rows[0].same_move,
+        r0_call = rows[0].solver_calls_per_decision,
+        r0_kill = rows[0].kills_found_per_decision,
+        r0_sw = rows[0].leader_switches_per_decision,
+        r1_ratio = rows[1].time_ratio,
+        r1_agree = rows[1].same_move,
+        r1_call = rows[1].solver_calls_per_decision,
+        r1_kill = rows[1].kills_found_per_decision,
+        r1_sw = rows[1].leader_switches_per_decision,
+        base_mean_ms = base_mean_ms,
+        nproc = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(0),
+    );
+    let report = serde_json::json!({
+        "cases": cases.len(),
+        "baseline_ms_mean": base_mean_ms,
+        "baseline_spec": BASELINE_M,
+        "rows": rows,
+    });
+    let art = std::path::Path::new("/opt/cursor/artifacts/h0_vsolve_measure.json");
+    std::fs::create_dir_all(art.parent().unwrap()).ok();
+    fs::write(art, serde_json::to_string_pretty(&report).unwrap()).expect("write artifact");
+    let doc_path = repo_root().join("docs/research/h0-vsolve-2026-12.md");
+    fs::write(&doc_path, &md).expect("write doc");
+    println!("{md}");
 }
 
 #[test]
