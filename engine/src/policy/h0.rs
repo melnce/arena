@@ -321,6 +321,9 @@ struct Evaluator<'a> {
     okillcap: u32,
     okillskip: u32,
     oppick_greedy: bool,
+    /// Floor on a reply leaf when a glance sweep finds the bot can kill on
+    /// the next turn (`0` = off).
+    ownkill: f32,
 }
 
 impl Evaluator<'_> {
@@ -562,6 +565,13 @@ pub struct SearchStats {
     /// Root worlds merged into the pick when `kstop>0` (sum over decisions).
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub worlds_scored: u64,
+    /// Own-kill sweeps on opponent-reply leaves at the bot's next turn start
+    /// (`ownkill>0`, `odepth=0`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub ownkill_checks: u64,
+    /// Sweeps that found a glance-level bot kill on those leaves.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub ownkill_found: u64,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -646,6 +656,8 @@ impl SearchStats {
         self.opp_next_own_wins += other.opp_next_own_wins;
         self.opp_next_leaf += other.opp_next_leaf;
         self.worlds_scored += other.worlds_scored;
+        self.ownkill_checks += other.ownkill_checks;
+        self.ownkill_found += other.ownkill_found;
     }
 }
 
@@ -736,6 +748,10 @@ pub struct H0 {
     pub okillskip: u32,
     /// `oppick=greedy`: heuristic opponent move order without the order net.
     pub oppick_greedy: bool,
+    /// On a greedy-reply leaf at the bot's next turn start, run the lethal
+    /// sweep with roles swapped and score at least this value when it finds a
+    /// kill (`0` = off; capped by `wv`).
+    pub ownkill: f32,
     /// Saturation bound on every accumulated value (`wv`). Default `80`
     /// is today's clamp — the same floor a detected opponent lethal
     /// returns (`-wv`).
@@ -904,6 +920,7 @@ impl Default for H0 {
             okillcap: 0,
             okillskip: 0,
             oppick_greedy: false,
+            ownkill: 0.0,
             wv: DEFAULT_WV,
             pess: 0.0,
             spreadpess: 0.0,
@@ -1049,6 +1066,7 @@ impl H0 {
             okillcap: self.okillcap,
             okillskip: self.okillskip,
             oppick_greedy: self.oppick_greedy,
+            ownkill: self.ownkill,
         }
     }
 
@@ -3384,6 +3402,106 @@ fn search_own(
     best
 }
 
+fn own_kill_reply_eligible(state: &State, me: PlayerId) -> bool {
+    state.winner.is_none()
+        && !matches!(state.phase, Phase::Terminal)
+        && acting_player(state) == me
+        && state.active == me
+}
+
+/// Glance for the bot killing the opponent at the bot's next turn start,
+/// using the opponent-lethal sweep with roles swapped.
+#[allow(clippy::too_many_arguments)]
+fn own_kill_reply_sweep(
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    nodes: &mut u32,
+    cap: u32,
+    line: &[u64],
+    eval: Evaluator<'_>,
+    stats: &mut SearchStats,
+) -> bool {
+    if !own_kill_reply_eligible(state, me) || *nodes >= cap {
+        return false;
+    }
+    stats.ownkill_checks += 1;
+    let mut scratch = SearchStats::default();
+    let found = opp_lethal_sweep(db, state, me.opponent(), nodes, cap, line, eval, &mut scratch);
+    if found {
+        stats.ownkill_found += 1;
+    }
+    found
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_ownkill_reply_leaf(
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    nodes: &mut u32,
+    cap: u32,
+    line: &[u64],
+    eval: Evaluator<'_>,
+    stats: &mut SearchStats,
+    leaf: f32,
+) -> f32 {
+    if eval.ownkill <= 0.0 || !own_kill_reply_eligible(state, me) {
+        return leaf;
+    }
+    let floor = eval.ownkill.min(eval.wv);
+    if own_kill_reply_sweep(db, state, me, nodes, cap, line, eval, stats) {
+        return leaf.max(floor);
+    }
+    leaf
+}
+
+/// The reply is the minimum over lines; only the current argmin needs an
+/// own-kill check, and a raised line may hand argmin to the next line.
+fn resolve_ownkill_reply_minimum(
+    db: &CardDb,
+    me: PlayerId,
+    nodes: &mut u32,
+    cap: u32,
+    line: &[u64],
+    eval: Evaluator<'_>,
+    stats: &mut SearchStats,
+    lines: &mut [(f32, State)],
+) {
+    if eval.ownkill <= 0.0 || lines.is_empty() {
+        return;
+    }
+    let mut checked = vec![false; lines.len()];
+    loop {
+        let Some((i, _)) = lines
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+        else {
+            break;
+        };
+        if checked[i] {
+            break;
+        }
+        checked[i] = true;
+        let before = lines[i].0;
+        lines[i].0 = apply_ownkill_reply_leaf(
+            db,
+            &lines[i].1,
+            me,
+            nodes,
+            cap,
+            line,
+            eval,
+            stats,
+            before,
+        );
+        if lines[i].0 <= before {
+            break;
+        }
+    }
+}
+
 /// After a greedy-reply leaf (`odepth=0`), finish the bot's turn greedily and
 /// glance for opponent lethal on the following turn. Caps the line at
 /// `-onext` when the sweep finds a kill.
@@ -3592,8 +3710,12 @@ fn opponent_open_search(
     });
     scored.truncate(obeam.max(1));
 
-    let mut best = f32::INFINITY;
-    let mut best_line: Option<Line> = None;
+    struct OpenCandidate {
+        v: f32,
+        state: Option<State>,
+        line: Option<Line>,
+    }
+    let mut candidates: Vec<OpenCandidate> = Vec::new();
 
     for (i, (score, s, k, a, _)) in scored.into_iter().enumerate() {
         if *nodes >= work_cap {
@@ -3659,18 +3781,23 @@ fn opponent_open_search(
             if v == -eval.wv {
                 if let Some(t) = track.as_deref_mut() {
                     t.set_leaf(v, leaf_end, &s_work);
-                    best_line = t.take_last();
+                    let win_line = t.take_last();
+                    stats.opp_open_nodes += u64::from(*nodes - nodes_start);
+                    return Some((v, win_line));
                 }
                 stats.opp_open_nodes += u64::from(*nodes - nodes_start);
-                return Some((v, best_line));
+                return Some((v, None));
             }
-            if v < best {
-                best = v;
-                if let Some(t) = track.as_deref_mut() {
-                    t.set_leaf(v, leaf_end, &s_work);
-                    best_line = t.take_last();
-                }
+            let mut line_pv = None;
+            if let Some(t) = track.as_deref_mut() {
+                t.set_leaf(v, leaf_end, &s_work);
+                line_pv = t.take_last();
             }
+            candidates.push(OpenCandidate {
+                v,
+                state: Some(s_work),
+                line: line_pv,
+            });
             if let Some(t) = track.as_deref_mut() {
                 t.pop_to(plen);
             }
@@ -3701,10 +3828,11 @@ fn opponent_open_search(
                     stats.opp_open_nodes += u64::from(*nodes - nodes_start);
                     return Some((rv, rline));
                 }
-                if rv < best {
-                    best = rv;
-                    best_line = rline;
-                }
+                candidates.push(OpenCandidate {
+                    v: rv,
+                    state: None,
+                    line: rline,
+                });
             }
             if let Some(t) = track.as_deref_mut() {
                 t.pop_to(plen);
@@ -3713,11 +3841,34 @@ fn opponent_open_search(
     }
 
     stats.opp_open_nodes += u64::from(*nodes - nodes_start);
-    if best.is_finite() {
-        Some((best, best_line))
-    } else {
-        None
+    if candidates.is_empty() {
+        return None;
     }
+    let with_state: Vec<(usize, f32, State)> = candidates
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| c.state.as_ref().map(|s| (i, c.v, s.clone())))
+        .collect();
+    if !with_state.is_empty() {
+        let mut scratch: Vec<(f32, State)> = with_state
+            .iter()
+            .map(|(_, v, s)| (*v, s.clone()))
+            .collect();
+        resolve_ownkill_reply_minimum(db, me, nodes, cap, line, eval, stats, &mut scratch);
+        for (j, (idx, _, _)) in with_state.iter().enumerate() {
+            candidates[*idx].v = scratch[j].0;
+        }
+    }
+    let best_i = candidates
+        .iter()
+        .enumerate()
+        .min_by(|(_, a), (_, b)| {
+            a.v.partial_cmp(&b.v)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .map(|(i, _)| i)?;
+  let best = &candidates[best_i];
+    Some((best.v, best.line.clone()))
 }
 
 #[allow(clippy::too_many_arguments, clippy::needless_option_as_deref)]
@@ -3814,11 +3965,14 @@ fn opponent_reply(
             );
         }
         let raw_g = eval.value(&s, me);
+        let raised_g = apply_ownkill_reply_leaf(
+            db, &s, me, nodes, cap, line, eval, stats, raw_g,
+        );
         let (g, g_end) = opp_next_cap_value(
             db,
             &s,
             me,
-            raw_g,
+            raised_g,
             nodes,
             cap,
             line,

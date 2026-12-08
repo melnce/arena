@@ -322,6 +322,9 @@ fn h0_spec(h: &H0) -> String {
     if h.oppick_greedy {
         parts.push("oppick=greedy".to_string());
     }
+    if h.ownkill != def.ownkill {
+        parts.push(format!("ownkill={}", h.ownkill));
+    }
     if !h.olethal {
         parts.push("olethal=0".to_string());
     }
@@ -512,6 +515,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.okillcap == b.okillcap
         && a.okillskip == b.okillskip
         && a.oppick_greedy == b.oppick_greedy
+        && a.ownkill == b.ownkill
         && a.olethal == b.olethal
         && a.oevo == b.oevo
         && a.okill == b.okill
@@ -654,6 +658,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     "1" | "greedy" => true,
                     other => return Err(format!("unknown oppick '{other}'")),
                 }
+            }
+            "ownkill" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("bad ownkill '{val}'"));
+                }
+                h.ownkill = v;
             }
             "osteps" => h.osteps = parse_num(val)?,
             "olethal" => {

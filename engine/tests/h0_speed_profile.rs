@@ -806,7 +806,7 @@ fn write_kstop_measure() {
         rows.push(KstopRow {
             kstop: z,
             time_ratio,
-            same_move: agree as f64 / n,
+            same_move: agree as f64 / cases.len() as f64,
             mean_worlds: worlds_sum / n,
             equal_time_k: equal_k,
             equal_time_nodes: 4000 * equal_k,
@@ -823,6 +823,114 @@ fn write_kstop_measure() {
     std::fs::create_dir_all(path.parent().unwrap()).ok();
     fs::write(path, serde_json::to_string_pretty(&report).unwrap()).expect("write");
     println!("{}", serde_json::to_string_pretty(&report).unwrap());
+}
+
+#[derive(serde::Serialize)]
+struct OwnkillRow {
+    ownkill: f32,
+    time_ratio: f64,
+    same_move: f64,
+    ownkill_checks_per_decision: f64,
+    ownkill_found_per_decision: f64,
+}
+
+#[test]
+#[ignore = "writes /opt/cursor/artifacts/h0_ownkill_measure.json and docs/research/h0-ownkill-2026-12.md"]
+fn write_ownkill_measure() {
+    let db = load_recorded_db();
+    let mut cases = review_cases(&db);
+    cases.extend(meta_selfplay_cases(&db));
+    let mut baseline_picks = Vec::with_capacity(cases.len());
+    let mut baseline_ms = Vec::with_capacity(cases.len());
+    for case in &cases {
+        baseline_ms.push(bench_case_ms(&db, SWEEP, case));
+        let legal = legal_actions(&db, &case.state);
+        let mut h0 = parse_h0(SWEEP);
+        h0.threads = 1;
+        let mut rng = policy_rng(case.seed);
+        baseline_picks.push(h0.choose(&db, &case.state, &legal, &mut rng));
+    }
+    let base_mean_ms = baseline_ms.iter().sum::<f64>() / baseline_ms.len() as f64;
+    let sweep_core = SWEEP.trim_start_matches("h0:");
+    let mut rows: Vec<OwnkillRow> = Vec::new();
+    for &floor in &[50.0f32, 80.0f32] {
+        let spec = format!("h0:{sweep_core},ownkill={floor}");
+        let mut ms_sum = 0.0;
+        let mut agree = 0usize;
+        let mut checks = 0u64;
+        let mut found = 0u64;
+        for (i, case) in cases.iter().enumerate() {
+            let ms = bench_case_ms(&db, &spec, case);
+            ms_sum += ms;
+            let legal = legal_actions(&db, &case.state);
+            let mut h0 = parse_h0(&spec);
+            h0.threads = 1;
+            let mut rng = policy_rng(case.seed);
+            let pick = h0.choose(&db, &case.state, &legal, &mut rng);
+            if pick == baseline_picks[i] {
+                agree += 1;
+            }
+            checks += h0.stats.ownkill_checks;
+            found += h0.stats.ownkill_found;
+            let rev_i = cases.len() - 1 - i;
+            ms_sum += bench_case_ms(&db, &spec, &cases[rev_i]);
+        }
+        let n_cases = cases.len() as f64;
+        let n_time = n_cases * 2.0;
+        rows.push(OwnkillRow {
+            ownkill: floor,
+            time_ratio: (ms_sum / n_time) / base_mean_ms,
+            same_move: agree as f64 / n_cases,
+            ownkill_checks_per_decision: checks as f64 / n_cases,
+            ownkill_found_per_decision: found as f64 / n_cases,
+        });
+    }
+    let md = format!(
+        r"# H0 own-kill reply floor (`ownkill`) — December 2026
+
+## Harness
+
+52 review + meta self-play decisions (`engine/tests/h0_speed_profile.rs`, same method as
+`docs/research/h0-speed-2026-11.md`). Two interleaved wall-time passes per spec. Baseline:
+
+`{SWEEP}`
+
+Reproduce: `cargo test --release -p arena-engine --test h0_speed_profile write_ownkill_measure -- --ignored --nocapture`
+
+## At baseline budget
+
+| `ownkill` | time ratio vs baseline | same-move agreement | checks / decision | kills found / decision |
+|----------:|-----------------------:|--------------------:|--------------------:|-----------------------:|
+| 50 | {r0_ratio:.3} | {r0_agree:.3} | {r0_chk:.2} | {r0_kill:.2} |
+| 80 | {r1_ratio:.3} | {r1_agree:.3} | {r1_chk:.2} | {r1_kill:.2} |
+
+Baseline mean wall: **{base_mean_ms:.1} ms/decision** (`nproc={nproc}`).
+",
+        r0_ratio = rows[0].time_ratio,
+        r0_agree = rows[0].same_move,
+        r0_chk = rows[0].ownkill_checks_per_decision,
+        r0_kill = rows[0].ownkill_found_per_decision,
+        r1_ratio = rows[1].time_ratio,
+        r1_agree = rows[1].same_move,
+        r1_chk = rows[1].ownkill_checks_per_decision,
+        r1_kill = rows[1].ownkill_found_per_decision,
+        base_mean_ms = base_mean_ms,
+        nproc = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(0),
+    );
+    let report = serde_json::json!({
+        "cases": cases.len(),
+        "baseline_ms_mean": base_mean_ms,
+        "baseline_spec": SWEEP,
+        "rows": rows,
+    });
+    let art = std::path::Path::new("/opt/cursor/artifacts/h0_ownkill_measure.json");
+    std::fs::create_dir_all(art.parent().unwrap()).ok();
+    fs::write(art, serde_json::to_string_pretty(&report).unwrap()).expect("write artifact");
+    let doc_path = repo_root().join("docs/research/h0-ownkill-2026-12.md");
+    fs::write(&doc_path, &md).expect("write doc");
+    println!("{md}");
 }
 
 #[test]
