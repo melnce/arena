@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::action::{acting_player, Action};
+use crate::action::{acting_player, from_neutral, to_neutral, Action};
+use crate::trace::NeutralAction;
 use crate::apply::legal_actions;
 use crate::db::CardDb;
 use crate::determinize::{determinize_block, OpenStats};
@@ -24,8 +25,10 @@ use super::try_take_kill_parallel;
 
 use super::{
     all_cands_lost, consensus_lethal, finite, kill_det_on_roots, kill_roll_on_roots, line_key,
-    one_ply, own_fuse_partners, root_agg, root_agg_spread, search_own, search_world,
-    tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade, try_lost_rerank,
+    apply_vsolve, one_ply, own_fuse_partners, per_world_fv_from_results,
+    per_world_own_pv_from_results, root_agg, root_agg_spread, root_pick_leader, search_own,
+    search_world, tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade,
+    try_lost_rerank, OwnPvSnapshot,
     try_take_kill, useful_action, Alloc, Deal, Info, SearchStats, WorldSearchResult, H0,
 };
 
@@ -134,12 +137,14 @@ fn pick_after_world_merge(
     k: u32,
     wbase_used: Option<u64>,
     root_world_seeds: &[u64],
-    acc: &[f32],
+    acc: &mut [f32],
     n: &[u32],
-    worst: &[f32],
-    best: &[f32],
+    worst: &mut [f32],
+    best: &mut [f32],
     votes: &[u32],
     wargmax: bool,
+    per_world_fv: &mut [Vec<Option<f32>>],
+    per_world_own_pv: &[Vec<Option<OwnPvSnapshot>>],
     pairs_skipped_add: u64,
     recording: bool,
     explain_rec: &mut Option<ExplainRecord>,
@@ -148,55 +153,71 @@ fn pick_after_world_merge(
 ) -> usize {
     let root_vocab = h.root_vocab(state);
     let eval = h.evaluator(db, &root_vocab);
-    let mut best_i = 0usize;
-    let mut best_v = f32::NEG_INFINITY;
-    let mut any_scored = false;
+    let (mut best_i, mut best_v, mut any_scored) = root_pick_leader(
+        n,
+        acc,
+        worst,
+        best,
+        votes,
+        wargmax,
+        h.pess,
+        h.spreadpess,
+        h.wv,
+    );
+    if any_scored && h.vsolve > 0 && !wargmax {
+        best_i = apply_vsolve(
+            h,
+            db,
+            roots,
+            per_world_fv,
+            per_world_own_pv,
+            acc,
+            worst,
+            best,
+            n,
+            votes,
+            me,
+            eval,
+            dec_stats,
+        );
+        (best_i, best_v, any_scored) = root_pick_leader(
+            n,
+            acc,
+            worst,
+            best,
+            votes,
+            false,
+            h.pess,
+            h.spreadpess,
+            h.wv,
+        );
+    }
     let agg = |j: usize, c: u32| -> f32 {
         root_agg_spread(acc[j], c, worst[j], best[j], h.pess, h.spreadpess, h.wv)
     };
-    if wargmax {
-        let mut max_votes = 0u32;
-        let mut vote_winners: Vec<usize> = Vec::new();
-        for (j, &v) in votes.iter().enumerate() {
-            if n[j] == 0 {
-                continue;
-            }
-            any_scored = true;
-            if v > max_votes {
-                max_votes = v;
-                vote_winners.clear();
-                vote_winners.push(j);
-            } else if v == max_votes {
-                vote_winners.push(j);
-            }
-        }
-        for &j in &vote_winners {
-            let v = agg(j, n[j]);
-            if recording {
-                explain_cands[j].root_agg = v;
-                explain_cands[j].worst = worst[j];
-                explain_cands[j].n = n[j];
-            }
-            if v > best_v || (v == best_v && j < best_i) {
-                best_v = v;
-                best_i = j;
-            }
-        }
-    } else {
+    if any_scored {
         for (j, &c) in n.iter().enumerate() {
             if c == 0 {
                 continue;
             }
-            any_scored = true;
-            let v = agg(j, c);
             if recording {
-                explain_cands[j].root_agg = v;
+                explain_cands[j].root_agg = agg(j, c);
                 explain_cands[j].worst = worst[j];
                 explain_cands[j].n = c;
             }
-            if v > best_v {
-                best_v = v;
-                best_i = j;
+        }
+    }
+    if recording {
+        if let Some(rec) = explain_rec.as_mut() {
+            if dec_stats.vsolve_calls > 0 {
+                use crate::policy::explain::VsolveExplain;
+                rec.vsolve = Some(VsolveExplain {
+                    calls: dec_stats.vsolve_calls,
+                    found: dec_stats.vsolve_found,
+                    unknown: dec_stats.vsolve_unknown,
+                    nodes: dec_stats.vsolve_nodes,
+                    leader_switches: dec_stats.vsolve_leader_switches,
+                });
             }
         }
     }
@@ -639,6 +660,8 @@ fn run_h0_decision_mode(
             let mut attempted = 0u64;
             let nodes_after_lethal = nodes;
             let mut cap_exhausted = false;
+            let mut per_world_fv = vec![vec![None; subset.len()]; roots.len()];
+            let mut per_world_own_pv = vec![vec![None; subset.len()]; roots.len()];
             if h.alloc == Alloc::World {
                 let leftover = h.node_cap.saturating_sub(nodes_after_lethal);
                 let base = leftover / k;
@@ -664,6 +687,7 @@ fn run_h0_decision_mode(
                         h.horizon,
                         h.hres,
                         recording,
+                        h.vsolve > 0,
                     )
                 };
                 #[cfg(not(target_arch = "wasm32"))]
@@ -713,6 +737,8 @@ fn run_h0_decision_mode(
                     &mut attempted,
                 );
                 nodes = nodes_after_lethal + world_nodes_sum;
+                per_world_fv = per_world_fv_from_results(&world_results, subset.len());
+                per_world_own_pv = per_world_own_pv_from_results(&world_results, subset.len());
             } else {
                 for (r, root) in roots.iter().enumerate() {
                     let mut world_best_j = None;
@@ -762,11 +788,16 @@ fn run_h0_decision_mode(
                             nodes.saturating_add(share).min(h.node_cap)
                         };
                         let pair_nodes_start = nodes;
-                        let mut tracker = if recording {
+                        let mut tracker = if h.vsolve > 0 {
+                            Some(PvTracker::new_with_full_path(cap))
+                        } else if recording {
                             Some(PvTracker::new(cap))
                         } else {
                             None
                         };
+                        if let Some(t) = tracker.as_mut() {
+                            t.set_pv_me(me);
+                        }
                         // See `search_world` root-pair comment: own-action legality is root-invariant.
                         let Some(s) = try_apply_legal(db, root, a, &mut nodes, cap, &[root_key])
                         else {
@@ -778,7 +809,7 @@ fn run_h0_decision_mode(
                             continue;
                         };
                         if let Some(t) = tracker.as_mut() {
-                            t.push(a.clone());
+                            t.push(root, a.clone());
                         }
                         let v = if s.winner == Some(me) {
                             if let Some(t) = tracker.as_mut() {
@@ -821,6 +852,12 @@ fn run_h0_decision_mode(
                             t.note_nodes(nodes);
                         }
                         let fv = finite(v, eval.wv);
+                        if h.vsolve > 0 {
+                            per_world_own_pv[r][j] = tracker
+                                .as_mut()
+                                .and_then(|t| t.take_own_pv_snapshot())
+                                .map(|(actions, end)| OwnPvSnapshot { actions, end });
+                        }
                         if recording {
                             let tracker = tracker.unwrap_or_else(|| PvTracker::new(cap));
                             explain_cands[j].worlds.push(tracker.into_world(
@@ -841,6 +878,7 @@ fn run_h0_decision_mode(
                             best[j] = fv;
                         }
                         n[j] += 1;
+                        per_world_fv[r][j] = Some(fv);
                         if fv > world_best_v {
                             world_best_v = fv;
                             world_best_j = Some(j);
@@ -875,12 +913,14 @@ fn run_h0_decision_mode(
                 k,
                 wbase_used,
                 &root_world_seeds,
-                &acc,
+                &mut acc,
                 &n,
-                &worst,
-                &best,
+                &mut worst,
+                &mut best,
                 &votes,
                 h.wargmax,
+                &mut per_world_fv,
+                &per_world_own_pv,
                 pairs_skipped_add,
                 recording,
                 &mut explain_rec,
@@ -941,10 +981,26 @@ pub struct WorldOutcome {
     pub attempted: u64,
     pub skipped_worlds: u64,
     pub stats: SearchStats,
+    /// Per-candidate finite leaf (`u32::MAX` = not scored).
+    #[serde(default)]
+    pub fv_bits: Vec<u32>,
+    /// Own-turn PV per candidate for root `vsolve` (parallel to `n`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own_pv: Vec<OwnPvWire>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct OwnPvWire {
+    #[serde(default)]
+    actions: Vec<NeutralAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    end: Option<PvEnd>,
+}
+
+const NO_WORLD_FV: u32 = u32::MAX;
+
 impl WorldOutcome {
-    fn from_wr(r: u32, wr: &WorldSearchResult) -> Self {
+    fn from_wr(r: u32, root: &State, wr: &WorldSearchResult) -> Self {
         Self {
             r,
             acc_bits: wr.acc.iter().map(|v| f32_bits(*v)).collect(),
@@ -955,10 +1011,30 @@ impl WorldOutcome {
             attempted: wr.attempted,
             skipped_worlds: wr.skipped_worlds,
             stats: wr.stats.clone(),
+            fv_bits: wr
+                .world_fv
+                .iter()
+                .map(|o| o.map(f32_bits).unwrap_or(NO_WORLD_FV))
+                .collect(),
+            own_pv: wr
+                .world_own_pv
+                .iter()
+                .map(|o| match o {
+                    Some(s) => OwnPvWire {
+                        actions: s
+                            .actions
+                            .iter()
+                            .map(|a| to_neutral(root, a))
+                            .collect(),
+                        end: Some(s.end),
+                    },
+                    None => OwnPvWire::default(),
+                })
+                .collect(),
         }
     }
 
-    fn to_search_result(&self) -> WorldSearchResult {
+    fn to_search_result(&self, root: &State) -> WorldSearchResult {
         WorldSearchResult {
             acc: self.acc_bits.iter().map(|b| f32_from_bits(*b)).collect(),
             n: self.n.clone(),
@@ -967,6 +1043,41 @@ impl WorldOutcome {
                 self.n.iter().map(|_| f32::NEG_INFINITY).collect()
             } else {
                 self.best_bits.iter().map(|b| f32_from_bits(*b)).collect()
+            },
+            world_fv: if self.fv_bits.is_empty() {
+                vec![None; self.n.len()]
+            } else {
+                self.fv_bits
+                    .iter()
+                    .map(|b| {
+                        if *b == NO_WORLD_FV {
+                            None
+                        } else {
+                            Some(f32_from_bits(*b))
+                        }
+                    })
+                    .collect()
+            },
+            world_own_pv: if self.own_pv.is_empty() {
+                vec![None; self.n.len()]
+            } else {
+                self.own_pv
+                    .iter()
+                    .map(|w| {
+                        if w.actions.is_empty() && w.end.is_none() {
+                            None
+                        } else {
+                            Some(OwnPvSnapshot {
+                                actions: w
+                                    .actions
+                                    .iter()
+                                    .filter_map(|na| from_neutral(root, na))
+                                    .collect(),
+                                end: w.end.unwrap_or(PvEnd::Depth),
+                            })
+                        }
+                    })
+                    .collect()
             },
             nodes_spent: self.nodes_spent,
             stats: self.stats.clone(),
@@ -1381,8 +1492,9 @@ pub fn world(
         h.horizon,
         h.hres,
         h.explain_armed,
+        h.vsolve > 0,
     );
-    Ok(WorldOutcome::from_wr(r as u32, &wr))
+    Ok(WorldOutcome::from_wr(r as u32, &prep.roots[r], &wr))
 }
 
 fn world_budgets_for(h: &H0, nodes_after_lethal: u32) -> Vec<u32> {
@@ -1756,11 +1868,12 @@ impl H0Job {
         };
         let world_results: Vec<WorldSearchResult> = (0..self.k)
             .map(|r| {
+                let root = &self.roots[r as usize];
                 worlds
                     .iter()
                     .find(|w| w.r == r)
                     .expect("missing world")
-                    .to_search_result()
+                    .to_search_result(root)
             })
             .collect();
         let mut attempted = 0u64;
@@ -1787,6 +1900,8 @@ impl H0Job {
         };
         let odepth = h.odepth;
         let obeam = h.obeam;
+        let mut per_world_fv = per_world_fv_from_results(&world_results, subset_len);
+        let per_world_own_pv = per_world_own_pv_from_results(&world_results, subset_len);
         let idx = pick_after_world_merge(
             h,
             db,
@@ -1800,12 +1915,14 @@ impl H0Job {
             self.k,
             self.wbase_used,
             &self.root_world_seeds,
-            &acc,
+            &mut acc,
             &n,
-            &worst,
-            &best,
+            &mut worst,
+            &mut best,
             &votes,
             h.wargmax,
+            &mut per_world_fv,
+            &per_world_own_pv,
             pairs_skipped_add,
             recording,
             &mut explain_rec,

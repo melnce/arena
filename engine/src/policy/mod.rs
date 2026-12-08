@@ -24,6 +24,11 @@ mod record;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
+pub use h0::{
+    build_vsolve_beam_fork_state, build_vsolve_smoke_state, vsolve_beam_fork_pv_probe,
+    vsolve_fork_path_probe, vsolve_leader_switch_smoke, vsolve_replay_opponent_turn,
+    VsolveBeamForkPvProbe,
+};
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
     MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
@@ -329,6 +334,12 @@ fn h0_spec(h: &H0) -> String {
     if h.olsolve != def.olsolve {
         parts.push(format!("olsolve={}", h.olsolve));
     }
+    if h.vsolve != def.vsolve {
+        parts.push(format!("vsolve={}", h.vsolve));
+    }
+    if h.vsolvemax != def.vsolvemax {
+        parts.push(format!("vsolvemax={}", h.vsolvemax));
+    }
     if h.tkill != def.tkill {
         parts.push(format!("tkill={}", h.tkill));
     }
@@ -496,6 +507,8 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.okill == b.okill
         && a.omacro == b.omacro
         && a.olsolve == b.olsolve
+        && a.vsolve == b.vsolve
+        && a.vsolvemax == b.vsolvemax
         && a.tkill == b.tkill
         && a.tkroll == b.tkroll
         && a.hbcheck == b.hbcheck
@@ -650,6 +663,14 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "olsolve" => {
                 let v: u32 = parse_num(val)?;
                 h.olsolve = v;
+            }
+            "vsolve" => {
+                let v: u32 = parse_num(val)?;
+                h.vsolve = v;
+            }
+            "vsolvemax" => {
+                let v: u32 = parse_num(val)?;
+                h.vsolvemax = v.max(1);
             }
             "tkill" => {
                 let v: u32 = parse_num(val)?;
