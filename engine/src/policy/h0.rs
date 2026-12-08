@@ -587,6 +587,12 @@ pub struct SearchStats {
     /// Times verification shifted the leading candidate.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub vsolve_leader_switches: u64,
+    /// Leader verifications skipped: no own-PV snapshot after world search.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub vsolve_snap_miss: u64,
+    /// `forced_lethal` checks skipped: replay did not reach opponent-turn start.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub vsolve_replay_miss: u64,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -678,6 +684,8 @@ impl SearchStats {
         self.vsolve_unknown += other.vsolve_unknown;
         self.vsolve_nodes += other.vsolve_nodes;
         self.vsolve_leader_switches += other.vsolve_leader_switches;
+        self.vsolve_snap_miss += other.vsolve_snap_miss;
+        self.vsolve_replay_miss += other.vsolve_replay_miss;
     }
 }
 
@@ -1835,11 +1843,13 @@ fn verify_vsolve_candidate(
             continue;
         };
         let Some(OwnPvSnapshot { actions, end }) = per_world_own_pv[r].get(j).cloned().flatten() else {
+            dec_stats.vsolve_snap_miss += 1;
             continue;
         };
         let Some(opp_start) =
             opponent_turn_start_from_own_pv(db, root, &actions, end, me, h.horizon, eval)
         else {
+            dec_stats.vsolve_replay_miss += 1;
             continue;
         };
         if opp_start.winner.is_some() || acting_player(&opp_start) != me.opponent() {
@@ -2085,6 +2095,87 @@ pub fn vsolve_replay_opponent_turn(
     let vocab = h.root_vocab(root);
     let eval = h.evaluator(db, &vocab);
     opponent_turn_start_from_own_pv(db, root, actions, end, me, horizon, eval)
+}
+
+/// World-search PV for the beam-fork fixture: snapshot actions (neutralized), optional explain
+/// `pv` when `recording`, and whether replay reaches a safe opponent-turn start.
+#[doc(hidden)]
+pub struct VsolveBeamForkPvProbe {
+    pub snap_len: usize,
+    pub snap_neutral: Vec<crate::NeutralAction>,
+    pub explain_pv: Option<Vec<crate::NeutralAction>>,
+    pub replay_ok: bool,
+}
+
+#[doc(hidden)]
+pub fn vsolve_beam_fork_pv_probe(db: &CardDb, recording: bool) -> VsolveBeamForkPvProbe {
+    use crate::policy::explain::neutralize_actions;
+
+    let (st, play) = build_vsolve_beam_fork_state(db);
+    let me = me();
+    let subset = vec![play];
+    let h = H0 {
+        depth: 2,
+        beam: 2,
+        node_cap: 2000,
+        determinizations: 1,
+        info: Info::All,
+        olethal: false,
+        osteps: 3,
+        value: ValueVersion::V0,
+        horizon: 2,
+        tt: false,
+        ..H0::default()
+    };
+    let vocab = h.root_vocab(&st);
+    let eval = h.evaluator(db, &vocab);
+    let wr = search_world(
+        db,
+        &st,
+        0,
+        h.node_cap,
+        &subset,
+        me,
+        h.depth,
+        h.beam,
+        h.tt,
+        h.info,
+        eval,
+        h.odepth,
+        h.obeam,
+        h.fusemacro,
+        h.horizon,
+        h.hres,
+        recording,
+        true,
+    );
+    let snap = wr.world_own_pv[0]
+        .as_ref()
+        .expect("own pv stored");
+    let snap_neutral = neutralize_actions(db, &st, &snap.actions);
+    let explain_pv = recording.then(|| wr.explain[0][0].pv.clone());
+    let replay_ok = opponent_turn_start_from_own_pv(
+        db,
+        &st,
+        &snap.actions,
+        snap.end,
+        me,
+        h.horizon,
+        eval,
+    )
+    .map(|s| {
+        !matches!(
+            forced_lethal(db, &s, 5_000),
+            LethalVerdict::Lethal { .. }
+        )
+    })
+    .unwrap_or(false);
+    VsolveBeamForkPvProbe {
+        snap_len: snap.actions.len(),
+        snap_neutral,
+        explain_pv,
+        replay_ok,
+    }
 }
 
 #[doc(hidden)]
@@ -2442,13 +2533,16 @@ fn search_world(
         let remaining = world_budget - world_nodes;
         let cap = fair_world_pair_cap(remaining, pairs_left, world_nodes, world_budget);
         let pair_nodes_start = world_nodes;
-        let mut tracker = if recording {
-            Some(PvTracker::new(cap))
-        } else if vsolve_pv {
+        let mut tracker = if vsolve_pv {
             Some(PvTracker::new_with_full_path(cap))
+        } else if recording {
+            Some(PvTracker::new(cap))
         } else {
             None
         };
+        if let Some(t) = tracker.as_mut() {
+            t.set_pv_me(me);
+        }
         let Some(s) = try_apply(db, root, a, &mut world_nodes, cap, &[root_key]) else {
             if recording {
                 explain[j].push(PvTracker::skipped_world(r as u32, cap));
@@ -2456,7 +2550,7 @@ fn search_world(
             continue;
         };
         if let Some(t) = tracker.as_mut() {
-            t.push(a.clone());
+            t.push(root, a.clone());
         }
         let v = if s.winner == Some(me) {
             if let Some(t) = tracker.as_mut() {
@@ -3335,7 +3429,7 @@ fn fuse_overshoot_score(
     line: &[u64],
     eval: Evaluator<'_>,
     stats: &mut SearchStats,
-    track: Option<&mut PvTracker>,
+    mut track: Option<&mut PvTracker>,
     end: PvEnd,
 ) -> f32 {
     let singles = fuse_single_partner_completions(state, me);
@@ -3365,10 +3459,16 @@ fn fuse_overshoot_score(
         best_state = state.clone();
         best_actions.clear();
     }
-    if let Some(t) = track {
+    if let Some(t) = track.as_deref_mut() {
         let plen = t.path_len();
+        let mut st = state.clone();
+        let mut cur_line = line.to_vec();
         for a in &best_actions {
-            t.push(a.clone());
+            t.push(&st, a.clone());
+            if let Some(next) = replay_for_pv_track(db, &st, a, &cur_line) {
+                cur_line.push(line_key(&next));
+                st = next;
+            }
         }
         t.set_leaf(best_leaf, end, &best_state);
         t.pop_to(plen);
@@ -3410,6 +3510,41 @@ fn best_fuse_main_child(
         }
     }
     best
+}
+
+fn replay_for_pv_track(db: &CardDb, state: &State, action: &Action, line: &[u64]) -> Option<State> {
+    let mut s = state.clone();
+    if apply(db, &mut s, action.clone()).is_err() {
+        return None;
+    }
+    if can_repeat(&s) && line.contains(&line_key(&s)) {
+        return None;
+    }
+    Some(s)
+}
+
+/// Replay actions on the tracker without charging search nodes or stats.
+fn pv_push_tail(
+    track: &mut Option<&mut PvTracker>,
+    at: &State,
+    db: &CardDb,
+    actions: &[Action],
+    line: &[u64],
+) {
+    let Some(t) = track.as_deref_mut() else {
+        return;
+    };
+    let mut st = at.clone();
+    let mut cur_line = line.to_vec();
+    for a in actions {
+        t.push(&st, a.clone());
+        if let Some(next) = replay_for_pv_track(db, &st, a, &cur_line) {
+            cur_line.push(line_key(&next));
+            st = next;
+        } else {
+            break;
+        }
+    }
 }
 
 fn horizon_work_cap(nodes: u32, cap: u32, hres: u32) -> u32 {
@@ -3489,7 +3624,7 @@ fn resolve_bot_choices(
             return false;
         };
         if let Some(t) = track.as_deref_mut() {
-            t.push(legal[i].clone());
+            t.push(state, legal[i].clone());
         }
         line.push(line_key(&next));
         *state = next;
@@ -3524,7 +3659,7 @@ fn try_bot_end_turn(
         return false;
     };
     if let Some(t) = track.as_mut() {
-        t.push(et.clone());
+        t.push(state, et.clone());
     }
     line.push(line_key(&next));
     *state = next;
@@ -3751,11 +3886,7 @@ fn search_own_fuse_choice(
         else {
             continue;
         };
-        if let Some(t) = track.as_deref_mut() {
-            for a in tail {
-                t.push(a);
-            }
-        }
+        pv_push_tail(&mut track.as_deref_mut(), state, db, &tail, line);
         let mut next_line = line.to_vec();
         next_line.push(line_key(&s));
         let v = search_own(
@@ -4011,10 +4142,8 @@ fn search_own(
                 continue;
             };
             if s.winner == Some(me) {
+                pv_push_tail(&mut track.as_deref_mut(), state, db, &prefix, line);
                 if let Some(t) = track.as_deref_mut() {
-                    for act in prefix {
-                        t.push(act);
-                    }
                     t.set_leaf(INF, PvEnd::Terminal, &s);
                 }
                 tt_put(tt, state, depth, true, INF, stats);
@@ -4028,7 +4157,7 @@ fn search_own(
         };
         if s.winner == Some(me) {
             if let Some(t) = track.as_deref_mut() {
-                t.push(a.clone());
+                t.push(state, a.clone());
                 t.set_leaf(INF, PvEnd::Terminal, &s);
             }
             tt_put(tt, state, depth, true, INF, stats);
@@ -4044,11 +4173,7 @@ fn search_own(
     let mut best_line: Option<Line> = None;
     for (_, s, k, prefix) in scored {
         let plen = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
-        if let Some(t) = track.as_deref_mut() {
-            for a in prefix {
-                t.push(a);
-            }
-        }
+        pv_push_tail(&mut track.as_deref_mut(), state, db, &prefix, line);
         let mut next_line = line.to_vec();
         next_line.push(k);
         let v = search_own(
@@ -4334,7 +4459,7 @@ fn opponent_open_search(
             if s.winner == Some(opp) {
                 let win_line = if let Some(t) = track.as_deref_mut() {
                     let plen = t.path_len();
-                    t.push(a.clone());
+                    t.push(state, a.clone());
                     t.set_leaf(-eval.wv, PvEnd::Terminal, &s);
                     t.pop_to(plen);
                     t.take_last()
@@ -4369,7 +4494,7 @@ fn opponent_open_search(
             if s.winner == Some(opp) {
                 let win_line = if let Some(t) = track.as_deref_mut() {
                     let plen = t.path_len();
-                    t.push(a.clone());
+                    t.push(state, a.clone());
                     t.set_leaf(-eval.wv, PvEnd::Terminal, &s);
                     t.pop_to(plen);
                     t.take_last()
@@ -4411,7 +4536,7 @@ fn opponent_open_search(
         if !skip_complete {
             let plen = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
             if let Some(t) = track.as_deref_mut() {
-                t.push(a.clone());
+                t.push(state, a.clone());
             }
             let mut next_line = line.to_vec();
             next_line.push(k);
@@ -4491,7 +4616,7 @@ fn opponent_open_search(
         if d + 1 < oopen && opening_node(&s, me, d + 1, oopen, eval, *nodes, work_cap) {
             let plen = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
             if let Some(t) = track.as_deref_mut() {
-                t.push(a.clone());
+                t.push(state, a.clone());
             }
             let mut next_line = line.to_vec();
             next_line.push(k);
@@ -4852,7 +4977,7 @@ fn search_opp_expand(
         let (i, kept) = greedy_index(db, state, &legal, me, me, nodes, cap, line, eval, false);
         let plen = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
         if let Some(t) = track.as_deref_mut() {
-            t.push(legal[i].clone());
+            t.push(state, legal[i].clone());
         }
         let Some(s) = take_or_apply(db, state, &legal[i], kept, nodes, cap, line) else {
             if let Some(t) = track.as_deref_mut() {
@@ -4937,7 +5062,7 @@ fn search_opp_expand(
         if s.winner == Some(opp) {
             if let Some(t) = track.as_deref_mut() {
                 let plen = t.path_len();
-                t.push(a.clone());
+                t.push(state, a.clone());
                 t.set_leaf(-eval.wv, PvEnd::Terminal, &s);
                 t.pop_to(plen);
             }
@@ -4971,7 +5096,7 @@ fn search_opp_expand(
     for (_, s, k, a) in scored {
         let plen = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
         if let Some(t) = track.as_deref_mut() {
-            t.push(a);
+            t.push(state, a);
         }
         let mut next_line = line.to_vec();
         next_line.push(k);
@@ -5049,7 +5174,7 @@ fn greedy_until_end(
             if steps >= eval.osteps {
                 if let Some(next) = try_apply(db, state, &legal[end], nodes, cap, &line) {
                     if let Some(t) = track.as_deref_mut() {
-                        t.push(legal[end].clone());
+                        t.push(state, legal[end].clone());
                     }
                     *state = next;
                 }
@@ -5072,7 +5197,7 @@ fn greedy_until_end(
             break;
         };
         if let Some(t) = track.as_deref_mut() {
-            t.push(legal[i].clone());
+            t.push(state, legal[i].clone());
         }
         line.push(line_key(&next));
         *state = next;
@@ -5111,7 +5236,7 @@ fn greedy_until_end_omacro(
             if steps >= eval.osteps {
                 if let Some(next) = try_apply(db, state, &legal[end], nodes, cap, &line) {
                     if let Some(t) = track.as_deref_mut() {
-                        t.push(legal[end].clone());
+                        t.push(state, legal[end].clone());
                     }
                     *state = next;
                 }
@@ -5129,7 +5254,7 @@ fn greedy_until_end_omacro(
             break;
         };
         if let Some(t) = track.as_deref_mut() {
-            t.push(legal[i].clone());
+            t.push(state, legal[i].clone());
         }
         line.push(line_key(&next));
         *state = next;
@@ -5139,7 +5264,7 @@ fn greedy_until_end_omacro(
         if let Some(evo) = macro_evo {
             if let Some(next2) = try_apply(db, state, &evo, nodes, cap, &line) {
                 if let Some(t) = track.as_deref_mut() {
-                    t.push(evo);
+                    t.push(state, evo);
                 }
                 line.push(line_key(&next2));
                 *state = next2;

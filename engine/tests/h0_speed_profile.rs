@@ -945,6 +945,8 @@ struct VsolveRow {
     kills_found_per_decision: f64,
     leader_switches_per_decision: f64,
     solver_applies_per_call: f64,
+    snap_miss_per_decision: f64,
+    replay_miss_per_decision: f64,
 }
 
 #[test]
@@ -974,6 +976,8 @@ fn write_vsolve_measure() {
         let mut found = 0u64;
         let mut switches = 0u64;
         let mut nodes = 0u64;
+        let mut snap_miss = 0u64;
+        let mut replay_miss = 0u64;
         for (i, case) in cases.iter().enumerate() {
             let ms = bench_case_ms(&db, &spec, case);
             ms_sum += ms;
@@ -989,6 +993,8 @@ fn write_vsolve_measure() {
             found += h0.stats.vsolve_found;
             switches += h0.stats.vsolve_leader_switches;
             nodes += h0.stats.vsolve_nodes;
+            snap_miss += h0.stats.vsolve_snap_miss;
+            replay_miss += h0.stats.vsolve_replay_miss;
             let rev_i = cases.len() - 1 - i;
             ms_sum += bench_case_ms(&db, &spec, &cases[rev_i]);
         }
@@ -1006,6 +1012,8 @@ fn write_vsolve_measure() {
             } else {
                 0.0
             },
+            snap_miss_per_decision: snap_miss as f64 / n_cases,
+            replay_miss_per_decision: replay_miss as f64 / n_cases,
         });
     }
     let md = format!(
@@ -1022,10 +1030,10 @@ Reproduce: `cargo test --release -p arena-engine --test h0_speed_profile write_v
 
 ## At baseline budget
 
-| `vsolve` | `vsolvemax` | time ratio vs M′ | same-move agreement | solver calls / decision | kills found / decision | leader switches / decision | solver applies / call |
-|---------:|------------:|-----------------:|--------------------:|------------------------:|-----------------------:|---------------------------:|----------------------:|
-| 1000 | 3 | {r0_ratio:.3} | {r0_agree:.3} | {r0_call:.2} | {r0_kill:.2} | {r0_sw:.2} | {r0_apply:.0} |
-| 3000 | 3 | {r1_ratio:.3} | {r1_agree:.3} | {r1_call:.2} | {r1_kill:.2} | {r1_sw:.2} | {r1_apply:.0} |
+| `vsolve` | `vsolvemax` | time ratio vs M′ | same-move agreement | solver calls / decision | kills found / decision | leader switches / decision | solver applies / call | snap miss / decision | replay miss / decision |
+|---------:|------------:|-----------------:|--------------------:|------------------------:|-----------------------:|---------------------------:|----------------------:|---------------------:|-----------------------:|
+| 1000 | 3 | {r0_ratio:.3} | {r0_agree:.3} | {r0_call:.2} | {r0_kill:.2} | {r0_sw:.2} | {r0_apply:.0} | {r0_snap:.2} | {r0_replay:.2} |
+| 3000 | 3 | {r1_ratio:.3} | {r1_agree:.3} | {r1_call:.2} | {r1_kill:.2} | {r1_sw:.2} | {r1_apply:.0} | {r1_snap:.2} | {r1_replay:.2} |
 
 Baseline mean wall: **{base_mean_ms:.1} ms/decision** (`nproc={nproc}`).
 ",
@@ -1036,12 +1044,16 @@ Baseline mean wall: **{base_mean_ms:.1} ms/decision** (`nproc={nproc}`).
         r0_kill = rows[0].kills_found_per_decision,
         r0_sw = rows[0].leader_switches_per_decision,
         r0_apply = rows[0].solver_applies_per_call,
+        r0_snap = rows[0].snap_miss_per_decision,
+        r0_replay = rows[0].replay_miss_per_decision,
         r1_ratio = rows[1].time_ratio,
         r1_agree = rows[1].same_move,
         r1_call = rows[1].solver_calls_per_decision,
         r1_kill = rows[1].kills_found_per_decision,
         r1_sw = rows[1].leader_switches_per_decision,
         r1_apply = rows[1].solver_applies_per_call,
+        r1_snap = rows[1].snap_miss_per_decision,
+        r1_replay = rows[1].replay_miss_per_decision,
         base_mean_ms = base_mean_ms,
         nproc = std::thread::available_parallelism()
             .map(|n| n.get())

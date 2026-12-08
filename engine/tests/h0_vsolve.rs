@@ -3,9 +3,31 @@
 use arena_engine::policy::ChoosePath;
 use arena_engine::{
     build_vsolve_beam_fork_state, build_vsolve_smoke_state, forced_lethal, legal_actions,
-    policy_rng, vsolve_fork_path_probe, vsolve_replay_opponent_turn, Action, AnyPolicy, CardDb,
-    LethalVerdict, PlayerId, Policy, PvEnd, H0, vsolve_leader_switch_smoke,
+    policy_rng, vsolve_beam_fork_pv_probe, vsolve_fork_path_probe, vsolve_replay_opponent_turn,
+    Action, AnyPolicy, CardDb, LethalVerdict, NeutralAction, PlayerId, Policy, PvEnd, H0,
+    vsolve_leader_switch_smoke,
 };
+
+fn own_neutral_pv(pv: &[NeutralAction], me: &str) -> Vec<NeutralAction> {
+    pv.iter()
+        .filter(|a| {
+            let player = match a {
+                NeutralAction::Mulligan { player, .. }
+                | NeutralAction::Play { player, .. }
+                | NeutralAction::Attack { player, .. }
+                | NeutralAction::Evolve { player, .. }
+                | NeutralAction::Engage { player, .. }
+                | NeutralAction::Fuse { player, .. }
+                | NeutralAction::BonusPp { player }
+                | NeutralAction::Choose { player, .. }
+                | NeutralAction::Confirm { player }
+                | NeutralAction::EndTurn { player } => player,
+            };
+            player == me
+        })
+        .cloned()
+        .collect()
+}
 
 mod common;
 use common::*;
@@ -69,6 +91,25 @@ fn vsolve_zero_same_as_absent() {
 /// Fails when `vsolve` re-searches and uses the last visited beam line: the stored PV
 /// must be the scored best line (one Storm + `EndTurn`), not a second-Storm continuation
 /// that hands the opponent a kill.
+#[test]
+fn vsolve_world_search_pv_matches_explain_principal_line() {
+    let db = load_db();
+    let with_rec = vsolve_beam_fork_pv_probe(&db, true);
+    let no_rec = vsolve_beam_fork_pv_probe(&db, false);
+    assert!(
+        with_rec.snap_len >= 2,
+        "principal own PV must include more than the first candidate action, got {}",
+        with_rec.snap_len
+    );
+    assert_eq!(no_rec.snap_len, with_rec.snap_len);
+    assert_eq!(no_rec.snap_neutral, with_rec.snap_neutral);
+    let explain_pv = with_rec.explain_pv.expect("explain pv with recording");
+    let explain_own = own_neutral_pv(&explain_pv, "a");
+    assert_eq!(with_rec.snap_neutral, explain_own);
+    assert!(with_rec.replay_ok, "replay must reach opponent turn on best line");
+    assert!(no_rec.replay_ok);
+}
+
 #[test]
 fn vsolve_replay_uses_best_own_line_not_last_beam_visit() {
     let db = load_db();

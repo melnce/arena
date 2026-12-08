@@ -1079,13 +1079,16 @@ fn run_h0_decision_mode(
                             nodes.saturating_add(share).min(h.node_cap)
                         };
                         let pair_nodes_start = nodes;
-                        let mut tracker = if recording {
-                            Some(PvTracker::new(cap))
-                        } else if h.vsolve > 0 {
+                        let mut tracker = if h.vsolve > 0 {
                             Some(PvTracker::new_with_full_path(cap))
+                        } else if recording {
+                            Some(PvTracker::new(cap))
                         } else {
                             None
                         };
+                        if let Some(t) = tracker.as_mut() {
+                            t.set_pv_me(me);
+                        }
                         let Some(s) = try_apply(db, root, a, &mut nodes, cap, &[root_key]) else {
                             if recording {
                                 explain_cands[j]
@@ -1095,7 +1098,7 @@ fn run_h0_decision_mode(
                             continue;
                         };
                         if let Some(t) = tracker.as_mut() {
-                            t.push(a.clone());
+                            t.push(root, a.clone());
                         }
                         let v = if s.winner == Some(me) {
                             if let Some(t) = tracker.as_mut() {

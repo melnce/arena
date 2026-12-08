@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::Action;
 use crate::apply::apply;
 use crate::db::CardDb;
+use crate::ids::PlayerId;
 use crate::state::{Phase, State};
 use crate::trace::{player_str, NeutralAction};
 
@@ -105,6 +106,8 @@ pub(crate) struct Line {
     pub phase: String,
     pub turn: u32,
     pub active: String,
+    /// Full own-action PV when `PvTracker::record_full` (not used by explain JSON).
+    pub own_pv_actions: Option<Vec<Action>>,
 }
 
 /// One world determinization's search result for a root candidate.
@@ -306,9 +309,13 @@ pub(crate) struct PvTracker {
     cap: u32,
     hit_cap: bool,
     horizon_nodes: u32,
-    /// Full own-action path for root `vsolve` replay (not truncated for explain).
+    /// Record an own-action-only PV for root `vsolve` replay (`explain` still uses `path`).
     record_full: bool,
-    full_path: Vec<Action>,
+    pv_me: Option<PlayerId>,
+    /// Own-bot actions only (perspective set via [`Self::set_pv_me`]).
+    own_path: Vec<Action>,
+    /// `own_path.len()` after each `push` (indexed by `path_len - 1`).
+    own_prefix_lens: Vec<usize>,
 }
 
 impl PvTracker {
@@ -321,7 +328,9 @@ impl PvTracker {
             hit_cap: false,
             horizon_nodes: 0,
             record_full: false,
-            full_path: Vec::new(),
+            pv_me: None,
+            own_path: Vec::new(),
+            own_prefix_lens: Vec::new(),
         }
     }
 
@@ -331,13 +340,18 @@ impl PvTracker {
         t
     }
 
+    pub(crate) fn set_pv_me(&mut self, me: PlayerId) {
+        if self.record_full {
+            self.pv_me = Some(me);
+        }
+    }
+
     pub(crate) fn take_own_pv_snapshot(&mut self) -> Option<(Vec<Action>, PvEnd)> {
         let line = self.last.as_ref()?;
-        let actions = if self.record_full {
-            self.full_path.clone()
-        } else {
-            self.path.clone()
-        };
+        let actions = line
+            .own_pv_actions
+            .clone()
+            .unwrap_or_else(|| line.actions.clone());
         Some((actions, line.end))
     }
 
@@ -345,13 +359,18 @@ impl PvTracker {
         self.horizon_nodes += n;
     }
 
-    pub(crate) fn push(&mut self, a: Action) {
+    pub(crate) fn push(&mut self, at: &State, a: Action) {
+        use crate::action::acting_player;
+
         self.path_len += 1;
         if self.path.len() < 12 {
             self.path.push(a.clone());
         }
         if self.record_full {
-            self.full_path.push(a);
+            if self.pv_me == Some(acting_player(at)) {
+                self.own_path.push(a);
+            }
+            self.own_prefix_lens.push(self.own_path.len());
         }
     }
 
@@ -361,7 +380,16 @@ impl PvTracker {
             self.path.truncate(len);
         }
         if self.record_full {
-            self.full_path.truncate(len);
+            let own_len = if len == 0 {
+                0
+            } else {
+                *self
+                    .own_prefix_lens
+                    .get(len - 1)
+                    .unwrap_or(&self.own_path.len())
+            };
+            self.own_path.truncate(own_len);
+            self.own_prefix_lens.truncate(len);
         }
     }
 
@@ -400,6 +428,11 @@ impl PvTracker {
             phase: phase_str(&state.phase),
             turn: state.turn,
             active: player_str(state.active),
+            own_pv_actions: if self.record_full {
+                Some(self.own_path.clone())
+            } else {
+                None
+            },
         }
     }
 
@@ -462,6 +495,14 @@ impl PvTracker {
             leaf,
         }
     }
+}
+
+pub(crate) fn neutralize_actions(
+    db: &CardDb,
+    root: &State,
+    actions: &[Action],
+) -> Vec<NeutralAction> {
+    actions_to_neutral(db, root, actions)
 }
 
 fn actions_to_neutral(db: &CardDb, root: &State, actions: &[Action]) -> Vec<NeutralAction> {
