@@ -55,8 +55,9 @@ pub use lethal::{
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
 pub use policy::{
-    build_vsolve_smoke_state, vsolve_leader_switch_smoke,
-    build_vsolve_beam_fork_state, vsolve_fork_path_probe, vsolve_replay_opponent_turn,
+    build_vsolve_beam_fork_state, build_vsolve_smoke_state, vsolve_beam_fork_pv_probe,
+    vsolve_fork_path_probe, VsolveBeamForkPvProbe, vsolve_leader_switch_smoke,
+    vsolve_replay_opponent_turn,
     builtin_mulligan, builtin_net,
     builtin_net_by_name, builtin_order, builtin_order_by_name, builtin_order_v59, builtin_value_v64,
     builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73, by_name,
@@ -65,9 +66,6 @@ pub use policy::{
     ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome, KillRollOutcome, MullMode,
     MulliganTable, NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample,
     SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord,
-    build_vsolve_beam_fork_state, build_vsolve_smoke_state, vsolve_beam_fork_pv_probe,
-    vsolve_fork_path_probe, VsolveBeamForkPvProbe, vsolve_leader_switch_smoke,
-    vsolve_replay_opponent_turn,
     BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
     BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME, BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME,
     BUILTIN_VALUE_V73_NAME, H0,
