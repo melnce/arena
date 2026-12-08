@@ -436,6 +436,19 @@ impl PyGame {
         }
     }
 
+    /// The opponent model's value from `player`'s side at a state where the other player is to act — the
+    /// engine's own `H0::opponent_value` on the true state.
+    fn opponent_value(&self, policy: &str, player: &str) -> PyResult<f32> {
+        let me = parse_player(player)?;
+        let parsed = AnyPolicy::parse_spec(policy).map_err(py_err_msg)?;
+        match parsed {
+            AnyPolicy::H0(mut h0) => Ok(h0.opponent_value(&self.db, &self.state, me)),
+            _ => Err(py_err_msg(format!(
+                "opponent_value requires an h0 policy, got {policy}"
+            ))),
+        }
+    }
+
     /// Sample `n` opponent hands for the side to move's opponent under the
     /// policy's `info`, `deal`, and `hread` settings.
     #[pyo3(signature = (policy, seed, n))]
