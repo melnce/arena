@@ -57,6 +57,7 @@ import {
   legalActions,
   nextBotSeed,
   redo,
+  runtimeBotPolicyFor,
   checkpointStatusText,
   replayPosition,
   rerollCheckpoint,
@@ -83,8 +84,15 @@ import {
   resolveStoredBotPolicy,
   servedFullStrengthTitle,
   STORED_SERVED_CHEAT,
+  STORED_SERVED_MAX,
   STORED_SERVED_STRONG,
 } from "./policy-labels.ts";
+import {
+  decisionPolicyForMenu,
+  endMaxBotTurn,
+  resetMaxTurnGuard,
+  setMaxTurnGuardClock,
+} from "./max-turn-guard.ts";
 import { readShareParams, writeShareParams } from "./share.ts";
 import type {
   EngineEvent,
@@ -344,6 +352,12 @@ function exposeArena(): void {
     captures: () => captureQueueStats(),
     flushCaptures: () => flushCaptures(),
     captureBotMeta: () => captureBotMetaForTests(),
+    runtimeBotPolicy: () => (session ? runtimeBotPolicyFor(session) : ""),
+    decisionPolicyForMenu,
+    setMaxTurnGuardClock,
+    resetMaxTurnGuard,
+    servedMax: () => __SERVED_MAX__,
+    servedStrong: () => __SERVED_STRONG__,
     storeCaptureNow: () => storeCaptureNowForTest(),
     mountNamedCounter: (vars) => {
       const host = document.getElementById("blueBoard") ?? document.body;
@@ -738,6 +752,7 @@ function readStoredBotPolicy(): string | null {
 function persistBotPolicy(value: string): void {
   let stored = value;
   if (value === __SERVED_STRONG__) stored = STORED_SERVED_STRONG;
+  else if (value === __SERVED_MAX__) stored = STORED_SERVED_MAX;
   else if (value === __SERVED_CHEAT__) stored = STORED_SERVED_CHEAT;
   try {
     localStorage.setItem("svwb.botPolicy", stored);
@@ -785,6 +800,7 @@ function startSession(cfg: SessionConfig): void {
   botLoopSession = null;
   reportedGameFor = null;
   resetBotWorkerGameState();
+  resetMaxTurnGuard();
   localBotGameError = null;
   localBotRemoteCount = 0;
   localBotThinking = false;
@@ -1113,8 +1129,7 @@ async function maybeBots(): Promise<void> {
         events = botStep(s);
         usedMainFallback = true;
       } else {
-        const acting = s.game.acting() as PlayerId;
-        const policy = botPolicyFor(s, acting);
+        const policy = runtimeBotPolicyFor(s);
         if (policyUsesWorker(policy)) {
           const seed = nextBotSeed(s);
           events = await botStepMainFallback(s, seed, { isCurrent: () => session === s });
@@ -1166,7 +1181,10 @@ async function maybeBots(): Promise<void> {
         noteBotStepFromLoop(s, { useLocal, useWorker, usedMainFallback });
       }
       showCombat(events);
-      if (botEndedTurnInEvents(events, s.cfg.humanSide)) botEndedTurn = true;
+      if (botEndedTurnInEvents(events, s.cfg.humanSide)) {
+        botEndedTurn = true;
+        endMaxBotTurn();
+      }
       if (session === s && spotlightEpoch === epoch) {
         enqueueBotSpotlights(events, s.cfg.humanSide);
       }
@@ -1275,7 +1293,8 @@ function localBotMenuOverrideSpec(menuPolicy: string): string {
 
 function populatePolicies(): void {
   const names = JSON.parse(botPolicies()) as string[];
-  const label = (value: string) => policyOptionLabel(value, __SERVED_STRONG__, __SERVED_CHEAT__);
+  const label = (value: string) =>
+    policyOptionLabel(value, __SERVED_STRONG__, __SERVED_MAX__, __SERVED_CHEAT__);
   for (const id of ["policyASelect", "policyBSelect", "vsBotPolicy"]) {
     const sel = byId<HTMLSelectElement>(id);
     if (!sel) continue;
@@ -1297,6 +1316,12 @@ function populatePolicies(): void {
         appendPolicyOption(sel, __SERVED_STRONG__, label(__SERVED_STRONG__), servedFullStrengthTitle(__SERVED_STRONG__));
         appendPolicyOption(
           sel,
+          __SERVED_MAX__,
+          label(__SERVED_MAX__),
+          `Slower than Full strength; may use up to about a minute of wall time per turn. ${servedFullStrengthTitle(__SERVED_MAX__)}`,
+        );
+        appendPolicyOption(
+          sel,
           __SERVED_CHEAT__,
           label(__SERVED_CHEAT__),
           `${CHEAT_H0_TITLE} ${servedFullStrengthTitle(__SERVED_CHEAT__)}`,
@@ -1313,6 +1338,7 @@ function populatePolicies(): void {
         stored,
         allowed,
         __SERVED_STRONG__,
+        __SERVED_MAX__,
         __SERVED_CHEAT__,
         defaultVsBotPolicy(),
       );

@@ -9,6 +9,7 @@ import type {
 import {
   applyAction,
   botPolicyFor,
+  runtimeBotPolicyFor,
   botStepWithSeed,
   isHumanActing,
   localBotRequestBody,
@@ -830,8 +831,7 @@ export async function botStepWorker(
   opts?: { isCurrent?: () => boolean },
 ): Promise<EngineEvent[]> {
   const seed = nextBotSeed(s);
-  const acting = s.game.acting() as PlayerId;
-  const policy = botPolicyFor(s, acting);
+  const policy = runtimeBotPolicyFor(s);
   lastMeta = {};
 
   ensureWorkerPool();

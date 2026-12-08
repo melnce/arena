@@ -2,31 +2,38 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { fullStrengthPolicyLabel } from "../src/policy-labels.ts";
+import { fullStrengthPolicyLabel, MAX_POLICY_LABEL } from "../src/policy-labels.ts";
 import { openSettings, turnState } from "./helpers.ts";
 
 const CHEAT_STD = "h0:nodes=6000,info=all";
 /** Worker busy-spin so the thinking pill is deterministic on any machine. */
 const THINK_QUERY = "localbot=0&botworkerspin=2000";
 
-function readServePolicies(): { strong: string; cheat: string } {
+function readServePolicies(): { strong: string; max: string; cheat: string } {
   const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
   const text = fs.readFileSync(servePath, "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
+  const maxM = text.match(/^DEFAULT_MAX = "(.*)"$/m);
   const cheatM = text.match(/^DEFAULT_CHEAT = "(.*)"$/m);
-  if (!strongM || !cheatM) throw new Error("serve.py policies missing");
-  return { strong: strongM[1], cheat: cheatM[1] };
+  if (!strongM || !maxM || !cheatM) throw new Error("serve.py policies missing");
+  return { strong: strongM[1], max: maxM[1], cheat: cheatM[1] };
 }
 
-function extractServePolicies(source: string): { strong: string; cheat: string } {
+function extractServePolicies(source: string): { strong: string; max: string; cheat: string } {
   const strongM = source.match(/^DEFAULT_STRONG = "(.*)"$/m);
+  const maxM = source.match(/^DEFAULT_MAX = "(.*)"$/m);
   const cheatM = source.match(/^DEFAULT_CHEAT = "(.*)"$/m);
   if (!strongM) throw new Error("missing DEFAULT_STRONG in py/serve.py");
+  if (!maxM) throw new Error("missing DEFAULT_MAX in py/serve.py");
   if (!cheatM) throw new Error("missing DEFAULT_CHEAT in py/serve.py");
   const strong = strongM[1];
+  const max = maxM[1];
   const cheat = cheatM[1];
   if (!strong.startsWith("h0:")) {
     throw new Error(`DEFAULT_STRONG must be an h0 spec, got: ${strong}`);
+  }
+  if (!max.startsWith("h0:")) {
+    throw new Error(`DEFAULT_MAX must be an h0 spec, got: ${max}`);
   }
   if (!cheat.startsWith("h0:")) {
     throw new Error(`DEFAULT_CHEAT must be an h0 spec, got: ${cheat}`);
@@ -34,7 +41,7 @@ function extractServePolicies(source: string): { strong: string; cheat: string }
   if (!cheat.split(",").some((part) => part.trim() === "info=all")) {
     throw new Error("DEFAULT_CHEAT must include info=all");
   }
-  return { strong, cheat };
+  return { strong, max, cheat };
 }
 
 async function boot(page: Page, query = "") {
@@ -359,7 +366,7 @@ test("worker fallback on forced error matches sync", async ({ page }) => {
 });
 
 test("menu lists PC strength from serve.py", async ({ page }) => {
-  const { strong, cheat } = readServePolicies();
+  const { strong, max, cheat } = readServePolicies();
   await boot(page);
   await openSettings(page);
   await page.locator("#modeSelect").selectOption("vs-bot");
@@ -372,7 +379,8 @@ test("menu lists PC strength from serve.py", async ({ page }) => {
   const cheatIdx = opts.findIndex((o) => o.value === "h0:nodes=6000,info=all");
   expect(cheatIdx).toBeGreaterThanOrEqual(0);
   expect(opts[cheatIdx + 1]).toEqual({ value: strong, label: fullStrengthPolicyLabel(strong, false) });
-  expect(opts[cheatIdx + 2]).toEqual({
+  expect(opts[cheatIdx + 2]).toEqual({ value: max, label: MAX_POLICY_LABEL });
+  expect(opts[cheatIdx + 3]).toEqual({
     value: cheat,
     label: fullStrengthPolicyLabel(cheat, true),
   });
@@ -381,17 +389,21 @@ test("menu lists PC strength from serve.py", async ({ page }) => {
       els.map((el) => (el as HTMLOptionElement).value),
     );
     expect(values).toContain(strong);
+    expect(values).toContain(max);
     expect(values).toContain(cheat);
   }
 });
 
 test("build guard: serve policy extractor", () => {
-  expect(() => extractServePolicies('DEFAULT_STRONG = "h0:nodes=1"\n')).toThrow(/DEFAULT_CHEAT/);
+  expect(() => extractServePolicies('DEFAULT_STRONG = "h0:nodes=1"\n')).toThrow(/DEFAULT_MAX/);
   expect(() =>
-    extractServePolicies('DEFAULT_STRONG = "h0:nodes=1"\nDEFAULT_CHEAT = "h0:nodes=1"\n'),
+    extractServePolicies(
+      'DEFAULT_STRONG = "h0:nodes=1"\nDEFAULT_MAX = "h0:nodes=2"\nDEFAULT_CHEAT = "h0:nodes=1"\n',
+    ),
   ).toThrow(/info=all/);
   const ok = extractServePolicies(
-    'DEFAULT_STRONG = "h0:nodes=1"\nDEFAULT_CHEAT = "h0:nodes=1,info=all"\n',
+    'DEFAULT_STRONG = "h0:nodes=1"\nDEFAULT_MAX = "h0:nodes=2"\nDEFAULT_CHEAT = "h0:nodes=1,info=all"\n',
   );
   expect(ok.strong).toBe("h0:nodes=1");
+  expect(ok.max).toBe("h0:nodes=2");
 });

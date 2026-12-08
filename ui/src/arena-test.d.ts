@@ -100,6 +100,12 @@ declare global {
         value: number | null;
         error?: string;
       }>;
+      runtimeBotPolicy(): string;
+      decisionPolicyForMenu(menuPolicy: string, phase: string): string;
+      setMaxTurnGuardClock(fn: () => number): void;
+      resetMaxTurnGuard(): void;
+      servedMax(): string;
+      servedStrong(): string;
     };
   }
 }

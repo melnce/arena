@@ -6,17 +6,24 @@ export const CUSTOM_SPEC_MENU_VALUE = "__custom_spec__";
 
 /** localStorage form for the served Full strength menu entry (survives spec changes). */
 export const STORED_SERVED_STRONG = "served:strong";
+/** localStorage form for the served Max menu entry (survives spec changes). */
+export const STORED_SERVED_MAX = "served:max";
 /** localStorage form for the served cheater Full strength menu entry. */
 export const STORED_SERVED_CHEAT = "served:cheat";
+
+export const MAX_POLICY_LABEL =
+  "Max (slow, up to about a minute per turn)";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
   allowed: Set<string>,
   servedStrong: string,
+  servedMax: string,
   servedCheat: string,
   fallback: string,
 ): string {
   if (stored === STORED_SERVED_STRONG) return servedStrong;
+  if (stored === STORED_SERVED_MAX) return servedMax;
   if (stored === STORED_SERVED_CHEAT) return servedCheat;
   if (stored && allowed.has(stored)) return stored;
   if (
@@ -49,6 +56,7 @@ export function servedFullStrengthTitle(spec: string): string {
 export function policyOptionLabel(
   value: string,
   servedStrong: string,
+  servedMax: string,
   servedCheat: string,
 ): string {
   switch (value) {
@@ -64,6 +72,8 @@ export function policyOptionLabel(
       return "Medium, sees your hand — 6 000 nodes";
     case servedStrong:
       return fullStrengthPolicyLabel(servedStrong, false);
+    case servedMax:
+      return MAX_POLICY_LABEL;
     case servedCheat:
       return fullStrengthPolicyLabel(servedCheat, true);
     case CUSTOM_SPEC_MENU_VALUE:

@@ -9,6 +9,7 @@ import type {
   SessionConfig,
 } from "./types.ts";
 import { isReseedStep } from "./types.ts";
+import { decisionPolicyForMenu } from "./max-turn-guard.ts";
 import { rerollSeed } from "./reroll.ts";
 
 /** Outcome of the last `botStepRemote` call (wasm fallback vs server). */
@@ -434,6 +435,13 @@ export function botPolicyFor(s: Session, who: PlayerId): string {
   return who === "a" ? s.cfg.policyA : s.cfg.policyB;
 }
 
+/** Menu policy with Max turn-time guard applied for the current decision. */
+export function runtimeBotPolicyFor(s: Session): string {
+  const acting = s.game.acting() as PlayerId;
+  const menu = botPolicyFor(s, acting);
+  return decisionPolicyForMenu(menu, s.game.phase());
+}
+
 export function nextBotSeed(s: Session): bigint {
   const seed = s.cfg.seed + BigInt(s.botSeq);
   s.botSeq += 1;
@@ -441,7 +449,7 @@ export function nextBotSeed(s: Session): bigint {
 }
 
 export function botStepWithSeed(s: Session, seed: bigint): EngineEvent[] {
-  const policy = botPolicyFor(s, s.game.acting() as PlayerId);
+  const policy = runtimeBotPolicyFor(s);
   const action = JSON.parse(s.game.botAction(policy, seed.toString())) as NeutralAction;
   return applyAction(s, action, { human: false });
 }
@@ -483,8 +491,7 @@ export async function botStepRemote(
   opts?: { isCurrent?: () => boolean },
 ): Promise<EngineEvent[]> {
   const seed = nextBotSeed(s);
-  const acting = s.game.acting() as PlayerId;
-  const policy = botPolicyFor(s, acting);
+  const policy = runtimeBotPolicyFor(s);
   lastLocalBotMeta = { usedRemote: false };
   if (!policy.startsWith("h0")) {
     return botStepWithSeed(s, seed);

@@ -14,13 +14,14 @@ const THINK_QUERY = "localbot=0&botworkerspin=8000";
 const CUSTOM_MENU = CUSTOM_SPEC_MENU_VALUE;
 const CUSTOM_SPEC = "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000";
 
-function readPcPolicies(): { strong: string; cheat: string } {
+function readPcPolicies(): { strong: string; max: string; cheat: string } {
   const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
   const text = fs.readFileSync(servePath, "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
+  const maxM = text.match(/^DEFAULT_MAX = "(.*)"$/m);
   const cheatM = text.match(/^DEFAULT_CHEAT = "(.*)"$/m);
-  if (!strongM || !cheatM) throw new Error("serve.py policies missing");
-  return { strong: strongM[1], cheat: cheatM[1] };
+  if (!strongM || !maxM || !cheatM) throw new Error("serve.py policies missing");
+  return { strong: strongM[1], max: maxM[1], cheat: cheatM[1] };
 }
 
 const PC = readPcPolicies();
@@ -244,15 +245,15 @@ test("vsBotPolicy labels match the policy table", async ({ page }) => {
     (els as HTMLOptionElement[]).map((o) => ({ value: o.value, label: o.textContent ?? "" })),
   );
   const byValue = new Map(opts.map((o) => [o.value, o.label]));
-  expect(byValue.get("random")).toBe(policyOptionLabel("random", PC.strong, PC.cheat));
-  expect(byValue.get("first-legal")).toBe(policyOptionLabel("first-legal", PC.strong, PC.cheat));
-  expect(byValue.get("h0")).toBe(policyOptionLabel("h0", PC.strong, PC.cheat));
-  expect(byValue.get(STRONG)).toBe(policyOptionLabel(STRONG, PC.strong, PC.cheat));
-  expect(byValue.get("h0:nodes=6000,info=all")).toBe(
-    policyOptionLabel("h0:nodes=6000,info=all", PC.strong, PC.cheat),
-  );
-  expect(byValue.get(PC.strong)).toBe(policyOptionLabel(PC.strong, PC.strong, PC.cheat));
-  expect(byValue.get(PC.cheat)).toBe(policyOptionLabel(PC.cheat, PC.strong, PC.cheat));
+  const lbl = (v: string) => policyOptionLabel(v, PC.strong, PC.max, PC.cheat);
+  expect(byValue.get("random")).toBe(lbl("random"));
+  expect(byValue.get("first-legal")).toBe(lbl("first-legal"));
+  expect(byValue.get("h0")).toBe(lbl("h0"));
+  expect(byValue.get(STRONG)).toBe(lbl(STRONG));
+  expect(byValue.get("h0:nodes=6000,info=all")).toBe(lbl("h0:nodes=6000,info=all"));
+  expect(byValue.get(PC.strong)).toBe(lbl(PC.strong));
+  expect(byValue.get(PC.max)).toBe(lbl(PC.max));
+  expect(byValue.get(PC.cheat)).toBe(lbl(PC.cheat));
   expect(byValue.get(CUSTOM_MENU)).toBe("Custom spec…");
 });
 
