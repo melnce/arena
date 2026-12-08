@@ -2,20 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { fullStrengthPolicyLabel } from "../src/policy-labels.ts";
+import { fullStrengthPolicyLabel, MAX_POLICY_LABEL } from "../src/policy-labels.ts";
 import { openSettings, turnState } from "./helpers.ts";
 
 const CHEAT_STD = "h0:nodes=6000,info=all";
 /** Worker busy-spin so the thinking pill is deterministic on any machine. */
 const THINK_QUERY = "localbot=0&botworkerspin=2000";
 
-function readServePolicies(): { strong: string; cheat: string } {
+function readServePolicies(): { strong: string; max: string; cheat: string } {
   const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
   const text = fs.readFileSync(servePath, "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
+  const maxM = text.match(/^DEFAULT_MAX = "(.*)"$/m);
   const cheatM = text.match(/^DEFAULT_CHEAT = "(.*)"$/m);
-  if (!strongM || !cheatM) throw new Error("serve.py policies missing");
-  return { strong: strongM[1], cheat: cheatM[1] };
+  if (!strongM || !maxM || !cheatM) throw new Error("serve.py policies missing");
+  return { strong: strongM[1], max: maxM[1], cheat: cheatM[1] };
 }
 
 function extractServePolicies(source: string): { strong: string; max: string; cheat: string } {
@@ -365,7 +366,7 @@ test("worker fallback on forced error matches sync", async ({ page }) => {
 });
 
 test("menu lists PC strength from serve.py", async ({ page }) => {
-  const { strong, cheat } = readServePolicies();
+  const { strong, max, cheat } = readServePolicies();
   await boot(page);
   await openSettings(page);
   await page.locator("#modeSelect").selectOption("vs-bot");
@@ -378,7 +379,8 @@ test("menu lists PC strength from serve.py", async ({ page }) => {
   const cheatIdx = opts.findIndex((o) => o.value === "h0:nodes=6000,info=all");
   expect(cheatIdx).toBeGreaterThanOrEqual(0);
   expect(opts[cheatIdx + 1]).toEqual({ value: strong, label: fullStrengthPolicyLabel(strong, false) });
-  expect(opts[cheatIdx + 2]).toEqual({
+  expect(opts[cheatIdx + 2]).toEqual({ value: max, label: MAX_POLICY_LABEL });
+  expect(opts[cheatIdx + 3]).toEqual({
     value: cheat,
     label: fullStrengthPolicyLabel(cheat, true),
   });
@@ -387,6 +389,7 @@ test("menu lists PC strength from serve.py", async ({ page }) => {
       els.map((el) => (el as HTMLOptionElement).value),
     );
     expect(values).toContain(strong);
+    expect(values).toContain(max);
     expect(values).toContain(cheat);
   }
 });
