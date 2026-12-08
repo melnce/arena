@@ -314,6 +314,9 @@ fn h0_spec(h: &H0) -> String {
     if h.onextleaf != def.onextleaf {
         parts.push(format!("onextleaf={}", u32::from(h.onextleaf)));
     }
+    if h.ownkill != def.ownkill {
+        parts.push(format!("ownkill={}", h.ownkill));
+    }
     if !h.olethal {
         parts.push("olethal=0".to_string());
     }
@@ -491,6 +494,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.onext == b.onext
         && a.onextwin == b.onextwin
         && a.onextleaf == b.onextleaf
+        && a.ownkill == b.ownkill
         && a.olethal == b.olethal
         && a.oevo == b.oevo
         && a.okill == b.okill
@@ -620,6 +624,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     "1" => true,
                     other => return Err(format!("unknown onextleaf '{other}'")),
                 }
+            }
+            "ownkill" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("bad ownkill '{val}'"));
+                }
+                h.ownkill = v;
             }
             "osteps" => h.osteps = parse_num(val)?,
             "olethal" => {
