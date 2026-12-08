@@ -7,13 +7,14 @@ import { ART, artShot, openSettings } from "./helpers.ts";
 const STRONG = "h0:nodes=6000";
 const CHEAT = "h0:nodes=6000,info=all";
 
-function readPcPolicies(): { strong: string; cheat: string } {
+function readPcPolicies(): { strong: string; max: string; cheat: string } {
   const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
   const text = fs.readFileSync(servePath, "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
+  const maxM = text.match(/^DEFAULT_MAX = "(.*)"$/m);
   const cheatM = text.match(/^DEFAULT_CHEAT = "(.*)"$/m);
-  if (!strongM || !cheatM) throw new Error("serve.py policies missing");
-  return { strong: strongM[1], cheat: cheatM[1] };
+  if (!strongM || !maxM || !cheatM) throw new Error("serve.py policies missing");
+  return { strong: strongM[1], max: maxM[1], cheat: cheatM[1] };
 }
 
 const PC = readPcPolicies();
@@ -85,6 +86,7 @@ test("desktop: option list defaults to h0 (strong)", async ({ page }) => {
     STRONG,
     CHEAT,
     PC.strong,
+    PC.max,
     PC.cheat,
     "__custom_spec__",
   ]);

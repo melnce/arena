@@ -6,6 +6,7 @@ import {
   CUSTOM_SPEC_MENU_VALUE,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
+  STORED_SERVED_MAX,
   STORED_SERVED_STRONG,
 } from "../src/policy-labels.ts";
 import { openSettings } from "./helpers.ts";
@@ -17,13 +18,14 @@ const SUNDAY_STRONG =
 const SUNDAY_CHEAT =
   "h0:nodes=32000,horizon=3,k=8,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=8,hbk=16,alloc=world,threads=8";
 
-function readPcPolicies(): { strong: string; cheat: string } {
+function readPcPolicies(): { strong: string; max: string; cheat: string } {
   const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
   const text = fs.readFileSync(servePath, "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
+  const maxM = text.match(/^DEFAULT_MAX = "(.*)"$/m);
   const cheatM = text.match(/^DEFAULT_CHEAT = "(.*)"$/m);
-  if (!strongM || !cheatM) throw new Error("serve.py policies missing");
-  return { strong: strongM[1], cheat: cheatM[1] };
+  if (!strongM || !maxM || !cheatM) throw new Error("serve.py policies missing");
+  return { strong: strongM[1], max: maxM[1], cheat: cheatM[1] };
 }
 
 const PC = readPcPolicies();
@@ -40,6 +42,7 @@ async function openVsBot(page: Page) {
 
 test.describe("resolveStoredBotPolicy", () => {
   const servedStrong = PC.strong;
+  const servedMax = PC.max;
   const servedCheat = PC.cheat;
   const allowed = new Set([
     "random",
@@ -48,6 +51,7 @@ test.describe("resolveStoredBotPolicy", () => {
     STRONG_H0,
     CHEAT_H0,
     servedStrong,
+    servedMax,
     servedCheat,
     CUSTOM_SPEC_MENU_VALUE,
   ]);
@@ -56,6 +60,7 @@ test.describe("resolveStoredBotPolicy", () => {
 
   const cases: Array<{ stored: string | null; fallback: string; want: string }> = [
     { stored: STORED_SERVED_STRONG, fallback: fallbackTablet, want: servedStrong },
+    { stored: STORED_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
     { stored: STORED_SERVED_CHEAT, fallback: fallbackTablet, want: servedCheat },
     { stored: "h0", fallback: fallbackDesktop, want: "h0" },
     { stored: STRONG_H0, fallback: fallbackTablet, want: STRONG_H0 },
@@ -70,7 +75,7 @@ test.describe("resolveStoredBotPolicy", () => {
   for (const { stored, fallback, want } of cases) {
     test(`stored=${stored ?? "null"} → ${want === servedStrong ? "servedStrong" : want === servedCheat ? "servedCheat" : want}`, () => {
       expect(
-        resolveStoredBotPolicy(stored, allowed, servedStrong, servedCheat, fallback),
+        resolveStoredBotPolicy(stored, allowed, servedStrong, servedMax, servedCheat, fallback),
       ).toBe(want);
     });
   }
