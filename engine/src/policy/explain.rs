@@ -1,7 +1,7 @@
 //! Per-decision explain record for [`H0::choose`]. When no sink is attached
 //! (`explain` is `None`), recording is a no-op and search is unchanged.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::action::Action;
 use crate::apply::apply;
@@ -59,7 +59,7 @@ pub fn choose_path_code(path: Option<ChoosePath>) -> u8 {
 }
 
 /// How a principal-variation line ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PvEnd {
     Depth,
@@ -306,6 +306,9 @@ pub(crate) struct PvTracker {
     cap: u32,
     hit_cap: bool,
     horizon_nodes: u32,
+    /// Full own-action path for root `vsolve` replay (not truncated for explain).
+    record_full: bool,
+    full_path: Vec<Action>,
 }
 
 impl PvTracker {
@@ -317,7 +320,25 @@ impl PvTracker {
             cap,
             hit_cap: false,
             horizon_nodes: 0,
+            record_full: false,
+            full_path: Vec::new(),
         }
+    }
+
+    pub(crate) fn new_with_full_path(cap: u32) -> Self {
+        let mut t = Self::new(cap);
+        t.record_full = true;
+        t
+    }
+
+    pub(crate) fn take_own_pv_snapshot(&mut self) -> Option<(Vec<Action>, PvEnd)> {
+        let line = self.last.as_ref()?;
+        let actions = if self.record_full {
+            self.full_path.clone()
+        } else {
+            self.path.clone()
+        };
+        Some((actions, line.end))
     }
 
     pub(crate) fn add_horizon_nodes(&mut self, n: u32) {
@@ -327,7 +348,10 @@ impl PvTracker {
     pub(crate) fn push(&mut self, a: Action) {
         self.path_len += 1;
         if self.path.len() < 12 {
-            self.path.push(a);
+            self.path.push(a.clone());
+        }
+        if self.record_full {
+            self.full_path.push(a);
         }
     }
 
@@ -335,6 +359,9 @@ impl PvTracker {
         self.path_len = len;
         if self.path.len() > len {
             self.path.truncate(len);
+        }
+        if self.record_full {
+            self.full_path.truncate(len);
         }
     }
 

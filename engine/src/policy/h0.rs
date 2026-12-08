@@ -13,23 +13,8 @@
 //! node cap is global. `encode` still masks the opponent's hand at the
 //! leaf; `info` is a search-time knob only.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
-
-thread_local! {
-    static VSOLVE_CAPTURE: RefCell<bool> = const { RefCell::new(false) };
-    static VSOLVE_OPP_TURN: RefCell<Option<State>> = const { RefCell::new(None) };
-}
-
-fn vsolve_note_opponent_turn(state: &State) -> bool {
-    if VSOLVE_CAPTURE.with(|c| *c.borrow()) {
-        VSOLVE_OPP_TURN.with(|s| *s.borrow_mut() = Some(state.clone()));
-        true
-    } else {
-        false
-    }
-}
 
 use crate::action::{acting_player, to_neutral, Action};
 use crate::apply::{apply, legal_actions};
@@ -1652,6 +1637,94 @@ fn recompute_candidate_worst(j: usize, per_world_fv: &[Vec<Option<f32>>]) -> f32
         .fold(f32::INFINITY, f32::min)
 }
 
+fn recompute_candidate_best(j: usize, per_world_fv: &[Vec<Option<f32>>]) -> f32 {
+    per_world_fv
+        .iter()
+        .filter_map(|row| row.get(j).copied().flatten())
+        .fold(f32::NEG_INFINITY, f32::max)
+}
+
+/// Own-turn principal line kept for root `vsolve` replay on one world candidate.
+#[derive(Clone)]
+pub(crate) struct OwnPvSnapshot {
+    pub actions: Vec<Action>,
+    pub end: PvEnd,
+}
+
+fn needs_vsolve_finish_at_opp_turn(pv_end: PvEnd, state: &State, me: PlayerId) -> bool {
+    if state.winner.is_some() || matches!(state.phase, Phase::Terminal) {
+        return false;
+    }
+    if acting_player(state) == me.opponent() {
+        return false;
+    }
+    matches!(
+        pv_end,
+        PvEnd::Depth
+            | PvEnd::Cap
+            | PvEnd::Tt
+            | PvEnd::DepthReply
+            | PvEnd::CapReply
+            | PvEnd::OppReply
+            | PvEnd::OppSearch
+    )
+}
+
+/// Replay the world's scored own PV and finish to opponent-turn start (no reply).
+#[allow(clippy::too_many_arguments)]
+fn opponent_turn_start_from_own_pv(
+    db: &CardDb,
+    root: &State,
+    own_actions: &[Action],
+    pv_end: PvEnd,
+    me: PlayerId,
+    horizon: u32,
+    eval: Evaluator<'_>,
+) -> Option<State> {
+    let mut nodes = 0u32;
+    let cap = u32::MAX;
+    let root_key = line_key(root);
+    let mut line = vec![root_key];
+    let mut s = root.clone();
+    if own_actions.is_empty() {
+        return None;
+    }
+    for a in own_actions {
+        s = try_apply_legal(db, &s, a, &mut nodes, cap, &line)?;
+        line.push(line_key(&s));
+        if s.winner.is_some() {
+            return None;
+        }
+    }
+    if acting_player(&s) == me.opponent() {
+        return Some(s);
+    }
+    if needs_vsolve_finish_at_opp_turn(pv_end, &s, me) && bot_turn_still_active(&s, me) {
+        let work_cap = cap;
+        if !finish_bot_turn_horizon(
+            db,
+            &mut s,
+            me,
+            horizon,
+            &mut nodes,
+            work_cap,
+            &mut line,
+            eval,
+            None,
+        ) {
+            return None;
+        }
+    }
+    if s.winner.is_some() {
+        return None;
+    }
+    if acting_player(&s) == me.opponent() {
+        Some(s)
+    } else {
+        None
+    }
+}
+
 /// Leading candidate index from merged world aggregates (same rule as root pick).
 pub(super) fn root_pick_leader(
     n: &[u32],
@@ -1725,60 +1798,20 @@ pub(super) fn per_world_fv_from_results(
         .collect()
 }
 
-fn opponent_turn_start_after_own_action(
-    db: &CardDb,
-    root: &State,
-    action: &Action,
-    me: PlayerId,
-    depth: u32,
-    beam: usize,
-    eval: Evaluator<'_>,
-    odepth: u32,
-    obeam: usize,
-    fusemacro: bool,
-    horizon: u32,
-    hres: u32,
-) -> Option<State> {
-    VSOLVE_CAPTURE.with(|c| *c.borrow_mut() = true);
-    VSOLVE_OPP_TURN.with(|s| *s.borrow_mut() = None);
-    let mut nodes = 0u32;
-    let cap = u32::MAX;
-    let root_key = line_key(root);
-    let out = try_apply_legal(db, root, action, &mut nodes, cap, &[root_key]).and_then(|s| {
-        if s.winner.is_some() {
-            return None;
-        }
-        let line = vec![root_key, line_key(&s)];
-        let at_fuse = fusemacro && own_fuse_partners(&s, me).is_some();
-        let search_depth = if at_fuse {
-            depth
-        } else {
-            depth.saturating_sub(1)
-        };
-        let mut stats = SearchStats::default();
-        let _ = search_own(
-            db,
-            &s,
-            me,
-            search_depth,
-            beam,
-            &mut nodes,
-            cap,
-            &line,
-            eval,
-            odepth,
-            obeam,
-            &mut stats,
-            None,
-            None,
-            fusemacro,
-            horizon,
-            hres,
-        );
-        VSOLVE_OPP_TURN.with(|s| s.borrow_mut().take())
-    });
-    VSOLVE_CAPTURE.with(|c| *c.borrow_mut() = false);
-    out
+pub(super) fn per_world_own_pv_from_results(
+    world_results: &[WorldSearchResult],
+    subset_len: usize,
+) -> Vec<Vec<Option<OwnPvSnapshot>>> {
+    world_results
+        .iter()
+        .map(|wr| {
+            if wr.world_own_pv.len() == subset_len {
+                wr.world_own_pv.clone()
+            } else {
+                vec![None; subset_len]
+            }
+        })
+        .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1786,11 +1819,12 @@ fn verify_vsolve_candidate(
     h: &H0,
     db: &CardDb,
     roots: &[State],
-    subset: &[Action],
     j: usize,
     per_world_fv: &mut [Vec<Option<f32>>],
+    per_world_own_pv: &[Vec<Option<OwnPvSnapshot>>],
     acc: &mut [f32],
     worst: &mut [f32],
+    best: &mut [f32],
     me: PlayerId,
     eval: Evaluator<'_>,
     dec_stats: &mut SearchStats,
@@ -1800,20 +1834,12 @@ fn verify_vsolve_candidate(
         let Some(old_fv) = per_world_fv[r].get(j).copied().flatten() else {
             continue;
         };
-        let Some(opp_start) = opponent_turn_start_after_own_action(
-            db,
-            root,
-            &subset[j],
-            me,
-            h.depth,
-            h.beam,
-            eval,
-            h.odepth,
-            h.obeam,
-            h.fusemacro,
-            h.horizon,
-            h.hres,
-        ) else {
+        let Some(OwnPvSnapshot { actions, end }) = per_world_own_pv[r].get(j).cloned().flatten() else {
+            continue;
+        };
+        let Some(opp_start) =
+            opponent_turn_start_from_own_pv(db, root, &actions, end, me, h.horizon, eval)
+        else {
             continue;
         };
         if opp_start.winner.is_some() || acting_player(&opp_start) != me.opponent() {
@@ -1842,6 +1868,7 @@ fn verify_vsolve_candidate(
         }
     }
     worst[j] = recompute_candidate_worst(j, per_world_fv);
+    best[j] = recompute_candidate_best(j, per_world_fv);
 }
 
 /// Post-merge exact opponent-kill check on leading candidates (`vsolve>0`).
@@ -1850,11 +1877,11 @@ pub(super) fn apply_vsolve(
     h: &H0,
     db: &CardDb,
     roots: &[State],
-    subset: &[Action],
     per_world_fv: &mut [Vec<Option<f32>>],
+    per_world_own_pv: &[Vec<Option<OwnPvSnapshot>>],
     acc: &mut [f32],
     worst: &mut [f32],
-    best: &[f32],
+    best: &mut [f32],
     n: &[u32],
     votes: &[u32],
     me: PlayerId,
@@ -1875,7 +1902,7 @@ pub(super) fn apply_vsolve(
         )
         .0;
     }
-    let mut verified = vec![false; subset.len()];
+    let mut verified = vec![false; n.len()];
     let mut verified_count = 0u32;
     let (mut best_i, _, any_scored) = root_pick_leader(
         n,
@@ -1897,11 +1924,12 @@ pub(super) fn apply_vsolve(
                 h,
                 db,
                 roots,
-                subset,
                 best_i,
                 per_world_fv,
+                per_world_own_pv,
                 acc,
                 worst,
+                best,
                 me,
                 eval,
                 dec_stats,
@@ -1962,16 +1990,39 @@ pub fn vsolve_leader_switch_smoke(db: &CardDb) -> (u64, usize, usize) {
         node_cap: 500,
         wv: 300.0,
         tt: false,
+        beam: 1,
         ..H0::default()
     };
     let vocab = h.root_vocab(&st);
     let eval = h.evaluator(db, &vocab);
+    let wr = search_world(
+        db,
+        &st,
+        0,
+        h.node_cap,
+        &subset,
+        me,
+        h.depth,
+        h.beam,
+        h.tt,
+        h.info,
+        eval,
+        h.odepth,
+        h.obeam,
+        h.fusemacro,
+        h.horizon,
+        h.hres,
+        false,
+        true,
+    );
+    // Scripted aggregates so pre-vsolve leader is `EndTurn`; PV replay supplies the checked line.
     let mut acc = vec![-62.0_f32, -58.0_f32];
-    let mut worst = acc.clone();
-    let best = acc.clone();
     let n = vec![1, 1];
+    let mut worst = acc.clone();
+    let mut best = acc.clone();
     let votes = vec![0, 0];
     let mut per_world_fv = vec![vec![Some(acc[0]), Some(acc[1])]];
+    let per_world_own_pv = vec![wr.world_own_pv];
     let mut stats = SearchStats::default();
     let pre = root_pick_leader(
         &n, &acc, &worst, &best, &votes, false, 0.0, 0.0, h.wv,
@@ -1981,11 +2032,11 @@ pub fn vsolve_leader_switch_smoke(db: &CardDb) -> (u64, usize, usize) {
         &h,
         db,
         &roots,
-        &subset,
         &mut per_world_fv,
+        &per_world_own_pv,
         &mut acc,
         &mut worst,
-        &best,
+        &mut best,
         &n,
         &votes,
         me,
@@ -1993,6 +2044,148 @@ pub fn vsolve_leader_switch_smoke(db: &CardDb) -> (u64, usize, usize) {
         &mut stats,
     );
     (stats.vsolve_leader_switches, pre, post)
+}
+
+/// Board where after playing one Storm, `EndTurn` is the best own continuation but
+/// playing a second Storm is a worse branch (`beam≥2`) that leaves an opponent kill
+/// from hand that the best line does not.
+#[doc(hidden)]
+pub fn build_vsolve_beam_fork_state(db: &CardDb) -> (State, Action) {
+    const STORM: &str = "10461110";
+    let mut st = build_vsolve_smoke_state(db);
+    st.player_mut(me()).hand.clear();
+    put_smoke_hand(db, &mut st, me(), STORM);
+    put_smoke_hand(db, &mut st, me(), STORM);
+    let p = st.player_mut(me());
+    p.pp = 6;
+    p.pp_max = 6;
+    st.player_mut(me().opponent()).leader_defense = 20;
+    st.player_mut(me()).leader_defense = 12;
+    let legal = legal_actions(db, &st);
+    let play = legal
+        .iter()
+        .find(|a| matches!(a, Action::Play { .. }))
+        .expect("storm play")
+        .clone();
+    (st, play)
+}
+
+/// Returns `(stored_line_no_opp_kill, worse_branch_has_opp_kill)` for the beam fork board.
+/// Replay helper for integration tests (`vsolve>0` off, keys absent paths unchanged).
+#[doc(hidden)]
+pub fn vsolve_replay_opponent_turn(
+    db: &CardDb,
+    root: &State,
+    actions: &[Action],
+    end: PvEnd,
+    me: PlayerId,
+    horizon: u32,
+    h: &H0,
+) -> Option<State> {
+    let vocab = h.root_vocab(root);
+    let eval = h.evaluator(db, &vocab);
+    opponent_turn_start_from_own_pv(db, root, actions, end, me, horizon, eval)
+}
+
+#[doc(hidden)]
+pub fn vsolve_fork_path_probe(db: &CardDb) -> (bool, bool) {
+    let (st, play) = build_vsolve_beam_fork_state(db);
+    let me = me();
+    let subset = vec![play.clone()];
+    let h = H0 {
+        depth: 2,
+        beam: 2,
+        node_cap: 2000,
+        determinizations: 1,
+        info: Info::All,
+        olethal: false,
+        osteps: 3,
+        value: ValueVersion::V0,
+        horizon: 2,
+        tt: false,
+        ..H0::default()
+    };
+    let vocab = h.root_vocab(&st);
+    let eval = h.evaluator(db, &vocab);
+    let wr = search_world(
+        db,
+        &st,
+        0,
+        h.node_cap,
+        &subset,
+        me,
+        h.depth,
+        h.beam,
+        h.tt,
+        h.info,
+        eval,
+        h.odepth,
+        h.obeam,
+        h.fusemacro,
+        h.horizon,
+        h.hres,
+        false,
+        true,
+    );
+    let snap = wr.world_own_pv[0]
+        .as_ref()
+        .expect("own pv stored");
+    let stored_ok = opponent_turn_start_from_own_pv(
+        db,
+        &st,
+        &snap.actions,
+        snap.end,
+        me,
+        h.horizon,
+        eval,
+    )
+    .map(|s| {
+        !matches!(
+            forced_lethal(db, &s, 5_000),
+            LethalVerdict::Lethal { .. }
+        )
+    })
+    .unwrap_or(false);
+    let mut worse = Vec::new();
+    if let Some(first) = snap.actions.first() {
+        let mut nodes = 0u32;
+        let cap = u32::MAX;
+        let root_key = line_key(&st);
+        let mut line = vec![root_key];
+        if let Some(after_first) = try_apply_legal(db, &st, first, &mut nodes, cap, &line) {
+            line.push(line_key(&after_first));
+            if let Some(second_play) = legal_actions(db, &after_first)
+                .into_iter()
+                .find(|a| matches!(a, Action::Play { .. }))
+            {
+                worse.push(first.clone());
+                worse.push(second_play);
+                if let Some(after_two) =
+                    try_apply_legal(db, &after_first, &worse[1], &mut nodes, cap, &line)
+                {
+                    line.push(line_key(&after_two));
+                    if let Some(end) = legal_actions(db, &after_two)
+                        .into_iter()
+                        .find(|a| matches!(a, Action::EndTurn))
+                    {
+                        worse.push(end);
+                    }
+                }
+            }
+        }
+    }
+    let worse_kill = opponent_turn_start_from_own_pv(
+        db,
+        &st,
+        &worse,
+        snap.end,
+        me,
+        h.horizon,
+        eval,
+    )
+    .map(|s| matches!(forced_lethal(db, &s, 5_000), LethalVerdict::Lethal { .. }))
+    .unwrap_or(false);
+    (stored_ok, worse_kill)
 }
 
 #[doc(hidden)]
@@ -2166,6 +2359,8 @@ struct WorldSearchResult {
     best: Vec<f32>,
     /// Finite leaf value per candidate in this world (`None` = not scored).
     world_fv: Vec<Option<f32>>,
+    /// Own-turn PV per candidate for root `vsolve` replay.
+    world_own_pv: Vec<Option<OwnPvSnapshot>>,
     nodes_spent: u32,
     stats: SearchStats,
     attempted: u64,
@@ -2203,6 +2398,7 @@ fn search_world(
     horizon: u32,
     hres: u32,
     recording: bool,
+    vsolve_pv: bool,
 ) -> WorldSearchResult {
     let n_cand = subset.len();
     let mut acc = vec![0.0f32; n_cand];
@@ -2210,6 +2406,7 @@ fn search_world(
     let mut worst = vec![f32::INFINITY; n_cand];
     let mut best = vec![f32::NEG_INFINITY; n_cand];
     let mut world_fv = vec![None; n_cand];
+    let mut world_own_pv = vec![None; n_cand];
     let mut explain = if recording {
         vec![Vec::new(); n_cand]
     } else {
@@ -2247,6 +2444,8 @@ fn search_world(
         let pair_nodes_start = world_nodes;
         let mut tracker = if recording {
             Some(PvTracker::new(cap))
+        } else if vsolve_pv {
+            Some(PvTracker::new_with_full_path(cap))
         } else {
             None
         };
@@ -2300,6 +2499,12 @@ fn search_world(
             t.note_nodes(world_nodes);
         }
         let fv = finite(v, eval.wv);
+        if vsolve_pv {
+            world_own_pv[j] = tracker
+                .as_mut()
+                .and_then(|t| t.take_own_pv_snapshot())
+                .map(|(actions, end)| OwnPvSnapshot { actions, end });
+        }
         if recording {
             let tracker = tracker.unwrap_or_else(|| PvTracker::new(cap));
             explain[j].push(tracker.into_world(
@@ -2328,6 +2533,7 @@ fn search_world(
         worst,
         best,
         world_fv,
+        world_own_pv,
         nodes_spent: world_nodes,
         stats,
         attempted,
@@ -3452,10 +3658,6 @@ fn horizon_score_leaf(
         return v;
     }
 
-    if vsolve_note_opponent_turn(&reply_state) {
-        return eval.value(&reply_state, me);
-    }
-
     let v = opponent_reply(
         db,
         &reply_state,
@@ -3707,9 +3909,6 @@ fn search_own(
                 t.set_tt(v, state);
             }
             return v;
-        }
-        if vsolve_note_opponent_turn(state) {
-            return eval.value(state, me);
         }
         let v = opponent_reply(
             db,

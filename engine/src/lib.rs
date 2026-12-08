@@ -55,7 +55,9 @@ pub use lethal::{
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
 pub use policy::{
-    build_vsolve_smoke_state, vsolve_leader_switch_smoke, builtin_mulligan, builtin_net,
+    build_vsolve_smoke_state, vsolve_leader_switch_smoke,
+    build_vsolve_beam_fork_state, vsolve_fork_path_probe, vsolve_replay_opponent_turn,
+    builtin_mulligan, builtin_net,
     builtin_net_by_name, builtin_order, builtin_order_by_name, builtin_order_v59, builtin_value_v64,
     builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73, by_name,
     deck_fingerprint_counts, deck_fingerprint_player, fuse_is_noop, kill_det, kill_roll,
