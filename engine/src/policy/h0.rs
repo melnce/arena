@@ -3943,8 +3943,12 @@ fn opponent_open_search(
                 .unwrap_or(std::cmp::Ordering::Equal)
         })
         .map(|(i, _)| i)?;
-  let best = &candidates[best_i];
-    Some((best.v, best.line.clone()))
+    let best = &candidates[best_i];
+    if best.v.is_finite() {
+        Some((best.v, best.line.clone()))
+    } else {
+        None
+    }
 }
 
 #[allow(clippy::too_many_arguments, clippy::needless_option_as_deref)]
