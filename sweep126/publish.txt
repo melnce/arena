@@ -1,0 +1,7 @@
+From https://github.com/melnce/arena
+ * [new branch]      bots/harness-on-16f4b079 -> origin/bots/harness-on-16f4b079
+ * [new branch]      cursor/max-level      -> origin/cursor/max-level
+ * [new branch]      cursor/reply-fidelity -> origin/cursor/reply-fidelity
+ * [new branch]      cursor/serve-osteps12 -> origin/cursor/serve-osteps12
+   2e860c4..9a17f20  main                  -> origin/main
+Already up to date.
