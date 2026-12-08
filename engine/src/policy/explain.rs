@@ -235,6 +235,19 @@ pub struct ExplainRecord {
     /// Worlds merged into search when fewer than [`ExplainRecord::k`] ran (`kstop>0`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worlds_scored: Option<u32>,
+    /// Post-merge opponent kill verification (`vsolve>0`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vsolve: Option<VsolveExplain>,
+}
+
+/// Explain counters for root `vsolve` verification.
+#[derive(Debug, Clone, Serialize)]
+pub struct VsolveExplain {
+    pub calls: u64,
+    pub found: u64,
+    pub unknown: u64,
+    pub nodes: u64,
+    pub leader_switches: u64,
 }
 
 /// Hand-reading explain fields (`hread` spec key).
@@ -270,6 +283,7 @@ impl ExplainRecord {
             hread: None,
             mull: None,
             worlds_scored: None,
+            vsolve: None,
         }
     }
 }
