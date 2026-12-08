@@ -548,6 +548,7 @@ struct VsolveRow {
     solver_calls_per_decision: f64,
     kills_found_per_decision: f64,
     leader_switches_per_decision: f64,
+    solver_applies_per_call: f64,
 }
 
 #[test]
@@ -569,13 +570,14 @@ fn write_vsolve_measure() {
     let base_mean_ms = baseline_ms.iter().sum::<f64>() / baseline_ms.len() as f64;
     let core = BASELINE_M.trim_start_matches("h0:");
     let mut rows: Vec<VsolveRow> = Vec::new();
-    for &budget in &[3_000u32, 20_000] {
+    for &budget in &[1_000u32, 3_000] {
         let spec = format!("h0:{core},vsolve={budget},vsolvemax=3");
         let mut ms_sum = 0.0;
         let mut agree = 0usize;
         let mut calls = 0u64;
         let mut found = 0u64;
         let mut switches = 0u64;
+        let mut nodes = 0u64;
         for (i, case) in cases.iter().enumerate() {
             let ms = bench_case_ms(&db, &spec, case);
             ms_sum += ms;
@@ -590,6 +592,7 @@ fn write_vsolve_measure() {
             calls += h0.stats.vsolve_calls;
             found += h0.stats.vsolve_found;
             switches += h0.stats.vsolve_leader_switches;
+            nodes += h0.stats.vsolve_nodes;
             let rev_i = cases.len() - 1 - i;
             ms_sum += bench_case_ms(&db, &spec, &cases[rev_i]);
         }
@@ -602,6 +605,11 @@ fn write_vsolve_measure() {
             solver_calls_per_decision: calls as f64 / n_cases,
             kills_found_per_decision: found as f64 / n_cases,
             leader_switches_per_decision: switches as f64 / n_cases,
+            solver_applies_per_call: if calls > 0 {
+                nodes as f64 / calls as f64
+            } else {
+                0.0
+            },
         });
     }
     let md = format!(
@@ -618,10 +626,10 @@ Reproduce: `cargo test --release -p arena-engine --test h0_speed_profile write_v
 
 ## At baseline budget
 
-| `vsolve` | `vsolvemax` | time ratio vs M′ | same-move agreement | solver calls / decision | kills found / decision | leader switches / decision |
-|---------:|------------:|-----------------:|--------------------:|------------------------:|-----------------------:|---------------------------:|
-| 3000 | 3 | {r0_ratio:.3} | {r0_agree:.3} | {r0_call:.2} | {r0_kill:.2} | {r0_sw:.2} |
-| 20000 | 3 | {r1_ratio:.3} | {r1_agree:.3} | {r1_call:.2} | {r1_kill:.2} | {r1_sw:.2} |
+| `vsolve` | `vsolvemax` | time ratio vs M′ | same-move agreement | solver calls / decision | kills found / decision | leader switches / decision | solver applies / call |
+|---------:|------------:|-----------------:|--------------------:|------------------------:|-----------------------:|---------------------------:|----------------------:|
+| 1000 | 3 | {r0_ratio:.3} | {r0_agree:.3} | {r0_call:.2} | {r0_kill:.2} | {r0_sw:.2} | {r0_apply:.0} |
+| 3000 | 3 | {r1_ratio:.3} | {r1_agree:.3} | {r1_call:.2} | {r1_kill:.2} | {r1_sw:.2} | {r1_apply:.0} |
 
 Baseline mean wall: **{base_mean_ms:.1} ms/decision** (`nproc={nproc}`).
 ",
@@ -630,11 +638,13 @@ Baseline mean wall: **{base_mean_ms:.1} ms/decision** (`nproc={nproc}`).
         r0_call = rows[0].solver_calls_per_decision,
         r0_kill = rows[0].kills_found_per_decision,
         r0_sw = rows[0].leader_switches_per_decision,
+        r0_apply = rows[0].solver_applies_per_call,
         r1_ratio = rows[1].time_ratio,
         r1_agree = rows[1].same_move,
         r1_call = rows[1].solver_calls_per_decision,
         r1_kill = rows[1].kills_found_per_decision,
         r1_sw = rows[1].leader_switches_per_decision,
+        r1_apply = rows[1].solver_applies_per_call,
         base_mean_ms = base_mean_ms,
         nproc = std::thread::available_parallelism()
             .map(|n| n.get())

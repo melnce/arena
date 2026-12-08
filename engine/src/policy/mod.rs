@@ -24,7 +24,10 @@ mod record;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
-pub use h0::{build_vsolve_smoke_state, vsolve_leader_switch_smoke};
+pub use h0::{
+    build_vsolve_beam_fork_state, build_vsolve_smoke_state, vsolve_fork_path_probe,
+    vsolve_leader_switch_smoke, vsolve_replay_opponent_turn,
+};
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
     MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,

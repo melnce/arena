@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::action::{acting_player, Action};
+use crate::action::{acting_player, from_neutral, to_neutral, Action};
+use crate::trace::NeutralAction;
 use crate::apply::legal_actions;
 use crate::db::CardDb;
 use crate::determinize::{determinize_block, OpenStats};
@@ -24,9 +25,10 @@ use super::try_take_kill_parallel;
 
 use super::{
     all_cands_lost, consensus_lethal, finite, kill_det_on_roots, kill_roll_on_roots, line_key,
-    apply_vsolve, one_ply, own_fuse_partners, per_world_fv_from_results, root_agg,
-    root_agg_spread, root_pick_leader, search_own, search_world,
-    tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade, try_lost_rerank,
+    apply_vsolve, one_ply, own_fuse_partners, per_world_fv_from_results,
+    per_world_own_pv_from_results, root_agg, root_agg_spread, root_pick_leader, search_own,
+    search_world, tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade,
+    try_lost_rerank, OwnPvSnapshot,
     try_take_kill, useful_action, Alloc, Deal, Info, SearchStats, WorldSearchResult, H0,
 };
 
@@ -138,10 +140,11 @@ fn pick_after_world_merge(
     acc: &mut [f32],
     n: &[u32],
     worst: &mut [f32],
-    best: &[f32],
+    best: &mut [f32],
     votes: &[u32],
     wargmax: bool,
     per_world_fv: &mut [Vec<Option<f32>>],
+    per_world_own_pv: &[Vec<Option<OwnPvSnapshot>>],
     pairs_skipped_add: u64,
     recording: bool,
     explain_rec: &mut Option<ExplainRecord>,
@@ -166,8 +169,8 @@ fn pick_after_world_merge(
             h,
             db,
             roots,
-            subset,
             per_world_fv,
+            per_world_own_pv,
             acc,
             worst,
             best,
@@ -658,6 +661,7 @@ fn run_h0_decision_mode(
             let nodes_after_lethal = nodes;
             let mut cap_exhausted = false;
             let mut per_world_fv = vec![vec![None; subset.len()]; roots.len()];
+            let mut per_world_own_pv = vec![vec![None; subset.len()]; roots.len()];
             if h.alloc == Alloc::World {
                 let leftover = h.node_cap.saturating_sub(nodes_after_lethal);
                 let base = leftover / k;
@@ -683,6 +687,7 @@ fn run_h0_decision_mode(
                         h.horizon,
                         h.hres,
                         recording,
+                        h.vsolve > 0,
                     )
                 };
                 #[cfg(not(target_arch = "wasm32"))]
@@ -733,6 +738,7 @@ fn run_h0_decision_mode(
                 );
                 nodes = nodes_after_lethal + world_nodes_sum;
                 per_world_fv = per_world_fv_from_results(&world_results, subset.len());
+                per_world_own_pv = per_world_own_pv_from_results(&world_results, subset.len());
             } else {
                 for (r, root) in roots.iter().enumerate() {
                     let mut world_best_j = None;
@@ -784,6 +790,8 @@ fn run_h0_decision_mode(
                         let pair_nodes_start = nodes;
                         let mut tracker = if recording {
                             Some(PvTracker::new(cap))
+                        } else if h.vsolve > 0 {
+                            Some(PvTracker::new_with_full_path(cap))
                         } else {
                             None
                         };
@@ -841,6 +849,12 @@ fn run_h0_decision_mode(
                             t.note_nodes(nodes);
                         }
                         let fv = finite(v, eval.wv);
+                        if h.vsolve > 0 {
+                            per_world_own_pv[r][j] = tracker
+                                .as_mut()
+                                .and_then(|t| t.take_own_pv_snapshot())
+                                .map(|(actions, end)| OwnPvSnapshot { actions, end });
+                        }
                         if recording {
                             let tracker = tracker.unwrap_or_else(|| PvTracker::new(cap));
                             explain_cands[j].worlds.push(tracker.into_world(
@@ -899,10 +913,11 @@ fn run_h0_decision_mode(
                 &mut acc,
                 &n,
                 &mut worst,
-                &best,
+                &mut best,
                 &votes,
                 h.wargmax,
                 &mut per_world_fv,
+                &per_world_own_pv,
                 pairs_skipped_add,
                 recording,
                 &mut explain_rec,
@@ -966,12 +981,23 @@ pub struct WorldOutcome {
     /// Per-candidate finite leaf (`u32::MAX` = not scored).
     #[serde(default)]
     pub fv_bits: Vec<u32>,
+    /// Own-turn PV per candidate for root `vsolve` (parallel to `n`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own_pv: Vec<OwnPvWire>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct OwnPvWire {
+    #[serde(default)]
+    actions: Vec<NeutralAction>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    end: Option<PvEnd>,
 }
 
 const NO_WORLD_FV: u32 = u32::MAX;
 
 impl WorldOutcome {
-    fn from_wr(r: u32, wr: &WorldSearchResult) -> Self {
+    fn from_wr(r: u32, root: &State, wr: &WorldSearchResult) -> Self {
         Self {
             r,
             acc_bits: wr.acc.iter().map(|v| f32_bits(*v)).collect(),
@@ -987,10 +1013,25 @@ impl WorldOutcome {
                 .iter()
                 .map(|o| o.map(f32_bits).unwrap_or(NO_WORLD_FV))
                 .collect(),
+            own_pv: wr
+                .world_own_pv
+                .iter()
+                .map(|o| match o {
+                    Some(s) => OwnPvWire {
+                        actions: s
+                            .actions
+                            .iter()
+                            .map(|a| to_neutral(root, a))
+                            .collect(),
+                        end: Some(s.end),
+                    },
+                    None => OwnPvWire::default(),
+                })
+                .collect(),
         }
     }
 
-    fn to_search_result(&self) -> WorldSearchResult {
+    fn to_search_result(&self, root: &State) -> WorldSearchResult {
         WorldSearchResult {
             acc: self.acc_bits.iter().map(|b| f32_from_bits(*b)).collect(),
             n: self.n.clone(),
@@ -1010,6 +1051,27 @@ impl WorldOutcome {
                             None
                         } else {
                             Some(f32_from_bits(*b))
+                        }
+                    })
+                    .collect()
+            },
+            world_own_pv: if self.own_pv.is_empty() {
+                vec![None; self.n.len()]
+            } else {
+                self.own_pv
+                    .iter()
+                    .map(|w| {
+                        if w.actions.is_empty() && w.end.is_none() {
+                            None
+                        } else {
+                            Some(OwnPvSnapshot {
+                                actions: w
+                                    .actions
+                                    .iter()
+                                    .filter_map(|na| from_neutral(root, na))
+                                    .collect(),
+                                end: w.end.unwrap_or(PvEnd::Depth),
+                            })
                         }
                     })
                     .collect()
@@ -1427,8 +1489,9 @@ pub fn world(
         h.horizon,
         h.hres,
         h.explain_armed,
+        h.vsolve > 0,
     );
-    Ok(WorldOutcome::from_wr(r as u32, &wr))
+    Ok(WorldOutcome::from_wr(r as u32, &prep.roots[r], &wr))
 }
 
 fn world_budgets_for(h: &H0, nodes_after_lethal: u32) -> Vec<u32> {
@@ -1802,11 +1865,12 @@ impl H0Job {
         };
         let world_results: Vec<WorldSearchResult> = (0..self.k)
             .map(|r| {
+                let root = &self.roots[r as usize];
                 worlds
                     .iter()
                     .find(|w| w.r == r)
                     .expect("missing world")
-                    .to_search_result()
+                    .to_search_result(root)
             })
             .collect();
         let mut attempted = 0u64;
@@ -1834,6 +1898,7 @@ impl H0Job {
         let odepth = h.odepth;
         let obeam = h.obeam;
         let mut per_world_fv = per_world_fv_from_results(&world_results, subset_len);
+        let per_world_own_pv = per_world_own_pv_from_results(&world_results, subset_len);
         let idx = pick_after_world_merge(
             h,
             db,
@@ -1850,10 +1915,11 @@ impl H0Job {
             &mut acc,
             &n,
             &mut worst,
-            &best,
+            &mut best,
             &votes,
             h.wargmax,
             &mut per_world_fv,
+            &per_world_own_pv,
             pairs_skipped_add,
             recording,
             &mut explain_rec,

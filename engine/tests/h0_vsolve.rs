@@ -2,8 +2,9 @@
 
 use arena_engine::policy::ChoosePath;
 use arena_engine::{
-    build_vsolve_smoke_state, legal_actions, policy_rng, Action, AnyPolicy, CardDb, Policy, H0,
-    vsolve_leader_switch_smoke,
+    build_vsolve_beam_fork_state, build_vsolve_smoke_state, forced_lethal, legal_actions,
+    policy_rng, vsolve_fork_path_probe, vsolve_replay_opponent_turn, Action, AnyPolicy, CardDb,
+    LethalVerdict, PlayerId, Policy, PvEnd, H0, vsolve_leader_switch_smoke,
 };
 
 mod common;
@@ -63,6 +64,66 @@ fn vsolve_zero_same_as_absent() {
     let absent = choose_action(base, &db, &st);
     let zero = choose_action(&format!("{base},vsolve=0"), &db, &st);
     assert_eq!(absent, zero, "vsolve=0 must match key absent");
+}
+
+/// Fails when `vsolve` re-searches and uses the last visited beam line: the stored PV
+/// must be the scored best line (one Storm + `EndTurn`), not a second-Storm continuation
+/// that hands the opponent a kill.
+#[test]
+fn vsolve_replay_uses_best_own_line_not_last_beam_visit() {
+    let db = load_db();
+    let (stored_ok, _) = vsolve_fork_path_probe(&db);
+    assert!(
+        stored_ok,
+        "world search PV replay must not see opponent kill on the best own line"
+    );
+    let (fork_st, fork_play) = build_vsolve_beam_fork_state(&db);
+    let me = PlayerId::A;
+    let h = parse_h0(
+        "h0:depth=2,beam=2,horizon=2,osteps=3,value=v0,info=all,tt=0,olethal=0",
+    );
+    let mut after_one = fork_st.clone();
+    arena_engine::apply(&db, &mut after_one, fork_play.clone()).expect("first storm");
+    let end_best = legal_actions(&db, &after_one)
+        .into_iter()
+        .find(|a| matches!(a, Action::EndTurn))
+        .expect("end after one storm");
+    let best_actions = vec![fork_play, end_best];
+    let best_opp = vsolve_replay_opponent_turn(
+        &db,
+        &fork_st,
+        &best_actions,
+        PvEnd::DepthReply,
+        me,
+        h.horizon,
+        &h,
+    )
+    .expect("replay best fork line");
+    assert!(
+        !matches!(forced_lethal(&db, &best_opp, 5_000), LethalVerdict::Lethal { .. }),
+        "best beam line must not hand opponent a kill"
+    );
+    let smoke = build_vsolve_smoke_state(&db);
+    let end_smoke = legal_actions(&db, &smoke)
+        .into_iter()
+        .find(|a| matches!(a, Action::EndTurn))
+        .expect("end on smoke");
+    let worse_actions = vec![end_smoke];
+    assert_ne!(best_actions, worse_actions);
+    let worse_opp = vsolve_replay_opponent_turn(
+        &db,
+        &smoke,
+        &worse_actions,
+        PvEnd::DepthReply,
+        me,
+        h.horizon,
+        &h,
+    )
+    .expect("replay smoke EndTurn line");
+    assert!(
+        matches!(forced_lethal(&db, &worse_opp, 5_000), LethalVerdict::Lethal { .. }),
+        "control: smoke EndTurn line must show opponent kill"
+    );
 }
 
 /// Fails before `vsolve` when `apply_vsolve` is not wired (both leaders stay equal).
