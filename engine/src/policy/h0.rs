@@ -720,15 +720,24 @@ pub struct SearchStats {
     /// Reply lines scored after the greedy next bot turn (`onextleaf`, with `onext>0`).
     pub opp_next_leaf: u64,
     /// Root [`forced_lethal`] calls after world merge (`vsolve>0`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub vsolve_calls: u64,
     /// Calls that found an opponent kill on a verified leader line.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub vsolve_found: u64,
     /// Calls that returned [`LethalVerdict::Unknown`].
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub vsolve_unknown: u64,
     /// `apply`s spent inside vsolve solver calls (outside `node_cap`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub vsolve_nodes: u64,
     /// Times verification shifted the leading candidate.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub vsolve_leader_switches: u64,
+}
+
+fn is_zero_u64(v: &u64) -> bool {
+    *v == 0
 }
 
 impl SearchStats {
