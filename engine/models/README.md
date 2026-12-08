@@ -575,7 +575,7 @@ As a value leaf (`net=`) on the same yardstick it screened 0.492 at × 0.74 spee
 
 sha256 `4b3988c9187ae0d5782ab0600b8e2308760fb530a0fb7012a84a7a1d1ca9328c`
 
-Reach it with `order=builtin` or `order=h0-order-v53` (embedded like `h0-linear-v4`). `py/serve.py` defaults and the browser's Full-strength bot use `oorder=h0-order-v53` for the opponent's replies since brief YA; the bot's own turn uses [`h0-order-v59`](#h0-order-v59).
+Reach it with `order=builtin` or `order=h0-order-v53` (embedded like `h0-linear-v4`). `py/serve.py` defaults and the browser's Full-strength bot used `oorder=h0-order-v53` for the opponent's replies since brief YA until brief ZL (`oorder=h0-order-v59`, `osteps=12`); the bot's own turn uses [`h0-order-v59`](#h0-order-v59).
 
 # `h0-order-v59`
 
@@ -611,7 +611,7 @@ bot's own turn only.
 sha256 `fdba85d155738881310d714c24ef987cc253fe21fc6d31ca08066d21600ba346`
 
 Reach it with `order=h0-order-v59` (embedded like `h0-order-v53`). `py/serve.py`'s defaults and the browser's
-Full-strength bot use `order=h0-order-v59,oorder=h0-order-v53` since brief YA.
+Full-strength bot use `order=h0-order-v59,oorder=h0-order-v59,osteps=12` since brief ZL (`oorder=h0-order-v53` before that, since brief YA).
 
 # `mulligan-v1`
 
