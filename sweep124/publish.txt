@@ -1,0 +1,6 @@
+From https://github.com/melnce/arena
+   9d2845e..16f4b07  bots/ownkill-on-3f5f2a6e -> origin/bots/ownkill-on-3f5f2a6e
+ * [new branch]      bots/vsolve-on-16f4b079 -> origin/bots/vsolve-on-16f4b079
+   8ebb721..7f21f25  cursor/h0-ownkill       -> origin/cursor/h0-ownkill
+ * [new branch]      cursor/h0-vsolve        -> origin/cursor/h0-vsolve
+Already up to date.
