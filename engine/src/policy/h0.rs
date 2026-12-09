@@ -302,6 +302,7 @@ struct Evaluator<'a> {
     /// running the opponent reply (lost-turn re-rank only).
     opp_reply: bool,
     net: Option<&'a ValueNet>,
+    leaf_avg: Option<&'a [Arc<ValueNet>]>,
     vocab: &'a [CardId],
     encoding: EncodingVersion,
     clip: f32,
@@ -343,18 +344,36 @@ impl Evaluator<'_> {
         self.order_value(state, val_for, order_for_pick.expect("checked"))
     }
 
+    fn net_leaf(
+        self,
+        state: &State,
+        me: PlayerId,
+        net: &ValueNet,
+        encoding: EncodingVersion,
+    ) -> f32 {
+        let obs = encode_with_vocab(state, me, self.vocab, encoding, Some(self.db));
+        if self.clip > 0.0 {
+            net.value_clipped(&obs, self.clip)
+        } else {
+            net.value(&obs)
+        }
+    }
+
     /// Raw leaf value (unclipped). Matches main's `Evaluator::value` before bppv.
     fn leaf(self, state: &State, me: PlayerId) -> f32 {
         match self.version {
             ValueVersion::V0 => value(state, me),
             ValueVersion::V1 => value_v1(state, me, self.needs, self.weights),
             ValueVersion::Net => {
-                let obs = encode_with_vocab(state, me, self.vocab, self.encoding, Some(self.db));
-                let net = self.net.expect("value=net requires a loaded net");
-                if self.clip > 0.0 {
-                    net.value_clipped(&obs, self.clip)
+                if let Some(members) = self.leaf_avg {
+                    let mut sum = 0.0f32;
+                    for net in members {
+                        sum += self.net_leaf(state, me, net, net.encoding);
+                    }
+                    sum / members.len() as f32
                 } else {
-                    net.value(&obs)
+                    let net = self.net.expect("value=net requires a loaded net");
+                    self.net_leaf(state, me, net, self.encoding)
                 }
             }
         }
@@ -807,8 +826,11 @@ pub struct H0 {
     /// (`fusemacro=1`). Default `true` is the sweep-10 flip; `fusemacro=0`
     /// restores step-by-step fuse search.
     pub fusemacro: bool,
-    /// Learned leaf (`value=net`). `None` when the leaf is v0/v1.
+    /// Learned leaf (`value=net`). `None` when the leaf is v0/v1 or `leaf_avg` is set.
     pub net: Option<Arc<ValueNet>>,
+    /// Arithmetic mean of several value leaves (`net=A+B+…`). Each member is
+    /// evaluated with its own encoding; only set when the spec lists two or more.
+    pub leaf_avg: Option<Vec<Arc<ValueNet>>>,
     /// Consensus-lethal node budget as a fraction of `node_cap`, in `(0, 1]`.
     /// Default `0.5` is the sweep-10 flip; `lcap=1` restores the whole cap.
     pub lcap: f32,
@@ -938,6 +960,7 @@ impl Default for H0 {
             osteps: 6,
             fusemacro: true,
             net: Some(builtin_net()),
+            leaf_avg: None,
             lcap: 0.5,
             clip: 5.0,
             net_path: None,
@@ -1028,6 +1051,7 @@ impl H0 {
             osteps: self.osteps,
             opp_reply: true,
             net: self.net.as_deref(),
+            leaf_avg: self.leaf_avg.as_deref(),
             vocab: root_vocab,
             encoding: self
                 .net

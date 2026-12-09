@@ -141,9 +141,10 @@ impl AnyPolicy {
     /// ([`H0::fast`]) | `"h0:depth=6,beam=4,k=4,nodes=2000"` — any subset of
     /// keys, the rest default; `k` = `determinizations`, `nodes` = `node_cap`.
     /// H0 also accepts `value=v0|v1|net` (default `net` = the built-in
-    /// `h0-linear-v4`), `net=<name|path>` (overrides the built-in; only
+    /// `h0-linear-v4`), `net=<name|path>` or `net=<name|path>+<name|path>+…`
+    /// (arithmetic mean of two or more leaves; only
     /// meaningful with `value=net`; `h0:net=<name|path>` alone means
-    /// `h0:value=net,net=<name|path>`; the path may not contain commas; a
+    /// `h0:value=net,net=<name|path>`; members may not contain commas or `+`; a
     /// missing file is a parse error naming the path),
     /// `odepth=` / `obeam=`
     /// (opponent model; `odepth=0` is the greedy line), `olethal=0|1` (cheap
@@ -537,6 +538,16 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.info == b.info
         && a.fusemacro == b.fusemacro
         && a.net_path == b.net_path
+        && a.leaf_avg.is_none() == b.leaf_avg.is_none()
+        && a.leaf_avg
+            .as_ref()
+            .zip(b.leaf_avg.as_ref())
+            .is_none_or(|(x, y)| {
+                x.len() == y.len()
+                    && x.iter()
+                        .zip(y.iter())
+                        .all(|(a, b)| std::sync::Arc::ptr_eq(a, b))
+            })
         && a.order_path == b.order_path
         && a.oorder_path == b.oorder_path
         && a.oorder == b.oorder
@@ -958,12 +969,18 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     match (h.value, net_path) {
         (ValueVersion::Net, Some(path)) => {
-            if let Some(net) = crate::policy::h0::builtin_net_by_name(&path) {
+            let members = parse_net_members(&path)?;
+            if members.len() == 1 {
+                let sole = &members[0];
+                let net = load_value_net_member(sole)?;
                 h.net = Some(net);
-                h.net_path = Some(path);
+                h.net_path = Some(sole.clone());
             } else {
-                let net = crate::policy::net::ValueNet::load(&path)?;
-                h.net = Some(net);
+                let mut nets = Vec::with_capacity(members.len());
+                for member in &members {
+                    nets.push(load_value_net_member(member)?);
+                }
+                h.leaf_avg = Some(nets);
                 h.net_path = Some(path);
             }
         }
@@ -1010,6 +1027,36 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
 
 fn parse_num<T: std::str::FromStr>(val: &str) -> Result<T, String> {
     val.parse().map_err(|_| format!("bad number '{val}'"))
+}
+
+fn parse_net_members(val: &str) -> Result<Vec<String>, String> {
+    if !val.contains('+') {
+        return Ok(vec![val.to_string()]);
+    }
+    let parts: Vec<&str> = val.split('+').collect();
+    for (i, part) in parts.iter().enumerate() {
+        if part.is_empty() {
+            let msg = if i == 0 {
+                "empty net member before '+'"
+            } else if i + 1 == parts.len() {
+                "empty net member after '+'"
+            } else {
+                "empty net member in 'net='"
+            };
+            return Err(msg.to_string());
+        }
+    }
+    Ok(parts.into_iter().map(String::from).collect())
+}
+
+fn load_value_net_member(
+    path: &str,
+) -> Result<std::sync::Arc<crate::policy::net::ValueNet>, String> {
+    if let Some(net) = crate::policy::h0::builtin_net_by_name(path) {
+        Ok(net)
+    } else {
+        crate::policy::net::ValueNet::load(path)
+    }
 }
 
 impl PartialEq for AnyPolicy {
