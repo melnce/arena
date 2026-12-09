@@ -20,7 +20,6 @@ if str(_PY) not in sys.path:
     sys.path.insert(0, str(_PY))
 
 from games import (  # noqa: E402
-    _action_player,
     _strip_meta,
     deck_name_for,
     iter_capture_games,
@@ -44,15 +43,16 @@ def clip(v: float, wv: float) -> float:
 
 
 def new_game(db: Any, rec: dict[str, Any]) -> Any:
-    import arena
+    from games import _game
 
-    return arena.Game(
+    order = rec.get("crest_order") or "rulebook"
+    return _game(
         db,
         int(rec["seed"]),
         rec["deckA"],
         rec["deckB"],
         rec.get("first") or "coin",
-        crest_order=rec.get("crest_order") or "rulebook",
+        crest_order=order,
     )
 
 
@@ -67,12 +67,6 @@ def apply_action(game: Any, step: Any, *, mode: str) -> None:
         game.reseed(int(step["reseed"]))
         return
     game.apply(_strip_meta(step))
-
-
-def is_end_turn(step: Any, *, mode: str) -> bool:
-    if mode == "indices":
-        return False
-    return isinstance(step, dict) and "end_turn" in step
 
 
 def iter_turn_boundaries(
