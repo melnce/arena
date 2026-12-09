@@ -481,17 +481,8 @@ impl PyGame {
                     ));
                 }
                 let me = self.state.active;
-                let state = determinize_block(
-                    &self.state,
-                    me,
-                    seed,
-                    0,
-                    0,
-                    h0.info,
-                    None,
-                    false,
-                    None,
-                );
+                let state =
+                    determinize_block(&self.state, me, seed, 0, 0, h0.info, None, false, None);
                 Ok(Self {
                     db: self.db.clone(),
                     state,
