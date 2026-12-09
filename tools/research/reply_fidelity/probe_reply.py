@@ -84,30 +84,16 @@ def iter_turn_boundaries(
     mode = rec.get("actions_mode") or "capture"
     actions = rec["actions"]
     bounds: list[dict[str, int]] = []
-
-    if mode == "indices":
-        game = new_game(db, rec)
-        in_turn = False
-        turn_start = 0
-        for ply, step in enumerate(actions):
-            active_before = str(game.active)
-            if active_before == seat and not in_turn:
-                turn_start = ply
-                in_turn = True
-            apply_action(game, step, mode=mode)
-            if in_turn and str(game.active) != seat:
-                bounds.append({"start_ply": turn_start, "end_turn_ply": ply - 1})
-                in_turn = False
-        return bounds
-
+    game = new_game(db, rec)
     in_turn = False
     turn_start = 0
     for ply, step in enumerate(actions):
-        p = _action_player(step)
-        if p == seat and not in_turn:
+        active_before = str(game.active)
+        if active_before == seat and not in_turn:
             turn_start = ply
             in_turn = True
-        if in_turn and is_end_turn(step, mode=mode) and p == seat:
+        apply_action(game, step, mode=mode)
+        if in_turn and str(game.active) != seat:
             bounds.append({"start_ply": turn_start, "end_turn_ply": ply})
             in_turn = False
     return bounds
@@ -157,17 +143,19 @@ def probe_boundary(
     g_pre_end = replay_to(db, rec, end_turn_ply)
     actual_vals: list[float] = []
     kill = False
+    terminal = False
     for i in range(k):
         g = g_pre_end.clone()
         g.reseed(910_000 + 7_919 * boundary_id + i)
         apply_action(g, actions[end_turn_ply], mode=mode)
         if g.terminal:
+            terminal = True
             w = g.winner
-            if w == opp:
+            if w == seat:
                 kill = True
-                v = wv
-            elif w == seat:
                 v = -wv
+            elif w == opp:
+                v = wv
             else:
                 v = 0.0
         else:
@@ -190,6 +178,7 @@ def probe_boundary(
         "end_turn_ply": end_turn_ply,
         "actual": actual,
         "kill": kill,
+        "terminal": terminal,
         "models": model_out,
     }
 
@@ -223,7 +212,13 @@ def main() -> int:
     ap.add_argument("--sample-seed", type=int, default=0)
     ap.add_argument("--seat", default="bot", help="a, b, bot, or both")
     ap.add_argument("--value-net-era", action="store_true")
+    ap.add_argument("--shard", type=int, help="Shard index I (0..N-1)")
+    ap.add_argument("--shards", type=int, help="Shard count N")
     args = ap.parse_args()
+    if (args.shard is None) ^ (args.shards is None):
+        ap.error("--shard and --shards must be given together")
+    if args.shards is not None and (args.shards < 1 or args.shard < 0 or args.shard >= args.shards):
+        ap.error("require 0 <= --shard < --shards and --shards >= 1")
 
     import arena
 
@@ -258,10 +253,15 @@ def main() -> int:
         rng = random.Random(args.sample_seed)
         work = rng.sample(work, args.sample)
 
+    if args.shards is not None:
+        work = [(i, item) for i, item in enumerate(work) if i % args.shards == args.shard]
+    else:
+        work = list(enumerate(work))
+
     args.out.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.perf_counter()
     with args.out.open("w", encoding="utf-8") as out_f:
-        for bid, (rec, seat, bound) in enumerate(work):
+        for boundary_id, (rec, seat, bound) in work:
             row = probe_boundary(
                 db,
                 rec,
@@ -270,7 +270,7 @@ def main() -> int:
                 specs=specs,
                 leaf_spec=args.leaf,
                 k=args.k,
-                boundary_id=bid,
+                boundary_id=boundary_id,
                 wv=wv,
             )
             out_f.write(json.dumps(row, separators=(",", ":")) + "\n")
