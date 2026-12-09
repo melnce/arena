@@ -1,0 +1,6 @@
+From https://github.com/melnce/arena
+ * [new branch]      bots/determinize-on-d8d59700 -> origin/bots/determinize-on-d8d59700
+ * [new branch]      cursor/determinize-binding -> origin/cursor/determinize-binding
+   0a27b7e..38efa11  cursor/reply-fidelity -> origin/cursor/reply-fidelity
+   9a17f20..a12976d  main                  -> origin/main
+Already up to date.
