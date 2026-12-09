@@ -3,9 +3,11 @@
 
 With ``--early-stop``, the final stage plays main/reverse in chunks and stops
 each finalist once a decision class reaches probability ≥ 1 − γ (default γ=0.02).
-Chunk files ``<stem>-final.part<j>.json`` merge into the arm files unchanged for
-downstream readers. See ``--stop-chunk``, ``--stop-thresholds``, ``--stop-gamma``,
-``--stop-min-games``, and ``--stop-combine``.
+Optional ``--stop-futility`` stops when the serving class (better at the highest
+pooled threshold) has probability below that cutoff, after the same min-games and
+reverse-arm guards. Chunk files ``<stem>-final.part<j>.json`` merge into the arm
+files unchanged for downstream readers. See ``--stop-chunk``, ``--stop-thresholds``,
+``--stop-gamma``, ``--stop-min-games``, ``--stop-futility``, and ``--stop-combine``.
 """
 
 from __future__ import annotations
@@ -519,6 +521,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="no early stop before this many final games for the candidate (default: 1024)",
     )
     p.add_argument(
+        "--stop-futility",
+        type=float,
+        default=None,
+        metavar="GAMMA",
+        help="with --early-stop: stop when P(serving class) < GAMMA (default: off)",
+    )
+    p.add_argument(
         "--stop-combine",
         default=None,
         metavar="TAG",
@@ -565,6 +574,7 @@ def _validate_early_stop_args(args: argparse.Namespace, raw: list[str]) -> None:
         "--stop-thresholds",
         "--stop-gamma",
         "--stop-min-games",
+        "--stop-futility",
         "--stop-combine",
     )
     if not args.early_stop:
@@ -576,12 +586,41 @@ def _validate_early_stop_args(args: argparse.Namespace, raw: list[str]) -> None:
         raise SystemExit("--mirrors is not supported with --early-stop")
     if args.stop_gamma <= 0 or args.stop_gamma >= 0.5:
         raise SystemExit(f"--stop-gamma must satisfy 0 < γ < 0.5 (got {args.stop_gamma})")
+    if args.stop_futility is not None and (
+        args.stop_futility <= 0 or args.stop_futility >= 0.5
+    ):
+        raise SystemExit(
+            f"--stop-futility must satisfy 0 < GAMMA < 0.5 (got {args.stop_futility})"
+        )
     if args.stop_min_games < 1:
         raise SystemExit("--stop-min-games must be a positive integer")
     for t in args.stop_thresholds:
         if t <= 0 or t >= 1:
             raise SystemExit(f"--stop-thresholds values must lie in (0, 1) (got {t})")
     validate_stop_chunk(args.stop_chunk, args.final_games, args.final_reverse)
+
+
+def decide_finalist_early_stop(
+    look: dict[str, Any],
+    *,
+    stop_gamma: float,
+    stop_futility: float | None,
+    stop_min_games: int,
+) -> tuple[bool, str | None]:
+    """Return (should_stop, stop_reason) with stop_reason 'class' or 'futility'."""
+    if look["games_this_run"] < stop_min_games:
+        return False, None
+    if not (
+        look["reverse_games"] > 0 or int(look.get("reverse_planned") or 0) == 0
+    ):
+        return False, None
+    gamma_cutoff = 1.0 - stop_gamma
+    if look["best_prob"] >= gamma_cutoff:
+        return True, "class"
+    serving = float(look.get("serving_prob") or 0.0)
+    if stop_futility is not None and serving < stop_futility:
+        return True, "futility"
+    return False, None
 
 
 def requested_stages(args: argparse.Namespace) -> list[str]:
@@ -814,6 +853,7 @@ class Runner:
             "thresholds": list(self.args.stop_thresholds),
             "gamma": self.args.stop_gamma,
             "min_games": self.args.stop_min_games,
+            "futility": self.args.stop_futility,
             "combine": self.args.stop_combine,
             "finalists": self.run.get("early_stop", {}).get("finalists", {}),
         }
@@ -1039,6 +1079,8 @@ class Runner:
         )
         best_cls = max(probs, key=lambda k: probs[k])
         best_p = probs[best_cls]
+        serving_cls = (True, len(self.args.stop_thresholds))
+        serving_prob = probs.get(serving_cls, 0.0)
         games_so_far = n_main + n_rev
         return {
             "main_games": n_main,
@@ -1052,10 +1094,42 @@ class Runner:
             },
             "best_class": format_decision_class(best_cls, self.args.stop_thresholds),
             "best_prob": best_p,
+            "serving_prob": serving_prob,
             "games_this_run": games_so_far,
         }
 
-    def _log_early_stop_look(self, c: Candidate, look: dict[str, Any], action: str) -> None:
+    def _early_stop_action_label(
+        self,
+        action: str,
+        look: dict[str, Any],
+        rec: dict[str, Any],
+        stop_reason: str | None,
+    ) -> str:
+        if action != "stop":
+            return action
+        reason = stop_reason or rec.get("stop_reason")
+        if reason != "futility":
+            return "stop"
+        early = self.run.get("early_stop") or {}
+        futility_gamma = early.get("futility")
+        if futility_gamma is None:
+            futility_gamma = self.args.stop_futility
+        serving_cls = (True, len(self.args.stop_thresholds))
+        label = format_decision_class(serving_cls, self.args.stop_thresholds)
+        prob = rec.get("futility_prob", look.get("serving_prob", 0.0))
+        return (
+            f"stop (futility: P({label}) = {prob:.4g} < {futility_gamma:g})"
+        )
+
+    def _log_early_stop_look(
+        self,
+        c: Candidate,
+        look: dict[str, Any],
+        action: str,
+        rec: dict[str, Any] | None = None,
+        stop_reason: str | None = None,
+    ) -> None:
+        action = self._early_stop_action_label(action, look, rec or {}, stop_reason)
         thresh = ", ".join(f"{t:g}" for t in self.args.stop_thresholds)
         print(
             f"early stop {c.stem} look: "
@@ -1087,7 +1161,7 @@ class Runner:
         looks: list[dict[str, Any]] = []
         stopped = False
         stopped_at: int | None = rec.get("stopped_at_look")
-        gamma_cutoff = 1.0 - self.args.stop_gamma
+        stop_reason: str | None = rec.get("stop_reason")
 
         for step, (arm, j) in enumerate(schedule):
             look_num = step + 1
@@ -1102,21 +1176,24 @@ class Runner:
             look = self._early_stop_look(c, combine, schedule, step + 1)
             looks.append(look)
             action = "continue"
-            if (
-                stopped_at is None
-                and look["games_this_run"] >= self.args.stop_min_games
-                and (
-                    look["reverse_games"] > 0
-                    or int(look.get("reverse_planned") or 0) == 0
+            fresh_reason: str | None = None
+            if stopped_at is None:
+                should_stop, fresh_reason = decide_finalist_early_stop(
+                    look,
+                    stop_gamma=self.args.stop_gamma,
+                    stop_futility=self.args.stop_futility,
+                    stop_min_games=self.args.stop_min_games,
                 )
-                and look["best_prob"] >= gamma_cutoff
-            ):
-                stopped = True
-                stopped_at = look_num
+                if should_stop:
+                    stopped = True
+                    stopped_at = look_num
+                    stop_reason = fresh_reason
+                    action = "stop"
+                    if fresh_reason == "futility":
+                        rec["futility_prob"] = look.get("serving_prob", 0.0)
+            elif look_num == stopped_at:
                 action = "stop"
-            elif stopped_at is not None and look_num == stopped_at:
-                action = "stop"
-            self._log_early_stop_look(c, look, action)
+            self._log_early_stop_look(c, look, action, rec, stop_reason=stop_reason)
             if stopped:
                 break
 
@@ -1124,6 +1201,8 @@ class Runner:
         rec["stopped"] = stopped or stopped_at is not None
         if stopped_at is not None:
             rec["stopped_at_look"] = stopped_at
+            if stop_reason:
+                rec["stop_reason"] = stop_reason
             last = looks[stopped_at - 1]
             rec["settled_class"] = last["best_class"]
             rec["settled_prob"] = last["best_prob"]
@@ -1162,12 +1241,25 @@ class Runner:
         if rec.get("stopped"):
             stop_look = int(rec.get("stopped_at_look") or len(looks))
             stop_data = looks[stop_look - 1]
-            return (
+            settled_class = rec.get("settled_class", stop_data["best_class"])
+            settled_prob = rec.get("settled_prob", stop_data["best_prob"])
+            prefix = (
                 f"early stop: stopped after {stop_data['main_games']}/"
                 f"{stop_data['main_planned']} main and "
                 f"{stop_data['reverse_games']}/{stop_data['reverse_planned']} reverse games — "
-                f"{rec.get('settled_class', stop_data['best_class'])} settled at "
-                f"P = {rec.get('settled_prob', stop_data['best_prob']):.3f} "
+            )
+            if rec.get("stop_reason") == "futility":
+                futility_gamma = early.get("futility", self.args.stop_futility)
+                serving_label = format_decision_class((True, len(thresh)), thresh)
+                fprob = rec.get("futility_prob", stop_data.get("serving_prob", 0.0))
+                return (
+                    f"{prefix}"
+                    f"futility: P({serving_label}) = {fprob:.3f} < {futility_gamma:g}; "
+                    f"largest class {settled_class} at P = {settled_prob:.3f} "
+                    f"(γ {gamma}, thresholds {thresh_s})"
+                )
+            return (
+                f"{prefix}{settled_class} settled at P = {settled_prob:.3f} "
                 f"(γ {gamma}, thresholds {thresh_s})"
             )
         return (
