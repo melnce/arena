@@ -39,6 +39,17 @@ python tools/research/reply_fidelity/probe_reply.py \
   --out /tmp/reply_probe.jsonl
 
 python tools/research/reply_fidelity/analyze_reply.py /tmp/reply_probe.jsonl
+
+Parallel shards (merge with analyze on all part files):
+
+```bash
+for I in 0 1 2 3; do
+  python tools/research/reply_fidelity/probe_reply.py ... \
+    --shard "$I" --shards 4 --out "/tmp/reply_probe.$I.jsonl" &
+done
+wait
+python tools/research/reply_fidelity/analyze_reply.py /tmp/reply_probe.*.jsonl
+```
 ```
 
 ## Commands (owner box, Windows)
