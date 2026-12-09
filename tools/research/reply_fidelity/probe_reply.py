@@ -20,6 +20,7 @@ if str(_PY) not in sys.path:
     sys.path.insert(0, str(_PY))
 
 from games import (  # noqa: E402
+    ReplayStats,
     _strip_meta,
     deck_name_for,
     iter_capture_games,
@@ -222,16 +223,19 @@ def main() -> int:
     if not args.specs and not specs:
         pass
 
+    replay_stats = ReplayStats()
     games: list[dict[str, Any]] = []
     if args.captures:
-        games.extend(iter_capture_games(db, args.captures))
+        games.extend(iter_capture_games(db, args.captures, stats=replay_stats))
     if args.archive:
         if not args.decks_dir:
             ap.error("--decks-dir required with --archive")
         from matchup import load_deck_files  # noqa: E402
 
         decks = load_deck_files(args.decks_dir, None)
-        games.extend(iter_games_archive(db, args.archive, decks))
+        games.extend(
+            iter_games_archive(db, args.archive, decks, stats=replay_stats)
+        )
 
     work: list[tuple[dict[str, Any], str, dict[str, int]]] = []
     for rec in games:
@@ -270,6 +274,10 @@ def main() -> int:
             out_f.write(json.dumps(row, separators=(",", ":")) + "\n")
     elapsed = time.perf_counter() - t0
     print(f"wrote {len(work)} boundaries to {args.out} in {elapsed:.1f}s", file=sys.stderr)
+    if replay_stats.total:
+        print(replay_stats.summary_line(), file=sys.stderr)
+        if replay_stats.failure_rate() > 0.01:
+            return 1
     return 0
 
 
