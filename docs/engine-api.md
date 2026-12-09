@@ -1873,10 +1873,14 @@ require `--early-stop` except as noted):
 | `--stop-thresholds T…` | `0.51` | pooled thresholds the runbook gates on |
 | `--stop-gamma γ` | 0.02 | stop when one decision class reaches probability ≥ 1−γ |
 | `--stop-min-games N` | 1 024 | no stop before N decisive final games this run |
+| `--stop-futility γ` | off | after the class rule, stop when P(serving class) &lt; γ (serving = better at the highest pooled threshold) |
 | `--stop-combine TAG` | none | confirm run: decide on counts combined with `<root>/TAG` |
 
 After each chunk, exact class probabilities (Beta-binomial arms, stdlib
-`math.lgamma` only) decide whether to continue. Chunk files
+`math.lgamma` only) decide whether to continue. When `--stop-futility` is set,
+the same min-games and reverse-arm guards apply; if no class has reached
+probability ≥ 1−γ, the run stops once P(serving class) falls below that cutoff
+(missing serving mass counts as zero). Chunk files
 `<stem>-final.part<j>.json` merge into the arm JSON unchanged for readers.
 `RUN.json` records `"early_stop"` (flags, per-finalist looks, stop/no-stop);
 `SUMMARY.md` adds one `early stop:` line per finalist. With
