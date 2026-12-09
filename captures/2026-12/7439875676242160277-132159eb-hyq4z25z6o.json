@@ -403,17 +403,34 @@
    }
   },
   {
-   "play": {
+   "evolve": {
     "player": "a",
-    "hand_pos": 4,
-    "card": "90021350"
+    "slot": 4,
+    "super": true
    }
   },
   {
    "choose": {
     "player": "a",
     "option": {
-     "mode": 1
+     "slot": 3,
+     "player": "b"
+    }
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 6,
+    "card": "90021340"
+   }
+  },
+  {
+   "choose": {
+    "player": "a",
+    "option": {
+     "slot": 4,
+     "player": "a"
     }
    }
   },
@@ -431,15 +448,94 @@
   },
   {
    "play": {
-    "card": "10924110",
-    "hand_pos": 0,
+    "card": "10424110",
+    "hand_pos": 1,
     "player": "b"
    }
   },
   {
    "attack": {
-    "attacker_slot": 0,
+    "attacker_slot": 4,
     "player": "b",
+    "target": {
+     "slot": 4
+    }
+   }
+  },
+  {
+   "play": {
+    "card": "90021120",
+    "hand_pos": 1,
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 3,
+    "super": true
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 3,
+    "player": "b",
+    "target": {
+     "slot": 3
+    }
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 1,
+    "card": "10924110"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 4,
+    "card": "90021310"
+   }
+  },
+  {
+   "choose": {
+    "player": "a",
+    "option": "leader"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 3,
+    "card": "90021350"
+   }
+  },
+  {
+   "choose": {
+    "player": "a",
+    "option": {
+     "mode": 1
+    }
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 0,
+    "super": true
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 0,
     "target": "leader"
    }
   }
@@ -448,11 +544,11 @@
  "strong": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
  "engine": "825cd438aead5a1cd2bdf747dffd447ca050855c",
  "humanSide": "a",
- "winner": "b",
+ "winner": "a",
  "final": true,
  "created": "2026-12-09T23:18:52.010Z",
- "updated": "2026-12-09T23:20:44.707Z",
- "finished": "2026-12-09T23:20:44.707Z",
+ "updated": "2026-12-09T23:21:49.413Z",
+ "finished": "2026-12-09T23:21:49.413Z",
  "source": "browser",
  "session_id": "hyq4z25z6o",
  "bot_meta": [
@@ -628,6 +724,42 @@
    "ply": 57,
    "backend": "worker",
    "ms": 3.5,
+   "value": null
+  },
+  {
+   "ply": 58,
+   "backend": "worker",
+   "ms": 255.90000000596046,
+   "value": null
+  },
+  {
+   "ply": 59,
+   "backend": "worker",
+   "ms": 266,
+   "value": null
+  },
+  {
+   "ply": 60,
+   "backend": "worker",
+   "ms": 223.89999999850988,
+   "value": null
+  },
+  {
+   "ply": 61,
+   "backend": "worker",
+   "ms": 232.70000000298023,
+   "value": null
+  },
+  {
+   "ply": 62,
+   "backend": "worker",
+   "ms": 104.09999999403954,
+   "value": null
+  },
+  {
+   "ply": 63,
+   "backend": "worker",
+   "ms": 0.20000000298023224,
    "value": null
   }
  ],
