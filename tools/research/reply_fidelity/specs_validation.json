@@ -1,0 +1,6 @@
+{
+  "old_served": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,deal=block,net=h0-value-v106,mull=leaf,mulls=256,oorder=h0-order-v53,oopen=1,onext=0",
+  "served_now": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,deal=block,net=h0-value-v106,mull=leaf,mulls=256,oorder=h0-order-v59,oopen=1,onext=0,osteps=12",
+  "served_osteps20": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,deal=block,net=h0-value-v106,mull=leaf,mulls=256,oorder=h0-order-v59,oopen=1,onext=0,osteps=20",
+  "served_oopen2": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,deal=block,net=h0-value-v106,mull=leaf,mulls=256,oorder=h0-order-v59,oopen=2,onext=0,osteps=12"
+}
