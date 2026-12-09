@@ -5,7 +5,7 @@ use std::sync::Arc;
 use arena_engine::trace::NeutralAction;
 use arena_engine::trace::Pick;
 use arena_engine::{
-    apply_neutral, by_name, encode_version, encode_with_vocab, legal_actions,
+    apply_neutral, by_name, determinize_block, encode_version, encode_with_vocab, legal_actions,
     legal_actions_neutral, names, new_game, policy_rng, snapshot_json, to_neutral, vocab,
     AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase, PlayerId, Policy,
 };
@@ -398,6 +398,41 @@ impl PyGame {
             }
             _ => Err(py_err_msg(format!(
                 "sample_opponent_hands requires an h0 policy, got {policy}"
+            ))),
+        }
+    }
+
+    /// Hidden cards resampled from the side to move's perspective under the
+    /// policy's `info` regime (single-world `determinize_block`; `h0` only).
+    fn determinize(&self, policy: &str, seed: u64) -> PyResult<Self> {
+        let parsed = AnyPolicy::parse_spec(policy).map_err(py_err_msg)?;
+        match parsed {
+            AnyPolicy::H0(h0) => {
+                if h0.hread.is_some() {
+                    return Err(py_err_msg(
+                        "determinize does not support policies with hread enabled",
+                    ));
+                }
+                let me = self.state.active;
+                let state = determinize_block(
+                    &self.state,
+                    me,
+                    seed,
+                    0,
+                    0,
+                    h0.info,
+                    None,
+                    false,
+                    None,
+                );
+                Ok(Self {
+                    db: self.db.clone(),
+                    state,
+                    seed: self.seed,
+                })
+            }
+            _ => Err(py_err_msg(format!(
+                "determinize requires an h0 policy, got {policy}"
             ))),
         }
     }
