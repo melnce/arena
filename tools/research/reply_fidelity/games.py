@@ -42,11 +42,35 @@ def _strip_meta(step: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in step.items() if k not in ("value", "bot_value", "ply", "ms", "backend")}
 
 
-def _replay_capture(db: Any, rec: dict[str, Any], *, crest_order: str) -> Any | None:
+def _game(
+    db: Any,
+    seed: int,
+    deck_a: dict[str, int],
+    deck_b: dict[str, int],
+    first: str,
+    *,
+    crest_order: str | None = None,
+) -> Any:
     import arena
 
+    if crest_order is not None:
+        try:
+            return arena.Game(
+                db,
+                seed,
+                deck_a,
+                deck_b,
+                first,
+                crest_order=crest_order,
+            )
+        except TypeError:
+            pass
+    return arena.Game(db, seed, deck_a, deck_b, first)
+
+
+def _replay_capture(db: Any, rec: dict[str, Any], *, crest_order: str) -> Any | None:
     try:
-        g = arena.Game(
+        g = _game(
             db,
             int(rec["seed"]),
             rec["deckA"],
@@ -114,10 +138,8 @@ def _replay_record(
     *,
     crest_order: str = "rulebook",
 ) -> Any | None:
-    import arena
-
     try:
-        g = arena.Game(
+        g = _game(
             db,
             int(row["seed"]),
             decks[row["a"]],
