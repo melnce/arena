@@ -655,3 +655,175 @@ def test_defaults_without_early_stop_unchanged() -> None:
     assert args.early_stop is False
     with pytest.raises(SystemExit):
         sweep.parse_args(["--tag", "t", "--candidates", "h0", "--stop-chunk", "4"])
+
+
+def test_serving_class_probabilities_pc_logs() -> None:
+    """Pin PC log reconstructions for futility stop decisions."""
+    thresholds = [0.51]
+    cases = [
+        (777, 1536, 4096 - 1536, 252, 512, 2048 - 512, 0.01073),
+        (777, 1536, 4096 - 1536, 505, 1024, 2048 - 1024, 0.00085),
+        (257, 512, 4096 - 512, 253, 512, 2048 - 512, 0.01932),
+        (253, 512, 4096 - 512, 256, 512, 2048 - 512, 0.01957),
+    ]
+    for w_m, n_m, r_m, w_r, n_r, r_r, want_serving in cases:
+        probs = runlib.class_probabilities(
+            w_m, n_m, r_m, w_r, n_r, r_r, thresholds
+        )
+        assert probs[(True, 1)] == pytest.approx(want_serving, abs=1e-4)
+
+
+def _look_sweep132_at_4() -> dict:
+    w_main, n_main = 777, 1536
+    w_rev, n_rev = 252, 512
+    r_main, r_rev = 4096 - n_main, 2048 - n_rev
+    probs = runlib.class_probabilities(
+        w_main, n_main, r_main, w_rev, n_rev, r_rev, [0.51]
+    )
+    best_cls = max(probs, key=lambda k: probs[k])
+    return {
+        "main_games": n_main,
+        "main_planned": 4096,
+        "reverse_games": n_rev,
+        "reverse_planned": 2048,
+        "games_this_run": n_main + n_rev,
+        "best_prob": probs[best_cls],
+        "serving_prob": probs.get((True, 1), 0.0),
+    }
+
+
+def test_stop_futility_decision_sweep132_look4() -> None:
+    look = _look_sweep132_at_4()
+    look["reverse_planned"] = 2048
+    stop, reason = sweep.decide_finalist_early_stop(
+        look,
+        stop_gamma=0.02,
+        stop_futility=0.02,
+        stop_min_games=1024,
+    )
+    assert stop is True
+    assert reason == "futility"
+
+    stop_off, reason_off = sweep.decide_finalist_early_stop(
+        look,
+        stop_gamma=0.02,
+        stop_futility=None,
+        stop_min_games=1024,
+    )
+    assert stop_off is False
+    assert reason_off is None
+
+
+def test_stop_futility_respects_min_games_and_reverse() -> None:
+    look = _look_sweep132_at_4()
+    stop, reason = sweep.decide_finalist_early_stop(
+        look,
+        stop_gamma=0.02,
+        stop_futility=0.02,
+        stop_min_games=10_000,
+    )
+    assert stop is False and reason is None
+
+    early_rev = {**look, "reverse_games": 0, "reverse_planned": 2048}
+    stop2, _ = sweep.decide_finalist_early_stop(
+        early_rev,
+        stop_gamma=0.02,
+        stop_futility=0.02,
+        stop_min_games=1024,
+    )
+    assert stop2 is False
+
+
+def test_stop_futility_validation() -> None:
+    base = ["--tag", "t", "--candidates", "h0", "--early-stop"]
+    assert sweep.parse_args([*base, "--stop-futility", "0.02"]).stop_futility == 0.02
+    with pytest.raises(SystemExit):
+        sweep.parse_args(["--tag", "t", "--candidates", "h0", "--stop-futility", "0.02"])
+    for bad in ("0", "0.5", "-0.1"):
+        with pytest.raises(SystemExit):
+            sweep.parse_args([*base, "--stop-futility", bad])
+
+
+def test_early_stop_futility_resume(tmp_path: Path) -> None:
+    pytest.importorskip("arena")
+    root = tmp_path / "results"
+    tag = root / "futil"
+    stem = "c01"
+    base_argv = [
+        "--smoke",
+        "--tag",
+        "futil",
+        "--baseline",
+        FAST,
+        "--candidates",
+        "h0:depth=2,beam=2,k=1,nodes=160,value=v0,tt=0",
+        "--root",
+        str(root),
+        "--final-games",
+        "4",
+        "--final-reverse",
+        "2",
+        "--skip-publish",
+    ]
+    assert _run_sweep(base_argv).returncode == 0
+    argv = [
+        *base_argv,
+        "--early-stop",
+        "--stop-gamma",
+        "0.001",
+        "--stop-futility",
+        "0.49",
+        "--stop-min-games",
+        "1",
+        "--seed",
+        "9001",
+        "--force",
+        "--only",
+        "final",
+    ]
+    r = _run_sweep(argv)
+    assert r.returncode == 0, r.stderr or r.stdout
+    run = json.loads((tag / "RUN.json").read_text())
+    rec = run["early_stop"]["finalists"][stem]
+    assert rec["stopped"] is True
+    assert rec.get("stop_reason") == "futility"
+    stopped_at = rec["stopped_at_look"]
+    summary1 = _run_sweep([*argv, "--only", "summary", "--force"])
+    assert summary1.returncode == 0
+    line1 = next(
+        ln for ln in (tag / "SUMMARY.md").read_text().splitlines() if "early stop:" in ln
+    )
+    resumed = _run_sweep(
+        [
+            *base_argv,
+            "--early-stop",
+            "--stop-gamma",
+            "0.001",
+            "--stop-min-games",
+            "1",
+            "--seed",
+            "9001",
+            "--only",
+            "final",
+        ]
+    )
+    assert resumed.returncode == 0
+    run2 = json.loads((tag / "RUN.json").read_text())
+    rec2 = run2["early_stop"]["finalists"][stem]
+    assert rec2["stopped_at_look"] == stopped_at
+    summary2 = _run_sweep(
+        [
+            *base_argv,
+            "--early-stop",
+            "--only",
+            "summary",
+            "--force",
+        ]
+    )
+    assert summary2.returncode == 0
+    line2 = next(
+        ln for ln in (tag / "SUMMARY.md").read_text().splitlines() if "early stop:" in ln
+    )
+    assert line2 == line1
+    assert "futility" in line2
+    assert "better, pooled ≥" not in line2.split("—", 1)[0]
