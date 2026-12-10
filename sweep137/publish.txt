@@ -1,0 +1,5 @@
+From https://github.com/melnce/arena
+   401f884..f1c5931  captures              -> origin/captures
+ * [new branch]      cursor/max-guard-3min -> origin/cursor/max-guard-3min
+   e4614e4..6d50ca6  main                  -> origin/main
+Already up to date.
