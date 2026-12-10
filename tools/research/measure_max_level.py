@@ -13,7 +13,17 @@ from pathlib import Path
 import arena
 
 REPO = Path(__file__).resolve().parents[2]
-CAPTURES = REPO / "captures" / "2026-10"
+
+
+def capture_json_paths() -> list[Path]:
+    out: list[Path] = []
+    base = REPO / "captures"
+    if not base.is_dir():
+        return out
+    for month in sorted(base.iterdir()):
+        if month.is_dir():
+            out.extend(sorted(month.glob("*.json")))
+    return out
 sys.path.insert(0, str(REPO / "py"))
 import review as arena_review  # noqa: E402
 
@@ -30,31 +40,39 @@ def _load_serve():
 
 serve = _load_serve()
 DEFAULT_STRONG = serve.DEFAULT_STRONG
+DEFAULT_MAX = serve.DEFAULT_MAX
 
 
 def spec_threads(spec: str, threads: int) -> str:
     return re.sub(r"threads=\d+", f"threads={threads}", spec)
 
 
-def spec_k_nodes(spec: str, k: int, nodes: int) -> str:
+def spec_deeper_reply(spec: str, oopen: int = 2, hres: int = 1200) -> str:
     out: list[str] = []
+    saw_oopen = False
+    saw_hres = False
     for token in spec.split(","):
-        if token.startswith("k="):
-            out.append(f"k={k}")
-        elif token.startswith("nodes="):
-            out.append(f"nodes={nodes}")
+        if token.startswith("oopen="):
+            out.append(f"oopen={oopen}")
+            saw_oopen = True
+        elif token.startswith("hres="):
+            out.append(f"hres={hres}")
+            saw_hres = True
         else:
             out.append(token)
+    if not saw_hres:
+        out.append(f"hres={hres}")
     return ",".join(out)
 
 
 STRONG_T4 = spec_threads(DEFAULT_STRONG, 4)
+MAX_T4 = spec_threads(DEFAULT_MAX, 4)
 
 CANDIDATES: dict[str, str] = {
     "strong": STRONG_T4,
-    "k32_n128k": spec_k_nodes(STRONG_T4, 32, 128_000),
-    "k32_n256k": spec_k_nodes(STRONG_T4, 32, 256_000),
-    "k64_n256k": spec_k_nodes(STRONG_T4, 64, 256_000),
+    "max_today": MAX_T4,
+    "candidate_a": spec_deeper_reply(STRONG_T4),
+    "candidate_b": spec_deeper_reply(MAX_T4),
 }
 
 
@@ -208,7 +226,7 @@ def pick_turns(all_slices: list[tuple[dict, dict]], target: int = 40) -> list[tu
 
 def main() -> None:
     db = arena.load_cards(str(REPO / "cards"))
-    caps = sorted(CAPTURES.glob("*.json"))
+    caps = capture_json_paths()
     all_slices: list[tuple[dict, dict]] = []
     skipped = 0
     for path in caps:
@@ -256,7 +274,7 @@ def main() -> None:
         "per_turn": {k: summarize_ms(per_turn[k]) for k in CANDIDATES},
         "specs": CANDIDATES,
     }
-    out_path = REPO / "tools" / "research" / "max_level_native_timing.json"
+    out_path = REPO / "tools" / "research" / "max_deeper_native_timing.json"
     out_path.write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(f"\nwrote {out_path}")
 
