@@ -1,6 +1,6 @@
 /** Wall-time guard for the Max bot level (switches to Full strength mid-turn). */
 
-export const MAX_TURN_GUARD_MS = 70_000;
+export const MAX_TURN_GUARD_MS = 180_000;
 
 let botTurnWallStart: number | null = null;
 let clock: () => number = () => Date.now();

@@ -12,7 +12,7 @@ export const STORED_SERVED_MAX = "served:max";
 export const STORED_SERVED_CHEAT = "served:cheat";
 
 export const MAX_POLICY_LABEL =
-  "Max (slow, up to about a minute per turn)";
+  "Max (slow, up to about three minutes per turn)";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
