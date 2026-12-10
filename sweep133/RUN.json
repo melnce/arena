@@ -1,0 +1,291 @@
+{
+  "argv": [
+    "C:\\Users\\agban\\projects\\arena\\.venv\\Scripts\\python.exe",
+    "C:\\Users\\agban\\projects\\arena\\py\\sweep.py",
+    "--tag",
+    "sweep133",
+    "--seed",
+    "133",
+    "--pool",
+    "meta",
+    "--baseline",
+    "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=results/run112/leaf112rq.json,mull=leaf,mulls=256,osteps=12",
+    "--screen-games",
+    "2",
+    "--final-games",
+    "16",
+    "--final-reverse",
+    "8",
+    "--tp-games",
+    "1",
+    "--finalists",
+    "1",
+    "--candidates",
+    "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=2,onext=0,deal=block,net=results/run112/leaf112rq.json,mull=leaf,mulls=256,osteps=12,hres=1200",
+    "--early-stop",
+    "--stop-thresholds",
+    "0.51",
+    "--publish"
+  ],
+  "git": "f6306e8c5db7b9df4c3b569c33284564ff2a69b7",
+  "python": "3.13.5 (tags/v3.13.5:6cb20a2, Jun 11 2025, 16:15:46) [MSC v.1943 64 bit (AMD64)]",
+  "cpu_count": 28,
+  "stages": {
+    "screen": {
+      "start": "2026-12-09T19:49:42.189341+00:00",
+      "end": "2026-12-09T21:38:08.196461+00:00"
+    },
+    "final": {
+      "start": "2026-12-10T09:59:03.145625+00:00",
+      "end": "2026-12-10T14:54:59.929951+00:00"
+    },
+    "summary": {
+      "start": "2026-12-10T14:54:59.959504+00:00",
+      "end": "2026-12-10T14:54:59.990777+00:00"
+    },
+    "publish": {
+      "start": "2026-12-10T14:55:00.057349+00:00"
+    }
+  },
+  "final_game_offset": 2,
+  "record_games": true,
+  "sizing": {
+    "pool": "meta",
+    "decks": [
+      "meta-abyss-aggro",
+      "meta-abyss-midrange",
+      "meta-dragon-aggro",
+      "meta-dragon-ramp",
+      "meta-forest-combo",
+      "meta-haven-amulet",
+      "meta-haven-evo",
+      "meta-haven-kukishiro",
+      "meta-portal-af",
+      "meta-portal-cutthroat",
+      "meta-portal-evo",
+      "meta-rune-crystal",
+      "meta-rune-spell",
+      "meta-rune-test-subject",
+      "meta-sword-loot",
+      "meta-sword-rally"
+    ],
+    "n_decks": 16,
+    "pairs": 256,
+    "games_per_pair": {
+      "screen": 2,
+      "final": 16,
+      "reverse": 8,
+      "tp": 1
+    },
+    "totals": {
+      "screen": 512,
+      "final": 4096,
+      "reverse": 2048,
+      "tp": 256
+    },
+    "target_games": null,
+    "block": "pool: meta\ndecks: 16 (meta-abyss-aggro, meta-abyss-midrange, meta-dragon-aggro, meta-dragon-ramp, meta-forest-combo, meta-haven-amulet, meta-haven-evo, meta-haven-kukishiro, meta-portal-af, meta-portal-cutthroat, meta-portal-evo, meta-rune-crystal, meta-rune-spell, meta-rune-test-subject, meta-sword-loot, meta-sword-rally)\npairs: 256 (16 x 16, mirrors included)\nscreen    2 games/pair x 256 =   512\nfinal    16 games/pair x 256 =  4096\nreverse   8 games/pair x 256 =  2048\ntp        1 games/pair x 256 =   256"
+  },
+  "finalist_decisions": [
+    {
+      "index": 1,
+      "spec": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=2,onext=0,deal=block,net=results/run112/leaf112rq.json,mull=leaf,mulls=256,osteps=12,hres=1200",
+      "decision": "finalist"
+    }
+  ],
+  "early_stop": {
+    "chunk": 2,
+    "thresholds": [
+      0.51
+    ],
+    "gamma": 0.02,
+    "min_games": 1024,
+    "combine": null,
+    "finalists": {
+      "c01": {
+        "looks": [
+          {
+            "main_games": 512,
+            "main_planned": 4096,
+            "reverse_games": 0,
+            "reverse_planned": 2048,
+            "main_rate": 0.548828125,
+            "reverse_rate": 0.0,
+            "class_probs": {
+              "not better, pooled < 0.51": 0.43273837669697296,
+              "not better, pooled \u2265 0.51": 0.11398627145408552,
+              "better, pooled \u2265 0.51": 0.4532753518489415
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 0.4532753518489415,
+            "games_this_run": 512
+          },
+          {
+            "main_games": 512,
+            "main_planned": 4096,
+            "reverse_games": 512,
+            "reverse_planned": 2048,
+            "main_rate": 0.548828125,
+            "reverse_rate": 0.515625,
+            "class_probs": {
+              "not better, pooled < 0.51": 0.03389621696152083,
+              "not better, pooled \u2265 0.51": 0.6115507911788394,
+              "better, pooled \u2265 0.51": 0.3545529918596398
+            },
+            "best_class": "not better, pooled \u2265 0.51",
+            "best_prob": 0.6115507911788394,
+            "games_this_run": 1024
+          },
+          {
+            "main_games": 1024,
+            "main_planned": 4096,
+            "reverse_games": 512,
+            "reverse_planned": 2048,
+            "main_rate": 0.53125,
+            "reverse_rate": 0.515625,
+            "class_probs": {
+              "not better, pooled < 0.51": 0.07350245143947581,
+              "not better, pooled \u2265 0.51": 0.596818230378751,
+              "better, pooled \u2265 0.51": 0.3296793181817732
+            },
+            "best_class": "not better, pooled \u2265 0.51",
+            "best_prob": 0.596818230378751,
+            "games_this_run": 1536
+          },
+          {
+            "main_games": 1536,
+            "main_planned": 4096,
+            "reverse_games": 512,
+            "reverse_planned": 2048,
+            "main_rate": 0.5455729166666666,
+            "reverse_rate": 0.515625,
+            "class_probs": {
+              "not better, pooled < 0.51": 0.002866528507841747,
+              "not better, pooled \u2265 0.51": 0.6235135953763206,
+              "better, pooled \u2265 0.51": 0.3736198761158376
+            },
+            "best_class": "not better, pooled \u2265 0.51",
+            "best_prob": 0.6235135953763206,
+            "games_this_run": 2048
+          },
+          {
+            "main_games": 1536,
+            "main_planned": 4096,
+            "reverse_games": 1024,
+            "reverse_planned": 2048,
+            "main_rate": 0.5455729166666666,
+            "reverse_rate": 0.5263671875,
+            "class_probs": {
+              "not better, pooled < 0.51": 7.095742605286491e-05,
+              "not better, pooled \u2265 0.51": 0.3383508162043792,
+              "better, pooled \u2265 0.51": 0.661578226369568
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 0.661578226369568,
+            "games_this_run": 2560
+          },
+          {
+            "main_games": 2048,
+            "main_planned": 4096,
+            "reverse_games": 1024,
+            "reverse_planned": 2048,
+            "main_rate": 0.53759765625,
+            "reverse_rate": 0.5263671875,
+            "class_probs": {
+              "not better, pooled < 0.51": 9.246464071367972e-05,
+              "not better, pooled \u2265 0.51": 0.3388574438932561,
+              "better, pooled \u2265 0.51": 0.6610500914660303
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 0.6610500914660303,
+            "games_this_run": 3072
+          },
+          {
+            "main_games": 2560,
+            "main_planned": 4096,
+            "reverse_games": 1024,
+            "reverse_planned": 2048,
+            "main_rate": 0.541015625,
+            "reverse_rate": 0.5263671875,
+            "class_probs": {
+              "not better, pooled < 0.51": 8.550519864212093e-07,
+              "not better, pooled \u2265 0.51": 0.3375540009154754,
+              "better, pooled \u2265 0.51": 0.6624451440325383
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 0.6624451440325383,
+            "games_this_run": 3584
+          },
+          {
+            "main_games": 2560,
+            "main_planned": 4096,
+            "reverse_games": 1536,
+            "reverse_planned": 2048,
+            "main_rate": 0.541015625,
+            "reverse_rate": 0.5338541666666666,
+            "class_probs": {
+              "not better, pooled < 0.51": 1.7049421257327233e-10,
+              "not better, pooled \u2265 0.51": 0.028628441055788507,
+              "better, pooled \u2265 0.51": 0.9713715587737173
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 0.9713715587737173,
+            "games_this_run": 4096
+          },
+          {
+            "main_games": 3072,
+            "main_planned": 4096,
+            "reverse_games": 1536,
+            "reverse_planned": 2048,
+            "main_rate": 0.54296875,
+            "reverse_rate": 0.5338541666666666,
+            "class_probs": {
+              "not better, pooled < 0.51": 2.0330980579264678e-16,
+              "not better, pooled \u2265 0.51": 0.028618424632611522,
+              "better, pooled \u2265 0.51": 0.9713815753673883
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 0.9713815753673883,
+            "games_this_run": 4608
+          },
+          {
+            "main_games": 3584,
+            "main_planned": 4096,
+            "reverse_games": 1536,
+            "reverse_planned": 2048,
+            "main_rate": 0.5421316964285714,
+            "reverse_rate": 0.5338541666666666,
+            "class_probs": {
+              "not better, pooled < 0.51": 1.0962726018708119e-24,
+              "not better, pooled \u2265 0.51": 0.02861842425559564,
+              "better, pooled \u2265 0.51": 0.9713815757444043
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 0.9713815757444043,
+            "games_this_run": 5120
+          },
+          {
+            "main_games": 3584,
+            "main_planned": 4096,
+            "reverse_games": 2048,
+            "reverse_planned": 2048,
+            "main_rate": 0.5421316964285714,
+            "reverse_rate": 0.5400390625,
+            "class_probs": {
+              "not better, pooled < 0.51": 2.684577425065563e-62,
+              "not better, pooled \u2265 0.51": 2.3376598296510567e-20,
+              "better, pooled \u2265 0.51": 1.0
+            },
+            "best_class": "better, pooled \u2265 0.51",
+            "best_prob": 1.0,
+            "games_this_run": 5632
+          }
+        ],
+        "stopped": true,
+        "stopped_at_look": 11,
+        "settled_class": "better, pooled \u2265 0.51",
+        "settled_prob": 1.0
+      }
+    }
+  }
+}

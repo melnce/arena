@@ -1,0 +1,8 @@
+From https://github.com/melnce/arena
+ * [new branch]      bots/futility-on-7e036617 -> origin/bots/futility-on-7e036617
+ * [new branch]      bots/leafavg-on-f6306e8c -> origin/bots/leafavg-on-f6306e8c
+   40e462b..401f884  captures              -> origin/captures
+ * [new branch]      cursor/leaf-average   -> origin/cursor/leaf-average
+ * [new branch]      cursor/sweep-futility -> origin/cursor/sweep-futility
+   a12976d..825cd43  main                  -> origin/main
+Already up to date.
