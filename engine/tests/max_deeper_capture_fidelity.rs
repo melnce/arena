@@ -159,7 +159,6 @@ struct Moment {
     game_id: String,
     turn: u32,
     ply: usize,
-    human: PlayerId,
     seed: u64,
 }
 
@@ -196,7 +195,6 @@ fn collect_moments(db: &CardDb, cap: &Value) -> Vec<Moment> {
                     .to_string(),
                 turn: turn_no.max(1),
                 ply,
-                human,
                 seed: bot_seed_at_ply(cap, human, ply),
             });
         }
@@ -225,7 +223,7 @@ fn pick_moments(all: &mut [Moment], target: usize) -> Vec<Moment> {
     for (i, m) in all.iter().enumerate() {
         pools[bucket(m)].push(i);
     }
-    let per = (target + 2) / 3;
+    let per = target.div_ceil(3);
     let mut chosen = Vec::new();
     let mut seen_games = std::collections::HashSet::new();
     for pool in &mut pools {
@@ -244,7 +242,7 @@ fn pick_moments(all: &mut [Moment], target: usize) -> Vec<Moment> {
         }
     }
     if chosen.len() < target {
-        let mut rest: Vec<_> = all.iter().cloned().collect();
+        let mut rest = all.to_vec();
         rest.sort_by_key(|m| (m.turn, m.game_id.clone()));
         for m in rest {
             if chosen.len() >= target {
@@ -379,7 +377,7 @@ fn capture_choose_job_fidelity() {
         }
         for m in &picked {
             let cap = by_game.get(&m.game_id).expect("cap for game_id");
-            let st = replay_to(&db, &cap, m.ply).expect("replay");
+            let st = replay_to(&db, cap, m.ply).expect("replay");
             let (ni, nv) = native_choose(spec, &db, &st, m.seed);
             let (ji, jv) = drive_job(spec, &db, &st, m.seed);
             if ni == ji {
