@@ -723,6 +723,20 @@ pub struct SearchStats {
     pub opp_next_own_wins: u64,
     /// Reply lines scored after the greedy next bot turn (`onextleaf`, with `onext>0`).
     pub opp_next_leaf: u64,
+    /// Whole-turn `bestof` plans built.
+    pub bestof_plans: u64,
+    /// Planned actions replayed without re-search.
+    pub bestof_steps_followed: u64,
+    /// Plan dropped because the live view or legal set diverged.
+    pub bestof_divergences: u64,
+    /// Fresh plans after a divergence this turn.
+    pub bestof_replans: u64,
+    /// Plans where the kept index was not `0`.
+    pub bestof_kept_not_zero: u64,
+    /// Plans where candidates' first actions differed.
+    pub bestof_first_actions_differ: u64,
+    /// End-state judge calls (`opponent_value` per judge world).
+    pub bestof_judge_calls: u64,
 }
 
 impl SearchStats {
@@ -802,6 +816,13 @@ impl SearchStats {
         self.opp_next_nodes += other.opp_next_nodes;
         self.opp_next_own_wins += other.opp_next_own_wins;
         self.opp_next_leaf += other.opp_next_leaf;
+        self.bestof_plans += other.bestof_plans;
+        self.bestof_steps_followed += other.bestof_steps_followed;
+        self.bestof_divergences += other.bestof_divergences;
+        self.bestof_replans += other.bestof_replans;
+        self.bestof_kept_not_zero += other.bestof_kept_not_zero;
+        self.bestof_first_actions_differ += other.bestof_first_actions_differ;
+        self.bestof_judge_calls += other.bestof_judge_calls;
     }
 }
 
@@ -1022,6 +1043,14 @@ pub struct H0 {
     pub hreadm: u32,
     /// Per-turn world base cache (`wseed=turn` only; not in `spec()`).
     turn_world_cache: Option<TurnWorldCache>,
+    /// Whole-turn plan count (`1` = off). Default `1`.
+    pub bestof: u32,
+    /// Judge worlds per plan end state. Default `16`.
+    pub bestofk: u32,
+    /// Re-plans allowed per turn after divergence. Default `2`.
+    pub bestofre: u32,
+    /// In-flight turn plan (`bestof>1` only; not in `spec()`).
+    pub(crate) bestof_runtime: job::bestof::BestofRuntime,
 }
 
 impl Default for H0 {
@@ -1092,6 +1121,10 @@ impl Default for H0 {
             hread: None,
             hreadm: 256,
             turn_world_cache: None,
+            bestof: 1,
+            bestofk: 16,
+            bestofre: 2,
+            bestof_runtime: job::bestof::BestofRuntime::default(),
         }
     }
 }
@@ -1242,13 +1275,17 @@ impl H0 {
             });
     }
 
-    fn hread_deal(&self) -> Option<HreadDeal> {
+    pub(crate) fn hread_deal(&self) -> Option<HreadDeal> {
         self.hread.map(|(eps_fa, eps_s, delta)| HreadDeal {
             eps_fa,
             eps_s,
             delta,
             m: self.hreadm,
         })
+    }
+
+    pub(crate) fn reset_turn_world_cache(&mut self) {
+        self.turn_world_cache = None;
     }
 
     fn root_world_seeds(
@@ -2960,7 +2997,7 @@ fn try_bot_end_turn(
     true
 }
 
-fn bot_turn_still_active(state: &State, me: PlayerId) -> bool {
+pub(crate) fn bot_turn_still_active(state: &State, me: PlayerId) -> bool {
     acting_player(state) == me
         && !matches!(state.phase, Phase::Terminal)
         && matches!(

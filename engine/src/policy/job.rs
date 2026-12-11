@@ -1,5 +1,7 @@
 //! H0 decision job: one `choose` split into steps for multi-instance wasm workers.
 
+pub(crate) mod bestof;
+
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -41,14 +43,14 @@ pub(super) fn choose_sync(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum JobExecMode {
+pub(super) enum JobExecMode {
     /// Search only (kill already handled by the job driver).
     ViaJobPostKill,
     /// Native `choose` parallelism when configured.
     Direct,
 }
 
-struct PreparedRoots {
+pub(super) struct PreparedRoots {
     me: PlayerId,
     cand: Vec<usize>,
     subset: Vec<Action>,
@@ -357,7 +359,7 @@ fn pick_after_world_merge(
     chosen
 }
 
-fn run_h0_decision_mode(
+pub(super) fn run_h0_decision_mode(
     h: &mut H0,
     db: &CardDb,
     state: &State,
@@ -392,6 +394,11 @@ fn run_h0_decision_mode(
         }
         h.last_path = Some(ChoosePath::SingleLegal);
         return 0;
+    }
+    if mode == JobExecMode::Direct {
+        if let Some(ix) = bestof::try_bestof_choose(h, db, state, legal, rng) {
+            return ix;
+        }
     }
     if matches!(state.phase, Phase::Mulligan { .. }) {
         let idx = h.choose_mulligan(db, state, legal, rng);
@@ -1030,7 +1037,15 @@ pub struct H0Job {
 
 fn parse_h0_spec(spec: &str) -> Result<H0, String> {
     match AnyPolicy::parse_spec(spec)? {
-        AnyPolicy::H0(h) => Ok(h),
+        AnyPolicy::H0(h) => {
+            if h.bestof > 1 {
+                return Err(format!(
+                    "h0 job mode does not support bestof>1 (got bestof={})",
+                    h.bestof
+                ));
+            }
+            Ok(h)
+        }
         _ => Err(format!("h0 job requires an h0 policy spec, got '{spec}'")),
     }
 }
