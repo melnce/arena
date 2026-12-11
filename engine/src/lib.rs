@@ -55,6 +55,7 @@ pub use lethal::{
 };
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
+pub use policy::{bot_plan_view_eq, bot_plan_view_key};
 pub use policy::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
     builtin_order_v59, builtin_value_v106, builtin_value_v64, builtin_value_v65, builtin_value_v66,
