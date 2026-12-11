@@ -120,12 +120,19 @@ fn write_h0_bestof_measurement_doc() {
         };
         let mut walls = Vec::with_capacity(starts.len());
         let mut stats = arena_engine::policy::SearchStats::default();
-        for (st, seed) in &starts {
+        for (i, (st, seed)) in starts.iter().enumerate() {
             let t0 = Instant::now();
             play_one_turn(&mut h, &db, st, *seed);
-            walls.push(t0.elapsed().as_secs_f64());
+            let wall = t0.elapsed().as_secs_f64();
+            walls.push(wall);
             stats.add(&h.stats);
             h.reset_stats();
+            eprintln!(
+                "{label} {}/{} turn={} wall={wall:.2}s",
+                i + 1,
+                starts.len(),
+                st.turn
+            );
         }
         let mean = walls.iter().sum::<f64>() / n;
         let mut sorted = walls;
