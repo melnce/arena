@@ -427,6 +427,7 @@ const DEFAULT_HRES: u32 = 200;
 
 /// Per-decision search counters, accumulated across [`H0::choose`] calls.
 #[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct SearchStats {
     /// `choose` invocations.
     pub decisions: u64,
@@ -591,6 +592,27 @@ pub struct SearchStats {
     /// Sweeps that found a glance-level bot kill on those leaves.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub ownkill_found: u64,
+    /// Whole-turn `bestof` plans built.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub bestof_plans: u64,
+    /// Planned actions replayed without re-search.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub bestof_steps_followed: u64,
+    /// Plan dropped because the live view or legal set diverged.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub bestof_divergences: u64,
+    /// Fresh plans after a divergence this turn.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub bestof_replans: u64,
+    /// Plans where the kept index was not `0`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub bestof_kept_not_zero: u64,
+    /// Plans where candidates' first actions differed.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub bestof_first_actions_differ: u64,
+    /// End-state judge calls (`opponent_value` per judge world).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub bestof_judge_calls: u64,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -677,6 +699,13 @@ impl SearchStats {
         self.worlds_scored += other.worlds_scored;
         self.ownkill_checks += other.ownkill_checks;
         self.ownkill_found += other.ownkill_found;
+        self.bestof_plans += other.bestof_plans;
+        self.bestof_steps_followed += other.bestof_steps_followed;
+        self.bestof_divergences += other.bestof_divergences;
+        self.bestof_replans += other.bestof_replans;
+        self.bestof_kept_not_zero += other.bestof_kept_not_zero;
+        self.bestof_first_actions_differ += other.bestof_first_actions_differ;
+        self.bestof_judge_calls += other.bestof_judge_calls;
     }
 }
 
@@ -918,6 +947,14 @@ pub struct H0 {
     pub hreadm: u32,
     /// Per-turn world base cache (`wseed=turn` only; not in `spec()`).
     turn_world_cache: Option<TurnWorldCache>,
+    /// Whole-turn plan count (`1` = off). Default `1`.
+    pub bestof: u32,
+    /// Judge worlds per plan end state. Default `16`.
+    pub bestofk: u32,
+    /// Re-plans allowed per turn after divergence. Default `2`.
+    pub bestofre: u32,
+    /// In-flight turn plan (`bestof>1` only; not in `spec()`).
+    pub(crate) bestof_runtime: job::bestof::BestofRuntime,
 }
 
 impl Default for H0 {
@@ -996,6 +1033,10 @@ impl Default for H0 {
             hread: None,
             hreadm: 256,
             turn_world_cache: None,
+            bestof: 1,
+            bestofk: 16,
+            bestofre: 2,
+            bestof_runtime: job::bestof::BestofRuntime::default(),
         }
     }
 }
@@ -1276,6 +1317,20 @@ impl H0 {
 
     pub fn reset_stats(&mut self) {
         self.stats = SearchStats::default();
+    }
+
+    pub(crate) fn reset_turn_world_cache(&mut self) {
+        self.turn_world_cache = None;
+    }
+
+    /// Judged values of the most recent `bestof` plan candidates (index order).
+    pub fn bestof_plan_values(&self) -> &[f32] {
+        self.bestof_runtime.last_values()
+    }
+
+    /// Index of the kept plan in [`Self::bestof_plan_values`] (ties → lowest).
+    pub fn bestof_kept_index(&self) -> u32 {
+        self.bestof_runtime.last_kept()
     }
 }
 
@@ -3451,7 +3506,16 @@ fn own_kill_reply_sweep(
     }
     stats.ownkill_checks += 1;
     let mut scratch = SearchStats::default();
-    let found = opp_lethal_sweep(db, state, me.opponent(), nodes, cap, line, eval, &mut scratch);
+    let found = opp_lethal_sweep(
+        db,
+        state,
+        me.opponent(),
+        nodes,
+        cap,
+        line,
+        eval,
+        &mut scratch,
+    );
     if found {
         stats.ownkill_found += 1;
     }
@@ -3509,17 +3573,8 @@ fn resolve_ownkill_reply_minimum(
         }
         checked[i] = true;
         let before = lines[i].0;
-        lines[i].0 = apply_ownkill_reply_leaf(
-            db,
-            &lines[i].1,
-            me,
-            nodes,
-            cap,
-            line,
-            eval,
-            stats,
-            before,
-        );
+        lines[i].0 =
+            apply_ownkill_reply_leaf(db, &lines[i].1, me, nodes, cap, line, eval, stats, before);
         if lines[i].0 <= before {
             break;
         }
@@ -3874,10 +3929,8 @@ fn opponent_open_search(
         .filter_map(|(i, c)| c.state.as_ref().map(|s| (i, c.v, s.clone())))
         .collect();
     if !with_state.is_empty() {
-        let mut scratch: Vec<(f32, State)> = with_state
-            .iter()
-            .map(|(_, v, s)| (*v, s.clone()))
-            .collect();
+        let mut scratch: Vec<(f32, State)> =
+            with_state.iter().map(|(_, v, s)| (*v, s.clone())).collect();
         resolve_ownkill_reply_minimum(db, me, nodes, cap, line, eval, stats, &mut scratch);
         for (j, (idx, _, _)) in with_state.iter().enumerate() {
             candidates[*idx].v = scratch[j].0;
@@ -3886,10 +3939,7 @@ fn opponent_open_search(
     let best_i = candidates
         .iter()
         .enumerate()
-        .min_by(|(_, a), (_, b)| {
-            a.v.partial_cmp(&b.v)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
+        .min_by(|(_, a), (_, b)| a.v.partial_cmp(&b.v).unwrap_or(std::cmp::Ordering::Equal))
         .map(|(i, _)| i)?;
     let best = &candidates[best_i];
     if best.v.is_finite() {
@@ -3993,9 +4043,7 @@ fn opponent_reply(
             );
         }
         let raw_g = eval.value(&s, me);
-        let raised_g = apply_ownkill_reply_leaf(
-            db, &s, me, nodes, cap, line, eval, stats, raw_g,
-        );
+        let raised_g = apply_ownkill_reply_leaf(db, &s, me, nodes, cap, line, eval, stats, raw_g);
         let (g, g_end) = opp_next_cap_value(
             db,
             &s,

@@ -1,5 +1,7 @@
 //! H0 decision job: one `choose` split into steps for multi-instance wasm workers.
 
+pub(crate) mod bestof;
+
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -155,8 +157,7 @@ fn partial_leader_runner_up(
             ranked.push((j, votes[j], agg(j, c)));
         }
         ranked.sort_by(|a, b| {
-            b.1
-                .cmp(&a.1)
+            b.1.cmp(&a.1)
                 .then_with(|| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal))
                 .then_with(|| a.0.cmp(&b.0))
         });
@@ -168,8 +169,7 @@ fn partial_leader_runner_up(
             ranked.push((j, 0, agg(j, c)));
         }
         ranked.sort_by(|a, b| {
-            b.2
-                .partial_cmp(&a.2)
+            b.2.partial_cmp(&a.2)
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| a.0.cmp(&b.0))
         });
@@ -183,10 +183,8 @@ fn partial_leader_runner_up(
 fn kstop_significant(world_results: &[WorldSearchResult], b: usize, s: usize, h: &H0) -> bool {
     let mut diffs = Vec::with_capacity(world_results.len());
     for wr in world_results {
-        if let (Some(vb), Some(vs)) = (
-            world_candidate_agg(wr, b, h),
-            world_candidate_agg(wr, s, h),
-        ) {
+        if let (Some(vb), Some(vs)) = (world_candidate_agg(wr, b, h), world_candidate_agg(wr, s, h))
+        {
             diffs.push(vb - vs);
         }
     }
@@ -293,8 +291,7 @@ fn run_alloc_world_searches(
             recording,
         )
     };
-    let kstop_on =
-        h.kstop > 0.0 && mode == JobExecMode::Direct && h.alloc == Alloc::World;
+    let kstop_on = h.kstop > 0.0 && mode == JobExecMode::Direct && h.alloc == Alloc::World;
     let batch = h.kbatch.max(1) as usize;
     let mut world_results: Vec<WorldSearchResult> = Vec::with_capacity(roots.len());
     let mut world_nodes_sum = 0u32;
@@ -309,10 +306,7 @@ fn run_alloc_world_searches(
                     .map(|_| std::sync::Mutex::new(None))
                     .collect();
                 let next = AtomicUsize::new(r);
-                let workers = h
-                    .threads
-                    .min((batch_end - r) as u32)
-                    .max(1) as usize;
+                let workers = h.threads.min((batch_end - r) as u32).max(1) as usize;
                 std::thread::scope(|s| {
                     for _ in 0..workers {
                         s.spawn(|| loop {
@@ -384,15 +378,9 @@ fn run_alloc_world_searches(
                 world_results.push(wr);
             }
             if world_results.len() as u32 >= h.kmin {
-                if let Some((b, s)) = partial_leader_runner_up(
-                    acc,
-                    n,
-                    worst,
-                    best,
-                    votes,
-                    h.wargmax,
-                    h,
-                ) {
+                if let Some((b, s)) =
+                    partial_leader_runner_up(acc, n, worst, best, votes, h.wargmax, h)
+                {
                     if kstop_significant(&world_results, b, s, h) {
                         break;
                     }
@@ -711,6 +699,11 @@ fn run_h0_decision_mode(
     } else {
         None
     };
+    if mode == JobExecMode::Direct {
+        if let Some(ix) = bestof::try_bestof_choose(h, db, state, legal, rng) {
+            return ix;
+        }
+    }
     if legal.len() <= 1 {
         if recording {
             let mut rec =
@@ -1319,7 +1312,15 @@ pub struct H0Job {
 
 fn parse_h0_spec(spec: &str) -> Result<H0, String> {
     match AnyPolicy::parse_spec(spec)? {
-        AnyPolicy::H0(h) => Ok(h),
+        AnyPolicy::H0(h) => {
+            if h.bestof > 1 {
+                return Err(format!(
+                    "h0 job mode does not support bestof>1 (got bestof={})",
+                    h.bestof
+                ));
+            }
+            Ok(h)
+        }
         _ => Err(format!("h0 job requires an h0 policy spec, got '{spec}'")),
     }
 }
