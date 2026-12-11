@@ -567,6 +567,10 @@ const INF: f32 = 1.0e9;
 const DEFAULT_WV: f32 = 80.0;
 const DEFAULT_HRES: u32 = 200;
 
+fn is_zero_u64(x: &u64) -> bool {
+    *x == 0
+}
+
 /// Per-decision search counters, accumulated across [`H0::choose`] calls.
 #[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SearchStats {
@@ -724,18 +728,25 @@ pub struct SearchStats {
     /// Reply lines scored after the greedy next bot turn (`onextleaf`, with `onext>0`).
     pub opp_next_leaf: u64,
     /// Whole-turn `bestof` plans built.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_plans: u64,
     /// Planned actions replayed without re-search.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_steps_followed: u64,
     /// Plan dropped because the live view or legal set diverged.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_divergences: u64,
     /// Fresh plans after a divergence this turn.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_replans: u64,
     /// Plans where the kept index was not `0`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_kept_not_zero: u64,
     /// Plans where candidates' first actions differed.
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_first_actions_differ: u64,
     /// End-state judge calls (`opponent_value` per judge world).
+    #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_judge_calls: u64,
 }
 
