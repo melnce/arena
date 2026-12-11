@@ -1,0 +1,12 @@
+---
+description: Model policy for every agent and subagent in this repository (no paid extra usage)
+alwaysApply: true
+---
+
+# Model policy
+
+Nothing in this repository may be billed as paid extra usage (owner's rule, 2026-12-06, clarified 2026-12-07). Usage inside the plan's included pool is fine, whatever model serves it.
+
+- Subagents you start yourself: use `grok-worker` (work that needs judgement: code changes, tests, investigation) or `composer-worker` (mechanical edits, file searches, summaries of long output) from `.cursor/agents/`. If you start any other subagent, set its model explicitly to `cursor-grok-4.6-high` or `composer-2.5`.
+- Never name a Claude, GPT or Gemini model or a `-fast` variant for any subagent: a named third-party model is billed outside the included pool.
+- Cursor's built-in browser, computer-use, screenshot, video-review and exploration helpers are fine: let Cursor choose their model and do not set one for them.
