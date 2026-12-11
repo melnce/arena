@@ -1,6 +1,8 @@
 //! Whole-turn planning (`bestof>1`): simulate several bot turns on one
 //! determinized copy, judge end states, follow the best plan during the live turn.
 
+use std::collections::BTreeSet;
+
 use super::super::{bot_turn_still_active, Deal, SearchStats, H0};
 use super::{run_h0_decision_mode, JobExecMode};
 use crate::action::{acting_player, Action};
@@ -39,6 +41,11 @@ pub struct BestofRuntime {
     me: crate::ids::PlayerId,
     plan: Option<ActivePlan>,
     replans: u32,
+    /// Once the re-plan budget is spent (or the first plan diverged with
+    /// `bestofre=0`), later decisions this turn must not plan again.
+    planning_closed: bool,
+    last_values: Vec<f32>,
+    last_kept: u32,
 }
 
 impl Default for BestofRuntime {
@@ -49,6 +56,9 @@ impl Default for BestofRuntime {
             me: crate::ids::PlayerId::A,
             plan: None,
             replans: 0,
+            planning_closed: false,
+            last_values: Vec::new(),
+            last_kept: 0,
         }
     }
 }
@@ -63,6 +73,9 @@ impl BestofRuntime {
         {
             self.plan = None;
             self.replans = 0;
+            self.planning_closed = false;
+            self.last_values.clear();
+            self.last_kept = 0;
             self.turn = state.turn;
             self.active = state.active;
             self.me = me;
@@ -74,6 +87,14 @@ impl BestofRuntime {
             stats.bestof_divergences += 1;
         }
         self.plan = None;
+    }
+
+    pub fn last_values(&self) -> &[f32] {
+        &self.last_values
+    }
+
+    pub fn last_kept(&self) -> u32 {
+        self.last_kept
     }
 }
 
@@ -196,13 +217,16 @@ fn make_plan(
     let mut end_state = base.clone();
     let mut first_actions_differ = false;
     let mut first_action: Option<Action> = None;
+    let mut values = Vec::with_capacity(n as usize);
     h.stats.bestof_plans += 1;
     for i in 0..n {
         let (steps, end) = rollout_bot_turn(h, db, base.clone(), me, plan_seed, i);
         let mut judge_h = h.clone();
         judge_h.bestof = 1;
         judge_h.reset_turn_world_cache();
+        judge_h.stats = SearchStats::default();
         let v = judge_end_value(&mut judge_h, db, &end, me, plan_seed);
+        values.push(v);
         h.stats.accum(&judge_h.stats);
         if let Some(a0) = steps.first() {
             match &first_action {
@@ -224,6 +248,8 @@ fn make_plan(
     if first_actions_differ {
         h.stats.bestof_first_actions_differ += 1;
     }
+    h.bestof_runtime.last_values = values;
+    h.bestof_runtime.last_kept = best_i;
     let _ = end_state;
     ActivePlan {
         judged_value: best_v,
@@ -245,6 +271,7 @@ pub fn bot_plan_view_eq(a: &State, b: &State, me: crate::ids::PlayerId) -> bool 
 fn normalize_plan_view(state: &State, me: crate::ids::PlayerId) -> State {
     let mut s = state.clone();
     let opp = me.opponent();
+    // Own deck order is resampled; sort while instance ids still distinguish copies.
     {
         let mut deck: Vec<CardInstance> = s.player(me).deck.iter().cloned().collect();
         deck.sort_by_key(|c| (c.card.0, c.id));
@@ -257,25 +284,76 @@ fn normalize_plan_view(state: &State, me: crate::ids::PlayerId) -> State {
         for id in additions {
             *add_left.entry(id).or_insert(0) += 1;
         }
-        let hand_len = s.player(opp).hand.len();
-        let mut new_hand = Vec::with_capacity(hand_len);
-        for inst in s.player(opp).hand.iter() {
-            if take_one_pub(&mut add_left, inst.card) {
-                new_hand.push(inst.clone());
+        // Same packing as `determinize_open_opponent`: known/fused keep their
+        // relative order, unknown slots are filled after them (identities and
+        // order of those slots are resampled).
+        let hand: Vec<CardInstance> = s.player(opp).hand.iter().cloned().collect();
+        let mut known = Vec::new();
+        let mut unknown = 0usize;
+        for inst in hand {
+            if inst.flags.was_fused || take_one_pub(&mut add_left, inst.card) {
+                known.push(inst);
             } else {
-                new_hand.push(anonymous_hidden(inst.id));
+                unknown += 1;
             }
         }
-        s.player_mut(opp).hand = new_hand.into();
+        for _ in 0..unknown {
+            known.push(anonymous_hidden(0));
+        }
+        s.player_mut(opp).hand = known.into();
         let deck_len = s.player(opp).deck.len();
         s.player_mut(opp).deck.clear();
-        for i in 0..deck_len {
-            s.player_mut(opp)
-                .deck
-                .push(anonymous_hidden(0x8000_0000 + i as u32));
+        for _ in 0..deck_len {
+            s.player_mut(opp).deck.push(anonymous_hidden(0));
         }
     }
+    {
+        let mut hidden: BTreeSet<u32> = BTreeSet::new();
+        for &id in s.player(opp).hidden_removals.iter() {
+            hidden.insert(id);
+        }
+        for &id in s.player(opp).hidden_cemetery_restores.iter() {
+            hidden.insert(id);
+        }
+        if !hidden.is_empty() {
+            let mut cemetery: Vec<CardInstance> = s.player(opp).cemetery.iter().cloned().collect();
+            for c in &mut cemetery {
+                if hidden.contains(&c.id) {
+                    *c = anonymous_hidden(0);
+                }
+            }
+            s.player_mut(opp).cemetery = cemetery.into();
+            let mut banished: Vec<CardInstance> = s.player(opp).banished.iter().cloned().collect();
+            for c in &mut banished {
+                if hidden.contains(&c.id) {
+                    *c = anonymous_hidden(0);
+                }
+            }
+            s.player_mut(opp).banished = banished.into();
+        }
+    }
+    wipe_instance_ids(&mut s);
     s
+}
+
+fn wipe_instance_ids(s: &mut State) {
+    for p in &mut s.players {
+        for c in p.hand.iter_mut() {
+            c.id = 0;
+        }
+        for c in p.field.iter_mut().flatten() {
+            c.id = 0;
+        }
+        for c in p.deck.iter_mut() {
+            c.id = 0;
+        }
+        for c in p.cemetery.iter_mut() {
+            c.id = 0;
+        }
+        for c in p.banished.iter_mut() {
+            c.id = 0;
+        }
+    }
 }
 
 fn take_one_pub(counts: &mut std::collections::BTreeMap<CardId, u32>, id: CardId) -> bool {
@@ -357,6 +435,9 @@ pub(super) fn try_bestof_choose(
         return None;
     }
     h.bestof_runtime.sync_turn(state, me);
+    if h.bestof_runtime.planning_closed {
+        return None;
+    }
 
     if let Some(plan) = h.bestof_runtime.plan.as_mut() {
         if plan.step_ix < plan.steps.len() {
@@ -379,6 +460,7 @@ pub(super) fn try_bestof_choose(
             h.bestof_runtime.plan = Some(new_plan);
             return try_bestof_choose(h, db, state, legal, rng);
         }
+        h.bestof_runtime.planning_closed = true;
         h.bestof_runtime.plan = None;
         return None;
     }

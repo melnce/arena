@@ -1417,6 +1417,16 @@ impl H0 {
     pub fn reset_stats(&mut self) {
         self.stats = SearchStats::default();
     }
+
+    /// Judged values of the most recent `bestof` plan candidates (index order).
+    pub fn bestof_plan_values(&self) -> &[f32] {
+        self.bestof_runtime.last_values()
+    }
+
+    /// Index of the kept plan in [`Self::bestof_plan_values`] (ties → lowest).
+    pub fn bestof_kept_index(&self) -> u32 {
+        self.bestof_runtime.last_kept()
+    }
 }
 
 fn tt_get(

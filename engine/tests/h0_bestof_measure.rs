@@ -12,14 +12,25 @@ use common::*;
 
 const M_PRIME: &str = "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,osteps=12";
 
+const META_LISTS: &[&str] = &[
+    "meta-abyss-aggro",
+    "meta-portal-cutthroat",
+    "meta-sword-rally",
+    "meta-haven-evo",
+];
+
+fn load_meta(stem: &str) -> Vec<arena_engine::CardId> {
+    load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")))
+}
+
 fn turn_starts(db: &arena_engine::CardDb, n: usize) -> Vec<(arena_engine::State, u64)> {
-    let decks = load_pinned_corpus_decks_sorted(db);
+    let decks: Vec<Vec<arena_engine::CardId>> = META_LISTS.iter().map(|s| load_meta(s)).collect();
     let mut out = Vec::new();
     let mut seed = 100u64;
     let mut list_ix = 0usize;
     while out.len() < n {
         let da = &decks[list_ix % decks.len()];
-        let dbk = &decks[(list_ix + 3) % decks.len()];
+        let dbk = &decks[(list_ix + 1) % decks.len()];
         list_ix += 1;
         let Ok(mut state) = new_game(
             db,
@@ -81,6 +92,14 @@ fn play_one_turn(h0: &mut H0, db: &arena_engine::CardDb, state: &arena_engine::S
     }
 }
 
+fn percentile(sorted: &[f64], p: f64) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    let ix = ((sorted.len() - 1) as f64 * p).round() as usize;
+    sorted[ix.min(sorted.len() - 1)]
+}
+
 #[test]
 #[ignore]
 fn write_h0_bestof_measurement_doc() {
@@ -92,22 +111,26 @@ fn write_h0_bestof_measurement_doc() {
         ("M'+bestof=2", format!("{base_spec},bestof=2")),
         ("M'+bestof=3", format!("{base_spec},bestof=3")),
     ];
+    let n = starts.len() as f64;
     let mut rows = Vec::new();
     for (label, spec) in &specs {
         let mut h = match AnyPolicy::parse_spec(spec) {
             Ok(AnyPolicy::H0(h)) => h,
             e => panic!("{spec}: {e:?}"),
         };
-        let mut wall = 0f64;
+        let mut walls = Vec::with_capacity(starts.len());
         let mut stats = arena_engine::policy::SearchStats::default();
         for (st, seed) in &starts {
             let t0 = Instant::now();
             play_one_turn(&mut h, &db, st, *seed);
-            wall += t0.elapsed().as_secs_f64();
+            walls.push(t0.elapsed().as_secs_f64());
             stats.add(&h.stats);
             h.reset_stats();
         }
-        rows.push((label, wall / starts.len() as f64, stats));
+        let mean = walls.iter().sum::<f64>() / n;
+        let mut sorted = walls;
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        rows.push((label, mean, sorted, stats));
     }
     let ratio_2 = rows[1].1 / rows[0].1;
     let ratio_3 = rows[2].1 / rows[0].1;
@@ -116,35 +139,70 @@ fn write_h0_bestof_measurement_doc() {
     writeln!(f, "# H0 best-of turn planning (2026-12)\n").unwrap();
     writeln!(
         f,
-        "40 A-main turn starts, `threads=1`, spec M' from brief.\n"
+        "40 A-main turn starts from seeded games over `{}`, `threads=1`, spec M′ from the brief.\n",
+        META_LISTS.join("`, `")
     )
     .unwrap();
     writeln!(
         f,
-        "| spec | wall s/turn | vs M' | plans | followed | diverge | replan | kept≠0 | 1st≠ | judge |"
+        "| spec | mean s/turn | vs M′ | p50 | p90 | max | plans/turn | follow share | div/turn | replan/turn | kept≠0 | 1st≠ |"
     )
     .unwrap();
-    writeln!(f, "|------|-------------|-------|-------|----------|---------|--------|--------|------|-------|").unwrap();
-    for (label, t, s) in &rows {
+    writeln!(
+        f,
+        "|------|-------------|-------|-----|-----|-----|------------|--------------|----------|-------------|--------|------|"
+    )
+    .unwrap();
+    for (i, (label, mean, walls, s)) in rows.iter().enumerate() {
+        let vs = if i == 0 {
+            "1.00".to_string()
+        } else if i == 1 {
+            format!("{ratio_2:.2}")
+        } else {
+            format!("{ratio_3:.2}")
+        };
+        let follow_share = if s.decisions == 0 {
+            0.0
+        } else {
+            s.bestof_steps_followed as f64 / s.decisions as f64
+        };
+        let kept_share = if s.bestof_plans == 0 {
+            0.0
+        } else {
+            s.bestof_kept_not_zero as f64 / s.bestof_plans as f64
+        };
+        let first_share = if s.bestof_plans == 0 {
+            0.0
+        } else {
+            s.bestof_first_actions_differ as f64 / s.bestof_plans as f64
+        };
         writeln!(
             f,
-            "| {label} | {t:.3} | {} | {} | {} | {} | {} | {} | {} | {} |",
-            if (*label).starts_with("M'") && !label.contains("bestof") {
-                "1.00".to_string()
-            } else if label.contains("bestof=2") {
-                format!("{ratio_2:.2}")
-            } else {
-                format!("{ratio_3:.2}")
-            },
-            s.bestof_plans,
-            s.bestof_steps_followed,
-            s.bestof_divergences,
-            s.bestof_replans,
-            s.bestof_kept_not_zero,
-            s.bestof_first_actions_differ,
-            s.bestof_judge_calls,
+            "| {label} | {mean:.3} | {vs} | {:.3} | {:.3} | {:.3} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |",
+            percentile(walls, 0.50),
+            percentile(walls, 0.90),
+            walls.last().copied().unwrap_or(0.0),
+            s.bestof_plans as f64 / n,
+            follow_share,
+            s.bestof_divergences as f64 / n,
+            s.bestof_replans as f64 / n,
+            kept_share,
+            first_share,
         )
         .unwrap();
     }
+    writeln!(f).unwrap();
+    writeln!(
+        f,
+        "`follow share` is `bestof_steps_followed / decisions`. `kept≠0` and `1st≠` are shares of plans."
+    )
+    .unwrap();
+    writeln!(f).unwrap();
+    writeln!(f, "Regenerate:\n").unwrap();
+    writeln!(
+        f,
+        "```bash\ncd engine && cargo test --release --test h0_bestof_measure -- --ignored --nocapture\n```"
+    )
+    .unwrap();
     eprintln!("wrote {}", md_path.display());
 }

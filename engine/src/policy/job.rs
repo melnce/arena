@@ -383,6 +383,11 @@ pub(super) fn run_h0_decision_mode(
     } else {
         None
     };
+    if mode == JobExecMode::Direct {
+        if let Some(ix) = bestof::try_bestof_choose(h, db, state, legal, rng) {
+            return ix;
+        }
+    }
     if legal.len() <= 1 {
         if recording {
             let mut rec =
@@ -394,11 +399,6 @@ pub(super) fn run_h0_decision_mode(
         }
         h.last_path = Some(ChoosePath::SingleLegal);
         return 0;
-    }
-    if mode == JobExecMode::Direct {
-        if let Some(ix) = bestof::try_bestof_choose(h, db, state, legal, rng) {
-            return ix;
-        }
     }
     if matches!(state.phase, Phase::Mulligan { .. }) {
         let idx = h.choose_mulligan(db, state, legal, rng);
