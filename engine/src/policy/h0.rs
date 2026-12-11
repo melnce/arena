@@ -573,6 +573,7 @@ fn is_zero_u64(x: &u64) -> bool {
 
 /// Per-decision search counters, accumulated across [`H0::choose`] calls.
 #[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct SearchStats {
     /// `choose` invocations.
     pub decisions: u64,
