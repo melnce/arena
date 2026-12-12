@@ -41,13 +41,19 @@ def _load_serve():
 serve = _load_serve()
 DEFAULT_STRONG = serve.DEFAULT_STRONG
 DEFAULT_MAX = serve.DEFAULT_MAX
+# Served Max before this brief (`oopen=2,hres=1200`); used as the timing baseline.
+PREV_MAX = (
+    "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,"
+    "hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,"
+    "oopen=2,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1200"
+)
 
 
 def spec_threads(spec: str, threads: int) -> str:
     return re.sub(r"threads=\d+", f"threads={threads}", spec)
 
 
-def spec_deeper_reply(spec: str, oopen: int = 2, hres: int = 1200) -> str:
+def spec_deeper_reply(spec: str, oopen: int = 3, hres: int = 1600) -> str:
     out: list[str] = []
     saw_oopen = False
     saw_hres = False
@@ -66,13 +72,13 @@ def spec_deeper_reply(spec: str, oopen: int = 2, hres: int = 1200) -> str:
 
 
 STRONG_T4 = spec_threads(DEFAULT_STRONG, 4)
-MAX_T4 = spec_threads(DEFAULT_MAX, 4)
+MAX_T4 = spec_threads(PREV_MAX, 4)
+CANDIDATE_T4 = spec_threads(DEFAULT_MAX, 4)
 
 CANDIDATES: dict[str, str] = {
     "strong": STRONG_T4,
     "max_today": MAX_T4,
-    "candidate_a": spec_deeper_reply(STRONG_T4),
-    "candidate_b": spec_deeper_reply(MAX_T4),
+    "candidate": CANDIDATE_T4,
 }
 
 
@@ -241,8 +247,13 @@ def main() -> None:
     print(f"captures={len(caps)} skipped_replay={skipped} bot_turn_slices={len(all_slices)} picked_turns={len(picked)}")
     games_used = sorted({sl["game_id"] for _, sl in picked})
     turns_used = [sl["turn"] for _, sl in picked]
+    early = sum(1 for t in turns_used if t <= 3)
+    mid = sum(1 for t in turns_used if 4 <= t <= 7)
+    late = sum(1 for t in turns_used if t >= 8)
+    n_decisions = sum(len(sl["plies"]) for _, sl in picked)
     print(
-        f"games_used={len(games_used)} turn_numbers min={min(turns_used)} max={max(turns_used)}"
+        f"games_used={len(games_used)} turn_numbers min={min(turns_used)} max={max(turns_used)} "
+        f"bands(early/mid/late)={early}/{mid}/{late} decisions={n_decisions}"
     )
 
     per_decision: dict[str, list[float]] = {k: [] for k in CANDIDATES}

@@ -15,22 +15,15 @@ use serde_json::Value;
 mod common;
 use common::load_recorded_db;
 
+/// Previous served Max (`oopen=2,hres=1200`) vs the adopted candidate (`oopen=3,hres=1600`), threads=1.
 const SPECS: &[(&str, &str)] = &[
     (
-        "strong",
-        "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
-    ),
-    (
         "max_today",
-        "h0:nodes=128000,horizon=3,k=32,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
-    ),
-    (
-        "candidate_a",
         "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=2,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1200",
     ),
     (
-        "candidate_b",
-        "h0:nodes=128000,horizon=3,k=32,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=2,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1200",
+        "candidate",
+        "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600",
     ),
 ];
 
@@ -355,13 +348,43 @@ fn capture_choose_job_fidelity() {
     }
 
     let picked = pick_moments(&mut all_moments, 30);
+    let mut band = [0usize; 3];
+    for m in &picked {
+        band[if m.turn <= 3 {
+            0
+        } else if m.turn <= 7 {
+            1
+        } else {
+            2
+        }] += 1;
+    }
     eprintln!(
-        "captures={} browser_moments={} picked={} skipped_empty={}",
+        "captures={} browser_moments={} picked={} skipped_empty={} bands(early/mid/late)={}/{}/{}",
         paths.len(),
         all_moments.len(),
         picked.len(),
-        skipped
+        skipped,
+        band[0],
+        band[1],
+        band[2]
     );
+    for m in &picked {
+        eprintln!(
+            "  moment game_id={} turn={} ply={} seed={}",
+            m.game_id, m.turn, m.ply, m.seed
+        );
+    }
+    for (label, spec) in SPECS {
+        let h = parse_h0(spec);
+        eprintln!(
+            "parsed {label}: oopen={} hres={} nodes={} k={}",
+            h.oopen, h.hres, h.node_cap, h.determinizations
+        );
+        assert!(h.oopen >= 2, "{label} oopen capped or dropped: {}", h.oopen);
+    }
+    let cand = parse_h0(SPECS[1].1);
+    assert_eq!(cand.oopen, 3, "job/native parse must keep oopen=3");
+    assert_eq!(cand.hres, 1600, "job/native parse must keep hres=1600");
 
     for (label, spec) in SPECS {
         let mut same = 0usize;
