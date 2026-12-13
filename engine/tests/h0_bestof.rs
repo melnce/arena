@@ -1,9 +1,9 @@
 //! `bestof` whole-turn planning keys and behaviour.
 
 use arena_engine::{
-    apply, bot_plan_view_eq, bot_plan_view_key, determinize_block, legal_actions, new_game,
-    play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First, GameConfig, H0Job, Phase,
-    PlayerId, Policy, State, H0, MAX_TURNS,
+    apply, bot_plan_view_eq, bot_plan_view_key, determinize_block, follow_index, legal_actions,
+    new_game, play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First, GameConfig, H0Job,
+    Phase, PlayerId, Policy, State, H0, MAX_TURNS,
 };
 
 mod common;
@@ -57,6 +57,32 @@ fn view_neq_visible_hand_change() {
     let mut b = a.clone();
     put_hand(&db, &mut b, PlayerId::A, "10051120");
     assert!(!bot_plan_view_eq(&a, &b, PlayerId::A));
+}
+
+#[test]
+fn follow_fails_when_visible_zone_changes() {
+    let db = load_db();
+    let live = started(&db, 78);
+    let me = PlayerId::A;
+    let legal = legal_actions(&db, &live);
+    assert!(!legal.is_empty());
+    let key = bot_plan_view_key(&live, me);
+    let action = legal
+        .iter()
+        .find(|a| matches!(a, arena_engine::Action::EndTurn))
+        .cloned()
+        .unwrap_or_else(|| legal[0].clone());
+    assert!(
+        follow_index(&live, me, &legal, key, &action).is_some(),
+        "live position must follow its own step-0 view key"
+    );
+    let mut diverged = live.clone();
+    put_hand(&db, &mut diverged, me, "10051120");
+    let legal_d = legal_actions(&db, &diverged);
+    assert!(
+        follow_index(&diverged, me, &legal_d, key, &action).is_none(),
+        "changing a visible zone (own hand) must fail the follow test"
+    );
 }
 
 #[test]
