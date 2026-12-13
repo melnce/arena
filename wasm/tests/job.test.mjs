@@ -13,7 +13,14 @@ const pkgDir = path.resolve(
 );
 
 const require = createRequire(import.meta.url);
-const { Game } = require(path.join(pkgDir, "arena_wasm.js"));
+const {
+  Game,
+  BestofHost,
+  stripBestofKeys,
+  rolloutSpec,
+  planSeedFromDecisionSeed,
+  specBestof,
+} = require(path.join(pkgDir, "arena_wasm.js"));
 
 const STRONG =
   "h0:nodes=4000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=8,hbk=16,alloc=world,threads=8";
@@ -119,3 +126,39 @@ for (const { label, game, seed } of cases) {
 }
 
 console.log(`h0 job wasm: ${cases.length} positions ok`);
+
+{
+  const g = cases[0].game;
+  const bestofSpec = `${STRONG},bestof=2`;
+  assert.equal(specBestof(bestofSpec), 2);
+  assert.equal(stripBestofKeys(bestofSpec).includes("bestof"), false);
+  const rolled = rolloutSpec(bestofSpec);
+  assert.equal(specBestof(rolled), 1);
+  let threw = false;
+  try {
+    g.botAction(bestofSpec, "1");
+  } catch (e) {
+    threw = String(e).includes("bestof");
+  }
+  assert.ok(threw, "botAction must refuse bestof>1");
+  threw = false;
+  try {
+    g.botActionValue(bestofSpec, "1");
+  } catch (e) {
+    threw = String(e).includes("bestof");
+  }
+  assert.ok(threw, "botActionValue must refuse bestof>1");
+  threw = false;
+  try {
+    g.h0JobStart(bestofSpec, "1");
+  } catch (e) {
+    threw = String(e).includes("bestof");
+  }
+  assert.ok(threw, "h0JobStart must refuse bestof>1");
+  const host = BestofHost.fromSpec(bestofSpec);
+  assert.equal(host.bestof(), 2);
+  const seed = planSeedFromDecisionSeed("42");
+  assert.equal(typeof seed, "string");
+  host.free();
+  console.log("bestof refuse + helpers ok");
+}

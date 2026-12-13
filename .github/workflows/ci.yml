@@ -21,6 +21,13 @@ jobs:
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: fetch browser captures
+        run: |
+          git fetch origin captures --depth=1
+          git checkout origin/captures -- captures/
 
       - name: paths are portable (no Windows-illegal characters)
         run: |
@@ -53,7 +60,7 @@ jobs:
         run: cargo test
 
       - name: h0 search suites (release)
-        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv
+        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv --test h0_bestof_protocol
 
       - name: soak 100 games
         # Fixture-deck soak (`soak.rs`) and the class-matrix random-deck gate
@@ -125,9 +132,16 @@ jobs:
 
   wasm:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: fetch browser captures
+        run: |
+          git fetch origin captures --depth=1
+          git checkout origin/captures -- captures/
 
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -182,6 +196,11 @@ jobs:
         env:
           ARENA_WASM_PKG: wasm/pkg-node
         run: node wasm/tests/job.test.mjs
+
+      - name: node wasm bestof protocol
+        env:
+          ARENA_WASM_PKG: wasm/pkg-node
+        run: node wasm/tests/bestof-protocol.test.mjs
 
   ui:
     runs-on: ubuntu-24.04

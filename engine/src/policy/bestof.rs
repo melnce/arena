@@ -282,7 +282,7 @@ pub fn judge_end_value(
     let k = h.bestofk;
     for w in 0..k {
         h.stats.bestof_judge_calls += 1;
-        let wseed = mix_seed(plan_seed, u64::from(w).wrapping_add(1));
+        let wseed = judge_world_seed(plan_seed, w);
         let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
         sum += h.opponent_value(db, &root, me);
     }

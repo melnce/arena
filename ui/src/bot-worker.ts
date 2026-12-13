@@ -27,7 +27,13 @@ export type DecideRequest = {
 };
 
 export type DecideReply =
-  | { type: "decided"; id: number; action: NeutralAction; ms: number }
+  | {
+      type: "decided";
+      id: number;
+      action: NeutralAction;
+      engineAction?: unknown;
+      ms: number;
+    }
   | { type: "error"; id: number; message: string };
 
 export type PrepareRequest = {
@@ -45,19 +51,34 @@ export type PrepareRequest = {
   worldSeedBump?: number;
 };
 
+export type JobWhich = "live" | "plan";
+
+export type JobTarget = {
+  which?: JobWhich;
+  skip?: number;
+  policy?: string;
+  botSeed?: string;
+};
+
 export type PoolJobRequest =
-  | { type: "h0JobStart"; id: number }
-  | { type: "h0KillDet"; id: number }
-  | { type: "h0KillRoll"; id: number }
-  | { type: "h0JobKillDet"; id: number; outcome: string }
-  | { type: "h0JobKillRoll"; id: number; outcome: string }
-  | {
+  | ({ type: "h0JobStart"; id: number } & JobTarget)
+  | ({ type: "h0KillDet"; id: number } & JobTarget)
+  | ({ type: "h0KillRoll"; id: number } & JobTarget)
+  | ({ type: "h0JobKillDet"; id: number; outcome: string } & JobTarget)
+  | ({ type: "h0JobKillRoll"; id: number; outcome: string } & JobTarget)
+  | ({
       type: "h0JobWorld";
       id: number;
       r: number;
       budget: number;
-    }
-  | { type: "h0JobFinish"; id: number; outcomes: string }
+    } & JobTarget)
+  | ({ type: "h0JobFinish"; id: number; outcomes: string } & JobTarget)
+  | { type: "enterPlan"; id: number; spec: string; planSeed: string }
+  | { type: "applyPlanAction"; id: number; actionJson: string }
+  | { type: "clearPlan"; id: number }
+  | { type: "planContinues"; id: number; actions: number }
+  | { type: "planJudge"; id: number; spec: string; planSeed: string }
+  | { type: "planViewKey"; id: number }
   | { type: "release"; id: number };
 
 export type PrepareReply =
@@ -67,7 +88,17 @@ export type PrepareReply =
 export type PoolJobReply =
   | { type: "step"; id: number; stepJson: string }
   | { type: "outcome"; id: number; outcomeJson: string }
-  | { type: "decided"; id: number; action: NeutralAction; ms: number }
+  | {
+      type: "decided";
+      id: number;
+      action: NeutralAction;
+      engineAction?: unknown;
+      ms: number;
+    }
+  | { type: "planOk"; id: number }
+  | { type: "planContinues"; id: number; continues: boolean }
+  | { type: "planJudge"; id: number; value: number }
+  | { type: "planViewKey"; id: number; viewKey: string }
   | { type: "released"; id: number }
   | { type: "error"; id: number; message: string };
 
@@ -180,6 +211,21 @@ function reachPosition(
   return { game, n, ended: true };
 }
 
+function stripBestofKeys(spec: string): string {
+  const s = spec.trim();
+  if (s === "h0" || !s.startsWith("h0:")) return s;
+  const kept = s
+    .slice(3)
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
+    .filter((p) => {
+      const key = p.split("=")[0];
+      return key !== "bestof" && key !== "bestofk" && key !== "bestofre";
+    });
+  return kept.length === 0 ? "h0" : `h0:${kept.join(",")}`;
+}
+
 function busySpin(ms: number): void {
   if (ms <= 0) return;
   const end = performance.now() + ms;
@@ -202,7 +248,7 @@ function handleDecide(req: DecideRequest): DecideReply {
     }
     busySpin(req.spinMs ?? 0);
     const t0 = performance.now();
-    const raw = game.botAction(req.policy, req.botSeed);
+    const raw = game.botAction(stripBestofKeys(req.policy), req.botSeed);
     const ms = performance.now() - t0;
     const action = JSON.parse(raw) as NeutralAction;
     return { type: "decided", id: req.id, action, ms };
@@ -240,6 +286,48 @@ function requireHeld(): Game {
   return heldGame;
 }
 
+function jobPolicy(req: JobTarget): string {
+  return req.policy ?? heldPolicy;
+}
+
+function jobStartSeed(req: JobTarget): string {
+  return req.botSeed ?? heldBotSeed;
+}
+
+function jobWorldSeed(req: JobTarget): string {
+  if (req.botSeed) return req.botSeed;
+  if ((req.which ?? "live") === "plan") return heldBotSeed;
+  return worldSeed();
+}
+
+function jobWhich(req: JobTarget): string | undefined {
+  return req.which && req.which !== "live" ? req.which : undefined;
+}
+
+function jobSkip(req: JobTarget): number | undefined {
+  return req.skip && req.skip > 0 ? req.skip : undefined;
+}
+
+function decidedFromStep(
+  id: number,
+  stepJson: string,
+  ms: number,
+  where: string,
+): PoolJobReply {
+  const step = JSON.parse(stepJson) as {
+    step: string;
+    action?: NeutralAction;
+    engine_action?: unknown;
+  };
+  if (step.step === "done") {
+    if (!step.action) {
+      return { type: "error", id, message: `${where} done without action: ${stepJson}` };
+    }
+    return { type: "decided", id, action: step.action, engineAction: step.engine_action, ms };
+  }
+  return { type: "step", id, stepJson };
+}
+
 function handlePoolJob(req: PoolJobRequest): PoolJobReply {
   try {
     if (req.type === "release") {
@@ -247,66 +335,74 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
       return { type: "released", id: req.id };
     }
     const game = requireHeld();
+    if (req.type === "enterPlan") {
+      game.enterPlan(req.spec, req.planSeed);
+      return { type: "planOk", id: req.id };
+    }
+    if (req.type === "applyPlanAction") {
+      game.applyPlanEngineAction(req.actionJson);
+      return { type: "planOk", id: req.id };
+    }
+    if (req.type === "clearPlan") {
+      game.clearPlan();
+      return { type: "planOk", id: req.id };
+    }
+    if (req.type === "planContinues") {
+      return { type: "planContinues", id: req.id, continues: game.planRolloutContinues(req.actions) };
+    }
+    if (req.type === "planJudge") {
+      return { type: "planJudge", id: req.id, value: game.planJudge(req.spec, req.planSeed) };
+    }
+    if (req.type === "planViewKey") {
+      return { type: "planViewKey", id: req.id, viewKey: game.viewKey("plan") };
+    }
     if (req.type === "h0JobStart") {
       const t0 = performance.now();
-      const stepJson = game.h0JobStart(heldPolicy, heldBotSeed);
-      const step = JSON.parse(stepJson) as { step: string; action?: NeutralAction };
-      const ms = performance.now() - t0;
-      if (step.step === "done") {
-        if (!step.action) {
-          return { type: "error", id: req.id, message: `h0JobStart done without action: ${stepJson}` };
-        }
-        return { type: "decided", id: req.id, action: step.action, ms };
-      }
-      return { type: "step", id: req.id, stepJson };
+      const stepJson = game.h0JobStart(jobPolicy(req), jobStartSeed(req), jobWhich(req), jobSkip(req));
+      return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobStart");
     }
     if (req.type === "h0KillDet") {
-      const outcomeJson = game.h0KillDet(heldPolicy, heldBotSeed);
+      const outcomeJson = game.h0KillDet(jobPolicy(req), jobStartSeed(req), jobWhich(req), jobSkip(req));
       return { type: "outcome", id: req.id, outcomeJson };
     }
     if (req.type === "h0KillRoll") {
-      const outcomeJson = game.h0KillRoll(heldPolicy, heldBotSeed);
+      const outcomeJson = game.h0KillRoll(jobPolicy(req), jobStartSeed(req), jobWhich(req), jobSkip(req));
       return { type: "outcome", id: req.id, outcomeJson };
     }
     if (req.type === "h0JobKillDet") {
       const t0 = performance.now();
-      const stepJson = game.h0JobKillDet(req.outcome);
-      const step = JSON.parse(stepJson) as { step: string; action?: NeutralAction };
-      const ms = performance.now() - t0;
-      if (step.step === "done") {
-        if (!step.action) {
-          return { type: "error", id: req.id, message: `h0JobKillDet done without action: ${stepJson}` };
-        }
-        return { type: "decided", id: req.id, action: step.action, ms };
-      }
-      return { type: "step", id: req.id, stepJson };
+      const stepJson = game.h0JobKillDet(req.outcome, jobWhich(req));
+      return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobKillDet");
     }
     if (req.type === "h0JobKillRoll") {
       const t0 = performance.now();
-      const stepJson = game.h0JobKillRoll(req.outcome);
-      const step = JSON.parse(stepJson) as { step: string; action?: NeutralAction };
-      const ms = performance.now() - t0;
-      if (step.step === "done") {
-        if (!step.action) {
-          return { type: "error", id: req.id, message: `h0JobKillRoll done without action: ${stepJson}` };
-        }
-        return { type: "decided", id: req.id, action: step.action, ms };
-      }
-      return { type: "step", id: req.id, stepJson };
+      const stepJson = game.h0JobKillRoll(req.outcome, jobWhich(req));
+      return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobKillRoll");
     }
     if (req.type === "h0JobWorld") {
-      const outcomeJson = game.h0JobWorld(heldPolicy, worldSeed(), req.r, req.budget);
+      const outcomeJson = game.h0JobWorld(
+        jobPolicy(req),
+        jobWorldSeed(req),
+        req.r,
+        req.budget,
+        jobWhich(req),
+        jobSkip(req),
+      );
       return { type: "outcome", id: req.id, outcomeJson };
     }
     if (req.type === "h0JobFinish") {
       const t0 = performance.now();
-      const stepJson = game.h0JobFinish(req.outcomes);
-      const step = JSON.parse(stepJson) as { step: string; action?: NeutralAction };
+      const stepJson = game.h0JobFinish(req.outcomes, jobWhich(req));
       const ms = performance.now() - t0;
+      const step = JSON.parse(stepJson) as {
+        step: string;
+        action?: NeutralAction;
+        engine_action?: unknown;
+      };
       if (step.step !== "done" || !step.action) {
         return { type: "error", id: req.id, message: `h0JobFinish: ${stepJson}` };
       }
-      return { type: "decided", id: req.id, action: step.action, ms };
+      return { type: "decided", id: req.id, action: step.action, engineAction: step.engine_action, ms };
     }
     return { type: "error", id: (req as { id: number }).id, message: "unknown pool job" };
   } catch (err) {
@@ -340,7 +436,7 @@ function handleBench(req: BenchRequest): BenchReply {
         });
       } else {
         const t0 = performance.now();
-        const raw = game.botAction(req.spec, String(pos.seed + n));
+        const raw = game.botAction(stripBestofKeys(req.spec), String(pos.seed + n));
         const ms = performance.now() - t0;
         lines.push({
           i: pos.i,
@@ -378,6 +474,12 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
       msg.type === "h0JobKillRoll" ||
       msg.type === "h0JobWorld" ||
       msg.type === "h0JobFinish" ||
+      msg.type === "enterPlan" ||
+      msg.type === "applyPlanAction" ||
+      msg.type === "clearPlan" ||
+      msg.type === "planContinues" ||
+      msg.type === "planJudge" ||
+      msg.type === "planViewKey" ||
       msg.type === "release"
     ) {
       const reply = handlePoolJob(msg);

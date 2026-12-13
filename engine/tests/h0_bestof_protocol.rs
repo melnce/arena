@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use arena_engine::{
     acting_player, apply, apply_neutral, bot_plan_view_key, bot_turn_still_active,
@@ -663,11 +664,13 @@ fn print_table(label: &str, spec: &str, rows: &[TurnRow]) {
 fn run_fidelity(label: &str, spec: &str, min_turns: usize) {
     let db = load_recorded_db();
     let (paths, all_turns, by_game) = load_browser_turns(&db);
-    assert!(
-        !paths.is_empty(),
-        "no captures under {}/captures",
-        repo_root().display()
-    );
+    if paths.is_empty() {
+        eprintln!(
+            "skip {label}: no captures under {}/captures (fetch origin/captures)",
+            repo_root().display()
+        );
+        return;
+    }
     let picked = pick_turns(&all_turns, min_turns);
     let mut band = [0usize; 3];
     for t in &picked {
@@ -723,11 +726,13 @@ fn run_fidelity(label: &str, spec: &str, min_turns: usize) {
 fn browser_captures_yield_complete_bot_turns() {
     let db = load_recorded_db();
     let (paths, all_turns, _) = load_browser_turns(&db);
-    assert!(
-        !paths.is_empty(),
-        "no captures under {}/captures",
-        repo_root().display()
-    );
+    if paths.is_empty() {
+        eprintln!(
+            "skip: no captures under {}/captures (fetch origin/captures)",
+            repo_root().display()
+        );
+        return;
+    }
     let picked30 = pick_turns(&all_turns, 30);
     let picked8 = pick_turns(&all_turns, 8);
     let mut band = [0usize; 3];
@@ -807,6 +812,10 @@ fn protocol_helpers_roundtrip() {
 
 #[test]
 fn cheap_bestof_protocol_fidelity() {
+    if cfg!(debug_assertions) && std::env::var("H0_BESTOF_PROTOCOL_TURNS").is_err() {
+        eprintln!("skip cheap fidelity in debug (run --release, or set H0_BESTOF_PROTOCOL_TURNS)");
+        return;
+    }
     let n = std::env::var("H0_BESTOF_PROTOCOL_TURNS")
         .ok()
         .and_then(|s| s.parse().ok())
@@ -818,4 +827,113 @@ fn cheap_bestof_protocol_fidelity() {
 #[ignore = "candidate Max bestof protocol; keep default cargo test fast"]
 fn candidate_max_bestof_protocol_fidelity() {
     run_fidelity("candidate_max", &candidate_max_spec(), 8);
+}
+
+fn percentile(sorted: &[f64], p: f64) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    let ix = ((sorted.len() - 1) as f64 * p).round() as usize;
+    sorted[ix.min(sorted.len() - 1)]
+}
+
+fn time_turns(label: &str, spec: &str, turns: &[BotTurn], by_game: &BTreeMap<String, Value>) {
+    let db = load_recorded_db();
+    let parsed = parse_h0(spec);
+    eprintln!(
+        "=== time {label} nodes={} k={} threads={} bestof={} ===",
+        parsed.node_cap, parsed.determinizations, parsed.threads, parsed.bestof
+    );
+    let mut turn_s = Vec::new();
+    let mut first_s = Vec::new();
+    for (i, t) in turns.iter().enumerate() {
+        let cap = by_game.get(&t.game_id).expect("cap");
+        let mut st = replay_to(&db, cap, t.start_ply).expect("replay");
+        let mut h = parse_h0(spec);
+        let bot = t.human.opponent();
+        let mut bot_seq = t.bot_seq_at_start;
+        let t0 = Instant::now();
+        let mut n_dec = 0u32;
+        loop {
+            drain_non_bot(&db, &mut st, bot);
+            if turn_done(&st, bot) {
+                break;
+            }
+            if !own_turn_bot_decision(&st, bot) {
+                break;
+            }
+            let legal = legal_actions(&db, &st);
+            if legal.is_empty() {
+                break;
+            }
+            let seed_i = t.seed + bot_seq;
+            let mut rng = policy_rng(seed_i);
+            let d0 = Instant::now();
+            let idx = h.choose(&db, &st, &legal, &mut rng);
+            let idx = idx.min(legal.len().saturating_sub(1));
+            if n_dec == 0 {
+                first_s.push(d0.elapsed().as_secs_f64());
+            }
+            if apply(&db, &mut st, legal[idx].clone()).is_err() {
+                break;
+            }
+            bot_seq += 1;
+            n_dec += 1;
+            if n_dec >= MAX_ACTIONS {
+                break;
+            }
+        }
+        let wall = t0.elapsed().as_secs_f64();
+        turn_s.push(wall);
+        eprintln!(
+            "{label} {}/{} {} t{} decs={n_dec} turn={wall:.2}s first={:.2}s",
+            i + 1,
+            turns.len(),
+            t.game_id,
+            t.turn,
+            first_s.last().copied().unwrap_or(0.0)
+        );
+    }
+    let mut ts = turn_s.clone();
+    ts.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let mut fs = first_s.clone();
+    fs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    eprintln!(
+        "{label} turn p50={:.2} p90={:.2} p95={:.2} max={:.2}  first p50={:.2} p90={:.2} p95={:.2} max={:.2}  n={}",
+        percentile(&ts, 0.50),
+        percentile(&ts, 0.90),
+        percentile(&ts, 0.95),
+        ts.last().copied().unwrap_or(0.0),
+        percentile(&fs, 0.50),
+        percentile(&fs, 0.90),
+        percentile(&fs, 0.95),
+        fs.last().copied().unwrap_or(0.0),
+        ts.len()
+    );
+}
+
+#[test]
+#[ignore = "wall-time sizing for DEFAULT_MAX + bestof=2"]
+fn time_max_vs_candidate_turns() {
+    let db = load_recorded_db();
+    let (paths, all_turns, by_game) = load_browser_turns(&db);
+    assert!(!paths.is_empty(), "need captures/");
+    let n = std::env::var("H0_BESTOF_TIME_TURNS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(40);
+    let picked = pick_turns(&all_turns, n);
+    eprintln!(
+        "timing turns={} unique_games={}",
+        picked.len(),
+        picked
+            .iter()
+            .map(|t| t.game_id.as_str())
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+    );
+    let today = patch_h0_spec(DEFAULT_MAX, &[("threads", "4")]);
+    let cand = patch_h0_spec(DEFAULT_MAX, &[("threads", "4"), ("bestof", "2")]);
+    time_turns("today_max", &today, &picked, &by_game);
+    time_turns("candidate", &cand, &picked, &by_game);
 }
