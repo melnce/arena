@@ -10,7 +10,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /bot-pool(-kill-done)?\.spec\.ts$/,
+      testIgnore: /bot-pool(-kill-done)?\.spec\.ts$|pool-determinism.*\.spec\.ts$/,
     },
     {
       name: "chromium-bot-pool",
@@ -21,6 +21,11 @@ export default defineConfig({
       name: "chromium-bot-pool-kill-done",
       testMatch: /bot-pool-kill-done\.spec\.ts$/,
       timeout: 720_000,
+    },
+    {
+      name: "chromium-pool-determinism",
+      testMatch: /pool-determinism.*\.spec\.ts$/,
+      timeout: 1_800_000,
     },
   ],
   use: {

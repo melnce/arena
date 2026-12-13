@@ -49,6 +49,27 @@ const hosts = new Map<string, BestofHost>();
 let strippedLogged = false;
 let thinking: { plan: number; n: number } | null = null;
 
+export type BestofPlanTrace = {
+  plan: number;
+  firstAction: unknown;
+  steps: Array<{ view_key: string; action: unknown }>;
+  value: number;
+  complete: boolean;
+};
+
+export type BestofDecisionTrace = {
+  via: "follow" | "need_plan" | "search" | "closed_search" | "empty_plan_search";
+  action: NeutralAction;
+  plans: BestofPlanTrace[];
+  kept: number | null;
+};
+
+let lastTrace: BestofDecisionTrace | null = null;
+
+export function lastBestofTrace(): BestofDecisionTrace | null {
+  return lastTrace;
+}
+
 export function bestofThinkingProgress(): { plan: number; n: number } | null {
   return thinking;
 }
@@ -63,6 +84,7 @@ export function resetBestofDriver(): void {
   }
   hosts.clear();
   thinking = null;
+  lastTrace = null;
 }
 
 export function specBestof(spec: string): number {
@@ -139,9 +161,9 @@ async function buildCandidates(
   planSeed: string,
   n: number,
   stopAfterInFlight: () => boolean,
-): Promise<Array<{ steps: Array<{ view_key: string; action: unknown }>; value: number }>> {
+): Promise<BestofPlanTrace[]> {
   const rspec = rolloutSpec(spec);
-  const cands: Array<{ steps: Array<{ view_key: string; action: unknown }>; value: number }> = [];
+  const cands: BestofPlanTrace[] = [];
   for (let i = 0; i < n; i++) {
     if (stopAfterInFlight() && cands.length > 0) break;
     if (stopAfterInFlight() && i > 0) break;
@@ -170,9 +192,24 @@ async function buildCandidates(
       await pool.applyPlanAction(JSON.stringify(decided.engineAction));
       actions += 1;
     }
-    if (!complete) break;
+    if (!complete) {
+      cands.push({
+        plan: i,
+        firstAction: steps[0]?.action ?? null,
+        steps,
+        value: Number.NaN,
+        complete: false,
+      });
+      break;
+    }
     const value = await pool.planJudge(spec, planSeed);
-    cands.push({ steps, value });
+    cands.push({
+      plan: i,
+      firstAction: steps[0]?.action ?? null,
+      steps,
+      value,
+      complete: true,
+    });
   }
   return cands;
 }
@@ -192,39 +229,84 @@ export async function decideBestof(opts: DecideBestofOpts): Promise<NeutralActio
   const host = hostFor(opts.side, spec);
   const canPlan = allowNewPlan(opts.menuPolicy, opts.phase);
   thinking = null;
+  lastTrace = null;
   try {
     let outcome = parseOutcome(host.beginDecision(opts.game, opts.seed));
     for (let guard = 0; guard < 8; guard++) {
       if (outcome.kind === "follow") {
+        lastTrace = { via: "follow", action: outcome.action, plans: [], kept: outcome.index ?? null };
         return outcome.action;
       }
       if (outcome.kind === "need_plan") {
         if (!canPlan) {
           host.closePlanning();
-          return searchLive(opts.pool, opts.searchFallbackPolicy, opts.seed, 0);
+          const action = await searchLive(opts.pool, opts.searchFallbackPolicy, opts.seed, 0);
+          lastTrace = { via: "closed_search", action, plans: [], kept: null };
+          return action;
         }
         const n = host.bestof();
         const cands = await buildCandidates(opts.pool, spec, outcome.plan_seed, n, () =>
           !allowNewPlan(opts.menuPolicy, opts.phase),
         );
-        if (cands.length === 0) {
+        const complete = cands.filter((c) => c.complete && Number.isFinite(c.value));
+        if (complete.length === 0) {
           host.closePlanning();
-          return searchLive(opts.pool, opts.searchFallbackPolicy, opts.seed, 0);
+          const action = await searchLive(opts.pool, opts.searchFallbackPolicy, opts.seed, 0);
+          lastTrace = { via: "empty_plan_search", action, plans: cands, kept: null };
+          return action;
         }
-        host.install(JSON.stringify(cands));
+        host.install(
+          JSON.stringify(complete.map((c) => ({ steps: c.steps, value: c.value }))),
+        );
         outcome = parseOutcome(host.resume(opts.game));
+        if (outcome.kind === "follow") {
+          const kept = keptPlanIndex(cands, outcome.action);
+          lastTrace = { via: "need_plan", action: outcome.action, plans: cands, kept };
+          return outcome.action;
+        }
+        lastTrace = {
+          via: outcome.kind === "search" ? "search" : "need_plan",
+          action: (outcome as { action?: NeutralAction }).action as NeutralAction,
+          plans: cands,
+          kept: keptPlanIndex(cands, (outcome as { action?: NeutralAction }).action),
+        };
         continue;
       }
       if (outcome.kind === "search") {
         const searchSpec = canPlan ? rolloutSpec(spec) : opts.searchFallbackPolicy;
         const skip = canPlan ? outcome.rng_skips : 0;
-        return searchLive(opts.pool, searchSpec, opts.seed, skip);
+        const action = await searchLive(opts.pool, searchSpec, opts.seed, skip);
+        if (!lastTrace) lastTrace = { via: "search", action, plans: [], kept: null };
+        else lastTrace = { ...lastTrace, via: "search", action };
+        return action;
       }
     }
     throw new Error("bestof driver loop exceeded");
   } finally {
     thinking = null;
   }
+}
+
+function keptPlanIndex(
+  cands: BestofPlanTrace[],
+  action: NeutralAction | undefined,
+): number | null {
+  if (!action) return null;
+  const key = JSON.stringify(action);
+  for (let i = 0; i < cands.length; i++) {
+    const first = cands[i]?.firstAction;
+    if (first && JSON.stringify(first) === key) return i;
+  }
+  let bestI = 0;
+  let bestV = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < cands.length; i++) {
+    const v = cands[i]!.value;
+    if (v > bestV || (v === bestV && i < bestI)) {
+      bestV = v;
+      bestI = i;
+    }
+  }
+  return cands.length ? bestI : null;
 }
 
 async function searchLive(

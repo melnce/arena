@@ -1305,6 +1305,8 @@ pub fn kill_det_skip(
     skip: u32,
 ) -> Result<KillDetOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
+    // Match H0Job::start_skip: job helpers must not inherit spec threads=8.
+    h.threads = 1;
     let legal = legal_actions(db, state);
     let mut rng = job_rng(seed, skip);
     let prep = match prepare_roots(&mut h, db, state, &legal, &mut rng) {
@@ -1352,6 +1354,7 @@ pub fn kill_roll_skip(
     skip: u32,
 ) -> Result<KillRollOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
+    h.threads = 1;
     let legal = legal_actions(db, state);
     let mut rng = job_rng(seed, skip);
     let prep = match prepare_roots(&mut h, db, state, &legal, &mut rng) {
@@ -1404,6 +1407,7 @@ pub fn world_skip(
     skip: u32,
 ) -> Result<WorldOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
+    h.threads = 1;
     let legal = legal_actions(db, state);
     let mut rng = job_rng(seed, skip);
     let prep = prepare_roots(&mut h, db, state, &legal, &mut rng).map_err(|e| {

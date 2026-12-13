@@ -106,6 +106,32 @@ declare global {
       resetMaxTurnGuard(): void;
       servedMax(): string;
       servedStrong(): string;
+      lastBestofTrace(): {
+        via: string;
+        action: unknown;
+        plans: Array<{
+          plan: number;
+          firstAction: unknown;
+          steps: Array<{ view_key: string; action: unknown }>;
+          value: number;
+          complete: boolean;
+        }>;
+        kept: number | null;
+      } | null;
+      benchDecideAtPosition(
+        body: {
+          seed: string;
+          deckA: string;
+          deckB: string;
+          first: string;
+          actions: unknown[];
+          hash: string;
+        },
+        policy: string,
+        botSeed: string,
+        cores: number,
+        opts?: { forcePool?: boolean },
+      ): Promise<{ actionJson: string; ms: number }>;
     };
   }
 }
