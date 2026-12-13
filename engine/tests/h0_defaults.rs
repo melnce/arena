@@ -980,6 +980,13 @@ fn h0_default_fuseguard_is_zero() {
 }
 
 #[test]
+fn h0_default_xrules_is_empty() {
+    let h = parse_h0("h0");
+    assert!(h.xrules.is_empty());
+    assert!(!h.xrules.thestae1);
+}
+
+#[test]
 fn h0_default_deal_is_indep() {
     let h = parse_h0("h0");
     assert_eq!(h.deal, arena_engine::policy::Deal::Indep);
