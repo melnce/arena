@@ -7,9 +7,10 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use arena_engine::{
-    acting_player, apply_neutral, legal_actions, new_game, policy_rng, strip_bestof_keys,
-    to_neutral, AnyPolicy, BestofCounters, CardDb, CardId, ChoosePath, First,
-    GameConfig, NeutralAction, Phase, PlayerId, Policy, State, H0,
+    acting_player, apply_neutral, builtin_value_v106, encode_version, legal_actions, new_game,
+    player_info, policy_rng, strip_bestof_keys, to_neutral, AnyPolicy, BestofCounters, CardDb,
+    CardId, CardKind, ChoosePath, EncodingVersion, First, GameConfig, NeutralAction, Phase,
+    PlayerId, Policy, State, H0,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -996,6 +997,513 @@ fn main() {
             let path = args.get(1).expect("probe <mismatch.json>");
             run_probe(path, threads);
         }
-        other => panic!("unknown command {other}; use fidelity|score|probe"),
+        "thestae" => {
+            let no_search = args.iter().any(|a| a == "--no-search");
+            run_thestae(&games, threads, no_search);
+        }
+        other => panic!("unknown command {other}; use fidelity|score|probe|thestae"),
     }
+}
+
+const THESTAE_ID: &str = "10714110";
+const THESTAE_CREST: &str = "crest:10714110";
+
+fn thestae_id() -> CardId {
+    CardId::parse(THESTAE_ID).expect("Thestae id")
+}
+
+fn is_play_thestae(neu: &NeutralAction) -> bool {
+    matches!(neu, NeutralAction::Play { card, .. } if card == THESTAE_ID)
+}
+
+fn is_evolve_thestae(db: &CardDb, st: &State, neu: &NeutralAction) -> bool {
+    let NeutralAction::Evolve { slot, .. } = neu else {
+        return false;
+    };
+    st.player(acting_player(st))
+        .field
+        .get(*slot as usize)
+        .and_then(|c| c.as_ref())
+        .is_some_and(|c| c.card == thestae_id() || card_name(db, c.card).starts_with("Thestae"))
+}
+
+fn leaf_value(db: &CardDb, st: &State, me: PlayerId) -> f32 {
+    let obs = encode_version(st, me, EncodingVersion::V3, Some(db));
+    builtin_value_v106().value_clipped(&obs, 5.0)
+}
+
+fn leaf_raw(db: &CardDb, st: &State, me: PlayerId) -> f32 {
+    let obs = encode_version(st, me, EncodingVersion::V3, Some(db));
+    builtin_value_v106().value(&obs)
+}
+
+fn encoding_thestae_channels(db: &CardDb, st: &State, me: PlayerId) -> Value {
+    let obs = encode_version(st, me, EncodingVersion::V3, Some(db));
+    let p = st.player(me);
+    let combo_off = 41 + 9;
+    let ncrest_off = 41 + 17;
+    let cd0_off = 41 + 18;
+    let deck_atk_le2 = arena_engine::encode::LEN_V1;
+    let own_crest_ids: Vec<u32> = (0..5).map(|i| obs.ids[220 + i]).collect();
+    let deck_followers = p
+        .deck
+        .iter()
+        .filter(|c| c.kind == CardKind::Follower)
+        .count();
+    let deck_atk_bonus: i32 = p
+        .deck
+        .iter()
+        .filter(|c| c.kind == CardKind::Follower)
+        .map(|c| {
+            let printed = db.card(c.card).map(|card| card.attack()).unwrap_or(c.attack);
+            c.attack - printed
+        })
+        .sum();
+    json!({
+        "combo_feat": obs.features[combo_off],
+        "combo_state": p.combo,
+        "n_crests_feat": obs.features[ncrest_off],
+        "n_crests_state": p.crests.len(),
+        "crest0_countdown_feat": obs.features[cd0_off],
+        "crest_ids": own_crest_ids,
+        "has_thestae_crest_id": own_crest_ids.contains(&10714110),
+        "deck_atk_bonus_le2": obs.features[deck_atk_le2],
+        "deck_atk_bonus_3_4": obs.features[deck_atk_le2 + 1],
+        "deck_atk_bonus_ge5": obs.features[deck_atk_le2 + 2],
+        "deck_def_bonus_le2": obs.features[deck_atk_le2 + 4],
+        "deck_def_bonus_3_4": obs.features[deck_atk_le2 + 5],
+        "deck_def_bonus_ge5": obs.features[deck_atk_le2 + 6],
+        "deck_followers": deck_followers,
+        "deck_atk_bonus_sum": deck_atk_bonus,
+        "crest_list": p.crests.iter().map(|c| json!({
+            "id": c.id,
+            "countdown": c.countdown,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+fn strip_thestae_crest(st: &mut State, me: PlayerId) {
+    st.player_mut(me)
+        .crests
+        .retain(|c| c.id != THESTAE_CREST);
+}
+
+fn apply_deck_follower_buff(st: &mut State, me: PlayerId, delta: i32) {
+    for c in st.player_mut(me).deck.iter_mut() {
+        if c.kind == CardKind::Follower {
+            c.attack += delta;
+            c.defense += delta;
+            c.max_defense += delta;
+        }
+    }
+}
+
+fn reset_deck_followers_printed(db: &CardDb, st: &mut State, me: PlayerId) {
+    for c in st.player_mut(me).deck.iter_mut() {
+        if c.kind == CardKind::Follower {
+            if let Ok(card) = db.card(c.card) {
+                c.attack = card.attack();
+                c.defense = card.defense();
+                c.max_defense = card.defense();
+            }
+        }
+    }
+}
+
+fn search_one(
+    db: &CardDb,
+    st: &State,
+    spec: &str,
+    seed: u64,
+    bot_n: u64,
+    threads: u32,
+    explain: bool,
+) -> Value {
+    let legal = legal_actions(db, st);
+    if legal.is_empty() {
+        return json!({"error": "no legal"});
+    }
+    if legal.len() == 1 {
+        let neu = to_neutral(st, &legal[0]);
+        return json!({
+            "action": describe_engine(db, st, &legal[0]),
+            "action_json": neu,
+            "n_legal": 1,
+            "ms": 0.0,
+            "skipped": "single_legal",
+            "is_play_thestae": is_play_thestae(&neu),
+            "is_evolve_thestae": is_evolve_thestae(db, st, &neu),
+        });
+    }
+    let t0 = Instant::now();
+    let mut h = parse_h0(spec);
+    h.threads = threads;
+    if explain {
+        h.arm_explain();
+    }
+    let mut rng = policy_rng(seed + bot_n);
+    let idx = h.choose(db, st, &legal, &mut rng).min(legal.len() - 1);
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let neu = to_neutral(st, &legal[idx]);
+    let mut best = describe_engine(db, st, &legal[idx]);
+    let mut best_json = serde_json::to_value(&neu).unwrap();
+    if explain {
+        if let Some(ex) = h.take_explain() {
+            let mut val_by: BTreeMap<usize, f32> = BTreeMap::new();
+            for c in &ex.candidates {
+                val_by.insert(c.legal_index, c.root_agg);
+            }
+            if let Some((i, _)) = val_by
+                .iter()
+                .max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Equal))
+            {
+                best = describe_engine(db, st, &legal[*i]);
+                best_json = serde_json::to_value(to_neutral(st, &legal[*i])).unwrap();
+            }
+            let thestae_vals: Vec<Value> = legal
+                .iter()
+                .enumerate()
+                .filter_map(|(i, a)| {
+                    let n = to_neutral(st, a);
+                    if is_play_thestae(&n) || is_evolve_thestae(db, st, &n) {
+                        Some(json!({
+                            "action": describe_engine(db, st, a),
+                            "value": val_by.get(&i),
+                        }))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            let best_neu: NeutralAction =
+                serde_json::from_value(best_json.clone()).unwrap_or(neu.clone());
+            return json!({
+                "action": best,
+                "action_json": best_json,
+                "n_legal": legal.len(),
+                "ms": ms,
+                "last_value": h.last_value(),
+                "is_play_thestae": is_play_thestae(&best_neu),
+                "is_evolve_thestae": is_evolve_thestae(db, st, &best_neu),
+                "thestae_candidates": thestae_vals,
+                "best_value": val_by.values().copied().fold(f32::NEG_INFINITY, f32::max),
+            });
+        }
+    }
+    json!({
+        "action": describe_engine(db, st, &legal[idx]),
+        "action_json": neu,
+        "n_legal": legal.len(),
+        "ms": ms,
+        "last_value": h.last_value(),
+        "is_play_thestae": is_play_thestae(&neu),
+        "is_evolve_thestae": is_evolve_thestae(db, st, &neu),
+    })
+}
+
+fn load_score_index() -> BTreeMap<(usize, usize), Value> {
+    let mut m = BTreeMap::new();
+    for g in 1..=7 {
+        let p = out_dir().join(format!("score-g{g}.json"));
+        if !p.exists() {
+            continue;
+        }
+        let rows: Vec<Value> = serde_json::from_str(&fs::read_to_string(&p).unwrap()).unwrap_or_default();
+        for r in rows {
+            if let (Some(game), Some(ply)) = (r["game"].as_u64(), r["ply"].as_u64()) {
+                m.insert((game as usize, ply as usize), r);
+            }
+        }
+    }
+    m
+}
+
+fn turn_snapshot(db: &CardDb, st: &State, bot: PlayerId, human: PlayerId) -> Value {
+    let p = st.player(bot);
+    let info = player_info(db, st, bot);
+    let thestae = thestae_id();
+    let in_hand: Vec<usize> = p
+        .hand
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.card == thestae)
+        .map(|(i, _)| i)
+        .collect();
+    let on_board: Vec<usize> = p
+        .field
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            c.as_ref()
+                .filter(|x| x.card == thestae)
+                .map(|_| i)
+        })
+        .collect();
+    let legal = legal_actions(db, st);
+    let play_legal = legal.iter().any(|a| is_play_thestae(&to_neutral(st, a)));
+    let evo_legal = legal
+        .iter()
+        .any(|a| is_evolve_thestae(db, st, &to_neutral(st, a)));
+    let super_legal = legal.iter().any(|a| {
+        matches!(to_neutral(st, a), NeutralAction::Evolve { slot, super_evolve: true, .. }
+            if p.field.get(slot as usize).and_then(|c| c.as_ref()).is_some_and(|c| c.card == thestae))
+    });
+    let crests: Vec<Value> = p
+        .crests
+        .iter()
+        .map(|c| json!({"id": c.id, "countdown": c.countdown}))
+        .collect();
+    json!({
+        "turn": st.turn,
+        "phase": phase_name(&st.phase),
+        "is_second": p.is_second,
+        "turns_taken": p.turns_taken,
+        "pp": p.pp,
+        "pp_max": p.pp_max,
+        "ep": p.ep,
+        "sep": p.sep,
+        "combo": p.combo,
+        "evolve_unlocked": info.evolve_unlocked,
+        "super_evolve_unlocked": info.super_evolve_unlocked,
+        "evolve_unlock_in": info.evolve_unlock_in,
+        "thestae_in_hand": in_hand.len(),
+        "thestae_hand_pos": in_hand,
+        "thestae_castable": play_legal,
+        "thestae_on_board": on_board,
+        "thestae_evolve_legal": evo_legal,
+        "thestae_super_legal": super_legal,
+        "n_legal": legal.len(),
+        "hand": hand_line(db, st, bot),
+        "board_bot": board_line(db, st, bot),
+        "board_human": board_line(db, st, human),
+        "crests": crests,
+        "has_thestae_crest": p.crests.iter().any(|c| c.id == THESTAE_CREST),
+    })
+}
+
+fn run_leaf_ablation(db: &CardDb, st: &State, me: PlayerId, label: &str) -> Value {
+    let channels = encoding_thestae_channels(db, st, me);
+    let v_as = leaf_value(db, st, me);
+    let raw_as = leaf_raw(db, st, me);
+
+    let mut no_crest = st.clone();
+    strip_thestae_crest(&mut no_crest, me);
+    let v_no_crest = leaf_value(db, &no_crest, me);
+    let ch_no_crest = encoding_thestae_channels(db, &no_crest, me);
+
+    let mut plus_buff = st.clone();
+    apply_deck_follower_buff(&mut plus_buff, me, 1);
+    let v_plus = leaf_value(db, &plus_buff, me);
+    let ch_plus = encoding_thestae_channels(db, &plus_buff, me);
+
+    let mut minus_buff = st.clone();
+    reset_deck_followers_printed(db, &mut minus_buff, me);
+    let v_printed = leaf_value(db, &minus_buff, me);
+    let ch_printed = encoding_thestae_channels(db, &minus_buff, me);
+
+    let mut no_crest_plus = no_crest.clone();
+    apply_deck_follower_buff(&mut no_crest_plus, me, 1);
+    let v_no_crest_plus = leaf_value(db, &no_crest_plus, me);
+
+    let mut no_crest_printed = no_crest.clone();
+    reset_deck_followers_printed(db, &mut no_crest_printed, me);
+    let v_no_crest_printed = leaf_value(db, &no_crest_printed, me);
+
+    json!({
+        "label": label,
+        "turn": st.turn,
+        "phase": phase_name(&st.phase),
+        "combo": st.player(me).combo,
+        "leaf_clip": 5.0,
+        "as_is": {"leaf": v_as, "raw": raw_as, "channels": channels},
+        "no_crest": {"leaf": v_no_crest, "delta": v_no_crest - v_as, "channels": ch_no_crest},
+        "deck_plus_1_1": {"leaf": v_plus, "delta": v_plus - v_as, "channels": ch_plus},
+        "deck_printed": {"leaf": v_printed, "delta": v_printed - v_as, "channels": ch_printed},
+        "no_crest_deck_plus_1_1": {"leaf": v_no_crest_plus, "delta": v_no_crest_plus - v_as},
+        "no_crest_deck_printed": {"leaf": v_no_crest_printed, "delta": v_no_crest_printed - v_as},
+        "crest_delta": v_as - v_no_crest,
+        "buff_plus_delta": v_plus - v_as,
+        "buff_vs_printed_delta": v_as - v_printed,
+    })
+}
+
+fn run_thestae(games: &[usize], threads: u32, no_search: bool) {
+    let db = load_db();
+    let all = load_games();
+    let score_idx = load_score_index();
+    let mut reports = Vec::new();
+    let want: Vec<usize> = if games.iter().any(|&g| (1..=4).contains(&g)) {
+        games.iter().copied().filter(|g| (1..=4).contains(g)).collect()
+    } else {
+        vec![1, 2, 3, 4]
+    };
+    let mut leaf_done = false;
+
+    for (g, path, cap) in all {
+        if !want.contains(&g) {
+            continue;
+        }
+        let policy = cap["policy"].as_str().expect("policy").to_string();
+        let plain_spec = patch_h0_spec(
+            &strip_bestof_keys(&policy),
+            &[("threads", &threads.to_string())],
+        );
+        let reference = patch_h0_spec(&plain_spec, &[("k", "32"), ("nodes", "128000")]);
+        let human = human_side(&cap);
+        let bot = human.opponent();
+        let seed = capture_seed(&cap);
+        let mut st = new_from_cap(&db, &cap);
+        let actions = cap["actions"].as_array().expect("actions");
+        let mut bot_n = 0u64;
+        let mut last_turn: Option<u32> = None;
+        let mut turns: Vec<Value> = Vec::new();
+        let mut cur: Option<(u32, Value, Vec<String>, usize, u64)> = None;
+        eprintln!(
+            "=== thestae G{g} {} first_player_second={} ===",
+            path.file_name().unwrap().to_string_lossy(),
+            new_from_cap(&db, &cap).player(bot).is_second
+        );
+
+        for (ply, step) in actions.iter().enumerate() {
+            if action_player(step) != Some(bot) {
+                apply_step(&db, &mut st, step);
+                continue;
+            }
+            let turn = st.turn;
+            let is_turn_start = last_turn != Some(turn) && !matches!(st.phase, Phase::Mulligan { .. });
+            if is_turn_start {
+                if let Some((t, snap, acts, start_ply, start_n)) = cur.take() {
+                    let mut row = snap;
+                    row["turn"] = json!(t);
+                    row["start_ply"] = json!(start_ply);
+                    row["bot_n"] = json!(start_n);
+                    row["bot_did"] = json!(acts);
+                    row["played_thestae"] = json!(acts.iter().any(|s| s.contains("play Thestae")));
+                    row["evolved_thestae"] = json!(acts.iter().any(|s| s.contains("evolve Thestae") || s.contains("super-evolve Thestae")));
+                    turns.push(row);
+                }
+                let snap = turn_snapshot(&db, &st, bot, human);
+                eprintln!(
+                    "  G{g} T{turn} ply={ply} hand={} castable={} evo_unlock={} ep={} sep={} combo={} board={}",
+                    snap["thestae_in_hand"],
+                    snap["thestae_castable"],
+                    snap["evolve_unlocked"],
+                    snap["ep"],
+                    snap["sep"],
+                    snap["combo"],
+                    snap["board_bot"].as_str().unwrap_or("")
+                );
+                let mut search_plain = json!(null);
+                let mut search_ref = json!(null);
+                if !no_search && !matches!(st.phase, Phase::Mulligan { .. }) {
+                    if let Some(prev) = score_idx.get(&(g, ply)) {
+                        search_ref = json!({
+                            "action": prev["reference_best"],
+                            "action_json": prev["reference_best_json"],
+                            "from": "score-gN",
+                            "captured_loss": prev["captured_loss"],
+                            "is_play_thestae": prev["reference_best"].as_str().map(|s| s.contains("play Thestae")).unwrap_or(false),
+                            "is_evolve_thestae": prev["reference_best"].as_str().map(|s| s.contains("evolve Thestae")).unwrap_or(false),
+                            "n_legal": prev["n_legal"],
+                            "ms": prev["ref_ms"],
+                        });
+                    } else {
+                        search_ref = search_one(&db, &st, &reference, seed, bot_n, threads, true);
+                    }
+                    if let Some(prev) = score_idx.get(&(g, ply)) {
+                        if !prev["plain"].is_null() {
+                            search_plain = json!({
+                                "action": prev["plain"],
+                                "action_json": prev["plain_json"],
+                                "from": "score-plain",
+                                "is_play_thestae": prev["plain"].as_str().map(|s| s.contains("play Thestae")).unwrap_or(false),
+                                "is_evolve_thestae": prev["plain"].as_str().map(|s| s.contains("evolve Thestae")).unwrap_or(false),
+                                "plain_loss": prev["plain_loss"],
+                                "ms": prev["plain_ms"],
+                            });
+                        }
+                    }
+                    if search_plain.is_null() {
+                        search_plain = search_one(&db, &st, &plain_spec, seed, bot_n, threads, false);
+                    }
+                    eprintln!(
+                        "    cap={} ref={} plain={}",
+                        describe_action(&db, &st, &strip_action_step(step)),
+                        search_ref["action"],
+                        search_plain["action"]
+                    );
+                }
+                let mut snap = snap;
+                snap["captured_open"] = json!(describe_action(&db, &st, &strip_action_step(step)));
+                snap["reference"] = search_ref;
+                snap["plain"] = search_plain;
+                cur = Some((turn, snap, Vec::new(), ply, bot_n));
+                last_turn = Some(turn);
+            }
+            if let Some((_, _, acts, _, _)) = cur.as_mut() {
+                acts.push(describe_action(&db, &st, &strip_action_step(step)));
+            }
+            apply_step(&db, &mut st, step);
+            if g == 1 && !leaf_done {
+                let has_crest = st
+                    .player(bot)
+                    .crests
+                    .iter()
+                    .any(|c| c.id == THESTAE_CREST);
+                if has_crest {
+                    let abl = run_leaf_ablation(
+                        &db,
+                        &st,
+                        bot,
+                        &format!("G1 first crest after ply {ply} T{}", st.turn),
+                    );
+                    fs::write(
+                        out_dir().join("thestae-leaf-g1.json"),
+                        serde_json::to_string_pretty(&abl).unwrap(),
+                    )
+                    .unwrap();
+                    eprintln!(
+                        "  leaf G1 ply={ply} as_is={:.3} no_crest={:.3} (d={:.3}) deck+1/1={:.3} printed={:.3}",
+                        abl["as_is"]["leaf"].as_f64().unwrap_or(0.0),
+                        abl["no_crest"]["leaf"].as_f64().unwrap_or(0.0),
+                        abl["crest_delta"].as_f64().unwrap_or(0.0),
+                        abl["deck_plus_1_1"]["leaf"].as_f64().unwrap_or(0.0),
+                        abl["deck_printed"]["leaf"].as_f64().unwrap_or(0.0)
+                    );
+                    leaf_done = true;
+                }
+            }
+            bot_n += 1;
+        }
+        if let Some((t, snap, acts, start_ply, start_n)) = cur.take() {
+            let mut row = snap;
+            row["turn"] = json!(t);
+            row["start_ply"] = json!(start_ply);
+            row["bot_n"] = json!(start_n);
+            row["bot_did"] = json!(acts);
+            row["played_thestae"] = json!(acts.iter().any(|s| s.contains("play Thestae")));
+            row["evolved_thestae"] = json!(acts
+                .iter()
+                .any(|s| s.contains("evolve Thestae") || s.contains("super-evolve Thestae")));
+            turns.push(row);
+        }
+        let report = json!({
+            "game": g,
+            "file": path.file_name().unwrap().to_string_lossy(),
+            "winner": cap.get("winner"),
+            "bot_is_second": new_from_cap(&db, &cap).player(bot).is_second,
+            "turns": turns,
+        });
+        fs::write(
+            out_dir().join(format!("thestae-g{g}.json")),
+            serde_json::to_string_pretty(&report).unwrap(),
+        )
+        .unwrap();
+        reports.push(report);
+    }
+    fs::write(
+        out_dir().join("thestae.json"),
+        serde_json::to_string_pretty(&reports).unwrap(),
+    )
+    .unwrap();
 }

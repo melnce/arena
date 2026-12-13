@@ -9,6 +9,7 @@ cargo build --release --manifest-path tools/research/owner_games_bestof/Cargo.to
 ./target/release/owner-games-bestof probe out/mismatch-g2.json --threads 1
 node tools/research/owner_games_bestof/wasm_driver.mjs out/mismatch-g2.json
 ./target/release/owner-games-bestof score --games 1,2,6 --threads 4 --skip-plain
+./target/release/owner-games-bestof thestae --games 1,2,3,4 --threads 4
 ```
 
 Captures are copies from `origin/captures`. Commands write JSON under `out/`.

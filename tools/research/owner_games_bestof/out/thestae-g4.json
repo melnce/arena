@@ -1,0 +1,629 @@
+{
+  "bot_is_second": true,
+  "file": "3459090022743813117-4e478c99-qxixwyp2y9.json",
+  "game": 4,
+  "turns": [
+    {
+      "board_bot": "empty",
+      "board_human": "empty",
+      "bot_did": [
+        "bonus PP",
+        "play Leafshadow Assassin (hand 0)",
+        "end turn"
+      ],
+      "bot_n": 1,
+      "captured_open": "bonus PP",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        }
+      ],
+      "ep": 2,
+      "evolve_unlock_in": 3,
+      "evolve_unlocked": false,
+      "evolved_thestae": false,
+      "hand": "Leafshadow Assassin, Virid Lieutenant, Magachiyo, Aromatic Convict, Sathanid, Eld Lance, World of Games",
+      "has_thestae_crest": false,
+      "is_second": true,
+      "n_legal": 4,
+      "phase": "main",
+      "plain": {
+        "action": "bonus PP",
+        "action_json": {
+          "bonus_pp": {
+            "player": "b"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -12.945247650146484,
+        "ms": 13.019096000000001,
+        "n_legal": 4
+      },
+      "played_thestae": false,
+      "pp": 1,
+      "pp_max": 1,
+      "reference": {
+        "action": "bonus PP",
+        "action_json": {
+          "bonus_pp": {
+            "player": "b"
+          }
+        },
+        "best_value": -15.13675594329834,
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -15.13675594329834,
+        "ms": 31.63916,
+        "n_legal": 4,
+        "thestae_candidates": []
+      },
+      "sep": 2,
+      "start_ply": 3,
+      "super_evolve_unlocked": false,
+      "thestae_castable": false,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [],
+      "thestae_in_hand": 0,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 1,
+      "turns_taken": 1
+    },
+    {
+      "board_bot": "0:Leafshadow Assassin",
+      "board_human": "0:Raz, Demon on the Drums",
+      "bot_did": [
+        "play World of Games (hand 3)",
+        "play Fairy (hand 3)",
+        "attack Raz, Demon on the Drums (slot 0) with Leafshadow Assassin",
+        "attack Skeleton (slot 0) with Fairy",
+        "end turn"
+      ],
+      "bot_n": 4,
+      "captured_open": "play World of Games (hand 3)",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        }
+      ],
+      "ep": 2,
+      "evolve_unlock_in": 2,
+      "evolve_unlocked": false,
+      "evolved_thestae": false,
+      "hand": "Virid Lieutenant, Magachiyo, Aromatic Convict, Sathanid, Eld Lance, World of Games, Fairy, Setus & Maisha, Bladerights",
+      "has_thestae_crest": false,
+      "is_second": true,
+      "n_legal": 7,
+      "phase": "main",
+      "plain": {
+        "action": "play World of Games (hand 3)",
+        "action_json": {
+          "play": {
+            "card": "10503210",
+            "hand_pos": 3,
+            "player": "b"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -15.05162525177002,
+        "ms": 282.248639,
+        "n_legal": 7
+      },
+      "played_thestae": false,
+      "pp": 2,
+      "pp_max": 2,
+      "reference": {
+        "action": "play World of Games (hand 3)",
+        "action_json": {
+          "play": {
+            "card": "10503210",
+            "hand_pos": 3,
+            "player": "b"
+          }
+        },
+        "best_value": -15.605888366699219,
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -15.605888366699219,
+        "ms": 582.380964,
+        "n_legal": 7,
+        "thestae_candidates": []
+      },
+      "sep": 2,
+      "start_ply": 8,
+      "super_evolve_unlocked": false,
+      "thestae_castable": false,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [],
+      "thestae_in_hand": 0,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 2,
+      "turns_taken": 2
+    },
+    {
+      "board_bot": "0:Leafshadow Assassin, 1:World of Games",
+      "board_human": "0:Raz, Demon on the Drums, 1:Lilith, Devilish Cutie",
+      "bot_did": [
+        "attack leader with Leafshadow Assassin",
+        "play Leafshadow Assassin (hand 4)",
+        "play Fairy (hand 4)",
+        "attack Lilith, Devilish Cutie (slot 1) with Fairy",
+        "end turn"
+      ],
+      "bot_n": 9,
+      "captured_open": "attack leader with Leafshadow Assassin",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        }
+      ],
+      "ep": 2,
+      "evolve_unlock_in": 1,
+      "evolve_unlocked": false,
+      "evolved_thestae": false,
+      "hand": "Virid Lieutenant, Magachiyo, Aromatic Convict, Sathanid, Eld Lance, Setus & Maisha, Bladerights, Leafshadow Assassin",
+      "has_thestae_crest": false,
+      "is_second": true,
+      "n_legal": 8,
+      "phase": "main",
+      "plain": {
+        "action": "attack leader with Leafshadow Assassin",
+        "action_json": {
+          "attack": {
+            "attacker_slot": 0,
+            "player": "b",
+            "target": "leader"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -7.381176948547363,
+        "ms": 785.729589,
+        "n_legal": 8
+      },
+      "played_thestae": false,
+      "pp": 3,
+      "pp_max": 3,
+      "reference": {
+        "action": "attack leader with Leafshadow Assassin",
+        "action_json": {
+          "attack": {
+            "attacker_slot": 0,
+            "player": "b",
+            "target": "leader"
+          }
+        },
+        "best_value": -7.847283840179443,
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -7.847283840179443,
+        "ms": 1600.648868,
+        "n_legal": 8,
+        "thestae_candidates": []
+      },
+      "sep": 2,
+      "start_ply": 16,
+      "super_evolve_unlocked": false,
+      "thestae_castable": false,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [],
+      "thestae_in_hand": 0,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 3,
+      "turns_taken": 3
+    },
+    {
+      "board_bot": "0:Leafshadow Assassin",
+      "board_human": "0:Raz, Demon on the Drums, 1:Baal, Elemental Resonance, 2:Lilith, Enchanting Succubus",
+      "bot_did": [
+        "play Thestae, Anathema of Distortion (hand 6)",
+        "choose slot 1 (None)",
+        "evolve Thestae, Anathema of Distortion",
+        "attack Lilith, Enchanting Succubus (slot 1) with Thestae, Anathema of Distortion",
+        "attack leader with Leafshadow Assassin",
+        "end turn"
+      ],
+      "bot_n": 14,
+      "captured_open": "play Thestae, Anathema of Distortion (hand 6)",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        }
+      ],
+      "ep": 2,
+      "evolve_unlock_in": 0,
+      "evolve_unlocked": true,
+      "evolved_thestae": true,
+      "hand": "Virid Lieutenant, Magachiyo, Aromatic Convict, Sathanid, Eld Lance, Setus & Maisha, Bladerights, Magachiyo, Aromatic Convict, Sprouting Initiate, Thestae, Anathema of Distortion",
+      "has_thestae_crest": false,
+      "is_second": true,
+      "n_legal": 12,
+      "phase": "main",
+      "plain": {
+        "action": "play Thestae, Anathema of Distortion (hand 6)",
+        "action_json": {
+          "play": {
+            "card": "10714110",
+            "hand_pos": 6,
+            "player": "b"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": true,
+        "last_value": 8.936700820922852,
+        "ms": 5322.666887,
+        "n_legal": 12
+      },
+      "played_thestae": true,
+      "pp": 4,
+      "pp_max": 4,
+      "reference": {
+        "action": "play Thestae, Anathema of Distortion (hand 6)",
+        "action_json": {
+          "play": {
+            "card": "10714110",
+            "hand_pos": 6,
+            "player": "b"
+          }
+        },
+        "best_value": 8.097955703735352,
+        "is_evolve_thestae": false,
+        "is_play_thestae": true,
+        "last_value": 8.097955703735352,
+        "ms": 9719.732978,
+        "n_legal": 12,
+        "thestae_candidates": [
+          {
+            "action": "play Thestae, Anathema of Distortion (hand 6)",
+            "value": 8.097955703735352
+          }
+        ]
+      },
+      "sep": 2,
+      "start_ply": 26,
+      "super_evolve_unlocked": false,
+      "thestae_castable": true,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [
+        6
+      ],
+      "thestae_in_hand": 1,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 4,
+      "turns_taken": 4
+    },
+    {
+      "board_bot": "empty",
+      "board_human": "0:Raz, Demon on the Drums, 1:Highwire Feline, 2:Skeleton, 3:Skeleton",
+      "bot_did": [
+        "play Sprouting Initiate (hand 5)",
+        "play Sathanid, Eld Lance (hand 2)",
+        "attack Skeleton (slot 2) with Sprouting Initiate",
+        "play Virid Lieutenant (hand 0)",
+        "play Sprouting Initiate (hand 3)",
+        "attack Skeleton (slot 2) with Sprouting Initiate",
+        "evolve Virid Lieutenant",
+        "choose slot 0 (None)",
+        "attack Highwire Feline (slot 1) with Sathanid, Eld Lance",
+        "attack Highwire Feline (slot 1) with Virid Lieutenant",
+        "end turn"
+      ],
+      "bot_n": 20,
+      "captured_open": "play Sprouting Initiate (hand 5)",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        },
+        {
+          "countdown": 2,
+          "id": "crest:10714110"
+        }
+      ],
+      "ep": 1,
+      "evolve_unlock_in": 0,
+      "evolve_unlocked": true,
+      "evolved_thestae": false,
+      "hand": "Virid Lieutenant, Magachiyo, Aromatic Convict, Sathanid, Eld Lance, Setus & Maisha, Bladerights, Magachiyo, Aromatic Convict, Sprouting Initiate, Sprouting Initiate",
+      "has_thestae_crest": true,
+      "is_second": true,
+      "n_legal": 7,
+      "phase": "main",
+      "plain": {
+        "action": "play Sprouting Initiate (hand 5)",
+        "action_json": {
+          "play": {
+            "card": "10911110",
+            "hand_pos": 5,
+            "player": "b"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -4.752676963806152,
+        "ms": 5814.818357,
+        "n_legal": 7
+      },
+      "played_thestae": false,
+      "pp": 5,
+      "pp_max": 5,
+      "reference": {
+        "action": "play Sprouting Initiate (hand 6)",
+        "action_json": {
+          "play": {
+            "card": "10911110",
+            "hand_pos": 6,
+            "player": "b"
+          }
+        },
+        "best_value": -3.786595344543457,
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -3.786595344543457,
+        "ms": 11323.385967,
+        "n_legal": 7,
+        "thestae_candidates": []
+      },
+      "sep": 2,
+      "start_ply": 39,
+      "super_evolve_unlocked": false,
+      "thestae_castable": false,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [],
+      "thestae_in_hand": 0,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 5,
+      "turns_taken": 5
+    },
+    {
+      "board_bot": "empty",
+      "board_human": "0:Raz, Demon on the Drums, 1:Fickle Necromancer, 2:Skeleton, 3:Rotting Zombie",
+      "bot_did": [
+        "bonus PP",
+        "play Thestae, Anathema of Distortion (hand 6)",
+        "choose slot 0 (None)",
+        "play Virewind Fencer (hand 5)",
+        "attack leader with Virewind Fencer",
+        "super-evolve Thestae, Anathema of Distortion",
+        "attack Fickle Necromancer (slot 0) with Thestae, Anathema of Distortion",
+        "end turn"
+      ],
+      "bot_n": 31,
+      "captured_open": "bonus PP",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        },
+        {
+          "countdown": 1,
+          "id": "crest:10714110"
+        }
+      ],
+      "ep": 0,
+      "evolve_unlock_in": 0,
+      "evolve_unlocked": true,
+      "evolved_thestae": true,
+      "hand": "Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Magachiyo, Aromatic Convict, Lyria, Skydestined, Miroku, Swarmpetal, Virewind Fencer, Thestae, Anathema of Distortion",
+      "has_thestae_crest": true,
+      "is_second": true,
+      "n_legal": 8,
+      "phase": "main",
+      "plain": {
+        "action": "bonus PP",
+        "action_json": {
+          "bonus_pp": {
+            "player": "b"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -9.45893383026123,
+        "ms": 8098.045048999999,
+        "n_legal": 8
+      },
+      "played_thestae": true,
+      "pp": 6,
+      "pp_max": 6,
+      "reference": {
+        "action": "bonus PP",
+        "action_json": {
+          "bonus_pp": {
+            "player": "b"
+          }
+        },
+        "best_value": -5.350749492645264,
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -5.350749492645264,
+        "ms": 15667.121893000001,
+        "n_legal": 8,
+        "thestae_candidates": [
+          {
+            "action": "play Thestae, Anathema of Distortion (hand 6)",
+            "value": -9.217137336730957
+          }
+        ]
+      },
+      "sep": 2,
+      "start_ply": 55,
+      "super_evolve_unlocked": true,
+      "thestae_castable": true,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [
+        6
+      ],
+      "thestae_in_hand": 1,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 6,
+      "turns_taken": 6
+    },
+    {
+      "board_bot": "empty",
+      "board_human": "0:Skeleton, 1:Skeleton, 2:Istyndet vs. Mitilykket, 3:Raz, Demon on the Drums, 4:Rotting Zombie",
+      "bot_did": [
+        "bonus PP",
+        "play Lyria, Skydestined (hand 3)",
+        "super-evolve Lyria, Skydestined",
+        "attack Rotting Zombie (slot 4) with Lyria, Skydestined",
+        "play Setus & Maisha, Bladerights (hand 5)",
+        "choose slot 2 (None)",
+        "attack leader with Setus & Maisha, Bladerights",
+        "end turn"
+      ],
+      "bot_n": 39,
+      "captured_open": "bonus PP",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        }
+      ],
+      "ep": 0,
+      "evolve_unlock_in": 0,
+      "evolve_unlocked": true,
+      "evolved_thestae": false,
+      "hand": "Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Magachiyo, Aromatic Convict, Lyria, Skydestined, Miroku, Swarmpetal, Lyria, Skydestined",
+      "has_thestae_crest": false,
+      "is_second": true,
+      "n_legal": 8,
+      "phase": "main",
+      "plain": {
+        "action": "bonus PP",
+        "action_json": {
+          "bonus_pp": {
+            "player": "b"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -12.503060340881348,
+        "ms": 6732.859383,
+        "n_legal": 8
+      },
+      "played_thestae": false,
+      "pp": 7,
+      "pp_max": 7,
+      "reference": {
+        "action": "bonus PP",
+        "action_json": {
+          "bonus_pp": {
+            "player": "b"
+          }
+        },
+        "best_value": -13.736144065856934,
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -13.736144065856934,
+        "ms": 10159.577576,
+        "n_legal": 8,
+        "thestae_candidates": []
+      },
+      "sep": 1,
+      "start_ply": 70,
+      "super_evolve_unlocked": true,
+      "thestae_castable": false,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [],
+      "thestae_in_hand": 0,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 7,
+      "turns_taken": 7
+    },
+    {
+      "board_bot": "empty",
+      "board_human": "0:Skeleton, 1:Skeleton, 2:Itsurugi & Taketsumi, Brothers, 3:Skeleton",
+      "bot_did": [
+        "play Lyria, Skydestined (hand 4)",
+        "play Setus & Maisha, Bladerights (hand 1)",
+        "choose slot 2 (None)",
+        "attack leader with Setus & Maisha, Bladerights",
+        "end turn"
+      ],
+      "bot_n": 47,
+      "captured_open": "play Lyria, Skydestined (hand 4)",
+      "combo": 0,
+      "crests": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        }
+      ],
+      "ep": 0,
+      "evolve_unlock_in": 0,
+      "evolve_unlocked": true,
+      "evolved_thestae": false,
+      "hand": "Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Magachiyo, Aromatic Convict, Miroku, Swarmpetal, Lyria, Skydestined, Virid Lieutenant",
+      "has_thestae_crest": false,
+      "is_second": true,
+      "n_legal": 7,
+      "phase": "main",
+      "plain": {
+        "action": "play Lyria, Skydestined (hand 4)",
+        "action_json": {
+          "play": {
+            "card": "10403120",
+            "hand_pos": 4,
+            "player": "b"
+          }
+        },
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -58.62468719482422,
+        "ms": 714.936534,
+        "n_legal": 7
+      },
+      "played_thestae": false,
+      "pp": 8,
+      "pp_max": 8,
+      "reference": {
+        "action": "play Lyria, Skydestined (hand 4)",
+        "action_json": {
+          "play": {
+            "card": "10403120",
+            "hand_pos": 4,
+            "player": "b"
+          }
+        },
+        "best_value": -58.746246337890625,
+        "is_evolve_thestae": false,
+        "is_play_thestae": false,
+        "last_value": -58.746246337890625,
+        "ms": 1103.3128109999998,
+        "n_legal": 7,
+        "thestae_candidates": []
+      },
+      "sep": 0,
+      "start_ply": 87,
+      "super_evolve_unlocked": true,
+      "thestae_castable": false,
+      "thestae_evolve_legal": false,
+      "thestae_hand_pos": [],
+      "thestae_in_hand": 0,
+      "thestae_on_board": [],
+      "thestae_super_legal": false,
+      "turn": 8,
+      "turns_taken": 8
+    }
+  ],
+  "winner": "a"
+}

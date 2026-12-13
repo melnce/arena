@@ -1,0 +1,162 @@
+{
+  "as_is": {
+    "channels": {
+      "combo_feat": 2.0,
+      "combo_state": 2,
+      "crest0_countdown_feat": 0.0,
+      "crest_ids": [
+        10614120,
+        10714110,
+        0,
+        0,
+        0
+      ],
+      "crest_list": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        },
+        {
+          "countdown": 3,
+          "id": "crest:10714110"
+        }
+      ],
+      "deck_atk_bonus_3_4": 0.0,
+      "deck_atk_bonus_ge5": 0.0,
+      "deck_atk_bonus_le2": 0.0,
+      "deck_atk_bonus_sum": 0,
+      "deck_def_bonus_3_4": 0.0,
+      "deck_def_bonus_ge5": 0.0,
+      "deck_def_bonus_le2": 0.0,
+      "deck_followers": 20,
+      "has_thestae_crest_id": true,
+      "n_crests_feat": 2.0,
+      "n_crests_state": 2
+    },
+    "leaf": -5.766128063201904,
+    "raw": -2.2014644145965576
+  },
+  "buff_plus_delta": 22.719621658325195,
+  "buff_vs_printed_delta": 0.0,
+  "combo": 2,
+  "crest_delta": 11.29494857788086,
+  "deck_plus_1_1": {
+    "channels": {
+      "combo_feat": 2.0,
+      "combo_state": 2,
+      "crest0_countdown_feat": 0.0,
+      "crest_ids": [
+        10614120,
+        10714110,
+        0,
+        0,
+        0
+      ],
+      "crest_list": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        },
+        {
+          "countdown": 3,
+          "id": "crest:10714110"
+        }
+      ],
+      "deck_atk_bonus_3_4": 4.0,
+      "deck_atk_bonus_ge5": 3.0,
+      "deck_atk_bonus_le2": 13.0,
+      "deck_atk_bonus_sum": 20,
+      "deck_def_bonus_3_4": 4.0,
+      "deck_def_bonus_ge5": 3.0,
+      "deck_def_bonus_le2": 13.0,
+      "deck_followers": 20,
+      "has_thestae_crest_id": true,
+      "n_crests_feat": 2.0,
+      "n_crests_state": 2
+    },
+    "delta": 22.719621658325195,
+    "leaf": 16.953493118286133
+  },
+  "deck_printed": {
+    "channels": {
+      "combo_feat": 2.0,
+      "combo_state": 2,
+      "crest0_countdown_feat": 0.0,
+      "crest_ids": [
+        10614120,
+        10714110,
+        0,
+        0,
+        0
+      ],
+      "crest_list": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        },
+        {
+          "countdown": 3,
+          "id": "crest:10714110"
+        }
+      ],
+      "deck_atk_bonus_3_4": 0.0,
+      "deck_atk_bonus_ge5": 0.0,
+      "deck_atk_bonus_le2": 0.0,
+      "deck_atk_bonus_sum": 0,
+      "deck_def_bonus_3_4": 0.0,
+      "deck_def_bonus_ge5": 0.0,
+      "deck_def_bonus_le2": 0.0,
+      "deck_followers": 20,
+      "has_thestae_crest_id": true,
+      "n_crests_feat": 2.0,
+      "n_crests_state": 2
+    },
+    "delta": 0.0,
+    "leaf": -5.766128063201904
+  },
+  "label": "G1 first crest after ply 68 T8",
+  "leaf_clip": 5.0,
+  "no_crest": {
+    "channels": {
+      "combo_feat": 2.0,
+      "combo_state": 2,
+      "crest0_countdown_feat": 0.0,
+      "crest_ids": [
+        10614120,
+        0,
+        0,
+        0,
+        0
+      ],
+      "crest_list": [
+        {
+          "countdown": null,
+          "id": "faith:10614120"
+        }
+      ],
+      "deck_atk_bonus_3_4": 0.0,
+      "deck_atk_bonus_ge5": 0.0,
+      "deck_atk_bonus_le2": 0.0,
+      "deck_atk_bonus_sum": 0,
+      "deck_def_bonus_3_4": 0.0,
+      "deck_def_bonus_ge5": 0.0,
+      "deck_def_bonus_le2": 0.0,
+      "deck_followers": 20,
+      "has_thestae_crest_id": false,
+      "n_crests_feat": 1.0,
+      "n_crests_state": 1
+    },
+    "delta": -11.29494857788086,
+    "leaf": -17.061077117919922
+  },
+  "no_crest_deck_plus_1_1": {
+    "delta": 11.632894515991211,
+    "leaf": 5.866766452789307
+  },
+  "no_crest_deck_printed": {
+    "delta": -11.29494857788086,
+    "leaf": -17.061077117919922
+  },
+  "phase": "main",
+  "turn": 8
+}

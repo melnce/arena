@@ -1,0 +1,83 @@
+=== thestae G1 4204263428688884658-4e478c99-y8z8bzscqm.json first_player_second=false ===
+  G1 T1 ply=2 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+    cap=play Sathanid, Eld Lance (hand 3) ref="play Sathanid, Eld Lance (hand 3)" plain="play Sathanid, Eld Lance (hand 3)"
+  G1 T2 ply=6 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Sathanid, Eld Lance
+    cap=play Leafshadow Assassin (hand 4) ref="play Leafshadow Assassin (hand 4)" plain="play Leafshadow Assassin (hand 4)"
+  G1 T3 ply=12 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Leafshadow Assassin
+    cap=play Miroku, Swarmpetal (hand 1) ref="attack leader with Leafshadow Assassin" plain="play Miroku, Swarmpetal (hand 1)"
+  G1 T4 ply=21 hand=1 castable=true evo_unlock=false ep=2 sep=2 combo=0 board=empty
+    cap=play Thestae, Anathema of Distortion (hand 1) ref="play Thestae, Anathema of Distortion (hand 1)" plain="play Thestae, Anathema of Distortion (hand 1)"
+  G1 T5 ply=29 hand=0 castable=false evo_unlock=true ep=2 sep=2 combo=0 board=empty
+    cap=play Moelle, Gloomy Maiden (hand 7) ref="play Fairy (hand 2)" plain="play Fairy (hand 2)"
+  G1 T6 ply=42 hand=0 castable=false evo_unlock=true ep=1 sep=2 combo=0 board=empty
+    cap=play Fairy (hand 2) ref="play World of Games (hand 5)" plain="play Magachiyo, Aromatic Convict (hand 1)"
+  G1 T7 ply=55 hand=0 castable=false evo_unlock=true ep=0 sep=2 combo=0 board=0:World of Games
+    cap=play Setus & Maisha, Bladerights (hand 3) ref="play Great Hart of the Glacial Realm (hand 4)" plain="play Setus & Maisha, Bladerights (hand 3)"
+  G1 T8 ply=66 hand=1 castable=true evo_unlock=true ep=0 sep=1 combo=0 board=0:World of Games
+    cap=play Thestae, Anathema of Distortion (hand 5) ref="play Thestae, Anathema of Distortion (hand 5)" plain="play Thestae, Anathema of Distortion (hand 5)"
+  leaf G1 ply=68 as_is=-5.766 no_crest=-17.061 (d=11.295) deck+1/1=16.953 printed=-5.766
+  G1 T9 ply=83 hand=0 castable=false evo_unlock=true ep=1 sep=0 combo=0 board=empty
+    cap=play Great Hart of the Glacial Realm (hand 2) ref="play Moelle, Gloomy Maiden (hand 4)" plain="play Great Hart of the Glacial Realm (hand 2)"
+  G1 T10 ply=94 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
+    cap=play Moelle, Gloomy Maiden (hand 2) ref="play Moelle, Gloomy Maiden (hand 2)" plain="play Moelle, Gloomy Maiden (hand 2)"
+  G1 T11 ply=115 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=0:Lyria, Skydestined
+    cap=play Setus & Maisha, Bladerights (hand 1) ref="play Sathanid, Eld Lance (hand 2)" plain="play Setus & Maisha, Bladerights (hand 1)"
+  G1 T12 ply=124 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
+    cap=play Moelle, Gloomy Maiden (hand 2) ref="play Sathanid, Eld Lance (hand 1)" plain="play Sathanid, Eld Lance (hand 1)"
+=== thestae G2 16531221129505372705-4e478c99-guhpyscavc.json first_player_second=false ===
+  G2 T1 ply=2 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+    cap=end turn ref="end turn" plain="end turn"
+  G2 T2 ply=4 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+    cap=play World of Games (hand 5) ref="play World of Games (hand 5)" plain="play World of Games (hand 5)"
+  G2 T3 ply=10 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+    cap=play Miroku, Swarmpetal (hand 4) ref="play Miroku, Swarmpetal (hand 4)" plain="play Miroku, Swarmpetal (hand 4)"
+  G2 T4 ply=16 hand=1 castable=true evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+    cap=play World of Games (hand 4) ref="play Thestae, Anathema of Distortion (hand 0)" plain="play Magachiyo, Aromatic Convict (hand 1)"
+  G2 T5 ply=24 hand=1 castable=true evo_unlock=true ep=2 sep=2 combo=0 board=0:World of Games
+    cap=play Sathanid, Eld Lance (hand 4) ref="play Sathanid, Eld Lance (hand 4)" plain="play Sathanid, Eld Lance (hand 4)"
+  G2 T6 ply=36 hand=0 castable=false evo_unlock=true ep=1 sep=2 combo=0 board=0:World of Games
+    cap=play Great Hart of the Glacial Realm (hand 3) ref="play Great Hart of the Glacial Realm (hand 3)" plain="play Great Hart of the Glacial Realm (hand 3)"
+  G2 T7 ply=45 hand=0 castable=false evo_unlock=true ep=0 sep=2 combo=0 board=empty
+    cap=play Great Hart of the Glacial Realm (hand 4) ref="play Great Hart of the Glacial Realm (hand 4)" plain="play Great Hart of the Glacial Realm (hand 4)"
+  G2 T8 ply=55 hand=0 castable=false evo_unlock=true ep=0 sep=1 combo=0 board=empty
+    cap=play Lyria, Skydestined (hand 2) ref="play Deepwood Bounty (hand 7)" plain="play Deepwood Bounty (hand 7)"
+  G2 T9 ply=70 hand=0 castable=false evo_unlock=true ep=0 sep=1 combo=0 board=empty
+    cap=play Leafshadow Assassin (hand 6) ref="play Leafshadow Assassin (hand 8)" plain="play Moelle, Gloomy Maiden (hand 4)"
+  G2 T10 ply=88 hand=1 castable=true evo_unlock=true ep=0 sep=0 combo=0 board=empty
+    cap=play Thestae, Anathema of Distortion (hand 5) ref="play Thestae, Anathema of Distortion (hand 5)" plain="play Thestae, Anathema of Distortion (hand 5)"
+  G2 T11 ply=108 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
+    cap=play Leafshadow Assassin (hand 3) ref="play Leafshadow Assassin (hand 3)" plain="play Leafshadow Assassin (hand 3)"
+  G2 T12 ply=123 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=0:Magachiyo, Aromatic Convict, 1:Virid Lieutenant
+    cap=attack leader with Magachiyo, Aromatic Convict ref=null plain="attack leader with Magachiyo, Aromatic Convict"
+=== thestae G3 15554005320409987141-4e478c99-dcjp9ov16n.json first_player_second=false ===
+  G3 T1 ply=2 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+    cap=play World of Games (hand 1) ref="play World of Games (hand 1)" plain="play World of Games (hand 1)"
+  G3 T2 ply=8 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+    cap=play Leafshadow Assassin (hand 3) ref="play Leafshadow Assassin (hand 3)" plain="play Leafshadow Assassin (hand 3)"
+  G3 T3 ply=13 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games, 1:Leafshadow Assassin
+    cap=attack Netherworld Lieutenant (slot 2) with Leafshadow Assassin ref="attack Netherworld Lieutenant (slot 2) with Leafshadow Assassin" plain="attack leader with Leafshadow Assassin"
+  G3 T4 ply=19 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+    cap=play Leafshadow Assassin (hand 4) ref="play Leafshadow Assassin (hand 4)" plain="play Leafshadow Assassin (hand 4)"
+  G3 T5 ply=29 hand=0 castable=false evo_unlock=true ep=2 sep=2 combo=0 board=0:Fairy
+    cap=attack Skeleton (slot 1) with Fairy ref="attack leader with Fairy" plain="attack leader with Fairy"
+  G3 T6 ply=46 hand=1 castable=true evo_unlock=true ep=1 sep=2 combo=0 board=empty
+    cap=play Crimson Incense (hand 0) ref="play Crimson Incense (hand 0)" plain="play Crimson Incense (hand 0)"
+  G3 T7 ply=59 hand=1 castable=true evo_unlock=true ep=0 sep=2 combo=0 board=empty
+    cap=play Thestae, Anathema of Distortion (hand 4) ref="play Thestae, Anathema of Distortion (hand 4)" plain="play Thestae, Anathema of Distortion (hand 4)"
+=== thestae G4 3459090022743813117-4e478c99-qxixwyp2y9.json first_player_second=true ===
+  G4 T1 ply=3 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+    cap=bonus PP ref="bonus PP" plain="bonus PP"
+  G4 T2 ply=8 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Leafshadow Assassin
+    cap=play World of Games (hand 3) ref="play World of Games (hand 3)" plain="play World of Games (hand 3)"
+  G4 T3 ply=16 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Leafshadow Assassin, 1:World of Games
+    cap=attack leader with Leafshadow Assassin ref="attack leader with Leafshadow Assassin" plain="attack leader with Leafshadow Assassin"
+  G4 T4 ply=26 hand=1 castable=true evo_unlock=true ep=2 sep=2 combo=0 board=0:Leafshadow Assassin
+    cap=play Thestae, Anathema of Distortion (hand 6) ref="play Thestae, Anathema of Distortion (hand 6)" plain="play Thestae, Anathema of Distortion (hand 6)"
+  G4 T5 ply=39 hand=0 castable=false evo_unlock=true ep=1 sep=2 combo=0 board=empty
+    cap=play Sprouting Initiate (hand 5) ref="play Sprouting Initiate (hand 6)" plain="play Sprouting Initiate (hand 5)"
+  G4 T6 ply=55 hand=1 castable=true evo_unlock=true ep=0 sep=2 combo=0 board=empty
+    cap=bonus PP ref="bonus PP" plain="bonus PP"
+  G4 T7 ply=70 hand=0 castable=false evo_unlock=true ep=0 sep=1 combo=0 board=empty
+    cap=bonus PP ref="bonus PP" plain="bonus PP"
+  G4 T8 ply=87 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
+    cap=play Lyria, Skydestined (hand 4) ref="play Lyria, Skydestined (hand 4)" plain="play Lyria, Skydestined (hand 4)"

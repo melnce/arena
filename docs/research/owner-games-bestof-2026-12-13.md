@@ -176,7 +176,9 @@ bit-identically. The one browser-only plan-ranking flip (G2 T9 Assassin vs
 Magachiyo) agrees with live eval and happened in a game the **bot won**.
 
 The owner's 5–2 is mostly **matchup plus variance**, with a real **bestof
-weakness** on Forest Combo against a developed Abyss board. Between equal
+weakness** on Forest Combo against a developed Abyss board. The G1 Thestae
+on turn 4 (evolve still locked) is the evaluation, not bestof: plain Max
+plays it too. The second copy was not in hand until turn 8. Between equal
 bots the owner quoted ~55 % Abyss vs Forest and ~61 % vs Rune; expected
 human wins in this set are about 4.0, observed 5 (Forest 3–1, Rune 2–1).
 P(≥5 wins in 7 at p=0.55) is about 0.32. The earlier 8/30 against
@@ -209,6 +211,148 @@ net talking to itself.
    be confirmed on the other Forest losses.
 5. If changing the served spec: judge the plan on the **live** state, or
    raise `bestofk`, before touching `bestof=2` itself.
+6. Hold-Thestae-until-evolve as a policy prior vs the served leaf: G1 T4
+   dump is the net's own choice (plain Max agrees). A few hundred Forest
+   vs Abyss games that *force* T5 Thestae+evolve vs T4 dump would show
+   whether the owner is right and the leaf is wrong.
+
+## 4. Thestae (owner note on game 1)
+
+Thestae, Anathema of Distortion (`10714110`) is a 4-cost 3/3. Fanfare:
+−0/−X to an enemy (X = its attack) and Combo +1. Evolve: gain
+`crest:10714110` (Countdown 3; at end of turn, Combo 3 → all followers
+in your deck +1/+1). First player unlocks evolve on turn 5, second on
+turn 4.
+
+Owner: game 1 (13:03, Forest Combo, bot going first) played Thestae on
+turn 4 with evolve still locked, and only a second copy around turn 6–7.
+
+**Correction on the second copy:** it was not sitting in hand. G1 had
+Thestae in hand turns 1–4, then **none** on turns 5–7, then one on
+turn 8 (played and super-evolved). The delay is draw order, not a
+refusal to stack.
+
+Turn-start snapshot (first bot main action of the turn). `cast` =
+a legal Thestae play. `ref` / `plain` = Max without `bestof` at
+`k=32,nodes=128000` and at the capture spec without `bestof`, same seed.
+`bot did` is the whole turn, condensed.
+
+### Game 1 (first player, human win)
+
+Thestae in hand T1–T4; first castable T4; body gone by T5 (opponent
+cleared it); second copy T8.
+
+| T | evo | EP | Thestae | bot did | ref open | plain open |
+|---|---|---|---|---|---|---|
+| 1 | no | 2 | hand, not castable | Sathanid, pass | Sathanid | Sathanid |
+| 2 | no | 2 | hand, not castable | Leafshadow Assassin | Assassin | Assassin |
+| 3 | no | 2 | hand, not castable | Miroku | attack with Assassin | Miroku |
+| **4** | **no** | 2 | **hand, castable** | **play Thestae, fanfare, pass** | **Thestae** | **Thestae** |
+| 5 | yes | 2 | none | Moelle line, evolve Virid | Fairy | Fairy |
+| 6 | yes | 1 | none | Fairy / WoG / Fencer | WoG | Magachiyo |
+| 7 | yes | 0 | none | Setus, super-evolve | Great Hart | Setus |
+| **8** | yes | 0/SEP1 | **hand, castable** | **play Thestae, super-evolve** | **Thestae** | **Thestae** |
+| 9 | yes | 1 | none (crest live) | Great Hart | Moelle | Great Hart |
+| 10 | yes | 0 | none (crest live) | Moelle | Moelle | Moelle |
+| 11 | yes | 0 | none (crest gone) | Setus | Sathanid | Setus |
+| 12 | yes | 0 | none | Moelle | Sathanid | Sathanid |
+
+T4 is the dump the owner saw. **Reference and plain Max both play
+Thestae there.** Evolve is locked (`turns_taken=4`, first-player gate is
+5). The body is off the board by T5, so the newly unlocked EP never
+hits a Thestae.
+
+### Game 2 (first player, bot win)
+
+Thestae in hand T1–T5. T4 is the first castable turn, evolve still
+locked — same fork as G1.
+
+| T | evo | EP | Thestae | bot did | ref open | plain open |
+|---|---|---|---|---|---|---|
+| 1–3 | no | 2 | hand, not castable | pass / WoG / Miroku | same as captured | same |
+| **4** | **no** | 2 | **hand, castable** | **WoG, then Magachiyo** | **Thestae** | **Magachiyo** |
+| **5** | **yes** | 2 | **hand, castable** | Sathanid, then **play+evolve Thestae** | Sathanid | Sathanid |
+| 6–9 | yes | … | none | Hart / Lyria / Assassin | (see JSON) | (see JSON) |
+| 10 | yes | 0 | hand, castable | play Thestae (no EP to evolve) | Thestae | Thestae |
+
+bestof did **not** dump Thestae on T4; the stronger reference *would
+have*, and plain Max would have played Magachiyo. T5 then played and
+evolved Thestae — the line the owner wanted — and this is the Forest
+game the bot won.
+
+### Game 3 (first player, human win)
+
+No Thestae in hand until T6 (evolve already on, EP=1).
+
+| T | evo | EP | Thestae | bot did | ref open | plain open |
+|---|---|---|---|---|---|---|
+| 1–5 | T5 yes | 2 | none | WoG / Assassin / Moelle | mostly same | mostly same |
+| **6** | yes | 1 | **hand, castable** | Incense, then **play+evolve Thestae** | Incense | Incense |
+| 7 | yes | 0 | hand, castable | second Thestae, no evolve | Thestae | Thestae |
+
+Once the card showed up on an evolve turn, captured / ref / plain all
+spent the evolve on it (after Incense).
+
+### Game 4 (second player, human win)
+
+Evolve unlocks on T4. Thestae arrives that turn.
+
+| T | evo | EP | Thestae | bot did | ref open | plain open |
+|---|---|---|---|---|---|---|
+| 1–3 | no | 2 | none | Assassin / WoG | same | same |
+| **4** | **yes** | 2 | **hand, castable** | **play+evolve Thestae** | **Thestae** | **Thestae** |
+| 5 | yes | 1 | none (crest live) | Sprouting Initiate | Sprouting | Sprouting |
+| **6** | yes | 0/SEP2 | **hand, castable** | bonus PP, then **play+super-evolve Thestae** | bonus PP | bonus PP |
+
+This is the stacked, on-curve Thestae the owner wants. The bot still
+lost.
+
+### Does encoding 3 see this engine?
+
+`h0-value-v106` is encoding 3, residual, with `own_crests` / `opp_crests`
+zones. On a G1 position just after T8 super-evolve (crest present,
+countdown 3, combo 2, 20 followers in deck, **no** +1/+1 yet):
+
+| channel | present? | what we measured |
+|---|---|---|
+| Crest identity | **yes** (v3 ids) | `ids[221] = 10714110` (`own_crests` slot 1; slot 0 is Sathanid's Faith) |
+| Crest countdown | **yes** (v1 scalars, 5 slots) | slot 1 countdown = 3 (slot 0 is Faith, so `crest0` reads 0) |
+| Combo | **yes** (v1 scalar `me_scalars[+9]`) | 2.0 |
+| Deck follower buffs | **yes** (v2 `zone_bonuses` on own deck, kept in v3) | as-is all zeros; after fake +1/+1: atk/def buckets 13 / 4 / 3 |
+
+Leaf (`clip=5`, bot to move), everything else equal:
+
+| variant | leaf | Δ vs as-is |
+|---|---|---|
+| as-is (crest, unbuffed deck) | −5.77 | 0 |
+| strip Thestae crest | −17.06 | **−11.29** |
+| keep crest, +1/+1 all 20 deck followers | +16.95 | **+22.72** |
+| strip crest and reset deck to printed | −17.06 | −11.29 |
+| strip crest, apply +1/+1 | +5.87 | +11.63 |
+
+The leaf **does** see the crest and **strongly** sees realized deck
+stats. The realized +1/+1 is worth about twice the crest-as-promise.
+Waiting a turn to *get* the crest, before any tick has fired, is the
+cheap side of that trade — which is consistent with dumping Thestae on
+T4 for the fanfare.
+
+### bestof or evaluation?
+
+**Evaluation.** On G1 T4, plain Max (no `bestof`, same seed) plays
+Thestae too. So does the `k=32` reference. bestof is not the reason the
+first copy hit the board before evolve.
+
+On G2 T4, bestof actually *refused* Thestae (WoG → Magachiyo). Plain Max
+also refused (Magachiyo). Only the deeper reference wanted the T4 dump.
+That delay is what let G2 evolve Thestae on T5.
+
+So: the owner's G1 read is right about the play, wrong about unique
+blame on `bestof=2`, and slightly off on the second copy (not drawn
+until T8). The net values the crest and the buff, but not enough to
+hold a 4-drop for one turn against a live Abyss board.
+
+Raw turn JSON: `tools/research/owner_games_bestof/out/thestae-g{1-4}.json`,
+leaf: `out/thestae-leaf-g1.json`.
 
 ## How to rerun
 
@@ -224,6 +368,7 @@ node tools/research/owner_games_bestof/wasm_driver.mjs \
 # top-10 plain Max:
 SCORE_PLIES=1:95,1:124,1:43,1:45,1:42,1:99,1:57,2:16,2:110,2:49 \
   ./target/release/owner-games-bestof score --games 1,2 --threads 4
+./target/release/owner-games-bestof thestae --games 1,2,3,4 --threads 4
 ```
 
 Wasm driver expects `wasm-pack --target nodejs` output at `wasm/pkg-node`.

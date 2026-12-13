@@ -1,0 +1,44 @@
+=== thestae G1 4204263428688884658-4e478c99-y8z8bzscqm.json first_player_second=false ===
+  G1 T1 ply=2 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+  G1 T2 ply=6 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Sathanid, Eld Lance
+  G1 T3 ply=12 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Leafshadow Assassin
+  G1 T4 ply=21 hand=1 castable=true evo_unlock=false ep=2 sep=2 combo=0 board=empty
+  G1 T5 ply=29 hand=0 castable=false evo_unlock=true ep=2 sep=2 combo=0 board=empty
+  G1 T6 ply=42 hand=0 castable=false evo_unlock=true ep=1 sep=2 combo=0 board=empty
+  G1 T7 ply=55 hand=0 castable=false evo_unlock=true ep=0 sep=2 combo=0 board=0:World of Games
+  G1 T8 ply=66 hand=1 castable=true evo_unlock=true ep=0 sep=1 combo=0 board=0:World of Games
+  leaf G1 ply=68 as_is=-5.766 no_crest=-17.061 (d=11.295) deck+1/1=16.953 printed=-5.766
+  G1 T9 ply=83 hand=0 castable=false evo_unlock=true ep=1 sep=0 combo=0 board=empty
+  G1 T10 ply=94 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
+  G1 T11 ply=115 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=0:Lyria, Skydestined
+  G1 T12 ply=124 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
+=== thestae G2 16531221129505372705-4e478c99-guhpyscavc.json first_player_second=false ===
+  G2 T1 ply=2 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+  G2 T2 ply=4 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+  G2 T3 ply=10 hand=1 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+  G2 T4 ply=16 hand=1 castable=true evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+  G2 T5 ply=24 hand=1 castable=true evo_unlock=true ep=2 sep=2 combo=0 board=0:World of Games
+  G2 T6 ply=36 hand=0 castable=false evo_unlock=true ep=1 sep=2 combo=0 board=0:World of Games
+  G2 T7 ply=45 hand=0 castable=false evo_unlock=true ep=0 sep=2 combo=0 board=empty
+  G2 T8 ply=55 hand=0 castable=false evo_unlock=true ep=0 sep=1 combo=0 board=empty
+  G2 T9 ply=70 hand=0 castable=false evo_unlock=true ep=0 sep=1 combo=0 board=empty
+  G2 T10 ply=88 hand=1 castable=true evo_unlock=true ep=0 sep=0 combo=0 board=empty
+  G2 T11 ply=108 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
+  G2 T12 ply=123 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=0:Magachiyo, Aromatic Convict, 1:Virid Lieutenant
+=== thestae G3 15554005320409987141-4e478c99-dcjp9ov16n.json first_player_second=false ===
+  G3 T1 ply=2 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+  G3 T2 ply=8 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+  G3 T3 ply=13 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games, 1:Leafshadow Assassin
+  G3 T4 ply=19 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:World of Games
+  G3 T5 ply=29 hand=0 castable=false evo_unlock=true ep=2 sep=2 combo=0 board=0:Fairy
+  G3 T6 ply=46 hand=1 castable=true evo_unlock=true ep=1 sep=2 combo=0 board=empty
+  G3 T7 ply=59 hand=1 castable=true evo_unlock=true ep=0 sep=2 combo=0 board=empty
+=== thestae G4 3459090022743813117-4e478c99-qxixwyp2y9.json first_player_second=true ===
+  G4 T1 ply=3 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=empty
+  G4 T2 ply=8 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Leafshadow Assassin
+  G4 T3 ply=16 hand=0 castable=false evo_unlock=false ep=2 sep=2 combo=0 board=0:Leafshadow Assassin, 1:World of Games
+  G4 T4 ply=26 hand=1 castable=true evo_unlock=true ep=2 sep=2 combo=0 board=0:Leafshadow Assassin
+  G4 T5 ply=39 hand=0 castable=false evo_unlock=true ep=1 sep=2 combo=0 board=empty
+  G4 T6 ply=55 hand=1 castable=true evo_unlock=true ep=0 sep=2 combo=0 board=empty
+  G4 T7 ply=70 hand=0 castable=false evo_unlock=true ep=0 sep=1 combo=0 board=empty
+  G4 T8 ply=87 hand=0 castable=false evo_unlock=true ep=0 sep=0 combo=0 board=empty
