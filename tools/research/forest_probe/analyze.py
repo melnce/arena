@@ -81,6 +81,7 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "turn": row.get("turn"),
             "seat": row.get("seat"),
             "seat_role": row.get("seat_role"),
+            "rule": row.get("rule"),
             "n_seeds": len(diffs),
             "mean_a": mean(a),
             "mean_b": mean(b),
@@ -103,14 +104,34 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "mean_s_per_seed": per_seed,
             "n_timed": len(seconds),
         }
+    by_rule: dict[str, list[float]] = defaultdict(list)
+    r5_explored: list[float] = []
+    r5_p_out: list[float] = []
+    for row in rows:
+        diffs = [float(x) for x in (row.get("diffs") or [])]
+        if diffs:
+            by_rule[str(row.get("rule") or "?")].extend(diffs)
+        if row.get("r5_draw_explored_frac") is not None:
+            r5_explored.append(float(row["r5_draw_explored_frac"]))
+        if row.get("r5_mean_p_out") is not None:
+            r5_p_out.append(float(row["r5_mean_p_out"]))
+    extra = {}
+    if r5_explored:
+        extra["r5"] = {
+            "draw_explored_frac": mean(r5_explored),
+            "mean_p_out": mean(r5_p_out),
+            "n": len(r5_explored),
+        }
     return {
         "n_positions": len(per_pos),
         "n_pairs": len(pooled),
         "pooled": pack_diffs(pooled, seconds),
         "by_seat": {k: pack_diffs(v) for k, v in sorted(by_seat.items())},
+        "by_rule": {k: pack_diffs(v) for k, v in sorted(by_rule.items())},
         "per_position": per_pos,
         "cost": sizing,
         "elo_per_pwin": ELO_PER_PWIN,
+        **extra,
         "note": (
             "mean_diff is P(win | arm a) − P(win | arm b) for the Forest "
             "decider, paired on the same determinized world. Positive means "
@@ -132,6 +153,17 @@ def print_summary(s: dict[str, Any], *, positions: int, seeds: int, threads: int
         print(
             f"  seat {role}: n={pack['n']} mean_diff={pack['mean_diff']:+.4f} "
             f"ci95=[{pack['ci95'][0]:+.4f}, {pack['ci95'][1]:+.4f}]"
+        )
+    for name, pack in (s.get("by_rule") or {}).items():
+        print(
+            f"  rule {name}: n={pack['n']} mean_diff={pack['mean_diff']:+.4f} "
+            f"ci95=[{pack['ci95'][0]:+.4f}, {pack['ci95'][1]:+.4f}]"
+        )
+    if s.get("r5"):
+        r5 = s["r5"]
+        print(
+            f"  R5 search: draw_explored={r5['draw_explored_frac']:.2%} "
+            f"mean_p_out={r5['mean_p_out']:.3f} n={r5['n']}"
         )
     print("per position:")
     for row in s.get("per_position") or []:

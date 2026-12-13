@@ -23,6 +23,12 @@ TINY = (
     "order=h0-order-v59,oorder=h0-order-v59,osteps=4"
 )
 THESTAE = "10714110"
+MOELLE = "10811130"
+WORLD_OF_GAMES = "10503210"
+GRACE = "10513310"
+SATHANID = "10614120"
+SPROUTING = "10911110"
+VIRID = "10913110"
 ONE_DROPS = ["10911110", "10614120", "10503210", "10912110"]
 
 
@@ -77,32 +83,39 @@ def _keep_all(legal):
     raise AssertionError("no keep-all mulligan")
 
 
-def forest_turn4_thestae(db, *, seed: int = 1):
-    """First-player turn 4, Thestae in hand, evolve still locked."""
+def forest_at_turn(db, *, turn: int, hand_a: list[str], seed: int = 1, first: str = "a"):
+    """Keep-all, then end-turn until `turn` for the first player (or second if first='b')."""
     import arena
 
     forest = _deck("meta-forest-combo")
-    hand_a = [THESTAE, *ONE_DROPS[:3]]
     hand_b = list(ONE_DROPS)
     game = arena.Game(
         db,
         seed,
         forest,
         forest,
-        first="a",
+        first=first,
         opening_hands={"a": hand_a, "b": hand_b},
     )
     while str(game.phase) == "mulligan":
         game.apply(_keep_all(game.legal_engine()))
+    seat = first
     while not game.terminal:
-        if int(game.turn) == 4 and str(game.active) == "a" and str(game.phase) == "main":
+        if int(game.turn) == turn and str(game.active) == seat and str(game.phase) == "main":
             return game
         legal = game.legal()
         if not legal:
             break
         end = next((a for a in legal if "end_turn" in a), None)
         game.apply(end if end is not None else legal[0])
-    raise AssertionError("never reached first-player turn 4")
+    raise AssertionError(f"never reached turn {turn}")
+
+
+def forest_turn4_thestae(db, *, seed: int = 1):
+    """First-player turn 4, Thestae in hand, evolve still locked."""
+    return forest_at_turn(
+        db, turn=4, hand_a=[THESTAE, *ONE_DROPS[:3]], seed=seed
+    )
 
 
 def test_hold_thestae_forbids_play_when_evolve_next_turn(db, rules_mod) -> None:
@@ -141,6 +154,207 @@ def test_decide_with_rule_skips_thestae(db, rules_mod) -> None:
     game2 = game.clone()
     game2.apply(act)
     assert not game2.terminal
+
+
+def _play(game, card: str):
+    act = next(
+        (
+            a
+            for a in game.legal()
+            if isinstance(a, dict) and (a.get("play") or {}).get("card") == card
+        ),
+        None,
+    )
+    assert act is not None, f"{card} not playable"
+    game.apply(act)
+    # Fanfare choose, if the engine is waiting.
+    while str(game.phase) != "main" and not game.terminal:
+        legal = game.legal()
+        if not legal:
+            break
+        if any("end_turn" in a for a in legal):
+            break
+        game.apply(legal[0])
+    return game
+
+
+def test_combo3_is_one_cost_plus_thestae(db, common_mod) -> None:
+    """Card text: play increments combo, then Thestae fanfare +1. Two plays = 3.
+
+    The brief's bracket ('fanfare + 1-cost + one more play') is wrong; this test
+    is the card/engine reading that the probe uses.
+    """
+    # First-player turn 5 has 5 PP: 1-cost + Thestae (4). Turn 4 cannot pay both.
+    game = forest_at_turn(
+        db, turn=5, hand_a=[THESTAE, SPROUTING, WORLD_OF_GAMES, SATHANID], seed=7
+    )
+    seat = "a"
+    assert int((game.full()["players"][seat].get("combo") or 0)) == 0
+    _play(game, SPROUTING)
+    assert int(game.full()["players"][seat]["combo"]) == 1
+    _play(game, THESTAE)
+    assert int(game.full()["players"][seat]["combo"]) >= 3
+
+
+def test_keep_partner_forbids_last_one_cost(db, rules_mod, common_mod) -> None:
+    game = forest_turn4_thestae(db, seed=11)
+    rule = rules_mod.KEEP_PARTNER
+    assert rule.applies(game)
+    while len(common_mod.one_cost_in_hand(game.full(), "a")) > 1:
+        ones = [
+            a
+            for a in game.legal()
+            if isinstance(a, dict)
+            and (a.get("play") or {}).get("card") in common_mod.ONE_COST_IDS
+        ]
+        assert ones, "expected a 1-cost play while more than one remain"
+        game.apply(ones[0])
+    assert rule.applies(game)
+    last = [
+        a
+        for a in game.legal_engine()
+        if isinstance(a, dict)
+        and (a.get("play") or {}).get("card") in common_mod.ONE_COST_IDS
+    ]
+    assert last
+    for a in last:
+        assert rule.forbids(a, game)
+    thestae = [
+        a
+        for a in game.legal_engine()
+        if isinstance(a, dict) and (a.get("play") or {}).get("card") == THESTAE
+    ]
+    for a in thestae:
+        assert not rule.forbids(a, game)
+
+
+def test_delay_draw_forbids_moelle_when_thestae_in_hand(db, rules_mod) -> None:
+    game = forest_at_turn(
+        db, turn=4, hand_a=[THESTAE, MOELLE, WORLD_OF_GAMES, SATHANID], seed=5
+    )
+    rule = rules_mod.DELAY_DRAW
+    assert rule.applies(game)
+    moelle = [
+        a
+        for a in game.legal()
+        if isinstance(a, dict) and (a.get("play") or {}).get("card") == MOELLE
+    ]
+    assert moelle
+    for a in moelle:
+        assert rule.forbids(a, game)
+
+
+def test_delay_draw_allows_dig_without_thestae(db, rules_mod) -> None:
+    game = forest_at_turn(
+        db, turn=4, hand_a=[MOELLE, GRACE, WORLD_OF_GAMES, SATHANID], seed=5
+    )
+    rule = rules_mod.DELAY_DRAW
+    assert not any(
+        (a.get("play") or {}).get("card") == THESTAE for a in game.legal() if isinstance(a, dict)
+    )
+    assert not rule.applies(game)
+
+
+def test_wog_turn1_forces_without_thestae(db, rules_mod) -> None:
+    game = forest_at_turn(
+        db, turn=1, hand_a=[WORLD_OF_GAMES, SATHANID, SPROUTING, VIRID], seed=2
+    )
+    rule = rules_mod.WOG_TURN1
+    assert int(game.turn) == 1
+    assert rule.applies(game)
+    wog = [
+        a
+        for a in game.legal()
+        if isinstance(a, dict) and (a.get("play") or {}).get("card") == WORLD_OF_GAMES
+    ]
+    other = [
+        a
+        for a in game.legal()
+        if isinstance(a, dict) and (a.get("play") or {}).get("card") != WORLD_OF_GAMES
+    ]
+    assert wog and other
+    for a in wog:
+        assert not rule.forbids(a, game)
+        assert rule.matches(a, game)
+    for a in other:
+        assert rule.forbids(a, game)
+
+
+def test_hold_wog_forbids_turn1_with_thestae(db, rules_mod) -> None:
+    game = forest_at_turn(
+        db, turn=1, hand_a=[THESTAE, WORLD_OF_GAMES, SATHANID, SPROUTING], seed=2
+    )
+    rule = rules_mod.HOLD_WOG
+    assert rule.applies(game)
+    wog = [
+        a
+        for a in game.legal()
+        if isinstance(a, dict) and (a.get("play") or {}).get("card") == WORLD_OF_GAMES
+    ]
+    assert wog
+    for a in wog:
+        assert rule.forbids(a, game)
+    # R4a must not also fire when Thestae is in hand.
+    assert not rules_mod.WOG_TURN1.applies(game)
+
+
+def test_hold_wog_allows_setup_on_pre_evolve_turn(db, rules_mod) -> None:
+    game = forest_at_turn(
+        db, turn=4, hand_a=[THESTAE, WORLD_OF_GAMES, SATHANID, SPROUTING], seed=3
+    )
+    rule = rules_mod.HOLD_WOG
+    wog = [
+        a
+        for a in game.legal()
+        if isinstance(a, dict) and (a.get("play") or {}).get("card") == WORLD_OF_GAMES
+    ]
+    assert wog
+    # Countdown 5 cannot Last Words the same turn, so dropping it the turn
+    # before evolve is the allowed "set up a bit earlier".
+    for a in wog:
+        assert not rule.forbids(a, game)
+
+
+def test_dig_outs_force_and_threat_helpers(db, rules_mod, common_mod) -> None:
+    full = {
+        "players": {
+            "a": {
+                "leader_defense": 5,
+                "field": [None] * 5,
+                "hand": [],
+                "deck": [
+                    {"card": "10712110", "attack": 2},
+                    {"card": "10914110", "attack": 2},
+                ],
+                "combo": 2,
+            },
+            "b": {
+                "leader_defense": 6,
+                "field": [{"card": "x", "attack": 8}],
+            },
+        }
+    }
+    assert common_mod.under_threat(full, "a")
+    assert common_mod.close_to_lethal(full, "a")
+    outs = common_mod.outs_in_deck(full, "a")
+    assert outs["virewind"] == 1 and outs["magachiyo"] == 1
+    game = forest_at_turn(
+        db, turn=4, hand_a=[THESTAE, MOELLE, GRACE, WORLD_OF_GAMES], seed=9
+    )
+    rule = rules_mod.DIG_OUTS
+    draws = [
+        a
+        for a in game.legal()
+        if isinstance(a, dict) and common_mod.play_would_draw(game.full(), "a", a)
+    ]
+    assert draws
+    for a in draws:
+        assert rule.matches(a, game)
+    report = rules_mod.r5_search_report(
+        game, {"candidates": [{"action": draws[0]}], "chosen": draws[0], "k": 8}
+    )
+    assert report["draw_explored"]
+    assert report["chosen_is_draw"]
 
 
 def test_split_sample_zero_when_arms_equal(analyze_mod) -> None:

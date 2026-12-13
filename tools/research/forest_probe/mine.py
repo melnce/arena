@@ -58,7 +58,7 @@ from common import (
     thestae_playable,
 )
 from matchup import load_deck_files
-from rules import HOLD_THESTAE
+from rules import HOLD_THESTAE, RULE_ORDER, audit_rules
 
 
 INTERESTING = {
@@ -112,6 +112,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--policy", default=None, help="M' spec for --owner")
     p.add_argument("--analyze", action="store_true", help="print tables from --out after the run")
     p.add_argument("--json-out", type=Path, default=None)
+    p.add_argument(
+        "--rule-audit",
+        action="store_true",
+        help="Forest-only, min-turn 1: count how often M' breaks R1–R5; no search",
+    )
     return p.parse_args(argv)
 
 
@@ -149,6 +154,11 @@ def situation_flags(game: Any, played: dict[str, Any], prev: dict[str, Any] | No
             and gate["evolve_next_turn"]
         ),
     }
+    try:
+        flags.update(audit_rules(game, played))
+    except Exception:
+        flags.setdefault("rules_apply", [])
+        flags.setdefault("rules_broken", [])
     return flags
 
 
@@ -261,6 +271,7 @@ def collect_game_decisions(
                         "key": f"{rec['source']}:{rec['game_id']}:{ply}",
                         "source": rec["source"],
                         "game_id": rec["game_id"],
+                        "path": rec.get("path"),
                         "seed": rec["seed"],
                         "deck_a": rec.get("deck_a_name"),
                         "deck_b": rec.get("deck_b_name"),
@@ -639,6 +650,77 @@ def summarize_owner(rows: list[dict[str, Any]], names: dict[str, str]) -> dict[s
     }
 
 
+def summarize_rule_breaks(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """How often recorded Forest plays break each owner principle."""
+    forest = [r for r in rows if r.get("pilot") == FOREST]
+    out: dict[str, Any] = {"n_forest": len(forest), "rules": {}}
+    for rule in RULE_ORDER:
+        applies = [r for r in forest if r.get(f"rule_{rule.name}_applies")]
+        broken = [r for r in applies if r.get(f"rule_{rule.name}_broken")]
+        constrains = [r for r in forest if r.get(f"rule_{rule.name}_constrains")]
+        turns_a = {(r.get("source"), r.get("game_id"), r.get("turn")) for r in applies}
+        turns_b = {(r.get("source"), r.get("game_id"), r.get("turn")) for r in broken}
+        turns_c = {(r.get("source"), r.get("game_id"), r.get("turn")) for r in constrains}
+        by_turn: dict[int, dict[str, int]] = defaultdict(lambda: {"applies": 0, "broken": 0})
+        by_role: dict[str, dict[str, int]] = defaultdict(lambda: {"applies": 0, "broken": 0})
+        by_pat: Counter[str] = Counter()
+        by_card: Counter[str] = Counter()
+        for r in applies:
+            t = int(r.get("turn") or 0)
+            role = str(r.get("seat_role") or "?")
+            by_turn[t]["applies"] += 1
+            by_role[role]["applies"] += 1
+        for r in broken:
+            t = int(r.get("turn") or 0)
+            role = str(r.get("seat_role") or "?")
+            by_turn[t]["broken"] += 1
+            by_role[role]["broken"] += 1
+            by_pat[str(r.get("pattern") or r.get("kind") or "?")] += 1
+            if r.get("card"):
+                by_card[str(r["card"])] += 1
+        n_a, n_b = len(applies), len(broken)
+        out["rules"][rule.name] = {
+            "mode": rule.mode,
+            "description": rule.description,
+            "plies_apply": n_a,
+            "plies_broken": n_b,
+            "plies_constrain": len(constrains),
+            "break_rate": (n_b / n_a) if n_a else 0.0,
+            "turns_apply": len(turns_a),
+            "turns_broken": len(turns_b),
+            "turns_constrain": len(turns_c),
+            "by_turn": {str(k): v for k, v in sorted(by_turn.items())},
+            "by_seat_role": dict(by_role),
+            "broken_patterns": by_pat.most_common(12),
+            "broken_cards": by_card.most_common(12),
+        }
+    return out
+
+
+def print_rule_audit(audit: dict[str, Any]) -> None:
+    print(f"\n## rule audit  forest_plies={audit.get('n_forest')}")
+    for name, pack in (audit.get("rules") or {}).items():
+        print(
+            f"  {name} ({pack['mode']}): applies={pack['plies_apply']} "
+            f"broken={pack['plies_broken']} "
+            f"rate={pack['break_rate']:.2%} "
+            f"constrain_plies={pack.get('plies_constrain')} "
+            f"turns_apply/broken/constrain="
+            f"{pack['turns_apply']}/{pack['turns_broken']}/{pack.get('turns_constrain')}"
+        )
+        for t, s in (pack.get("by_turn") or {}).items():
+            if s["applies"]:
+                print(
+                    f"    T{t}: {s['broken']}/{s['applies']} "
+                    f"({(s['broken']/s['applies']):.0%})"
+                )
+        for role, s in (pack.get("by_seat_role") or {}).items():
+            if s["applies"]:
+                print(f"    {role}: {s['broken']}/{s['applies']}")
+        for pid, n in pack.get("broken_patterns") or []:
+            print(f"    break {pid} ×{n}")
+
+
 def print_summary(summary: dict[str, Any]) -> None:
     print(summary.get("caveat") or "")
     print(f"rows={summary.get('n_rows')} scored={summary.get('n_scored')} "
@@ -686,6 +768,13 @@ def main(argv: list[str] | None = None) -> int:
     ref = args.ref or ref_spec(threads=args.threads)
     policy = args.policy or m_prime_spec(threads=args.threads)
 
+    if args.rule_audit:
+        args.census_only = True
+        args.min_turn = 1
+        args.min_legal = 2
+        if not args.pilot:
+            pilots = {FOREST}
+
     if args.analyze and not args.archive and args.captures is None and not args.owner:
         rows = load_jsonl_many([args.out])
         summary = summarize_decisions(rows, names)
@@ -728,6 +817,48 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             print(f"skip {rec.get('game_id')}: {type(exc).__name__}: {exc}", file=sys.stderr)
     print(f"decisions={len(collected)}", file=sys.stderr)
+
+    if args.rule_audit:
+        audit = summarize_rule_breaks(collected)
+        print_rule_audit(audit)
+        if args.json_out:
+            args.json_out.parent.mkdir(parents=True, exist_ok=True)
+            args.json_out.write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
+            print(f"rule-audit -> {args.json_out}", file=sys.stderr)
+        if args.out:
+            # Compact one-row-per-break so the huge census is not required.
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            n_br = 0
+            with args.out.open("w", encoding="utf-8") as f:
+                for r in collected:
+                    broken = r.get("rules_broken") or []
+                    if not broken and not (r.get("rules_apply") or []):
+                        continue
+                    slim = {
+                        "key": r.get("key"),
+                        "source": r.get("source"),
+                        "game_id": r.get("game_id"),
+                        "turn": r.get("turn"),
+                        "ply": r.get("ply"),
+                        "seat_role": r.get("seat_role"),
+                        "pattern": r.get("pattern"),
+                        "card": r.get("card"),
+                        "rules_apply": r.get("rules_apply"),
+                        "rules_broken": broken,
+                        "rules_constrain": r.get("rules_constrain"),
+                        "source_path": r.get("path"),
+                        "seat": r.get("seat"),
+                        "n_legal": r.get("n_legal"),
+                        "seed": r.get("seed"),
+                        "deck_a": r.get("deck_a"),
+                        "deck_b": r.get("deck_b"),
+                        "first": r.get("first"),
+                    }
+                    if broken or r.get("rules_apply"):
+                        f.write(json.dumps(slim, separators=(",", ":")) + "\n")
+                        n_br += 1
+            print(f"wrote {n_br} apply/break rows -> {args.out}", file=sys.stderr)
+        return 0
 
     todo = collected
     if args.score_limit and args.score_limit < len(todo):

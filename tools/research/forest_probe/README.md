@@ -35,15 +35,43 @@ h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill
 
 Reference used for mining: M′ at `k=32,nodes=128000,oopen=3,hres=1600`.
 
-## Rules
+## Rules (owner principles R1–R5)
 
-`rules.py` — one `Rule` per hypothesis. The first is **`hold_thestae`**:
-Forest pilot, Thestae (`10714110`) castable, evolve not available this
-turn but available next turn. Forbid playing Thestae for the rest of
-that turn.
+`rules.py` — one `Rule` per hypothesis. Mode `forbid` drops matching
+actions; mode `force` drops every other action while a match is legal.
+The probe applies this as a **post-search mask**. Card text in `cards/`
+wins over the brief's bracketed reading (see the research note).
 
-Add another hypothesis with `play_card_rule(...)` or a dedicated `Rule`,
-then `register_rule`. Probe with `--rule NAME`.
+| Name | Mode | Owner idea |
+|---|---|---|
+| `hold_thestae` | forbid | R1: do not dump Thestae (`10714110`) the turn before evolve |
+| `keep_partner` | forbid | R2: that same turn, keep one 1-cost so the evolve turn can Combo 3 |
+| `delay_draw` | forbid | R3: no Grace / Virid-Combo / Sprouting-Combo / Moelle draw while the deck is unbuffed, unless Thestae is in neither hand nor field |
+| `wog_turn1` | force | R4a: turn 1, no Thestae in hand → play World of Games |
+| `hold_wog` | forbid | R4b: with Thestae in hand, hold WoG until the deck is buffed (setup the turn before evolve is allowed; Countdown 5 cannot Last Words the same turn) |
+| `dig_outs` | force | R5: near lethal / dying next turn, draw first for Virewind Combo-3 Storm or Magachiyo super-evolve Storm |
+
+```bash
+# How often M′ breaks each rule (Forest archives, min-turn 1, no search).
+python tools/research/forest_probe/mine.py \
+  --cards cards \
+  --archive /tmp/forest-data/data127.games.jsonl.gz \
+  --archive /tmp/forest-data/data143.games.jsonl.gz \
+  --rule-audit \
+  --out runs/forest_probe/rule-audit.jsonl \
+  --json-out runs/forest_probe/rule-audit.json
+
+# Positions for every rule (one turn-start per game-turn that the rule constrains).
+python tools/research/forest_probe/probe.py \
+  --cards cards \
+  --archive /tmp/forest-data/data127.games.jsonl.gz \
+  --archive /tmp/forest-data/data143.games.jsonl.gz \
+  --collect-all --collect-only \
+  --collect-out runs/forest_probe/positions-all.jsonl
+```
+
+Probe one rule with `--rule NAME`. Add another hypothesis with
+`register_rule`.
 
 ## Linux / cloud
 
@@ -90,17 +118,20 @@ python tools/research/forest_probe/probe.py \
   --rule hold_thestae \
   --collect-only --collect-out runs/forest_probe/positions.jsonl
 
-# Smoke (this box): 3 positions × 4 seeds, cheap spec.
+# Smoke (this box): R1–R3, 3 positions × 4 seeds, cheap spec.
 SMOKE='h0:nodes=400,horizon=2,k=2,threads=1,net=h0-value-v106,mull=leaf,mulls=4'
-python tools/research/forest_probe/probe.py \
-  --cards cards \
-  --archive /tmp/forest-data/data127.games.jsonl.gz \
-  --positions runs/forest_probe/positions.jsonl \
-  --policy "$SMOKE" --playout-policy "$SMOKE" \
-  --seeds 4 --limit 3 --max-actions 80 \
-  --out runs/forest_probe/smoke.jsonl
-
-python tools/research/forest_probe/analyze.py runs/forest_probe/smoke.jsonl
+for rule in hold_thestae keep_partner delay_draw; do
+  python tools/research/forest_probe/probe.py \
+    --cards cards \
+    --archive /tmp/forest-data/data127.games.jsonl.gz \
+    --archive /tmp/forest-data/data143.games.jsonl.gz \
+    --positions runs/forest_probe/positions-all.jsonl \
+    --rule "$rule" \
+    --policy "$SMOKE" --playout-policy "$SMOKE" \
+    --seeds 4 --limit 3 --max-actions 80 \
+    --out "runs/forest_probe/smoke-${rule}.jsonl"
+done
+python tools/research/forest_probe/analyze.py runs/forest_probe/smoke-*.jsonl
 ```
 
 Sharded full probe (28 processes, resume-safe):
@@ -141,8 +172,8 @@ python tools\research\forest_probe\probe.py `
   --cards D:\arena\cards `
   --archive D:\arena\data\data127.games.jsonl.gz `
   --archive D:\arena\data\data143.games.jsonl.gz `
-  --rule hold_thestae `
-  --collect-only --collect-out runs\forest_probe\positions.jsonl
+  --collect-all --collect-only `
+  --collect-out runs\forest_probe\positions-all.jsonl
 
 0..27 | ForEach-Object {
   Start-Process -NoNewWindow python -ArgumentList @(

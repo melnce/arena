@@ -34,6 +34,47 @@ LEAFSHADOW = "10912110"
 VIRID = "10913110"
 SETUS = "10814110"
 MIROKU = "10514120"
+FAIRY = "90011110"
+CREST_THESTAE = "crest:10714110"
+
+# Printed cost 1 in this list + Fairy token. Used by R2 (keep a 1-cost partner).
+ONE_COST_IDS = frozenset(
+    {WORLD_OF_GAMES, SATHANID, MOELLE, SPROUTING, FAIRY}
+)
+# Grace always draws. Virid / Sprouting draw only at Combo 3 after the play increment.
+DRAW_ALWAYS_IDS = frozenset({GRACE, MOELLE})
+DRAW_COMBO3_IDS = frozenset({VIRID, SPROUTING})
+
+_PRINTED: dict[str, dict[str, int]] = {}  # card_id -> {cost, attack, defense}
+
+
+def _load_printed() -> dict[str, dict[str, int]]:
+    global _PRINTED
+    if _PRINTED:
+        return _PRINTED
+    root = ROOT / "cards"
+    if not root.is_dir():
+        return _PRINTED
+    for path in root.rglob("*.json"):
+        if "official" in path.parts:
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict) or not data.get("id"):
+            continue
+        cid = str(data["id"])
+        rec: dict[str, int] = {}
+        for key in ("cost", "attack", "defense"):
+            if data.get(key) is not None:
+                try:
+                    rec[key] = int(data[key])
+                except (TypeError, ValueError):
+                    continue
+        if rec:
+            _PRINTED[cid] = rec
+    return _PRINTED
 
 FOREST = "meta-forest-combo"
 ABYSS = "meta-abyss-midrange"
@@ -306,6 +347,182 @@ def player_evolve(full: dict[str, Any], seat: str) -> dict[str, Any]:
         "combo": int(p.get("combo") or 0),
         "legal_evolve": legal_evolve,
     }
+
+
+def _player(full: dict[str, Any], seat: str) -> dict[str, Any]:
+    return (full.get("players") or {}).get(seat) or {}
+
+
+def hand_entries(full: dict[str, Any], seat: str) -> list[dict[str, Any]]:
+    raw = _player(full, seat).get("hand") or []
+    return [c for c in raw if isinstance(c, dict)]
+
+
+def field_entries(full: dict[str, Any], seat: str) -> list[dict[str, Any]]:
+    raw = _player(full, seat).get("field") or []
+    return [c for c in raw if isinstance(c, dict) and c.get("card")]
+
+
+def deck_entries(full: dict[str, Any], seat: str) -> list[dict[str, Any]]:
+    raw = _player(full, seat).get("deck") or []
+    if isinstance(raw, dict):
+        return []
+    return [c for c in raw if isinstance(c, dict)]
+
+
+def card_id_of_instance(c: dict[str, Any]) -> str:
+    return str(c.get("card") or c.get("id") or "")
+
+
+def instance_cost(c: dict[str, Any]) -> int | None:
+    # World of Games matches on *base* cost.
+    for key in ("base_cost", "cost"):
+        if c.get(key) is not None:
+            try:
+                return int(c[key])
+            except (TypeError, ValueError):
+                continue
+    return None
+
+
+def is_one_cost_card(c: dict[str, Any]) -> bool:
+    cid = card_id_of_instance(c)
+    if cid in ONE_COST_IDS:
+        return True
+    cost = instance_cost(c)
+    return cost == 1
+
+
+def one_cost_in_hand(full: dict[str, Any], seat: str) -> list[dict[str, Any]]:
+    return [c for c in hand_entries(full, seat) if is_one_cost_card(c)]
+
+
+def thestae_in_hand(full: dict[str, Any], seat: str) -> bool:
+    return any(card_id_of_instance(c) == THESTAE for c in hand_entries(full, seat))
+
+
+def thestae_on_field(full: dict[str, Any], seat: str) -> bool:
+    return any(card_id_of_instance(c) == THESTAE for c in field_entries(full, seat))
+
+
+def crest_thestae_live(full: dict[str, Any], seat: str) -> bool:
+    for c in _player(full, seat).get("crests") or []:
+        if not isinstance(c, dict):
+            continue
+        cid = str(c.get("id") or "")
+        if cid in (CREST_THESTAE, THESTAE) or cid.endswith("10714110"):
+            return True
+    return False
+
+
+def deck_buffed(full: dict[str, Any], seat: str) -> bool:
+    """True once Thestae's crest has +1/+1'd followers still in the deck."""
+    for c in deck_entries(full, seat):
+        cid = card_id_of_instance(c)
+        atk = c.get("attack")
+        printed = _load_printed().get(cid, {}).get("attack")
+        if atk is None or printed is None:
+            continue
+        try:
+            if int(atk) > int(printed):
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
+
+
+def wog_on_field(full: dict[str, Any], seat: str) -> list[dict[str, Any]]:
+    return [c for c in field_entries(full, seat) if card_id_of_instance(c) == WORLD_OF_GAMES]
+
+
+def field_base_costs(full: dict[str, Any]) -> list[int]:
+    costs: list[int] = []
+    for seat in ("a", "b"):
+        for c in field_entries(full, seat):
+            cost = instance_cost(c)
+            if cost is not None:
+                costs.append(cost)
+    return costs
+
+
+def printed_cost(cid: str) -> int | None:
+    rec = _load_printed().get(cid)
+    if rec is None or "cost" not in rec:
+        return None
+    return rec["cost"]
+
+
+def play_would_tick_wog(full: dict[str, Any], action: dict[str, Any]) -> bool:
+    """World of Games: after you play another card, if any field card has the
+    same *base* cost, every allied WoG countdown advances by 1."""
+    if action_kind(action) != "play":
+        return False
+    cid = card_of(action)
+    if not cid or cid == WORLD_OF_GAMES:
+        return False
+    cost = printed_cost(cid)
+    if cost is None:
+        return False
+    return cost in field_base_costs(full)
+
+
+def combo_after_play(combo_now: int) -> int:
+    return combo_now + 1
+
+
+def play_would_draw(full: dict[str, Any], seat: str, action: dict[str, Any]) -> bool:
+    if action_kind(action) != "play":
+        return False
+    cid = card_of(action)
+    if cid in DRAW_ALWAYS_IDS:
+        return True
+    if cid in DRAW_COMBO3_IDS:
+        combo = int(_player(full, seat).get("combo") or 0)
+        return combo_after_play(combo) >= 3
+    return False
+
+
+def draw_play_legal(game: Any, full: dict[str, Any], seat: str) -> bool:
+    return any(
+        play_would_draw(full, seat, a) for a in game.legal() if isinstance(a, dict)
+    )
+
+
+def outs_in_deck(full: dict[str, Any], seat: str) -> dict[str, int]:
+    n_v = n_m = n = 0
+    for c in deck_entries(full, seat):
+        n += 1
+        cid = card_id_of_instance(c)
+        if cid == VIREWIND:
+            n_v += 1
+        elif cid == MAGACHIYO:
+            n_m += 1
+    return {"virewind": n_v, "magachiyo": n_m, "deck": n, "outs": n_v + n_m}
+
+
+def under_threat(full: dict[str, Any], seat: str) -> bool:
+    me = _player(full, seat)
+    opp = _player(full, "b" if seat == "a" else "a")
+    hp = int(me.get("leader_defense") or 0)
+    opp_atk = 0
+    for c in field_entries(full, "b" if seat == "a" else "a"):
+        try:
+            opp_atk += int(c.get("attack") or 0)
+        except (TypeError, ValueError):
+            continue
+    return hp <= 8 or opp_atk >= hp
+
+
+def close_to_lethal(full: dict[str, Any], seat: str) -> bool:
+    opp = _player(full, "b" if seat == "a" else "a")
+    opp_hp = int(opp.get("leader_defense") or 0)
+    our_atk = 0
+    for c in field_entries(full, seat):
+        try:
+            our_atk += int(c.get("attack") or 0)
+        except (TypeError, ValueError):
+            continue
+    return opp_hp <= 8 or our_atk >= max(0, opp_hp - 4)
 
 
 def evolve_legal_now(game: Any) -> bool:

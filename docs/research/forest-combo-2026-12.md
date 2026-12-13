@@ -127,26 +127,92 @@ These are the expert’s forks. The k=32 reference will not settle them — it i
 
 Raw: `tools/research/forest_probe/out/owner-summary.json`. Captures: `captures/2026-12/*-8a84d78f-*.json` on `origin/captures`.
 
+## Owner principles → rules (card text wins)
+
+The owner’s words, then the probe encoding. Where `cards/` disagrees with the brief’s brackets, **the card text is what the rule uses**.
+
+**Combo 3 is two plays, not three.** Thestae’s printed fanfare is “Increase your Combo by 1.” The engine also increments combo on the play itself (`Condition::Combo { n: 3 }` is `combo >= 3`). So a 1-cost (combo 1) then Thestae (play → 2, fanfare → 3) already reaches Combo 3. The bracket “fanfare + the 1-cost + one more play” overcounts. Confirmed in `test_combo3_is_one_cost_plus_thestae` on first-player turn 5 (5 PP).
+
+**Same-turn crest tick needs 5 PP.** Thestae 4 + a 1-cost is 5. First-player evolve turn is T5 with 5 PP, so the pair fits. Second-player evolve turn is T4 with 4 PP, so they cannot play both without bonus PP / a 0-cost. The bracket “the crest buffs the deck at the end of that same turn” is the goal of Combo 3 at EOT of the evolve turn, but second player usually has to tick on a later crest countdown (Countdown 3).
+
+**Moelle counts as a draw.** Fanfare: return a card, then draw one. Always, not Combo-gated. Virid Lieutenant and Sprouting Initiate draw only on Combo (3) *after* the play increment (combo was already ≥ 2). Grace of the Swarmpetal always draws combo+1.
+
+**World of Games** (`10503210`): Countdown (5). Whenever *you* play another card, if any field card *other than it* (either side) has the same **base** cost, countdown −1. Last Words: draw 2. It cannot Last Words the turn it is played unless five later plays all tick it. “Set it up a bit earlier than Thestae’s turn” is therefore safe on the pre-evolve turn: five ticks will not complete that turn.
+
+**Magachiyo’s Storm is Super-Evolve**, matching the owner. Virewind Fencer is Storm at Combo 3, 2 PP.
+
+### A′. How often M′ breaks each rule
+
+Forest seats in `data127`+`data143`, 992 games, **47 855** decisions (min-turn 1, min-legal 2). `mine.py --rule-audit`. “Applies” = the situation holds. “Broken” = the recorded action is illegal under the rule (for force rules: they did not take a matching action). “Constrain turns” = unique `(game, turn)` where the rule actually drops a legal action — these are the probe positions (`out/positions-all.jsonl`).
+
+| Rule | Mode | Applies (plies) | Broken | Rate | Constrain turns (probe) |
+|---|---|---:|---:|---:|---:|
+| R1 `hold_thestae` | forbid | 539 | 138 | **26%** | **347** |
+| R2 `keep_partner` | forbid | 1 487 | 160 | **11%** | **358** |
+| R3 `delay_draw` | forbid | 3 046 | 884 | **29%** | **1 294** |
+| R4a `wog_turn1` | force | 388 | 148 | **38%** | **267** |
+| R4b `hold_wog` | forbid | 14 707 | 740 | 5% | **938** |
+| R5 `dig_outs` | force | 3 707 | 2 726 | **74%** | **1 278** |
+
+R1’s 347 turn-starts is larger than the earlier 249 because this pass uses min-legal 2 (not 3) and keeps every unique turn that constrains, including second-player T3 (50 plies). Dump rate is still **one in four**: 138 Thestae plays, 121 of them first-player T4, 17 second-player T3.
+
+**R2.** M′ spends the last 1-cost on 11% of those plies (160/1 487). The spent cards: Fairy 54, Sprouting 45, Moelle 25, Sathanid 23, World of Games 13. First-player T4 94/844; second-player T3 66/643.
+
+**R3.** With Thestae in hand or on the field and the deck still unbuffed, M′ still draws **29%** of the time it could. Breaks: Moelle 337, Sprouting (at Combo 3) 293, Virid 205, Grace 49. Peak T4–T5 (246/674 and 226/770). Digging when Thestae is missing is allowed and not counted as a break.
+
+**R4a.** Turn 1, no Thestae, WoG playable: M′ skips WoG on **38%** of those plies (148/388), **267** distinct T1s. The leak is almost all **second player** (139/244 vs 9/144 first). 89 of the 148 skips are `bonus_pp`. Owner: drop WoG T1 if you don’t have her; second-player bonus PP is the main disagreement.
+
+**R4b.** Applies on every unbuffed ply with Thestae in hand (14k), but only **938** turns actually have a WoG play or a lethal tick to forbid. Breaks 5% of applies, 241 of them playing WoG itself, 137 Fairy (same-cost ticks that would pop a live WoG into unbuffed draws). Setup on the pre-evolve turn is allowed (Countdown 5).
+
+**R5.** When HP ≤ 8 or the enemy board can kill, *or* we are close to lethal, and a draw is legal with Virewind/Magachiyo still in the deck: M′ does **not** draw first on **74%** of those plies. It attacks (follower 412, leader 354), plays Setus / Magachiyo / Bounty, or super-evolves. That is the force-rule question: draw first vs the bot’s choice. Peak T7–T9.
+
+Raw: `out/rule-audit.json`.
+
 ## B. Outcome probe
 
-`tools/research/forest_probe/probe.py` + `analyze.py`.
+`tools/research/forest_probe/probe.py` + `analyze.py`. Each rule is a post-search mask (`forbid` or `force` = forbid every non-match). Arms share a determinized world: (a) M′ unrestricted; (b) M′ + rule for the rest of that turn, then M′ to the end. `--rule NAME`. `--collect-all` writes every constrain turn-start.
 
-- **Positions:** 249 hold-Thestae turn-starts from the two archives (`out/positions.jsonl`).
-- **Arms, same determinized world:** (a) M′ unrestricted; (b) M′ with `hold_thestae` for the rest of that turn (post-search mask), then M′ on both seats to the end. 24 seeds per position, paired. Shard `--shard i --shards 28`, JSONL resume.
-- **New hypotheses:** one `Rule` in `rules.py` (`play_card_rule` or a dedicated applies/forbids pair), then `--rule NAME`.
+**Positions** (turn-start, rule constrains, `out/positions-all.jsonl`):
 
-**Smoke** (this box): 3 positions × 4 seeds, tiny spec `nodes=400,k=2`. 22.8 s total. Paired mean_diff **−0.25** P(win) for arm (a) minus (b) (CI includes 0 at n=12). Two of three positions rewrote the first action. This is a wiring check, not a finding.
+| Rule | n |
+|---|---:|
+| R1 `hold_thestae` | 347 |
+| R2 `keep_partner` | 358 |
+| R3 `delay_draw` | 1 294 |
+| R4a `wog_turn1` | 267 |
+| R4b `hold_wog` | 938 |
+| R5 `dig_outs` | 1 278 |
+| **Total** | **4 482** |
 
-**Sizing** (real M′, `threads=4`, 1 position × 2 seeds × 2 arms): **41 s** (~20.5 s/seed for both arms) on a 4-core cloud box, `max-actions=400`.
+R5 rows also record, per seed, whether a draw candidate was in the searched set (`r5_draw_explored_frac`), how many draw candidates, `k`, and hypergeometric `p_out` of hitting Virewind/Magachiyo in one draw from the determinized deck.
 
-Estimate for **100 positions × 24 seeds on 28 threads**, one process per shard, `threads=1` in the spec (do not oversubscribe the owner box):
+**Smoke** (this box): R1–R3, 3 archive positions × 4 seeds, `nodes=400,k=2`. Wiring check, not a finding. 9 positions, 36 pairs, mean_diff **−0.11** (CI includes 0). R1 27 s, R2 21 s, R3 26 s.
 
-| Assumption | Wall clock |
-|---|---|
-| Same 20.5 s/seed as this 4-thread timing (optimistic) | ~0.5 h |
-| ×3–4 because each shard uses `threads=1` | **~1.5–2.5 h** |
+| Rule | rewritten first (of 4 seeds × 3 pos) | mean_diff |
+|---|---|---:|
+| hold_thestae | 1, 3, 0 | −0.25 |
+| keep_partner | 1, 0, 0 | −0.13 |
+| delay_draw | 0, 0, 0 | +0.04 |
 
-Commands for Linux and Windows: `tools/research/forest_probe/README.md`. Analyze prints pooled and per-position paired diffs, 95% CI, Elo, by-seat, split-sample even/odd mean (robustness; the two arms are named in advance), and seconds.
+One R5 position × 2 tiny-spec seeds: draw line was among the `k=2` candidates in **both** worlds (`r5_draw_explored_frac=1.0`), chosen as draw in 1/2, mean `p_out=0.17` with 4 outs left. That only shows the JSON fields fill; M′ at `k=8,nodes=32k` is the number that matters.
+
+**Sizing** on the owner PC (28 shards, `threads=1` in the spec, 24 seeds). Timed earlier at M′ `threads=4`: **20.5 s/seed** for both arms. `threads=1` on each shard is likely **×3–4** (~70 s/seed). Wall ≈ `(positions / 28) × 24 × s/seed / 3600`.
+
+| Slice | Positions | Hours at 20.5 s/seed | Hours at 70 s/seed |
+|---|---:|---:|---:|
+| R1 hold_thestae (all) | 347 | 1.7 | 5.9 |
+| R2 keep_partner (all) | 358 | 1.8 | 6.1 |
+| R3 delay_draw (all) | 1 294 | 6.3 | 22 |
+| R4a wog_turn1 (all) | 267 | 1.3 | 4.6 |
+| R4b hold_wog (all) | 938 | 4.6 | 16 |
+| R5 dig_outs (all) | 1 278 | 6.3 | 22 |
+| **All six, full pop.** | **4 482** | **22** | **77** |
+| 100 positions × each of the six | 600 | **2.9** | **10** |
+| 100 × R1–R3 only | 300 | 1.5 | 5.1 |
+
+Practical owner-PC plan: **100 positions × 24 seeds × 6 rules ≈ 3–10 h**, not the 4 482-turn census. Cap R3/R5/R4b at 100; R1, R2, R4a can run in full overnight if wanted (R1+R2+R4a = 972 positions ≈ 5–16 h). R5’s extra `bot_action_explain` on arm (a) adds a bit to that rule only.
+
+Commands: `tools/research/forest_probe/README.md`. Analyze prints pooled and per-position paired diffs, 95% CI, Elo, by-seat, by-rule, split-sample, and R5 search extras.
 
 ## C. Reading — two or three levers
 
@@ -159,7 +225,7 @@ Thestae’s crest only exists after evolve (T5 first / T4 second). Combo-3 Magac
 **What:** raise horizon on Forest seats; or judge `bestof` on the live state (already the 12-13 bestof note); or keep a tiny **action prior** like `hold_thestae` / “don’t Grace into an empty board” in the probe until one of them wins games.
 
 **Cost:**
-- Probe on the owner box: **~2 h wall** for hold-Thestae (this PR). Each extra rule is another ~2 h.
+- Probe on the owner box: **~2 h wall** for 100 hold-Thestae positions; **~3–10 h** for 100×24 on all six rule names (R4a+R4b). Full 4 482-turn census is a weekend, not a night.
 - Horizon +1 in served H0: **~2× nodes** on every Forest decision, a spec change, then a matchup matrix (hours to a night).
 - Live-state bestof judge: an engine/policy change (days) plus a fidelity rerun. Out of scope here.
 
@@ -190,8 +256,8 @@ Do not raise `bestof` or `k` hoping T4 Thestae starts to wait. G1 T4 dump is the
 | Path | What |
 |---|---|
 | `tools/research/forest_probe/` | mine, probe, analyze, rules, README |
-| `py/tests/test_forest_probe.py` | hold-Thestae hook, shard split, split-sample |
-| `tools/research/forest_probe/out/` | census stats, scored sample, positions, smoke, sizing |
+| `py/tests/test_forest_probe.py` | R1–R5 hooks, Combo 3 card-text check, shard split, split-sample |
+| `tools/research/forest_probe/out/` | rule-audit.json, positions-all.jsonl, R1–R3 smoke |
 | `results/run112/leaf112rq.json` | M′ leaf used by both archives |
 
 No merge. The engine was not touched.

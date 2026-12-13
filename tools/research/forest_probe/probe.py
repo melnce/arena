@@ -32,12 +32,13 @@ from common import (
     load_jsonl,
     m_prime_spec,
     mix_seed,
+    new_game,
+    apply_step,
     outcome_score,
     replay_to,
 )
 from matchup import load_deck_files
-from mine import collect_game_decisions
-from rules import Rule, decide_with_rule, get_rule
+from rules import RULE_ORDER, Rule, decide_with_rule, get_rule, r5_search_report
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -55,6 +56,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--collect-out", type=Path, default=None, help="write collected positions")
     p.add_argument("--out", type=Path, default=None, help="probe JSONL (one row per position)")
     p.add_argument("--rule", default="hold_thestae")
+    p.add_argument(
+        "--rules",
+        default=None,
+        help="comma-separated rule names; used with --collect-only / --collect-all",
+    )
+    p.add_argument(
+        "--collect-all",
+        action="store_true",
+        help="collect positions for every registered rule (R1–R5)",
+    )
     p.add_argument("--policy", default=None, help="M' spec for both arms and playout")
     p.add_argument("--playout-policy", default=None, help="default: same as --policy")
     p.add_argument("--threads", type=int, default=1)
@@ -89,48 +100,76 @@ def collect_positions(
     captures: Path | None,
     decks: dict[str, dict[str, int]],
     fps: dict[str, str],
-    rule: Rule,
+    rule: Rule | None = None,
+    rules: list[Rule] | None = None,
     turn_start_only: bool,
 ) -> list[dict[str, Any]]:
     positions: list[dict[str, Any]] = []
-    seen_turn: set[tuple[str, int]] = set()
+    seen_turn: set[tuple[str, str, int]] = set()
+    rule_list = list(rules) if rules else ([rule] if rule is not None else list(RULE_ORDER))
 
     def consider(rec: dict[str, Any], seat_stems: dict[str, str]) -> None:
-        rows = collect_game_decisions(
-            db, rec, pilots=seat_stems, min_turn=1, min_legal=2
-        )
-        for row in rows:
-            if row.get("pilot") != FOREST:
+        game = new_game(db, rec)
+        mode = rec.get("actions_mode") or "capture"
+        actions = rec["actions"]
+        first = rec.get("first") or "coin"
+        for ply, step in enumerate(actions):
+            if game.terminal:
+                break
+            if str(game.phase) == "mulligan":
+                try:
+                    apply_step(game, step, mode=mode)
+                except Exception:
+                    break
                 continue
-            game = replay_to(db, rec, int(row["ply"]))
-            if not rule.applies(game):
-                continue
-            if len(game.legal()) < 3:
-                continue
-            key = (str(rec["game_id"]), int(row["turn"]))
-            if turn_start_only and key in seen_turn:
-                continue
-            seen_turn.add(key)
-            positions.append(
-                {
-                    "key": f"{rec['source']}:{rec['game_id']}:T{row['turn']}:p{row['ply']}",
-                    "source": rec["source"],
-                    "game_id": rec["game_id"],
-                    "seed": rec["seed"],
-                    "deck_a": rec.get("deck_a_name"),
-                    "deck_b": rec.get("deck_b_name"),
-                    "first": rec.get("first"),
-                    "path": rec.get("path"),
-                    "ply": row["ply"],
-                    "turn": row["turn"],
-                    "seat": row["seat"],
-                    "seat_role": row["seat_role"],
-                    "rule": rule.name,
-                    "n_legal": row["n_legal"],
-                    "played": row["played"],
-                    "archive": rec.get("source"),
-                }
-            )
+            seat = acting_of(game)
+            if seat_stems.get(seat) == FOREST:
+                turn = int(game.turn)
+                legal = game.legal()
+                if turn >= 1 and len(legal) >= 2:
+                    for cr in rule_list:
+                        try:
+                            hits = cr.constrains(game)
+                        except Exception:
+                            hits = False
+                        if not hits:
+                            continue
+                        key = (cr.name, str(rec["game_id"]), turn)
+                        if turn_start_only and key in seen_turn:
+                            continue
+                        seen_turn.add(key)
+                        info = ((game.full().get("players") or {}).get(seat) or {})
+                        is_second = bool(info.get("is_second"))
+                        if first == "coin":
+                            seat_role = "second" if is_second else "first"
+                        else:
+                            seat_role = "first" if seat == first else "second"
+                        positions.append(
+                            {
+                                "key": (
+                                    f"{rec['source']}:{rec['game_id']}:"
+                                    f"T{turn}:p{ply}:{cr.name}"
+                                ),
+                                "source": rec["source"],
+                                "game_id": rec["game_id"],
+                                "seed": rec["seed"],
+                                "deck_a": rec.get("deck_a_name"),
+                                "deck_b": rec.get("deck_b_name"),
+                                "first": rec.get("first"),
+                                "path": rec.get("path"),
+                                "ply": ply,
+                                "turn": turn,
+                                "seat": seat,
+                                "seat_role": seat_role,
+                                "rule": cr.name,
+                                "n_legal": len(legal),
+                                "archive": rec.get("source"),
+                            }
+                        )
+            try:
+                apply_step(game, step, mode=mode)
+            except Exception:
+                break
 
     for path in archives:
         source = path.name
@@ -183,13 +222,14 @@ def rec_for_position(
     cache: dict[str, dict[str, Any]],
 ) -> dict[str, Any] | None:
     gid = pos["game_id"]
-    if gid in cache:
-        return cache[gid]
+    ck = f"{pos.get('source')}:{gid}"
+    if ck in cache:
+        return cache[ck]
     pth = pos.get("path")
     if pth:
         rec = load_capture(Path(pth), fps)
         if rec is not None:
-            cache[gid] = rec
+            cache[ck] = rec
             return rec
     source = str(pos.get("source") or pos.get("archive") or "")
     ordered = list(archives)
@@ -198,14 +238,16 @@ def rec_for_position(
     for path in ordered:
         for header, row in iter_archive_rows(path, stems=set(CONTROL_STEMS)):
             rec = archive_rec(header, row, decks, source=path.name)
-            if rec["game_id"] == gid:
-                cache[gid] = rec
+            if rec["game_id"] == gid and (
+                not pos.get("source") or path.name == pos.get("source")
+            ):
+                cache[ck] = rec
                 return rec
     if captures is not None and captures.exists():
         for path in sorted(captures.rglob("*.json")):
             rec = load_capture(path, fps)
             if rec is not None and rec["game_id"] == gid:
-                cache[gid] = rec
+                cache[ck] = rec
                 return rec
     return None
 
@@ -258,21 +300,37 @@ def probe_position(
     winners_a: list[str | None] = []
     winners_b: list[str | None] = []
     rewritten = 0
+    r5_rows: list[dict[str, Any]] = []
     t0 = time.perf_counter()
     for r in range(n_seeds):
         world_seed = mix_seed(int(seed0), int(pos["seed"]), int(pos["ply"]), r, 0xDE7)
         root = game0.determinize(policy, world_seed)
         # Arm a: unrestricted.
         ga = root.clone()
-        play_to_end(
-            ga,
-            playout,
-            mix_seed(world_seed, 0xA),
-            rule=None,
-            rule_seat=None,
-            rule_turn=None,
-            max_actions=max_actions,
-        )
+        if rule.name == "dig_outs":
+            exp_a = ga.bot_action_explain(playout, mix_seed(world_seed, 0xA, 0))
+            r5_rows.append(r5_search_report(ga, exp_a))
+            ga.apply(exp_a.get("chosen") or exp_a.get("action"))
+            if not ga.terminal:
+                play_to_end(
+                    ga,
+                    playout,
+                    mix_seed(world_seed, 0xA, 1),
+                    rule=None,
+                    rule_seat=None,
+                    rule_turn=None,
+                    max_actions=max_actions,
+                )
+        else:
+            play_to_end(
+                ga,
+                playout,
+                mix_seed(world_seed, 0xA),
+                rule=None,
+                rule_seat=None,
+                rule_turn=None,
+                max_actions=max_actions,
+            )
         # Arm b: rule for the rest of this turn, then unrestricted.
         gb = root.clone()
         # Count whether the first decision is rewritten.
@@ -323,6 +381,38 @@ def probe_position(
         "seconds_per_seed": elapsed / n_seeds,
         "policy": policy,
         "playout_policy": playout,
+        **(
+            {
+                "r5_draw_explored_frac": (
+                    sum(1 for x in r5_rows if x.get("draw_explored")) / len(r5_rows)
+                ),
+                "r5_chosen_is_draw_frac": (
+                    sum(1 for x in r5_rows if x.get("chosen_is_draw")) / len(r5_rows)
+                ),
+                "r5_mean_p_out": (
+                    sum(float(x.get("p_out_in_one_draw") or 0.0) for x in r5_rows)
+                    / len(r5_rows)
+                ),
+                "r5_mean_draw_candidates": (
+                    sum(int(x.get("draw_candidates") or 0) for x in r5_rows) / len(r5_rows)
+                ),
+                "r5_mean_k_searched": (
+                    sum(int(x.get("k_searched") or 0) for x in r5_rows) / len(r5_rows)
+                ),
+                "r5_mean_n_candidates": (
+                    sum(int(x.get("n_candidates") or 0) for x in r5_rows) / len(r5_rows)
+                ),
+                "r5_mean_deck_outs": (
+                    sum(
+                        int(x.get("deck_virewind") or 0) + int(x.get("deck_magachiyo") or 0)
+                        for x in r5_rows
+                    )
+                    / len(r5_rows)
+                ),
+            }
+            if r5_rows
+            else {}
+        ),
     }
 
 
@@ -346,14 +436,23 @@ def main(argv: list[str] | None = None) -> int:
     db = arena.load_cards(str(args.cards))
     decks = load_deck_files(args.decks_dir, None)
     fps = deck_fingerprints(args.decks_dir)
-    rule = get_rule(args.rule)
+    if args.collect_all:
+        collect_rules = list(RULE_ORDER)
+    elif args.rules:
+        collect_rules = [get_rule(n.strip()) for n in args.rules.split(",") if n.strip()]
+    else:
+        collect_rules = [get_rule(args.rule)]
+    rule = collect_rules[0]
     policy = args.policy or m_prime_spec(threads=args.threads)
     playout = args.playout_policy or policy
     turn_start_only = not args.any_ply
 
     if args.positions and args.positions.is_file():
         positions = load_jsonl(args.positions)
-        positions = [p for p in positions if p.get("rule", rule.name) == rule.name]
+        want = {r.name for r in collect_rules}
+        positions = [p for p in positions if p.get("rule", rule.name) in want]
+        if not args.collect_all and not args.rules:
+            positions = [p for p in positions if p.get("rule", rule.name) == rule.name]
     else:
         if not args.archive and args.captures is None:
             print("error: need --positions or --archive/--captures", file=sys.stderr)
@@ -364,9 +463,14 @@ def main(argv: list[str] | None = None) -> int:
             captures=args.captures,
             decks=decks,
             fps=fps,
-            rule=rule,
+            rules=collect_rules,
             turn_start_only=turn_start_only,
         )
+        by: dict[str, int] = {}
+        for p in positions:
+            by[str(p.get("rule") or "?")] = by.get(str(p.get("rule") or "?"), 0) + 1
+        for name, n in sorted(by.items()):
+            print(f"collected {n} {name} positions", file=sys.stderr)
         if args.collect_out:
             args.collect_out.parent.mkdir(parents=True, exist_ok=True)
             with args.collect_out.open("w", encoding="utf-8") as f:
@@ -375,7 +479,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"collected {len(positions)} positions -> {args.collect_out}", file=sys.stderr)
 
     if args.collect_only:
-        print(f"positions={len(positions)}")
+        by = {}
+        for p in positions:
+            by[p.get("rule") or "?"] = by.get(p.get("rule") or "?", 0) + 1
+        print("positions=" + " ".join(f"{k}={v}" for k, v in sorted(by.items())))
+        print(f"positions_total={len(positions)}")
         return 0
 
     if args.out is None:
@@ -411,13 +519,14 @@ def main(argv: list[str] | None = None) -> int:
         if rec is None:
             print(f"skip missing rec {pos.get('key')}", file=sys.stderr)
             continue  # cannot reconstruct this position
+        row_rule = get_rule(str(pos.get("rule") or rule.name))
         row = probe_position(
             db,
             rec,
             pos,
             policy=policy,
             playout=playout,
-            rule=rule,
+            rule=row_rule,
             n_seeds=args.n_seeds,
             seed0=args.seed,
             max_actions=args.max_actions,
