@@ -56,27 +56,28 @@ pub use lethal::{
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
 pub use policy::{
+    action_plays_thestae, builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order,
+    builtin_order_by_name, builtin_order_v59, builtin_value_v106, builtin_value_v64,
+    builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73, builtin_value_v75,
+    builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89, builtin_value_v92,
+    builtin_value_v97, by_name, deck_fingerprint_counts, deck_fingerprint_player,
+    filter_cand_xrules, fuse_is_noop, kill_det, kill_det_skip, kill_roll, kill_roll_skip,
+    mulligan_seat, names, thestae1_applies, world, world_skip, AnyPolicy, CandidateRecord,
+    CardNeeds, ChoosePath, DeckMulligan, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome,
+    KillRollOutcome, MullMode, MulliganTable, NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random,
+    Recorder, Sample, SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord,
+    XRules, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
+    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
+    BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
+    BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME, H0, THESTAE,
+};
+pub use policy::{
     bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, decode_engine_action,
     encode_engine_action, follow_index, judge_plan_end, mix_seed, own_turn_bot_decision,
     parse_h0_policy, plan_base_from_spec, plan_seed_from_decision_seed, refuse_bestof,
     rollout_continues, rollout_decision_seed, rollout_spec, strip_bestof_keys, BestofCounters,
     BestofHost, BestofOutcome, ROLLOUT_SEED_BUMP,
-};
-pub use policy::{
-    builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
-    builtin_order_v59, builtin_value_v106, builtin_value_v64, builtin_value_v65, builtin_value_v66,
-    builtin_value_v69, builtin_value_v73, builtin_value_v75, builtin_value_v77, builtin_value_v83,
-    builtin_value_v87, builtin_value_v89, builtin_value_v92, builtin_value_v97, by_name,
-    deck_fingerprint_counts, deck_fingerprint_player, fuse_is_noop, kill_det, kill_det_skip,
-    kill_roll, kill_roll_skip, mulligan_seat, names, world, world_skip, AnyPolicy, CandidateRecord,
-    CardNeeds, ChoosePath, DeckMulligan, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome,
-    KillRollOutcome, MullMode, MulliganTable, NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random,
-    Recorder, Sample, SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord,
-    BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
-    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
-    BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
-    BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
-    BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME, H0,
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, take_decision, DecisionProf, DupRow, ZoneRow};

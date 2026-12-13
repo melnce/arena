@@ -21,6 +21,7 @@ mod prof;
 #[path = "prof_stub.rs"]
 mod prof;
 mod record;
+mod xrules;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
@@ -61,6 +62,7 @@ pub use net::{NetArch, ValueNet};
 #[cfg(feature = "h0-prof")]
 pub use prof::{merge_decisions, take_decision, DecisionProf, DupKind, DupRow, Zone, ZoneRow};
 pub use record::{Recorder, Sample};
+pub use xrules::{action_plays_thestae, filter_cand_xrules, thestae1_applies, XRules, THESTAE};
 
 use crate::action::Action;
 use crate::db::CardDb;
@@ -187,7 +189,9 @@ impl AnyPolicy {
     /// first determinization and confirm under rerolled dice on every root;
     /// only when `tkill>0`; default `0` = off), `fuseguard=0|1` (drop no-op
     /// fuses from the bot's own root candidates and own-turn search; default
-    /// `0` = off), `hbk=<u32>` (after search chooses `EndTurn` with a kill
+    /// `0` = off), `xrules=<name>+…` (`+`-separated expert root filters;
+    /// default empty / off; unknown names are a parse error; `thestae1`
+    /// holds a lone Thestae until the evolve-unlock turn), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
     /// determinizations before `hbcheck`; applies are outside `node_cap`;
     /// default `0` = off), `hbcheck=<u32>` (after search
@@ -250,6 +254,7 @@ impl AnyPolicy {
     /// non-default `tkill`, non-default `tkroll`, non-default `hbk`,
     /// non-default `hbcheck`,
     /// `fuseguard=1` when on,
+    /// `xrules=<name>+…` when any expert root filter is on,
     /// non-default `wv`,
     /// non-default `pess`, `tt=0` when the table is off, `alloc=root`
     /// when the allocator is the pre-#46 root-major spend, `info=fair`
@@ -353,6 +358,9 @@ fn h0_spec(h: &H0) -> String {
     }
     if h.fuseguard {
         parts.push("fuseguard=1".to_string());
+    }
+    if let Some(v) = h.xrules.spec_value() {
+        parts.push(format!("xrules={v}"));
     }
     if h.osteps != def.osteps {
         parts.push(format!("osteps={}", h.osteps));
@@ -520,6 +528,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.hbcheck == b.hbcheck
         && a.hbk == b.hbk
         && a.fuseguard == b.fuseguard
+        && a.xrules == b.xrules
         && a.osteps == b.osteps
         && a.wv == b.wv
         && a.pess == b.pess
@@ -705,6 +714,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     "1" => true,
                     other => return Err(format!("unknown fuseguard '{other}'")),
                 };
+            }
+            "xrules" => {
+                h.xrules = xrules::XRules::parse(val)?;
             }
             "wv" => h.wv = parse_num(val)?,
             "pess" => {
