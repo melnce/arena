@@ -1,10 +1,16 @@
 //! `bestof` whole-turn planning keys and behaviour.
 
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use arena_engine::{
-    apply, bot_plan_view_eq, bot_plan_view_key, determinize_block, legal_actions, new_game,
-    play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First, GameConfig, H0Job, Phase,
-    PlayerId, Policy, State, H0, MAX_TURNS,
+    acting_player, apply, apply_neutral, bot_plan_view_eq, bot_plan_view_key, determinize_block,
+    legal_actions, new_game, play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First,
+    GameConfig, H0Job, NeutralAction, Phase, PlayerId, Policy, State, H0, MAX_TURNS,
 };
+
+use serde_json::Value;
 
 mod common;
 use common::*;
@@ -57,6 +63,45 @@ fn view_neq_visible_hand_change() {
     let mut b = a.clone();
     put_hand(&db, &mut b, PlayerId::A, "10051120");
     assert!(!bot_plan_view_eq(&a, &b, PlayerId::A));
+}
+
+fn follow_index(
+    state: &State,
+    me: PlayerId,
+    legal: &[arena_engine::Action],
+    view_key: u64,
+    action: &arena_engine::Action,
+) -> Option<usize> {
+    if bot_plan_view_key(state, me) != view_key {
+        return None;
+    }
+    legal.iter().position(|a| a == action)
+}
+
+#[test]
+fn follow_fails_when_visible_zone_changes() {
+    let db = load_db();
+    let live = started(&db, 78);
+    let me = PlayerId::A;
+    let legal = legal_actions(&db, &live);
+    assert!(!legal.is_empty());
+    let key = bot_plan_view_key(&live, me);
+    let action = legal
+        .iter()
+        .find(|a| matches!(a, arena_engine::Action::EndTurn))
+        .cloned()
+        .unwrap_or_else(|| legal[0].clone());
+    assert!(
+        follow_index(&live, me, &legal, key, &action).is_some(),
+        "live position must follow its own step-0 view key"
+    );
+    let mut diverged = live.clone();
+    put_hand(&db, &mut diverged, me, "10051120");
+    let legal_d = legal_actions(&db, &diverged);
+    assert!(
+        follow_index(&diverged, me, &legal_d, key, &action).is_none(),
+        "changing a visible zone (own hand) must fail the follow test"
+    );
 }
 
 #[test]
@@ -587,4 +632,231 @@ fn kept_plan_is_argmax_lowest_index() {
         break;
     }
     assert!(saw, "expected a plan with judged values");
+}
+
+fn deck_from_json(v: &Value) -> Vec<CardId> {
+    let map = v.as_object().expect("deck object");
+    let mut sorted = BTreeMap::new();
+    for (id, n) in map {
+        sorted.insert(id.clone(), n.as_u64().unwrap_or(0) as usize);
+    }
+    let mut out = Vec::new();
+    for (id, count) in sorted {
+        let cid = CardId::parse(&id).unwrap_or_else(|| panic!("bad id {id}"));
+        out.extend(std::iter::repeat_n(cid, count));
+    }
+    out
+}
+
+fn replay_to(db: &CardDb, cap: &Value, n: usize) -> Result<State, String> {
+    let seed = cap["seed"]
+        .as_str()
+        .and_then(|s| s.parse::<u64>().ok())
+        .or_else(|| cap["seed"].as_u64())
+        .ok_or("seed")?;
+    let deck_a = deck_from_json(&cap["deckA"]);
+    let deck_b = deck_from_json(&cap["deckB"]);
+    let first = match cap.get("first").and_then(|v| v.as_str()) {
+        Some("b") | Some("B") => First::B,
+        Some("a") | Some("A") => First::A,
+        _ => First::Coin,
+    };
+    let mut st = new_game(
+        db,
+        GameConfig {
+            seed,
+            deck_a,
+            deck_b,
+            first,
+            opening_hands: None,
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let actions = cap["actions"].as_array().ok_or("actions")?;
+    for step in actions.iter().take(n) {
+        if step.get("reseed").is_some() {
+            st.reseed(step["reseed"].as_u64().expect("reseed"));
+            continue;
+        }
+        let mut body = serde_json::Map::new();
+        for (k, v) in step.as_object().ok_or("action object")? {
+            if k == "value" || k == "bot_value" {
+                continue;
+            }
+            body.insert(k.clone(), v.clone());
+        }
+        let neu: NeutralAction =
+            serde_json::from_value(Value::Object(body)).map_err(|e| e.to_string())?;
+        apply_neutral(db, &mut st, &neu).map_err(|e| e.to_string())?;
+    }
+    Ok(st)
+}
+
+fn action_player(step: &Value) -> Option<PlayerId> {
+    if step.get("reseed").is_some() {
+        return None;
+    }
+    let obj = step.as_object()?;
+    for key in [
+        "mulligan", "play", "attack", "evolve", "engage", "fuse", "bonus_pp", "choose", "confirm",
+        "end_turn",
+    ] {
+        if let Some(inner) = obj.get(key).and_then(|v| v.as_object()) {
+            if let Some(p) = inner.get("player").and_then(|v| v.as_str()) {
+                return match p {
+                    "a" | "A" => Some(PlayerId::A),
+                    "b" | "B" => Some(PlayerId::B),
+                    _ => continue,
+                };
+            }
+        }
+    }
+    None
+}
+
+fn bot_seed_at_ply(cap: &Value, human: PlayerId, ply: usize) -> u64 {
+    let bot = human.opponent();
+    let base = cap["seed"]
+        .as_str()
+        .and_then(|s| s.parse::<u64>().ok())
+        .or_else(|| cap["seed"].as_u64())
+        .expect("seed");
+    let actions = cap["actions"].as_array().expect("actions");
+    let mut bot_seq = 0u64;
+    for step in actions.iter().take(ply) {
+        if let Some(who) = action_player(step) {
+            if who == bot {
+                bot_seq += 1;
+            }
+        }
+    }
+    base + bot_seq
+}
+
+fn human_side(cap: &Value) -> Option<PlayerId> {
+    match cap.get("humanSide").and_then(|v| v.as_str()) {
+        Some("a") | Some("A") => Some(PlayerId::A),
+        Some("b") | Some("B") => Some(PlayerId::B),
+        _ => None,
+    }
+}
+
+struct CaptureBotTurn {
+    game_id: String,
+    turn: u32,
+    start_ply: usize,
+    human: PlayerId,
+}
+
+fn extract_bot_turns(db: &CardDb, cap: &Value) -> Vec<CaptureBotTurn> {
+    let Some(human) = human_side(cap) else {
+        return vec![];
+    };
+    if replay_to(db, cap, usize::MAX).is_err() {
+        return vec![];
+    }
+    let bot = human.opponent();
+    let actions = cap["actions"].as_array().expect("actions");
+    let game_id = cap
+        .get("game_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or("?")
+        .to_string();
+    let mut slices = Vec::new();
+    let mut current_plies: Vec<usize> = Vec::new();
+    let mut turn_no = 0u32;
+
+    for (ply, step) in actions.iter().enumerate() {
+        let st = replay_to(db, cap, ply).expect("replay");
+        if matches!(st.phase, Phase::Main) && acting_player(&st) == bot {
+            if current_plies.is_empty() {
+                turn_no += 1;
+            }
+            current_plies.push(ply);
+        }
+        if let Some(et) = step.get("end_turn") {
+            if et.get("player").and_then(|v| v.as_str())
+                == Some(if bot == PlayerId::A { "a" } else { "b" })
+            {
+                if let Some(&start_ply) = current_plies.first() {
+                    slices.push(CaptureBotTurn {
+                        game_id: game_id.clone(),
+                        turn: turn_no,
+                        start_ply,
+                        human,
+                    });
+                }
+                current_plies.clear();
+            }
+        }
+    }
+    slices
+}
+
+fn capture_paths(root: &Path) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    let captures = root.join("captures");
+    if captures.is_dir() {
+        if let Ok(entries) = fs::read_dir(&captures) {
+            for month in entries.flatten() {
+                if month.path().is_dir() {
+                    if let Ok(files) = fs::read_dir(month.path()) {
+                        for f in files.flatten() {
+                            let p = f.path();
+                            if p.extension().is_some_and(|e| e == "json") {
+                                paths.push(p);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    paths.sort();
+    paths
+}
+
+/// Live vs `plan_deal_base` view keys at the first ply of a recorded bot turn.
+#[test]
+fn step0_view_key_matches_plan_base_on_known_failing_turns() {
+    let db = load_recorded_db();
+    let paths = capture_paths(&repo_root());
+    if paths.is_empty() {
+        eprintln!(
+            "skip: no captures under {}/captures (fetch origin/captures)",
+            repo_root().display()
+        );
+        return;
+    }
+    let wanted = [
+        ("12851261533648277891-104cf827", 8u32),
+        ("14373333400693579238-0febb02c", 8),
+        ("11620224619124479943-104cf827", 4),
+    ];
+    for (gid, turn) in wanted {
+        let cap = paths
+            .iter()
+            .find_map(|p| {
+                let cap: Value = serde_json::from_str(&fs::read_to_string(p).ok()?).ok()?;
+                let id = cap.get("game_id").and_then(|v| v.as_str())?;
+                (id == gid).then_some(cap)
+            })
+            .unwrap_or_else(|| panic!("missing capture {gid}"));
+        let t = extract_bot_turns(&db, &cap)
+            .into_iter()
+            .find(|t| t.turn == turn)
+            .unwrap_or_else(|| panic!("missing {gid} t{turn}"));
+        assert_eq!(t.game_id, gid);
+        let st = replay_to(&db, &cap, t.start_ply).expect("replay");
+        let bot = t.human.opponent();
+        let seed = bot_seed_at_ply(&cap, t.human, t.start_ply);
+        let plan_seed = policy_rng(seed).next_u64();
+        let base = planner_determinize(&st, bot, plan_seed, true);
+        let live = bot_plan_view_key(&st, bot);
+        let base_key = bot_plan_view_key(&base, bot);
+        assert_eq!(
+            live, base_key,
+            "{gid} t{turn}: live view key {live:#x} != plan-base {base_key:#x}"
+        );
+    }
 }
