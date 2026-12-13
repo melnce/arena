@@ -1035,6 +1035,14 @@ pub struct H0Job {
     pending_kill_roll: Option<KillRollOutcome>,
 }
 
+pub(crate) fn job_rng(seed: u64, skip: u32) -> Xoshiro256ss {
+    let mut rng = policy_rng(seed);
+    for _ in 0..skip {
+        let _ = rng.next_u64();
+    }
+    rng
+}
+
 fn parse_h0_spec(spec: &str) -> Result<H0, String> {
     match AnyPolicy::parse_spec(spec)? {
         AnyPolicy::H0(h) => {
@@ -1286,9 +1294,19 @@ pub fn kill_det(
     spec: &str,
     seed: u64,
 ) -> Result<KillDetOutcome, String> {
+    kill_det_skip(db, state, spec, seed, 0)
+}
+
+pub fn kill_det_skip(
+    db: &CardDb,
+    state: &State,
+    spec: &str,
+    seed: u64,
+    skip: u32,
+) -> Result<KillDetOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
     let legal = legal_actions(db, state);
-    let mut rng = policy_rng(seed);
+    let mut rng = job_rng(seed, skip);
     let prep = match prepare_roots(&mut h, db, state, &legal, &mut rng) {
         Ok(p) => p,
         Err(JobStep::Done { .. }) => {
@@ -1323,9 +1341,19 @@ pub fn kill_roll(
     spec: &str,
     seed: u64,
 ) -> Result<KillRollOutcome, String> {
+    kill_roll_skip(db, state, spec, seed, 0)
+}
+
+pub fn kill_roll_skip(
+    db: &CardDb,
+    state: &State,
+    spec: &str,
+    seed: u64,
+    skip: u32,
+) -> Result<KillRollOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
     let legal = legal_actions(db, state);
-    let mut rng = policy_rng(seed);
+    let mut rng = job_rng(seed, skip);
     let prep = match prepare_roots(&mut h, db, state, &legal, &mut rng) {
         Ok(p) => p,
         Err(_) => {
@@ -1363,9 +1391,21 @@ pub fn world(
     r: usize,
     budget: u32,
 ) -> Result<WorldOutcome, String> {
+    world_skip(db, state, spec, seed, r, budget, 0)
+}
+
+pub fn world_skip(
+    db: &CardDb,
+    state: &State,
+    spec: &str,
+    seed: u64,
+    r: usize,
+    budget: u32,
+    skip: u32,
+) -> Result<WorldOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
     let legal = legal_actions(db, state);
-    let mut rng = policy_rng(seed);
+    let mut rng = job_rng(seed, skip);
     let prep = prepare_roots(&mut h, db, state, &legal, &mut rng).map_err(|e| {
         if let JobStep::Done { index, .. } = e {
             format!("early decision index {index}")
@@ -1486,10 +1526,20 @@ impl H0Job {
         spec: &str,
         seed: u64,
     ) -> Result<(H0Job, JobStep), String> {
+        Self::start_skip(db, state, spec, seed, 0)
+    }
+
+    pub fn start_skip(
+        db: &CardDb,
+        state: &State,
+        spec: &str,
+        seed: u64,
+        skip: u32,
+    ) -> Result<(H0Job, JobStep), String> {
         let mut h = parse_h0_spec(spec.trim())?;
         h.threads = 1;
         let legal = legal_actions(db, state);
-        let mut rng = policy_rng(seed);
+        let mut rng = job_rng(seed, skip);
         h.last_value = None;
         h.stats.decisions += 1;
         if legal.len() <= 1 {
