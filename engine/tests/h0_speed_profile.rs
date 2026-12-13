@@ -280,6 +280,57 @@ struct Row {
     n: usize,
 }
 
+fn choose_idx(db: &CardDb, spec: &str, case: &Case) -> usize {
+    let legal = legal_actions(db, &case.state);
+    let mut h0 = parse_h0(spec);
+    h0.threads = 1;
+    let mut rng = policy_rng(case.seed);
+    h0.choose(db, &case.state, &legal, &mut rng)
+}
+
+fn agreement_count(db: &CardDb, base: &str, variant: &str, cases: &[Case]) -> usize {
+    cases
+        .iter()
+        .filter(|c| choose_idx(db, base, c) == choose_idx(db, variant, c))
+        .count()
+}
+
+/// Interleaved pass means over `passes` full case sweeps (alternating order each pass).
+fn interleaved_ms_mean(
+    db: &CardDb,
+    a_spec: &str,
+    b_spec: &str,
+    cases: &[Case],
+    passes: usize,
+) -> (f64, f64) {
+    let mut a_ms = Vec::new();
+    let mut b_ms = Vec::new();
+    for pass in 0..passes {
+        let a_first = pass % 2 == 0;
+        for (i, case) in cases.iter().enumerate() {
+            let flip = i % 2 == 1;
+            let run_a_first = if flip { !a_first } else { a_first };
+            if run_a_first {
+                a_ms.push(bench_case_ms(db, a_spec, case));
+                b_ms.push(bench_case_ms(db, b_spec, case));
+            } else {
+                b_ms.push(bench_case_ms(db, b_spec, case));
+                a_ms.push(bench_case_ms(db, a_spec, case));
+            }
+        }
+    }
+    let mean = |xs: &[f64]| xs.iter().sum::<f64>() / xs.len().max(1) as f64;
+    (mean(&a_ms), mean(&b_ms))
+}
+
+fn sweep_suffix(extra: &str) -> String {
+    if extra.is_empty() {
+        SWEEP.to_string()
+    } else {
+        format!("{SWEEP},{extra}")
+    }
+}
+
 fn bench_case_ms(db: &CardDb, spec: &str, case: &Case) -> f64 {
     let legal = legal_actions(db, &case.state);
     let mut h0 = parse_h0(spec);
@@ -536,6 +587,132 @@ fn write_interleaved_ab_timing() {
         fs::write(path, serde_json::to_string_pretty(&all).unwrap()).expect("write");
         println!("{}", serde_json::to_string_pretty(&report_print).unwrap());
     }
+}
+
+fn scale_equal_time(k: u32, nodes: u32, time_ratio: f64) -> (u32, u32) {
+    let scale = (1.0 / time_ratio).clamp(1.0, 2.5);
+    let k2 = ((k as f64) * scale).round() as u32;
+    let nodes2 = ((nodes as f64) * scale).round() as u32;
+    (k2.max(k), nodes2.max(nodes))
+}
+
+fn with_k_nodes(base: &str, k: u32, nodes: u32) -> String {
+    let mut s = base.to_string();
+    if let Some(i) = s.find("k=") {
+        let rest = &s[i + 2..];
+        let end = rest.find(',').unwrap_or(rest.len());
+        s.replace_range(i + 2..i + 2 + end, &k.to_string());
+    }
+    if let Some(i) = s.find("nodes=") {
+        let rest = &s[i + 6..];
+        let end = rest.find(',').unwrap_or(rest.len());
+        s.replace_range(i + 6..i + 6 + end, &nodes.to_string());
+    }
+    s
+}
+
+#[test]
+#[ignore = "writes /opt/cursor/artifacts/h0_equal_time.json"]
+fn write_equal_time_artifact() {
+    const PASSES: usize = 2;
+    let db = load_recorded_db();
+    let mut cases = review_cases(&db);
+    cases.extend(meta_selfplay_cases(&db));
+    let cheap: [(&str, f64); 4] = [
+        ("obeam=2", 0.8564605449356645),
+        ("okillskip=3", 0.9695012909178472),
+        ("oevo=0", 0.9644376813833574),
+        ("oopenmax=40", 0.8844752703307611),
+    ];
+    let (base_k, base_nodes) = (8u32, 32000u32);
+    let mut rows = Vec::new();
+    let (sweep_ms, _) = interleaved_ms_mean(&db, SWEEP, SWEEP, &cases, PASSES);
+    for (suffix, ratio) in cheap {
+        let (k2, nodes2) = scale_equal_time(base_k, base_nodes, ratio);
+        let cheap_spec = sweep_suffix(suffix);
+        let eq_spec = with_k_nodes(&cheap_spec, k2, nodes2);
+        let (b_ms, eq_ms) = interleaved_ms_mean(&db, SWEEP, &eq_spec, &cases, PASSES);
+        let agree = agreement_count(&db, SWEEP, &cheap_spec, &cases);
+        rows.push(serde_json::json!({
+            "cheap_suffix": suffix,
+            "cheap_time_ratio": ratio,
+            "cheap_agreement": agree,
+            "equal_time_spec": eq_spec,
+            "k": k2,
+            "nodes": nodes2,
+            "sweep_ms_mean": b_ms,
+            "equal_ms_mean": eq_ms,
+            "equal_time_ratio": eq_ms / b_ms,
+        }));
+    }
+    let report = serde_json::json!({
+        "baseline_sweep_ms_mean": sweep_ms,
+        "cases": cases.len(),
+        "passes": PASSES,
+        "rows": rows,
+    });
+    let path = std::path::Path::new("/opt/cursor/artifacts/h0_equal_time.json");
+    std::fs::create_dir_all(path.parent().unwrap()).ok();
+    fs::write(path, serde_json::to_string_pretty(&report).unwrap()).expect("write");
+    println!("{}", serde_json::to_string_pretty(&report).unwrap());
+}
+
+#[test]
+#[ignore = "writes /opt/cursor/artifacts/h0_speed_levers.json"]
+fn write_lever_ab_artifact() {
+    const PASSES: usize = 2;
+    let db = load_recorded_db();
+    let mut cases = review_cases(&db);
+    cases.extend(meta_selfplay_cases(&db));
+    let n = cases.len();
+    let variants: Vec<(&str, &str)> = vec![
+        ("oopenmax=40", "oopenmax=40"),
+        ("oopenmax=80", "oopenmax=80"),
+        ("oopenmax=120", "oopenmax=120"),
+        ("obeam=2", "obeam=2"),
+        ("okillcap=80", "okillcap=80"),
+        ("okillcap=120", "okillcap=120"),
+        ("okillcap=200", "okillcap=200"),
+        ("okillskip=1", "okillskip=1"),
+        ("okillskip=2", "okillskip=2"),
+        ("okillskip=3", "okillskip=3"),
+        ("okill=7", "okill=7"),
+        ("oevo=0", "oevo=0"),
+        ("oppick=greedy", "oppick=greedy"),
+        ("oppick=greedy,oopenmax=80", "oppick=greedy,oopenmax=80"),
+        ("okillcap=120,okillskip=3", "okillcap=120,okillskip=3"),
+        (
+            "oppick=greedy,okillcap=120,oopenmax=80",
+            "oppick=greedy,okillcap=120,oopenmax=80",
+        ),
+    ];
+    let mut rows = Vec::new();
+    let (base_ms_pass1, _) = interleaved_ms_mean(&db, SWEEP, SWEEP, &cases, 1);
+    for (label, extra) in variants {
+        let variant = sweep_suffix(extra);
+        let (b_ms, v_ms) = interleaved_ms_mean(&db, SWEEP, &variant, &cases, PASSES);
+        let agree = agreement_count(&db, SWEEP, &variant, &cases);
+        rows.push(serde_json::json!({
+            "label": label,
+            "spec_suffix": extra,
+            "baseline_ms_mean": b_ms,
+            "variant_ms_mean": v_ms,
+            "time_ratio": v_ms / b_ms,
+            "agreement": agree,
+            "cases": n,
+        }));
+    }
+    let report = serde_json::json!({
+        "spec": "sweep",
+        "base_sweep_ms_mean": base_ms_pass1,
+        "cases": n,
+        "passes": PASSES,
+        "rows": rows,
+    });
+    let path = std::path::Path::new("/opt/cursor/artifacts/h0_speed_levers.json");
+    std::fs::create_dir_all(path.parent().unwrap()).ok();
+    fs::write(path, serde_json::to_string_pretty(&report).unwrap()).expect("write");
+    println!("{}", serde_json::to_string_pretty(&report).unwrap());
 }
 
 #[test]
