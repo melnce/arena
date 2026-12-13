@@ -1,0 +1,143 @@
+[
+  {
+    "board_bot": "0:World of Games",
+    "board_human": "0:Baal, Elemental Resonance",
+    "bot_n": 7,
+    "captured": "play World of Games (hand 4)",
+    "captured_json": {
+      "play": {
+        "card": "10503210",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "captured_loss": 2.171642303466797,
+    "captured_scored": true,
+    "captured_value": 15.740619659423828,
+    "game": 2,
+    "hand_bot": "Thestae, Anathema of Distortion, Magachiyo, Aromatic Convict, Virid Lieutenant, Magachiyo, Aromatic Convict, World of Games, Lyria, Skydestined",
+    "kind": "plan_follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": "play Magachiyo, Aromatic Convict (hand 1)",
+    "plain_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "plain_loss": 1.901449203491211,
+    "plain_ms": 235.496976,
+    "plain_value": 16.010812759399414,
+    "ply": 16,
+    "ref_ms": 523.84319,
+    "reference_best": "play Thestae, Anathema of Distortion (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10714110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 17.912261962890625,
+    "reference_chosen": "play Thestae, Anathema of Distortion (hand 0)",
+    "seed": 16531221129505372712,
+    "turn": 4
+  },
+  {
+    "board_bot": "0:Great Hart of the Glacial Realm",
+    "board_human": "0:Adahime, Anathema of Death, 1:Skeleton",
+    "bot_n": 27,
+    "captured": "play Deepwood Bounty (hand 7)",
+    "captured_json": {
+      "play": {
+        "card": "90011310",
+        "hand_pos": 7,
+        "player": "b"
+      }
+    },
+    "captured_loss": 1.8375473022460938,
+    "captured_scored": true,
+    "captured_value": 30.183094024658203,
+    "game": 2,
+    "hand_bot": "Virid Lieutenant, Magachiyo, Aromatic Convict, Lyria, Skydestined, Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Moelle, Gloomy Maiden, Leafshadow Assassin, Deepwood Bounty",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": "play Deepwood Bounty (hand 7)",
+    "plain_json": {
+      "play": {
+        "card": "90011310",
+        "hand_pos": 7,
+        "player": "b"
+      }
+    },
+    "plain_loss": 1.8375473022460938,
+    "plain_ms": 561.0457170000001,
+    "plain_value": 30.183094024658203,
+    "ply": 49,
+    "ref_ms": 955.849273,
+    "reference_best": "play Moelle, Gloomy Maiden (hand 5)",
+    "reference_best_json": {
+      "play": {
+        "card": "10811130",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 32.0206413269043,
+    "reference_chosen": "play Moelle, Gloomy Maiden (hand 5)",
+    "seed": 16531221129505372732,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:Leafshadow Assassin, 1:Fairy",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton, 3:Bat, 4:Bat",
+    "bot_n": 61,
+    "captured": "play Magachiyo, Aromatic Convict (hand 1)",
+    "captured_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "captured_loss": 1.8466262817382812,
+    "captured_scored": true,
+    "captured_value": 35.79953384399414,
+    "game": 2,
+    "hand_bot": "Virid Lieutenant, Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Crimson Incense",
+    "kind": "follow",
+    "n_legal": 10,
+    "n_scored": 10,
+    "phase": "main",
+    "plain": "play Magachiyo, Aromatic Convict (hand 1)",
+    "plain_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "plain_loss": 1.8466262817382812,
+    "plain_ms": 4535.000712999999,
+    "plain_value": 35.79953384399414,
+    "ply": 110,
+    "ref_ms": 8479.234763,
+    "reference_best": "play Virid Lieutenant (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10913110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 37.64616012573242,
+    "reference_chosen": "play Virid Lieutenant (hand 0)",
+    "seed": 16531221129505372766,
+    "turn": 11
+  }
+]

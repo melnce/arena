@@ -1,0 +1,1389 @@
+[
+  {
+    "board_bot": "0:Obsessed Test Subject",
+    "board_human": "0:Netherworld Lieutenant",
+    "bot_n": 7,
+    "captured": "play Humane Love (hand 3)",
+    "captured_json": {
+      "play": {
+        "card": "10932310",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 14.828194618225098,
+    "game": 6,
+    "hand_bot": "Enamored Researcher, Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Humane Love, Alchemic Flare, Sweet Abomination",
+    "kind": "plan_follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 12,
+    "ref_ms": 1237.850631,
+    "reference_best": "play Humane Love (hand 3)",
+    "reference_best_json": {
+      "play": {
+        "card": "10932310",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 14.828194618225098,
+    "reference_chosen": "play Humane Love (hand 3)",
+    "seed": 10430981417785814318,
+    "turn": 3
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject, 1:Obsessed Test Subject",
+    "board_human": "0:Netherworld Lieutenant",
+    "bot_n": 8,
+    "captured": "attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 19.169523239135742,
+    "game": 6,
+    "hand_bot": "Enamored Researcher, Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 13,
+    "ref_ms": 391.143819,
+    "reference_best": "attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": 19.169523239135742,
+    "reference_chosen": "attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject",
+    "seed": 10430981417785814319,
+    "turn": 3
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject, 1:Obsessed Test Subject",
+    "board_human": "0:Netherworld Lieutenant",
+    "bot_n": 9,
+    "captured": "attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 21.08037757873535,
+    "game": 6,
+    "hand_bot": "Enamored Researcher, Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 14,
+    "ref_ms": 132.179518,
+    "reference_best": "attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": 21.08037757873535,
+    "reference_chosen": "attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject",
+    "seed": 10430981417785814320,
+    "turn": 3
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject",
+    "board_human": "0:Bat",
+    "bot_n": 11,
+    "captured": "attack leader with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 32.867733001708984,
+    "game": 6,
+    "hand_bot": "Enamored Researcher, Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love",
+    "kind": "plan_follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 18,
+    "ref_ms": 2568.6534239999996,
+    "reference_best": "attack leader with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": 32.867733001708984,
+    "reference_chosen": "attack leader with Obsessed Test Subject",
+    "seed": 10430981417785814322,
+    "turn": 4
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject",
+    "board_human": "0:Bat",
+    "bot_n": 12,
+    "captured": "play Enamored Researcher (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10932110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 29.936235427856445,
+    "game": 6,
+    "hand_bot": "Enamored Researcher, Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love",
+    "kind": "follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 19,
+    "ref_ms": 1364.138653,
+    "reference_best": "play Enamored Researcher (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10932110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 29.936235427856445,
+    "reference_chosen": "play Enamored Researcher (hand 0)",
+    "seed": 10430981417785814323,
+    "turn": 4
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject, 1:Enamored Researcher, 2:Obsessed Test Subject, 3:Obsessed Test Subject",
+    "board_human": "0:Bat",
+    "bot_n": 13,
+    "captured": "attack Bat (slot 0) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 34.021060943603516,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 20,
+    "ref_ms": 220.590109,
+    "reference_best": "attack Bat (slot 0) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": 34.021060943603516,
+    "reference_chosen": "attack Bat (slot 0) with Obsessed Test Subject",
+    "seed": 10430981417785814324,
+    "turn": 4
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 15,
+    "captured": "evolve Obsessed Test Subject",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 30.680938720703125,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love, Wills United",
+    "kind": "plan_follow",
+    "n_legal": 13,
+    "n_scored": 13,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 29,
+    "ref_ms": 9434.114178,
+    "reference_best": "evolve Obsessed Test Subject",
+    "reference_best_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "reference_best_value": 30.680938720703125,
+    "reference_chosen": "evolve Obsessed Test Subject",
+    "seed": 10430981417785814326,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 16,
+    "captured": "attack leader with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 31.43732452392578,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love, Wills United",
+    "kind": "follow",
+    "n_legal": 12,
+    "n_scored": 12,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 30,
+    "ref_ms": 7455.270877,
+    "reference_best": "attack leader with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": 31.43732452392578,
+    "reference_chosen": "attack leader with Obsessed Test Subject",
+    "seed": 10430981417785814327,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 17,
+    "captured": "play Wills United (hand 6)",
+    "captured_json": {
+      "play": {
+        "card": "10803310",
+        "hand_pos": 6,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 31.297828674316406,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love, Wills United",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 31,
+    "ref_ms": 3840.762933,
+    "reference_best": "play Wills United (hand 6)",
+    "reference_best_json": {
+      "play": {
+        "card": "10803310",
+        "hand_pos": 6,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 31.297828674316406,
+    "reference_chosen": "play Wills United (hand 6)",
+    "seed": 10430981417785814328,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 18,
+    "captured": "choose mode 1",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "mode": 1
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 29.163862228393555,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 32,
+    "ref_ms": 1751.2781790000001,
+    "reference_best": "choose mode 1",
+    "reference_best_json": {
+      "choose": {
+        "option": {
+          "mode": 1
+        },
+        "player": "b"
+      }
+    },
+    "reference_best_value": 29.163862228393555,
+    "reference_chosen": "choose mode 1",
+    "seed": 10430981417785814329,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject, 1:Obsessed Test Subject",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 19,
+    "captured": "play Humane Love (hand 5)",
+    "captured_json": {
+      "play": {
+        "card": "10932310",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 30.9791202545166,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Humane Love",
+    "kind": "follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 33,
+    "ref_ms": 3635.6736979999996,
+    "reference_best": "play Humane Love (hand 5)",
+    "reference_best_json": {
+      "play": {
+        "card": "10932310",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 30.9791202545166,
+    "reference_chosen": "play Humane Love (hand 5)",
+    "seed": 10430981417785814330,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 20,
+    "captured": "attack Skeleton (slot 1) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "captured_loss": 0.10882568359375,
+    "captured_scored": true,
+    "captured_value": 29.476146697998047,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Obsessed Test Subject",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 34,
+    "ref_ms": 1572.583662,
+    "reference_best": "attack Highwire Feline (slot 0) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": 29.584972381591797,
+    "reference_chosen": "attack Highwire Feline (slot 0) with Obsessed Test Subject",
+    "seed": 10430981417785814331,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Obsessed Test Subject, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Highwire Feline, 1:Skeleton",
+    "bot_n": 21,
+    "captured": "attack Highwire Feline (slot 0) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 30.008472442626953,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Obsessed Test Subject",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 35,
+    "ref_ms": 207.190392,
+    "reference_best": "attack Highwire Feline (slot 0) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": 30.008472442626953,
+    "reference_chosen": "attack Highwire Feline (slot 0) with Obsessed Test Subject",
+    "seed": 10430981417785814332,
+    "turn": 5
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Skeleton, 1:Highwire Feline, 2:Skeleton, 3:Skeleton",
+    "bot_n": 23,
+    "captured": "play Tico, Mysterian Spellcrafter (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10833110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 8.429764747619629,
+    "game": 6,
+    "hand_bot": "Tico, Mysterian Spellcrafter, Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Obsessed Test Subject, Tetra & Ladica, Forest BFFs",
+    "kind": "plan_follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 43,
+    "ref_ms": 12300.557636000001,
+    "reference_best": "play Tico, Mysterian Spellcrafter (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10833110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 8.429764747619629,
+    "reference_chosen": "play Tico, Mysterian Spellcrafter (hand 0)",
+    "seed": 10430981417785814334,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Tico, Mysterian Spellcrafter",
+    "board_human": "0:Skeleton, 1:Highwire Feline, 2:Skeleton, 3:Skeleton",
+    "bot_n": 24,
+    "captured": "play Obsessed Test Subject (hand 4)",
+    "captured_json": {
+      "play": {
+        "card": "10931110",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 6.52488899230957,
+    "game": 6,
+    "hand_bot": "Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 44,
+    "ref_ms": 9830.061616,
+    "reference_best": "play Obsessed Test Subject (hand 4)",
+    "reference_best_json": {
+      "play": {
+        "card": "10931110",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 6.52488899230957,
+    "reference_chosen": "play Obsessed Test Subject (hand 4)",
+    "seed": 10430981417785814335,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Tico, Mysterian Spellcrafter, 1:Obsessed Test Subject",
+    "board_human": "0:Skeleton, 1:Highwire Feline, 2:Skeleton, 3:Skeleton",
+    "bot_n": 25,
+    "captured": "attack Highwire Feline (slot 1) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 6.684667587280273,
+    "game": 6,
+    "hand_bot": "Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile",
+    "kind": "follow",
+    "n_legal": 10,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 45,
+    "ref_ms": 8517.581096,
+    "reference_best": "attack Highwire Feline (slot 1) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "reference_best_value": 6.684667587280273,
+    "reference_chosen": "attack Highwire Feline (slot 1) with Obsessed Test Subject",
+    "seed": 10430981417785814336,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Tico, Mysterian Spellcrafter",
+    "board_human": "0:Skeleton, 1:Highwire Feline, 2:Skeleton, 3:Skeleton",
+    "bot_n": 26,
+    "captured": "evolve Tico, Mysterian Spellcrafter",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 10.9172945022583,
+    "game": 6,
+    "hand_bot": "Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 46,
+    "ref_ms": 2226.149318,
+    "reference_best": "evolve Tico, Mysterian Spellcrafter",
+    "reference_best_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "reference_best_value": 10.9172945022583,
+    "reference_chosen": "evolve Tico, Mysterian Spellcrafter",
+    "seed": 10430981417785814337,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Tico, Mysterian Spellcrafter",
+    "board_human": "0:Skeleton, 1:Highwire Feline, 2:Skeleton, 3:Skeleton",
+    "bot_n": 27,
+    "captured": "attack Highwire Feline (slot 1) with Tico, Mysterian Spellcrafter",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 7.308296203613281,
+    "game": 6,
+    "hand_bot": "Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 47,
+    "ref_ms": 2826.087936,
+    "reference_best": "attack Highwire Feline (slot 1) with Tico, Mysterian Spellcrafter",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "reference_best_value": 7.308296203613281,
+    "reference_chosen": "attack Highwire Feline (slot 1) with Tico, Mysterian Spellcrafter",
+    "seed": 10430981417785814338,
+    "turn": 6
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Skeleton, 1:Skeleton, 2:Skeleton",
+    "bot_n": 28,
+    "captured": "end turn",
+    "captured_json": {
+      "end_turn": {
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.7704808712005615,
+    "captured_scored": true,
+    "captured_value": 0.1369112730026245,
+    "game": 6,
+    "hand_bot": "Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 48,
+    "ref_ms": 521.250243,
+    "reference_best": "play Mysterian Missile (hand 5)",
+    "reference_best_json": {
+      "play": {
+        "card": "90031310",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 0.907392144203186,
+    "reference_chosen": "play Mysterian Missile (hand 5)",
+    "seed": 10430981417785814339,
+    "turn": 6
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Skeleton, 1:Skeleton, 2:Skeleton, 3:Adahime, Anathema of Death, 4:Netherworld Lieutenant",
+    "bot_n": 29,
+    "captured": "play Sephie, Maven Convict (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10934110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -36.06098937988281,
+    "game": 6,
+    "hand_bot": "Sephie, Maven Convict, Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile, Ecstatic Scholar",
+    "kind": "plan_follow",
+    "n_legal": 11,
+    "n_scored": 11,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 55,
+    "ref_ms": 8828.142155,
+    "reference_best": "play Sephie, Maven Convict (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10934110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -36.06098937988281,
+    "reference_chosen": "play Sephie, Maven Convict (hand 0)",
+    "seed": 10430981417785814340,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:Sephie, Maven Convict, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Skeleton, 1:Skeleton, 2:Skeleton, 3:Adahime, Anathema of Death, 4:Netherworld Lieutenant",
+    "bot_n": 30,
+    "captured": "attack Skeleton (slot 0) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -27.58148956298828,
+    "game": 6,
+    "hand_bot": "Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile, Ecstatic Scholar",
+    "kind": "follow",
+    "n_legal": 17,
+    "n_scored": 17,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 56,
+    "ref_ms": 15641.747655,
+    "reference_best": "attack Skeleton (slot 0) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": -27.58148956298828,
+    "reference_chosen": "attack Skeleton (slot 0) with Obsessed Test Subject",
+    "seed": 10430981417785814341,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:Sephie, Maven Convict, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Skeleton, 1:Skeleton, 2:Adahime, Anathema of Death, 3:Netherworld Lieutenant",
+    "bot_n": 31,
+    "captured": "attack Skeleton (slot 0) with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -32.80995559692383,
+    "game": 6,
+    "hand_bot": "Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile, Ecstatic Scholar",
+    "kind": "follow",
+    "n_legal": 11,
+    "n_scored": 11,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 57,
+    "ref_ms": 7652.244458,
+    "reference_best": "attack Skeleton (slot 0) with Obsessed Test Subject",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": -32.80995559692383,
+    "reference_chosen": "attack Skeleton (slot 0) with Obsessed Test Subject",
+    "seed": 10430981417785814342,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:Sephie, Maven Convict, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Skeleton, 1:Adahime, Anathema of Death, 2:Netherworld Lieutenant",
+    "bot_n": 32,
+    "captured": "super-evolve Sephie, Maven Convict",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": true
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -35.84800720214844,
+    "game": 6,
+    "hand_bot": "Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile, Ecstatic Scholar",
+    "kind": "follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 58,
+    "ref_ms": 2368.8528189999997,
+    "reference_best": "super-evolve Sephie, Maven Convict",
+    "reference_best_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": true
+      }
+    },
+    "reference_best_value": -35.84800720214844,
+    "reference_chosen": "super-evolve Sephie, Maven Convict",
+    "seed": 10430981417785814343,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:Sephie, Maven Convict, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Skeleton, 1:Adahime, Anathema of Death, 2:Netherworld Lieutenant",
+    "bot_n": 33,
+    "captured": "play Mysterian Missile (hand 4)",
+    "captured_json": {
+      "play": {
+        "card": "90031310",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -31.81255340576172,
+    "game": 6,
+    "hand_bot": "Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Mysterian Missile, Ecstatic Scholar",
+    "kind": "follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 59,
+    "ref_ms": 2338.630541,
+    "reference_best": "play Mysterian Missile (hand 4)",
+    "reference_best_json": {
+      "play": {
+        "card": "90031310",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -31.81255340576172,
+    "reference_chosen": "play Mysterian Missile (hand 4)",
+    "seed": 10430981417785814344,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:Sephie, Maven Convict, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Skeleton, 1:Adahime, Anathema of Death, 2:Netherworld Lieutenant",
+    "bot_n": 34,
+    "captured": "attack Adahime, Anathema of Death (slot 1) with Sephie, Maven Convict",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -37.95389175415039,
+    "game": 6,
+    "hand_bot": "Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Ecstatic Scholar",
+    "kind": "replan_follow",
+    "n_legal": 6,
+    "n_scored": 6,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 60,
+    "ref_ms": 931.108112,
+    "reference_best": "attack Adahime, Anathema of Death (slot 1) with Sephie, Maven Convict",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "reference_best_value": -37.95389175415039,
+    "reference_chosen": "attack Adahime, Anathema of Death (slot 1) with Sephie, Maven Convict",
+    "seed": 10430981417785814345,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:Sephie, Maven Convict, 1:Obsessed Test Subject, 2:Obsessed Test Subject",
+    "board_human": "0:Skeleton, 1:Netherworld Lieutenant",
+    "bot_n": 35,
+    "captured": "play Mysterian Missile (hand 4)",
+    "captured_json": {
+      "play": {
+        "card": "90031310",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -43.598609924316406,
+    "game": 6,
+    "hand_bot": "Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Mysterian Missile, Ecstatic Scholar",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 61,
+    "ref_ms": 504.793081,
+    "reference_best": "play Mysterian Missile (hand 4)",
+    "reference_best_json": {
+      "play": {
+        "card": "90031310",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -43.598609924316406,
+    "reference_chosen": "play Mysterian Missile (hand 4)",
+    "seed": 10430981417785814346,
+    "turn": 7
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Netherworld Lieutenant, 1:Istyndet vs. Mitilykket, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant, 4:Netherworld Lieutenant",
+    "bot_n": 37,
+    "captured": "play Alchemic Flare (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10433310",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Alchemic Flare, Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Ecstatic Scholar, Wills United",
+    "kind": "plan_follow",
+    "n_legal": 8,
+    "n_scored": 0,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 68,
+    "ref_ms": 4.980327,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "play Alchemic Flare (hand 0)",
+    "seed": 10430981417785814348,
+    "turn": 8
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Netherworld Lieutenant, 1:Istyndet vs. Mitilykket, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant, 4:Netherworld Lieutenant",
+    "bot_n": 38,
+    "captured": "choose slot 0 (None)",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "slot": 0
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Ecstatic Scholar, Wills United",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 0,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 69,
+    "ref_ms": 5.144133,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "choose slot 0 (None)",
+    "seed": 10430981417785814349,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:Magic Sediment",
+    "board_human": "0:Istyndet vs. Mitilykket, 1:Netherworld Lieutenant, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant",
+    "bot_n": 39,
+    "captured": "engage Magic Sediment",
+    "captured_json": {
+      "engage": {
+        "player": "b",
+        "slot": 0
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Ecstatic Scholar, Wills United",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 0,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 70,
+    "ref_ms": 4.386708,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "engage Magic Sediment",
+    "seed": 10430981417785814350,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:Magic Sediment",
+    "board_human": "0:Istyndet vs. Mitilykket, 1:Netherworld Lieutenant, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant",
+    "bot_n": 40,
+    "captured": "play Obsessed Test Subject (hand 1)",
+    "captured_json": {
+      "play": {
+        "card": "10931110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Sweet Abomination, Obsessed Test Subject, Tetra & Ladica, Forest BFFs, Ecstatic Scholar, Wills United",
+    "kind": "follow",
+    "n_legal": 6,
+    "n_scored": 0,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 71,
+    "ref_ms": 4.279242,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "play Obsessed Test Subject (hand 1)",
+    "seed": 10430981417785814351,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:Magic Sediment, 1:Obsessed Test Subject",
+    "board_human": "0:Istyndet vs. Mitilykket, 1:Netherworld Lieutenant, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant",
+    "bot_n": 41,
+    "captured": "super-evolve Obsessed Test Subject",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 1,
+        "super": true
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Sweet Abomination, Tetra & Ladica, Forest BFFs, Ecstatic Scholar, Wills United",
+    "kind": "follow",
+    "n_legal": 9,
+    "n_scored": 0,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 72,
+    "ref_ms": 3.885271,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "super-evolve Obsessed Test Subject",
+    "seed": 10430981417785814352,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:Magic Sediment, 1:Obsessed Test Subject",
+    "board_human": "0:Istyndet vs. Mitilykket, 1:Netherworld Lieutenant, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant",
+    "bot_n": 42,
+    "captured": "play Wills United (hand 3)",
+    "captured_json": {
+      "play": {
+        "card": "10803310",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Sweet Abomination, Tetra & Ladica, Forest BFFs, Ecstatic Scholar, Wills United",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 0,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 73,
+    "ref_ms": 2.1390049999999996,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "play Wills United (hand 3)",
+    "seed": 10430981417785814353,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:Magic Sediment, 1:Obsessed Test Subject",
+    "board_human": "0:Istyndet vs. Mitilykket, 1:Netherworld Lieutenant, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant",
+    "bot_n": 43,
+    "captured": "choose mode 2",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "mode": 2
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Sweet Abomination, Tetra & Ladica, Forest BFFs, Ecstatic Scholar",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 0,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 74,
+    "ref_ms": 1.361247,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "choose mode 2",
+    "seed": 10430981417785814354,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:Magic Sediment, 1:Obsessed Test Subject",
+    "board_human": "0:Istyndet vs. Mitilykket, 1:Netherworld Lieutenant, 2:Netherworld Lieutenant, 3:Netherworld Lieutenant",
+    "bot_n": 44,
+    "captured": "attack leader with Obsessed Test Subject",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "captured_loss": null,
+    "captured_scored": false,
+    "captured_value": null,
+    "game": 6,
+    "hand_bot": "Sweet Abomination, Tetra & Ladica, Forest BFFs, Ecstatic Scholar",
+    "kind": "follow",
+    "n_legal": 7,
+    "n_scored": 0,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 75,
+    "ref_ms": 2.0528399999999998,
+    "reference_best": null,
+    "reference_best_json": null,
+    "reference_best_value": null,
+    "reference_chosen": "attack leader with Obsessed Test Subject",
+    "seed": 10430981417785814355,
+    "turn": 8
+  }
+]

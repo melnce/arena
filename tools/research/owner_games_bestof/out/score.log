@@ -1,0 +1,131 @@
+=== score G1 4204263428688884658-4e478c99-y8z8bzscqm.json ref=h0:nodes=128000,horizon=3,k=32,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600 ===
+  G1 ply=12 turn=3 kind=plan_follow legal=8 scored=8 cap_loss=Some(0.02572155) plain_loss=None cap=play Miroku, Swarmpetal (hand 1) ref_best=attack leader with Leafshadow Assassin ref_ms=2344
+  G1 ply=13 turn=3 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=choose mode 0 ref_best=choose mode 0 ref_ms=752
+  G1 ply=14 turn=3 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=attack leader with Leafshadow Assassin ref_best=attack leader with Leafshadow Assassin ref_ms=168
+  G1 ply=21 turn=4 kind=plan_follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=play Thestae, Anathema of Distortion (hand 1) ref_best=play Thestae, Anathema of Distortion (hand 1) ref_ms=5419
+  G1 ply=29 turn=5 kind=plan_follow legal=9 scored=9 cap_loss=Some(1.6934528) plain_loss=None cap=play Moelle, Gloomy Maiden (hand 7) ref_best=play Fairy (hand 2) ref_ms=14709
+  G1 ply=30 turn=5 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=choose card Fairy ref_best=choose card Fairy ref_ms=9545
+  G1 ply=31 turn=5 kind=follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=play Fairy (hand 3) ref_best=play Fairy (hand 3) ref_ms=13034
+  G1 ply=32 turn=5 kind=follow legal=11 scored=11 cap_loss=Some(0.0) plain_loss=None cap=play Virid Lieutenant (hand 0) ref_best=play Virid Lieutenant (hand 0) ref_ms=15119
+  G1 ply=33 turn=5 kind=replan_follow legal=10 scored=10 cap_loss=Some(0.0) plain_loss=None cap=play Sprouting Initiate (hand 3) ref_best=play Sprouting Initiate (hand 3) ref_ms=13289
+  G1 ply=34 turn=5 kind=replan_follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=evolve Virid Lieutenant ref_best=evolve Virid Lieutenant ref_ms=8663
+  G1 ply=35 turn=5 kind=follow legal=3 scored=3 cap_loss=Some(1.7155986) plain_loss=None cap=choose slot 3 (None) ref_best=choose slot 0 (None) ref_ms=3740
+  G1 ply=36 turn=5 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=attack Netherworld Lieutenant (slot 1) with Sprouting Initiate ref_best=attack Netherworld Lieutenant (slot 1) with Sprouting Initiate ref_ms=4487
+  G1 ply=37 turn=5 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=attack Netherworld Lieutenant (slot 1) with Virid Lieutenant ref_best=attack Netherworld Lieutenant (slot 1) with Virid Lieutenant ref_ms=1095
+  G1 ply=42 turn=6 kind=plan_follow legal=8 scored=8 cap_loss=Some(2.8477612) plain_loss=None cap=play Fairy (hand 2) ref_best=play World of Games (hand 5) ref_ms=11282
+  G1 ply=43 turn=6 kind=follow legal=9 scored=9 cap_loss=Some(3.1902122) plain_loss=None cap=play World of Games (hand 4) ref_best=play Magachiyo, Aromatic Convict (hand 3) ref_ms=12738
+  G1 ply=44 turn=6 kind=follow legal=8 scored=8 cap_loss=Some(0.78017616) plain_loss=None cap=play Virewind Fencer (hand 4) ref_best=attack Raz, Demon on the Drums (slot 0) with Fairy ref_ms=9500
+  G1 ply=45 turn=6 kind=follow legal=8 scored=8 cap_loss=Some(2.9385252) plain_loss=None cap=attack Raz, Demon on the Drums (slot 0) with Virewind Fencer ref_best=play Sprouting Initiate (hand 2) ref_ms=8989
+  G1 ply=46 turn=6 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=play Sprouting Initiate (hand 2) ref_best=play Sprouting Initiate (hand 2) ref_ms=2796
+  G1 ply=47 turn=6 kind=replan_follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=evolve Fairy ref_best=evolve Fairy ref_ms=1511
+  G1 ply=48 turn=6 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=attack Raz, Demon on the Drums (slot 0) with Fairy ref_best=attack Raz, Demon on the Drums (slot 0) with Fairy ref_ms=476
+  G1 ply=55 turn=7 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.46772575) plain_loss=None cap=play Setus & Maisha, Bladerights (hand 3) ref_best=play Great Hart of the Glacial Realm (hand 4) ref_ms=6090
+  G1 ply=57 turn=7 kind=follow legal=3 scored=3 cap_loss=Some(2.5634365) plain_loss=None cap=super-evolve Setus & Maisha, Bladerights ref_best=attack leader with Setus & Maisha, Bladerights ref_ms=447
+  G1 ply=66 turn=8 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Thestae, Anathema of Distortion (hand 5) ref_best=play Thestae, Anathema of Distortion (hand 5) ref_ms=10428
+  G1 ply=67 turn=8 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=choose slot 0 (None) ref_best=choose slot 0 (None) ref_ms=4901
+  G1 ply=68 turn=8 kind=follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=super-evolve Thestae, Anathema of Distortion ref_best=super-evolve Thestae, Anathema of Distortion ref_ms=5878
+  G1 ply=69 turn=8 kind=follow legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=attack Highwire Feline (slot 0) with Thestae, Anathema of Distortion ref_best=attack Highwire Feline (slot 0) with Thestae, Anathema of Distortion ref_ms=4364
+  G1 ply=70 turn=8 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=play Ewiyar, Wind Personified (hand 0) ref_best=play Ewiyar, Wind Personified (hand 0) ref_ms=2248
+  G1 ply=71 turn=8 kind=follow legal=4 scored=4 cap_loss=Some(0.0) plain_loss=None cap=attack Skeleton (slot 0) with Ewiyar, Wind Personified ref_best=attack Skeleton (slot 0) with Ewiyar, Wind Personified ref_ms=1865
+  G1 ply=73 turn=8 kind=follow legal=3 scored=3 cap_loss=Some(0.35937455) plain_loss=None cap=attack Skeleton (slot 0) with Virewind Fencer ref_best=attack leader with Virewind Fencer ref_ms=375
+  G1 ply=83 turn=9 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.7526102) plain_loss=None cap=play Great Hart of the Glacial Realm (hand 2) ref_best=play Moelle, Gloomy Maiden (hand 4) ref_ms=7711
+  G1 ply=84 turn=9 kind=follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=evolve Great Hart of the Glacial Realm ref_best=evolve Great Hart of the Glacial Realm ref_ms=7951
+  G1 ply=85 turn=9 kind=follow legal=11 scored=11 cap_loss=Some(0.9084263) plain_loss=None cap=play Deepwood Bounty (hand 5) ref_best=attack Bat (slot 2) with Great Hart of the Glacial Realm ref_ms=6984
+  G1 ply=86 turn=9 kind=follow legal=10 scored=10 cap_loss=Some(0.0) plain_loss=None cap=attack Bat (slot 2) with Great Hart of the Glacial Realm ref_best=attack Bat (slot 2) with Great Hart of the Glacial Realm ref_ms=4993
+  G1 ply=87 turn=9 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Deepwood Bounty (hand 5) ref_best=play Deepwood Bounty (hand 5) ref_ms=2262
+  G1 ply=88 turn=9 kind=follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=play Leafshadow Assassin (hand 2) ref_best=play Leafshadow Assassin (hand 2) ref_ms=1074
+  G1 ply=89 turn=9 kind=follow legal=4 scored=4 cap_loss=Some(0.0) plain_loss=None cap=end turn ref_best=end turn ref_ms=648
+  G1 ply=94 turn=10 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Moelle, Gloomy Maiden (hand 2) ref_best=play Moelle, Gloomy Maiden (hand 2) ref_ms=5347
+  G1 ply=95 turn=10 kind=follow legal=4 scored=4 cap_loss=Some(4.3527756) plain_loss=None cap=choose card Moelle, Gloomy Maiden ref_best=choose card Magachiyo, Aromatic Convict ref_ms=4498
+  G1 ply=96 turn=10 kind=replan_follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=play Lyria, Skydestined (hand 4) ref_best=play Lyria, Skydestined (hand 4) ref_ms=5366
+  G1 ply=97 turn=10 kind=follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=play Magachiyo, Aromatic Convict (hand 0) ref_best=play Magachiyo, Aromatic Convict (hand 0) ref_ms=3537
+  G1 ply=98 turn=10 kind=follow legal=4 scored=4 cap_loss=Some(0.0) plain_loss=None cap=play Fairy (hand 1) ref_best=play Fairy (hand 1) ref_ms=538
+  G1 ply=99 turn=10 kind=follow legal=4 scored=4 cap_loss=Some(2.6037025) plain_loss=None cap=play Crimson Incense (hand 1) ref_best=attack Rotting Zombie (slot 0) with Fairy ref_ms=331
+  G1 ply=115 turn=11 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.46148443) plain_loss=None cap=play Setus & Maisha, Bladerights (hand 1) ref_best=play Sathanid, Eld Lance (hand 2) ref_ms=2178
+  G1 ply=117 turn=11 kind=follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=attack leader with Lyria, Skydestined ref_best=attack leader with Lyria, Skydestined ref_ms=890
+  G1 ply=118 turn=11 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=attack leader with Setus & Maisha, Bladerights ref_best=attack leader with Setus & Maisha, Bladerights ref_ms=427
+  G1 ply=119 turn=11 kind=follow legal=4 scored=4 cap_loss=Some(0.0) plain_loss=None cap=play Sathanid, Eld Lance (hand 2) ref_best=play Sathanid, Eld Lance (hand 2) ref_ms=279
+  G1 ply=124 turn=12 kind=plan_follow legal=4 scored=4 cap_loss=Some(3.2828789) plain_loss=None cap=play Moelle, Gloomy Maiden (hand 2) ref_best=play Sathanid, Eld Lance (hand 1) ref_ms=319
+  G1 ply=126 turn=12 kind=replan_follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=play Magachiyo, Aromatic Convict (hand 0) ref_best=play Magachiyo, Aromatic Convict (hand 0) ref_ms=185
+=== score G2 16531221129505372705-4e478c99-guhpyscavc.json ref=h0:nodes=128000,horizon=3,k=32,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600 ===
+  G2 ply=10 turn=3 kind=plan_follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=play Miroku, Swarmpetal (hand 4) ref_best=play Miroku, Swarmpetal (hand 4) ref_ms=127
+  G2 ply=11 turn=3 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=choose mode 2 ref_best=choose mode 2 ref_ms=58
+  G2 ply=16 turn=4 kind=plan_follow legal=7 scored=7 cap_loss=Some(2.1716423) plain_loss=None cap=play World of Games (hand 4) ref_best=play Thestae, Anathema of Distortion (hand 0) ref_ms=517
+  G2 ply=17 turn=4 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=play Magachiyo, Aromatic Convict (hand 1) ref_best=play Magachiyo, Aromatic Convict (hand 1) ref_ms=161
+  G2 ply=24 turn=5 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Sathanid, Eld Lance (hand 4) ref_best=play Sathanid, Eld Lance (hand 4) ref_ms=2055
+  G2 ply=25 turn=5 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Thestae, Anathema of Distortion (hand 0) ref_best=play Thestae, Anathema of Distortion (hand 0) ref_ms=2030
+  G2 ply=27 turn=5 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=evolve Thestae, Anathema of Distortion ref_best=evolve Thestae, Anathema of Distortion ref_ms=268
+  G2 ply=36 turn=6 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Great Hart of the Glacial Realm (hand 3) ref_best=play Great Hart of the Glacial Realm (hand 3) ref_ms=9306
+  G2 ply=37 turn=6 kind=follow legal=4 scored=4 cap_loss=Some(0.092998505) plain_loss=None cap=play Deepwood Bounty (hand 5) ref_best=evolve Great Hart of the Glacial Realm ref_ms=1934
+  G2 ply=38 turn=6 kind=replan_follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=play Deepwood Bounty (hand 5) ref_best=play Deepwood Bounty (hand 5) ref_ms=832
+  G2 ply=40 turn=6 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=attack Highwire Feline (slot 1) with Great Hart of the Glacial Realm ref_best=attack Highwire Feline (slot 1) with Great Hart of the Glacial Realm ref_ms=510
+  G2 ply=45 turn=7 kind=plan_follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=play Great Hart of the Glacial Realm (hand 4) ref_best=play Great Hart of the Glacial Realm (hand 4) ref_ms=14695
+  G2 ply=46 turn=7 kind=follow legal=5 scored=5 cap_loss=Some(0.44679642) plain_loss=None cap=play Deepwood Bounty (hand 7) ref_best=play Moelle, Gloomy Maiden (hand 5) ref_ms=4024
+  G2 ply=47 turn=7 kind=follow legal=4 scored=4 cap_loss=Some(0.0) plain_loss=None cap=super-evolve Great Hart of the Glacial Realm ref_best=super-evolve Great Hart of the Glacial Realm ref_ms=2862
+  G2 ply=48 turn=7 kind=follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=attack Raz, Demon on the Drums (slot 1) with Great Hart of the Glacial Realm ref_best=attack Raz, Demon on the Drums (slot 1) with Great Hart of the Glacial Realm ref_ms=2422
+  G2 ply=49 turn=7 kind=follow legal=3 scored=3 cap_loss=Some(1.8375473) plain_loss=None cap=play Deepwood Bounty (hand 7) ref_best=play Moelle, Gloomy Maiden (hand 5) ref_ms=948
+  G2 ply=55 turn=8 kind=plan_follow legal=10 scored=10 cap_loss=Some(0.060375214) plain_loss=None cap=play Lyria, Skydestined (hand 2) ref_best=play Deepwood Bounty (hand 7) ref_ms=26956
+  G2 ply=56 turn=8 kind=follow legal=11 scored=11 cap_loss=Some(0.0) plain_loss=None cap=play Setus & Maisha, Bladerights (hand 8) ref_best=play Setus & Maisha, Bladerights (hand 8) ref_ms=28508
+  G2 ply=57 turn=8 kind=replan_follow legal=4 scored=4 cap_loss=Some(0.0) plain_loss=None cap=choose slot 0 (None) ref_best=choose slot 0 (None) ref_ms=6145
+  G2 ply=58 turn=8 kind=follow legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=play Deepwood Bounty (hand 6) ref_best=play Deepwood Bounty (hand 6) ref_ms=6994
+  G2 ply=59 turn=8 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=attack leader with Setus & Maisha, Bladerights ref_best=attack leader with Setus & Maisha, Bladerights ref_ms=4063
+  G2 ply=60 turn=8 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=end turn ref_best=end turn ref_ms=1080
+  G2 ply=70 turn=9 kind=plan_follow legal=10 scored=10 cap_loss=Some(0.99204254) plain_loss=None cap=play Leafshadow Assassin (hand 6) ref_best=play Leafshadow Assassin (hand 8) ref_ms=25206
+  G2 ply=71 turn=9 kind=replan_follow legal=11 scored=11 cap_loss=Some(0.651489) plain_loss=None cap=play Deepwood Bounty (hand 6) ref_best=super-evolve Leafshadow Assassin ref_ms=24407
+  G2 ply=72 turn=9 kind=follow legal=10 scored=10 cap_loss=Some(0.0) plain_loss=None cap=play Magachiyo, Aromatic Convict (hand 1) ref_best=play Magachiyo, Aromatic Convict (hand 1) ref_ms=21401
+  G2 ply=73 turn=9 kind=follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=play Moelle, Gloomy Maiden (hand 3) ref_best=play Moelle, Gloomy Maiden (hand 3) ref_ms=18733
+  G2 ply=74 turn=9 kind=replan_follow legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=choose card Fairy ref_best=choose card Fairy ref_ms=12311
+  G2 ply=75 turn=9 kind=close_search legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=play Sprouting Initiate (hand 5) ref_best=play Sprouting Initiate (hand 5) ref_ms=17780
+  G2 ply=76 turn=9 kind=search legal=12 scored=12 cap_loss=Some(0.0) plain_loss=None cap=attack Adahime, Anathema of Death (slot 0) with Sprouting Initiate ref_best=attack Adahime, Anathema of Death (slot 0) with Sprouting Initiate ref_ms=21897
+  G2 ply=77 turn=9 kind=search legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=play Virid Lieutenant (hand 5) ref_best=play Virid Lieutenant (hand 5) ref_ms=10300
+  G2 ply=78 turn=9 kind=search legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=super-evolve Virid Lieutenant ref_best=super-evolve Virid Lieutenant ref_ms=3258
+  G2 ply=79 turn=9 kind=search legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=choose slot 0 (None) ref_best=choose slot 0 (None) ref_ms=2290
+  G2 ply=80 turn=9 kind=search legal=5 scored=5 cap_loss=Some(0.0) plain_loss=None cap=attack Netherworld Lieutenant (slot 1) with Virid Lieutenant ref_best=attack Netherworld Lieutenant (slot 1) with Virid Lieutenant ref_ms=1235
+  G2 ply=88 turn=10 kind=plan_follow legal=10 scored=10 cap_loss=Some(0.0) plain_loss=None cap=play Thestae, Anathema of Distortion (hand 5) ref_best=play Thestae, Anathema of Distortion (hand 5) ref_ms=14542
+  G2 ply=90 turn=10 kind=follow legal=8 scored=8 cap_loss=Some(0.5350561) plain_loss=None cap=play Leafshadow Assassin (hand 4) ref_best=play Miroku, Swarmpetal (hand 7) ref_ms=13439
+  G2 ply=91 turn=10 kind=follow legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=play Fairy (hand 7) ref_best=play Fairy (hand 7) ref_ms=8728
+  G2 ply=92 turn=10 kind=follow legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=play Deepwood Bounty (hand 5) ref_best=play Deepwood Bounty (hand 5) ref_ms=7502
+  G2 ply=93 turn=10 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=attack Itsurugi & Taketsumi, Brothers (slot 0) with Fairy ref_best=attack Itsurugi & Taketsumi, Brothers (slot 0) with Fairy ref_ms=3733
+  G2 ply=94 turn=10 kind=follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=play Miroku, Swarmpetal (hand 5) ref_best=play Miroku, Swarmpetal (hand 5) ref_ms=2328
+  G2 ply=95 turn=10 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=choose mode 1 ref_best=choose mode 1 ref_ms=1112
+  G2 ply=96 turn=10 kind=follow legal=4 scored=4 cap_loss=Some(0.0) plain_loss=None cap=play Virewind Fencer (hand 4) ref_best=play Virewind Fencer (hand 4) ref_ms=719
+  G2 ply=108 turn=11 kind=plan_follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=play Leafshadow Assassin (hand 3) ref_best=play Leafshadow Assassin (hand 3) ref_ms=7801
+  G2 ply=109 turn=11 kind=follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=play Fairy (hand 4) ref_best=play Fairy (hand 4) ref_ms=7511
+  G2 ply=110 turn=11 kind=follow legal=10 scored=10 cap_loss=Some(1.8466263) plain_loss=None cap=play Magachiyo, Aromatic Convict (hand 1) ref_best=play Virid Lieutenant (hand 0) ref_ms=8579
+  G2 ply=112 turn=11 kind=replan_follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=play Virewind Fencer (hand 3) ref_best=play Virewind Fencer (hand 3) ref_ms=317
+  G2 ply=123 turn=12 kind=plan_follow legal=9 scored=0 cap_loss=None plain_loss=None cap=attack leader with Magachiyo, Aromatic Convict ref_best= ref_ms=2
+=== score G6 10430981417785814311-94eb9852-smxmrwngfn.json ref=h0:nodes=128000,horizon=3,k=32,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600 ===
+  G6 ply=12 turn=3 kind=plan_follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Humane Love (hand 3) ref_best=play Humane Love (hand 3) ref_ms=1238
+  G6 ply=13 turn=3 kind=follow legal=5 scored=4 cap_loss=Some(0.0) plain_loss=None cap=attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject ref_best=attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject ref_ms=391
+  G6 ply=14 turn=3 kind=follow legal=4 scored=3 cap_loss=Some(0.0) plain_loss=None cap=attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject ref_best=attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject ref_ms=132
+  G6 ply=18 turn=4 kind=plan_follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=attack leader with Obsessed Test Subject ref_best=attack leader with Obsessed Test Subject ref_ms=2569
+  G6 ply=19 turn=4 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Enamored Researcher (hand 0) ref_best=play Enamored Researcher (hand 0) ref_ms=1364
+  G6 ply=20 turn=4 kind=follow legal=4 scored=3 cap_loss=Some(0.0) plain_loss=None cap=attack Bat (slot 0) with Obsessed Test Subject ref_best=attack Bat (slot 0) with Obsessed Test Subject ref_ms=221
+  G6 ply=29 turn=5 kind=plan_follow legal=13 scored=13 cap_loss=Some(0.0) plain_loss=None cap=evolve Obsessed Test Subject ref_best=evolve Obsessed Test Subject ref_ms=9434
+  G6 ply=30 turn=5 kind=follow legal=12 scored=12 cap_loss=Some(0.0) plain_loss=None cap=attack leader with Obsessed Test Subject ref_best=attack leader with Obsessed Test Subject ref_ms=7455
+  G6 ply=31 turn=5 kind=follow legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=play Wills United (hand 6) ref_best=play Wills United (hand 6) ref_ms=3841
+  G6 ply=32 turn=5 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=choose mode 1 ref_best=choose mode 1 ref_ms=1751
+  G6 ply=33 turn=5 kind=follow legal=9 scored=9 cap_loss=Some(0.0) plain_loss=None cap=play Humane Love (hand 5) ref_best=play Humane Love (hand 5) ref_ms=3636
+  G6 ply=34 turn=5 kind=follow legal=8 scored=7 cap_loss=Some(0.10882568) plain_loss=None cap=attack Skeleton (slot 1) with Obsessed Test Subject ref_best=attack Highwire Feline (slot 0) with Obsessed Test Subject ref_ms=1573
+  G6 ply=35 turn=5 kind=follow legal=4 scored=3 cap_loss=Some(0.0) plain_loss=None cap=attack Highwire Feline (slot 0) with Obsessed Test Subject ref_best=attack Highwire Feline (slot 0) with Obsessed Test Subject ref_ms=207
+  G6 ply=43 turn=6 kind=plan_follow legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=play Tico, Mysterian Spellcrafter (hand 0) ref_best=play Tico, Mysterian Spellcrafter (hand 0) ref_ms=12301
+  G6 ply=44 turn=6 kind=follow legal=8 scored=8 cap_loss=Some(0.0) plain_loss=None cap=play Obsessed Test Subject (hand 4) ref_best=play Obsessed Test Subject (hand 4) ref_ms=9830
+  G6 ply=45 turn=6 kind=follow legal=10 scored=9 cap_loss=Some(0.0) plain_loss=None cap=attack Highwire Feline (slot 1) with Obsessed Test Subject ref_best=attack Highwire Feline (slot 1) with Obsessed Test Subject ref_ms=8518
+  G6 ply=46 turn=6 kind=follow legal=5 scored=4 cap_loss=Some(0.0) plain_loss=None cap=evolve Tico, Mysterian Spellcrafter ref_best=evolve Tico, Mysterian Spellcrafter ref_ms=2226
+  G6 ply=47 turn=6 kind=follow legal=8 scored=7 cap_loss=Some(0.0) plain_loss=None cap=attack Highwire Feline (slot 1) with Tico, Mysterian Spellcrafter ref_best=attack Highwire Feline (slot 1) with Tico, Mysterian Spellcrafter ref_ms=2826
+  G6 ply=48 turn=6 kind=follow legal=4 scored=3 cap_loss=Some(0.7704809) plain_loss=None cap=end turn ref_best=play Mysterian Missile (hand 5) ref_ms=521
+  G6 ply=55 turn=7 kind=plan_follow legal=11 scored=11 cap_loss=Some(0.0) plain_loss=None cap=play Sephie, Maven Convict (hand 0) ref_best=play Sephie, Maven Convict (hand 0) ref_ms=8828
+  G6 ply=56 turn=7 kind=follow legal=17 scored=17 cap_loss=Some(0.0) plain_loss=None cap=attack Skeleton (slot 0) with Obsessed Test Subject ref_best=attack Skeleton (slot 0) with Obsessed Test Subject ref_ms=15642
+  G6 ply=57 turn=7 kind=follow legal=11 scored=11 cap_loss=Some(0.0) plain_loss=None cap=attack Skeleton (slot 0) with Obsessed Test Subject ref_best=attack Skeleton (slot 0) with Obsessed Test Subject ref_ms=7652
+  G6 ply=58 turn=7 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=super-evolve Sephie, Maven Convict ref_best=super-evolve Sephie, Maven Convict ref_ms=2369
+  G6 ply=59 turn=7 kind=follow legal=7 scored=7 cap_loss=Some(0.0) plain_loss=None cap=play Mysterian Missile (hand 4) ref_best=play Mysterian Missile (hand 4) ref_ms=2339
+  G6 ply=60 turn=7 kind=replan_follow legal=6 scored=6 cap_loss=Some(0.0) plain_loss=None cap=attack Adahime, Anathema of Death (slot 1) with Sephie, Maven Convict ref_best=attack Adahime, Anathema of Death (slot 1) with Sephie, Maven Convict ref_ms=931
+  G6 ply=61 turn=7 kind=follow legal=3 scored=3 cap_loss=Some(0.0) plain_loss=None cap=play Mysterian Missile (hand 4) ref_best=play Mysterian Missile (hand 4) ref_ms=505
+  G6 ply=68 turn=8 kind=plan_follow legal=8 scored=0 cap_loss=None plain_loss=None cap=play Alchemic Flare (hand 0) ref_best= ref_ms=5
+  G6 ply=69 turn=8 kind=follow legal=5 scored=0 cap_loss=None plain_loss=None cap=choose slot 0 (None) ref_best= ref_ms=5
+  G6 ply=70 turn=8 kind=follow legal=8 scored=0 cap_loss=None plain_loss=None cap=engage Magic Sediment ref_best= ref_ms=4
+  G6 ply=71 turn=8 kind=follow legal=6 scored=0 cap_loss=None plain_loss=None cap=play Obsessed Test Subject (hand 1) ref_best= ref_ms=4
+  G6 ply=72 turn=8 kind=follow legal=9 scored=0 cap_loss=None plain_loss=None cap=super-evolve Obsessed Test Subject ref_best= ref_ms=4
+  G6 ply=73 turn=8 kind=follow legal=8 scored=0 cap_loss=None plain_loss=None cap=play Wills United (hand 3) ref_best= ref_ms=2
+  G6 ply=74 turn=8 kind=follow legal=3 scored=0 cap_loss=None plain_loss=None cap=choose mode 2 ref_best= ref_ms=1
+  G6 ply=75 turn=8 kind=follow legal=7 scored=0 cap_loss=None plain_loss=None cap=attack leader with Obsessed Test Subject ref_best= ref_ms=2

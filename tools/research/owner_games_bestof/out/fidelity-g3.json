@@ -1,0 +1,1444 @@
+{
+  "game": 3,
+  "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+  "game_id": "15554005320409987141-4e478c99",
+  "winner": "a",
+  "policy": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600,bestof=2",
+  "spec_used": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600,bestof=2",
+  "bot_decisions": 36,
+  "matches": 36,
+  "mismatches": 0,
+  "first_mismatch_ply": null,
+  "first_mismatch": null,
+  "counters": {
+    "closed": false,
+    "divergences": 3,
+    "first_actions_differ": 1,
+    "follows": 35,
+    "kept_not_zero": 2,
+    "plans": 10,
+    "replans": 3
+  },
+  "decisions": [
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 0,
+      "bot_n": 0,
+      "seed": 15554005320409987141,
+      "turn": 0,
+      "phase": "mulligan",
+      "n_legal": 16,
+      "kind": "mulligan",
+      "match_ok": true,
+      "captured": "mulligan send-back []",
+      "native": "mulligan send-back []",
+      "captured_json": {
+        "mulligan": {
+          "player": "b",
+          "swap": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      },
+      "native_json": {
+        "mulligan": {
+          "player": "b",
+          "swap": [
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      },
+      "last_path": "mulligan",
+      "last_value": null,
+      "bot_meta_ms": null,
+      "bot_meta_backend": "main",
+      "bot_meta_value": null,
+      "plans": 0,
+      "follows": 0,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 2,
+      "bot_n": 1,
+      "seed": 15554005320409987142,
+      "turn": 1,
+      "phase": "main",
+      "n_legal": 2,
+      "kind": "plan_follow",
+      "match_ok": true,
+      "captured": "play World of Games (hand 1)",
+      "native": "play World of Games (hand 1)",
+      "captured_json": {
+        "play": {
+          "card": "10503210",
+          "hand_pos": 1,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10503210",
+          "hand_pos": 1,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 3.0569208,
+      "bot_meta_ms": 46.30000001192093,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 1,
+      "follows": 1,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 3,
+      "bot_n": 2,
+      "seed": 15554005320409987143,
+      "turn": 1,
+      "phase": "main",
+      "n_legal": 1,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "end turn",
+      "native": "end turn",
+      "captured_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 3.0569208,
+      "bot_meta_ms": 1.2000000178813934,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 1,
+      "follows": 2,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 8,
+      "bot_n": 3,
+      "seed": 15554005320409987144,
+      "turn": 2,
+      "phase": "main",
+      "n_legal": 2,
+      "kind": "plan_follow",
+      "match_ok": true,
+      "captured": "play Leafshadow Assassin (hand 3)",
+      "native": "play Leafshadow Assassin (hand 3)",
+      "captured_json": {
+        "play": {
+          "card": "10912110",
+          "hand_pos": 3,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10912110",
+          "hand_pos": 3,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 0.3698192,
+      "bot_meta_ms": 45.099999994039536,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 2,
+      "follows": 3,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 9,
+      "bot_n": 4,
+      "seed": 15554005320409987145,
+      "turn": 2,
+      "phase": "main",
+      "n_legal": 1,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "end turn",
+      "native": "end turn",
+      "captured_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 0.3698192,
+      "bot_meta_ms": 0.5,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 2,
+      "follows": 4,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 13,
+      "bot_n": 5,
+      "seed": 15554005320409987146,
+      "turn": 3,
+      "phase": "main",
+      "n_legal": 9,
+      "kind": "plan_follow",
+      "match_ok": true,
+      "captured": "attack Netherworld Lieutenant (slot 2) with Leafshadow Assassin",
+      "native": "attack Netherworld Lieutenant (slot 2) with Leafshadow Assassin",
+      "captured_json": {
+        "attack": {
+          "attacker_slot": 1,
+          "player": "b",
+          "target": {
+            "slot": 2
+          }
+        }
+      },
+      "native_json": {
+        "attack": {
+          "attacker_slot": 1,
+          "player": "b",
+          "target": {
+            "slot": 2
+          }
+        }
+      },
+      "last_path": "search",
+      "last_value": 3.812527,
+      "bot_meta_ms": 2497.9000000059605,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 3,
+      "follows": 5,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 14,
+      "bot_n": 6,
+      "seed": 15554005320409987147,
+      "turn": 3,
+      "phase": "main",
+      "n_legal": 6,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "play Miroku, Swarmpetal (hand 1)",
+      "native": "play Miroku, Swarmpetal (hand 1)",
+      "captured_json": {
+        "play": {
+          "card": "10514120",
+          "hand_pos": 1,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10514120",
+          "hand_pos": 1,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 3.812527,
+      "bot_meta_ms": 0.9000000059604645,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 3,
+      "follows": 6,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 15,
+      "bot_n": 7,
+      "seed": 15554005320409987148,
+      "turn": 3,
+      "phase": "choice",
+      "n_legal": 3,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "choose mode 2",
+      "native": "choose mode 2",
+      "captured_json": {
+        "choose": {
+          "option": {
+            "mode": 2
+          },
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "choose": {
+          "option": {
+            "mode": 2
+          },
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 3.812527,
+      "bot_meta_ms": 0.699999988079071,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 3,
+      "follows": 7,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 16,
+      "bot_n": 8,
+      "seed": 15554005320409987149,
+      "turn": 3,
+      "phase": "main",
+      "n_legal": 1,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "end turn",
+      "native": "end turn",
+      "captured_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 3.812527,
+      "bot_meta_ms": 0.5999999940395355,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 3,
+      "follows": 8,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 19,
+      "bot_n": 9,
+      "seed": 15554005320409987150,
+      "turn": 4,
+      "phase": "main",
+      "n_legal": 5,
+      "kind": "plan_follow",
+      "match_ok": true,
+      "captured": "play Leafshadow Assassin (hand 4)",
+      "native": "play Leafshadow Assassin (hand 4)",
+      "captured_json": {
+        "play": {
+          "card": "10912110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10912110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -4.0754647,
+      "bot_meta_ms": 833.1000000238419,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 4,
+      "follows": 9,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 20,
+      "bot_n": 10,
+      "seed": 15554005320409987151,
+      "turn": 4,
+      "phase": "main",
+      "n_legal": 3,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "play Fairy (hand 3)",
+      "native": "play Fairy (hand 3)",
+      "captured_json": {
+        "play": {
+          "card": "90011110",
+          "hand_pos": 3,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "90011110",
+          "hand_pos": 3,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -4.0754647,
+      "bot_meta_ms": 0.5,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 4,
+      "follows": 10,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 21,
+      "bot_n": 11,
+      "seed": 15554005320409987152,
+      "turn": 4,
+      "phase": "main",
+      "n_legal": 2,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "play Fairy (hand 4)",
+      "native": "play Fairy (hand 4)",
+      "captured_json": {
+        "play": {
+          "card": "90011110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "90011110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -4.0754647,
+      "bot_meta_ms": 0.5,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 4,
+      "follows": 11,
+      "replans": 0,
+      "divergences": 0,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 22,
+      "bot_n": 12,
+      "seed": 15554005320409987153,
+      "turn": 4,
+      "phase": "main",
+      "n_legal": 1,
+      "kind": "replan_follow",
+      "match_ok": true,
+      "captured": "end turn",
+      "native": "end turn",
+      "captured_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -9.718775,
+      "bot_meta_ms": 108.19999998807909,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 5,
+      "follows": 12,
+      "replans": 1,
+      "divergences": 1,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 29,
+      "bot_n": 13,
+      "seed": 15554005320409987154,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 12,
+      "kind": "plan_follow",
+      "match_ok": true,
+      "captured": "attack Skeleton (slot 1) with Fairy",
+      "native": "attack Skeleton (slot 1) with Fairy",
+      "captured_json": {
+        "attack": {
+          "attacker_slot": 0,
+          "player": "b",
+          "target": {
+            "slot": 1
+          }
+        }
+      },
+      "native_json": {
+        "attack": {
+          "attacker_slot": 0,
+          "player": "b",
+          "target": {
+            "slot": 1
+          }
+        }
+      },
+      "last_path": "search",
+      "last_value": -6.8940988,
+      "bot_meta_ms": 59084.0,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 6,
+      "follows": 13,
+      "replans": 1,
+      "divergences": 1,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 30,
+      "bot_n": 14,
+      "seed": 15554005320409987155,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 6,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "play Moelle, Gloomy Maiden (hand 4)",
+      "native": "play Moelle, Gloomy Maiden (hand 4)",
+      "captured_json": {
+        "play": {
+          "card": "10811130",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10811130",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -6.8940988,
+      "bot_meta_ms": 0.5,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 6,
+      "follows": 14,
+      "replans": 1,
+      "divergences": 1,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 31,
+      "bot_n": 15,
+      "seed": 15554005320409987156,
+      "turn": 5,
+      "phase": "choice",
+      "n_legal": 5,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "choose card Setus & Maisha, Bladerights",
+      "native": "choose card Setus & Maisha, Bladerights",
+      "captured_json": {
+        "choose": {
+          "option": {
+            "card": "10814110"
+          },
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "choose": {
+          "option": {
+            "card": "10814110"
+          },
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -6.8940988,
+      "bot_meta_ms": 0.5999999940395355,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 6,
+      "follows": 15,
+      "replans": 1,
+      "divergences": 1,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 32,
+      "bot_n": 16,
+      "seed": 15554005320409987157,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 7,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "play Virewind Fencer (hand 3)",
+      "native": "play Virewind Fencer (hand 3)",
+      "captured_json": {
+        "play": {
+          "card": "10712110",
+          "hand_pos": 3,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10712110",
+          "hand_pos": 3,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -6.8940988,
+      "bot_meta_ms": 0.20000001788139343,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 6,
+      "follows": 16,
+      "replans": 1,
+      "divergences": 1,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 33,
+      "bot_n": 17,
+      "seed": 15554005320409987158,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 4,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "play Virid Lieutenant (hand 4)",
+      "native": "play Virid Lieutenant (hand 4)",
+      "captured_json": {
+        "play": {
+          "card": "10913110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10913110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -6.8940988,
+      "bot_meta_ms": 0.20000001788139343,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 6,
+      "follows": 17,
+      "replans": 1,
+      "divergences": 1,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 34,
+      "bot_n": 18,
+      "seed": 15554005320409987159,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 4,
+      "kind": "replan_follow",
+      "match_ok": true,
+      "captured": "evolve Virid Lieutenant",
+      "native": "evolve Virid Lieutenant",
+      "captured_json": {
+        "evolve": {
+          "player": "b",
+          "slot": 2,
+          "super": false
+        }
+      },
+      "native_json": {
+        "evolve": {
+          "player": "b",
+          "slot": 2,
+          "super": false
+        }
+      },
+      "last_path": "search",
+      "last_value": 0.49019942,
+      "bot_meta_ms": 16543.0,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 7,
+      "follows": 18,
+      "replans": 2,
+      "divergences": 2,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 35,
+      "bot_n": 19,
+      "seed": 15554005320409987160,
+      "turn": 5,
+      "phase": "choice",
+      "n_legal": 2,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "choose slot 1 (None)",
+      "native": "choose slot 1 (None)",
+      "captured_json": {
+        "choose": {
+          "option": {
+            "slot": 1
+          },
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "choose": {
+          "option": {
+            "slot": 1
+          },
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 0.49019942,
+      "bot_meta_ms": 0.30000001192092896,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 7,
+      "follows": 19,
+      "replans": 2,
+      "divergences": 2,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 36,
+      "bot_n": 20,
+      "seed": 15554005320409987161,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 7,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "attack Lilith, Enchanting Succubus (slot 2) with Virewind Fencer",
+      "native": "attack Lilith, Enchanting Succubus (slot 2) with Virewind Fencer",
+      "captured_json": {
+        "attack": {
+          "attacker_slot": 1,
+          "player": "b",
+          "target": {
+            "slot": 2
+          }
+        }
+      },
+      "native_json": {
+        "attack": {
+          "attacker_slot": 1,
+          "player": "b",
+          "target": {
+            "slot": 2
+          }
+        }
+      },
+      "last_path": "search",
+      "last_value": 0.49019942,
+      "bot_meta_ms": 0.29999998211860657,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 7,
+      "follows": 20,
+      "replans": 2,
+      "divergences": 2,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 37,
+      "bot_n": 21,
+      "seed": 15554005320409987162,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 3,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "attack Fickle Necromancer (slot 0) with Virid Lieutenant",
+      "native": "attack Fickle Necromancer (slot 0) with Virid Lieutenant",
+      "captured_json": {
+        "attack": {
+          "attacker_slot": 2,
+          "player": "b",
+          "target": {
+            "slot": 0
+          }
+        }
+      },
+      "native_json": {
+        "attack": {
+          "attacker_slot": 2,
+          "player": "b",
+          "target": {
+            "slot": 0
+          }
+        }
+      },
+      "last_path": "search",
+      "last_value": 0.49019942,
+      "bot_meta_ms": 0.4000000059604645,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 7,
+      "follows": 21,
+      "replans": 2,
+      "divergences": 2,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 38,
+      "bot_n": 22,
+      "seed": 15554005320409987163,
+      "turn": 5,
+      "phase": "main",
+      "n_legal": 1,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "end turn",
+      "native": "end turn",
+      "captured_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 0.49019942,
+      "bot_meta_ms": 0.30000001192092896,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 7,
+      "follows": 22,
+      "replans": 2,
+      "divergences": 2,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 46,
+      "bot_n": 23,
+      "seed": 15554005320409987164,
+      "turn": 6,
+      "phase": "main",
+      "n_legal": 8,
+      "kind": "plan_follow",
+      "match_ok": true,
+      "captured": "play Crimson Incense (hand 0)",
+      "native": "play Crimson Incense (hand 0)",
+      "captured_json": {
+        "play": {
+          "card": "10913310",
+          "hand_pos": 0,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10913310",
+          "hand_pos": 0,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 24.972809,
+      "bot_meta_ms": 46964.39999997616,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 8,
+      "follows": 23,
+      "replans": 2,
+      "divergences": 2,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 47,
+      "bot_n": 24,
+      "seed": 15554005320409987165,
+      "turn": 6,
+      "phase": "choice",
+      "n_legal": 4,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "choose slot 1 (None)",
+      "native": "choose slot 1 (None)",
+      "captured_json": {
+        "choose": {
+          "option": {
+            "slot": 1
+          },
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "choose": {
+          "option": {
+            "slot": 1
+          },
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 24.972809,
+      "bot_meta_ms": 0.5,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 8,
+      "follows": 24,
+      "replans": 2,
+      "divergences": 2,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 48,
+      "bot_n": 25,
+      "seed": 15554005320409987166,
+      "turn": 6,
+      "phase": "main",
+      "n_legal": 6,
+      "kind": "replan_follow",
+      "match_ok": true,
+      "captured": "play Thestae, Anathema of Distortion (hand 6)",
+      "native": "play Thestae, Anathema of Distortion (hand 6)",
+      "captured_json": {
+        "play": {
+          "card": "10714110",
+          "hand_pos": 6,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10714110",
+          "hand_pos": 6,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 29.620367,
+      "bot_meta_ms": 16616.69999998808,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 9,
+      "follows": 25,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 49,
+      "bot_n": 26,
+      "seed": 15554005320409987167,
+      "turn": 6,
+      "phase": "choice",
+      "n_legal": 3,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "choose slot 0 (None)",
+      "native": "choose slot 0 (None)",
+      "captured_json": {
+        "choose": {
+          "option": {
+            "slot": 0
+          },
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "choose": {
+          "option": {
+            "slot": 0
+          },
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 29.620367,
+      "bot_meta_ms": 0.8999999761581421,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 9,
+      "follows": 26,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 50,
+      "bot_n": 27,
+      "seed": 15554005320409987168,
+      "turn": 6,
+      "phase": "main",
+      "n_legal": 2,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "evolve Thestae, Anathema of Distortion",
+      "native": "evolve Thestae, Anathema of Distortion",
+      "captured_json": {
+        "evolve": {
+          "player": "b",
+          "slot": 0,
+          "super": false
+        }
+      },
+      "native_json": {
+        "evolve": {
+          "player": "b",
+          "slot": 0,
+          "super": false
+        }
+      },
+      "last_path": "search",
+      "last_value": 29.620367,
+      "bot_meta_ms": 0.30000001192092896,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 9,
+      "follows": 27,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 51,
+      "bot_n": 28,
+      "seed": 15554005320409987169,
+      "turn": 6,
+      "phase": "main",
+      "n_legal": 4,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "attack Rotting Zombie (slot 2) with Thestae, Anathema of Distortion",
+      "native": "attack Rotting Zombie (slot 2) with Thestae, Anathema of Distortion",
+      "captured_json": {
+        "attack": {
+          "attacker_slot": 0,
+          "player": "b",
+          "target": {
+            "slot": 2
+          }
+        }
+      },
+      "native_json": {
+        "attack": {
+          "attacker_slot": 0,
+          "player": "b",
+          "target": {
+            "slot": 2
+          }
+        }
+      },
+      "last_path": "search",
+      "last_value": 29.620367,
+      "bot_meta_ms": 0.30000001192092896,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 9,
+      "follows": 28,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 52,
+      "bot_n": 29,
+      "seed": 15554005320409987170,
+      "turn": 6,
+      "phase": "main",
+      "n_legal": 1,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "end turn",
+      "native": "end turn",
+      "captured_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": 29.620367,
+      "bot_meta_ms": 0.7999999821186066,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 9,
+      "follows": 29,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 59,
+      "bot_n": 30,
+      "seed": 15554005320409987171,
+      "turn": 7,
+      "phase": "main",
+      "n_legal": 8,
+      "kind": "plan_follow",
+      "match_ok": true,
+      "captured": "play Thestae, Anathema of Distortion (hand 4)",
+      "native": "play Thestae, Anathema of Distortion (hand 4)",
+      "captured_json": {
+        "play": {
+          "card": "10714110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10714110",
+          "hand_pos": 4,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -13.100182,
+      "bot_meta_ms": 19443.40000000596,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 10,
+      "follows": 30,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 60,
+      "bot_n": 31,
+      "seed": 15554005320409987172,
+      "turn": 7,
+      "phase": "choice",
+      "n_legal": 5,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "choose slot 2 (None)",
+      "native": "choose slot 2 (None)",
+      "captured_json": {
+        "choose": {
+          "option": {
+            "slot": 2
+          },
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "choose": {
+          "option": {
+            "slot": 2
+          },
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -13.100182,
+      "bot_meta_ms": 0.4000000059604645,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 10,
+      "follows": 31,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 61,
+      "bot_n": 32,
+      "seed": 15554005320409987173,
+      "turn": 7,
+      "phase": "main",
+      "n_legal": 6,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "play Magachiyo, Aromatic Convict (hand 0)",
+      "native": "play Magachiyo, Aromatic Convict (hand 0)",
+      "captured_json": {
+        "play": {
+          "card": "10914110",
+          "hand_pos": 0,
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "play": {
+          "card": "10914110",
+          "hand_pos": 0,
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -13.100182,
+      "bot_meta_ms": 0.30000001192092896,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 10,
+      "follows": 32,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 62,
+      "bot_n": 33,
+      "seed": 15554005320409987174,
+      "turn": 7,
+      "phase": "main",
+      "n_legal": 3,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "super-evolve Magachiyo, Aromatic Convict",
+      "native": "super-evolve Magachiyo, Aromatic Convict",
+      "captured_json": {
+        "evolve": {
+          "player": "b",
+          "slot": 1,
+          "super": true
+        }
+      },
+      "native_json": {
+        "evolve": {
+          "player": "b",
+          "slot": 1,
+          "super": true
+        }
+      },
+      "last_path": "search",
+      "last_value": -13.100182,
+      "bot_meta_ms": 0.5,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 10,
+      "follows": 33,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 63,
+      "bot_n": 34,
+      "seed": 15554005320409987175,
+      "turn": 7,
+      "phase": "main",
+      "n_legal": 3,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "attack Skeleton (slot 0) with Magachiyo, Aromatic Convict",
+      "native": "attack Skeleton (slot 0) with Magachiyo, Aromatic Convict",
+      "captured_json": {
+        "attack": {
+          "attacker_slot": 1,
+          "player": "b",
+          "target": {
+            "slot": 0
+          }
+        }
+      },
+      "native_json": {
+        "attack": {
+          "attacker_slot": 1,
+          "player": "b",
+          "target": {
+            "slot": 0
+          }
+        }
+      },
+      "last_path": "search",
+      "last_value": -13.100182,
+      "bot_meta_ms": 0.699999988079071,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 10,
+      "follows": 34,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    },
+    {
+      "game": 3,
+      "game_id": "15554005320409987141-4e478c99",
+      "file": "15554005320409987141-4e478c99-dcjp9ov16n.json",
+      "ply": 64,
+      "bot_n": 35,
+      "seed": 15554005320409987176,
+      "turn": 7,
+      "phase": "main",
+      "n_legal": 1,
+      "kind": "follow",
+      "match_ok": true,
+      "captured": "end turn",
+      "native": "end turn",
+      "captured_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "native_json": {
+        "end_turn": {
+          "player": "b"
+        }
+      },
+      "last_path": "search",
+      "last_value": -13.100182,
+      "bot_meta_ms": 0.4000000059604645,
+      "bot_meta_backend": "worker",
+      "bot_meta_value": null,
+      "plans": 10,
+      "follows": 35,
+      "replans": 3,
+      "divergences": 3,
+      "closed": false
+    }
+  ]
+}

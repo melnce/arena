@@ -1,0 +1,370 @@
+=== fidelity G1 4204263428688884658-4e478c99-y8z8bzscqm.json seed=4204263428688884658 spec threads=4 actions=133 ===
+  G1 ply=  0 n=  0 turn= 0 mulligan     legal=16 OK mulligan send-back [Lyria, Skydestined] native_ms=88 cap_ms=0
+  G1 ply=  2 n=  1 turn= 1 plan_follow  legal= 2 OK play Sathanid, Eld Lance (hand 3) native_ms=23 cap_ms=104
+  G1 ply=  3 n=  2 turn= 1 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G1 ply=  6 n=  3 turn= 2 plan_follow  legal= 6 OK play Leafshadow Assassin (hand 4) native_ms=399 cap_ms=467
+  G1 ply=  7 n=  4 turn= 2 follow       legal= 3 OK attack leader with Sathanid, Eld Lance native_ms=0 cap_ms=0
+  G1 ply=  8 n=  5 turn= 2 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G1 ply= 12 n=  6 turn= 3 plan_follow  legal= 8 OK play Miroku, Swarmpetal (hand 1) native_ms=2875 cap_ms=3248
+  G1 ply= 13 n=  7 turn= 3 follow       legal= 3 OK choose mode 0 native_ms=0 cap_ms=1
+  G1 ply= 14 n=  8 turn= 3 follow       legal= 3 OK attack leader with Leafshadow Assassin native_ms=0 cap_ms=0
+  G1 ply= 15 n=  9 turn= 3 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G1 ply= 21 n= 10 turn= 4 plan_follow  legal= 9 OK play Thestae, Anathema of Distortion (hand 1) native_ms=5141 cap_ms=5869
+  G1 ply= 22 n= 11 turn= 4 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G1 ply= 23 n= 12 turn= 4 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G1 ply= 29 n= 13 turn= 5 plan_follow  legal= 9 OK play Moelle, Gloomy Maiden (hand 7) native_ms=76026 cap_ms=97590
+  G1 ply= 30 n= 14 turn= 5 follow       legal= 5 OK choose card Fairy native_ms=0 cap_ms=1
+  G1 ply= 31 n= 15 turn= 5 follow       legal= 9 OK play Fairy (hand 3) native_ms=0 cap_ms=0
+  G1 ply= 32 n= 16 turn= 5 follow       legal=11 OK play Virid Lieutenant (hand 0) native_ms=0 cap_ms=0
+  G1 ply= 33 n= 17 turn= 5 replan_follow legal=10 OK play Sprouting Initiate (hand 3) native_ms=30227 cap_ms=50408
+  G1 ply= 34 n= 18 turn= 5 replan_follow legal= 9 OK evolve Virid Lieutenant native_ms=18105 cap_ms=29714
+  G1 ply= 35 n= 19 turn= 5 follow       legal= 3 OK choose slot 3 (None) native_ms=0 cap_ms=1
+  G1 ply= 36 n= 20 turn= 5 follow       legal= 7 OK attack Netherworld Lieutenant (slot 1) with Sprouting Initiate native_ms=0 cap_ms=0
+  G1 ply= 37 n= 21 turn= 5 follow       legal= 5 OK attack Netherworld Lieutenant (slot 1) with Virid Lieutenant native_ms=0 cap_ms=0
+  G1 ply= 38 n= 22 turn= 5 follow       legal= 2 OK end turn native_ms=0 cap_ms=1
+  G1 ply= 42 n= 23 turn= 6 plan_follow  legal= 8 OK play Fairy (hand 2) native_ms=39172 cap_ms=57716
+  G1 ply= 43 n= 24 turn= 6 follow       legal= 9 OK play World of Games (hand 4) native_ms=0 cap_ms=0
+  G1 ply= 44 n= 25 turn= 6 follow       legal= 8 OK play Virewind Fencer (hand 4) native_ms=0 cap_ms=1
+  G1 ply= 45 n= 26 turn= 6 follow       legal= 8 OK attack Raz, Demon on the Drums (slot 0) with Virewind Fencer native_ms=0 cap_ms=0
+  G1 ply= 46 n= 27 turn= 6 follow       legal= 5 OK play Sprouting Initiate (hand 2) native_ms=0 cap_ms=1
+  G1 ply= 47 n= 28 turn= 6 replan_follow legal= 5 OK evolve Fairy native_ms=2355 cap_ms=3821
+  G1 ply= 48 n= 29 turn= 6 follow       legal= 3 OK attack Raz, Demon on the Drums (slot 0) with Fairy native_ms=0 cap_ms=0
+  G1 ply= 49 n= 30 turn= 6 follow       legal= 2 OK attack Skeleton (slot 0) with Sprouting Initiate native_ms=0 cap_ms=0
+  G1 ply= 50 n= 31 turn= 6 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G1 ply= 55 n= 32 turn= 7 plan_follow  legal= 7 OK play Setus & Maisha, Bladerights (hand 3) native_ms=7443 cap_ms=9057
+  G1 ply= 56 n= 33 turn= 7 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G1 ply= 57 n= 34 turn= 7 follow       legal= 3 OK super-evolve Setus & Maisha, Bladerights native_ms=0 cap_ms=0
+  G1 ply= 58 n= 35 turn= 7 follow       legal= 2 OK attack leader with Setus & Maisha, Bladerights native_ms=0 cap_ms=0
+  G1 ply= 59 n= 36 turn= 7 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G1 ply= 66 n= 37 turn= 8 plan_follow  legal= 7 OK play Thestae, Anathema of Distortion (hand 5) native_ms=33164 cap_ms=48614
+  G1 ply= 67 n= 38 turn= 8 follow       legal= 3 OK choose slot 0 (None) native_ms=0 cap_ms=0
+  G1 ply= 68 n= 39 turn= 8 follow       legal= 6 OK super-evolve Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G1 ply= 69 n= 40 turn= 8 follow       legal= 8 OK attack Highwire Feline (slot 0) with Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G1 ply= 70 n= 41 turn= 8 follow       legal= 5 OK play Ewiyar, Wind Personified (hand 0) native_ms=0 cap_ms=0
+  G1 ply= 71 n= 42 turn= 8 follow       legal= 4 OK attack Skeleton (slot 0) with Ewiyar, Wind Personified native_ms=0 cap_ms=0
+  G1 ply= 72 n= 43 turn= 8 follow       legal= 2 OK play Virewind Fencer (hand 3) native_ms=0 cap_ms=0
+  G1 ply= 73 n= 44 turn= 8 follow       legal= 3 OK attack Skeleton (slot 0) with Virewind Fencer native_ms=0 cap_ms=0
+  G1 ply= 74 n= 45 turn= 8 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G1 ply= 83 n= 46 turn= 9 plan_follow  legal= 7 OK play Great Hart of the Glacial Realm (hand 2) native_ms=35149 cap_ms=50307
+  G1 ply= 84 n= 47 turn= 9 follow       legal= 9 OK evolve Great Hart of the Glacial Realm native_ms=0 cap_ms=0
+  G1 ply= 85 n= 48 turn= 9 follow       legal=11 OK play Deepwood Bounty (hand 5) native_ms=0 cap_ms=1
+  G1 ply= 86 n= 49 turn= 9 follow       legal=10 OK attack Bat (slot 2) with Great Hart of the Glacial Realm native_ms=0 cap_ms=0
+  G1 ply= 87 n= 50 turn= 9 follow       legal= 7 OK play Deepwood Bounty (hand 5) native_ms=0 cap_ms=0
+  G1 ply= 88 n= 51 turn= 9 follow       legal= 6 OK play Leafshadow Assassin (hand 2) native_ms=0 cap_ms=0
+  G1 ply= 89 n= 52 turn= 9 follow       legal= 4 OK end turn native_ms=0 cap_ms=0
+  G1 ply= 94 n= 53 turn=10 plan_follow  legal= 7 OK play Moelle, Gloomy Maiden (hand 2) native_ms=22396 cap_ms=32466
+  G1 ply= 95 n= 54 turn=10 follow       legal= 4 OK choose card Moelle, Gloomy Maiden native_ms=0 cap_ms=1
+  G1 ply= 96 n= 55 turn=10 replan_follow legal= 6 OK play Lyria, Skydestined (hand 4) native_ms=9923 cap_ms=15958
+  G1 ply= 97 n= 56 turn=10 follow       legal= 6 OK play Magachiyo, Aromatic Convict (hand 0) native_ms=0 cap_ms=0
+  G1 ply= 98 n= 57 turn=10 follow       legal= 4 OK play Fairy (hand 1) native_ms=0 cap_ms=1
+  G1 ply= 99 n= 58 turn=10 follow       legal= 4 OK play Crimson Incense (hand 1) native_ms=0 cap_ms=0
+  G1 ply=100 n= 59 turn=10 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=0
+  G1 ply=101 n= 60 turn=10 replan_follow legal= 1 OK end turn native_ms=304 cap_ms=504
+  G1 ply=115 n= 61 turn=11 plan_follow  legal= 7 OK play Setus & Maisha, Bladerights (hand 1) native_ms=4262 cap_ms=4844
+  G1 ply=116 n= 62 turn=11 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G1 ply=117 n= 63 turn=11 follow       legal= 6 OK attack leader with Lyria, Skydestined native_ms=0 cap_ms=0
+  G1 ply=118 n= 64 turn=11 follow       legal= 5 OK attack leader with Setus & Maisha, Bladerights native_ms=0 cap_ms=0
+  G1 ply=119 n= 65 turn=11 follow       legal= 4 OK play Sathanid, Eld Lance (hand 2) native_ms=0 cap_ms=0
+  G1 ply=120 n= 66 turn=11 follow       legal= 2 OK end turn native_ms=0 cap_ms=0
+  G1 ply=124 n= 67 turn=12 plan_follow  legal= 4 OK play Moelle, Gloomy Maiden (hand 2) native_ms=618 cap_ms=692
+  G1 ply=125 n= 68 turn=12 follow       legal= 2 OK choose card Sathanid, Eld Lance native_ms=0 cap_ms=0
+  G1 ply=126 n= 69 turn=12 replan_follow legal= 3 OK play Magachiyo, Aromatic Convict (hand 0) native_ms=504 cap_ms=574
+  G1 ply=127 n= 70 turn=12 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=0
+  G1 ply=128 n= 71 turn=12 follow       legal= 2 OK play Virid Lieutenant (hand 0) native_ms=0 cap_ms=0
+  G1 ply=129 n= 72 turn=12 replan_follow legal= 2 OK end turn native_ms=33 cap_ms=90
+G1 done bot_decisions=73 matches=73 mismatches=0 winner engine=a capture=a counters plans=19 follows=72 replans=7 div=7 closed=false
+=== fidelity G2 16531221129505372705-4e478c99-guhpyscavc.json seed=16531221129505372705 spec threads=4 actions=124 ===
+  G2 ply=  0 n=  0 turn= 0 mulligan     legal=16 OK mulligan send-back [Virewind Fencer] native_ms=93 cap_ms=0
+  G2 ply=  2 n=  1 turn= 1 plan_follow  legal= 1 OK end turn native_ms=13 cap_ms=28
+  G2 ply=  4 n=  2 turn= 2 plan_follow  legal= 3 OK play World of Games (hand 5) native_ms=51 cap_ms=73
+  G2 ply=  5 n=  3 turn= 2 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G2 ply= 10 n=  4 turn= 3 plan_follow  legal= 6 OK play Miroku, Swarmpetal (hand 4) native_ms=200 cap_ms=228
+  G2 ply= 11 n=  5 turn= 3 follow       legal= 3 OK choose mode 2 native_ms=0 cap_ms=0
+  G2 ply= 12 n=  6 turn= 3 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G2 ply= 16 n=  7 turn= 4 plan_follow  legal= 7 OK play World of Games (hand 4) native_ms=600 cap_ms=637
+  G2 ply= 17 n=  8 turn= 4 follow       legal= 5 OK play Magachiyo, Aromatic Convict (hand 1) native_ms=0 cap_ms=1
+  G2 ply= 18 n=  9 turn= 4 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G2 ply= 19 n= 10 turn= 4 replan_follow legal= 1 OK end turn native_ms=10 cap_ms=35
+  G2 ply= 24 n= 11 turn= 5 plan_follow  legal= 7 OK play Sathanid, Eld Lance (hand 4) native_ms=5061 cap_ms=5965
+  G2 ply= 25 n= 12 turn= 5 follow       legal= 7 OK play Thestae, Anathema of Distortion (hand 0) native_ms=0 cap_ms=1
+  G2 ply= 26 n= 13 turn= 5 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G2 ply= 27 n= 14 turn= 5 follow       legal= 3 OK evolve Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G2 ply= 28 n= 15 turn= 5 follow       legal= 2 OK attack Raz, Demon on the Drums (slot 0) with Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G2 ply= 29 n= 16 turn= 5 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G2 ply= 36 n= 17 turn= 6 plan_follow  legal= 7 OK play Great Hart of the Glacial Realm (hand 3) native_ms=13592 cap_ms=20167
+  G2 ply= 37 n= 18 turn= 6 follow       legal= 4 OK play Deepwood Bounty (hand 5) native_ms=0 cap_ms=1
+  G2 ply= 38 n= 19 turn= 6 replan_follow legal= 3 OK play Deepwood Bounty (hand 5) native_ms=1953 cap_ms=3232
+  G2 ply= 39 n= 20 turn= 6 follow       legal= 2 OK evolve Great Hart of the Glacial Realm native_ms=0 cap_ms=1
+  G2 ply= 40 n= 21 turn= 6 follow       legal= 5 OK attack Highwire Feline (slot 1) with Great Hart of the Glacial Realm native_ms=0 cap_ms=1
+  G2 ply= 41 n= 22 turn= 6 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G2 ply= 45 n= 23 turn= 7 plan_follow  legal= 9 OK play Great Hart of the Glacial Realm (hand 4) native_ms=57776 cap_ms=84665
+  G2 ply= 46 n= 24 turn= 7 follow       legal= 5 OK play Deepwood Bounty (hand 7) native_ms=0 cap_ms=1
+  G2 ply= 47 n= 25 turn= 7 follow       legal= 4 OK super-evolve Great Hart of the Glacial Realm native_ms=0 cap_ms=0
+  G2 ply= 48 n= 26 turn= 7 follow       legal= 5 OK attack Raz, Demon on the Drums (slot 1) with Great Hart of the Glacial Realm native_ms=0 cap_ms=0
+  G2 ply= 49 n= 27 turn= 7 follow       legal= 3 OK play Deepwood Bounty (hand 7) native_ms=0 cap_ms=1
+  G2 ply= 50 n= 28 turn= 7 follow       legal= 2 OK end turn native_ms=0 cap_ms=1
+  G2 ply= 55 n= 29 turn= 8 plan_follow  legal=10 OK play Lyria, Skydestined (hand 2) native_ms=78936 cap_ms=156908
+  G2 ply= 56 n= 30 turn= 8 follow       legal=11 OK play Setus & Maisha, Bladerights (hand 8) native_ms=0 cap_ms=0
+  G2 ply= 57 n= 31 turn= 8 replan_follow legal= 4 OK choose slot 0 (None) native_ms=20425 cap_ms=7563
+  G2 ply= 58 n= 32 turn= 8 follow       legal= 8 OK play Deepwood Bounty (hand 6) native_ms=0 cap_ms=686
+  G2 ply= 59 n= 33 turn= 8 follow       legal= 7 OK attack leader with Setus & Maisha, Bladerights native_ms=0 cap_ms=488
+  G2 ply= 60 n= 34 turn= 8 follow       legal= 3 OK end turn native_ms=0 cap_ms=134
+  FIRST MISMATCH G2 ply=70 bot_n=35 kind=plan_follow captured=play Leafshadow Assassin (hand 6) native=play Magachiyo, Aromatic Convict (hand 1)
+  G2 ply= 70 n= 35 turn= 9 plan_follow  legal=10 MIS play Leafshadow Assassin (hand 6) native_ms=145988 cap_ms=75988
+  G2 ply= 71 n= 36 turn= 9 replan_follow legal=11 OK play Deepwood Bounty (hand 6) native_ms=66105 cap_ms=2064
+  G2 ply= 72 n= 37 turn= 9 follow       legal=10 OK play Magachiyo, Aromatic Convict (hand 1) native_ms=0 cap_ms=2151
+  G2 ply= 73 n= 38 turn= 9 follow       legal= 9 MIS play Moelle, Gloomy Maiden (hand 3) native_ms=0 cap_ms=1877
+  G2 ply= 74 n= 39 turn= 9 replan_follow legal= 5 OK choose card Fairy native_ms=46556 cap_ms=1328
+  G2 ply= 75 n= 40 turn= 9 close_search legal= 9 OK play Sprouting Initiate (hand 5) native_ms=9251 cap_ms=1772
+  G2 ply= 76 n= 41 turn= 9 search       legal=12 MIS attack Adahime, Anathema of Death (slot 0) with Sprouting Initiate native_ms=11025 cap_ms=2188
+  G2 ply= 77 n= 42 turn= 9 search       legal= 8 OK play Virid Lieutenant (hand 5) native_ms=4489 cap_ms=1039
+  G2 ply= 78 n= 43 turn= 9 search       legal= 5 OK super-evolve Virid Lieutenant native_ms=1685 cap_ms=451
+  G2 ply= 79 n= 44 turn= 9 search       legal= 3 OK choose slot 0 (None) native_ms=1245 cap_ms=471
+  G2 ply= 80 n= 45 turn= 9 search       legal= 5 OK attack Netherworld Lieutenant (slot 1) with Virid Lieutenant native_ms=779 cap_ms=188
+  G2 ply= 81 n= 46 turn= 9 search       legal= 2 OK attack Skeleton (slot 0) with Leafshadow Assassin native_ms=167 cap_ms=49
+  G2 ply= 82 n= 47 turn= 9 single_legal legal= 1 OK end turn native_ms=0 cap_ms=1
+  G2 ply= 88 n= 48 turn=10 plan_follow  legal=10 OK play Thestae, Anathema of Distortion (hand 5) native_ms=59776 cap_ms=83338
+  G2 ply= 89 n= 49 turn=10 follow       legal= 2 OK choose slot 1 (None) native_ms=0 cap_ms=0
+  G2 ply= 90 n= 50 turn=10 follow       legal= 8 OK play Leafshadow Assassin (hand 4) native_ms=0 cap_ms=0
+  G2 ply= 91 n= 51 turn=10 follow       legal= 8 OK play Fairy (hand 7) native_ms=0 cap_ms=1
+  G2 ply= 92 n= 52 turn=10 follow       legal= 8 OK play Deepwood Bounty (hand 5) native_ms=0 cap_ms=0
+  G2 ply= 93 n= 53 turn=10 follow       legal= 7 OK attack Itsurugi & Taketsumi, Brothers (slot 0) with Fairy native_ms=0 cap_ms=1
+  G2 ply= 94 n= 54 turn=10 follow       legal= 6 OK play Miroku, Swarmpetal (hand 5) native_ms=0 cap_ms=0
+  G2 ply= 95 n= 55 turn=10 follow       legal= 3 OK choose mode 1 native_ms=0 cap_ms=0
+  G2 ply= 96 n= 56 turn=10 follow       legal= 4 OK play Virewind Fencer (hand 4) native_ms=0 cap_ms=1
+  G2 ply= 97 n= 57 turn=10 follow       legal= 2 OK attack leader with Virewind Fencer native_ms=0 cap_ms=0
+  G2 ply= 98 n= 58 turn=10 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G2 ply=108 n= 59 turn=11 plan_follow  legal= 6 OK play Leafshadow Assassin (hand 3) native_ms=31697 cap_ms=42385
+  G2 ply=109 n= 60 turn=11 follow       legal= 6 OK play Fairy (hand 4) native_ms=0 cap_ms=1
+  G2 ply=110 n= 61 turn=11 follow       legal=10 OK play Magachiyo, Aromatic Convict (hand 1) native_ms=0 cap_ms=0
+  G2 ply=111 n= 62 turn=11 follow       legal= 2 OK play Virid Lieutenant (hand 0) native_ms=0 cap_ms=1
+  G2 ply=112 n= 63 turn=11 replan_follow legal= 3 OK play Virewind Fencer (hand 3) native_ms=768 cap_ms=1208
+  G2 ply=113 n= 64 turn=11 follow       legal= 2 OK attack leader with Virewind Fencer native_ms=0 cap_ms=0
+  G2 ply=114 n= 65 turn=11 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G2 ply=123 n= 66 turn=12 plan_follow  legal= 9 OK attack leader with Magachiyo, Aromatic Convict native_ms=2 cap_ms=8
+G2 done bot_decisions=67 matches=64 mismatches=3 winner engine=b capture=b counters plans=18 follows=58 replans=6 div=7 closed=false
+=== fidelity G3 15554005320409987141-4e478c99-dcjp9ov16n.json seed=15554005320409987141 spec threads=4 actions=70 ===
+  G3 ply=  0 n=  0 turn= 0 mulligan     legal=16 OK mulligan send-back [] native_ms=91 cap_ms=0
+  G3 ply=  2 n=  1 turn= 1 plan_follow  legal= 2 OK play World of Games (hand 1) native_ms=21 cap_ms=46
+  G3 ply=  3 n=  2 turn= 1 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G3 ply=  8 n=  3 turn= 2 plan_follow  legal= 2 OK play Leafshadow Assassin (hand 3) native_ms=29 cap_ms=45
+  G3 ply=  9 n=  4 turn= 2 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G3 ply= 13 n=  5 turn= 3 plan_follow  legal= 9 OK attack Netherworld Lieutenant (slot 2) with Leafshadow Assassin native_ms=2390 cap_ms=2498
+  G3 ply= 14 n=  6 turn= 3 follow       legal= 6 OK play Miroku, Swarmpetal (hand 1) native_ms=0 cap_ms=1
+  G3 ply= 15 n=  7 turn= 3 follow       legal= 3 OK choose mode 2 native_ms=0 cap_ms=1
+  G3 ply= 16 n=  8 turn= 3 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G3 ply= 19 n=  9 turn= 4 plan_follow  legal= 5 OK play Leafshadow Assassin (hand 4) native_ms=817 cap_ms=833
+  G3 ply= 20 n= 10 turn= 4 follow       legal= 3 OK play Fairy (hand 3) native_ms=0 cap_ms=0
+  G3 ply= 21 n= 11 turn= 4 follow       legal= 2 OK play Fairy (hand 4) native_ms=0 cap_ms=0
+  G3 ply= 22 n= 12 turn= 4 replan_follow legal= 1 OK end turn native_ms=74 cap_ms=108
+  G3 ply= 29 n= 13 turn= 5 plan_follow  legal=12 OK attack Skeleton (slot 1) with Fairy native_ms=37269 cap_ms=59084
+  G3 ply= 30 n= 14 turn= 5 follow       legal= 6 OK play Moelle, Gloomy Maiden (hand 4) native_ms=0 cap_ms=0
+  G3 ply= 31 n= 15 turn= 5 follow       legal= 5 OK choose card Setus & Maisha, Bladerights native_ms=0 cap_ms=1
+  G3 ply= 32 n= 16 turn= 5 follow       legal= 7 OK play Virewind Fencer (hand 3) native_ms=0 cap_ms=0
+  G3 ply= 33 n= 17 turn= 5 follow       legal= 4 OK play Virid Lieutenant (hand 4) native_ms=0 cap_ms=0
+  G3 ply= 34 n= 18 turn= 5 replan_follow legal= 4 OK evolve Virid Lieutenant native_ms=5981 cap_ms=16543
+  G3 ply= 35 n= 19 turn= 5 follow       legal= 2 OK choose slot 1 (None) native_ms=0 cap_ms=0
+  G3 ply= 36 n= 20 turn= 5 follow       legal= 7 OK attack Lilith, Enchanting Succubus (slot 2) with Virewind Fencer native_ms=0 cap_ms=0
+  G3 ply= 37 n= 21 turn= 5 follow       legal= 3 OK attack Fickle Necromancer (slot 0) with Virid Lieutenant native_ms=0 cap_ms=0
+  G3 ply= 38 n= 22 turn= 5 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G3 ply= 46 n= 23 turn= 6 plan_follow  legal= 8 OK play Crimson Incense (hand 0) native_ms=31257 cap_ms=46964
+  G3 ply= 47 n= 24 turn= 6 follow       legal= 4 OK choose slot 1 (None) native_ms=0 cap_ms=0
+  G3 ply= 48 n= 25 turn= 6 replan_follow legal= 6 OK play Thestae, Anathema of Distortion (hand 6) native_ms=10829 cap_ms=16617
+  G3 ply= 49 n= 26 turn= 6 follow       legal= 3 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G3 ply= 50 n= 27 turn= 6 follow       legal= 2 OK evolve Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G3 ply= 51 n= 28 turn= 6 follow       legal= 4 OK attack Rotting Zombie (slot 2) with Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G3 ply= 52 n= 29 turn= 6 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G3 ply= 59 n= 30 turn= 7 plan_follow  legal= 8 OK play Thestae, Anathema of Distortion (hand 4) native_ms=13433 cap_ms=19443
+  G3 ply= 60 n= 31 turn= 7 follow       legal= 5 OK choose slot 2 (None) native_ms=0 cap_ms=0
+  G3 ply= 61 n= 32 turn= 7 follow       legal= 6 OK play Magachiyo, Aromatic Convict (hand 0) native_ms=0 cap_ms=0
+  G3 ply= 62 n= 33 turn= 7 follow       legal= 3 OK super-evolve Magachiyo, Aromatic Convict native_ms=0 cap_ms=0
+  G3 ply= 63 n= 34 turn= 7 follow       legal= 3 OK attack Skeleton (slot 0) with Magachiyo, Aromatic Convict native_ms=0 cap_ms=1
+  G3 ply= 64 n= 35 turn= 7 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+G3 done bot_decisions=36 matches=36 mismatches=0 winner engine=a capture=a counters plans=10 follows=35 replans=3 div=3 closed=false
+=== fidelity G4 3459090022743813117-4e478c99-qxixwyp2y9.json seed=3459090022743813117 spec threads=4 actions=96 ===
+  G4 ply=  1 n=  0 turn= 0 mulligan     legal=16 OK mulligan send-back [Great Hart of the Glacial Realm, Ewiyar, Wind Personified] native_ms=102 cap_ms=0
+  G4 ply=  3 n=  1 turn= 1 plan_follow  legal= 4 OK bonus PP native_ms=49 cap_ms=75
+  G4 ply=  4 n=  2 turn= 1 follow       legal= 6 OK play Leafshadow Assassin (hand 0) native_ms=0 cap_ms=1
+  G4 ply=  5 n=  3 turn= 1 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G4 ply=  8 n=  4 turn= 2 plan_follow  legal= 7 OK play World of Games (hand 3) native_ms=771 cap_ms=958
+  G4 ply=  9 n=  5 turn= 2 follow       legal= 5 OK play Fairy (hand 3) native_ms=0 cap_ms=0
+  G4 ply= 10 n=  6 turn= 2 follow       legal= 4 OK attack Raz, Demon on the Drums (slot 0) with Leafshadow Assassin native_ms=0 cap_ms=0
+  G4 ply= 11 n=  7 turn= 2 follow       legal= 2 OK attack Skeleton (slot 0) with Fairy native_ms=0 cap_ms=0
+  G4 ply= 12 n=  8 turn= 2 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G4 ply= 16 n=  9 turn= 3 plan_follow  legal= 8 OK attack leader with Leafshadow Assassin native_ms=2269 cap_ms=2605
+  G4 ply= 17 n= 10 turn= 3 follow       legal= 5 OK play Leafshadow Assassin (hand 4) native_ms=0 cap_ms=0
+  G4 ply= 18 n= 11 turn= 3 follow       legal= 3 OK play Fairy (hand 4) native_ms=0 cap_ms=0
+  G4 ply= 19 n= 12 turn= 3 follow       legal= 3 OK attack Lilith, Devilish Cutie (slot 1) with Fairy native_ms=0 cap_ms=0
+  G4 ply= 20 n= 13 turn= 3 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+  G4 ply= 26 n= 14 turn= 4 plan_follow  legal=12 OK play Thestae, Anathema of Distortion (hand 6) native_ms=16363 cap_ms=24319
+  G4 ply= 27 n= 15 turn= 4 follow       legal= 3 OK choose slot 1 (None) native_ms=0 cap_ms=2
+  G4 ply= 28 n= 16 turn= 4 follow       legal= 6 OK evolve Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G4 ply= 29 n= 17 turn= 4 follow       legal= 6 OK attack Lilith, Enchanting Succubus (slot 1) with Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G4 ply= 30 n= 18 turn= 4 follow       legal= 3 OK attack leader with Leafshadow Assassin native_ms=0 cap_ms=0
+  G4 ply= 31 n= 19 turn= 4 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G4 ply= 39 n= 20 turn= 5 plan_follow  legal= 7 OK play Sprouting Initiate (hand 5) native_ms=58363 cap_ms=100407
+  G4 ply= 40 n= 21 turn= 5 follow       legal=11 OK play Sathanid, Eld Lance (hand 2) native_ms=0 cap_ms=0
+  G4 ply= 41 n= 22 turn= 5 follow       legal=11 OK attack Skeleton (slot 2) with Sprouting Initiate native_ms=0 cap_ms=0
+  G4 ply= 42 n= 23 turn= 5 follow       legal= 6 OK play Virid Lieutenant (hand 0) native_ms=0 cap_ms=1
+  G4 ply= 43 n= 24 turn= 5 replan_follow legal= 4 OK play Sprouting Initiate (hand 3) native_ms=11304 cap_ms=19156
+  G4 ply= 44 n= 25 turn= 5 replan_follow legal= 7 OK attack Skeleton (slot 2) with Sprouting Initiate native_ms=7722 cap_ms=13778
+  G4 ply= 45 n= 26 turn= 5 follow       legal= 3 OK evolve Virid Lieutenant native_ms=0 cap_ms=0
+  G4 ply= 46 n= 27 turn= 5 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G4 ply= 47 n= 28 turn= 5 follow       legal= 5 OK attack Highwire Feline (slot 1) with Sathanid, Eld Lance native_ms=0 cap_ms=0
+  G4 ply= 48 n= 29 turn= 5 follow       legal= 3 OK attack Highwire Feline (slot 1) with Virid Lieutenant native_ms=0 cap_ms=0
+  G4 ply= 49 n= 30 turn= 5 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G4 ply= 55 n= 31 turn= 6 plan_follow  legal= 8 OK bonus PP native_ms=45665 cap_ms=78044
+  G4 ply= 56 n= 32 turn= 6 follow       legal= 9 OK play Thestae, Anathema of Distortion (hand 6) native_ms=0 cap_ms=1
+  G4 ply= 57 n= 33 turn= 6 follow       legal= 4 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G4 ply= 58 n= 34 turn= 6 follow       legal= 8 OK play Virewind Fencer (hand 5) native_ms=0 cap_ms=0
+  G4 ply= 59 n= 35 turn= 6 follow       legal= 9 OK attack leader with Virewind Fencer native_ms=0 cap_ms=0
+  G4 ply= 60 n= 36 turn= 6 follow       legal= 4 OK super-evolve Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G4 ply= 61 n= 37 turn= 6 follow       legal= 6 OK attack Fickle Necromancer (slot 0) with Thestae, Anathema of Distortion native_ms=0 cap_ms=0
+  G4 ply= 62 n= 38 turn= 6 follow       legal= 2 OK end turn native_ms=0 cap_ms=1
+  G4 ply= 70 n= 39 turn= 7 plan_follow  legal= 8 OK bonus PP native_ms=48072 cap_ms=78868
+  G4 ply= 71 n= 40 turn= 7 follow       legal= 8 OK play Lyria, Skydestined (hand 3) native_ms=0 cap_ms=1
+  G4 ply= 72 n= 41 turn= 7 follow       legal= 8 OK super-evolve Lyria, Skydestined native_ms=0 cap_ms=0
+  G4 ply= 73 n= 42 turn= 7 follow       legal=12 OK attack Rotting Zombie (slot 4) with Lyria, Skydestined native_ms=0 cap_ms=0
+  G4 ply= 74 n= 43 turn= 7 follow       legal= 7 OK play Setus & Maisha, Bladerights (hand 5) native_ms=0 cap_ms=0
+  G4 ply= 75 n= 44 turn= 7 follow       legal= 4 OK choose slot 2 (None) native_ms=0 cap_ms=0
+  G4 ply= 76 n= 45 turn= 7 follow       legal= 5 OK attack leader with Setus & Maisha, Bladerights native_ms=0 cap_ms=1
+  G4 ply= 77 n= 46 turn= 7 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G4 ply= 87 n= 47 turn= 8 plan_follow  legal= 7 OK play Lyria, Skydestined (hand 4) native_ms=3025 cap_ms=3509
+  G4 ply= 88 n= 48 turn= 8 follow       legal= 7 OK play Setus & Maisha, Bladerights (hand 1) native_ms=0 cap_ms=0
+  G4 ply= 89 n= 49 turn= 8 follow       legal= 4 OK choose slot 2 (None) native_ms=0 cap_ms=0
+  G4 ply= 90 n= 50 turn= 8 follow       legal= 5 OK attack leader with Setus & Maisha, Bladerights native_ms=0 cap_ms=0
+  G4 ply= 91 n= 51 turn= 8 follow       legal= 1 OK end turn native_ms=0 cap_ms=1
+G4 done bot_decisions=52 matches=52 mismatches=0 winner engine=a capture=a counters plans=10 follows=51 replans=2 div=2 closed=false
+=== fidelity G5 3459090022743813117-94eb9852-w629gi3mws.json seed=3459090022743813117 spec threads=4 actions=77 ===
+  G5 ply=  1 n=  0 turn= 0 mulligan     legal=16 OK mulligan send-back [Ecstatic Scholar, Obsessed Test Subject, Ecstatic Scholar, Witch's New Brew] native_ms=101 cap_ms=0
+  G5 ply=  4 n=  1 turn= 1 plan_follow  legal= 4 OK bonus PP native_ms=338 cap_ms=396
+  G5 ply=  5 n=  2 turn= 1 follow       legal= 5 OK fuse Sephie, Maven Convict native_ms=0 cap_ms=0
+  G5 ply=  6 n=  3 turn= 1 follow       legal= 4 OK choose card Wills United native_ms=0 cap_ms=1
+  G5 ply=  7 n=  4 turn= 1 follow       legal= 4 OK confirm native_ms=0 cap_ms=0
+  G5 ply=  8 n=  5 turn= 1 follow       legal= 2 OK attack Lilith, Devilish Cutie (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G5 ply=  9 n=  6 turn= 1 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G5 ply= 12 n=  7 turn= 2 plan_follow  legal= 6 OK attack leader with Obsessed Test Subject native_ms=1066 cap_ms=1486
+  G5 ply= 13 n=  8 turn= 2 follow       legal= 4 OK fuse Sephie, Maven Convict native_ms=0 cap_ms=0
+  G5 ply= 14 n=  9 turn= 2 follow       legal= 4 OK choose card Witch's New Brew native_ms=0 cap_ms=0
+  G5 ply= 15 n= 10 turn= 2 follow       legal= 4 OK confirm native_ms=0 cap_ms=0
+  G5 ply= 16 n= 11 turn= 2 follow       legal= 2 OK attack Raz, Demon on the Drums (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=1
+  G5 ply= 17 n= 12 turn= 2 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G5 ply= 22 n= 13 turn= 3 plan_follow  legal= 3 OK fuse Sephie, Maven Convict native_ms=492 cap_ms=701
+  G5 ply= 23 n= 14 turn= 3 follow       legal= 4 OK choose card Sweet Abomination native_ms=0 cap_ms=1
+  G5 ply= 24 n= 15 turn= 3 follow       legal= 4 OK confirm native_ms=0 cap_ms=0
+  G5 ply= 25 n= 16 turn= 3 follow       legal= 2 OK attack Baal, Elemental Resonance (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G5 ply= 26 n= 17 turn= 3 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G5 ply= 29 n= 18 turn= 4 plan_follow  legal= 4 OK play Alchemic Flare (hand 2) native_ms=4134 cap_ms=4693
+  G5 ply= 30 n= 19 turn= 4 follow       legal= 1 OK choose slot 0 (None) native_ms=0 cap_ms=1
+  G5 ply= 31 n= 20 turn= 4 follow       legal= 4 OK fuse Sephie, Maven Convict native_ms=0 cap_ms=0
+  G5 ply= 32 n= 21 turn= 4 follow       legal= 3 OK choose card Ecstatic Scholar native_ms=0 cap_ms=0
+  G5 ply= 33 n= 22 turn= 4 follow       legal= 3 OK confirm native_ms=0 cap_ms=1
+  G5 ply= 34 n= 23 turn= 4 follow       legal= 3 OK attack Bibatii, Eld Sight (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G5 ply= 35 n= 24 turn= 4 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G5 ply= 41 n= 25 turn= 5 plan_follow  legal= 5 OK play Tico, Mysterian Spellcrafter (hand 3) native_ms=22921 cap_ms=36623
+  G5 ply= 42 n= 26 turn= 5 follow       legal= 6 OK evolve Tico, Mysterian Spellcrafter native_ms=0 cap_ms=0
+  G5 ply= 43 n= 27 turn= 5 follow       legal= 8 OK attack Fickle Necromancer (slot 0) with Tico, Mysterian Spellcrafter native_ms=0 cap_ms=0
+  G5 ply= 44 n= 28 turn= 5 follow       legal= 5 OK engage Magic Sediment native_ms=0 cap_ms=0
+  G5 ply= 45 n= 29 turn= 5 follow       legal= 4 OK end turn native_ms=0 cap_ms=0
+  G5 ply= 53 n= 30 turn= 6 plan_follow  legal= 9 OK bonus PP native_ms=68648 cap_ms=117890
+  G5 ply= 54 n= 31 turn= 6 follow       legal=10 OK play Sephie, Maven Convict (hand 0) native_ms=0 cap_ms=1
+  G5 ply= 55 n= 32 turn= 6 follow       legal=17 OK attack Rotting Zombie (slot 1) with Obsessed Test Subject native_ms=0 cap_ms=1
+  G5 ply= 56 n= 33 turn= 6 follow       legal=13 OK attack Skeleton (slot 3) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G5 ply= 57 n= 34 turn= 6 follow       legal= 9 OK super-evolve Sephie, Maven Convict native_ms=0 cap_ms=1
+  G5 ply= 58 n= 35 turn= 6 follow       legal= 6 OK attack Highwire Feline (slot 2) with Sephie, Maven Convict native_ms=0 cap_ms=0
+  G5 ply= 59 n= 36 turn= 6 follow       legal= 3 OK play Mysterian Missile (hand 2) native_ms=0 cap_ms=0
+  G5 ply= 60 n= 37 turn= 6 follow       legal= 2 OK play Mysterian Missile (hand 2) native_ms=0 cap_ms=0
+  G5 ply= 61 n= 38 turn= 6 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G5 ply= 66 n= 39 turn= 7 plan_follow  legal= 6 OK engage Magic Sediment native_ms=5507 cap_ms=8447
+  G5 ply= 67 n= 40 turn= 7 follow       legal= 5 OK play Tetra & Ladica, Forest BFFs (hand 1) native_ms=0 cap_ms=0
+  G5 ply= 68 n= 41 turn= 7 follow       legal= 8 OK evolve Tetra & Ladica, Forest BFFs native_ms=0 cap_ms=1
+  G5 ply= 69 n= 42 turn= 7 follow       legal= 6 OK attack Istyndet vs. Mitilykket (slot 1) with Tetra & Ladica, Forest BFFs native_ms=0 cap_ms=1
+  G5 ply= 70 n= 43 turn= 7 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+G5 done bot_decisions=44 matches=44 mismatches=0 winner engine=a capture=a counters plans=7 follows=43 replans=0 div=0 closed=false
+=== fidelity G6 10430981417785814311-94eb9852-smxmrwngfn.json seed=10430981417785814311 spec threads=4 actions=76 ===
+  G6 ply=  0 n=  0 turn= 0 mulligan     legal=16 OK mulligan send-back [Ecstatic Scholar, Miscalculated Experiment] native_ms=96 cap_ms=0
+  G6 ply=  2 n=  1 turn= 1 plan_follow  legal= 2 OK end turn native_ms=13 cap_ms=32
+  G6 ply=  5 n=  2 turn= 2 plan_follow  legal= 3 OK fuse Sephie, Maven Convict native_ms=587 cap_ms=728
+  G6 ply=  6 n=  3 turn= 2 follow       legal= 5 OK choose card Tetra & Ladica, Forest BFFs native_ms=0 cap_ms=1
+  G6 ply=  7 n=  4 turn= 2 follow       legal= 5 OK confirm native_ms=0 cap_ms=0
+  G6 ply=  8 n=  5 turn= 2 follow       legal= 2 OK attack Lilith, Devilish Cutie (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply=  9 n=  6 turn= 2 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G6 ply= 12 n=  7 turn= 3 plan_follow  legal= 7 OK play Humane Love (hand 3) native_ms=2100 cap_ms=2412
+  G6 ply= 13 n=  8 turn= 3 follow       legal= 5 OK attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 14 n=  9 turn= 3 follow       legal= 4 OK attack Netherworld Lieutenant (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 15 n= 10 turn= 3 follow       legal= 2 OK end turn native_ms=0 cap_ms=0
+  G6 ply= 18 n= 11 turn= 4 plan_follow  legal= 9 OK attack leader with Obsessed Test Subject native_ms=4918 cap_ms=5943
+  G6 ply= 19 n= 12 turn= 4 follow       legal= 7 OK play Enamored Researcher (hand 0) native_ms=0 cap_ms=0
+  G6 ply= 20 n= 13 turn= 4 follow       legal= 4 OK attack Bat (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 21 n= 14 turn= 4 follow       legal= 2 OK end turn native_ms=0 cap_ms=0
+  G6 ply= 29 n= 15 turn= 5 plan_follow  legal=13 OK evolve Obsessed Test Subject native_ms=33074 cap_ms=54202
+  G6 ply= 30 n= 16 turn= 5 follow       legal=12 OK attack leader with Obsessed Test Subject native_ms=0 cap_ms=1
+  G6 ply= 31 n= 17 turn= 5 follow       legal= 8 OK play Wills United (hand 6) native_ms=0 cap_ms=1
+  G6 ply= 32 n= 18 turn= 5 follow       legal= 3 OK choose mode 1 native_ms=0 cap_ms=1
+  G6 ply= 33 n= 19 turn= 5 follow       legal= 9 OK play Humane Love (hand 5) native_ms=0 cap_ms=0
+  G6 ply= 34 n= 20 turn= 5 follow       legal= 8 OK attack Skeleton (slot 1) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 35 n= 21 turn= 5 follow       legal= 4 OK attack Highwire Feline (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 36 n= 22 turn= 5 follow       legal= 2 OK end turn native_ms=0 cap_ms=0
+  G6 ply= 43 n= 23 turn= 6 plan_follow  legal= 8 OK play Tico, Mysterian Spellcrafter (hand 0) native_ms=38158 cap_ms=62437
+  G6 ply= 44 n= 24 turn= 6 follow       legal= 8 OK play Obsessed Test Subject (hand 4) native_ms=0 cap_ms=0
+  G6 ply= 45 n= 25 turn= 6 follow       legal=10 OK attack Highwire Feline (slot 1) with Obsessed Test Subject native_ms=0 cap_ms=2
+  G6 ply= 46 n= 26 turn= 6 follow       legal= 5 OK evolve Tico, Mysterian Spellcrafter native_ms=0 cap_ms=0
+  G6 ply= 47 n= 27 turn= 6 follow       legal= 8 OK attack Highwire Feline (slot 1) with Tico, Mysterian Spellcrafter native_ms=0 cap_ms=0
+  G6 ply= 48 n= 28 turn= 6 follow       legal= 4 OK end turn native_ms=0 cap_ms=0
+  G6 ply= 55 n= 29 turn= 7 plan_follow  legal=11 OK play Sephie, Maven Convict (hand 0) native_ms=43666 cap_ms=72560
+  G6 ply= 56 n= 30 turn= 7 follow       legal=17 OK attack Skeleton (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 57 n= 31 turn= 7 follow       legal=11 OK attack Skeleton (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 58 n= 32 turn= 7 follow       legal= 7 OK super-evolve Sephie, Maven Convict native_ms=0 cap_ms=1
+  G6 ply= 59 n= 33 turn= 7 follow       legal= 7 OK play Mysterian Missile (hand 4) native_ms=0 cap_ms=1
+  G6 ply= 60 n= 34 turn= 7 replan_follow legal= 6 OK attack Adahime, Anathema of Death (slot 1) with Sephie, Maven Convict native_ms=2255 cap_ms=3833
+  G6 ply= 61 n= 35 turn= 7 follow       legal= 3 OK play Mysterian Missile (hand 4) native_ms=0 cap_ms=0
+  G6 ply= 62 n= 36 turn= 7 follow       legal= 2 OK end turn native_ms=0 cap_ms=0
+  G6 ply= 68 n= 37 turn= 8 plan_follow  legal= 8 OK play Alchemic Flare (hand 0) native_ms=44 cap_ms=210
+  G6 ply= 69 n= 38 turn= 8 follow       legal= 5 OK choose slot 0 (None) native_ms=0 cap_ms=0
+  G6 ply= 70 n= 39 turn= 8 follow       legal= 8 OK engage Magic Sediment native_ms=0 cap_ms=0
+  G6 ply= 71 n= 40 turn= 8 follow       legal= 6 OK play Obsessed Test Subject (hand 1) native_ms=0 cap_ms=0
+  G6 ply= 72 n= 41 turn= 8 follow       legal= 9 OK super-evolve Obsessed Test Subject native_ms=0 cap_ms=0
+  G6 ply= 73 n= 42 turn= 8 follow       legal= 8 OK play Wills United (hand 3) native_ms=0 cap_ms=0
+  G6 ply= 74 n= 43 turn= 8 follow       legal= 3 OK choose mode 2 native_ms=0 cap_ms=0
+  G6 ply= 75 n= 44 turn= 8 follow       legal= 7 OK attack leader with Obsessed Test Subject native_ms=0 cap_ms=0
+G6 done bot_decisions=45 matches=45 mismatches=0 winner engine=b capture=b counters plans=9 follows=44 replans=1 div=1 closed=false
+=== fidelity G7 4894859173151167773-94eb9852-ohuwvr4y0e.json seed=4894859173151167773 spec threads=4 actions=67 ===
+  G7 ply=  1 n=  0 turn= 0 mulligan     legal=16 OK mulligan send-back [Tico, Mysterian Spellcrafter, Ecstatic Scholar] native_ms=103 cap_ms=0
+  G7 ply=  4 n=  1 turn= 1 plan_follow  legal= 3 OK bonus PP native_ms=89 cap_ms=134
+  G7 ply=  5 n=  2 turn= 1 follow       legal= 5 OK play Obsessed Test Subject (hand 1) native_ms=0 cap_ms=1
+  G7 ply=  6 n=  3 turn= 1 follow       legal= 2 OK attack Lilith, Devilish Cutie (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G7 ply=  7 n=  4 turn= 1 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G7 ply= 10 n=  5 turn= 2 plan_follow  legal= 5 OK attack Raz, Demon on the Drums (slot 0) with Obsessed Test Subject native_ms=419 cap_ms=627
+  G7 ply= 11 n=  6 turn= 2 follow       legal= 3 OK play Wills United (hand 3) native_ms=0 cap_ms=0
+  G7 ply= 12 n=  7 turn= 2 follow       legal= 3 OK choose mode 1 native_ms=0 cap_ms=0
+  G7 ply= 13 n=  8 turn= 2 follow       legal= 2 OK attack Skeleton (slot 0) with Obsessed Test Subject native_ms=0 cap_ms=1
+  G7 ply= 14 n=  9 turn= 2 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G7 ply= 18 n= 10 turn= 3 plan_follow  legal= 5 OK attack leader with Obsessed Test Subject native_ms=702 cap_ms=884
+  G7 ply= 19 n= 11 turn= 3 follow       legal= 3 OK play Miscalculated Experiment (hand 2) native_ms=0 cap_ms=0
+  G7 ply= 20 n= 12 turn= 3 follow       legal= 5 OK play Witch's New Brew (hand 3) native_ms=0 cap_ms=0
+  G7 ply= 21 n= 13 turn= 3 replan_follow legal= 2 OK engage Witch's New Brew native_ms=83 cap_ms=113
+  G7 ply= 22 n= 14 turn= 3 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G7 ply= 25 n= 15 turn= 4 plan_follow  legal= 7 OK play Enamored Researcher (hand 0) native_ms=1394 cap_ms=1782
+  G7 ply= 26 n= 16 turn= 4 follow       legal= 4 OK end turn native_ms=0 cap_ms=0
+  G7 ply= 33 n= 17 turn= 5 plan_follow  legal= 9 OK play Enamored Researcher (hand 7) native_ms=25047 cap_ms=40678
+  G7 ply= 34 n= 18 turn= 5 follow       legal=11 OK engage Witch's New Brew native_ms=0 cap_ms=1
+  G7 ply= 35 n= 19 turn= 5 follow       legal=10 OK evolve Enamored Researcher native_ms=0 cap_ms=1
+  G7 ply= 36 n= 20 turn= 5 follow       legal= 2 OK choose slot 2 (None) native_ms=0 cap_ms=0
+  G7 ply= 37 n= 21 turn= 5 follow       legal=10 OK attack Skeleton (slot 2) with Enamored Researcher native_ms=0 cap_ms=1
+  G7 ply= 38 n= 22 turn= 5 follow       legal= 5 OK attack Highwire Feline (slot 1) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G7 ply= 39 n= 23 turn= 5 follow       legal= 2 OK attack Skeleton (slot 1) with Obsessed Test Subject native_ms=0 cap_ms=0
+  G7 ply= 40 n= 24 turn= 5 follow       legal= 1 OK end turn native_ms=0 cap_ms=0
+  G7 ply= 44 n= 25 turn= 6 plan_follow  legal=11 OK bonus PP native_ms=28482 cap_ms=46974
+  G7 ply= 45 n= 26 turn= 6 follow       legal=11 OK play Obsessed Test Subject (hand 6) native_ms=0 cap_ms=0
+  G7 ply= 46 n= 27 turn= 6 follow       legal=11 OK play Witch's New Brew (hand 6) native_ms=0 cap_ms=0
+  G7 ply= 47 n= 28 turn= 6 replan_follow legal= 9 OK end turn native_ms=4265 cap_ms=7286
+  G7 ply= 52 n= 29 turn= 7 plan_follow  legal=11 OK bonus PP native_ms=22840 cap_ms=38975
+  G7 ply= 53 n= 30 turn= 7 follow       legal=11 OK engage Witch's New Brew native_ms=0 cap_ms=0
+  G7 ply= 54 n= 31 turn= 7 follow       legal=10 OK play Sweet Abomination (hand 1) native_ms=0 cap_ms=1
+  G7 ply= 55 n= 32 turn= 7 follow       legal= 2 OK choose mode 1 native_ms=0 cap_ms=0
+  G7 ply= 56 n= 33 turn= 7 replan_follow legal= 9 OK play Miscalculated Experiment (hand 5) native_ms=2072 cap_ms=3736
+  G7 ply= 57 n= 34 turn= 7 follow       legal= 4 OK evolve Sweet Abomination native_ms=0 cap_ms=2
+  G7 ply= 58 n= 35 turn= 7 follow       legal= 2 OK choose mode 0 native_ms=0 cap_ms=0
+  G7 ply= 59 n= 36 turn= 7 follow       legal= 3 OK attack Void Colonel (slot 1) with Sweet Abomination native_ms=0 cap_ms=0
+  G7 ply= 60 n= 37 turn= 7 follow       legal= 2 OK end turn native_ms=0 cap_ms=0
+G7 done bot_decisions=38 matches=38 mismatches=0 winner engine=a capture=a counters plans=10 follows=37 replans=3 div=3 closed=false

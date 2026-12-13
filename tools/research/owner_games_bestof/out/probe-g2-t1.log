@@ -1,0 +1,46 @@
+probe threads=1 phase=main turn=9 n_legal=10 seed=16531221129505372740
+  legal[0] play Virid Lieutenant (hand 0)
+  legal[1] play Magachiyo, Aromatic Convict (hand 1)
+  legal[2] play Magachiyo, Aromatic Convict (hand 2)
+  legal[3] play Setus & Maisha, Bladerights (hand 3)
+  legal[4] play Moelle, Gloomy Maiden (hand 4)
+  legal[5] play Leafshadow Assassin (hand 5)
+  legal[6] play Leafshadow Assassin (hand 6)
+  legal[7] play Deepwood Bounty (hand 7)
+  legal[8] play Leafshadow Assassin (hand 8)
+  legal[9] end turn
+{
+  "action": "play Magachiyo, Aromatic Convict (hand 1)",
+  "action_json": {
+    "play": {
+      "card": "10914110",
+      "hand_pos": 1,
+      "player": "b"
+    }
+  },
+  "captured": {
+    "play": {
+      "card": "10912110",
+      "hand_pos": 6,
+      "player": "b"
+    }
+  },
+  "divergences": 0,
+  "first_actions_differ": 1,
+  "follows": 1,
+  "index": 1,
+  "kept_not_zero": 1,
+  "last_path": "search",
+  "last_value": 29.73394203186035,
+  "ms": 483057.160298,
+  "native_from_fidelity": {
+    "play": {
+      "card": "10914110",
+      "hand_pos": 1,
+      "player": "b"
+    }
+  },
+  "plans": 1,
+  "replans": 0,
+  "threads": 1
+}

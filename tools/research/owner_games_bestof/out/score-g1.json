@@ -1,0 +1,2010 @@
+[
+  {
+    "board_bot": "0:Leafshadow Assassin",
+    "board_human": "0:Netherworld Lieutenant",
+    "bot_n": 6,
+    "captured": "play Miroku, Swarmpetal (hand 1)",
+    "captured_json": {
+      "play": {
+        "card": "10514120",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.02572154998779297,
+    "captured_scored": true,
+    "captured_value": 9.799529075622559,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Miroku, Swarmpetal, Thestae, Anathema of Distortion, Ewiyar, Wind Personified, Fairy, Magachiyo, Aromatic Convict",
+    "kind": "plan_follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 12,
+    "ref_ms": 2344.2800730000004,
+    "reference_best": "attack leader with Leafshadow Assassin",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": 9.825250625610352,
+    "reference_chosen": "attack leader with Leafshadow Assassin",
+    "seed": 4204263428688884664,
+    "turn": 3
+  },
+  {
+    "board_bot": "0:Leafshadow Assassin, 1:Miroku, Swarmpetal",
+    "board_human": "0:Netherworld Lieutenant",
+    "bot_n": 7,
+    "captured": "choose mode 0",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "mode": 0
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 8.770957946777344,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Thestae, Anathema of Distortion, Ewiyar, Wind Personified, Fairy, Magachiyo, Aromatic Convict",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 13,
+    "ref_ms": 752.342096,
+    "reference_best": "choose mode 0",
+    "reference_best_json": {
+      "choose": {
+        "option": {
+          "mode": 0
+        },
+        "player": "b"
+      }
+    },
+    "reference_best_value": 8.770957946777344,
+    "reference_chosen": "choose mode 0",
+    "seed": 4204263428688884665,
+    "turn": 3
+  },
+  {
+    "board_bot": "0:Leafshadow Assassin, 1:Miroku, Swarmpetal",
+    "board_human": "0:Netherworld Lieutenant",
+    "bot_n": 8,
+    "captured": "attack leader with Leafshadow Assassin",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 8.013437271118164,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Thestae, Anathema of Distortion, Ewiyar, Wind Personified, Fairy, Magachiyo, Aromatic Convict, Fairy, Fairy",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 14,
+    "ref_ms": 168.153573,
+    "reference_best": "attack leader with Leafshadow Assassin",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": 8.013437271118164,
+    "reference_chosen": "attack leader with Leafshadow Assassin",
+    "seed": 4204263428688884666,
+    "turn": 3
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Baal, Elemental Resonance",
+    "bot_n": 10,
+    "captured": "play Thestae, Anathema of Distortion (hand 1)",
+    "captured_json": {
+      "play": {
+        "card": "10714110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 1.8015689849853516,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Thestae, Anathema of Distortion, Ewiyar, Wind Personified, Fairy, Magachiyo, Aromatic Convict, Fairy, Fairy, Sprouting Initiate",
+    "kind": "plan_follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 21,
+    "ref_ms": 5418.949257,
+    "reference_best": "play Thestae, Anathema of Distortion (hand 1)",
+    "reference_best_json": {
+      "play": {
+        "card": "10714110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 1.8015689849853516,
+    "reference_chosen": "play Thestae, Anathema of Distortion (hand 1)",
+    "seed": 4204263428688884668,
+    "turn": 4
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 13,
+    "captured": "play Moelle, Gloomy Maiden (hand 7)",
+    "captured_json": {
+      "play": {
+        "card": "10811130",
+        "hand_pos": 7,
+        "player": "b"
+      }
+    },
+    "captured_loss": 1.6934528350830078,
+    "captured_scored": true,
+    "captured_value": -10.05595874786377,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Ewiyar, Wind Personified, Fairy, Magachiyo, Aromatic Convict, Fairy, Fairy, Sprouting Initiate, Moelle, Gloomy Maiden",
+    "kind": "plan_follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 29,
+    "ref_ms": 14708.771835,
+    "reference_best": "play Fairy (hand 2)",
+    "reference_best_json": {
+      "play": {
+        "card": "90011110",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -8.362505912780762,
+    "reference_chosen": "play Fairy (hand 2)",
+    "seed": 4204263428688884671,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 14,
+    "captured": "choose card Fairy",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "card": "90011110"
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -10.06408977508545,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Ewiyar, Wind Personified, Fairy, Magachiyo, Aromatic Convict, Fairy, Fairy, Sprouting Initiate",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 5,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 30,
+    "ref_ms": 9544.823901000002,
+    "reference_best": "choose card Fairy",
+    "reference_best_json": {
+      "choose": {
+        "option": {
+          "card": "90011110"
+        },
+        "player": "b"
+      }
+    },
+    "reference_best_value": -10.06408977508545,
+    "reference_chosen": "choose card Fairy",
+    "seed": 4204263428688884672,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 15,
+    "captured": "play Fairy (hand 3)",
+    "captured_json": {
+      "play": {
+        "card": "90011110",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -12.267443656921387,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Fairy, Sprouting Initiate, Sprouting Initiate",
+    "kind": "follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 31,
+    "ref_ms": 13034.068917,
+    "reference_best": "play Fairy (hand 3)",
+    "reference_best_json": {
+      "play": {
+        "card": "90011110",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -12.267443656921387,
+    "reference_chosen": "play Fairy (hand 3)",
+    "seed": 4204263428688884673,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Fairy",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 16,
+    "captured": "play Virid Lieutenant (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10913110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -6.953649044036865,
+    "game": 1,
+    "hand_bot": "Virid Lieutenant, Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Sprouting Initiate, Sprouting Initiate",
+    "kind": "follow",
+    "n_legal": 11,
+    "n_scored": 11,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 32,
+    "ref_ms": 15118.98972,
+    "reference_best": "play Virid Lieutenant (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10913110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -6.953649044036865,
+    "reference_chosen": "play Virid Lieutenant (hand 0)",
+    "seed": 4204263428688884674,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Fairy, 2:Virid Lieutenant",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 17,
+    "captured": "play Sprouting Initiate (hand 3)",
+    "captured_json": {
+      "play": {
+        "card": "10911110",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 0.5895209312438965,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Sprouting Initiate, Sprouting Initiate, Magachiyo, Aromatic Convict, World of Games",
+    "kind": "replan_follow",
+    "n_legal": 10,
+    "n_scored": 10,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 33,
+    "ref_ms": 13288.807822,
+    "reference_best": "play Sprouting Initiate (hand 3)",
+    "reference_best_json": {
+      "play": {
+        "card": "10911110",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 0.5895209312438965,
+    "reference_chosen": "play Sprouting Initiate (hand 3)",
+    "seed": 4204263428688884675,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Fairy, 2:Virid Lieutenant, 3:Sprouting Initiate",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 18,
+    "captured": "evolve Virid Lieutenant",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 2,
+        "super": false
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -1.807936668395996,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Sprouting Initiate, Magachiyo, Aromatic Convict, World of Games, Virewind Fencer",
+    "kind": "replan_follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 34,
+    "ref_ms": 8663.382231,
+    "reference_best": "evolve Virid Lieutenant",
+    "reference_best_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 2,
+        "super": false
+      }
+    },
+    "reference_best_value": -1.807936668395996,
+    "reference_chosen": "evolve Virid Lieutenant",
+    "seed": 4204263428688884676,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Fairy, 2:Virid Lieutenant, 3:Sprouting Initiate",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 19,
+    "captured": "choose slot 3 (None)",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "slot": 3
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": 1.7155985832214355,
+    "captured_scored": true,
+    "captured_value": -7.517051696777344,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Sprouting Initiate, Magachiyo, Aromatic Convict, World of Games, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 35,
+    "ref_ms": 3739.671092,
+    "reference_best": "choose slot 0 (None)",
+    "reference_best_json": {
+      "choose": {
+        "option": {
+          "slot": 0
+        },
+        "player": "b"
+      }
+    },
+    "reference_best_value": -5.801453113555908,
+    "reference_chosen": "choose slot 0 (None)",
+    "seed": 4204263428688884677,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Fairy, 2:Virid Lieutenant, 3:Sprouting Initiate",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 20,
+    "captured": "attack Netherworld Lieutenant (slot 1) with Sprouting Initiate",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 3,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -8.714043617248535,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Sprouting Initiate, Magachiyo, Aromatic Convict, World of Games, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 36,
+    "ref_ms": 4487.323447,
+    "reference_best": "attack Netherworld Lieutenant (slot 1) with Sprouting Initiate",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 3,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "reference_best_value": -8.714043617248535,
+    "reference_chosen": "attack Netherworld Lieutenant (slot 1) with Sprouting Initiate",
+    "seed": 4204263428688884678,
+    "turn": 5
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Fairy, 2:Virid Lieutenant, 3:Sprouting Initiate",
+    "board_human": "0:Raz, Demon on the Drums, 1:Netherworld Lieutenant",
+    "bot_n": 21,
+    "captured": "attack Netherworld Lieutenant (slot 1) with Virid Lieutenant",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -10.440107345581055,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Sprouting Initiate, Magachiyo, Aromatic Convict, World of Games, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 5,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 37,
+    "ref_ms": 1095.0359489999998,
+    "reference_best": "attack Netherworld Lieutenant (slot 1) with Virid Lieutenant",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 1
+        }
+      }
+    },
+    "reference_best_value": -10.440107345581055,
+    "reference_chosen": "attack Netherworld Lieutenant (slot 1) with Virid Lieutenant",
+    "seed": 4204263428688884679,
+    "turn": 5
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Raz, Demon on the Drums",
+    "bot_n": 23,
+    "captured": "play Fairy (hand 2)",
+    "captured_json": {
+      "play": {
+        "card": "90011110",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "captured_loss": 2.8477611541748047,
+    "captured_scored": true,
+    "captured_value": -20.10187530517578,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Fairy, Sprouting Initiate, Magachiyo, Aromatic Convict, World of Games, Virewind Fencer, Setus & Maisha, Bladerights",
+    "kind": "plan_follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 42,
+    "ref_ms": 11282.361198,
+    "reference_best": "play World of Games (hand 5)",
+    "reference_best_json": {
+      "play": {
+        "card": "10503210",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -17.254114151000977,
+    "reference_chosen": "play World of Games (hand 5)",
+    "seed": 4204263428688884681,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Fairy",
+    "board_human": "0:Raz, Demon on the Drums",
+    "bot_n": 24,
+    "captured": "play World of Games (hand 4)",
+    "captured_json": {
+      "play": {
+        "card": "10503210",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "captured_loss": 3.1902122497558594,
+    "captured_scored": true,
+    "captured_value": -20.344297409057617,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Sprouting Initiate, Magachiyo, Aromatic Convict, World of Games, Virewind Fencer, Setus & Maisha, Bladerights",
+    "kind": "follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 43,
+    "ref_ms": 12738.312173,
+    "reference_best": "play Magachiyo, Aromatic Convict (hand 3)",
+    "reference_best_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -17.154085159301758,
+    "reference_chosen": "play Magachiyo, Aromatic Convict (hand 3)",
+    "seed": 4204263428688884682,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Fairy, 1:World of Games",
+    "board_human": "0:Raz, Demon on the Drums",
+    "bot_n": 25,
+    "captured": "play Virewind Fencer (hand 4)",
+    "captured_json": {
+      "play": {
+        "card": "10712110",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.7801761627197266,
+    "captured_scored": true,
+    "captured_value": -17.104337692260742,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Sprouting Initiate, Magachiyo, Aromatic Convict, Virewind Fencer, Setus & Maisha, Bladerights",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 44,
+    "ref_ms": 9500.493016,
+    "reference_best": "attack Raz, Demon on the Drums (slot 0) with Fairy",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": -16.324161529541016,
+    "reference_chosen": "attack Raz, Demon on the Drums (slot 0) with Fairy",
+    "seed": 4204263428688884683,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Fairy, 1:World of Games, 2:Virewind Fencer",
+    "board_human": "0:Raz, Demon on the Drums",
+    "bot_n": 26,
+    "captured": "attack Raz, Demon on the Drums (slot 0) with Virewind Fencer",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 2.9385251998901367,
+    "captured_scored": true,
+    "captured_value": -18.907827377319336,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Sprouting Initiate, Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 45,
+    "ref_ms": 8989.294213000001,
+    "reference_best": "play Sprouting Initiate (hand 2)",
+    "reference_best_json": {
+      "play": {
+        "card": "10911110",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -15.9693021774292,
+    "reference_chosen": "play Sprouting Initiate (hand 2)",
+    "seed": 4204263428688884684,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Fairy, 1:World of Games",
+    "board_human": "0:Raz, Demon on the Drums",
+    "bot_n": 27,
+    "captured": "play Sprouting Initiate (hand 2)",
+    "captured_json": {
+      "play": {
+        "card": "10911110",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -22.2353572845459,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Sprouting Initiate, Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 5,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 46,
+    "ref_ms": 2795.669537,
+    "reference_best": "play Sprouting Initiate (hand 2)",
+    "reference_best_json": {
+      "play": {
+        "card": "10911110",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -22.2353572845459,
+    "reference_chosen": "play Sprouting Initiate (hand 2)",
+    "seed": 4204263428688884685,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Fairy, 1:World of Games, 2:Sprouting Initiate",
+    "board_human": "0:Raz, Demon on the Drums",
+    "bot_n": 28,
+    "captured": "evolve Fairy",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -19.277429580688477,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Great Hart of the Glacial Realm",
+    "kind": "replan_follow",
+    "n_legal": 5,
+    "n_scored": 5,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 47,
+    "ref_ms": 1510.772443,
+    "reference_best": "evolve Fairy",
+    "reference_best_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "reference_best_value": -19.277429580688477,
+    "reference_chosen": "evolve Fairy",
+    "seed": 4204263428688884686,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:Fairy, 1:World of Games, 2:Sprouting Initiate",
+    "board_human": "0:Raz, Demon on the Drums",
+    "bot_n": 29,
+    "captured": "attack Raz, Demon on the Drums (slot 0) with Fairy",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -19.034658432006836,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Great Hart of the Glacial Realm",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 48,
+    "ref_ms": 475.924139,
+    "reference_best": "attack Raz, Demon on the Drums (slot 0) with Fairy",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": -19.034658432006836,
+    "reference_chosen": "attack Raz, Demon on the Drums (slot 0) with Fairy",
+    "seed": 4204263428688884687,
+    "turn": 6
+  },
+  {
+    "board_bot": "0:World of Games",
+    "board_human": "0:Bibatii, Eld Sight",
+    "bot_n": 32,
+    "captured": "play Setus & Maisha, Bladerights (hand 3)",
+    "captured_json": {
+      "play": {
+        "card": "10814110",
+        "hand_pos": 3,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.4677257537841797,
+    "captured_scored": true,
+    "captured_value": -14.742307662963867,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Great Hart of the Glacial Realm, Virewind Fencer",
+    "kind": "plan_follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 55,
+    "ref_ms": 6089.946729,
+    "reference_best": "play Great Hart of the Glacial Realm (hand 4)",
+    "reference_best_json": {
+      "play": {
+        "card": "10714120",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -14.274581909179688,
+    "reference_chosen": "play Great Hart of the Glacial Realm (hand 4)",
+    "seed": 4204263428688884690,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:World of Games, 1:Setus & Maisha, Bladerights",
+    "board_human": "empty",
+    "bot_n": 34,
+    "captured": "super-evolve Setus & Maisha, Bladerights",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 1,
+        "super": true
+      }
+    },
+    "captured_loss": 2.563436508178711,
+    "captured_scored": true,
+    "captured_value": -23.465362548828125,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 57,
+    "ref_ms": 446.710859,
+    "reference_best": "attack leader with Setus & Maisha, Bladerights",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": -20.901926040649414,
+    "reference_chosen": "attack leader with Setus & Maisha, Bladerights",
+    "seed": 4204263428688884692,
+    "turn": 7
+  },
+  {
+    "board_bot": "0:World of Games",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 37,
+    "captured": "play Thestae, Anathema of Distortion (hand 5)",
+    "captured_json": {
+      "play": {
+        "card": "10714110",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 8.587681770324707,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Virewind Fencer, Thestae, Anathema of Distortion",
+    "kind": "plan_follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 66,
+    "ref_ms": 10427.887532,
+    "reference_best": "play Thestae, Anathema of Distortion (hand 5)",
+    "reference_best_json": {
+      "play": {
+        "card": "10714110",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 8.587681770324707,
+    "reference_chosen": "play Thestae, Anathema of Distortion (hand 5)",
+    "seed": 4204263428688884695,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:World of Games, 1:Thestae, Anathema of Distortion",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 38,
+    "captured": "choose slot 0 (None)",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "slot": 0
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 7.809411525726318,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 67,
+    "ref_ms": 4901.451585,
+    "reference_best": "choose slot 0 (None)",
+    "reference_best_json": {
+      "choose": {
+        "option": {
+          "slot": 0
+        },
+        "player": "b"
+      }
+    },
+    "reference_best_value": 7.809411525726318,
+    "reference_chosen": "choose slot 0 (None)",
+    "seed": 4204263428688884696,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:World of Games, 1:Thestae, Anathema of Distortion",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 39,
+    "captured": "super-evolve Thestae, Anathema of Distortion",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 1,
+        "super": true
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 8.851513862609863,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 6,
+    "n_scored": 6,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 68,
+    "ref_ms": 5877.906651,
+    "reference_best": "super-evolve Thestae, Anathema of Distortion",
+    "reference_best_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 1,
+        "super": true
+      }
+    },
+    "reference_best_value": 8.851513862609863,
+    "reference_chosen": "super-evolve Thestae, Anathema of Distortion",
+    "seed": 4204263428688884697,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:World of Games, 1:Thestae, Anathema of Distortion",
+    "board_human": "0:Highwire Feline, 1:Skeleton, 2:Skeleton",
+    "bot_n": 40,
+    "captured": "attack Highwire Feline (slot 0) with Thestae, Anathema of Distortion",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 7.680147647857666,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 8,
+    "n_scored": 8,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 69,
+    "ref_ms": 4363.921665999999,
+    "reference_best": "attack Highwire Feline (slot 0) with Thestae, Anathema of Distortion",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": 7.680147647857666,
+    "reference_chosen": "attack Highwire Feline (slot 0) with Thestae, Anathema of Distortion",
+    "seed": 4204263428688884698,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:World of Games, 1:Thestae, Anathema of Distortion",
+    "board_human": "0:Skeleton, 1:Skeleton",
+    "bot_n": 41,
+    "captured": "play Ewiyar, Wind Personified (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10414110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 4.325389862060547,
+    "game": 1,
+    "hand_bot": "Ewiyar, Wind Personified, Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 5,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 70,
+    "ref_ms": 2247.7380670000002,
+    "reference_best": "play Ewiyar, Wind Personified (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10414110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 4.325389862060547,
+    "reference_chosen": "play Ewiyar, Wind Personified (hand 0)",
+    "seed": 4204263428688884699,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:World of Games, 1:Thestae, Anathema of Distortion, 2:Ewiyar, Wind Personified",
+    "board_human": "0:Skeleton, 1:Skeleton",
+    "bot_n": 42,
+    "captured": "attack Skeleton (slot 0) with Ewiyar, Wind Personified",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 3.033658027648926,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Virewind Fencer",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 71,
+    "ref_ms": 1865.223235,
+    "reference_best": "attack Skeleton (slot 0) with Ewiyar, Wind Personified",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": 3.033658027648926,
+    "reference_chosen": "attack Skeleton (slot 0) with Ewiyar, Wind Personified",
+    "seed": 4204263428688884700,
+    "turn": 8
+  },
+  {
+    "board_bot": "0:World of Games, 1:Thestae, Anathema of Distortion, 2:Virewind Fencer",
+    "board_human": "0:Skeleton",
+    "bot_n": 44,
+    "captured": "attack Skeleton (slot 0) with Virewind Fencer",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "captured_loss": 0.3593745529651642,
+    "captured_scored": true,
+    "captured_value": -0.5532588362693787,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm",
+    "kind": "follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 73,
+    "ref_ms": 375.112187,
+    "reference_best": "attack leader with Virewind Fencer",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 2,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": -0.19388428330421448,
+    "reference_chosen": "attack leader with Virewind Fencer",
+    "seed": 4204263428688884702,
+    "turn": 8
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Baal, Elemental Resonance, 1:Baal, Elemental Resonance, 2:Bat",
+    "bot_n": 46,
+    "captured": "play Great Hart of the Glacial Realm (hand 2)",
+    "captured_json": {
+      "play": {
+        "card": "10714120",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.7526102066040039,
+    "captured_scored": true,
+    "captured_value": 14.864579200744629,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Great Hart of the Glacial Realm, Leafshadow Assassin, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden",
+    "kind": "plan_follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 83,
+    "ref_ms": 7710.854276,
+    "reference_best": "play Moelle, Gloomy Maiden (hand 4)",
+    "reference_best_json": {
+      "play": {
+        "card": "10811130",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 15.617189407348633,
+    "reference_chosen": "play Moelle, Gloomy Maiden (hand 4)",
+    "seed": 4204263428688884704,
+    "turn": 9
+  },
+  {
+    "board_bot": "0:Great Hart of the Glacial Realm",
+    "board_human": "0:Baal, Elemental Resonance, 1:Baal, Elemental Resonance, 2:Bat",
+    "bot_n": 47,
+    "captured": "evolve Great Hart of the Glacial Realm",
+    "captured_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 13.564361572265625,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Leafshadow Assassin, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden, Deepwood Bounty, Deepwood Bounty",
+    "kind": "follow",
+    "n_legal": 9,
+    "n_scored": 9,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 84,
+    "ref_ms": 7951.137017,
+    "reference_best": "evolve Great Hart of the Glacial Realm",
+    "reference_best_json": {
+      "evolve": {
+        "player": "b",
+        "slot": 0,
+        "super": false
+      }
+    },
+    "reference_best_value": 13.564361572265625,
+    "reference_chosen": "evolve Great Hart of the Glacial Realm",
+    "seed": 4204263428688884705,
+    "turn": 9
+  },
+  {
+    "board_bot": "0:Great Hart of the Glacial Realm",
+    "board_human": "0:Baal, Elemental Resonance, 1:Baal, Elemental Resonance, 2:Bat",
+    "bot_n": 48,
+    "captured": "play Deepwood Bounty (hand 5)",
+    "captured_json": {
+      "play": {
+        "card": "90011310",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.9084262847900391,
+    "captured_scored": true,
+    "captured_value": 15.09859848022461,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Leafshadow Assassin, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden, Deepwood Bounty, Deepwood Bounty",
+    "kind": "follow",
+    "n_legal": 11,
+    "n_scored": 11,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 85,
+    "ref_ms": 6984.331625000001,
+    "reference_best": "attack Bat (slot 2) with Great Hart of the Glacial Realm",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 2
+        }
+      }
+    },
+    "reference_best_value": 16.00702476501465,
+    "reference_chosen": "attack Bat (slot 2) with Great Hart of the Glacial Realm",
+    "seed": 4204263428688884706,
+    "turn": 9
+  },
+  {
+    "board_bot": "0:Great Hart of the Glacial Realm",
+    "board_human": "0:Baal, Elemental Resonance, 1:Baal, Elemental Resonance, 2:Bat",
+    "bot_n": 49,
+    "captured": "attack Bat (slot 2) with Great Hart of the Glacial Realm",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 2
+        }
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 18.12296485900879,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Leafshadow Assassin, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden, Deepwood Bounty",
+    "kind": "follow",
+    "n_legal": 10,
+    "n_scored": 10,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 86,
+    "ref_ms": 4992.748926,
+    "reference_best": "attack Bat (slot 2) with Great Hart of the Glacial Realm",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": {
+          "slot": 2
+        }
+      }
+    },
+    "reference_best_value": 18.12296485900879,
+    "reference_chosen": "attack Bat (slot 2) with Great Hart of the Glacial Realm",
+    "seed": 4204263428688884707,
+    "turn": 9
+  },
+  {
+    "board_bot": "0:Great Hart of the Glacial Realm",
+    "board_human": "0:Baal, Elemental Resonance, 1:Baal, Elemental Resonance",
+    "bot_n": 50,
+    "captured": "play Deepwood Bounty (hand 5)",
+    "captured_json": {
+      "play": {
+        "card": "90011310",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 13.274394989013672,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Leafshadow Assassin, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden, Deepwood Bounty",
+    "kind": "follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 87,
+    "ref_ms": 2261.97194,
+    "reference_best": "play Deepwood Bounty (hand 5)",
+    "reference_best_json": {
+      "play": {
+        "card": "90011310",
+        "hand_pos": 5,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 13.274394989013672,
+    "reference_chosen": "play Deepwood Bounty (hand 5)",
+    "seed": 4204263428688884708,
+    "turn": 9
+  },
+  {
+    "board_bot": "0:Great Hart of the Glacial Realm",
+    "board_human": "0:Baal, Elemental Resonance, 1:Baal, Elemental Resonance",
+    "bot_n": 51,
+    "captured": "play Leafshadow Assassin (hand 2)",
+    "captured_json": {
+      "play": {
+        "card": "10912110",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 6.250369548797607,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Leafshadow Assassin, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden",
+    "kind": "follow",
+    "n_legal": 6,
+    "n_scored": 6,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 88,
+    "ref_ms": 1073.947807,
+    "reference_best": "play Leafshadow Assassin (hand 2)",
+    "reference_best_json": {
+      "play": {
+        "card": "10912110",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 6.250369548797607,
+    "reference_chosen": "play Leafshadow Assassin (hand 2)",
+    "seed": 4204263428688884709,
+    "turn": 9
+  },
+  {
+    "board_bot": "0:Great Hart of the Glacial Realm, 1:Leafshadow Assassin",
+    "board_human": "0:Baal, Elemental Resonance, 1:Baal, Elemental Resonance",
+    "bot_n": 52,
+    "captured": "end turn",
+    "captured_json": {
+      "end_turn": {
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 10.153759956359863,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden, Fairy",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 89,
+    "ref_ms": 647.638016,
+    "reference_best": "end turn",
+    "reference_best_json": {
+      "end_turn": {
+        "player": "b"
+      }
+    },
+    "reference_best_value": 10.153759956359863,
+    "reference_chosen": "end turn",
+    "seed": 4204263428688884710,
+    "turn": 9
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Macmillan, Reaper of Ceremonies, 1:Rotting Zombie, 2:Rotting Zombie, 3:Rotting Zombie",
+    "bot_n": 53,
+    "captured": "play Moelle, Gloomy Maiden (hand 2)",
+    "captured_json": {
+      "play": {
+        "card": "10811130",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -27.435619354248047,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Moelle, Gloomy Maiden, Moelle, Gloomy Maiden, Fairy, Crimson Incense",
+    "kind": "plan_follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 94,
+    "ref_ms": 5346.555832,
+    "reference_best": "play Moelle, Gloomy Maiden (hand 2)",
+    "reference_best_json": {
+      "play": {
+        "card": "10811130",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -27.435619354248047,
+    "reference_chosen": "play Moelle, Gloomy Maiden (hand 2)",
+    "seed": 4204263428688884711,
+    "turn": 10
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden",
+    "board_human": "0:Macmillan, Reaper of Ceremonies, 1:Rotting Zombie, 2:Rotting Zombie, 3:Rotting Zombie",
+    "bot_n": 54,
+    "captured": "choose card Moelle, Gloomy Maiden",
+    "captured_json": {
+      "choose": {
+        "option": {
+          "card": "10811130"
+        },
+        "player": "b"
+      }
+    },
+    "captured_loss": 4.352775573730469,
+    "captured_scored": true,
+    "captured_value": -25.589811325073242,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Moelle, Gloomy Maiden, Fairy, Crimson Incense",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 4,
+    "phase": "choice",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 95,
+    "ref_ms": 4497.632042,
+    "reference_best": "choose card Magachiyo, Aromatic Convict",
+    "reference_best_json": {
+      "choose": {
+        "option": {
+          "card": "10914110"
+        },
+        "player": "b"
+      }
+    },
+    "reference_best_value": -21.237035751342773,
+    "reference_chosen": "choose card Magachiyo, Aromatic Convict",
+    "seed": 4204263428688884712,
+    "turn": 10
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden",
+    "board_human": "0:Macmillan, Reaper of Ceremonies, 1:Rotting Zombie, 2:Rotting Zombie, 3:Rotting Zombie",
+    "bot_n": 55,
+    "captured": "play Lyria, Skydestined (hand 4)",
+    "captured_json": {
+      "play": {
+        "card": "10403120",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -12.316715240478516,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Fairy, Crimson Incense, Lyria, Skydestined",
+    "kind": "replan_follow",
+    "n_legal": 6,
+    "n_scored": 6,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 96,
+    "ref_ms": 5365.882493,
+    "reference_best": "play Lyria, Skydestined (hand 4)",
+    "reference_best_json": {
+      "play": {
+        "card": "10403120",
+        "hand_pos": 4,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -12.316715240478516,
+    "reference_chosen": "play Lyria, Skydestined (hand 4)",
+    "seed": 4204263428688884713,
+    "turn": 10
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Lyria, Skydestined",
+    "board_human": "0:Macmillan, Reaper of Ceremonies, 1:Rotting Zombie, 2:Rotting Zombie, 3:Rotting Zombie",
+    "bot_n": 56,
+    "captured": "play Magachiyo, Aromatic Convict (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -10.784058570861816,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Magachiyo, Aromatic Convict, Fairy, Crimson Incense, Setus & Maisha, Bladerights",
+    "kind": "follow",
+    "n_legal": 6,
+    "n_scored": 6,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 97,
+    "ref_ms": 3537.127622,
+    "reference_best": "play Magachiyo, Aromatic Convict (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -10.784058570861816,
+    "reference_chosen": "play Magachiyo, Aromatic Convict (hand 0)",
+    "seed": 4204263428688884714,
+    "turn": 10
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Lyria, Skydestined, 2:Magachiyo, Aromatic Convict",
+    "board_human": "0:Rotting Zombie",
+    "bot_n": 57,
+    "captured": "play Fairy (hand 1)",
+    "captured_json": {
+      "play": {
+        "card": "90011110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -11.452553749084473,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Fairy, Crimson Incense, Setus & Maisha, Bladerights",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 98,
+    "ref_ms": 538.283727,
+    "reference_best": "play Fairy (hand 1)",
+    "reference_best_json": {
+      "play": {
+        "card": "90011110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -11.452553749084473,
+    "reference_chosen": "play Fairy (hand 1)",
+    "seed": 4204263428688884715,
+    "turn": 10
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden, 1:Lyria, Skydestined, 2:Magachiyo, Aromatic Convict, 3:Fairy",
+    "board_human": "0:Rotting Zombie",
+    "bot_n": 58,
+    "captured": "play Crimson Incense (hand 1)",
+    "captured_json": {
+      "play": {
+        "card": "10913310",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "captured_loss": 2.6037025451660156,
+    "captured_scored": true,
+    "captured_value": -22.77369499206543,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Crimson Incense, Setus & Maisha, Bladerights",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 99,
+    "ref_ms": 331.048877,
+    "reference_best": "attack Rotting Zombie (slot 0) with Fairy",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 3,
+        "player": "b",
+        "target": {
+          "slot": 0
+        }
+      }
+    },
+    "reference_best_value": -20.169992446899414,
+    "reference_chosen": "attack Rotting Zombie (slot 0) with Fairy",
+    "seed": 4204263428688884716,
+    "turn": 10
+  },
+  {
+    "board_bot": "0:Lyria, Skydestined",
+    "board_human": "0:Adahime, Anathema of Death",
+    "bot_n": 61,
+    "captured": "play Setus & Maisha, Bladerights (hand 1)",
+    "captured_json": {
+      "play": {
+        "card": "10814110",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.461484432220459,
+    "captured_scored": true,
+    "captured_value": 4.670152187347412,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Setus & Maisha, Bladerights, Sathanid, Eld Lance, Sathanid, Eld Lance",
+    "kind": "plan_follow",
+    "n_legal": 7,
+    "n_scored": 7,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 115,
+    "ref_ms": 2178.4858649999996,
+    "reference_best": "play Sathanid, Eld Lance (hand 2)",
+    "reference_best_json": {
+      "play": {
+        "card": "10614120",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "reference_best_value": 5.131636619567871,
+    "reference_chosen": "play Sathanid, Eld Lance (hand 2)",
+    "seed": 4204263428688884719,
+    "turn": 11
+  },
+  {
+    "board_bot": "0:Lyria, Skydestined, 1:Setus & Maisha, Bladerights",
+    "board_human": "empty",
+    "bot_n": 63,
+    "captured": "attack leader with Lyria, Skydestined",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 15.728500366210938,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Sathanid, Eld Lance, Sathanid, Eld Lance",
+    "kind": "follow",
+    "n_legal": 6,
+    "n_scored": 6,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 117,
+    "ref_ms": 889.618588,
+    "reference_best": "attack leader with Lyria, Skydestined",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 0,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": 15.728500366210938,
+    "reference_chosen": "attack leader with Lyria, Skydestined",
+    "seed": 4204263428688884721,
+    "turn": 11
+  },
+  {
+    "board_bot": "0:Lyria, Skydestined, 1:Setus & Maisha, Bladerights",
+    "board_human": "empty",
+    "bot_n": 64,
+    "captured": "attack leader with Setus & Maisha, Bladerights",
+    "captured_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": 14.671503067016602,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Sathanid, Eld Lance, Sathanid, Eld Lance",
+    "kind": "follow",
+    "n_legal": 5,
+    "n_scored": 5,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 118,
+    "ref_ms": 426.834176,
+    "reference_best": "attack leader with Setus & Maisha, Bladerights",
+    "reference_best_json": {
+      "attack": {
+        "attacker_slot": 1,
+        "player": "b",
+        "target": "leader"
+      }
+    },
+    "reference_best_value": 14.671503067016602,
+    "reference_chosen": "attack leader with Setus & Maisha, Bladerights",
+    "seed": 4204263428688884722,
+    "turn": 11
+  },
+  {
+    "board_bot": "0:Lyria, Skydestined, 1:Setus & Maisha, Bladerights",
+    "board_human": "empty",
+    "bot_n": 65,
+    "captured": "play Sathanid, Eld Lance (hand 2)",
+    "captured_json": {
+      "play": {
+        "card": "10614120",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -4.743574142456055,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Sathanid, Eld Lance, Sathanid, Eld Lance",
+    "kind": "follow",
+    "n_legal": 4,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 119,
+    "ref_ms": 278.652859,
+    "reference_best": "play Sathanid, Eld Lance (hand 2)",
+    "reference_best_json": {
+      "play": {
+        "card": "10614120",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -4.743574142456055,
+    "reference_chosen": "play Sathanid, Eld Lance (hand 2)",
+    "seed": 4204263428688884723,
+    "turn": 11
+  },
+  {
+    "board_bot": "empty",
+    "board_human": "0:Garodeth vs. Zeth",
+    "bot_n": 67,
+    "captured": "play Moelle, Gloomy Maiden (hand 2)",
+    "captured_json": {
+      "play": {
+        "card": "10811130",
+        "hand_pos": 2,
+        "player": "b"
+      }
+    },
+    "captured_loss": 3.282878875732422,
+    "captured_scored": true,
+    "captured_value": -28.76036262512207,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Sathanid, Eld Lance, Moelle, Gloomy Maiden",
+    "kind": "plan_follow",
+    "n_legal": 4,
+    "n_scored": 4,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 124,
+    "ref_ms": 319.352606,
+    "reference_best": "play Sathanid, Eld Lance (hand 1)",
+    "reference_best_json": {
+      "play": {
+        "card": "10614120",
+        "hand_pos": 1,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -25.47748374938965,
+    "reference_chosen": "play Sathanid, Eld Lance (hand 1)",
+    "seed": 4204263428688884725,
+    "turn": 12
+  },
+  {
+    "board_bot": "0:Moelle, Gloomy Maiden",
+    "board_human": "0:Garodeth vs. Zeth",
+    "bot_n": 69,
+    "captured": "play Magachiyo, Aromatic Convict (hand 0)",
+    "captured_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "captured_loss": 0.0,
+    "captured_scored": true,
+    "captured_value": -8.285587310791016,
+    "game": 1,
+    "hand_bot": "Magachiyo, Aromatic Convict, Virid Lieutenant",
+    "kind": "replan_follow",
+    "n_legal": 3,
+    "n_scored": 3,
+    "phase": "main",
+    "plain": null,
+    "plain_json": null,
+    "plain_loss": null,
+    "plain_ms": 0.0,
+    "plain_value": null,
+    "ply": 126,
+    "ref_ms": 184.549308,
+    "reference_best": "play Magachiyo, Aromatic Convict (hand 0)",
+    "reference_best_json": {
+      "play": {
+        "card": "10914110",
+        "hand_pos": 0,
+        "player": "b"
+      }
+    },
+    "reference_best_value": -8.285587310791016,
+    "reference_chosen": "play Magachiyo, Aromatic Convict (hand 0)",
+    "seed": 4204263428688884727,
+    "turn": 12
+  }
+]

@@ -1,0 +1,26 @@
+wasm decide ply=70 phase=main seed=16531221129505372740 hash=14668629049331969218
+  plan 1/2 seed=5730378383882565360
+    step 1 64646ms
+    step 2 69379ms
+    step 3 92119ms
+    step 4 59338ms
+    step 5 80204ms
+    step 6 33370ms
+    step 7 18164ms
+    step 8 6047ms
+    step 9 2864ms
+    step 10 931ms
+    step 11 0ms
+    judge 14.153043746948242
+  plan 2/2 seed=5730378383882565360
+    step 1 64940ms
+    step 2 33919ms
+    step 3 47073ms
+    step 4 40129ms
+    step 5 23227ms
+    step 6 31286ms
+    step 7 32673ms
+    step 8 7178ms
+    step 9 1723ms
+    step 10 0ms
+    judge 29.733943939208984

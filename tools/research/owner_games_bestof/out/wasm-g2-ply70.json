@@ -1,0 +1,22 @@
+{
+  "via": "follow",
+  "action": {
+    "play": {
+      "card": "10914110",
+      "hand_pos": 1,
+      "player": "b"
+    }
+  },
+  "counters": {
+    "divergences": 0,
+    "planning_closed": false,
+    "plans": 1,
+    "replans": 0,
+    "steps_followed": 1
+  },
+  "ms": 709880.299077,
+  "phase": "main",
+  "hash": "14668629049331969218",
+  "ply": 70,
+  "seed": "16531221129505372740"
+}
