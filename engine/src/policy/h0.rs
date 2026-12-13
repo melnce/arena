@@ -44,6 +44,7 @@ use super::explain::{
     WorldRecord,
 };
 use super::fuse_guard::fuse_action_is_noop;
+use super::xrules::XRules;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HorizonCutoff {
@@ -938,6 +939,8 @@ pub struct H0 {
     pub kbatch: u32,
     /// Drop no-op fuses from the bot's own root candidates and own-turn search.
     pub fuseguard: bool,
+    /// Expert root-action filters (`xrules=`). Default empty (off).
+    pub xrules: XRules,
     /// Opponent hand dealing across roots. Default [`Deal::Indep`].
     pub deal: Deal,
     /// Hand-reading deal weights for [`Info::Open`]. `None` = off (uniform).
@@ -1029,6 +1032,7 @@ impl Default for H0 {
             kmin: 4,
             kbatch: 4,
             fuseguard: false,
+            xrules: XRules::default(),
             deal: Deal::Indep,
             hread: None,
             hreadm: 256,

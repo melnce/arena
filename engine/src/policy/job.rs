@@ -19,6 +19,7 @@ use crate::policy::explain::{
     CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord, PvEnd, PvTracker,
 };
 use crate::policy::fuse_guard::filter_cand_fuseguard;
+use crate::policy::xrules::filter_cand_xrules;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::try_take_kill_parallel;
@@ -1310,6 +1311,8 @@ pub struct H0Job {
     pending_kill_roll: Option<KillRollOutcome>,
 }
 
+/// Job-path parse. Shares [`AnyPolicy::parse_spec`] (including `xrules=`) and
+/// then refuses `bestof>1` — the browser plan driver owns that.
 fn parse_h0_spec(spec: &str) -> Result<H0, String> {
     match AnyPolicy::parse_spec(spec)? {
         AnyPolicy::H0(h) => {
@@ -1348,6 +1351,7 @@ fn prepare_roots(
         .map(|(i, _)| i)
         .collect();
     let (cand, fuse_dropped) = filter_cand_fuseguard(db, state, me, h.fuseguard, legal, cand);
+    let cand = filter_cand_xrules(state, me, h.xrules, legal, cand);
     h.stats.candidates += cand.len() as u64;
     if cand.is_empty() {
         if h.explain_armed {
