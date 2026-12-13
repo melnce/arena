@@ -221,7 +221,8 @@ fn native_choose_and_job_never_play_lone_thestae() {
     let (db, st, me) = setup(1, 4, 4, false);
     let legal = legal_actions(&db, &st);
     assert!(thestae1_applies(&st, me, &legal));
-    let spec = "h0:value=v0,nodes=80,xrules=thestae1";
+    // Tiny search: the filter runs in `prepare_roots` before expansion.
+    let spec = "h0:value=v0,nodes=8,k=1,xrules=thestae1";
     let mut h = parse_h0(spec);
     let mut rng = policy_rng(1);
     let idx = h.choose(&db, &st, &legal, &mut rng);
@@ -267,7 +268,7 @@ fn native_threads_and_job_identity_with_xrules() {
     assert!(thestae1_applies(&st, me, &legal));
     let mut seen: Option<usize> = None;
     for threads in [1u32, 4, 8] {
-        let spec = format!("h0:value=v0,nodes=80,alloc=world,xrules=thestae1,threads={threads}");
+        let spec = format!("h0:value=v0,nodes=8,k=1,alloc=world,xrules=thestae1,threads={threads}");
         let mut h = parse_h0(&spec);
         let mut rng = policy_rng(1);
         let idx = h.choose(&db, &st, &legal, &mut rng);
