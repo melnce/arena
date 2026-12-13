@@ -86,6 +86,20 @@ def test_effective_policy(requested: str, expected: str) -> None:
     assert serve.effective_policy(requested, "h0:nodes=16000", CHEAT_SPEC) == expected
 
 
+def test_strip_bestof_keys_before_bot_action_value() -> None:
+    """Fresh-per-request serve.py cannot follow a bestof plan."""
+    src = (Path(__file__).resolve().parents[1] / "serve.py").read_text(encoding="utf-8")
+    assert "run_policy = strip_bestof_keys(policy)" in src
+    assert "maybe_log_bestof_stripped(policy, run_policy)" in src
+    assert (
+        serve.strip_bestof_keys("h0:nodes=100,bestof=2,bestofk=8,bestofre=0,k=4")
+        == "h0:nodes=100,k=4"
+    )
+    assert serve.strip_bestof_keys("h0:nodes=100") == "h0:nodes=100"
+    assert serve.strip_bestof_keys("h0") == "h0"
+    assert serve.strip_bestof_keys("random") == "random"
+
+
 END_TURN_A = {"end_turn": {"player": "a"}}
 
 

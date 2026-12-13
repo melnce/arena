@@ -75,6 +75,38 @@ def is_h0_variant(policy: str) -> bool:
     return policy == "h0" or policy.startswith("h0:")
 
 
+_BESTOF_STRIP_KEYS = frozenset({"bestof", "bestofk", "bestofre"})
+_bestof_stripped_logged = False
+
+
+def strip_bestof_keys(spec: str) -> str:
+    """Drop bestof / bestofk / bestofre. Fresh-per-request policies cannot follow a plan."""
+    spec = spec.strip()
+    if spec == "h0" or not spec.startswith("h0:"):
+        return spec
+    kept: list[str] = []
+    for part in spec[3:].split(","):
+        part = part.strip()
+        if not part:
+            continue
+        key = part.split("=", 1)[0]
+        if key in _BESTOF_STRIP_KEYS:
+            continue
+        kept.append(part)
+    return "h0" if not kept else "h0:" + ",".join(kept)
+
+
+def maybe_log_bestof_stripped(original: str, stripped: str) -> None:
+    global _bestof_stripped_logged
+    if original == stripped or _bestof_stripped_logged:
+        return
+    _bestof_stripped_logged = True
+    print(
+        f"bestof stripped (serve.py fresh policy cannot follow a plan); using {stripped}",
+        flush=True,
+    )
+
+
 def h0_keys(policy: str) -> list[str]:
     if not is_h0_variant(policy) or policy == "h0":
         return []
@@ -469,7 +501,9 @@ def make_handler(ctx: ServerContext) -> type[BaseHTTPRequestHandler]:
                     return
                 hash_ok = "ok"
                 t0 = time.perf_counter()
-                decided = game.bot_action_value(policy, bot_seed)
+                run_policy = strip_bestof_keys(policy)
+                maybe_log_bestof_stripped(policy, run_policy)
+                decided = game.bot_action_value(run_policy, bot_seed)
                 t_ms = (time.perf_counter() - t0) * 1000.0
                 if isinstance(decided, dict) and "action" in decided:
                     action = decided["action"]
