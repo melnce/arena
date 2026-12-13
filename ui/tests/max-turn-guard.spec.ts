@@ -4,7 +4,7 @@ import { MAX_POLICY_LABEL } from "../src/policy-labels.ts";
 
 test("Max guard is six minutes; menu label describes today's Max", () => {
   expect(MAX_TURN_GUARD_MS).toBe(360_000);
-  expect(MAX_POLICY_LABEL).toBe("Max (slow, up to about three minutes per turn)");
+  expect(MAX_POLICY_LABEL).toBe("Max (very slow, up to about five minutes per turn)");
 });
 
 test("Max turn guard switches to Full strength after threshold", async ({ page }) => {
