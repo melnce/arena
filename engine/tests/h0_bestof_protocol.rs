@@ -25,7 +25,7 @@ use common::{load_recorded_db, repo_root};
 /// `py/serve.py` `DEFAULT_STRONG`.
 const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256";
 /// `py/serve.py` `DEFAULT_MAX`.
-const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600";
+const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600,bestof=2";
 
 fn parse_h0(spec: &str) -> H0 {
     match AnyPolicy::parse_spec(spec).unwrap_or_else(|e| panic!("{spec}: {e}")) {
@@ -71,7 +71,7 @@ fn cheap_spec() -> String {
 }
 
 fn candidate_max_spec() -> String {
-    patch_h0_spec(DEFAULT_MAX, &[("threads", "1"), ("bestof", "2")])
+    patch_h0_spec(DEFAULT_MAX, &[("threads", "1")])
 }
 
 fn deck_from_json(v: &Value) -> Vec<arena_engine::CardId> {
@@ -773,6 +773,19 @@ fn protocol_helpers_roundtrip() {
     let mut rng = policy_rng(seed);
     assert_eq!(plan_seed_from_decision_seed(seed), rng.next_u64());
 
+    assert!(
+        DEFAULT_MAX.contains("bestof=2"),
+        "served DEFAULT_MAX must include bestof=2"
+    );
+    assert!(
+        !DEFAULT_MAX.contains("bestofk="),
+        "served DEFAULT_MAX uses default bestofk"
+    );
+    assert!(
+        !DEFAULT_MAX.contains("bestofre="),
+        "served DEFAULT_MAX uses default bestofre"
+    );
+
     let stripped = strip_bestof_keys("h0:nodes=100,bestof=2,bestofk=8,bestofre=0,k=4");
     assert!(
         !stripped.split(',').any(|p| {
@@ -824,7 +837,7 @@ fn cheap_bestof_protocol_fidelity() {
 }
 
 #[test]
-#[ignore = "candidate Max bestof protocol; keep default cargo test fast"]
+#[ignore = "served Max bestof protocol; keep default cargo test fast"]
 fn candidate_max_bestof_protocol_fidelity() {
     run_fidelity("candidate_max", &candidate_max_spec(), 8);
 }
@@ -1052,8 +1065,8 @@ fn time_max_vs_candidate_turns() {
     );
     let skip = std::env::var("H0_BESTOF_TIME_SKIP").unwrap_or_default();
     let skip: std::collections::HashSet<&str> = skip.split(',').filter(|s| !s.is_empty()).collect();
-    let today = patch_h0_spec(DEFAULT_MAX, &[("threads", "4")]);
-    let cand = patch_h0_spec(DEFAULT_MAX, &[("threads", "4"), ("bestof", "2")]);
+    let today = patch_h0_spec(&strip_bestof_keys(DEFAULT_MAX), &[("threads", "4")]);
+    let cand = patch_h0_spec(DEFAULT_MAX, &[("threads", "4")]);
     let a = patch_h0_spec(
         DEFAULT_MAX,
         &[("threads", "4"), ("bestof", "2"), ("bestofre", "0")],
@@ -1115,7 +1128,7 @@ fn step0_view_key_matches_plan_base_on_known_failing_turns() {
         );
         return;
     }
-    let spec = patch_h0_spec(DEFAULT_MAX, &[("threads", "1"), ("bestof", "2")]);
+    let spec = patch_h0_spec(DEFAULT_MAX, &[("threads", "1")]);
     for (gid, turn) in [
         ("12851261533648277891-104cf827", 8u32),
         ("14373333400693579238-0febb02c", 8),
