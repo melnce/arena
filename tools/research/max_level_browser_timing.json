@@ -1,209 +1,28 @@
 {
+  "servedStrong": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
+  "servedMax": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=2,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1200",
   "runs": [
     {
-      "label": "strong",
-      "run": 1,
-      "json": {
-        "spec": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
-        "wasmVersion": "825cd438aead5a1cd2bdf747dffd447ca050855c",
-        "cores": 4,
-        "poolCores": 4,
-        "oneCore": {
-          "medianMs": 2791.6999999999534,
-          "maxMs": 12488.09999999986,
-          "totalSec": 37.31499999999977,
-          "fingerprint": "c91f11608e81"
-        },
-        "pool": {
-          "medianMs": 1424.6999999999534,
-          "maxMs": 4870,
-          "totalSec": 18.231300000000047,
-          "fingerprint": "c91f11608e81"
-        },
-        "speedUp": 1.9595002456657855,
-        "sameMoves": true,
-        "fingerprint": "c91f11608e81",
-        "lines": [
-          {
-            "i": 0,
-            "deckA": "meta-abyss-midrange",
-            "deckB": "meta-rune-test-subject",
-            "turn": 6,
-            "ms": 1072.2999999998137,
-            "actionJson": "{\"play\":{\"card\":\"10754110\",\"hand_pos\":7,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10754110",
-                "hand_pos": 7,
-                "player": "a"
-              }
-            }
-          },
-          {
-            "i": 1,
-            "deckA": "meta-rune-test-subject",
-            "deckB": "meta-sword-rally",
-            "turn": 4,
-            "ms": 830.7000000001863,
-            "actionJson": "{\"play\":{\"card\":\"10932110\",\"hand_pos\":0,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10932110",
-                "hand_pos": 0,
-                "player": "a"
-              }
-            }
-          },
-          {
-            "i": 2,
-            "deckA": "meta-haven-evo",
-            "deckB": "meta-abyss-midrange",
-            "turn": 8,
-            "ms": 2032.5999999998603,
-            "actionJson": "{\"play\":{\"card\":\"10863210\",\"hand_pos\":2,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10863210",
-                "hand_pos": 2,
-                "player": "a"
-              }
-            }
-          },
-          {
-            "i": 3,
-            "deckA": "meta-dragon-ramp",
-            "deckB": "meta-portal-cutthroat",
-            "turn": 4,
-            "ms": 227.60000000009313,
-            "actionJson": "{\"play\":{\"card\":\"10444120\",\"hand_pos\":0,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10444120",
-                "hand_pos": 0,
-                "player": "a"
-              }
-            }
-          },
-          {
-            "i": 4,
-            "deckA": "meta-forest-combo",
-            "deckB": "meta-haven-amulet",
-            "turn": 9,
-            "ms": 3340.8000000000466,
-            "actionJson": "{\"play\":{\"card\":\"10714110\",\"hand_pos\":0,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10714110",
-                "hand_pos": 0,
-                "player": "a"
-              }
-            }
-          },
-          {
-            "i": 5,
-            "deckA": "meta-sword-loot",
-            "deckB": "meta-rune-spell",
-            "turn": 8,
-            "ms": 1922.9000000001397,
-            "actionJson": "{\"play\":{\"card\":\"10923110\",\"hand_pos\":0,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10923110",
-                "hand_pos": 0,
-                "player": "a"
-              }
-            }
-          },
-          {
-            "i": 6,
-            "deckA": "meta-portal-evo",
-            "deckB": "meta-dragon-aggro",
-            "turn": 5,
-            "ms": 1085,
-            "actionJson": "{\"play\":{\"card\":\"10874120\",\"hand_pos\":0,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10874120",
-                "hand_pos": 0,
-                "player": "a"
-              }
-            }
-          },
-          {
-            "i": 7,
-            "deckA": "meta-abyss-aggro",
-            "deckB": "meta-rune-crystal",
-            "turn": 7,
-            "ms": 1291,
-            "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":{\"slot\":3}}}",
-            "action": {
-              "attack": {
-                "attacker_slot": 0,
-                "player": "a",
-                "target": {
-                  "slot": 3
-                }
-              }
-            }
-          },
-          {
-            "i": 8,
-            "deckA": "meta-portal-af",
-            "deckB": "meta-forest-combo",
-            "turn": 5,
-            "ms": 4870,
-            "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":{\"slot\":1}}}",
-            "action": {
-              "attack": {
-                "attacker_slot": 0,
-                "player": "a",
-                "target": {
-                  "slot": 1
-                }
-              }
-            }
-          },
-          {
-            "i": 9,
-            "deckA": "meta-rune-spell",
-            "deckB": "meta-abyss-midrange",
-            "turn": 9,
-            "ms": 1558.3999999999069,
-            "actionJson": "{\"play\":{\"card\":\"10833110\",\"hand_pos\":1,\"player\":\"a\"}}",
-            "action": {
-              "play": {
-                "card": "10833110",
-                "hand_pos": 1,
-                "player": "a"
-              }
-            }
-          }
-        ],
-        "peakHeap": 33100000,
-        "afterHeap": 33100000
-      }
-    },
-    {
-      "label": "max",
+      "label": "max_today",
       "run": 1,
       "json": {
         "spec": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=2,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1200",
-        "wasmVersion": "825cd438aead5a1cd2bdf747dffd447ca050855c",
+        "wasmVersion": "eeb26ecbe80b283d658f1e3222175faa9dd4ce9e",
         "cores": 4,
         "poolCores": 4,
         "oneCore": {
-          "medianMs": 4931.5,
-          "maxMs": 38515.30000000005,
-          "totalSec": 90.66939999999991,
+          "medianMs": 4780.850000000093,
+          "maxMs": 36059,
+          "totalSec": 85.36870000000019,
           "fingerprint": "fe0e5d9e4765"
         },
         "pool": {
-          "medianMs": 2683.1500000001397,
-          "maxMs": 18640.5,
-          "totalSec": 49.674399999999906,
+          "medianMs": 1792.5500000000466,
+          "maxMs": 12871.699999999953,
+          "totalSec": 30.762899999999906,
           "fingerprint": "fe0e5d9e4765"
         },
-        "speedUp": 1.8379516612935332,
+        "speedUp": 2.667066469554528,
         "sameMoves": true,
         "fingerprint": "fe0e5d9e4765",
         "lines": [
@@ -212,7 +31,7 @@
             "deckA": "meta-abyss-midrange",
             "deckB": "meta-rune-test-subject",
             "turn": 6,
-            "ms": 2123.1999999997206,
+            "ms": 1189.5,
             "actionJson": "{\"play\":{\"card\":\"10754110\",\"hand_pos\":7,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -227,7 +46,7 @@
             "deckA": "meta-rune-test-subject",
             "deckB": "meta-sword-rally",
             "turn": 4,
-            "ms": 1247.5999999996275,
+            "ms": 651.6999999999534,
             "actionJson": "{\"play\":{\"card\":\"10932110\",\"hand_pos\":0,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -242,7 +61,7 @@
             "deckA": "meta-haven-evo",
             "deckB": "meta-abyss-midrange",
             "turn": 8,
-            "ms": 2528.2000000001863,
+            "ms": 1556.3000000000466,
             "actionJson": "{\"play\":{\"card\":\"10863210\",\"hand_pos\":2,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -257,7 +76,7 @@
             "deckA": "meta-dragon-ramp",
             "deckB": "meta-portal-cutthroat",
             "turn": 4,
-            "ms": 518,
+            "ms": 280.5999999998603,
             "actionJson": "{\"play\":{\"card\":\"10444120\",\"hand_pos\":0,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -272,7 +91,7 @@
             "deckA": "meta-forest-combo",
             "deckB": "meta-haven-amulet",
             "turn": 9,
-            "ms": 8668.100000000093,
+            "ms": 5294.300000000047,
             "actionJson": "{\"play\":{\"card\":\"10503210\",\"hand_pos\":5,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -287,7 +106,7 @@
             "deckA": "meta-sword-loot",
             "deckB": "meta-rune-spell",
             "turn": 8,
-            "ms": 6679.200000000186,
+            "ms": 3339.8000000000466,
             "actionJson": "{\"play\":{\"card\":\"90021320\",\"hand_pos\":2,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -302,7 +121,7 @@
             "deckA": "meta-portal-evo",
             "deckB": "meta-dragon-aggro",
             "turn": 5,
-            "ms": 2411.7999999998137,
+            "ms": 1453.3000000000466,
             "actionJson": "{\"play\":{\"card\":\"10874110\",\"hand_pos\":1,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -317,7 +136,7 @@
             "deckA": "meta-abyss-aggro",
             "deckB": "meta-rune-crystal",
             "turn": 7,
-            "ms": 4019.7000000001863,
+            "ms": 2028.8000000000466,
             "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":{\"slot\":3}}}",
             "action": {
               "attack": {
@@ -334,7 +153,7 @@
             "deckA": "meta-portal-af",
             "deckB": "meta-forest-combo",
             "turn": 5,
-            "ms": 18640.5,
+            "ms": 12871.699999999953,
             "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":\"leader\"}}",
             "action": {
               "attack": {
@@ -349,7 +168,7 @@
             "deckA": "meta-rune-spell",
             "deckB": "meta-abyss-midrange",
             "turn": 9,
-            "ms": 2838.100000000093,
+            "ms": 2096.899999999907,
             "actionJson": "{\"play\":{\"card\":\"10833110\",\"hand_pos\":1,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -365,35 +184,35 @@
       }
     },
     {
-      "label": "strong",
-      "run": 2,
+      "label": "candidate",
+      "run": 1,
       "json": {
-        "spec": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256",
-        "wasmVersion": "825cd438aead5a1cd2bdf747dffd447ca050855c",
+        "spec": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600",
+        "wasmVersion": "eeb26ecbe80b283d658f1e3222175faa9dd4ce9e",
         "cores": 4,
         "poolCores": 4,
         "oneCore": {
-          "medianMs": 2874.9499999999534,
-          "maxMs": 12208.200000000186,
-          "totalSec": 37.44560000000102,
-          "fingerprint": "c91f11608e81"
+          "medianMs": 8409.199999999953,
+          "maxMs": 74575.29999999981,
+          "totalSec": 171.0637999999996,
+          "fingerprint": "38173e964182"
         },
         "pool": {
-          "medianMs": 1325.6999999999534,
-          "maxMs": 4778.600000000093,
-          "totalSec": 19.38839999999991,
-          "fingerprint": "c91f11608e81"
+          "medianMs": 2927.8499999999767,
+          "maxMs": 25311.600000000093,
+          "totalSec": 57.75650000000023,
+          "fingerprint": "38173e964182"
         },
-        "speedUp": 2.168627894697182,
+        "speedUp": 2.872141673924559,
         "sameMoves": true,
-        "fingerprint": "c91f11608e81",
+        "fingerprint": "38173e964182",
         "lines": [
           {
             "i": 0,
             "deckA": "meta-abyss-midrange",
             "deckB": "meta-rune-test-subject",
             "turn": 6,
-            "ms": 1005.4000000003725,
+            "ms": 2043.1999999999534,
             "actionJson": "{\"play\":{\"card\":\"10754110\",\"hand_pos\":7,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -408,7 +227,7 @@
             "deckA": "meta-rune-test-subject",
             "deckB": "meta-sword-rally",
             "turn": 4,
-            "ms": 699.8999999999069,
+            "ms": 1044.8000000000466,
             "actionJson": "{\"play\":{\"card\":\"10932110\",\"hand_pos\":0,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -423,7 +242,7 @@
             "deckA": "meta-haven-evo",
             "deckB": "meta-abyss-midrange",
             "turn": 8,
-            "ms": 2430.5,
+            "ms": 2169.3000000000466,
             "actionJson": "{\"play\":{\"card\":\"10863210\",\"hand_pos\":2,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -438,7 +257,7 @@
             "deckA": "meta-dragon-ramp",
             "deckB": "meta-portal-cutthroat",
             "turn": 4,
-            "ms": 345.60000000009313,
+            "ms": 611.9000000001397,
             "actionJson": "{\"play\":{\"card\":\"10444120\",\"hand_pos\":0,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -453,12 +272,12 @@
             "deckA": "meta-forest-combo",
             "deckB": "meta-haven-amulet",
             "turn": 9,
-            "ms": 3816.5,
-            "actionJson": "{\"play\":{\"card\":\"10714110\",\"hand_pos\":0,\"player\":\"a\"}}",
+            "ms": 10145.300000000047,
+            "actionJson": "{\"play\":{\"card\":\"10814110\",\"hand_pos\":8,\"player\":\"a\"}}",
             "action": {
               "play": {
-                "card": "10714110",
-                "hand_pos": 0,
+                "card": "10814110",
+                "hand_pos": 8,
                 "player": "a"
               }
             }
@@ -468,7 +287,7 @@
             "deckA": "meta-sword-loot",
             "deckB": "meta-rune-spell",
             "turn": 8,
-            "ms": 2380.6999999997206,
+            "ms": 6257.699999999953,
             "actionJson": "{\"play\":{\"card\":\"10923110\",\"hand_pos\":0,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -483,12 +302,12 @@
             "deckA": "meta-portal-evo",
             "deckB": "meta-dragon-aggro",
             "turn": 5,
-            "ms": 1279.7999999998137,
-            "actionJson": "{\"play\":{\"card\":\"10874120\",\"hand_pos\":0,\"player\":\"a\"}}",
+            "ms": 2416.3000000000466,
+            "actionJson": "{\"play\":{\"card\":\"10874110\",\"hand_pos\":1,\"player\":\"a\"}}",
             "action": {
               "play": {
-                "card": "10874120",
-                "hand_pos": 0,
+                "card": "10874110",
+                "hand_pos": 1,
                 "player": "a"
               }
             }
@@ -498,7 +317,7 @@
             "deckA": "meta-abyss-aggro",
             "deckB": "meta-rune-crystal",
             "turn": 7,
-            "ms": 1296.1999999997206,
+            "ms": 4317,
             "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":{\"slot\":3}}}",
             "action": {
               "attack": {
@@ -515,15 +334,13 @@
             "deckA": "meta-portal-af",
             "deckB": "meta-forest-combo",
             "turn": 5,
-            "ms": 4778.600000000093,
-            "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":{\"slot\":1}}}",
+            "ms": 25311.600000000093,
+            "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":\"leader\"}}",
             "action": {
               "attack": {
                 "attacker_slot": 0,
                 "player": "a",
-                "target": {
-                  "slot": 1
-                }
+                "target": "leader"
               }
             }
           },
@@ -532,7 +349,7 @@
             "deckA": "meta-rune-spell",
             "deckB": "meta-abyss-midrange",
             "turn": 9,
-            "ms": 1355.2000000001863,
+            "ms": 3439.399999999907,
             "actionJson": "{\"play\":{\"card\":\"10833110\",\"hand_pos\":1,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -548,26 +365,26 @@
       }
     },
     {
-      "label": "max",
+      "label": "max_today",
       "run": 2,
       "json": {
         "spec": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=2,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1200",
-        "wasmVersion": "825cd438aead5a1cd2bdf747dffd447ca050855c",
+        "wasmVersion": "eeb26ecbe80b283d658f1e3222175faa9dd4ce9e",
         "cores": 4,
         "poolCores": 4,
         "oneCore": {
-          "medianMs": 4917.100000000093,
-          "maxMs": 38425.299999999814,
-          "totalSec": 90.42600000000047,
+          "medianMs": 4835.699999999953,
+          "maxMs": 35963.30000000028,
+          "totalSec": 84.99750000000047,
           "fingerprint": "fe0e5d9e4765"
         },
         "pool": {
-          "medianMs": 2662.5,
-          "maxMs": 21949.100000000093,
-          "totalSec": 53.77249999999953,
+          "medianMs": 1796.5,
+          "maxMs": 12616.400000000373,
+          "totalSec": 30.1175,
           "fingerprint": "fe0e5d9e4765"
         },
-        "speedUp": 1.8467981220657628,
+        "speedUp": 2.691733927080408,
         "sameMoves": true,
         "fingerprint": "fe0e5d9e4765",
         "lines": [
@@ -576,7 +393,7 @@
             "deckA": "meta-abyss-midrange",
             "deckB": "meta-rune-test-subject",
             "turn": 6,
-            "ms": 2658.100000000093,
+            "ms": 1182.2999999998137,
             "actionJson": "{\"play\":{\"card\":\"10754110\",\"hand_pos\":7,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -591,7 +408,7 @@
             "deckA": "meta-rune-test-subject",
             "deckB": "meta-sword-rally",
             "turn": 4,
-            "ms": 1217,
+            "ms": 627.3999999999069,
             "actionJson": "{\"play\":{\"card\":\"10932110\",\"hand_pos\":0,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -606,7 +423,7 @@
             "deckA": "meta-haven-evo",
             "deckB": "meta-abyss-midrange",
             "turn": 8,
-            "ms": 2517.5,
+            "ms": 1504.6000000000931,
             "actionJson": "{\"play\":{\"card\":\"10863210\",\"hand_pos\":2,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -621,7 +438,7 @@
             "deckA": "meta-dragon-ramp",
             "deckB": "meta-portal-cutthroat",
             "turn": 4,
-            "ms": 705.7999999998137,
+            "ms": 271.1999999997206,
             "actionJson": "{\"play\":{\"card\":\"10444120\",\"hand_pos\":0,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -636,7 +453,7 @@
             "deckA": "meta-forest-combo",
             "deckB": "meta-haven-amulet",
             "turn": 9,
-            "ms": 10214.69999999972,
+            "ms": 4983.299999999814,
             "actionJson": "{\"play\":{\"card\":\"10503210\",\"hand_pos\":5,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -651,7 +468,7 @@
             "deckA": "meta-sword-loot",
             "deckB": "meta-rune-spell",
             "turn": 8,
-            "ms": 6039.5,
+            "ms": 3323.7000000001863,
             "actionJson": "{\"play\":{\"card\":\"90021320\",\"hand_pos\":2,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -666,7 +483,7 @@
             "deckA": "meta-portal-evo",
             "deckB": "meta-dragon-aggro",
             "turn": 5,
-            "ms": 2666.899999999907,
+            "ms": 1406.6000000000931,
             "actionJson": "{\"play\":{\"card\":\"10874110\",\"hand_pos\":1,\"player\":\"a\"}}",
             "action": {
               "play": {
@@ -681,7 +498,7 @@
             "deckA": "meta-abyss-aggro",
             "deckB": "meta-rune-crystal",
             "turn": 7,
-            "ms": 3736.5,
+            "ms": 2088.399999999907,
             "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":{\"slot\":3}}}",
             "action": {
               "attack": {
@@ -698,7 +515,7 @@
             "deckA": "meta-portal-af",
             "deckB": "meta-forest-combo",
             "turn": 5,
-            "ms": 21949.100000000093,
+            "ms": 12616.400000000373,
             "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":\"leader\"}}",
             "action": {
               "attack": {
@@ -713,7 +530,188 @@
             "deckA": "meta-rune-spell",
             "deckB": "meta-abyss-midrange",
             "turn": 9,
-            "ms": 2067.399999999907,
+            "ms": 2113.600000000093,
+            "actionJson": "{\"play\":{\"card\":\"10833110\",\"hand_pos\":1,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10833110",
+                "hand_pos": 1,
+                "player": "a"
+              }
+            }
+          }
+        ],
+        "peakHeap": 33100000,
+        "afterHeap": 33100000
+      }
+    },
+    {
+      "label": "candidate",
+      "run": 2,
+      "json": {
+        "spec": "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600",
+        "wasmVersion": "eeb26ecbe80b283d658f1e3222175faa9dd4ce9e",
+        "cores": 4,
+        "poolCores": 4,
+        "oneCore": {
+          "medianMs": 8479.90000000014,
+          "maxMs": 73640.30000000028,
+          "totalSec": 169.30850000000092,
+          "fingerprint": "38173e964182"
+        },
+        "pool": {
+          "medianMs": 2940.9499999999534,
+          "maxMs": 24657.700000000186,
+          "totalSec": 58.154300000000745,
+          "fingerprint": "38173e964182"
+        },
+        "speedUp": 2.8833880208777005,
+        "sameMoves": true,
+        "fingerprint": "38173e964182",
+        "lines": [
+          {
+            "i": 0,
+            "deckA": "meta-abyss-midrange",
+            "deckB": "meta-rune-test-subject",
+            "turn": 6,
+            "ms": 2118.6999999997206,
+            "actionJson": "{\"play\":{\"card\":\"10754110\",\"hand_pos\":7,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10754110",
+                "hand_pos": 7,
+                "player": "a"
+              }
+            }
+          },
+          {
+            "i": 1,
+            "deckA": "meta-rune-test-subject",
+            "deckB": "meta-sword-rally",
+            "turn": 4,
+            "ms": 1105.5,
+            "actionJson": "{\"play\":{\"card\":\"10932110\",\"hand_pos\":0,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10932110",
+                "hand_pos": 0,
+                "player": "a"
+              }
+            }
+          },
+          {
+            "i": 2,
+            "deckA": "meta-haven-evo",
+            "deckB": "meta-abyss-midrange",
+            "turn": 8,
+            "ms": 2264.9000000003725,
+            "actionJson": "{\"play\":{\"card\":\"10863210\",\"hand_pos\":2,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10863210",
+                "hand_pos": 2,
+                "player": "a"
+              }
+            }
+          },
+          {
+            "i": 3,
+            "deckA": "meta-dragon-ramp",
+            "deckB": "meta-portal-cutthroat",
+            "turn": 4,
+            "ms": 625.5,
+            "actionJson": "{\"play\":{\"card\":\"10444120\",\"hand_pos\":0,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10444120",
+                "hand_pos": 0,
+                "player": "a"
+              }
+            }
+          },
+          {
+            "i": 4,
+            "deckA": "meta-forest-combo",
+            "deckB": "meta-haven-amulet",
+            "turn": 9,
+            "ms": 10711.600000000093,
+            "actionJson": "{\"play\":{\"card\":\"10814110\",\"hand_pos\":8,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10814110",
+                "hand_pos": 8,
+                "player": "a"
+              }
+            }
+          },
+          {
+            "i": 5,
+            "deckA": "meta-sword-loot",
+            "deckB": "meta-rune-spell",
+            "turn": 8,
+            "ms": 6502.100000000093,
+            "actionJson": "{\"play\":{\"card\":\"10923110\",\"hand_pos\":0,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10923110",
+                "hand_pos": 0,
+                "player": "a"
+              }
+            }
+          },
+          {
+            "i": 6,
+            "deckA": "meta-portal-evo",
+            "deckB": "meta-dragon-aggro",
+            "turn": 5,
+            "ms": 2357.399999999907,
+            "actionJson": "{\"play\":{\"card\":\"10874110\",\"hand_pos\":1,\"player\":\"a\"}}",
+            "action": {
+              "play": {
+                "card": "10874110",
+                "hand_pos": 1,
+                "player": "a"
+              }
+            }
+          },
+          {
+            "i": 7,
+            "deckA": "meta-abyss-aggro",
+            "deckB": "meta-rune-crystal",
+            "turn": 7,
+            "ms": 4286.4000000003725,
+            "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":{\"slot\":3}}}",
+            "action": {
+              "attack": {
+                "attacker_slot": 0,
+                "player": "a",
+                "target": {
+                  "slot": 3
+                }
+              }
+            }
+          },
+          {
+            "i": 8,
+            "deckA": "meta-portal-af",
+            "deckB": "meta-forest-combo",
+            "turn": 5,
+            "ms": 24657.700000000186,
+            "actionJson": "{\"attack\":{\"attacker_slot\":0,\"player\":\"a\",\"target\":\"leader\"}}",
+            "action": {
+              "attack": {
+                "attacker_slot": 0,
+                "player": "a",
+                "target": "leader"
+              }
+            }
+          },
+          {
+            "i": 9,
+            "deckA": "meta-rune-spell",
+            "deckB": "meta-abyss-midrange",
+            "turn": 9,
+            "ms": 3524.5,
             "actionJson": "{\"play\":{\"card\":\"10833110\",\"hand_pos\":1,\"player\":\"a\"}}",
             "action": {
               "play": {
