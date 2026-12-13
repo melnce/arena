@@ -42,6 +42,8 @@ import {
   resetBotWorkerGameState,
   resetBestofDriver,
   bestofThinkingProgress,
+  lastBestofTrace,
+  benchDecideAtPosition,
   shouldUseBotWorker,
   terminateBotWorker,
 } from "./bot-client.ts";
@@ -360,6 +362,15 @@ function exposeArena(): void {
     resetMaxTurnGuard,
     servedMax: () => __SERVED_MAX__,
     servedStrong: () => __SERVED_STRONG__,
+    lastBestofTrace: () => lastBestofTrace(),
+    benchDecideAtPosition: (body, policy, botSeed, cores, opts) =>
+      benchDecideAtPosition(
+        body as Parameters<typeof benchDecideAtPosition>[0],
+        policy,
+        botSeed,
+        cores,
+        opts,
+      ),
     storeCaptureNow: () => storeCaptureNowForTest(),
     mountNamedCounter: (vars) => {
       const host = document.getElementById("blueBoard") ?? document.body;

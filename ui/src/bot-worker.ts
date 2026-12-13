@@ -457,36 +457,41 @@ function handleBench(req: BenchRequest): BenchReply {
   return { type: "bench-done", id: req.id, lines, version: version() };
 }
 
+let inboundChain: Promise<void> = Promise.resolve();
+
 self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
-  void ensureWasm().then(() => {
-    const msg = ev.data;
-    if (msg.type === "decide") {
-      const reply = handleDecide(msg);
-      self.postMessage(reply);
-    } else if (msg.type === "prepare") {
-      const reply = handlePrepare(msg);
-      self.postMessage(reply);
-    } else if (
-      msg.type === "h0JobStart" ||
-      msg.type === "h0KillDet" ||
-      msg.type === "h0KillRoll" ||
-      msg.type === "h0JobKillDet" ||
-      msg.type === "h0JobKillRoll" ||
-      msg.type === "h0JobWorld" ||
-      msg.type === "h0JobFinish" ||
-      msg.type === "enterPlan" ||
-      msg.type === "applyPlanAction" ||
-      msg.type === "clearPlan" ||
-      msg.type === "planContinues" ||
-      msg.type === "planJudge" ||
-      msg.type === "planViewKey" ||
-      msg.type === "release"
-    ) {
-      const reply = handlePoolJob(msg);
-      self.postMessage(reply);
-    } else if (msg.type === "bench") {
-      const reply = handleBench(msg);
-      self.postMessage(reply);
-    }
-  });
+  const msg = ev.data;
+  inboundChain = inboundChain
+    .then(async () => {
+      await ensureWasm();
+      if (msg.type === "decide") {
+        self.postMessage(handleDecide(msg));
+      } else if (msg.type === "prepare") {
+        self.postMessage(handlePrepare(msg));
+      } else if (
+        msg.type === "h0JobStart" ||
+        msg.type === "h0KillDet" ||
+        msg.type === "h0KillRoll" ||
+        msg.type === "h0JobKillDet" ||
+        msg.type === "h0JobKillRoll" ||
+        msg.type === "h0JobWorld" ||
+        msg.type === "h0JobFinish" ||
+        msg.type === "enterPlan" ||
+        msg.type === "applyPlanAction" ||
+        msg.type === "clearPlan" ||
+        msg.type === "planContinues" ||
+        msg.type === "planJudge" ||
+        msg.type === "planViewKey" ||
+        msg.type === "release"
+      ) {
+        self.postMessage(handlePoolJob(msg));
+      } else if (msg.type === "bench") {
+        self.postMessage(handleBench(msg));
+      }
+    })
+    .catch((err) => {
+      const id = "id" in msg ? msg.id : 0;
+      const message = err instanceof Error ? err.message : String(err);
+      self.postMessage({ type: "error", id, message } satisfies WorkerOutbound);
+    });
 };

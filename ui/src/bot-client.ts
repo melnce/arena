@@ -11,6 +11,7 @@ import type {
 import {
   bestofThinkingProgress,
   decideBestof,
+  lastBestofTrace,
   resetBestofDriver,
   specBestof,
   stripBestofKeys,
@@ -18,7 +19,7 @@ import {
   type BestofPool,
 } from "./bestof-driver.ts";
 
-export { bestofThinkingProgress, resetBestofDriver };
+export { bestofThinkingProgress, lastBestofTrace, resetBestofDriver };
 import {
   applyAction,
   botPolicyFor,
@@ -81,17 +82,30 @@ function resetPoolSlotReadies(pool: Worker[]): void {
   poolSlotReady.delete(pool);
 }
 
-function chainWorkerReady(pool: Worker[], workerIndex: number, tail: Promise<unknown>): void {
+/**
+ * Claim worker `workerIndex` exclusively: later jobs wait until `fn` finishes.
+ * The claim is queued before awaiting the previous owner, so two callers cannot
+ * both observe a resolved slot and post overlapping messages.
+ */
+async function withWorkerSlot<T>(
+  pool: Worker[],
+  workerIndex: number,
+  fn: () => Promise<T>,
+): Promise<T> {
   ensureSlotCount(pool, workerIndex + 1);
   const ready = slotReadies(pool);
-  ready[workerIndex] = ready[workerIndex].then(async () => {
-    await tail;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
   });
-}
-
-async function awaitWorkerReady(pool: Worker[], workerIndex: number): Promise<void> {
-  ensureSlotCount(pool, workerIndex + 1);
-  await slotReadies(pool)[workerIndex];
+  const prev = ready[workerIndex]!;
+  ready[workerIndex] = prev.then(() => held);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 const BOT_CORES_STORAGE = "svwb.botCores";
@@ -358,30 +372,31 @@ async function prepareWorker(
   botSeed: string,
   worldSeedBump: number,
 ): Promise<void> {
-  await awaitWorkerReady(pool, workerIndex);
-  const w = pool[workerIndex]!;
-  const req: PrepareRequest = {
-    type: "prepare",
-    id,
-    seed: body.seed,
-    deckA: body.deckA,
-    deckB: body.deckB,
-    first: body.first,
-    actions: body.actions,
-    hash: body.hash,
-    policy,
-    botSeed,
-    worldSeedBump,
-  };
-  const busy = trackPoolBusy(pool);
-  try {
-    await postAndWait<PrepareReply>(w, req, id, (data) => {
-      if (data.type === "prepared" || data.type === "error") return data as PrepareReply;
-      return null;
-    });
-  } finally {
-    busy.done();
-  }
+  await withWorkerSlot(pool, workerIndex, async () => {
+    const w = pool[workerIndex]!;
+    const req: PrepareRequest = {
+      type: "prepare",
+      id,
+      seed: body.seed,
+      deckA: body.deckA,
+      deckB: body.deckB,
+      first: body.first,
+      actions: body.actions,
+      hash: body.hash,
+      policy,
+      botSeed,
+      worldSeedBump,
+    };
+    const busy = trackPoolBusy(pool);
+    try {
+      await postAndWait<PrepareReply>(w, req, id, (data) => {
+        if (data.type === "prepared" || data.type === "error") return data as PrepareReply;
+        return null;
+      });
+    } finally {
+      busy.done();
+    }
+  });
 }
 
 async function poolJob<T extends PoolJobReply>(
@@ -391,23 +406,26 @@ async function poolJob<T extends PoolJobReply>(
   msg: object,
   match: (data: WorkerOutbound) => T | null,
 ): Promise<T> {
-  await awaitWorkerReady(pool, workerIndex);
-  const w = pool[workerIndex]!;
-  const busy = trackPoolBusy(pool);
-  try {
-    return await postAndWait<T>(w, msg, id, match);
-  } finally {
-    busy.done();
-  }
+  return withWorkerSlot(pool, workerIndex, async () => {
+    const w = pool[workerIndex]!;
+    const busy = trackPoolBusy(pool);
+    try {
+      return await postAndWait<T>(w, msg, id, match);
+    } finally {
+      busy.done();
+    }
+  });
 }
 
 async function releaseWorker(pool: Worker[], workerIndex: number, id: number): Promise<void> {
   const w = pool[workerIndex];
   if (!w) return;
   try {
-    await postAndWait(w, { type: "release", id }, id, (data) => {
-      if (data.type === "released" || data.type === "error") return data;
-      return null;
+    await withWorkerSlot(pool, workerIndex, async () => {
+      await postAndWait(w, { type: "release", id }, id, (data) => {
+        if (data.type === "released" || data.type === "error") return data;
+        return null;
+      });
     });
   } catch {
     /* ignore release errors */
@@ -439,6 +457,7 @@ async function drivePreparedH0Job(
   const t0 = performance.now();
   const fields = targetFields(target);
   const startMsgId = allocId();
+  let pendingKillRoll: Promise<PoolJobReply> | null = null;
   let start = await poolJob(
     pool,
     0,
@@ -470,7 +489,7 @@ async function drivePreparedH0Job(
           if (data.type === "outcome" || data.type === "error") return data;
           return null;
         });
-        chainWorkerReady(pool, 1, rollP);
+        pendingKillRoll = rollP;
         rollP.then((roll) => {
           if (roll.type === "outcome") rollOutcome = roll.outcomeJson;
         });
@@ -494,6 +513,7 @@ async function drivePreparedH0Job(
         if (!rollOutcome) {
           if (rollP) {
             const roll = await rollP;
+            pendingKillRoll = null;
             if (roll.type !== "outcome") throw new Error("kill roll failed");
             rollOutcome = roll.outcomeJson;
           } else {
@@ -557,9 +577,8 @@ async function drivePreparedH0Job(
       const k = budgets.length;
       const outcomes: unknown[] = new Array(k);
       let nextR = 0;
-      const worldWorkers = Array.from({ length: W }, (_, j) => j);
       await Promise.all(
-        worldWorkers.map(async (wi) => {
+        Array.from({ length: W }, async (_, wi) => {
           while (true) {
             const r = nextR++;
             if (r >= k) break;
@@ -579,6 +598,9 @@ async function drivePreparedH0Job(
           }
         }),
       );
+      for (let r = 0; r < k; r++) {
+        if (outcomes[r] == null) throw new Error(`missing world ${r}`);
+      }
       const finishId = allocId();
       start = await poolJob(
         pool,
@@ -596,6 +618,10 @@ async function drivePreparedH0Job(
   }
 
   if (start.type !== "decided") throw new Error("pool decide failed");
+  // Kill-roll on worker 1 may still be in flight after a det take. The
+  // per-worker slot holds until it finishes; do not await it here or a
+  // lethal would pay tkroll latency.
+  void pendingKillRoll;
   return {
     action: start.action,
     engineAction: start.engineAction,
@@ -1143,6 +1169,7 @@ export async function benchDecideAtPosition(
   policy: string,
   botSeed: string,
   cores: number,
+  opts?: { forcePool?: boolean },
 ): Promise<{ actionJson: string; ms: number }> {
   if (specBestof(policy) > 1) {
     resetBestofDriver();
@@ -1190,11 +1217,13 @@ export async function benchDecideAtPosition(
       game.free();
     }
   }
-  if (cores <= 1) {
+  if (cores <= 1 && !opts?.forcePool) {
     const id = benchNextRequestId++;
     const decided = await runSingleWorkerDecide(body, policy, botSeed, id, false, 0, benchWorkers);
     return { actionJson: JSON.stringify(decided.action), ms: decided.ms };
   }
-  const decided = await runPoolDecide(body, policy, botSeed, 0, cores, { workerPool: benchWorkers });
+  const decided = await runPoolDecide(body, policy, botSeed, 0, Math.max(1, cores), {
+    workerPool: benchWorkers,
+  });
   return { actionJson: JSON.stringify(decided.action), ms: decided.ms };
 }
