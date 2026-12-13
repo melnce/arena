@@ -29,6 +29,7 @@ pub use explain::{
     MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
+pub use h0::job::bestof::{bot_plan_view_eq, bot_plan_view_key};
 pub use h0::job::{
     kill_det, kill_roll, world, H0Job, JobStep, KillDetOutcome, KillRollOutcome, WorldOutcome,
 };
@@ -459,6 +460,15 @@ fn h0_spec(h: &H0) -> String {
     if h.hreadm != def.hreadm {
         parts.push(format!("hreadm={}", h.hreadm));
     }
+    if h.bestof != def.bestof {
+        parts.push(format!("bestof={}", h.bestof));
+    }
+    if h.bestofk != def.bestofk {
+        parts.push(format!("bestofk={}", h.bestofk));
+    }
+    if h.bestofre != def.bestofre {
+        parts.push(format!("bestofre={}", h.bestofre));
+    }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
         MullMode::Random => parts.push("mull=random".to_string()),
@@ -543,6 +553,9 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.deal == b.deal
         && a.hread == b.hread
         && a.hreadm == b.hreadm
+        && a.bestof == b.bestof
+        && a.bestofk == b.bestofk
+        && a.bestofre == b.bestofre
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -848,6 +861,24 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.hreadm = v;
             }
+            "bestof" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("bestof out of range '{val}'"));
+                }
+                h.bestof = v;
+            }
+            "bestofk" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("bestofk out of range '{val}'"));
+                }
+                h.bestofk = v;
+            }
+            "bestofre" => {
+                let v: u32 = parse_num(val)?;
+                h.bestofre = v;
+            }
             "mull" => match val {
                 "builtin" => {
                     h.mull = MullMode::Table;
@@ -955,6 +986,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     if h.order.is_none() {
         h.oorder = false;
+    }
+    if h.bestof > 1 && h.hread.is_some() {
+        return Err("bestof>1 with hread enabled".to_string());
     }
     Ok(h)
 }
