@@ -46,7 +46,7 @@
     },
     "keep_partner": {
       "mode": "forbid",
-      "description": "R2: On the turn before Thestae can be played and evolved, keep one 1-cost card in hand (Thestae's fanfare + that play = Combo 3 so the crest ticks the same turn). Forbid spending the last 1-cost.",
+      "description": "R2: On the turn before Thestae can be played and evolved, keep one 1-cost card in hand so the evolve turn can reach Combo 3 (1-cost then Thestae: play increment + fanfare = 3). First-player T5 has 5 PP for that pair; second-player T4 does not without bonus PP. Forbid spending the last 1-cost.",
       "plies_apply": 1487,
       "plies_broken": 160,
       "plies_constrain": 570,
@@ -658,6 +658,44 @@
           51
         ]
       ]
+    },
+    "hold_early_pp": {
+      "mode": "forbid",
+      "description": "R6: As second player, keep the early Bonus PP charge (usable while turns_taken < 6) for the Thestae evolve turn (T4). Then 4 + 1 PP plays Thestae and a 1-cost, Combo 3, crest ticks EOT. Forbid activating BonusPp before evolve while Thestae is in hand and a 1-cost is in hand or still in the deck with a draw left.",
+      "plies_apply": 421,
+      "plies_broken": 368,
+      "plies_constrain": 421,
+      "break_rate": 0.8741092636579573,
+      "turns_apply": 373,
+      "turns_broken": 368,
+      "turns_constrain": 373,
+      "by_turn": {
+        "1": {
+          "applies": 248,
+          "broken": 214
+        },
+        "2": {
+          "applies": 120,
+          "broken": 110
+        },
+        "3": {
+          "applies": 53,
+          "broken": 44
+        }
+      },
+      "by_seat_role": {
+        "second": {
+          "applies": 421,
+          "broken": 368
+        }
+      },
+      "broken_patterns": [
+        [
+          "bonus_pp",
+          368
+        ]
+      ],
+      "broken_cards": []
     }
   }
 }

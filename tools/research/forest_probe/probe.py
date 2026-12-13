@@ -64,7 +64,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--collect-all",
         action="store_true",
-        help="collect positions for every registered rule (R1–R5)",
+        help="collect positions for every registered rule (R1–R6)",
     )
     p.add_argument("--policy", default=None, help="M' spec for both arms and playout")
     p.add_argument("--playout-policy", default=None, help="default: same as --policy")

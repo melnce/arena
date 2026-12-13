@@ -397,6 +397,51 @@ def one_cost_in_hand(full: dict[str, Any], seat: str) -> list[dict[str, Any]]:
     return [c for c in hand_entries(full, seat) if is_one_cost_card(c)]
 
 
+def one_cost_in_deck(full: dict[str, Any], seat: str) -> list[dict[str, Any]]:
+    return [c for c in deck_entries(full, seat) if is_one_cost_card(c)]
+
+
+def one_cost_likely_by_evolve(full: dict[str, Any], seat: str) -> bool:
+    """True if a 1-cost is in hand, or still in the deck with at least one
+    draw left before/on the evolve turn (this list has twelve 1-drops)."""
+    if one_cost_in_hand(full, seat):
+        return True
+    info = player_evolve(full, seat)
+    draws_left = max(0, int(info["evolve_at"]) - int(info["turns_taken"]))
+    return draws_left >= 1 and bool(one_cost_in_deck(full, seat))
+
+
+def bonus_pp_early_charge(full: dict[str, Any], seat: str) -> bool:
+    p = _player(full, seat)
+    if p.get("pp_bonus_early") is not None:
+        return bool(p["pp_bonus_early"])
+    bpp = p.get("bonus_pp") or {}
+    if isinstance(bpp, dict) and "early_charge" in bpp:
+        return bool(bpp["early_charge"])
+    return False
+
+
+def bonus_pp_active(full: dict[str, Any], seat: str) -> bool:
+    p = _player(full, seat)
+    if p.get("pp_bonus_active") is not None:
+        return bool(p["pp_bonus_active"])
+    bpp = p.get("bonus_pp") or {}
+    if isinstance(bpp, dict) and "active" in bpp:
+        return bool(bpp["active"])
+    return False
+
+
+def bonus_pp_activate_legal(game: Any) -> bool:
+    """True if BonusPp is legal and would *turn the orb on* (not cancel)."""
+    seat = acting_of(game)
+    full = game.full()
+    if bonus_pp_active(full, seat):
+        return False
+    return any(
+        isinstance(a, dict) and "bonus_pp" in a for a in game.legal()
+    )
+
+
 def thestae_in_hand(full: dict[str, Any], seat: str) -> bool:
     return any(card_id_of_instance(c) == THESTAE for c in hand_entries(full, seat))
 

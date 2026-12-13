@@ -115,7 +115,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--rule-audit",
         action="store_true",
-        help="Forest-only, min-turn 1: count how often M' breaks R1–R5; no search",
+        help="Forest-only, min-turn 1: count how often M' breaks R1–R6; no search",
     )
     return p.parse_args(argv)
 

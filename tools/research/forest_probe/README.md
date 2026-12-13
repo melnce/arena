@@ -35,7 +35,7 @@ h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill
 
 Reference used for mining: M′ at `k=32,nodes=128000,oopen=3,hres=1600`.
 
-## Rules (owner principles R1–R5)
+## Rules (owner principles R1–R6)
 
 `rules.py` — one `Rule` per hypothesis. Mode `forbid` drops matching
 actions; mode `force` drops every other action while a match is legal.
@@ -50,6 +50,7 @@ wins over the brief's bracketed reading (see the research note).
 | `wog_turn1` | force | R4a: turn 1, no Thestae in hand → play World of Games |
 | `hold_wog` | forbid | R4b: with Thestae in hand, hold WoG until the deck is buffed (setup the turn before evolve is allowed; Countdown 5 cannot Last Words the same turn) |
 | `dig_outs` | force | R5: near lethal / dying next turn, draw first for Virewind Combo-3 Storm or Magachiyo super-evolve Storm |
+| `hold_early_pp` | forbid | R6: second player, keep early Bonus PP (`turns_taken < 6`) for Thestae T4 + a 1-cost |
 
 ```bash
 # How often M′ breaks each rule (Forest archives, min-turn 1, no search).
@@ -118,9 +119,9 @@ python tools/research/forest_probe/probe.py \
   --rule hold_thestae \
   --collect-only --collect-out runs/forest_probe/positions.jsonl
 
-# Smoke (this box): R1–R3, 3 positions × 4 seeds, cheap spec.
+# Smoke (this box): R1–R3 and R6, 3 positions × 4 seeds, cheap spec.
 SMOKE='h0:nodes=400,horizon=2,k=2,threads=1,net=h0-value-v106,mull=leaf,mulls=4'
-for rule in hold_thestae keep_partner delay_draw; do
+for rule in hold_thestae keep_partner delay_draw hold_early_pp; do
   python tools/research/forest_probe/probe.py \
     --cards cards \
     --archive /tmp/forest-data/data127.games.jsonl.gz \

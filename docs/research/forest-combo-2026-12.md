@@ -133,7 +133,7 @@ The owner’s words, then the probe encoding. Where `cards/` disagrees with the 
 
 **Combo 3 is two plays, not three.** Thestae’s printed fanfare is “Increase your Combo by 1.” The engine also increments combo on the play itself (`Condition::Combo { n: 3 }` is `combo >= 3`). So a 1-cost (combo 1) then Thestae (play → 2, fanfare → 3) already reaches Combo 3. The bracket “fanfare + the 1-cost + one more play” overcounts. Confirmed in `test_combo3_is_one_cost_plus_thestae` on first-player turn 5 (5 PP).
 
-**Same-turn crest tick needs 5 PP.** Thestae 4 + a 1-cost is 5. First-player evolve turn is T5 with 5 PP, so the pair fits. Second-player evolve turn is T4 with 4 PP, so they cannot play both without bonus PP / a 0-cost. The bracket “the crest buffs the deck at the end of that same turn” is the goal of Combo 3 at EOT of the evolve turn, but second player usually has to tick on a later crest countdown (Countdown 3).
+**Same-turn crest tick needs 5 PP.** Thestae 4 + a 1-cost is 5. First-player evolve turn is T5 with 5 PP, so the pair fits. Second-player evolve turn is T4 with 4 PP unless they still have the early Bonus PP charge (`Action::BonusPp`, `early_charge` while `turns_taken < 6` in `engine/src/apply.rs`). That is R6: hold the orb until T4 so 4+1 pays Thestae and a 1-cost, Combo 3, crest ticks EOT. Activating and *spending* the orb on T1–T3 burns the charge; cancel of an unspent orb does not.
 
 **Moelle counts as a draw.** Fanfare: return a card, then draw one. Always, not Combo-gated. Virid Lieutenant and Sprouting Initiate draw only on Combo (3) *after* the play increment (combo was already ≥ 2). Grace of the Swarmpetal always draws combo+1.
 
@@ -153,6 +153,7 @@ Forest seats in `data127`+`data143`, 992 games, **47 855** decisions (min-turn 1
 | R4a `wog_turn1` | force | 388 | 148 | **38%** | **267** |
 | R4b `hold_wog` | forbid | 14 707 | 740 | 5% | **938** |
 | R5 `dig_outs` | force | 3 707 | 2 726 | **74%** | **1 278** |
+| R6 `hold_early_pp` | forbid | 421 | 368 | **87%** | **373** |
 
 R1’s 347 turn-starts is larger than the earlier 249 because this pass uses min-legal 2 (not 3) and keeps every unique turn that constrains, including second-player T3 (50 plies). Dump rate is still **one in four**: 138 Thestae plays, 121 of them first-player T4, 17 second-player T3.
 
@@ -165,6 +166,8 @@ R1’s 347 turn-starts is larger than the earlier 249 because this pass uses min
 **R4b.** Applies on every unbuffed ply with Thestae in hand (14k), but only **938** turns actually have a WoG play or a lethal tick to forbid. Breaks 5% of applies, 241 of them playing WoG itself, 137 Fairy (same-cost ticks that would pop a live WoG into unbuffed draws). Setup on the pre-evolve turn is allowed (Countdown 5).
 
 **R5.** When HP ≤ 8 or the enemy board can kill, *or* we are close to lethal, and a draw is legal with Virewind/Magachiyo still in the deck: M′ does **not** draw first on **74%** of those plies. It attacks (follower 412, leader 354), plays Setus / Magachiyo / Bounty, or super-evolves. That is the force-rule question: draw first vs the bot’s choice. Peak T7–T9.
+
+**R6.** Second player, Thestae in hand, 1-cost in hand or still in the deck, early charge still live, T1–T3: M′ **activates Bonus PP on 87% of those plies** (368/421), **373** distinct turns. T1 214/248, T2 110/120, T3 44/53. Complements R4a: that leak is bonus PP on T1 *without* Thestae (skipping WoG); this one is spending the orb *with* Thestae in hand, which is the charge the owner wants for T4 Thestae + 1-cost.
 
 Raw: `out/rule-audit.json`.
 
@@ -182,17 +185,19 @@ Raw: `out/rule-audit.json`.
 | R4a `wog_turn1` | 267 |
 | R4b `hold_wog` | 938 |
 | R5 `dig_outs` | 1 278 |
-| **Total** | **4 482** |
+| R6 `hold_early_pp` | 373 |
+| **Total** | **4 855** |
 
 R5 rows also record, per seed, whether a draw candidate was in the searched set (`r5_draw_explored_frac`), how many draw candidates, `k`, and hypergeometric `p_out` of hitting Virewind/Magachiyo in one draw from the determinized deck.
 
-**Smoke** (this box): R1–R3, 3 archive positions × 4 seeds, `nodes=400,k=2`. Wiring check, not a finding. 9 positions, 36 pairs, mean_diff **−0.11** (CI includes 0). R1 27 s, R2 21 s, R3 26 s.
+**Smoke** (this box): R1–R3, 3 archive positions × 4 seeds, `nodes=400,k=2`. Wiring check, not a finding. 9 positions, 36 pairs, mean_diff **−0.11** (CI includes 0). R1 27 s, R2 21 s, R3 26 s. R6 added the same 3×4 (T1/T2/T3, 40 s): every position rewrote 3 of 4 seeds.
 
 | Rule | rewritten first (of 4 seeds × 3 pos) | mean_diff |
 |---|---|---:|
 | hold_thestae | 1, 3, 0 | −0.25 |
 | keep_partner | 1, 0, 0 | −0.13 |
 | delay_draw | 0, 0, 0 | +0.04 |
+| hold_early_pp | 3, 3, 3 | +0.04 |
 
 One R5 position × 2 tiny-spec seeds: draw line was among the `k=2` candidates in **both** worlds (`r5_draw_explored_frac=1.0`), chosen as draw in 1/2, mean `p_out=0.17` with 4 outs left. That only shows the JSON fields fill; M′ at `k=8,nodes=32k` is the number that matters.
 
@@ -206,11 +211,12 @@ One R5 position × 2 tiny-spec seeds: draw line was among the `k=2` candidates i
 | R4a wog_turn1 (all) | 267 | 1.3 | 4.6 |
 | R4b hold_wog (all) | 938 | 4.6 | 16 |
 | R5 dig_outs (all) | 1 278 | 6.3 | 22 |
-| **All six, full pop.** | **4 482** | **22** | **77** |
-| 100 positions × each of the six | 600 | **2.9** | **10** |
+| R6 hold_early_pp (all) | 373 | 1.8 | 6.2 |
+| **All seven, full pop.** | **4 855** | **24** | **83** |
+| 100 positions × each of the seven | 700 | **3.4** | **12** |
 | 100 × R1–R3 only | 300 | 1.5 | 5.1 |
 
-Practical owner-PC plan: **100 positions × 24 seeds × 6 rules ≈ 3–10 h**, not the 4 482-turn census. Cap R3/R5/R4b at 100; R1, R2, R4a can run in full overnight if wanted (R1+R2+R4a = 972 positions ≈ 5–16 h). R5’s extra `bot_action_explain` on arm (a) adds a bit to that rule only.
+Practical owner-PC plan: **100 positions × 24 seeds × 7 names ≈ 3–12 h**, not the 4 855-turn census. Cap R3/R5/R4b at 100; R1, R2, R4a, R6 can run in full overnight if wanted (R1+R2+R4a+R6 = 1 345 positions ≈ 7–23 h). R5’s extra `bot_action_explain` on arm (a) adds a bit to that rule only.
 
 Commands: `tools/research/forest_probe/README.md`. Analyze prints pooled and per-position paired diffs, 95% CI, Elo, by-seat, by-rule, split-sample, and R5 search extras.
 
@@ -225,7 +231,7 @@ Thestae’s crest only exists after evolve (T5 first / T4 second). Combo-3 Magac
 **What:** raise horizon on Forest seats; or judge `bestof` on the live state (already the 12-13 bestof note); or keep a tiny **action prior** like `hold_thestae` / “don’t Grace into an empty board” in the probe until one of them wins games.
 
 **Cost:**
-- Probe on the owner box: **~2 h wall** for 100 hold-Thestae positions; **~3–10 h** for 100×24 on all six rule names (R4a+R4b). Full 4 482-turn census is a weekend, not a night.
+- Probe on the owner box: **~2 h wall** for 100 hold-Thestae positions; **~3–12 h** for 100×24 on all seven rule names (R4a+R4b+R6). Full 4 855-turn census is a weekend, not a night.
 - Horizon +1 in served H0: **~2× nodes** on every Forest decision, a spec change, then a matchup matrix (hours to a night).
 - Live-state bestof judge: an engine/policy change (days) plus a fidelity rerun. Out of scope here.
 
@@ -256,8 +262,8 @@ Do not raise `bestof` or `k` hoping T4 Thestae starts to wait. G1 T4 dump is the
 | Path | What |
 |---|---|
 | `tools/research/forest_probe/` | mine, probe, analyze, rules, README |
-| `py/tests/test_forest_probe.py` | R1–R5 hooks, Combo 3 card-text check, shard split, split-sample |
-| `tools/research/forest_probe/out/` | rule-audit.json, positions-all.jsonl, R1–R3 smoke |
+| `py/tests/test_forest_probe.py` | R1–R6 hooks, Combo 3 card-text check, shard split, split-sample |
+| `tools/research/forest_probe/out/` | rule-audit.json, positions-all.jsonl, R1–R3 and R6 smoke |
 | `results/run112/leaf112rq.json` | M′ leaf used by both archives |
 
 No merge. The engine was not touched.

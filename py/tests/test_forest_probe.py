@@ -83,12 +83,21 @@ def _keep_all(legal):
     raise AssertionError("no keep-all mulligan")
 
 
-def forest_at_turn(db, *, turn: int, hand_a: list[str], seed: int = 1, first: str = "a"):
-    """Keep-all, then end-turn until `turn` for the first player (or second if first='b')."""
+def forest_at_turn(
+    db,
+    *,
+    turn: int,
+    hand_a: list[str],
+    seed: int = 1,
+    first: str = "a",
+    hand_b: list[str] | None = None,
+    wait_seat: str | None = None,
+):
+    """Keep-all, then end-turn until `turn` for `wait_seat` (default: first)."""
     import arena
 
     forest = _deck("meta-forest-combo")
-    hand_b = list(ONE_DROPS)
+    hand_b = list(hand_b) if hand_b is not None else list(ONE_DROPS)
     game = arena.Game(
         db,
         seed,
@@ -99,7 +108,7 @@ def forest_at_turn(db, *, turn: int, hand_a: list[str], seed: int = 1, first: st
     )
     while str(game.phase) == "mulligan":
         game.apply(_keep_all(game.legal_engine()))
-    seat = first
+    seat = wait_seat or first
     while not game.terminal:
         if int(game.turn) == turn and str(game.active) == seat and str(game.phase) == "main":
             return game
@@ -108,7 +117,7 @@ def forest_at_turn(db, *, turn: int, hand_a: list[str], seed: int = 1, first: st
             break
         end = next((a for a in legal if "end_turn" in a), None)
         game.apply(end if end is not None else legal[0])
-    raise AssertionError(f"never reached turn {turn}")
+    raise AssertionError(f"never reached turn {turn} for {seat}")
 
 
 def forest_turn4_thestae(db, *, seed: int = 1):
@@ -355,6 +364,61 @@ def test_dig_outs_force_and_threat_helpers(db, rules_mod, common_mod) -> None:
     )
     assert report["draw_explored"]
     assert report["chosen_is_draw"]
+
+
+def test_hold_early_pp_forbids_activate_before_second_evolve(
+    db, rules_mod, common_mod
+) -> None:
+    game = forest_at_turn(
+        db,
+        turn=1,
+        hand_a=list(ONE_DROPS),
+        hand_b=[THESTAE, WORLD_OF_GAMES, SATHANID, SPROUTING],
+        wait_seat="b",
+        seed=4,
+    )
+    rule = rules_mod.HOLD_EARLY_PP
+    full = game.full()
+    seat = "b"
+    assert full["players"][seat]["is_second"]
+    assert int(full["players"][seat]["turns_taken"]) < 4
+    bpp = [
+        a for a in game.legal() if isinstance(a, dict) and "bonus_pp" in a
+    ]
+    assert bpp, "second player T1 should be able to activate early Bonus PP"
+    assert rule.applies(game)
+    for a in bpp:
+        assert rule.forbids(a, game)
+    plays = [a for a in game.legal() if isinstance(a, dict) and "play" in a]
+    for a in plays:
+        assert not rule.forbids(a, game)
+
+
+def test_hold_early_pp_allows_bonus_on_second_t4(db, rules_mod) -> None:
+    game = forest_at_turn(
+        db,
+        turn=4,
+        hand_a=list(ONE_DROPS),
+        hand_b=[THESTAE, WORLD_OF_GAMES, SATHANID, SPROUTING],
+        wait_seat="b",
+        seed=4,
+    )
+    rule = rules_mod.HOLD_EARLY_PP
+    full = game.full()
+    assert full["players"]["b"]["is_second"]
+    assert int(full["players"]["b"]["turns_taken"]) >= 4
+    assert not rule.applies(game)
+    bpp = [a for a in game.legal() if isinstance(a, dict) and "bonus_pp" in a]
+    for a in bpp:
+        assert not rule.forbids(a, game)
+
+
+def test_hold_early_pp_skips_first_player(db, rules_mod) -> None:
+    game = forest_at_turn(
+        db, turn=1, hand_a=[THESTAE, WORLD_OF_GAMES, SATHANID, SPROUTING], seed=2
+    )
+    assert not game.full()["players"]["a"]["is_second"]
+    assert not rules_mod.HOLD_EARLY_PP.applies(game)
 
 
 def test_split_sample_zero_when_arms_equal(analyze_mod) -> None:

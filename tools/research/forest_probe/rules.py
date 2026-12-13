@@ -18,6 +18,10 @@ Card text in ``cards/`` wins over the brief's bracketed reading. Notes:
 - Virid / Sprouting draw only on Combo (3) after the play increment
   (combo was already ≥ 2).
 - Magachiyo's Storm is Super-Evolve, not the fanfare.
+- Second-player early Bonus PP (`Action::BonusPp`, ``early_charge`` while
+  ``turns_taken < 6``) is a toggle. Activating and spending it before T4
+  burns the charge; cancel of an unspent orb does not. R6 forbids activate
+  only.
 """
 
 from __future__ import annotations
@@ -30,6 +34,9 @@ from common import (
     WORLD_OF_GAMES,
     acting_of,
     action_kind,
+    bonus_pp_activate_legal,
+    bonus_pp_active,
+    bonus_pp_early_charge,
     card_of,
     close_to_lethal,
     crest_thestae_live,
@@ -37,6 +44,7 @@ from common import (
     draw_play_legal,
     evolve_legal_now,
     one_cost_in_hand,
+    one_cost_likely_by_evolve,
     outs_in_deck,
     play_would_draw,
     play_would_tick_wog,
@@ -244,6 +252,34 @@ def _dig_outs_match(action: dict[str, Any], game: Any) -> bool:
     return play_would_draw(game.full(), seat, action)
 
 
+def _hold_early_pp_applies(game: Any) -> bool:
+    """R6: second player, before the evolve turn, keep early Bonus PP for T4."""
+    if game.terminal or str(game.phase) == "mulligan":
+        return False
+    seat = acting_of(game)
+    full = game.full()
+    info = player_evolve(full, seat)
+    if not info["is_second"]:
+        return False
+    if info["evolve_unlocked"]:
+        return False
+    if not bonus_pp_early_charge(full, seat):
+        return False
+    if not thestae_in_hand(full, seat):
+        return False
+    if not one_cost_likely_by_evolve(full, seat):
+        return False
+    return bonus_pp_activate_legal(game)
+
+
+def _hold_early_pp_match(action: dict[str, Any], game: Any) -> bool:
+    # Toggle: only the activate is forbidden. Cancel of an unspent orb is fine.
+    if action_kind(action) != "bonus_pp" and "bonus_pp" not in action:
+        return False
+    seat = acting_of(game)
+    return not bonus_pp_active(game.full(), seat)
+
+
 HOLD_THESTAE = Rule(
     name="hold_thestae",
     mode="forbid",
@@ -322,6 +358,21 @@ DIG_OUTS = Rule(
     match_fn=_dig_outs_match,
 )
 
+HOLD_EARLY_PP = Rule(
+    name="hold_early_pp",
+    mode="forbid",
+    card_id=None,
+    description=(
+        "R6: As second player, keep the early Bonus PP charge "
+        "(usable while turns_taken < 6) for the Thestae evolve turn (T4). "
+        "Then 4 + 1 PP plays Thestae and a 1-cost, Combo 3, crest ticks EOT. "
+        "Forbid activating BonusPp before evolve while Thestae is in hand "
+        "and a 1-cost is in hand or still in the deck with a draw left."
+    ),
+    applies_fn=_hold_early_pp_applies,
+    match_fn=_hold_early_pp_match,
+)
+
 RULES: dict[str, Rule] = {
     HOLD_THESTAE.name: HOLD_THESTAE,
     KEEP_PARTNER.name: KEEP_PARTNER,
@@ -329,9 +380,10 @@ RULES: dict[str, Rule] = {
     WOG_TURN1.name: WOG_TURN1,
     HOLD_WOG.name: HOLD_WOG,
     DIG_OUTS.name: DIG_OUTS,
+    HOLD_EARLY_PP.name: HOLD_EARLY_PP,
 }
 
-# Brief aliases R1–R5 (R4 has two rules).
+# Brief aliases R1–R6 (R4 has two rules).
 RULE_ORDER = (
     HOLD_THESTAE,
     KEEP_PARTNER,
@@ -339,6 +391,7 @@ RULE_ORDER = (
     WOG_TURN1,
     HOLD_WOG,
     DIG_OUTS,
+    HOLD_EARLY_PP,
 )
 
 
