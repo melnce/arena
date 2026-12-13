@@ -6,11 +6,10 @@ import { openSettings } from "./helpers.ts";
 
 const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
 const serveText = fs.readFileSync(servePath, "utf8");
-const strongM = serveText.match(/^DEFAULT_STRONG = "(.*)"$/m);
 const maxM = serveText.match(/^DEFAULT_MAX = "(.*)"$/m);
-if (!strongM || !maxM) throw new Error("serve policies missing");
-const STRONG = strongM[1];
-const MAX = maxM[1];
+if (!maxM) throw new Error("serve policies missing");
+const MAX = maxM[1].replace(/,bestof=\d+/, "");
+const CANDIDATE = `${MAX},bestof=2`;
 
 type BenchJson = {
   pool: { medianMs: number; maxMs: number; totalSec: number };
@@ -39,15 +38,15 @@ async function runBench(page: import("@playwright/test").Page, spec: string): Pr
   return { ...json, peakHeap, afterHeap };
 }
 
-test("browser bench: strong vs max (4 cores, interleaved twice)", async ({ page }) => {
+test("browser bench: today Max vs Max+bestof=2 (4 cores, interleaved twice)", async ({ page }) => {
   test.skip(!!process.env.CI, "owner calibration; run locally and attach max_level_browser_timing.json");
-  test.setTimeout(900_000);
+  test.setTimeout(10_800_000);
   const runs: Array<{ label: string; run: number; json: BenchJson }> = [];
   const schedule = [
-    { label: "strong", spec: STRONG, run: 1 },
-    { label: "max", spec: MAX, run: 1 },
-    { label: "strong", spec: STRONG, run: 2 },
-    { label: "max", spec: MAX, run: 2 },
+    { label: "max_today", spec: MAX, run: 1 },
+    { label: "max_bestof2", spec: CANDIDATE, run: 1 },
+    { label: "max_today", spec: MAX, run: 2 },
+    { label: "max_bestof2", spec: CANDIDATE, run: 2 },
   ] as const;
   for (const item of schedule) {
     const json = await runBench(page, item.spec);

@@ -29,9 +29,17 @@ pub use explain::{
     MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
-pub use h0::job::bestof::{bot_plan_view_eq, bot_plan_view_key};
+pub use h0::bot_turn_still_active;
+pub use h0::job::bestof::{
+    bot_plan_view_eq, bot_plan_view_key, decode_engine_action, encode_engine_action, follow_index,
+    judge_plan_end, mix_seed, own_turn_bot_decision, parse_h0_policy, plan_base_from_spec,
+    plan_deal_base, plan_seed_from_decision_seed, refuse_bestof, rollout_continues,
+    rollout_decision_seed, rollout_search_base, rollout_spec, strip_bestof_keys, BestofCounters,
+    BestofHost, BestofOutcome, ROLLOUT_SEED_BUMP,
+};
 pub use h0::job::{
-    kill_det, kill_roll, world, H0Job, JobStep, KillDetOutcome, KillRollOutcome, WorldOutcome,
+    kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
+    KillDetOutcome, KillRollOutcome, WorldOutcome,
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,

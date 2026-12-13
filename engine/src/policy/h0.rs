@@ -1427,6 +1427,11 @@ impl H0 {
     pub fn bestof_kept_index(&self) -> u32 {
         self.bestof_runtime.last_kept()
     }
+
+    /// Whether further planning is closed for the current turn.
+    pub fn bestof_planning_closed(&self) -> bool {
+        self.bestof_runtime.planning_closed()
+    }
 }
 
 fn tt_get(
@@ -3019,7 +3024,7 @@ fn try_bot_end_turn(
     true
 }
 
-pub(crate) fn bot_turn_still_active(state: &State, me: PlayerId) -> bool {
+pub fn bot_turn_still_active(state: &State, me: PlayerId) -> bool {
     acting_player(state) == me
         && !matches!(state.phase, Phase::Terminal)
         && matches!(

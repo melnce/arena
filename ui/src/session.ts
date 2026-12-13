@@ -10,6 +10,7 @@ import type {
 } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 import { decisionPolicyForMenu } from "./max-turn-guard.ts";
+import { stripBestofForFallback } from "./bestof-driver.ts";
 import { rerollSeed } from "./reroll.ts";
 
 /** Outcome of the last `botStepRemote` call (wasm fallback vs server). */
@@ -449,7 +450,7 @@ export function nextBotSeed(s: Session): bigint {
 }
 
 export function botStepWithSeed(s: Session, seed: bigint): EngineEvent[] {
-  const policy = runtimeBotPolicyFor(s);
+  const policy = stripBestofForFallback(runtimeBotPolicyFor(s), "main botAction");
   const action = JSON.parse(s.game.botAction(policy, seed.toString())) as NeutralAction;
   return applyAction(s, action, { human: false });
 }

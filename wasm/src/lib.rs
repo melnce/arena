@@ -5,6 +5,7 @@
 
 use wasm_bindgen::prelude::*;
 
+mod bestof;
 mod bundle;
 mod inner;
 mod job;
@@ -14,7 +15,7 @@ use crate::inner::GameInner;
 
 #[wasm_bindgen]
 pub struct Game {
-    inner: GameInner,
+    pub(crate) inner: GameInner,
 }
 
 #[wasm_bindgen]
@@ -39,6 +40,20 @@ impl Game {
 
     pub fn apply(&mut self, action: String) -> Result<String, JsValue> {
         self.inner.apply(&action).map_err(JsValue::from)
+    }
+
+    #[wasm_bindgen(js_name = applyEngineAction)]
+    pub fn apply_engine_action(&mut self, action: String) -> Result<String, JsValue> {
+        self.inner
+            .apply_engine_action(&action)
+            .map_err(JsValue::from)
+    }
+
+    #[wasm_bindgen(js_name = engineActionToNeutral)]
+    pub fn engine_action_to_neutral(&self, action: String) -> Result<String, JsValue> {
+        self.inner
+            .engine_action_to_neutral(&action)
+            .map_err(JsValue::from)
     }
 
     pub fn snapshot(&self) -> Result<String, JsValue> {

@@ -5,13 +5,17 @@ use std::collections::BTreeSet;
 
 use super::super::{bot_turn_still_active, Deal, SearchStats, H0};
 use super::{run_h0_decision_mode, JobExecMode};
+use serde::{Deserialize, Serialize};
+
 use crate::action::{acting_player, Action};
 use crate::apply::{apply, legal_actions};
 use crate::card::CardId;
 use crate::db::CardDb;
 use crate::determinize::determinize_block;
+use crate::ids::{AttackTarget, PlayerId};
 use crate::limits::MAX_ACTIONS;
 use crate::policy::explain::ChoosePath;
+use crate::policy::AnyPolicy;
 use crate::rng::{policy_rng, Xoshiro256ss};
 use crate::search_key::search_key;
 use crate::state::{CardInstance, Phase, State};
@@ -19,6 +23,134 @@ use crate::state::{CardInstance, Phase, State};
 /// Mix two seeds for derived RNG streams (plan / world indices).
 pub fn mix_seed(a: u64, b: u64) -> u64 {
     policy_rng(a.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(b)).next_u64()
+}
+
+/// Test-only offset on protocol rollout seeds. Must stay `0` in production.
+/// Gate 3 sets this to `1`, confirms the fidelity test fails, then restores it.
+pub const ROLLOUT_SEED_BUMP: u64 = 0;
+
+/// First draw from `policy_rng(decision_seed)`, matching `make_plan`.
+pub fn plan_seed_from_decision_seed(decision_seed: u64) -> u64 {
+    policy_rng(decision_seed).next_u64()
+}
+
+/// `search_base` for candidate `plan_index` (native: `mix_seed(plan_seed, i + 0x1000)`).
+pub fn rollout_search_base(plan_seed: u64, plan_index: u32) -> u64 {
+    mix_seed(plan_seed, u64::from(plan_index).wrapping_add(0x1000))
+}
+
+/// Seed for rollout step `action_index` of candidate `plan_index`.
+pub fn rollout_decision_seed(plan_seed: u64, plan_index: u32, action_index: u32) -> u64 {
+    mix_seed(
+        rollout_search_base(plan_seed, plan_index),
+        action_index as u64,
+    )
+    .wrapping_add(ROLLOUT_SEED_BUMP)
+}
+
+/// Judge world seed (native: `mix_seed(plan_seed, w + 1)`).
+pub fn judge_world_seed(plan_seed: u64, world: u32) -> u64 {
+    mix_seed(plan_seed, u64::from(world).wrapping_add(1))
+}
+
+/// Drop `bestof` / `bestofk` / `bestofre` from an h0 spec string.
+pub fn strip_bestof_keys(spec: &str) -> String {
+    let spec = spec.trim();
+    if spec == "h0" || !spec.starts_with("h0:") {
+        return spec.to_string();
+    }
+    let rest = &spec[3..];
+    let kept: Vec<&str> = rest
+        .split(',')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("");
+            key != "bestof" && key != "bestofk" && key != "bestofre"
+        })
+        .collect();
+    if kept.is_empty() {
+        "h0".to_string()
+    } else {
+        format!("h0:{}", kept.join(","))
+    }
+}
+
+/// Spec used for each in-plan h0 job (`bestof=1`).
+pub fn rollout_spec(spec: &str) -> Result<String, String> {
+    let mut h = parse_h0_policy(spec)?;
+    h.bestof = 1;
+    Ok(AnyPolicy::H0(h).spec())
+}
+
+pub fn parse_h0_policy(spec: &str) -> Result<H0, String> {
+    match AnyPolicy::parse_spec(spec.trim())? {
+        AnyPolicy::H0(h) => Ok(h),
+        other => Err(format!("expected h0 spec, got {other:?}")),
+    }
+}
+
+pub fn refuse_bestof(spec: &str, where_: &str) -> Result<(), String> {
+    if let Ok(h) = parse_h0_policy(spec) {
+        if h.bestof > 1 {
+            return Err(format!(
+                "{where_} does not support bestof>1 (got bestof={})",
+                h.bestof
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Native follow test: view key plus engine `Action ==` in the live legal list.
+pub fn follow_index(
+    state: &State,
+    me: PlayerId,
+    legal: &[Action],
+    view_key: u64,
+    action: &Action,
+) -> Option<usize> {
+    if bot_plan_view_key(state, me) != view_key {
+        return None;
+    }
+    legal.iter().position(|a| a == action)
+}
+
+/// Same loop exits as `rollout_bot_turn`.
+pub fn rollout_continues(db: &CardDb, pos: &State, me: PlayerId, actions: u32) -> bool {
+    bot_turn_still_active(pos, me)
+        && pos.winner.is_none()
+        && actions < MAX_ACTIONS
+        && acting_player(pos) == me
+        && !legal_actions(db, pos).is_empty()
+}
+
+pub fn judge_plan_end(
+    spec: &str,
+    db: &CardDb,
+    end: &State,
+    me: PlayerId,
+    plan_seed: u64,
+) -> Result<f32, String> {
+    let mut h = parse_h0_policy(spec)?;
+    h.bestof = 1;
+    h.reset_turn_world_cache();
+    h.stats = SearchStats::default();
+    Ok(judge_end_value(&mut h, db, end, me, plan_seed))
+}
+
+fn parse_h0_policy_for_deal(spec: &str) -> Result<H0, String> {
+    parse_h0_policy(spec)
+}
+
+pub fn plan_base_from_spec(
+    spec: &str,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+) -> Result<State, String> {
+    let h = parse_h0_policy_for_deal(spec)?;
+    Ok(plan_deal_base(&h, state, me, plan_seed))
 }
 
 #[derive(Clone, Debug)]
@@ -96,6 +228,10 @@ impl BestofRuntime {
     pub fn last_kept(&self) -> u32 {
         self.last_kept
     }
+
+    pub fn planning_closed(&self) -> bool {
+        self.planning_closed
+    }
 }
 
 fn plan_enabled(h: &H0) -> bool {
@@ -113,7 +249,7 @@ fn h0_for_plan_rollout(h: &H0) -> H0 {
     c
 }
 
-fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
+pub fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
     let block = h.deal == Deal::Block && h.hread.is_none();
     determinize_block(
         state,
@@ -128,7 +264,7 @@ fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u6
     )
 }
 
-fn judge_end_value(
+pub fn judge_end_value(
     h: &mut H0,
     db: &CardDb,
     end: &State,
@@ -146,7 +282,7 @@ fn judge_end_value(
     let k = h.bestofk;
     for w in 0..k {
         h.stats.bestof_judge_calls += 1;
-        let wseed = mix_seed(plan_seed, u64::from(w).wrapping_add(1));
+        let wseed = judge_world_seed(plan_seed, w);
         let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
         sum += h.opponent_value(db, &root, me);
     }
@@ -408,7 +544,7 @@ fn anonymous_hidden(id: u32) -> CardInstance {
     c
 }
 
-fn own_turn_bot_decision(state: &State, me: crate::ids::PlayerId) -> bool {
+pub fn own_turn_bot_decision(state: &State, me: crate::ids::PlayerId) -> bool {
     if matches!(state.phase, Phase::Mulligan { .. }) {
         return false;
     }
@@ -468,4 +604,305 @@ pub(super) fn try_bestof_choose(
     let plan = make_plan(h, db, state, me, rng);
     h.bestof_runtime.plan = Some(plan);
     try_bestof_choose(h, db, state, legal, rng)
+}
+
+/// Engine `Action` as JSON for the wasm / TypeScript driver (not NeutralAction).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "t")]
+pub enum EngineActionSer {
+    Mulligan {
+        swap: [bool; 4],
+    },
+    Play {
+        hand: u8,
+    },
+    Attack {
+        attacker: u8,
+        target: EngineTargetSer,
+    },
+    Evolve {
+        slot: u8,
+        super_evolve: bool,
+    },
+    Engage {
+        slot: u8,
+    },
+    Fuse {
+        host: u8,
+    },
+    BonusPp,
+    Choose {
+        i: u8,
+    },
+    Confirm,
+    EndTurn,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "t")]
+pub enum EngineTargetSer {
+    Slot { slot: u8 },
+    Leader,
+}
+
+pub fn encode_engine_action(action: &Action) -> Result<String, String> {
+    serde_json::to_string(&engine_action_ser(action)).map_err(|e| e.to_string())
+}
+
+pub fn decode_engine_action(json: &str) -> Result<Action, String> {
+    let ser: EngineActionSer = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    Ok(engine_action_de(ser))
+}
+
+fn engine_action_ser(action: &Action) -> EngineActionSer {
+    match action {
+        Action::MulliganConfirm { swap } => EngineActionSer::Mulligan { swap: *swap },
+        Action::Play { hand } => EngineActionSer::Play { hand: *hand },
+        Action::Attack { attacker, target } => EngineActionSer::Attack {
+            attacker: attacker.0,
+            target: match target {
+                AttackTarget::Slot(s) => EngineTargetSer::Slot { slot: s.0 },
+                AttackTarget::Leader => EngineTargetSer::Leader,
+            },
+        },
+        Action::Evolve { slot, super_evolve } => EngineActionSer::Evolve {
+            slot: slot.0,
+            super_evolve: *super_evolve,
+        },
+        Action::Engage { slot } => EngineActionSer::Engage { slot: slot.0 },
+        Action::Fuse { host } => EngineActionSer::Fuse { host: *host },
+        Action::BonusPp => EngineActionSer::BonusPp,
+        Action::Choose(i) => EngineActionSer::Choose { i: *i },
+        Action::Confirm => EngineActionSer::Confirm,
+        Action::EndTurn => EngineActionSer::EndTurn,
+    }
+}
+
+fn engine_action_de(ser: EngineActionSer) -> Action {
+    match ser {
+        EngineActionSer::Mulligan { swap } => Action::MulliganConfirm { swap },
+        EngineActionSer::Play { hand } => Action::Play { hand },
+        EngineActionSer::Attack { attacker, target } => Action::Attack {
+            attacker: crate::ids::Slot(attacker),
+            target: match target {
+                EngineTargetSer::Slot { slot } => AttackTarget::Slot(crate::ids::Slot(slot)),
+                EngineTargetSer::Leader => AttackTarget::Leader,
+            },
+        },
+        EngineActionSer::Evolve { slot, super_evolve } => Action::Evolve {
+            slot: crate::ids::Slot(slot),
+            super_evolve,
+        },
+        EngineActionSer::Engage { slot } => Action::Engage {
+            slot: crate::ids::Slot(slot),
+        },
+        EngineActionSer::Fuse { host } => Action::Fuse { host },
+        EngineActionSer::BonusPp => Action::BonusPp,
+        EngineActionSer::Choose { i } => Action::Choose(i),
+        EngineActionSer::Confirm => Action::Confirm,
+        EngineActionSer::EndTurn => Action::EndTurn,
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BestofCounters {
+    pub plans: u64,
+    pub steps_followed: u64,
+    pub divergences: u64,
+    pub replans: u64,
+    pub planning_closed: bool,
+}
+
+#[derive(Debug, Clone)]
+pub enum BestofOutcome {
+    Follow { index: usize },
+    NeedPlan { plan_seed: u64 },
+    Search { rng_skips: u32 },
+}
+
+/// Persistent whole-turn planner for the browser protocol and native fidelity.
+/// Same follow / replan / close rules as [`try_bestof_choose`], without running search.
+#[derive(Clone, Debug)]
+pub struct BestofHost {
+    runtime: BestofRuntime,
+    bestof: u32,
+    bestofre: u32,
+    counters: BestofCounters,
+    plan_draws: u32,
+}
+
+impl BestofHost {
+    pub fn new(bestof: u32, bestofre: u32) -> Self {
+        Self {
+            runtime: BestofRuntime::default(),
+            bestof,
+            bestofre,
+            counters: BestofCounters::default(),
+            plan_draws: 0,
+        }
+    }
+
+    pub fn from_spec(spec: &str) -> Result<Self, String> {
+        let h = parse_h0_policy(spec)?;
+        Ok(Self::new(h.bestof, h.bestofre))
+    }
+
+    pub fn reset(&mut self) {
+        self.runtime = BestofRuntime::default();
+        self.counters = BestofCounters::default();
+        self.plan_draws = 0;
+    }
+
+    pub fn counters(&self) -> &BestofCounters {
+        &self.counters
+    }
+
+    pub fn plan_draws(&self) -> u32 {
+        self.plan_draws
+    }
+
+    pub fn bestof(&self) -> u32 {
+        self.bestof
+    }
+
+    pub fn bestofre(&self) -> u32 {
+        self.bestofre
+    }
+
+    /// Start of a decision (`policy_rng(seed_i)`). Resets this-decision draw count.
+    pub fn begin_decision(
+        &mut self,
+        state: &State,
+        legal: &[Action],
+        rng: &mut Xoshiro256ss,
+    ) -> BestofOutcome {
+        self.plan_draws = 0;
+        self.dispatch(state, legal, rng)
+    }
+
+    /// After [`Self::install_candidates`]; keeps `plan_draws` for the rng edge case.
+    pub fn resume(
+        &mut self,
+        state: &State,
+        legal: &[Action],
+        rng: &mut Xoshiro256ss,
+    ) -> BestofOutcome {
+        self.dispatch(state, legal, rng)
+    }
+
+    fn dispatch(
+        &mut self,
+        state: &State,
+        legal: &[Action],
+        rng: &mut Xoshiro256ss,
+    ) -> BestofOutcome {
+        if self.bestof <= 1 {
+            return BestofOutcome::Search {
+                rng_skips: self.plan_draws,
+            };
+        }
+        let me = acting_player(state);
+        if !own_turn_bot_decision(state, me) {
+            return BestofOutcome::Search {
+                rng_skips: self.plan_draws,
+            };
+        }
+        self.runtime.sync_turn(state, me);
+        self.counters.planning_closed = self.runtime.planning_closed;
+        if self.runtime.planning_closed {
+            return BestofOutcome::Search {
+                rng_skips: self.plan_draws,
+            };
+        }
+
+        if self.runtime.plan.is_some() {
+            let followed = self.runtime.plan.as_ref().and_then(|plan| {
+                plan.steps
+                    .get(plan.step_ix)
+                    .and_then(|step| follow_index(state, me, legal, step.view_key, &step.action))
+            });
+            if let Some(ix) = followed {
+                if let Some(plan) = self.runtime.plan.as_mut() {
+                    plan.step_ix += 1;
+                }
+                self.counters.steps_followed += 1;
+                return BestofOutcome::Follow { index: ix };
+            }
+            self.counters.divergences += 1;
+            self.runtime.plan = None;
+            if self.runtime.replans < self.bestofre {
+                self.runtime.replans += 1;
+                self.counters.replans += 1;
+                let plan_seed = rng.next_u64();
+                self.plan_draws += 1;
+                return BestofOutcome::NeedPlan { plan_seed };
+            }
+            self.runtime.planning_closed = true;
+            self.counters.planning_closed = true;
+            self.runtime.plan = None;
+            return BestofOutcome::Search {
+                rng_skips: self.plan_draws,
+            };
+        }
+
+        let plan_seed = rng.next_u64();
+        self.plan_draws += 1;
+        BestofOutcome::NeedPlan { plan_seed }
+    }
+
+    /// Keep the argmax-lowest-index candidate (same as `make_plan`).
+    pub fn install_candidates(&mut self, cands: &[(Vec<(u64, Action)>, f32)]) {
+        if cands.is_empty() {
+            return;
+        }
+        self.counters.plans += 1;
+        let mut best_i = 0u32;
+        let mut best_v = f32::NEG_INFINITY;
+        let mut first_action: Option<Action> = None;
+        let mut first_actions_differ = false;
+        let mut values = Vec::with_capacity(cands.len());
+        for (i, (steps, v)) in cands.iter().enumerate() {
+            values.push(*v);
+            if let Some((_, a0)) = steps.first() {
+                match &first_action {
+                    None => first_action = Some(a0.clone()),
+                    Some(fa) if fa != a0 => first_actions_differ = true,
+                    _ => {}
+                }
+            }
+            if *v > best_v || (*v == best_v && (i as u32) < best_i) {
+                best_v = *v;
+                best_i = i as u32;
+            }
+        }
+        let _ = first_actions_differ;
+        let (steps, judged) = &cands[best_i as usize];
+        self.runtime.last_values = values;
+        self.runtime.last_kept = best_i;
+        self.runtime.plan = Some(ActivePlan {
+            judged_value: *judged,
+            steps: steps
+                .iter()
+                .map(|(view_key, action)| PlanStep {
+                    view_key: *view_key,
+                    action: action.clone(),
+                })
+                .collect(),
+            step_ix: 0,
+        });
+    }
+
+    pub fn close_planning(&mut self) {
+        self.runtime.planning_closed = true;
+        self.runtime.plan = None;
+        self.counters.planning_closed = true;
+    }
+
+    pub fn has_plan(&self) -> bool {
+        self.runtime.plan.is_some()
+    }
+
+    pub fn step_ix(&self) -> usize {
+        self.runtime.plan.as_ref().map(|p| p.step_ix).unwrap_or(0)
+    }
 }

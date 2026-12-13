@@ -40,6 +40,8 @@ import {
   persistBotCoresChoice,
   prewarmBotWorker,
   resetBotWorkerGameState,
+  resetBestofDriver,
+  bestofThinkingProgress,
   shouldUseBotWorker,
   terminateBotWorker,
 } from "./bot-client.ts";
@@ -426,6 +428,7 @@ function applyHistory(fn: (s: Session) => boolean): void {
   window.clearTimeout(watchTimer);
   spotlightEpoch += 1;
   if (!fn(session)) return;
+  resetBestofDriver();
   clearBotSpotlight();
   clearFloaters();
   resetZoneCache();
@@ -936,7 +939,9 @@ function ensureBotThinkingTick(): void {
     const secs = Math.max(1, Math.floor(elapsed / 1000));
     if (el) {
       el.hidden = false;
-      el.textContent = `Bot thinking… ${secs} s`;
+      const prog = bestofThinkingProgress();
+      const extra = prog ? ` · plan ${prog.plan} of ${prog.n}` : "";
+      el.textContent = `Bot thinking… ${secs} s${extra}`;
     }
   }, 250);
 }
