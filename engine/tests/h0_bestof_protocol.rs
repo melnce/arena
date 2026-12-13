@@ -1087,3 +1087,46 @@ fn time_max_vs_candidate_turns() {
         time_turns("halfworlds", &c, &subset, &by_game);
     }
 }
+
+fn named_bot_turn<'a>(all: &'a [BotTurn], game_id: &str, turn: u32) -> &'a BotTurn {
+    all.iter()
+        .find(|t| t.game_id == game_id && t.turn == turn)
+        .unwrap_or_else(|| panic!("missing {game_id} t{turn}"))
+}
+
+/// Live vs `plan_deal_base` view keys at the first ply of a recorded bot turn.
+fn step0_view_keys(db: &CardDb, cap: &Value, turn: &BotTurn, spec: &str) -> (u64, u64) {
+    let st = replay_to(db, cap, turn.start_ply).expect("replay");
+    let bot = turn.human.opponent();
+    let seed = bot_seed_at_ply(cap, turn.human, turn.start_ply);
+    let plan_seed = policy_rng(seed).next_u64();
+    let base = plan_base_from_spec(spec, &st, bot, plan_seed).expect("plan_base");
+    (bot_plan_view_key(&st, bot), bot_plan_view_key(&base, bot))
+}
+
+#[test]
+fn step0_view_key_matches_plan_base_on_known_failing_turns() {
+    let db = load_recorded_db();
+    let (paths, all_turns, by_game) = load_browser_turns(&db);
+    if paths.is_empty() {
+        eprintln!(
+            "skip: no captures under {}/captures (fetch origin/captures)",
+            repo_root().display()
+        );
+        return;
+    }
+    let spec = patch_h0_spec(DEFAULT_MAX, &[("threads", "1"), ("bestof", "2")]);
+    for (gid, turn) in [
+        ("12851261533648277891-104cf827", 8u32),
+        ("14373333400693579238-0febb02c", 8),
+        ("11620224619124479943-104cf827", 4),
+    ] {
+        let t = named_bot_turn(&all_turns, gid, turn);
+        let cap = by_game.get(&t.game_id).expect("cap");
+        let (live, base) = step0_view_keys(&db, cap, t, &spec);
+        assert_eq!(
+            live, base,
+            "{gid} t{turn}: live view key {live:#x} != plan-base {base:#x}"
+        );
+    }
+}
