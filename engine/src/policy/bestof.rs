@@ -278,29 +278,16 @@ fn normalize_plan_view(state: &State, me: crate::ids::PlayerId) -> State {
         s.player_mut(me).deck = deck.into();
     }
     {
-        let (_, additions) = s.player(opp).derive_public_knowledge();
-        let mut add_left: std::collections::BTreeMap<CardId, u32> =
-            std::collections::BTreeMap::new();
-        for id in additions {
-            *add_left.entry(id).or_insert(0) += 1;
+        // Unknown opponent hand is resampled. Leftover `public_hand_additions`
+        // (tokens in the hidden pool, not the live hand) can match a dealt
+        // deck card and surface as a "known" hand card on the copy only.
+        // Fused hosts can similarly arrive from hidden cemetery. Length is
+        // deal-invariant; identities in those slots are not.
+        let n = s.player(opp).hand.len();
+        s.player_mut(opp).hand.clear();
+        for _ in 0..n {
+            s.player_mut(opp).hand.push(anonymous_hidden(0));
         }
-        // Same packing as `determinize_open_opponent`: known/fused keep their
-        // relative order, unknown slots are filled after them (identities and
-        // order of those slots are resampled).
-        let hand: Vec<CardInstance> = s.player(opp).hand.iter().cloned().collect();
-        let mut known = Vec::new();
-        let mut unknown = 0usize;
-        for inst in hand {
-            if inst.flags.was_fused || take_one_pub(&mut add_left, inst.card) {
-                known.push(inst);
-            } else {
-                unknown += 1;
-            }
-        }
-        for _ in 0..unknown {
-            known.push(anonymous_hidden(0));
-        }
-        s.player_mut(opp).hand = known.into();
         let deck_len = s.player(opp).deck.len();
         s.player_mut(opp).deck.clear();
         for _ in 0..deck_len {
@@ -323,13 +310,15 @@ fn normalize_plan_view(state: &State, me: crate::ids::PlayerId) -> State {
                 }
             }
             s.player_mut(opp).cemetery = cemetery.into();
-            let mut banished: Vec<CardInstance> = s.player(opp).banished.iter().cloned().collect();
-            for c in &mut banished {
-                if hidden.contains(&c.id) {
-                    *c = anonymous_hidden(0);
-                }
-            }
-            s.player_mut(opp).banished = banished.into();
+        }
+        // Hidden banished slots are refilled from the pool; restore ids are
+        // not recorded (unlike cemetery). Live anonymizes by hidden_removals
+        // id, the copy keeps the replacement's public identity. Length is
+        // deal-invariant.
+        let n = s.player(opp).banished.len();
+        s.player_mut(opp).banished.clear();
+        for _ in 0..n {
+            s.player_mut(opp).banished.push(anonymous_hidden(0));
         }
     }
     wipe_instance_ids(&mut s);
@@ -354,19 +343,6 @@ fn wipe_instance_ids(s: &mut State) {
             c.id = 0;
         }
     }
-}
-
-fn take_one_pub(counts: &mut std::collections::BTreeMap<CardId, u32>, id: CardId) -> bool {
-    if let Some(n) = counts.get_mut(&id) {
-        if *n > 0 {
-            *n -= 1;
-            if *n == 0 {
-                counts.remove(&id);
-            }
-            return true;
-        }
-    }
-    false
 }
 
 fn anonymous_hidden(id: u32) -> CardInstance {
