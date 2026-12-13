@@ -837,15 +837,48 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
     sorted[ix.min(sorted.len() - 1)]
 }
 
-fn time_turns(label: &str, spec: &str, turns: &[BotTurn], by_game: &BTreeMap<String, Value>) {
+struct TimeRow {
+    game_id: String,
+    turn: u32,
+    n_dec: u32,
+    turn_s: f64,
+    first_s: f64,
+    plan_s: f64,
+    plans: u64,
+    replans: u64,
+    followed: u64,
+    divergences: u64,
+    closed: bool,
+}
+
+fn time_turns(
+    label: &str,
+    spec: &str,
+    turns: &[BotTurn],
+    by_game: &BTreeMap<String, Value>,
+) -> Vec<TimeRow> {
     let db = load_recorded_db();
     let parsed = parse_h0(spec);
     eprintln!(
-        "=== time {label} nodes={} k={} threads={} bestof={} ===",
-        parsed.node_cap, parsed.determinizations, parsed.threads, parsed.bestof
+        "=== time {label} nodes={} k={} threads={} bestof={} bestofre={} ===",
+        parsed.node_cap, parsed.determinizations, parsed.threads, parsed.bestof, parsed.bestofre
     );
-    let mut turn_s = Vec::new();
-    let mut first_s = Vec::new();
+    eprintln!(
+        "{:<36} {:>4} {:>5} {:>8} {:>8} {:>8} {:>5} {:>5} {:>5} {:>4} {:>5} {:>6}",
+        "game_id",
+        "turn",
+        "decs",
+        "turn_s",
+        "first_s",
+        "plan_s",
+        "plans",
+        "repl",
+        "foll",
+        "div",
+        "cls",
+        "share"
+    );
+    let mut rows = Vec::with_capacity(turns.len());
     for (i, t) in turns.iter().enumerate() {
         let cap = by_game.get(&t.game_id).expect("cap");
         let mut st = replay_to(&db, cap, t.start_ply).expect("replay");
@@ -854,6 +887,8 @@ fn time_turns(label: &str, spec: &str, turns: &[BotTurn], by_game: &BTreeMap<Str
         let mut bot_seq = t.bot_seq_at_start;
         let t0 = Instant::now();
         let mut n_dec = 0u32;
+        let mut first_s = 0.0;
+        let mut plan_s = 0.0;
         loop {
             drain_non_bot(&db, &mut st, bot);
             if turn_done(&st, bot) {
@@ -868,11 +903,16 @@ fn time_turns(label: &str, spec: &str, turns: &[BotTurn], by_game: &BTreeMap<Str
             }
             let seed_i = t.seed + bot_seq;
             let mut rng = policy_rng(seed_i);
+            let plans_before = h.stats.bestof_plans;
             let d0 = Instant::now();
             let idx = h.choose(&db, &st, &legal, &mut rng);
+            let dt = d0.elapsed().as_secs_f64();
             let idx = idx.min(legal.len().saturating_sub(1));
             if n_dec == 0 {
-                first_s.push(d0.elapsed().as_secs_f64());
+                first_s = dt;
+            }
+            if h.stats.bestof_plans > plans_before {
+                plan_s += dt;
             }
             if apply(&db, &mut st, legal[idx].clone()).is_err() {
                 break;
@@ -884,22 +924,52 @@ fn time_turns(label: &str, spec: &str, turns: &[BotTurn], by_game: &BTreeMap<Str
             }
         }
         let wall = t0.elapsed().as_secs_f64();
-        turn_s.push(wall);
+        let row = TimeRow {
+            game_id: t.game_id.clone(),
+            turn: t.turn,
+            n_dec,
+            turn_s: wall,
+            first_s,
+            plan_s,
+            plans: h.stats.bestof_plans,
+            replans: h.stats.bestof_replans,
+            followed: h.stats.bestof_steps_followed,
+            divergences: h.stats.bestof_divergences,
+            closed: h.bestof_planning_closed(),
+        };
+        let share = if wall > 0.0 { row.plan_s / wall } else { 0.0 };
         eprintln!(
-            "{label} {}/{} {} t{} decs={n_dec} turn={wall:.2}s first={:.2}s",
+            "{:<36} {:>4} {:>5} {:>8.2} {:>8.2} {:>8.2} {:>5} {:>5} {:>5} {:>4} {:>5} {:>5.0}%  ({}/{})",
+            row.game_id,
+            row.turn,
+            row.n_dec,
+            row.turn_s,
+            row.first_s,
+            row.plan_s,
+            row.plans,
+            row.replans,
+            row.followed,
+            row.divergences,
+            u8::from(row.closed),
+            share * 100.0,
             i + 1,
-            turns.len(),
-            t.game_id,
-            t.turn,
-            first_s.last().copied().unwrap_or(0.0)
+            turns.len()
         );
+        rows.push(row);
     }
-    let mut ts = turn_s.clone();
+    print_time_summary(label, &rows);
+    rows
+}
+
+fn print_time_summary(label: &str, rows: &[TimeRow]) {
+    let mut ts: Vec<f64> = rows.iter().map(|r| r.turn_s).collect();
     ts.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let mut fs = first_s.clone();
+    let mut fs: Vec<f64> = rows.iter().map(|r| r.first_s).collect();
     fs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let tot_plan: f64 = rows.iter().map(|r| r.plan_s).sum();
+    let tot_turn: f64 = rows.iter().map(|r| r.turn_s).sum();
     eprintln!(
-        "{label} turn p50={:.2} p90={:.2} p95={:.2} max={:.2}  first p50={:.2} p90={:.2} p95={:.2} max={:.2}  n={}",
+        "{label} turn p50={:.2} p90={:.2} p95={:.2} max={:.2}  first p50={:.2} p90={:.2} p95={:.2} max={:.2}  plan_share={:.0}%  n={}",
         percentile(&ts, 0.50),
         percentile(&ts, 0.90),
         percentile(&ts, 0.95),
@@ -908,8 +978,50 @@ fn time_turns(label: &str, spec: &str, turns: &[BotTurn], by_game: &BTreeMap<Str
         percentile(&fs, 0.90),
         percentile(&fs, 0.95),
         fs.last().copied().unwrap_or(0.0),
+        if tot_turn > 0.0 { 100.0 * tot_plan / tot_turn } else { 0.0 },
         ts.len()
     );
+    let mut slow: Vec<&TimeRow> = rows.iter().collect();
+    slow.sort_by(|a, b| b.turn_s.partial_cmp(&a.turn_s).unwrap());
+    for r in slow.iter().take(3) {
+        let share = if r.turn_s > 0.0 {
+            r.plan_s / r.turn_s
+        } else {
+            0.0
+        };
+        eprintln!(
+            "{label} slow {} t{} turn={:.2}s first={:.2}s plan={:.2}s ({:.0}%) decs={} plans={} repl={} foll={} div={} closed={}",
+            r.game_id,
+            r.turn,
+            r.turn_s,
+            r.first_s,
+            r.plan_s,
+            share * 100.0,
+            r.n_dec,
+            r.plans,
+            r.replans,
+            r.followed,
+            r.divergences,
+            r.closed
+        );
+    }
+}
+
+/// First `per` early / mid / late rows of `picked` (itself a banded 40).
+fn first_of_each_band(picked: &[BotTurn], target: usize) -> Vec<BotTurn> {
+    let per = target.div_ceil(3);
+    let mut out = Vec::new();
+    for b in 0..3 {
+        let band: Vec<&BotTurn> = picked.iter().filter(|t| bucket(t.turn) == b).collect();
+        for t in band.into_iter().take(per) {
+            if out.len() >= target {
+                break;
+            }
+            out.push(t.clone());
+        }
+    }
+    out.truncate(target);
+    out
 }
 
 #[test]
@@ -923,17 +1035,55 @@ fn time_max_vs_candidate_turns() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(40);
     let picked = pick_turns(&all_turns, n);
+    let variant_n = std::env::var("H0_BESTOF_TIME_VARIANT_TURNS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(20.min(picked.len()));
+    let subset = first_of_each_band(&picked, variant_n);
     eprintln!(
-        "timing turns={} unique_games={}",
+        "timing turns={} unique_games={} variant_turns={}",
         picked.len(),
         picked
             .iter()
             .map(|t| t.game_id.as_str())
             .collect::<std::collections::HashSet<_>>()
-            .len()
+            .len(),
+        subset.len()
     );
+    let skip = std::env::var("H0_BESTOF_TIME_SKIP").unwrap_or_default();
+    let skip: std::collections::HashSet<&str> = skip.split(',').filter(|s| !s.is_empty()).collect();
     let today = patch_h0_spec(DEFAULT_MAX, &[("threads", "4")]);
     let cand = patch_h0_spec(DEFAULT_MAX, &[("threads", "4"), ("bestof", "2")]);
-    time_turns("today_max", &today, &picked, &by_game);
-    time_turns("candidate", &cand, &picked, &by_game);
+    let a = patch_h0_spec(
+        DEFAULT_MAX,
+        &[("threads", "4"), ("bestof", "2"), ("bestofre", "0")],
+    );
+    let b = patch_h0_spec(
+        DEFAULT_MAX,
+        &[("threads", "4"), ("bestof", "2"), ("bestofre", "1")],
+    );
+    let c = patch_h0_spec(
+        DEFAULT_MAX,
+        &[
+            ("threads", "4"),
+            ("k", "8"),
+            ("nodes", "32000"),
+            ("bestof", "2"),
+        ],
+    );
+    if !skip.contains("today") {
+        time_turns("today_max", &today, &picked, &by_game);
+    }
+    if !skip.contains("cand") {
+        time_turns("candidate", &cand, &picked, &by_game);
+    }
+    if !skip.contains("a") {
+        time_turns("bestofre0", &a, &subset, &by_game);
+    }
+    if !skip.contains("b") {
+        time_turns("bestofre1", &b, &subset, &by_game);
+    }
+    if !skip.contains("c") {
+        time_turns("halfworlds", &c, &subset, &by_game);
+    }
 }
