@@ -87,25 +87,98 @@ test("concurrent plans match serial; sabotage swap seeds diverges", async ({ pag
   expect(samePlans, "swapping plan seeds must change the candidate list").toBe(false);
 });
 
-test("turn guard during lockstep keeps the first plan (drain)", async ({ page }) => {
+test("turn guard during lockstep stops at step boundary (no drain)", async ({ page }) => {
   test.setTimeout(180_000);
   const pos = captures[0];
   expect(pos).toBeTruthy();
+  const guardAfterSteps = 1;
   await boot(page, "localbot=0&botcores=2");
-  await page.evaluate(() => window.__arena!.setTestGuardAfterPlanSteps(1));
+  await page.evaluate((n) => window.__arena!.setTestGuardAfterPlanSteps(n), guardAfterSteps);
   const body = await bodyFromLog(page, pos);
   const conc = await page.evaluate(
-    async ({ body: b, policy: pol, botSeed: seed }) => {
+    async ({ body: b, policy: pol, botSeed: seed, guardAfter }) => {
       const out = await window.__arena!.benchDecideAtPosition(b, pol, seed, 2, { forcePool: true });
       return {
         action: JSON.parse(out.actionJson),
         trace: window.__arena!.lastBestofTrace(),
         counters: window.__arena!.lastBestofCounters(),
+        timing: window.__arena!.lastBestofTiming(),
+        guardAfter,
+      };
+    },
+    { body, policy: CHEAP, botSeed: pos.botSeed, guardAfter: guardAfterSteps },
+  );
+
+  const planSteps = conc.timing?.planSteps ?? [];
+  const maxStepByPlan = new Map<number, number>();
+  for (const s of planSteps) {
+    maxStepByPlan.set(s.plan, Math.max(maxStepByPlan.get(s.plan) ?? -1, s.step));
+  }
+  for (const [plan, maxStep] of maxStepByPlan) {
+    expect(
+      maxStep,
+      `plan ${plan} must not run steps at or after guard boundary ${guardAfterSteps}`,
+    ).toBeLessThan(guardAfterSteps);
+  }
+
+  const incomplete = (conc.trace?.plans ?? []).filter((p) => !p.complete);
+  for (const p of incomplete) {
+    expect(Number.isFinite(p.value), `incomplete plan ${p.plan} must not be judged`).toBe(false);
+  }
+  expect(conc.trace?.via, "incomplete plans must not be installed for follow").not.toBe("follow");
+  if (conc.trace?.via === "need_plan") {
+    const kept = conc.trace.plans.find((p) => p.plan === conc.trace!.kept);
+    expect(kept?.complete, "followed plan must be complete").toBe(true);
+  }
+});
+
+test("turn guard keeps plan 0 when already complete before guard fires", async ({ page }) => {
+  test.setTimeout(300_000);
+  const pos = captures.find((c) => c.id === "3459090022743813117-4e478c99-ply16") ?? captures[0];
+  expect(pos).toBeTruthy();
+  await boot(page, "localbot=0&botcores=2");
+  const body = await bodyFromLog(page, pos);
+
+  const baseline = await page.evaluate(
+    async ({ body: b, policy: pol, botSeed: seed }) => {
+      window.__arena!.setTestGuardAfterPlanSteps(0);
+      await window.__arena!.benchDecideAtPosition(b, pol, seed, 2, { forcePool: true });
+      const timing = window.__arena!.lastBestofTiming();
+      const stepsByPlan = [0, 1].map((plan) => {
+        const planSteps = (timing?.planSteps ?? []).filter((s) => s.plan === plan);
+        return planSteps.length ? Math.max(...planSteps.map((s) => s.step)) + 1 : 0;
+      });
+      return { stepsByPlan };
+    },
+    { body, policy: CHEAP, botSeed: pos.botSeed },
+  );
+  const plan0Steps = baseline.stepsByPlan[0] ?? 0;
+  const plan1Steps = baseline.stepsByPlan[1] ?? 0;
+  expect(plan0Steps, "plan 0 baseline steps").toBeGreaterThan(0);
+  expect(plan1Steps, "plan 1 baseline steps").toBeGreaterThan(plan0Steps);
+
+  const guardAfterSteps = plan0Steps;
+  await page.evaluate((n) => window.__arena!.setTestGuardAfterPlanSteps(n), guardAfterSteps);
+  const conc = await page.evaluate(
+    async ({ body: b, policy: pol, botSeed: seed }) => {
+      const out = await window.__arena!.benchDecideAtPosition(b, pol, seed, 2, { forcePool: true });
+      return {
+        trace: window.__arena!.lastBestofTrace(),
+        timing: window.__arena!.lastBestofTiming(),
       };
     },
     { body, policy: CHEAP, botSeed: pos.botSeed },
   );
+
+  const plan0 = conc.trace?.plans?.find((p) => p.plan === 0);
+  expect(plan0?.complete, "plan 0 finished before guard boundary").toBe(true);
+  expect(Number.isFinite(plan0?.value), "plan 0 judged").toBe(true);
+  const plan1 = conc.trace?.plans?.find((p) => p.plan === 1);
+  expect(plan1?.complete, "plan 1 still incomplete when guard fires").toBe(false);
+
+  const planSteps = conc.timing?.planSteps ?? [];
+  const stepsAfterGuard = planSteps.filter((s) => s.step >= guardAfterSteps);
+  expect(stepsAfterGuard.length, "no plan jobs at/after guard step boundary").toBe(0);
   const complete = (conc.trace?.plans ?? []).filter((p) => p.complete);
-  expect(complete.length, "drained plan 0 should still be complete").toBeGreaterThanOrEqual(1);
-  expect(complete[0]?.plan, "keeper is plan 0").toBe(0);
+  expect(complete.map((p) => p.plan), "only finished plans kept complete").toContain(0);
 });
