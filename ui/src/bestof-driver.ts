@@ -55,7 +55,25 @@ export function setSabotageSwapPlanSeeds(on: boolean): void {
   SABOTAGE_SWAP_PLAN_SEEDS = on;
 }
 
+/**
+ * Test-only: after any in-flight plan has taken this many steps, pretend the
+ * Max turn guard fired. 0 = off.
+ */
+let testGuardAfterPlanSteps = 0;
+
+export function setTestGuardAfterPlanSteps(n: number): void {
+  testGuardAfterPlanSteps = n;
+}
+
+/** Test-only: force the serial `buildCandidates` path without reloading `?bestofseq=1`. */
+let forceSerialBestofFlag = false;
+
+export function setForceSerialBestof(on: boolean): void {
+  forceSerialBestofFlag = on;
+}
+
 function forceSerialBestof(): boolean {
+  if (forceSerialBestofFlag) return true;
   try {
     return new URLSearchParams(location.search).get("bestofseq") === "1";
   } catch {
@@ -225,6 +243,34 @@ function allowNewPlan(menuPolicy: string, phase: string): boolean {
   return decisionPolicyForMenu(menuPolicy, phase) === menuPolicy;
 }
 
+function wrapStop(
+  stopAfterInFlight: () => boolean,
+  maxPlanSteps: () => number,
+): () => boolean {
+  return () => {
+    if (testGuardAfterPlanSteps > 0 && maxPlanSteps() >= testGuardAfterPlanSteps) return true;
+    return stopAfterInFlight();
+  };
+}
+
+function firstUnfinished(n: number, done: boolean[]): number | null {
+  for (let i = 0; i < n; i++) if (!done[i]) return i;
+  return null;
+}
+
+/**
+ * Drop later lockstep plans; keep draining the lowest-index unfinished plan.
+ * Without this, a Max-turn-guard fire mid-lockstep marks every plan incomplete, while
+ * serial can already have a finished plan 0 (UI "plan 1") — a drop at W=1 and W>=4.
+ */
+function abortLaterPlans(n: number, done: boolean[], complete: boolean[], keeper: number): void {
+  for (let i = 0; i < n; i++) {
+    if (i === keeper || done[i]) continue;
+    complete[i] = false;
+    done[i] = true;
+  }
+}
+
 function seedPlanIndex(i: number, n: number): number {
   if (SABOTAGE_SWAP_PLAN_SEEDS && n === 2 && (i === 0 || i === 1)) return 1 - i;
   return i;
@@ -259,9 +305,11 @@ async function buildCandidatesSerial(
 ): Promise<BestofPlanTrace[]> {
   const rspec = rolloutSpec(spec);
   const cands: BestofPlanTrace[] = [];
+  let serialSteps = 0;
+  const stop = wrapStop(stopAfterInFlight, () => serialSteps);
   for (let i = 0; i < n; i++) {
-    if (stopAfterInFlight() && cands.length > 0) break;
-    if (stopAfterInFlight() && i > 0) break;
+    if (stop() && cands.length > 0) break;
+    if (stop() && i > 0) break;
     thinking = { plan: i + 1, n };
     const slot = i;
     await pool.enterPlan(spec, planSeed, slot);
@@ -269,7 +317,7 @@ async function buildCandidatesSerial(
     let actions = 0;
     let complete = true;
     while (await pool.planContinues(actions, slot)) {
-      if (stopAfterInFlight() && actions > 0) {
+      if (stop() && actions > 0) {
         complete = false;
         break;
       }
@@ -299,6 +347,7 @@ async function buildCandidatesSerial(
       }
       await pool.applyPlanAction(JSON.stringify(decided.engineAction), slot);
       actions += 1;
+      serialSteps += 1;
     }
     if (!complete) {
       cands.push({
@@ -346,6 +395,7 @@ async function buildCandidatesConcurrent(
   const complete = new Array<boolean>(n).fill(true);
   const values = new Array<number>(n).fill(Number.NaN);
   const done = new Array<boolean>(n).fill(false);
+  const stop = wrapStop(stopAfterInFlight, () => Math.max(0, ...actions));
   const active = () => {
     const out: number[] = [];
     for (let i = 0; i < n; i++) if (!done[i]) out.push(i);
@@ -353,13 +403,10 @@ async function buildCandidatesConcurrent(
   };
 
   while (active().length > 0) {
-    if (stopAfterInFlight()) {
-      for (const i of active()) {
-        if (actions[i]! > 0 || steps[i]!.length > 0) {
-          complete[i] = false;
-          done[i] = true;
-        }
-      }
+    if (stop()) {
+      const keeper = firstUnfinished(n, done);
+      if (keeper == null) break;
+      abortLaterPlans(n, done, complete, keeper);
       if (active().length === 0) break;
     }
     const continuing: number[] = [];
@@ -374,16 +421,14 @@ async function buildCandidatesConcurrent(
     }
     // Search jobs and planJudge share the worker pool; never overlap them.
     if (continuing.length > 0) {
-      if (stopAfterInFlight()) {
-        for (const i of continuing) {
-          if (actions[i]! > 0) {
-            complete[i] = false;
-            done[i] = true;
-          }
-        }
-      } else {
-        const viewKeys = await Promise.all(continuing.map((i) => pool.planViewKey(i)));
-        const targets: BestofJobTarget[] = continuing.map((i) => ({
+      if (stop()) {
+        const keeper = firstUnfinished(n, done);
+        if (keeper != null) abortLaterPlans(n, done, complete, keeper);
+      }
+      const still = continuing.filter((i) => !done[i]);
+      if (still.length > 0) {
+        const viewKeys = await Promise.all(still.map((i) => pool.planViewKey(i)));
+        const targets: BestofJobTarget[] = still.map((i) => ({
           which: "plan" as const,
           planSlot: i,
           policy: rspec,
@@ -391,8 +436,8 @@ async function buildCandidatesConcurrent(
           skip: 0,
         }));
         const decided = await jobs(targets);
-        for (let t = 0; t < continuing.length; t++) {
-          const i = continuing[t]!;
+        for (let t = 0; t < still.length; t++) {
+          const i = still[t]!;
           const d = decided[t];
           if (!d?.engineAction) throw new Error("plan job returned no engineAction");
           steps[i]!.push({ view_key: viewKeys[t]!, action: d.engineAction });
@@ -417,7 +462,13 @@ async function buildCandidatesConcurrent(
       values[i] = await judgeOnePlan(pool, spec, planSeed, i, i, timing);
       done[i] = true;
     }
-    if (continuing.length === 0 && judging.length === 0) break;
+    if (active().length === 0) break;
+    if (
+      continuing.every((i) => done[i]) &&
+      judging.every((i) => done[i])
+    ) {
+      break;
+    }
   }
 
   return Array.from({ length: n }, (_, i) => ({

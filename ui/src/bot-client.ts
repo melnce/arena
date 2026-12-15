@@ -16,6 +16,8 @@ import {
   lastBestofTrace,
   resetBestofDriver,
   setSabotageSwapPlanSeeds,
+  setForceSerialBestof,
+  setTestGuardAfterPlanSteps,
   specBestof,
   specBestofk,
   stripBestofKeys,
@@ -31,6 +33,8 @@ export {
   lastBestofTrace,
   resetBestofDriver,
   setSabotageSwapPlanSeeds,
+  setForceSerialBestof,
+  setTestGuardAfterPlanSteps,
   specBestofk,
 };
 import {
@@ -1475,4 +1479,89 @@ export async function benchDecideAtPosition(
     workerPool: benchWorkers,
   });
   return { actionJson: JSON.stringify(decided.action), ms: decided.ms };
+}
+
+export type BenchTurnDecision = {
+  action: import("./types.ts").NeutralAction;
+  ms: number;
+  via: string;
+  kept: number | null;
+  counters: ReturnType<typeof lastBestofCounters>;
+  planValues: Array<{ plan: number; value: number; complete: boolean }>;
+};
+
+/** Play every bot decision of the current turn through `decideBestof` (host kept). */
+export async function benchPlayBotTurn(
+  body: BenchDecideBody,
+  policy: string,
+  botSeed: string,
+  cores: number,
+  botSide: string,
+): Promise<{ ms: number; decisions: BenchTurnDecision[] }> {
+  resetBestofDriver();
+  const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+  const W = Math.max(1, cores);
+  const actions: BenchDecideBody["actions"] = [...body.actions];
+  let seed = BigInt(botSeed);
+  const decisions: BenchTurnDecision[] = [];
+  const tAll = performance.now();
+  try {
+    for (const step of actions) {
+      if ("reseed" in step && (step as { reseed?: unknown }).reseed != null) {
+        game.reseed((step as { reseed: string | number }).reseed);
+      } else {
+        const raw = JSON.parse(JSON.stringify(step)) as Record<string, unknown>;
+        delete raw.value;
+        delete raw.bot_value;
+        game.apply(JSON.stringify(raw));
+      }
+    }
+    ensureBenchWorkerPool(W);
+    for (let guard = 0; guard < 40; guard++) {
+      if (!game.botTurnStillActive(botSide)) break;
+      const turnBody: BenchDecideBody = { ...body, actions, hash: game.hash() };
+      await preparePoolForDecide(
+        benchWorkers,
+        W,
+        turnBody,
+        stripBestofKeysHeld(policy),
+        seed.toString(),
+        false,
+      );
+      const api = makeBestofPool(benchWorkers, W, false);
+      const t0 = performance.now();
+      const action = await decideBestof({
+        menuPolicy: policy,
+        searchFallbackPolicy: stripBestofKeysHeld(policy),
+        phase: game.phase(),
+        side: game.acting(),
+        seed: seed.toString(),
+        game,
+        pool: api,
+      });
+      const trace = lastBestofTrace();
+      decisions.push({
+        action,
+        ms: performance.now() - t0,
+        via: trace?.via ?? "",
+        kept: trace?.kept ?? null,
+        counters: lastBestofCounters(),
+        planValues: (trace?.plans ?? []).map((p) => ({
+          plan: p.plan,
+          value: p.value,
+          complete: p.complete,
+        })),
+      });
+      game.apply(JSON.stringify(action));
+      actions.push(action);
+      seed += 1n;
+    }
+    const allocId = () => benchNextRequestId++;
+    await Promise.all(
+      Array.from({ length: W }, (_, i) => releaseWorker(benchWorkers, i, allocId())),
+    );
+    return { ms: performance.now() - tAll, decisions };
+  } finally {
+    game.free();
+  }
 }
