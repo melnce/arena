@@ -650,6 +650,9 @@ pub struct SearchStats {
     /// Two-turn judge deals (`plan2k` per candidate).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub plan2_judge_calls: u64,
+    /// Hold-back variants whose paired mean did not beat the base by `plan2se` SE.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plan2_se_rejects: u64,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -755,6 +758,7 @@ impl SearchStats {
         self.plan2_candidates += other.plan2_candidates;
         self.plan2_holds += other.plan2_holds;
         self.plan2_judge_calls += other.plan2_judge_calls;
+        self.plan2_se_rejects += other.plan2_se_rejects;
     }
 }
 
@@ -1006,12 +1010,14 @@ pub struct H0 {
     pub bestofre: u32,
     /// Two-turn planning (`0` = off). Default `0`. Replaces `bestof` when on.
     pub plan2: u32,
-    /// Fresh deals of remaining hidden cards per two-turn judge. Default `2`.
+    /// Fresh deals of remaining hidden cards per two-turn judge. Default `8`.
     pub plan2k: u32,
-    /// Max hold-back variants of the plain plan. Default `3`.
+    /// Max hold-back variants of the plain plan. Default `2`.
     pub plan2v: u32,
     /// Node cap for variant T0 and next-turn rollouts (`0` = `nodes/8`). Default `0`.
     pub plan2n: u32,
+    /// Variant kept only if paired mean-diff exceeds this many SE. Default `1`.
+    pub plan2se: f32,
     /// In-flight turn plan (`bestof>1` only; not in `spec()`).
     pub(crate) bestof_runtime: job::bestof::BestofRuntime,
 }
@@ -1097,9 +1103,10 @@ impl Default for H0 {
             bestofk: 16,
             bestofre: 2,
             plan2: 0,
-            plan2k: 1,
+            plan2k: 8,
             plan2v: 2,
             plan2n: 0,
+            plan2se: 1.0,
             bestof_runtime: job::bestof::BestofRuntime::default(),
         }
     }

@@ -16,8 +16,12 @@
 //! **D2 (this module):** one plain plan at full nodes, plus generic
 //! hold-back variants derived from what that plan *plays* (unique cards,
 //! last 1-cost, Bonus PP — no card ids). Each candidate is judged after
-//! the opponent's greedy reply and a cheap rollout of the bot's next turn,
-//! averaged over `plan2k` fresh deals of the remaining hidden cards.
+//! the opponent's greedy reply, a cheap rollout of the bot's next turn,
+//! and [`H0::opponent_value`] at that T1 end (same scoring point as
+//! bestof). Worlds are paired: the same `plan2k` deal seeds (via
+//! [`super::bestof::judge_world_seed`]) run for the base plan and every
+//! variant. A variant is kept only if its paired mean difference to the
+//! base exceeds `plan2se` standard errors of that mean (default 1).
 //!
 //! Cost, search calls per live turn (no replan), `N = node_cap`,
 //! `n = plan2n or N/8`, `V ≤ plan2v`, `K = plan2k`, `A0`/`A1` actions:
@@ -26,12 +30,12 @@
 //! C_plain = A0 * Search(N)
 //! C_var   = V * A0 * Search(n)
 //! C_t1    = (1+V) * K * A1 * Search(n)
-//! C_opp   = (1+V) * K * GreedyOpp     // cheap vs Search
+//! C_opp   = (1+V) * K * OppValue      // T1-end, same as bestof's judge
 //!
 //! bestof=2 today: 2 * A0 * Search(N) + 2 * bestofk * OppValue
 //!
-//! With N=32000, n=4000, V=2, K=1, A0≈A1:
-//!   D2 / bestof2 ≈ (1 + 2/8 + 3/8) / 2  ≈ 0.81  plus cheap opp
+//! With N=32000, n=4000, V=2, K=8, A0≈A1:
+//!   D2 search ≈ 1 + 2/8 + 24/8 = 4.25  vs bestof2 search 2
 //! Lookahead/variant H0 also drops tkill/hbcheck/oopen (outside node_cap).
 //! ```
 //!
@@ -39,7 +43,8 @@
 
 use super::super::{bot_turn_still_active, Deal, H0};
 use super::bestof::{
-    bot_plan_view_key, h0_for_plan_rollout, mix_seed, plan_deal_base, ActivePlan, PlanStep,
+    bot_plan_view_key, h0_for_plan_rollout, judge_world_seed, mix_seed, plan_deal_base, ActivePlan,
+    PlanStep,
 };
 use super::{run_h0_decision_mode, JobExecMode};
 
@@ -248,36 +253,66 @@ fn force_end_if_still_opponent(db: &CardDb, state: &mut State, me: PlayerId) {
     }
 }
 
-fn score_state(h: &H0, db: &CardDb, state: &State, me: PlayerId) -> f32 {
-    if let Some(w) = state.winner {
-        return if w == me { h.wv } else { -h.wv };
+/// Paired mean difference `var - base` and the standard error of that mean.
+/// `K < 2` returns `se = +∞` so a single noisy deal cannot beat the base.
+pub(crate) fn paired_mean_se(base: &[f32], var: &[f32]) -> (f32, f32) {
+    let k = base.len().min(var.len());
+    if k == 0 {
+        return (0.0, f32::INFINITY);
     }
-    if matches!(state.phase, Phase::Terminal) {
-        return 0.0;
+    let mut diffs = Vec::with_capacity(k);
+    let mut sum = 0.0f32;
+    for i in 0..k {
+        let d = var[i] - base[i];
+        diffs.push(d);
+        sum += d;
     }
-    h.evaluate(db, state, me)
+    let mean = sum / k as f32;
+    if k < 2 {
+        return (mean, f32::INFINITY);
+    }
+    let mut ss = 0.0f32;
+    for d in &diffs {
+        let x = *d - mean;
+        ss += x * x;
+    }
+    let sample_var = ss / (k as f32 - 1.0);
+    let se = sample_var.max(0.0).sqrt() / (k as f32).sqrt();
+    (mean, se)
 }
 
-fn judge_two_turn(h: &mut H0, db: &CardDb, end: &State, me: PlayerId, plan_seed: u64) -> f32 {
-    if let Some(v) = terminal_or_win(h, end, me) {
-        return v;
+pub(crate) fn variant_beats_base(base: &[f32], var: &[f32], se_mult: f32) -> bool {
+    let (mean, se) = paired_mean_se(base, var);
+    mean.is_finite() && mean > se.max(0.0) * se_mult.max(0.0)
+}
+
+fn mean_f32(xs: &[f32]) -> f32 {
+    if xs.is_empty() {
+        0.0
+    } else {
+        xs.iter().copied().sum::<f32>() / xs.len() as f32
     }
+}
+
+/// Continue a T0 end through greedy opponent reply + T1 rollout, then score
+/// with [`H0::opponent_value`] (opponent's next reply, then the leaf) — the
+/// same point and scale as [`super::bestof::judge_end_value`].
+///
+/// World `w` uses [`judge_world_seed`]`(plan_seed, w)` for every candidate,
+/// so the K deals are paired.
+fn judge_worlds(h: &mut H0, db: &CardDb, end: &State, me: PlayerId, plan_seed: u64) -> Vec<f32> {
     let k = h.plan2k.max(1);
     let block = h.deal == Deal::Block && h.hread.is_none();
-    let mut sum = 0.0f32;
+    let mut out = Vec::with_capacity(k as usize);
     for w in 0..k {
         h.stats.bestof_judge_calls += 1;
         h.stats.plan2_judge_calls += 1;
-        let wseed = mix_seed(plan_seed, u64::from(w).wrapping_add(0x2000));
+        let wseed = judge_world_seed(plan_seed, w);
         let mut pos = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
         let mut reply_h = h0_for_lookahead(h);
         reply_h.apply_opponent_reply(db, &mut pos, me);
         force_end_if_still_opponent(db, &mut pos, me);
         h.stats.accum(&reply_h.stats);
-        if let Some(v) = terminal_or_win(h, &pos, me) {
-            sum += v;
-            continue;
-        }
         if acting_player(&pos) == me && bot_turn_still_active(&pos, me) {
             let look = h0_for_lookahead(h);
             let (_, t1_end, t1_h) =
@@ -285,19 +320,12 @@ fn judge_two_turn(h: &mut H0, db: &CardDb, end: &State, me: PlayerId, plan_seed:
             h.stats.accum(&t1_h.stats);
             pos = t1_end;
         }
-        sum += score_state(&reply_h, db, &pos, me);
+        let mut val_h = h0_for_plan_rollout(h);
+        let v = val_h.opponent_value(db, &pos, me);
+        h.stats.accum(&val_h.stats);
+        out.push(v);
     }
-    sum / k as f32
-}
-
-fn terminal_or_win(h: &H0, state: &State, me: PlayerId) -> Option<f32> {
-    if let Some(w) = state.winner {
-        return Some(if w == me { h.wv } else { -h.wv });
-    }
-    if matches!(state.phase, Phase::Terminal) {
-        return Some(0.0);
-    }
-    None
+    out
 }
 
 /// Build the D2 plan and return it for [`super::bestof::try_bestof_choose`].
@@ -337,13 +365,15 @@ pub(crate) fn make_plan2(
             }
         };
 
-    let v0 = judge_two_turn(h, db, &plain_end, me, plan_seed);
+    let worlds0 = judge_worlds(h, db, &plain_end, me, plan_seed);
+    let v0 = mean_f32(&worlds0);
     values.push(v0);
     note_first(&plain_steps, &mut first_action, &mut first_actions_differ);
     let mut best_v = v0;
     best_steps = plain_steps;
 
     let cheap = h0_for_lookahead(h);
+    let se_mult = h.plan2se;
     for (i, hold) in holds.iter().copied().enumerate() {
         let plan_index = (i as u32).saturating_add(1);
         let (steps, end, var_h) = rollout_bot_turn(
@@ -356,13 +386,18 @@ pub(crate) fn make_plan2(
             Some(hold),
         );
         h.stats.accum(&var_h.stats);
-        let v = judge_two_turn(h, db, &end, me, plan_seed);
+        let worlds = judge_worlds(h, db, &end, me, plan_seed);
+        let v = mean_f32(&worlds);
         values.push(v);
         note_first(&steps, &mut first_action, &mut first_actions_differ);
-        if v > best_v || (v == best_v && plan_index < best_i) {
-            best_v = v;
-            best_i = plan_index;
-            best_steps = steps;
+        if variant_beats_base(&worlds0, &worlds, se_mult) {
+            if v > best_v || (v == best_v && plan_index < best_i) {
+                best_v = v;
+                best_i = plan_index;
+                best_steps = steps;
+            }
+        } else {
+            h.stats.plan2_se_rejects += 1;
         }
     }
 
@@ -379,5 +414,30 @@ pub(crate) fn make_plan2(
         judged_value: best_v,
         steps: best_steps,
         step_ix: 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{paired_mean_se, variant_beats_base};
+
+    #[test]
+    fn paired_se_gate() {
+        let base = [0.0f32; 8];
+        let lift = [1.0f32; 8];
+        assert!(variant_beats_base(&base, &lift, 1.0));
+        let (mean, se) = paired_mean_se(&base, &lift);
+        assert!((mean - 1.0).abs() < 1e-6);
+        assert!(se.abs() < 1e-6);
+
+        let k1_base = [0.0f32];
+        let k1_var = [10.0f32];
+        assert!(!variant_beats_base(&k1_base, &k1_var, 1.0));
+        let (_, se1) = paired_mean_se(&k1_base, &k1_var);
+        assert!(se1.is_infinite());
+
+        // One lucky world: mean equals SE, so the 1-SE gate rejects.
+        let spike = [10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        assert!(!variant_beats_base(&base, &spike, 1.0));
     }
 }
