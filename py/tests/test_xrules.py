@@ -1,4 +1,4 @@
-"""Parse and served-spec pins for `xrules=thestae1`."""
+"""Parse and served-spec pins for `xrules=thestae1+pp4+keep1+combo3`."""
 
 from __future__ import annotations
 
@@ -43,8 +43,8 @@ def test_unknown_xrules_is_parse_error(db, root: Path) -> None:
         game.bot_action_explain("h0:xrules=nope", 1)
 
 
-def test_served_specs_include_thestae1() -> None:
-    assert serve.DEFAULT_STRONG.endswith(",xrules=thestae1")
-    assert serve.DEFAULT_MAX.endswith(",xrules=thestae1")
+def test_served_specs_include_forest_combo_xrules() -> None:
+    assert serve.DEFAULT_STRONG.endswith(",xrules=thestae1+pp4+keep1+combo3")
+    assert serve.DEFAULT_MAX.endswith(",xrules=thestae1+pp4+keep1+combo3")
     assert serve.DEFAULT_STRONG.count("xrules=") == 1
     assert serve.DEFAULT_MAX.count("xrules=") == 1

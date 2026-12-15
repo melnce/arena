@@ -65,7 +65,11 @@ pub use prof::{
     merge_decisions, reset_decision, take_decision, DecisionProf, DupKind, DupRow, Zone, ZoneRow,
 };
 pub use record::{Recorder, Sample};
-pub use xrules::{action_plays_thestae, filter_cand_xrules, thestae1_applies, XRules, THESTAE};
+pub use xrules::{
+    action_plays_printed_one, action_plays_thestae, combo3_applies, filter_cand_xrules,
+    filter_cand_xrules_drops, keep1_applies, pp4_applies, thestae1_applies, XRules, XRulesDrops,
+    THESTAE, THESTAE_CREST,
+};
 
 use crate::action::Action;
 use crate::db::CardDb;
@@ -193,8 +197,11 @@ impl AnyPolicy {
     /// only when `tkill>0`; default `0` = off), `fuseguard=0|1` (drop no-op
     /// fuses from the bot's own root candidates and own-turn search; default
     /// `0` = off), `xrules=<name>+…` (`+`-separated expert root filters;
-    /// default empty / off; unknown names are a parse error; `thestae1`
-    /// holds a lone Thestae until the evolve-unlock turn), `hbk=<u32>` (after search chooses `EndTurn` with a kill
+    /// default empty / off; unknown names are a parse error; canonical
+    /// order `thestae1+pp4+keep1+combo3`: `thestae1` holds a lone Thestae
+    /// until the evolve-unlock turn, `pp4` keeps Extra PP until that turn
+    /// going second, `keep1` holds the last 1-cost card, `combo3` refuses
+    /// End Turn while Thestae's crest is up and Combo is below 3), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
     /// determinizations before `hbcheck`; applies are outside `node_cap`;
     /// default `0` = off), `hbcheck=<u32>` (after search

@@ -1,18 +1,24 @@
-//! H0 `xrules=thestae1`: hold a lone Thestae until the evolve-unlock turn.
+//! H0 `xrules=thestae1+pp4+keep1+combo3`: Forest Combo expert root filters.
 
 use arena_engine::{
-    acting_player, action_plays_thestae, filter_cand_xrules, legal_actions, policy_rng,
-    thestae1_applies, Action, AnyPolicy, CardDb, H0Job, JobStep, PlayerId, Policy, XRules, H0,
-    THESTAE,
+    acting_player, action_plays_printed_one, action_plays_thestae, combo3_applies,
+    filter_cand_xrules, filter_cand_xrules_drops, keep1_applies, legal_actions, new_game,
+    play_game, policy_rng, pp4_applies, thestae1_applies, Action, AnyPolicy, CardDb, End, First,
+    GameConfig, H0Job, JobStep, PlayerId, Policy, XRules, H0, THESTAE, THESTAE_CREST,
 };
 
 mod common;
 use common::{
-    cid, clear_hand, give_pp, load_db, put_field, put_hand, skip_to_player_turn, started,
+    cid, clear_hand, deck_ready, give_pp, load_db, load_deck_file, put_crest_cd, put_field,
+    put_hand, skip_to_player_turn, started,
 };
 
 const THESTAE_STR: &str = "10714110";
 const CHEAP: &str = "88001110";
+const SPELL1: &str = "10712310";
+const AMULET1: &str = "10703210";
+const FOREST: &str = "oracle/decks/meta-forest-combo.json";
+const CHEAP_XRULES: &str = "h0:value=v0,nodes=16,k=1,threads=1,xrules=thestae1+pp4+keep1+combo3";
 
 fn parse_h0(spec: &str) -> H0 {
     match AnyPolicy::parse_spec(spec).unwrap_or_else(|e| panic!("{spec}: {e}")) {
@@ -22,7 +28,14 @@ fn parse_h0(spec: &str) -> H0 {
 }
 
 fn xrules_on() -> XRules {
-    XRules { thestae1: true }
+    XRules {
+        thestae1: true,
+        ..XRules::default()
+    }
+}
+
+fn xrules_named(name: &str) -> XRules {
+    XRules::parse(name).expect(name)
 }
 
 /// First player, `turns_taken` set, hand = `copies` Thestae + one cheap follower.
@@ -75,6 +88,24 @@ fn xrules_parses_and_round_trips() {
     let err = AnyPolicy::parse_spec("h0:xrules=thestae1+bonuspp").unwrap_err();
     assert!(err.contains("unknown xrules 'bonuspp'"), "{err}");
     assert_eq!(THESTAE, cid(THESTAE_STR));
+
+    let all = parse_h0("h0:xrules=thestae1+pp4+keep1+combo3");
+    assert!(all.xrules.thestae1 && all.xrules.pp4 && all.xrules.keep1 && all.xrules.combo3);
+    assert_eq!(
+        AnyPolicy::H0(all).spec(),
+        "h0:xrules=thestae1+pp4+keep1+combo3"
+    );
+    let shuffled = parse_h0("h0:xrules=combo3+keep1+pp4+thestae1");
+    assert_eq!(
+        shuffled.xrules.spec_value().as_deref(),
+        Some("thestae1+pp4+keep1+combo3")
+    );
+    assert!(parse_h0("h0:xrules=pp4").xrules.pp4);
+    assert!(parse_h0("h0:xrules=keep1").xrules.keep1);
+    assert!(parse_h0("h0:xrules=combo3").xrules.combo3);
+    assert!(!parse_h0("h0:xrules=pp4").xrules.thestae1);
+    let err = AnyPolicy::parse_spec("h0:xrules=pp4+nope").unwrap_err();
+    assert!(err.contains("unknown xrules 'nope'"), "{err}");
 }
 
 #[test]
@@ -317,4 +348,360 @@ fn default_off_does_not_filter() {
     assert!(h.xrules.is_empty());
     let filtered = filter_cand_xrules(&st, me, h.xrules, &legal, all_idx(&legal));
     assert_eq!(filtered, all_idx(&legal));
+}
+
+fn setup_at(
+    second: bool,
+    copies: usize,
+    turns: u32,
+    pp: i32,
+    extra: &[&str],
+    field_follower: bool,
+) -> (CardDb, arena_engine::State, PlayerId) {
+    let db = load_db();
+    let mut st = started(&db, 7);
+    let me = if second { PlayerId::B } else { PlayerId::A };
+    skip_to_player_turn(&db, &mut st, me, turns);
+    assert_eq!(st.player(me).is_second, second, "seat vs is_second");
+    clear_hand(&mut st, me);
+    for _ in 0..copies {
+        put_hand(&db, &mut st, me, THESTAE_STR);
+    }
+    for id in extra {
+        put_hand(&db, &mut st, me, id);
+    }
+    if field_follower {
+        put_field(&db, &mut st, me, CHEAP);
+    }
+    give_pp(&mut st, me, pp, pp.max(4));
+    st.player_mut(me).ep = 2;
+    (db, st, me)
+}
+
+fn bonus_pp_indices(legal: &[Action]) -> Vec<usize> {
+    legal
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| matches!(a, Action::BonusPp))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+fn end_turn_indices(legal: &[Action]) -> Vec<usize> {
+    legal
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| matches!(a, Action::EndTurn))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+fn printed_one_indices(state: &arena_engine::State, me: PlayerId, legal: &[Action]) -> Vec<usize> {
+    legal
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| action_plays_printed_one(state, me, a))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+#[test]
+fn card_facts_thestae_crest_combo_and_bonus_pp() {
+    let db = load_db();
+    let card = db.card(THESTAE).expect("thestae");
+    assert_eq!(card.cost(), 4, "Thestae printed cost");
+    assert_eq!(card.name(), "Thestae, Anathema of Distortion");
+    let crest = db.crest(THESTAE_CREST).expect("crest");
+    assert_eq!(crest.id, THESTAE_CREST);
+    assert_eq!(crest.countdown, Some(3), "crest Countdown (3)");
+    assert!(crest.text.contains("Countdown (3)"), "{}", crest.text);
+    assert!(crest.text.contains("Combo (3)"), "{}", crest.text);
+
+    let mut st = started(&db, 11);
+    let me = PlayerId::A;
+    clear_hand(&mut st, me);
+    give_pp(&mut st, me, 1, 1);
+    assert_eq!(st.player(me).combo, 0);
+    let hand = put_hand(&db, &mut st, me, CHEAP);
+    arena_engine::apply(&db, &mut st, Action::Play { hand }).expect("play");
+    assert_eq!(st.player(me).combo, 1, "combo counts the played card");
+
+    let (db, st, me) = setup_at(true, 1, 1, 1, &[CHEAP], false);
+    let legal = legal_actions(&db, &st);
+    assert!(
+        legal.iter().any(|a| matches!(a, Action::BonusPp)),
+        "Extra PP is Action::BonusPp for the second player"
+    );
+    assert!(pp4_applies(&st, me) || st.player(me).turns_taken >= 4);
+}
+
+#[test]
+fn pp4_second_with_thestae_drops_bonus_pp_before_evolve() {
+    let (db, st, me) = setup_at(true, 1, 3, 3, &[CHEAP], false);
+    let legal = legal_actions(&db, &st);
+    assert!(pp4_applies(&st, me));
+    let bpp = bonus_pp_indices(&legal);
+    assert!(!bpp.is_empty(), "Extra PP must be legal going second");
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("pp4"), &legal, all_idx(&legal));
+    assert!(drops.pp4 > 0);
+    assert!(filtered
+        .iter()
+        .all(|&i| !matches!(legal[i], Action::BonusPp)));
+    assert!(!filtered.is_empty());
+    let off = filter_cand_xrules(&st, me, XRules::default(), &legal, all_idx(&legal));
+    assert_eq!(off, all_idx(&legal));
+}
+
+#[test]
+fn pp4_two_thestae_still_applies() {
+    let (db, st, me) = setup_at(true, 2, 2, 3, &[], false);
+    let legal = legal_actions(&db, &st);
+    assert!(pp4_applies(&st, me));
+    assert!(!bonus_pp_indices(&legal).is_empty());
+    let filtered = filter_cand_xrules(&st, me, xrules_named("pp4"), &legal, all_idx(&legal));
+    assert!(filtered
+        .iter()
+        .all(|&i| !matches!(legal[i], Action::BonusPp)));
+}
+
+#[test]
+fn pp4_first_player_unchanged() {
+    let (db, st, me) = setup_at(false, 1, 3, 3, &[CHEAP], false);
+    let legal = legal_actions(&db, &st);
+    assert!(!st.player(me).is_second);
+    assert!(!pp4_applies(&st, me));
+    assert!(bonus_pp_indices(&legal).is_empty());
+    let on = filter_cand_xrules(&st, me, xrules_named("pp4"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn pp4_without_thestae_unchanged() {
+    let (db, st, me) = setup_at(true, 0, 3, 3, &[CHEAP], false);
+    let legal = legal_actions(&db, &st);
+    assert!(!pp4_applies(&st, me));
+    assert!(!bonus_pp_indices(&legal).is_empty());
+    let on = filter_cand_xrules(&st, me, xrules_named("pp4"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn pp4_on_evolve_turn_unchanged() {
+    let (db, st, me) = setup_at(true, 1, 4, 4, &[CHEAP], false);
+    assert_eq!(st.player(me).turns_taken, 4);
+    assert!(st.player(me).is_second);
+    let legal = legal_actions(&db, &st);
+    assert!(!pp4_applies(&st, me), "evolve turn must not save Extra PP");
+    let on = filter_cand_xrules(&st, me, xrules_named("pp4"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn keep1_one_one_drop_dropped_before_evolve() {
+    for (second, turns) in [(false, 4u32), (true, 3)] {
+        let (db, st, me) = setup_at(second, 1, turns, 4, &[CHEAP], false);
+        let legal = legal_actions(&db, &st);
+        assert!(keep1_applies(&st, me), "second={second} turns={turns}");
+        let ones = printed_one_indices(&st, me, &legal);
+        assert!(!ones.is_empty());
+        let (filtered, drops) =
+            filter_cand_xrules_drops(&st, me, xrules_named("keep1"), &legal, all_idx(&legal));
+        assert!(drops.keep1 > 0);
+        assert!(filtered
+            .iter()
+            .all(|&i| !action_plays_printed_one(&st, me, &legal[i])));
+        assert!(filtered
+            .iter()
+            .any(|&i| action_plays_thestae(&st, me, &legal[i])));
+    }
+}
+
+#[test]
+fn keep1_two_one_drops_unchanged() {
+    let (db, st, me) = setup_at(false, 1, 4, 4, &[CHEAP, CHEAP], false);
+    let legal = legal_actions(&db, &st);
+    assert!(!keep1_applies(&st, me));
+    assert_eq!(printed_one_indices(&st, me, &legal).len(), 2);
+    let on = filter_cand_xrules(&st, me, xrules_named("keep1"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn keep1_two_thestae_unchanged() {
+    let (db, st, me) = setup_at(false, 2, 4, 4, &[CHEAP], false);
+    let legal = legal_actions(&db, &st);
+    assert!(!keep1_applies(&st, me));
+    let on = filter_cand_xrules(&st, me, xrules_named("keep1"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn keep1_on_evolve_turn_unchanged() {
+    let (db, st, me) = setup_at(false, 1, 5, 5, &[CHEAP], true);
+    let legal = legal_actions(&db, &st);
+    assert!(!keep1_applies(&st, me));
+    let on = filter_cand_xrules(&st, me, xrules_named("keep1"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn keep1_spell_and_amulet_are_one_drops() {
+    for id in [SPELL1, AMULET1] {
+        let (db, st, me) = setup_at(false, 1, 4, 4, &[id], false);
+        let legal = legal_actions(&db, &st);
+        assert!(keep1_applies(&st, me), "{id}");
+        let ones = printed_one_indices(&st, me, &legal);
+        assert!(!ones.is_empty(), "{id} must be playable");
+        let filtered = filter_cand_xrules(&st, me, xrules_named("keep1"), &legal, all_idx(&legal));
+        for i in ones {
+            assert!(!filtered.contains(&i), "{id} play {i} was kept");
+        }
+    }
+}
+
+#[test]
+fn combo3_drops_end_turn_at_combo_2() {
+    let (db, mut st, me) = setup_at(false, 0, 5, 5, &[CHEAP, CHEAP], false);
+    put_crest_cd(&mut st, me, THESTAE_CREST, 3);
+    st.player_mut(me).combo = 2;
+    let legal = legal_actions(&db, &st);
+    assert!(combo3_applies(&st, me, &legal));
+    assert!(legal.iter().any(|a| matches!(a, Action::Play { .. })));
+    let ends = end_turn_indices(&legal);
+    assert_eq!(ends.len(), 1);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("combo3"), &legal, all_idx(&legal));
+    assert_eq!(drops.combo3, 1);
+    assert!(!filtered.contains(&ends[0]));
+    assert!(filtered
+        .iter()
+        .any(|&i| matches!(legal[i], Action::Play { .. })));
+}
+
+#[test]
+fn combo3_combo_3_unchanged() {
+    let (db, mut st, me) = setup_at(false, 0, 5, 5, &[CHEAP], false);
+    put_crest_cd(&mut st, me, THESTAE_CREST, 3);
+    st.player_mut(me).combo = 3;
+    let legal = legal_actions(&db, &st);
+    assert!(!combo3_applies(&st, me, &legal));
+    let on = filter_cand_xrules(&st, me, xrules_named("combo3"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn combo3_without_crest_unchanged() {
+    let (db, mut st, me) = setup_at(false, 0, 5, 5, &[CHEAP], false);
+    st.player_mut(me).combo = 2;
+    let legal = legal_actions(&db, &st);
+    assert!(!combo3_applies(&st, me, &legal));
+    let on = filter_cand_xrules(&st, me, xrules_named("combo3"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn combo3_crest_on_opponent_unchanged() {
+    let (db, mut st, me) = setup_at(false, 0, 5, 5, &[CHEAP], false);
+    let opp = PlayerId::B;
+    put_crest_cd(&mut st, opp, THESTAE_CREST, 3);
+    st.player_mut(me).combo = 2;
+    let legal = legal_actions(&db, &st);
+    assert!(!combo3_applies(&st, me, &legal));
+    let on = filter_cand_xrules(&st, me, xrules_named("combo3"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn combo3_no_legal_play_unchanged() {
+    let (db, mut st, me) = setup_at(false, 1, 5, 0, &[], true);
+    put_crest_cd(&mut st, me, THESTAE_CREST, 3);
+    st.player_mut(me).combo = 2;
+    let legal = legal_actions(&db, &st);
+    assert!(
+        !legal.iter().any(|a| matches!(a, Action::Play { .. })),
+        "Thestae at 0 PP must not be playable"
+    );
+    assert!(legal.iter().any(|a| matches!(a, Action::EndTurn)));
+    assert!(!combo3_applies(&st, me, &legal));
+    let on = filter_cand_xrules(&st, me, xrules_named("combo3"), &legal, all_idx(&legal));
+    assert_eq!(on, all_idx(&legal));
+}
+
+#[test]
+fn combo3_empty_fallback_keeps_end_turn() {
+    let (db, mut st, me) = setup_at(false, 0, 5, 5, &[CHEAP], false);
+    put_crest_cd(&mut st, me, THESTAE_CREST, 3);
+    st.player_mut(me).combo = 2;
+    let legal = legal_actions(&db, &st);
+    let ends = end_turn_indices(&legal);
+    assert_eq!(ends.len(), 1);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("combo3"), &legal, ends.clone());
+    assert_eq!(filtered, ends);
+    assert!(drops.is_zero());
+}
+
+#[test]
+fn empty_xrules_is_bit_identical() {
+    let (db, st, me) = setup(1, 4, 4, false);
+    let legal = legal_actions(&db, &st);
+    let cand = all_idx(&legal);
+    let (on, drops) = filter_cand_xrules_drops(&st, me, XRules::default(), &legal, cand.clone());
+    assert_eq!(on, cand);
+    assert!(drops.is_zero());
+}
+
+#[test]
+fn seeded_forest_combo_xrules_games() {
+    let db = load_db();
+    let forest = load_deck_file(FOREST);
+    assert!(deck_ready(&db, &forest));
+    let opps = [
+        "oracle/decks/meta-abyss-aggro.json",
+        "oracle/decks/meta-dragon-aggro.json",
+        "oracle/decks/meta-haven-amulet.json",
+        FOREST,
+    ];
+    let mut illegal = 0u32;
+    let mut stuck = 0u32;
+    let mut fires = arena_engine::policy::SearchStats::default();
+    for opp_path in opps {
+        let opp = load_deck_file(opp_path);
+        assert!(deck_ready(&db, &opp), "{opp_path}");
+        for (first, seed) in [(First::A, 1u64), (First::B, 2)] {
+            let mut state = new_game(
+                &db,
+                GameConfig {
+                    seed,
+                    deck_a: forest.clone(),
+                    deck_b: opp.clone(),
+                    first,
+                    opening_hands: None,
+                },
+            )
+            .expect("new_game");
+            let mut a = parse_h0(CHEAP_XRULES);
+            let mut b = parse_h0(CHEAP_XRULES);
+            let mut rng = policy_rng(seed);
+            let out = play_game(&db, &mut state, &mut a, &mut b, &mut rng);
+            if out.end == End::Illegal {
+                illegal += 1;
+            }
+            if out.end == End::NoLegal {
+                stuck += 1;
+            }
+            fires.add(&a.stats);
+            fires.add(&b.stats);
+        }
+    }
+    eprintln!(
+        "xrules fires: thestae1={} pp4={} keep1={} combo3={} illegal={illegal} stuck={stuck}",
+        fires.xrules_thestae1, fires.xrules_pp4, fires.xrules_keep1, fires.xrules_combo3
+    );
+    assert_eq!(illegal, 0, "illegal applies");
+    assert_eq!(stuck, 0, "stuck turns (no legal)");
+    assert!(fires.xrules_pp4 > 0, "pp4 never fired");
+    assert!(fires.xrules_keep1 > 0, "keep1 never fired");
+    assert!(fires.xrules_combo3 > 0, "combo3 never fired");
 }

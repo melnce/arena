@@ -984,6 +984,9 @@ fn h0_default_xrules_is_empty() {
     let h = parse_h0("h0");
     assert!(h.xrules.is_empty());
     assert!(!h.xrules.thestae1);
+    assert!(!h.xrules.pp4);
+    assert!(!h.xrules.keep1);
+    assert!(!h.xrules.combo3);
 }
 
 #[test]
