@@ -614,6 +614,18 @@ pub struct SearchStats {
     /// End-state judge calls (`opponent_value` per judge world).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_judge_calls: u64,
+    /// Root candidates dropped by `xrules=thestae1`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_thestae1: u64,
+    /// Root candidates dropped by `xrules=pp4`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_pp4: u64,
+    /// Root candidates dropped by `xrules=keep1`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_keep1: u64,
+    /// Root candidates dropped by `xrules=combo3`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_combo3: u64,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -707,6 +719,10 @@ impl SearchStats {
         self.bestof_kept_not_zero += other.bestof_kept_not_zero;
         self.bestof_first_actions_differ += other.bestof_first_actions_differ;
         self.bestof_judge_calls += other.bestof_judge_calls;
+        self.xrules_thestae1 += other.xrules_thestae1;
+        self.xrules_pp4 += other.xrules_pp4;
+        self.xrules_keep1 += other.xrules_keep1;
+        self.xrules_combo3 += other.xrules_combo3;
     }
 }
 

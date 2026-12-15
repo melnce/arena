@@ -19,7 +19,7 @@ use crate::policy::explain::{
     CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord, PvEnd, PvTracker,
 };
 use crate::policy::fuse_guard::filter_cand_fuseguard;
-use crate::policy::xrules::filter_cand_xrules;
+use crate::policy::xrules::filter_cand_xrules_drops;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::try_take_kill_parallel;
@@ -1351,7 +1351,11 @@ fn prepare_roots(
         .map(|(i, _)| i)
         .collect();
     let (cand, fuse_dropped) = filter_cand_fuseguard(db, state, me, h.fuseguard, legal, cand);
-    let cand = filter_cand_xrules(state, me, h.xrules, legal, cand);
+    let (cand, xdrops) = filter_cand_xrules_drops(state, me, h.xrules, legal, cand);
+    h.stats.xrules_thestae1 += xdrops.thestae1;
+    h.stats.xrules_pp4 += xdrops.pp4;
+    h.stats.xrules_keep1 += xdrops.keep1;
+    h.stats.xrules_combo3 += xdrops.combo3;
     h.stats.candidates += cand.len() as u64;
     if cand.is_empty() {
         if h.explain_armed {
