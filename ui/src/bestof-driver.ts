@@ -253,24 +253,6 @@ function wrapStop(
   };
 }
 
-function firstUnfinished(n: number, done: boolean[]): number | null {
-  for (let i = 0; i < n; i++) if (!done[i]) return i;
-  return null;
-}
-
-/**
- * Drop later lockstep plans; keep draining the lowest-index unfinished plan.
- * Without this, a Max-turn-guard fire mid-lockstep marks every plan incomplete, while
- * serial can already have a finished plan 0 (UI "plan 1") — a drop at W=1 and W>=4.
- */
-function abortLaterPlans(n: number, done: boolean[], complete: boolean[], keeper: number): void {
-  for (let i = 0; i < n; i++) {
-    if (i === keeper || done[i]) continue;
-    complete[i] = false;
-    done[i] = true;
-  }
-}
-
 function seedPlanIndex(i: number, n: number): number {
   if (SABOTAGE_SWAP_PLAN_SEEDS && n === 2 && (i === 0 || i === 1)) return 1 - i;
   return i;
@@ -403,12 +385,6 @@ async function buildCandidatesConcurrent(
   };
 
   while (active().length > 0) {
-    if (stop()) {
-      const keeper = firstUnfinished(n, done);
-      if (keeper == null) break;
-      abortLaterPlans(n, done, complete, keeper);
-      if (active().length === 0) break;
-    }
     const continuing: number[] = [];
     const judging: number[] = [];
     for (const i of active()) {
@@ -421,11 +397,15 @@ async function buildCandidatesConcurrent(
     }
     // Search jobs and planJudge share the worker pool; never overlap them.
     if (continuing.length > 0) {
-      if (stop()) {
-        const keeper = firstUnfinished(n, done);
-        if (keeper != null) abortLaterPlans(n, done, complete, keeper);
-      }
-      const still = continuing.filter((i) => !done[i]);
+      const still = continuing.filter((i) => {
+        if (done[i]) return false;
+        if (stop() && actions[i]! > 0) {
+          complete[i] = false;
+          done[i] = true;
+          return false;
+        }
+        return true;
+      });
       if (still.length > 0) {
         const viewKeys = await Promise.all(still.map((i) => pool.planViewKey(i)));
         const targets: BestofJobTarget[] = still.map((i) => ({
