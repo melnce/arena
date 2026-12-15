@@ -204,10 +204,13 @@ impl AnyPolicy {
     /// End Turn while Thestae's crest is up and Combo is below 3), `plan2=<u32>`
     /// (`0` = off; when on, D2 two-turn planning replaces `bestof`: plain
     /// plan plus generic hold-back variants, judged after the opponent
-    /// reply and the bot's next turn), `plan2k=<u32>` (fresh deals per
-    /// two-turn judge, must be `>0`; default `1`), `plan2v=<u32>` (max
-    /// hold-back variants; default `2`), `plan2n=<u32>` (node cap for
-    /// variant T0 and next-turn rollouts; `0` = `nodes/8`; default `0`), `hbk=<u32>` (after search chooses `EndTurn` with a kill
+    /// reply and the bot's next turn, scored with `opponent_value`),
+    /// `plan2k=<u32>` (fresh deals per two-turn judge, must be `>0`;
+    /// default `8`), `plan2v=<u32>` (max hold-back variants; default `2`),
+    /// `plan2n=<u32>` (node cap for variant T0 and next-turn rollouts;
+    /// `0` = `nodes/8`; default `0`), `plan2se=<f32>` (keep a variant only
+    /// if its paired mean-diff vs the base exceeds this many standard
+    /// errors; default `1`; `K<2` never beats), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
     /// determinizations before `hbcheck`; applies are outside `node_cap`;
     /// default `0` = off), `hbcheck=<u32>` (after search
@@ -271,7 +274,7 @@ impl AnyPolicy {
     /// non-default `hbcheck`,
     /// `fuseguard=1` when on,
     /// `xrules=<name>+…` when any expert root filter is on,
-    /// non-default `plan2` / `plan2k` / `plan2v` / `plan2n` (two-turn
+    /// non-default `plan2` / `plan2k` / `plan2v` / `plan2n` / `plan2se` (two-turn
     /// planning; `plan2>0` replaces `bestof`),
     /// non-default `wv`,
     /// non-default `pess`, `tt=0` when the table is off, `alloc=root`
@@ -515,6 +518,9 @@ fn h0_spec(h: &H0) -> String {
     if h.plan2n != def.plan2n {
         parts.push(format!("plan2n={}", h.plan2n));
     }
+    if h.plan2se != def.plan2se {
+        parts.push(format!("plan2se={}", h.plan2se));
+    }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
         MullMode::Random => parts.push("mull=random".to_string()),
@@ -607,6 +613,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.plan2k == b.plan2k
         && a.plan2v == b.plan2v
         && a.plan2n == b.plan2n
+        && a.plan2se == b.plan2se
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -951,6 +958,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "plan2n" => {
                 let v: u32 = parse_num(val)?;
                 h.plan2n = v;
+            }
+            "plan2se" => {
+                let v: f32 = val.parse().map_err(|_| format!("bad plan2se '{val}'"))?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("plan2se out of range '{val}'"));
+                }
+                h.plan2se = v;
             }
             "mull" => match val {
                 "builtin" => {

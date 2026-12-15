@@ -65,8 +65,11 @@ def bestof_spec(*, threads: int | None = None) -> str:
     return m_prime(threads=threads) + ",bestof=2"
 
 
-def plan2_spec(*, threads: int | None = None) -> str:
-    return m_prime(threads=threads) + ",plan2=1,plan2k=1,plan2v=2"
+def plan2_spec(*, threads: int | None = None, **keys: int | float) -> str:
+    spec = m_prime(threads=threads) + ",plan2=1"
+    for key, value in keys.items():
+        spec = replace_key(spec, key, str(value))
+    return spec
 
 
 def new_game(db: Any, rec: dict[str, Any]) -> Any:

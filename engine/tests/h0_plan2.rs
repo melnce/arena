@@ -109,27 +109,31 @@ fn seeded_turn_positions(db: &CardDb) -> Vec<(State, PlayerId, &'static str, u64
 
 #[test]
 fn keys_parse_print_roundtrip() {
-    let spec = "h0:nodes=100,plan2=1,plan2k=3,plan2v=4,plan2n=40";
+    let spec = "h0:nodes=100,plan2=1,plan2k=3,plan2v=4,plan2n=40,plan2se=0.5";
     let h = parse_h0(spec);
     assert_eq!(h.plan2, 1);
     assert_eq!(h.plan2k, 3);
     assert_eq!(h.plan2v, 4);
     assert_eq!(h.plan2n, 40);
+    assert_eq!(h.plan2se, 0.5);
     let round = AnyPolicy::H0(h).spec();
     assert!(round.contains("plan2=1"));
     assert!(round.contains("plan2k=3"));
     assert!(round.contains("plan2v=4"));
     assert!(round.contains("plan2n=40"));
+    assert!(round.contains("plan2se=0.5"));
     let h2 = parse_h0(&round);
     assert_eq!(h2.plan2, 1);
     assert_eq!(h2.plan2k, 3);
     assert_eq!(h2.plan2v, 4);
     assert_eq!(h2.plan2n, 40);
+    assert_eq!(h2.plan2se, 0.5);
 }
 
 #[test]
 fn parse_errors() {
     assert!(AnyPolicy::parse_spec("h0:plan2k=0").is_err());
+    assert!(AnyPolicy::parse_spec("h0:plan2se=-1").is_err());
     assert!(AnyPolicy::parse_spec("h0:plan2=1,hread=on").is_err());
 }
 
@@ -139,10 +143,16 @@ fn default_off_matches_baseline_spec() {
     let b = parse_h0("h0:nodes=200,plan2=0");
     assert_eq!(a.plan2, 0);
     assert_eq!(b.plan2, 0);
+    assert_eq!(a.plan2k, 8);
+    assert_eq!(a.plan2se, 1.0);
     let printed = AnyPolicy::H0(a).spec();
     assert!(
         !printed.contains("plan2="),
         "plan2=0 must be omitted from spec, got {printed}"
+    );
+    assert!(
+        !printed.contains("plan2k="),
+        "default plan2k=8 must be omitted from spec, got {printed}"
     );
 }
 
@@ -217,11 +227,11 @@ fn real_play_follows_plan() {
 }
 
 #[test]
-fn kept_plan_is_argmax_lowest_index() {
+fn k1_keeps_base_plan() {
     let db = load_db();
     let spec = with_v3_net("h0:nodes=80,k=2,plan2=1,plan2k=1,plan2v=2,plan2n=40,tt=0,threads=1");
     let mut saw = false;
-    for (state, me, stem, game_seed) in seeded_turn_positions(&db) {
+    for (state, me, _stem, game_seed) in seeded_turn_positions(&db) {
         if !matches!(state.phase, Phase::Main) || state.turn < 3 {
             continue;
         }
@@ -237,20 +247,10 @@ fn kept_plan_is_argmax_lowest_index() {
             continue;
         }
         saw = true;
-        let mut best_i = 0usize;
-        let mut best_v = f32::NEG_INFINITY;
-        for (i, &v) in values.iter().enumerate() {
-            if v > best_v {
-                best_v = v;
-                best_i = i;
-            }
-        }
         assert_eq!(
-            h0.bestof_kept_index() as usize,
-            best_i,
-            "{stem} seed={game_seed} turn={}: kept {} values={values:?}",
-            state.turn,
-            h0.bestof_kept_index()
+            h0.bestof_kept_index(),
+            0,
+            "plan2k=1 cannot estimate SE; keep the base, values={values:?}"
         );
         break;
     }
