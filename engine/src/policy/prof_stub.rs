@@ -18,6 +18,8 @@ pub enum Zone {
     Tkill = 8,
     Tkroll = 9,
     Fuseguard = 10,
+    OopenLegal = 11,
+    OopenApply = 12,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

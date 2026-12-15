@@ -13,6 +13,7 @@
 //! node cap is global. `encode` still masks the opponent's hand at the
 //! leaf; `info` is a search-time knob only.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -23,7 +24,7 @@ use crate::db::CardDb;
 use crate::determinize::{determinize_block, HreadDeal};
 
 pub use crate::determinize::Info;
-use crate::encode::{encode_with_vocab, vocab, EncodingVersion};
+use crate::encode::{encode_into, vocab, EncodingVersion, Observation, IDS_LEN_V3, LEN_V3};
 use crate::ids::{AttackTarget, PlayerId, Slot};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::lethal::forced_lethal_accepting_cancel;
@@ -39,6 +40,64 @@ use crate::state::{ChoiceNode, Phase, PlayerState, State};
 use crate::trace::{ChooseOptionJson, NeutralAction};
 
 use super::prof::{self, DupKind, Zone, ZoneGuard};
+
+thread_local! {
+    static ENC: RefCell<Observation> = const {
+        RefCell::new(Observation {
+            features: Vec::new(),
+            ids: Vec::new(),
+        })
+    };
+    static ORDER_MEMO: RefCell<crate::fxhash::FxMap<u64, f32>> = RefCell::new(Default::default());
+}
+
+/// Drop per-decision encode scratch and order-net memo. Call at each search.
+pub(super) fn reset_eval_scratch() {
+    ORDER_MEMO.with(|m| m.borrow_mut().clear());
+}
+
+fn order_memo_key(state: &State, me: PlayerId, order_net: &ValueNet, clip: f32) -> u64 {
+    let mut k = search_key_id(state);
+    k ^= u64::from(clip.to_bits()).rotate_left(13);
+    k ^= order_net as *const ValueNet as u64;
+    k ^= (me as u64) << 56;
+    k
+}
+
+fn with_encoded_obs<R>(
+    state: &State,
+    me: PlayerId,
+    vocab: &[CardId],
+    encoding: EncodingVersion,
+    db: Option<&CardDb>,
+    f: impl FnOnce(&Observation) -> R,
+) -> R {
+    ENC.with(|cell| {
+        let mut obs = cell.borrow_mut();
+        let feat_len = encoding.feature_len();
+        let ids_len = encoding.ids_len();
+        if obs.features.len() != feat_len {
+            obs.features.clear();
+            obs.features.resize(feat_len.max(LEN_V3), 0.0);
+            obs.features.truncate(feat_len);
+        } else {
+            obs.features.fill(0.0);
+        }
+        if obs.ids.len() != ids_len {
+            obs.ids.clear();
+            obs.ids.resize(ids_len.max(IDS_LEN_V3), 0);
+            obs.ids.truncate(ids_len);
+        } else {
+            obs.ids.fill(0);
+        }
+        {
+            let _z = ZoneGuard::enter(Zone::LeafEncode);
+            let Observation { features, ids } = &mut *obs;
+            encode_into(state, me, vocab, encoding, db, features, ids);
+        }
+        f(&obs)
+    })
+}
 
 use super::explain::{
     ChoosePath, ExplainRecord, HoldbackAttackRecord, HoldbackBranchWorldRecord, HoldbackRecord,
@@ -486,16 +545,14 @@ impl Evaluator<'_> {
         let probe_key = || search_key_id(state) ^ ((me as u64) << 56);
         prof::dup_probe(DupKind::LeafValue, probe_key);
         prof::dup_probe(DupKind::LeafEncode, probe_key);
-        let obs = {
-            let _z = ZoneGuard::enter(Zone::LeafEncode);
-            encode_with_vocab(state, me, self.vocab, encoding, Some(self.db))
-        };
-        let _z = ZoneGuard::enter(Zone::LeafForward);
-        if self.clip > 0.0 {
-            net.value_clipped(&obs, self.clip)
-        } else {
-            net.value(&obs)
-        }
+        with_encoded_obs(state, me, self.vocab, encoding, Some(self.db), |obs| {
+            let _z = ZoneGuard::enter(Zone::LeafForward);
+            if self.clip > 0.0 {
+                net.value_clipped(obs, self.clip)
+            } else {
+                net.value(obs)
+            }
+        })
     }
 
     /// Raw leaf value (unclipped). Matches main's `Evaluator::value` before bppv.
@@ -540,16 +597,27 @@ impl Evaluator<'_> {
     }
 
     fn order_leaf(self, state: &State, me: PlayerId, order_net: &ValueNet) -> f32 {
-        let obs = {
-            let _z = ZoneGuard::enter(Zone::LeafEncode);
-            encode_with_vocab(state, me, self.vocab, order_net.encoding, Some(self.db))
-        };
-        let _z = ZoneGuard::enter(Zone::OrderNet);
-        if self.clip > 0.0 {
-            order_net.value_clipped(&obs, self.clip)
-        } else {
-            order_net.value(&obs)
+        let key = order_memo_key(state, me, order_net, self.clip);
+        if let Some(v) = ORDER_MEMO.with(|m| m.borrow().get(&key).copied()) {
+            return v;
         }
+        let v = with_encoded_obs(
+            state,
+            me,
+            self.vocab,
+            order_net.encoding,
+            Some(self.db),
+            |obs| {
+                let _z = ZoneGuard::enter(Zone::OrderNet);
+                if self.clip > 0.0 {
+                    order_net.value_clipped(obs, self.clip)
+                } else {
+                    order_net.value(obs)
+                }
+            },
+        );
+        ORDER_MEMO.with(|m| m.borrow_mut().insert(key, v));
+        v
     }
 
     /// Order net value plus `bppv` prior (unclipped). Without `order=`, matches [`value`].
@@ -3710,12 +3778,15 @@ fn opponent_open_search(
     }
     let opp = me.opponent();
     let nodes_start = *nodes;
-    let legal = legal_actions(db, state);
+    let legal = {
+        let _z = ZoneGuard::enter(Zone::OopenLegal);
+        legal_actions(db, state)
+    };
     if legal.is_empty() {
         return None;
     }
 
-    let mut scored: Vec<(f32, State, u64, Action, usize)> = Vec::new();
+    let mut scored: Vec<(f32, State, u64, Action, usize)> = Vec::with_capacity(legal.len());
     let mut end_turn_score: Option<f32> = None;
     let mut legal_idx = 0usize;
     for a in &legal {
@@ -3725,7 +3796,10 @@ fn opponent_open_search(
         if !useful_action(state, opp, a, eval.bpp1, eval.bpp2) {
             continue;
         }
-        let Some(s) = try_apply_legal(db, state, a, nodes, cap, line) else {
+        let Some(s) = ({
+            let _z = ZoneGuard::enter(Zone::OopenApply);
+            try_apply_legal(db, state, a, nodes, cap, line)
+        }) else {
             continue;
         };
         if s.winner == Some(opp) {

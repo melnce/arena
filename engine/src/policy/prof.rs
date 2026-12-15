@@ -22,9 +22,11 @@ pub enum Zone {
     Tkill = 8,
     Tkroll = 9,
     Fuseguard = 10,
+    OopenLegal = 11,
+    OopenApply = 12,
 }
 
-pub const ZONE_COUNT: usize = 11;
+pub const ZONE_COUNT: usize = 13;
 
 pub static ZONE_NAMES: [&str; ZONE_COUNT] = [
     "world_setup",
@@ -38,6 +40,8 @@ pub static ZONE_NAMES: [&str; ZONE_COUNT] = [
     "tkill",
     "tkroll",
     "fuseguard",
+    "oopen_legal",
+    "oopen_apply",
 ];
 
 /// Duplicate probe kinds (within one decision).

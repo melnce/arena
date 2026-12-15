@@ -372,6 +372,7 @@ pub(super) fn run_h0_decision_mode(
     h.last_value = None;
     h.last_path = None;
     prof::reset_decision();
+    super::reset_eval_scratch();
     if mode != JobExecMode::ViaJobPostKill {
         h.stats.decisions += 1;
     }
@@ -1412,6 +1413,7 @@ pub fn world_skip(
 ) -> Result<WorldOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
     h.threads = 1;
+    super::reset_eval_scratch();
     let legal = legal_actions(db, state);
     let mut rng = job_rng(seed, skip);
     let prep = prepare_roots(&mut h, db, state, &legal, &mut rng).map_err(|e| {
@@ -1546,6 +1548,7 @@ impl H0Job {
     ) -> Result<(H0Job, JobStep), String> {
         let mut h = parse_h0_spec(spec.trim())?;
         h.threads = 1;
+        super::reset_eval_scratch();
         let legal = legal_actions(db, state);
         let mut rng = job_rng(seed, skip);
         h.last_value = None;

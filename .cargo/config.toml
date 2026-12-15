@@ -1,0 +1,4 @@
+# Chrome (and the Playwright suite) support wasm SIMD. Enable it for the wasm
+# package so `add_scaled_col` can use f32x4; other crates are unchanged.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

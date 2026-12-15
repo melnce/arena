@@ -198,6 +198,23 @@ fn residual_sparse_matches_dense_reference() {
 }
 
 #[test]
+fn residual_from_obs_matches_standardize_forward_bits() {
+    let net = ValueNet::load(tiny_path()).expect("tiny");
+    let mut obs = collect_review_obs(30);
+    for s in 0..10 {
+        obs.push(random_obs(91_000 + s));
+    }
+    for ob in &obs {
+        let a = net.value(ob);
+        let b = net.value_standardize_forward(ob, 0.0);
+        assert_eq!(a.to_bits(), b.to_bits(), "clip=0 {a} vs {b}");
+        let a5 = net.value_clipped(ob, 5.0);
+        let b5 = net.value_standardize_forward(ob, 5.0);
+        assert_eq!(a5.to_bits(), b5.to_bits(), "clip=5 {a5} vs {b5}");
+    }
+}
+
+#[test]
 fn residual_net_spec_round_trip() {
     let path_s = tiny_path().display().to_string();
     let spec = format!("h0:net={path_s}");

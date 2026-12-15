@@ -425,7 +425,7 @@ fn legal_main(db: &CardDb, state: &State) -> Vec<Action> {
     let me = state.active;
     let p = state.player(me);
     let static_in_play = board_has_static_suppressor(db, state);
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(32);
     for (i, inst) in p.hand.iter().enumerate() {
         if playable(db, state, me, i, inst, static_in_play) {
             out.push(Action::Play { hand: i as u8 });
