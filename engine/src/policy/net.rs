@@ -450,9 +450,7 @@ impl ValueNet {
 
     #[inline]
     fn add_scaled_col(h: &mut [f32], scale: f32, col: &[f32]) {
-        for k in 0..h.len() {
-            h[k] += scale * col[k];
-        }
+        arena_simd::add_scaled_col(h, scale, col);
     }
 
     /// Fused linear + MLP residual pre-activation for `clip` 0 and 5 (no per-call heap).
@@ -539,6 +537,30 @@ impl ValueNet {
         pre + mlp_add
     }
 
+    /// [`residual_pre_sparse`] after standardizing onto the stack (no heap).
+    fn residual_pre_from_obs(&self, obs: &Observation, clip: f32) -> f32 {
+        const MAX_FEAT: usize = 1024;
+        let feat_len = self.feature_len;
+        debug_assert!(feat_len <= MAX_FEAT);
+        let mut x_stack = [0.0f32; MAX_FEAT];
+        let x = &mut x_stack[..feat_len];
+        let zero_x: Option<&[f32]> = if clip == 0.0 {
+            Some(&self.zero_x_clip0)
+        } else if clip == 5.0 {
+            Some(&self.zero_x_clip5)
+        } else {
+            None
+        };
+        for i in 0..feat_len {
+            let f = obs.features.get(i).copied().unwrap_or(0.0);
+            x[i] = match zero_x {
+                Some(z) if f.to_bits() == 0 => z[i],
+                _ => std_value(f, &self.feat_mean, &self.feat_std, i, clip),
+            };
+        }
+        self.residual_pre_sparse(x, obs, clip)
+    }
+
     fn standardize(&self, obs: &Observation, clip: f32) -> Vec<f32> {
         (0..self.feature_len)
             .map(|i| {
@@ -557,6 +579,10 @@ impl ValueNet {
 
     /// `scale × tanh(pre-activation)` on the standardized observation.
     pub fn value(&self, obs: &Observation) -> f32 {
+        if self.arch == NetArch::Residual {
+            let pre = self.residual_pre_from_obs(obs, 0.0) + self.race_linear(obs, 0.0);
+            return self.scale * pre.tanh();
+        }
         let x: Vec<f32> = (0..self.feature_len)
             .map(|i| {
                 let f = obs.features.get(i).copied().unwrap_or(0.0);
@@ -575,6 +601,10 @@ impl ValueNet {
             // The same arithmetic as `standardize` + `forward` (Linear), in the same order, without the
             // standardized vector.
             let pre = self.linear_pre_fused(obs, clip) + self.race_linear(obs, clip);
+            return self.scale * pre.tanh();
+        }
+        if self.arch == NetArch::Residual && (clip == 0.0 || clip == 5.0) {
+            let pre = self.residual_pre_from_obs(obs, clip) + self.race_linear(obs, clip);
             return self.scale * pre.tanh();
         }
         let x = self.standardize(obs, clip);

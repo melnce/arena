@@ -430,15 +430,35 @@ pub fn encode_with_vocab(
     version: EncodingVersion,
     db: Option<&CardDb>,
 ) -> Observation {
+    let feat_len = version.feature_len();
+    let ids_len = version.ids_len();
+    let mut feat = vec![0.0f32; feat_len];
+    let mut ids = vec![0u32; ids_len];
+    encode_into(state, perspective, vocab, version, db, &mut feat, &mut ids);
+    Observation {
+        features: feat,
+        ids,
+    }
+}
+
+/// Fill `feat` / `ids` (zeroed by the caller to `version` lengths) with the
+/// same observation [`encode_with_vocab`] would allocate.
+pub fn encode_into(
+    state: &State,
+    perspective: PlayerId,
+    vocab: &[CardId],
+    version: EncodingVersion,
+    db: Option<&CardDb>,
+    feat: &mut [f32],
+    ids: &mut [u32],
+) {
     let vocab = if vocab.len() > HIST_WIDTH {
         &vocab[..HIST_WIDTH]
     } else {
         vocab
     };
-    let feat_len = version.feature_len();
-    let ids_len = version.ids_len();
-    let mut feat = vec![0.0f32; feat_len];
-    let mut ids = vec![0u32; ids_len];
+    debug_assert_eq!(feat.len(), version.feature_len());
+    debug_assert_eq!(ids.len(), version.ids_len());
     let me = perspective;
     let opp = perspective.opponent();
 
@@ -465,8 +485,8 @@ pub fn encode_with_vocab(
         }
     }
 
-    write_scalars(&mut feat, 41, state.player(me));
-    write_scalars(&mut feat, 70, state.player(opp));
+    write_scalars(feat, 41, state.player(me));
+    write_scalars(feat, 70, state.player(opp));
 
     let hand = &state.player(me).hand;
     for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
@@ -479,8 +499,8 @@ pub fn encode_with_vocab(
         ids[IDS_OWN_HAND + i] = c.card.0;
     }
 
-    write_board(&mut feat, 153, &mut ids, IDS_OWN_BOARD, state, me);
-    write_board(&mut feat, 253, &mut ids, IDS_OPP_BOARD, state, opp);
+    write_board(feat, 153, ids, IDS_OWN_BOARD, state, me);
+    write_board(feat, 253, ids, IDS_OPP_BOARD, state, opp);
 
     let own_deck = deck_hist(state.player(me), vocab);
     let opp_pool = match version {
@@ -511,12 +531,13 @@ pub fn encode_with_vocab(
     }
 
     if version == EncodingVersion::V3 {
-        write_amulet_soon(&mut feat, LEN_V2, &state.player(me).field);
-        write_amulet_soon(&mut feat, LEN_V2 + FIELD_SIZE, &state.player(opp).field);
+        write_amulet_soon(feat, LEN_V2, &state.player(me).field);
+        write_amulet_soon(feat, LEN_V2 + FIELD_SIZE, &state.player(opp).field);
         let own_entered = enter_hist(state.player(me), vocab);
         let opp_entered = enter_hist(state.player(opp), vocab);
-        let empty_hidden = BTreeSet::new();
-        let own_cem = cemetery_hist(state.player(me), vocab, &empty_hidden);
+        static EMPTY_HIDDEN: std::sync::OnceLock<BTreeSet<u32>> = std::sync::OnceLock::new();
+        let empty_hidden = EMPTY_HIDDEN.get_or_init(BTreeSet::new);
+        let own_cem = cemetery_hist(state.player(me), vocab, empty_hidden);
         let opp_hidden = opponent_hidden_cemetery(state.player(opp));
         let opp_cem = cemetery_hist(state.player(opp), vocab, &opp_hidden);
         let off_enter = LEN_V2 + 2 * FIELD_SIZE;
@@ -527,13 +548,8 @@ pub fn encode_with_vocab(
             feat[off_own_cem + i] = own_cem[i];
             feat[off_own_cem + HIST_WIDTH + i] = opp_cem[i];
         }
-        write_crest_ids(&mut ids, IDS_OWN_CRESTS, state.player(me));
-        write_crest_ids(&mut ids, IDS_OPP_CRESTS, state.player(opp));
-    }
-
-    Observation {
-        features: feat,
-        ids,
+        write_crest_ids(ids, IDS_OWN_CRESTS, state.player(me));
+        write_crest_ids(ids, IDS_OPP_CRESTS, state.player(opp));
     }
 }
 

@@ -1,5 +1,5 @@
 [workspace]
-members = ["engine", "wasm", "py"]
+members = ["engine", "wasm", "py", "simd"]
 default-members = ["engine", "wasm"]
 resolver = "2"
 

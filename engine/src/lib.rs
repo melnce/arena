@@ -40,8 +40,8 @@ pub use determinize::{
     HREAD_M_DEFAULT,
 };
 pub use encode::{
-    encode, encode_version, encode_with_vocab, race_features, vocab, EncodingVersion, Observation,
-    BOARD_WIDTH, RACE_LEN, RACE_NAMES,
+    encode, encode_into, encode_version, encode_with_vocab, race_features, vocab, EncodingVersion,
+    Observation, BOARD_WIDTH, RACE_LEN, RACE_NAMES,
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
 pub use ids::{AttackTarget, First, PlayerId, Slot};
