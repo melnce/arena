@@ -144,7 +144,7 @@ function botCoresQueryOverride(): number | null {
 
 export function autoBotCores(): number {
   const hw = navigator.hardwareConcurrency ?? 1;
-  return Math.max(1, Math.min(8, hw - 1));
+  return Math.max(1, Math.min(8, hw));
 }
 
 export function configuredBotCores(): number {
