@@ -1,0 +1,16 @@
+{
+  "spec_a": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,osteps=12,plan2=1,plan2k=1,plan2v=2",
+  "spec_b": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,osteps=12,bestof=2",
+  "matchup": "meta-forest-combo mirror, plan2 as A vs bestof=2 as B",
+  "games": 24,
+  "plan2_wins": 6,
+  "bestof_wins": 18,
+  "draws": 0,
+  "illegal": 0,
+  "first_player_wins": 12,
+  "mean_turns": 9.625,
+  "mean_actions": 116.125,
+  "wilson95": [0.120, 0.449],
+  "seconds": 2041.8,
+  "note": "4-core VM, spec threads=4. Too few games for a field sweep; owner's 28-thread box should run the 16-list."
+}

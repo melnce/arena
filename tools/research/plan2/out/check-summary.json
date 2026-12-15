@@ -1,0 +1,50 @@
+{
+  "spec_a": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,osteps=12,bestof=2",
+  "spec_b": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,osteps=12,plan2=1,plan2k=1,plan2v=2",
+  "n": 112,
+  "errors": 0,
+  "buckets": {
+    "hold_thestae|copies=1": {
+      "n": 37,
+      "a_play": 17,
+      "b_play": 13,
+      "a_hold": 20,
+      "b_hold": 24
+    },
+    "hold_thestae|copies=2": {
+      "n": 18,
+      "a_play": 13,
+      "b_play": 13,
+      "a_hold": 5,
+      "b_hold": 5
+    },
+    "hold_thestae|copies=3": {
+      "n": 1,
+      "a_play": 1,
+      "b_play": 0,
+      "a_hold": 0,
+      "b_hold": 1
+    },
+    "hold_wog|copies=0": {
+      "n": 28,
+      "a_play": 2,
+      "b_play": 3,
+      "a_hold": 26,
+      "b_hold": 25
+    },
+    "hold_wog|copies=1": {
+      "n": 27,
+      "a_play": 11,
+      "b_play": 8,
+      "a_hold": 16,
+      "b_hold": 19
+    },
+    "hold_wog|copies=2": {
+      "n": 1,
+      "a_play": 0,
+      "b_play": 0,
+      "a_hold": 1,
+      "b_hold": 1
+    }
+  }
+}

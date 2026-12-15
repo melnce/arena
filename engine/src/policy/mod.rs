@@ -201,7 +201,13 @@ impl AnyPolicy {
     /// order `thestae1+pp4+keep1+combo3`: `thestae1` holds a lone Thestae
     /// until the evolve-unlock turn, `pp4` keeps Extra PP until that turn
     /// going second, `keep1` holds the last 1-cost card, `combo3` refuses
-    /// End Turn while Thestae's crest is up and Combo is below 3), `hbk=<u32>` (after search chooses `EndTurn` with a kill
+    /// End Turn while Thestae's crest is up and Combo is below 3), `plan2=<u32>`
+    /// (`0` = off; when on, D2 two-turn planning replaces `bestof`: plain
+    /// plan plus generic hold-back variants, judged after the opponent
+    /// reply and the bot's next turn), `plan2k=<u32>` (fresh deals per
+    /// two-turn judge, must be `>0`; default `1`), `plan2v=<u32>` (max
+    /// hold-back variants; default `2`), `plan2n=<u32>` (node cap for
+    /// variant T0 and next-turn rollouts; `0` = `nodes/8`; default `0`), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
     /// determinizations before `hbcheck`; applies are outside `node_cap`;
     /// default `0` = off), `hbcheck=<u32>` (after search
@@ -265,6 +271,8 @@ impl AnyPolicy {
     /// non-default `hbcheck`,
     /// `fuseguard=1` when on,
     /// `xrules=<name>+…` when any expert root filter is on,
+    /// non-default `plan2` / `plan2k` / `plan2v` / `plan2n` (two-turn
+    /// planning; `plan2>0` replaces `bestof`),
     /// non-default `wv`,
     /// non-default `pess`, `tt=0` when the table is off, `alloc=root`
     /// when the allocator is the pre-#46 root-major spend, `info=fair`
@@ -495,6 +503,18 @@ fn h0_spec(h: &H0) -> String {
     if h.bestofre != def.bestofre {
         parts.push(format!("bestofre={}", h.bestofre));
     }
+    if h.plan2 != def.plan2 {
+        parts.push(format!("plan2={}", h.plan2));
+    }
+    if h.plan2k != def.plan2k {
+        parts.push(format!("plan2k={}", h.plan2k));
+    }
+    if h.plan2v != def.plan2v {
+        parts.push(format!("plan2v={}", h.plan2v));
+    }
+    if h.plan2n != def.plan2n {
+        parts.push(format!("plan2n={}", h.plan2n));
+    }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
         MullMode::Random => parts.push("mull=random".to_string()),
@@ -583,6 +603,10 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.bestof == b.bestof
         && a.bestofk == b.bestofk
         && a.bestofre == b.bestofre
+        && a.plan2 == b.plan2
+        && a.plan2k == b.plan2k
+        && a.plan2v == b.plan2v
+        && a.plan2n == b.plan2n
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -909,6 +933,25 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 let v: u32 = parse_num(val)?;
                 h.bestofre = v;
             }
+            "plan2" => {
+                let v: u32 = parse_num(val)?;
+                h.plan2 = v;
+            }
+            "plan2k" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("plan2k out of range '{val}'"));
+                }
+                h.plan2k = v;
+            }
+            "plan2v" => {
+                let v: u32 = parse_num(val)?;
+                h.plan2v = v;
+            }
+            "plan2n" => {
+                let v: u32 = parse_num(val)?;
+                h.plan2n = v;
+            }
             "mull" => match val {
                 "builtin" => {
                     h.mull = MullMode::Table;
@@ -1019,6 +1062,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     if h.bestof > 1 && h.hread.is_some() {
         return Err("bestof>1 with hread enabled".to_string());
+    }
+    if h.plan2 > 0 && h.hread.is_some() {
+        return Err("plan2>0 with hread enabled".to_string());
     }
     Ok(h)
 }
