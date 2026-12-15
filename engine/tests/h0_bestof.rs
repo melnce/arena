@@ -1,9 +1,10 @@
 //! `bestof` whole-turn planning keys and behaviour.
 
 use arena_engine::{
-    apply, bot_plan_view_eq, bot_plan_view_key, determinize_block, follow_index, legal_actions,
-    new_game, play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First, GameConfig, H0Job,
-    Phase, PlayerId, Policy, State, H0, MAX_TURNS,
+    apply, bot_plan_view_eq, bot_plan_view_key, determinize_block, follow_index, judge_plan_end,
+    judge_plan_reduce, judge_plan_terminal, judge_plan_world, legal_actions, new_game,
+    play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First, GameConfig, H0Job, Phase,
+    PlayerId, Policy, State, H0, MAX_TURNS,
 };
 
 mod common;
@@ -96,6 +97,26 @@ fn job_refuses_bestof() {
     assert!(
         err.contains("bestof"),
         "expected refusal message, got {err}"
+    );
+}
+
+#[test]
+fn judge_worlds_reduce_matches_sequential() {
+    let db = load_db();
+    let st = started(&db, 11);
+    let spec = with_v3_net("h0:nodes=80,k=2,bestof=2,bestofk=4,tt=0,threads=1");
+    let me = arena_engine::acting_player(&st);
+    assert!(judge_plan_terminal(&spec, &st, me).unwrap().is_none());
+    let sequential = judge_plan_end(&spec, &db, &st, me, 99).unwrap();
+    let mut worlds = Vec::new();
+    for w in 0..4 {
+        worlds.push(judge_plan_world(&spec, &db, &st, me, 99, w).unwrap());
+    }
+    let reduced = judge_plan_reduce(&worlds);
+    assert_eq!(
+        sequential.to_bits(),
+        reduced.to_bits(),
+        "sequential={sequential} reduced={reduced} worlds={worlds:?}"
     );
 }
 

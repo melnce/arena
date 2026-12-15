@@ -43,6 +43,9 @@ import {
   resetBestofDriver,
   bestofThinkingProgress,
   lastBestofTrace,
+  lastBestofTiming,
+  lastBestofCounters,
+  setSabotageSwapPlanSeeds,
   benchDecideAtPosition,
   shouldUseBotWorker,
   terminateBotWorker,
@@ -363,6 +366,10 @@ function exposeArena(): void {
     servedMax: () => __SERVED_MAX__,
     servedStrong: () => __SERVED_STRONG__,
     lastBestofTrace: () => lastBestofTrace(),
+    lastBestofTiming: () => lastBestofTiming(),
+    lastBestofCounters: () => lastBestofCounters(),
+    setSabotageSwapPlanSeeds,
+    autoBotCores,
     benchDecideAtPosition: (body, policy, botSeed, cores, opts) =>
       benchDecideAtPosition(
         body as Parameters<typeof benchDecideAtPosition>[0],

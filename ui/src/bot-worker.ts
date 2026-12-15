@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import init, { Game, version } from "../pkg/arena_wasm.js";
+import init, { Game, planJudgeReduce, version } from "../pkg/arena_wasm.js";
 import type { LogStep, NeutralAction } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 
@@ -55,6 +55,8 @@ export type JobWhich = "live" | "plan";
 
 export type JobTarget = {
   which?: JobWhich;
+  /** Concurrent `bestof` plan index (0 = today's single slot). */
+  planSlot?: number;
   skip?: number;
   policy?: string;
   botSeed?: string;
@@ -73,12 +75,22 @@ export type PoolJobRequest =
       budget: number;
     } & JobTarget)
   | ({ type: "h0JobFinish"; id: number; outcomes: string } & JobTarget)
-  | { type: "enterPlan"; id: number; spec: string; planSeed: string }
-  | { type: "applyPlanAction"; id: number; actionJson: string }
-  | { type: "clearPlan"; id: number }
-  | { type: "planContinues"; id: number; actions: number }
-  | { type: "planJudge"; id: number; spec: string; planSeed: string }
-  | { type: "planViewKey"; id: number }
+  | { type: "enterPlan"; id: number; spec: string; planSeed: string; planSlot?: number }
+  | { type: "applyPlanAction"; id: number; actionJson: string; planSlot?: number }
+  | { type: "clearPlan"; id: number; planSlot?: number }
+  | { type: "planContinues"; id: number; actions: number; planSlot?: number }
+  | { type: "planJudge"; id: number; spec: string; planSeed: string; planSlot?: number }
+  | { type: "planJudgeTerminal"; id: number; spec: string; planSlot?: number }
+  | {
+      type: "planJudgeWorld";
+      id: number;
+      spec: string;
+      planSeed: string;
+      world: number;
+      planSlot?: number;
+    }
+  | { type: "planJudgeReduce"; id: number; values: number[] }
+  | { type: "planViewKey"; id: number; planSlot?: number }
   | { type: "release"; id: number };
 
 export type PrepareReply =
@@ -98,6 +110,8 @@ export type PoolJobReply =
   | { type: "planOk"; id: number }
   | { type: "planContinues"; id: number; continues: boolean }
   | { type: "planJudge"; id: number; value: number }
+  | { type: "planJudgeTerminal"; id: number; value: number | null }
+  | { type: "planJudgeWorld"; id: number; value: number }
   | { type: "planViewKey"; id: number; viewKey: string }
   | { type: "released"; id: number }
   | { type: "error"; id: number; message: string };
@@ -294,14 +308,21 @@ function jobStartSeed(req: JobTarget): string {
   return req.botSeed ?? heldBotSeed;
 }
 
+function isPlanTarget(req: JobTarget): boolean {
+  return req.which === "plan" || (typeof req.which === "string" && req.which.startsWith("plan:"));
+}
+
 function jobWorldSeed(req: JobTarget): string {
   if (req.botSeed) return req.botSeed;
-  if ((req.which ?? "live") === "plan") return heldBotSeed;
+  if (isPlanTarget(req)) return heldBotSeed;
   return worldSeed();
 }
 
 function jobWhich(req: JobTarget): string | undefined {
-  return req.which && req.which !== "live" ? req.which : undefined;
+  if (!req.which || req.which === "live") return undefined;
+  const slot = req.planSlot ?? 0;
+  if (req.which === "plan") return slot > 0 ? `plan:${slot}` : "plan";
+  return req.which;
 }
 
 function jobSkip(req: JobTarget): number | undefined {
@@ -336,25 +357,53 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
     }
     const game = requireHeld();
     if (req.type === "enterPlan") {
-      game.enterPlan(req.spec, req.planSeed);
+      game.enterPlan(req.spec, req.planSeed, req.planSlot);
       return { type: "planOk", id: req.id };
     }
     if (req.type === "applyPlanAction") {
-      game.applyPlanEngineAction(req.actionJson);
+      game.applyPlanEngineAction(req.actionJson, req.planSlot);
       return { type: "planOk", id: req.id };
     }
     if (req.type === "clearPlan") {
-      game.clearPlan();
+      game.clearPlan(req.planSlot);
       return { type: "planOk", id: req.id };
     }
     if (req.type === "planContinues") {
-      return { type: "planContinues", id: req.id, continues: game.planRolloutContinues(req.actions) };
+      return {
+        type: "planContinues",
+        id: req.id,
+        continues: game.planRolloutContinues(req.actions, req.planSlot),
+      };
     }
     if (req.type === "planJudge") {
-      return { type: "planJudge", id: req.id, value: game.planJudge(req.spec, req.planSeed) };
+      return {
+        type: "planJudge",
+        id: req.id,
+        value: game.planJudge(req.spec, req.planSeed, req.planSlot),
+      };
+    }
+    if (req.type === "planJudgeTerminal") {
+      const raw = game.planJudgeTerminal(req.spec, req.planSlot);
+      const value = raw == null ? null : Number(raw);
+      return { type: "planJudgeTerminal", id: req.id, value };
+    }
+    if (req.type === "planJudgeWorld") {
+      return {
+        type: "planJudgeWorld",
+        id: req.id,
+        value: game.planJudgeWorld(req.spec, req.planSeed, req.world, req.planSlot),
+      };
+    }
+    if (req.type === "planJudgeReduce") {
+      return {
+        type: "planJudge",
+        id: req.id,
+        value: planJudgeReduce(Float32Array.from(req.values)),
+      };
     }
     if (req.type === "planViewKey") {
-      return { type: "planViewKey", id: req.id, viewKey: game.viewKey("plan") };
+      const which = req.planSlot && req.planSlot > 0 ? `plan:${req.planSlot}` : "plan";
+      return { type: "planViewKey", id: req.id, viewKey: game.viewKey(which) };
     }
     if (req.type === "h0JobStart") {
       const t0 = performance.now();
@@ -481,6 +530,9 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "clearPlan" ||
         msg.type === "planContinues" ||
         msg.type === "planJudge" ||
+        msg.type === "planJudgeTerminal" ||
+        msg.type === "planJudgeWorld" ||
+        msg.type === "planJudgeReduce" ||
         msg.type === "planViewKey" ||
         msg.type === "release"
       ) {

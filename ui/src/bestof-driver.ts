@@ -11,6 +11,7 @@ import { decisionPolicyForMenu } from "./max-turn-guard.ts";
 
 export type BestofJobTarget = {
   which?: "live" | "plan";
+  planSlot?: number;
   skip?: number;
   policy?: string;
   botSeed?: string;
@@ -20,17 +21,84 @@ export type BestofJobResult = {
   action: NeutralAction;
   engineAction?: unknown;
   ms: number;
+  serialMs?: number;
+  worldsMs?: number;
+  worldTimes?: number[];
+  busyMs?: number;
+  workers?: number;
 };
 
 export type BestofPool = {
   cores: number;
   job(target: BestofJobTarget): Promise<BestofJobResult>;
-  enterPlan(spec: string, planSeed: string): Promise<void>;
-  applyPlanAction(actionJson: string): Promise<void>;
-  planContinues(actions: number): Promise<boolean>;
-  planJudge(spec: string, planSeed: string): Promise<number>;
-  planViewKey(): Promise<string>;
+  /** Shared-world multi-job; falls back to serial `job` if omitted. */
+  jobs?(targets: BestofJobTarget[]): Promise<BestofJobResult[]>;
+  enterPlan(spec: string, planSeed: string, planSlot?: number): Promise<void>;
+  applyPlanAction(actionJson: string, planSlot?: number): Promise<void>;
+  planContinues(actions: number, planSlot?: number): Promise<boolean>;
+  planJudge(spec: string, planSeed: string, planSlot?: number): Promise<number>;
+  planJudgeTerminal?(spec: string, planSlot?: number): Promise<number | null>;
+  planJudgeWorld?(
+    spec: string,
+    planSeed: string,
+    world: number,
+    planSlot?: number,
+  ): Promise<number>;
+  planJudgeReduce?(values: number[]): Promise<number>;
+  planViewKey(planSlot?: number): Promise<string>;
 };
+
+/** Test-only: swap plan 0/1 seeds. Must stay `false` in production (Part C sabotage). */
+export let SABOTAGE_SWAP_PLAN_SEEDS = false;
+
+export function setSabotageSwapPlanSeeds(on: boolean): void {
+  SABOTAGE_SWAP_PLAN_SEEDS = on;
+}
+
+function forceSerialBestof(): boolean {
+  try {
+    return new URLSearchParams(location.search).get("bestofseq") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function specBestofk(spec: string): number {
+  if (spec !== "h0" && !spec.startsWith("h0:")) return 16;
+  const m = /(?:^|,)bestofk=(\d+)/.exec(spec.startsWith("h0:") ? spec.slice(3) : "");
+  return m ? Number(m[1]) : 16;
+}
+
+export type PlanStepTiming = {
+  plan: number;
+  step: number;
+  serialMs: number;
+  worldsMs: number;
+  worldTimes: number[];
+  busyMs: number;
+  workers: number;
+};
+
+export type BestofTiming = {
+  via: string;
+  totalMs: number;
+  planningMs: number;
+  followingMs: number;
+  searchMs: number;
+  planSteps: PlanStepTiming[];
+  judges: Array<{ plan: number; ms: number; worldTimes: number[]; parallel: boolean }>;
+};
+
+let lastTiming: BestofTiming | null = null;
+let lastCounters: BestofCounters | null = null;
+
+export function lastBestofTiming(): BestofTiming | null {
+  return lastTiming;
+}
+
+export function lastBestofCounters(): BestofCounters | null {
+  return lastCounters;
+}
 
 export type BestofHostOutcome =
   | { kind: "follow"; index: number; action: NeutralAction; engine_action?: unknown }
@@ -85,6 +153,8 @@ export function resetBestofDriver(): void {
   hosts.clear();
   thinking = null;
   lastTrace = null;
+  lastTiming = null;
+  lastCounters = null;
 }
 
 export function specBestof(spec: string): number {
@@ -155,12 +225,37 @@ function allowNewPlan(menuPolicy: string, phase: string): boolean {
   return decisionPolicyForMenu(menuPolicy, phase) === menuPolicy;
 }
 
-async function buildCandidates(
+function seedPlanIndex(i: number, n: number): number {
+  if (SABOTAGE_SWAP_PLAN_SEEDS && n === 2 && (i === 0 || i === 1)) return 1 - i;
+  return i;
+}
+
+async function judgeOnePlan(
+  pool: BestofPool,
+  spec: string,
+  planSeed: string,
+  slot: number,
+  plan: number,
+  timing: BestofTiming,
+): Promise<number> {
+  const t0 = performance.now();
+  const value = await pool.planJudge(spec, planSeed, slot);
+  timing.judges.push({
+    plan,
+    ms: performance.now() - t0,
+    worldTimes: [],
+    parallel: pool.cores > 1,
+  });
+  return value;
+}
+
+async function buildCandidatesSerial(
   pool: BestofPool,
   spec: string,
   planSeed: string,
   n: number,
   stopAfterInFlight: () => boolean,
+  timing: BestofTiming,
 ): Promise<BestofPlanTrace[]> {
   const rspec = rolloutSpec(spec);
   const cands: BestofPlanTrace[] = [];
@@ -168,19 +263,21 @@ async function buildCandidates(
     if (stopAfterInFlight() && cands.length > 0) break;
     if (stopAfterInFlight() && i > 0) break;
     thinking = { plan: i + 1, n };
-    await pool.enterPlan(spec, planSeed);
+    const slot = i;
+    await pool.enterPlan(spec, planSeed, slot);
     const steps: Array<{ view_key: string; action: unknown }> = [];
     let actions = 0;
     let complete = true;
-    while (await pool.planContinues(actions)) {
+    while (await pool.planContinues(actions, slot)) {
       if (stopAfterInFlight() && actions > 0) {
         complete = false;
         break;
       }
-      const viewKey = await pool.planViewKey();
-      const botSeed = rolloutDecisionSeed(planSeed, i, actions);
+      const viewKey = await pool.planViewKey(slot);
+      const botSeed = rolloutDecisionSeed(planSeed, seedPlanIndex(i, n), actions);
       const decided = await pool.job({
         which: "plan",
+        planSlot: slot,
         policy: rspec,
         botSeed,
         skip: 0,
@@ -189,7 +286,18 @@ async function buildCandidates(
         throw new Error("plan job returned no engineAction");
       }
       steps.push({ view_key: viewKey, action: decided.engineAction });
-      await pool.applyPlanAction(JSON.stringify(decided.engineAction));
+      if (decided.worldTimes) {
+        timing.planSteps.push({
+          plan: i,
+          step: actions,
+          serialMs: decided.serialMs ?? 0,
+          worldsMs: decided.worldsMs ?? 0,
+          worldTimes: decided.worldTimes,
+          busyMs: decided.busyMs ?? 0,
+          workers: decided.workers ?? pool.cores,
+        });
+      }
+      await pool.applyPlanAction(JSON.stringify(decided.engineAction), slot);
       actions += 1;
     }
     if (!complete) {
@@ -202,7 +310,7 @@ async function buildCandidates(
       });
       break;
     }
-    const value = await pool.planJudge(spec, planSeed);
+    const value = await judgeOnePlan(pool, spec, planSeed, slot, i, timing);
     cands.push({
       plan: i,
       firstAction: steps[0]?.action ?? null,
@@ -212,6 +320,127 @@ async function buildCandidates(
     });
   }
   return cands;
+}
+
+async function buildCandidatesConcurrent(
+  pool: BestofPool,
+  spec: string,
+  planSeed: string,
+  n: number,
+  stopAfterInFlight: () => boolean,
+  timing: BestofTiming,
+): Promise<BestofPlanTrace[]> {
+  const rspec = rolloutSpec(spec);
+  const jobs = pool.jobs;
+  if (!jobs || n <= 1) {
+    return buildCandidatesSerial(pool, spec, planSeed, n, stopAfterInFlight, timing);
+  }
+  await Promise.all(
+    Array.from({ length: n }, (_, i) => pool.enterPlan(spec, planSeed, i)),
+  );
+  const steps: Array<Array<{ view_key: string; action: unknown }>> = Array.from(
+    { length: n },
+    () => [],
+  );
+  const actions = new Array<number>(n).fill(0);
+  const complete = new Array<boolean>(n).fill(true);
+  const values = new Array<number>(n).fill(Number.NaN);
+  const done = new Array<boolean>(n).fill(false);
+  const active = () => {
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) if (!done[i]) out.push(i);
+    return out;
+  };
+
+  while (active().length > 0) {
+    if (stopAfterInFlight()) {
+      for (const i of active()) {
+        if (actions[i]! > 0 || steps[i]!.length > 0) {
+          complete[i] = false;
+          done[i] = true;
+        }
+      }
+      if (active().length === 0) break;
+    }
+    const continuing: number[] = [];
+    const judging: number[] = [];
+    for (const i of active()) {
+      thinking = { plan: i + 1, n };
+      if (await pool.planContinues(actions[i]!, i)) {
+        continuing.push(i);
+      } else {
+        judging.push(i);
+      }
+    }
+    // Search jobs and planJudge share the worker pool; never overlap them.
+    if (continuing.length > 0) {
+      if (stopAfterInFlight()) {
+        for (const i of continuing) {
+          if (actions[i]! > 0) {
+            complete[i] = false;
+            done[i] = true;
+          }
+        }
+      } else {
+        const viewKeys = await Promise.all(continuing.map((i) => pool.planViewKey(i)));
+        const targets: BestofJobTarget[] = continuing.map((i) => ({
+          which: "plan" as const,
+          planSlot: i,
+          policy: rspec,
+          botSeed: rolloutDecisionSeed(planSeed, seedPlanIndex(i, n), actions[i]!),
+          skip: 0,
+        }));
+        const decided = await jobs(targets);
+        for (let t = 0; t < continuing.length; t++) {
+          const i = continuing[t]!;
+          const d = decided[t];
+          if (!d?.engineAction) throw new Error("plan job returned no engineAction");
+          steps[i]!.push({ view_key: viewKeys[t]!, action: d.engineAction });
+          if (d.worldTimes) {
+            timing.planSteps.push({
+              plan: i,
+              step: actions[i]!,
+              serialMs: d.serialMs ?? 0,
+              worldsMs: d.worldsMs ?? 0,
+              worldTimes: d.worldTimes,
+              busyMs: d.busyMs ?? 0,
+              workers: d.workers ?? pool.cores,
+            });
+          }
+          await pool.applyPlanAction(JSON.stringify(d.engineAction), i);
+          actions[i]! += 1;
+        }
+      }
+    }
+    for (const i of judging) {
+      if (done[i]) continue;
+      values[i] = await judgeOnePlan(pool, spec, planSeed, i, i, timing);
+      done[i] = true;
+    }
+    if (continuing.length === 0 && judging.length === 0) break;
+  }
+
+  return Array.from({ length: n }, (_, i) => ({
+    plan: i,
+    firstAction: steps[i]![0]?.action ?? null,
+    steps: steps[i]!,
+    value: values[i]!,
+    complete: complete[i]! && Number.isFinite(values[i]!),
+  }));
+}
+
+async function buildCandidates(
+  pool: BestofPool,
+  spec: string,
+  planSeed: string,
+  n: number,
+  stopAfterInFlight: () => boolean,
+  timing: BestofTiming,
+): Promise<BestofPlanTrace[]> {
+  if (forceSerialBestof() || n <= 1 || !pool.jobs) {
+    return buildCandidatesSerial(pool, spec, planSeed, n, stopAfterInFlight, timing);
+  }
+  return buildCandidatesConcurrent(pool, spec, planSeed, n, stopAfterInFlight, timing);
 }
 
 export type DecideBestofOpts = {
@@ -230,29 +459,50 @@ export async function decideBestof(opts: DecideBestofOpts): Promise<NeutralActio
   const canPlan = allowNewPlan(opts.menuPolicy, opts.phase);
   thinking = null;
   lastTrace = null;
+  const tAll = performance.now();
+  const timing: BestofTiming = {
+    via: "",
+    totalMs: 0,
+    planningMs: 0,
+    followingMs: 0,
+    searchMs: 0,
+    planSteps: [],
+    judges: [],
+  };
   try {
     let outcome = parseOutcome(host.beginDecision(opts.game, opts.seed));
     for (let guard = 0; guard < 8; guard++) {
       if (outcome.kind === "follow") {
         lastTrace = { via: "follow", action: outcome.action, plans: [], kept: outcome.index ?? null };
+        timing.via = "follow";
+        timing.followingMs += performance.now() - tAll;
         return outcome.action;
       }
       if (outcome.kind === "need_plan") {
         if (!canPlan) {
           host.closePlanning();
+          const tSearch = performance.now();
           const action = await searchLive(opts.pool, opts.searchFallbackPolicy, opts.seed, 0);
+          timing.searchMs += performance.now() - tSearch;
           lastTrace = { via: "closed_search", action, plans: [], kept: null };
+          timing.via = "closed_search";
           return action;
         }
         const n = host.bestof();
+        const tPlan = performance.now();
         const cands = await buildCandidates(opts.pool, spec, outcome.plan_seed, n, () =>
           !allowNewPlan(opts.menuPolicy, opts.phase),
+          timing,
         );
+        timing.planningMs += performance.now() - tPlan;
         const complete = cands.filter((c) => c.complete && Number.isFinite(c.value));
         if (complete.length === 0) {
           host.closePlanning();
+          const tSearch = performance.now();
           const action = await searchLive(opts.pool, opts.searchFallbackPolicy, opts.seed, 0);
+          timing.searchMs += performance.now() - tSearch;
           lastTrace = { via: "empty_plan_search", action, plans: cands, kept: null };
+          timing.via = "empty_plan_search";
           return action;
         }
         host.install(
@@ -262,6 +512,7 @@ export async function decideBestof(opts: DecideBestofOpts): Promise<NeutralActio
         if (outcome.kind === "follow") {
           const kept = keptPlanIndex(cands, outcome.action);
           lastTrace = { via: "need_plan", action: outcome.action, plans: cands, kept };
+          timing.via = "need_plan";
           return outcome.action;
         }
         lastTrace = {
@@ -275,15 +526,21 @@ export async function decideBestof(opts: DecideBestofOpts): Promise<NeutralActio
       if (outcome.kind === "search") {
         const searchSpec = canPlan ? rolloutSpec(spec) : opts.searchFallbackPolicy;
         const skip = canPlan ? outcome.rng_skips : 0;
+        const tSearch = performance.now();
         const action = await searchLive(opts.pool, searchSpec, opts.seed, skip);
+        timing.searchMs += performance.now() - tSearch;
         if (!lastTrace) lastTrace = { via: "search", action, plans: [], kept: null };
         else lastTrace = { ...lastTrace, via: "search", action };
+        timing.via = "search";
         return action;
       }
     }
     throw new Error("bestof driver loop exceeded");
   } finally {
     thinking = null;
+    timing.totalMs = performance.now() - tAll;
+    lastTiming = timing;
+    lastCounters = hostCounters(opts.side, spec);
   }
 }
 

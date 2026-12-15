@@ -139,6 +139,52 @@ pub fn judge_plan_end(
     Ok(judge_end_value(&mut h, db, end, me, plan_seed))
 }
 
+/// Terminal plan-end value (`Some`) or `None` if the judge must run `bestofk` worlds.
+pub fn judge_plan_terminal(spec: &str, end: &State, me: PlayerId) -> Result<Option<f32>, String> {
+    let h = parse_h0_policy(spec)?;
+    if let Some(w) = end.winner {
+        return Ok(Some(if w == me { h.wv } else { -h.wv }));
+    }
+    if matches!(end.phase, Phase::Terminal) {
+        return Ok(Some(0.0));
+    }
+    Ok(None)
+}
+
+/// One `bestofk` judge world; same arithmetic as one iteration of [`judge_end_value`].
+pub fn judge_plan_world(
+    spec: &str,
+    db: &CardDb,
+    end: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    world: u32,
+) -> Result<f32, String> {
+    let mut h = parse_h0_policy(spec)?;
+    h.bestof = 1;
+    h.reset_turn_world_cache();
+    h.stats = SearchStats::default();
+    if let Some(v) = judge_plan_terminal(spec, end, me)? {
+        return Ok(v);
+    }
+    let block = h.deal == Deal::Block && h.hread.is_none();
+    let wseed = judge_world_seed(plan_seed, world);
+    let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
+    Ok(h.opponent_value(db, &root, me))
+}
+
+/// Sequential f32 mean, matching [`judge_end_value`]: `sum += v` then `/ k`.
+pub fn judge_plan_reduce(values: &[f32]) -> f32 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut sum = 0.0f32;
+    for &v in values {
+        sum += v;
+    }
+    sum / values.len() as f32
+}
+
 fn parse_h0_policy_for_deal(spec: &str) -> Result<H0, String> {
     parse_h0_policy(spec)
 }

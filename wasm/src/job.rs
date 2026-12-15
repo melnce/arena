@@ -9,7 +9,7 @@ use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 use crate::bundle::card_db;
-use crate::inner::GameInner;
+use crate::inner::{GameInner, PLAN_SLOT_COUNT};
 use crate::Game;
 
 #[derive(Serialize)]
@@ -28,7 +28,20 @@ struct StepJson {
 }
 
 fn which_plan(which: &Option<String>) -> bool {
-    matches!(which.as_deref(), Some("plan"))
+    matches!(which.as_deref(), Some(s) if s == "plan" || s.starts_with("plan:"))
+}
+
+/// `"plan"` / `"plan:0"` → slot 0; `"plan:N"` → slot N; anything else → live.
+fn which_slot(which: &Option<String>) -> usize {
+    match which.as_deref() {
+        Some("plan") => 0,
+        Some(s) if s.starts_with("plan:") => s[5..]
+            .parse::<usize>()
+            .ok()
+            .filter(|&i| i < PLAN_SLOT_COUNT)
+            .unwrap_or(0),
+        _ => 0,
+    }
 }
 
 fn skip_u32(skip: Option<u32>) -> u32 {
@@ -92,10 +105,11 @@ fn step_to_json(state: &State, step: JobStep) -> Result<String, String> {
 fn with_target_state<R>(
     inner: &GameInner,
     plan: bool,
+    slot: usize,
     f: impl FnOnce(&State) -> Result<R, String>,
 ) -> Result<R, String> {
     if plan {
-        let g = inner.plan_borrow()?;
+        let g = inner.plan_borrow(slot)?;
         f(&g)
     } else {
         f(inner.state())
@@ -114,15 +128,17 @@ impl Game {
     ) -> Result<String, JsValue> {
         let seed = crate::seed_from_js(&seed)?;
         let plan = which_plan(&which);
+        let slot = which_slot(&which);
         let skip = skip_u32(skip);
         let db = card_db();
-        *self.inner.job_slot(plan) = None;
-        let (job, step) = with_target_state(&self.inner, plan, |st| {
+        *self.inner.job_slot(plan, slot) = None;
+        let (job, step) = with_target_state(&self.inner, plan, slot, |st| {
             H0Job::start_skip(db, st, &policy, seed, skip)
         })
         .map_err(JsValue::from)?;
-        *self.inner.job_slot(plan) = Some(job);
-        with_target_state(&self.inner, plan, |st| step_to_json(st, step)).map_err(JsValue::from)
+        *self.inner.job_slot(plan, slot) = Some(job);
+        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
+            .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = h0KillDet)]
@@ -135,8 +151,9 @@ impl Game {
     ) -> Result<String, JsValue> {
         let seed = crate::seed_from_js(&seed)?;
         let plan = which_plan(&which);
+        let slot = which_slot(&which);
         let skip = skip_u32(skip);
-        let out = with_target_state(&self.inner, plan, |st| {
+        let out = with_target_state(&self.inner, plan, slot, |st| {
             kill_det_skip(card_db(), st, &policy, seed, skip)
         })
         .map_err(JsValue::from)?;
@@ -153,8 +170,9 @@ impl Game {
     ) -> Result<String, JsValue> {
         let seed = crate::seed_from_js(&seed)?;
         let plan = which_plan(&which);
+        let slot = which_slot(&which);
         let skip = skip_u32(skip);
-        let out = with_target_state(&self.inner, plan, |st| {
+        let out = with_target_state(&self.inner, plan, slot, |st| {
             kill_roll_skip(card_db(), st, &policy, seed, skip)
         })
         .map_err(JsValue::from)?;
@@ -168,17 +186,19 @@ impl Game {
         which: Option<String>,
     ) -> Result<String, JsValue> {
         let plan = which_plan(&which);
+        let slot = which_slot(&which);
         let outcome: KillDetOutcome =
             serde_json::from_str(&outcome_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let db = card_db();
         let step = {
-            let mut guard = self.inner.job_slot(plan);
+            let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
                 .as_mut()
                 .ok_or_else(|| JsValue::from_str("no h0 job in progress; call h0JobStart first"))?;
             job.provide_kill_det(db, outcome).map_err(JsValue::from)?
         };
-        with_target_state(&self.inner, plan, |st| step_to_json(st, step)).map_err(JsValue::from)
+        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
+            .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = h0JobKillRoll)]
@@ -188,17 +208,19 @@ impl Game {
         which: Option<String>,
     ) -> Result<String, JsValue> {
         let plan = which_plan(&which);
+        let slot = which_slot(&which);
         let outcome: KillRollOutcome =
             serde_json::from_str(&outcome_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let db = card_db();
         let step = {
-            let mut guard = self.inner.job_slot(plan);
+            let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
                 .as_mut()
                 .ok_or_else(|| JsValue::from_str("no h0 job in progress; call h0JobStart first"))?;
             job.provide_kill_roll(db, outcome).map_err(JsValue::from)?
         };
-        with_target_state(&self.inner, plan, |st| step_to_json(st, step)).map_err(JsValue::from)
+        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
+            .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = h0JobWorld)]
@@ -213,8 +235,9 @@ impl Game {
     ) -> Result<String, JsValue> {
         let seed = crate::seed_from_js(&seed)?;
         let plan = which_plan(&which);
+        let slot = which_slot(&which);
         let skip = skip_u32(skip);
-        let out = with_target_state(&self.inner, plan, |st| {
+        let out = with_target_state(&self.inner, plan, slot, |st| {
             world_skip(card_db(), st, &policy, seed, r as usize, budget, skip)
         })
         .map_err(JsValue::from)?;
@@ -228,18 +251,20 @@ impl Game {
         which: Option<String>,
     ) -> Result<String, JsValue> {
         let plan = which_plan(&which);
+        let slot = which_slot(&which);
         let worlds: Vec<WorldOutcome> =
             serde_json::from_str(&outcomes_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let db = card_db();
         let step = {
-            let mut guard = self.inner.job_slot(plan);
+            let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
                 .as_mut()
                 .ok_or_else(|| JsValue::from_str("no h0 job in progress; call h0JobStart first"))?;
             job.finish(db, &worlds).map_err(JsValue::from)?
         };
-        *self.inner.job_slot(plan) = None;
-        with_target_state(&self.inner, plan, |st| step_to_json(st, step)).map_err(JsValue::from)
+        *self.inner.job_slot(plan, slot) = None;
+        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
+            .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = botActionValue)]

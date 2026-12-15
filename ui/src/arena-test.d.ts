@@ -106,6 +106,32 @@ declare global {
       resetMaxTurnGuard(): void;
       servedMax(): string;
       servedStrong(): string;
+      lastBestofCounters(): {
+        plans: number;
+        steps_followed: number;
+        divergences: number;
+        replans: number;
+        planning_closed: boolean;
+      } | null;
+      lastBestofTiming(): {
+        via: string;
+        totalMs: number;
+        planningMs: number;
+        followingMs: number;
+        searchMs: number;
+        planSteps: Array<{
+          plan: number;
+          step: number;
+          serialMs: number;
+          worldsMs: number;
+          worldTimes: number[];
+          busyMs: number;
+          workers: number;
+        }>;
+        judges: Array<{ plan: number; ms: number; worldTimes: number[]; parallel: boolean }>;
+      } | null;
+      setSabotageSwapPlanSeeds(on: boolean): void;
+      autoBotCores(): number;
       lastBestofTrace(): {
         via: string;
         action: unknown;

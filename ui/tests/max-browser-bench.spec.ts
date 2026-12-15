@@ -39,7 +39,10 @@ async function runBench(page: import("@playwright/test").Page, spec: string): Pr
 }
 
 test("browser bench: today Max vs Max+bestof=2 (4 cores, interleaved twice)", async ({ page }) => {
-  test.skip(!!process.env.CI, "owner calibration; run locally and attach max_level_browser_timing.json");
+  test.skip(
+    !process.env.MAX_SPEED_BENCH,
+    "set MAX_SPEED_BENCH=1 for interleaved Max bench (hours); skipped in CI and default local",
+  );
   test.setTimeout(10_800_000);
   const runs: Array<{ label: string; run: number; json: BenchJson }> = [];
   const schedule = [
