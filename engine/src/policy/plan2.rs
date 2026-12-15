@@ -64,9 +64,10 @@ enum Hold {
 
 pub(crate) fn lookahead_node_cap(h: &H0) -> u32 {
     if h.plan2n > 0 {
-        h.plan2n.min(h.node_cap).max(1)
+        h.plan2n.clamp(1, h.node_cap.max(1))
     } else {
-        (h.node_cap / 8).max(250).min(h.node_cap.max(1))
+        let cap = h.node_cap.max(1);
+        (h.node_cap / 8).clamp(250.min(cap), cap)
     }
 }
 
@@ -80,7 +81,7 @@ fn h0_for_lookahead(h: &H0) -> H0 {
     c.hbcheck = 0;
     c.hbk = 0;
     c.oopen = 0;
-    c.determinizations = c.determinizations.min(4).max(1);
+    c.determinizations = c.determinizations.clamp(1, 4);
     c
 }
 
