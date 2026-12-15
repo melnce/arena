@@ -216,7 +216,7 @@ comparison.
 ### Bot cores (browser worker pool)
 
 Settings → **Bot cores**: `Auto (N)`, 1, 2, 4, 6, or 8. Auto uses
-`max(1, min(8, navigator.hardwareConcurrency − 1))`. The choice is stored in
+`max(1, min(8, navigator.hardwareConcurrency))`. The choice is stored in
 `localStorage` (`svwb.botCores`). `?botcores=<n>` overrides it for tests.
 
 When the local server is not used, world-split `h0` specs (`alloc=world` in the
