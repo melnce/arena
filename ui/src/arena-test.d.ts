@@ -106,6 +106,34 @@ declare global {
       resetMaxTurnGuard(): void;
       servedMax(): string;
       servedStrong(): string;
+      lastBestofCounters(): {
+        plans: number;
+        steps_followed: number;
+        divergences: number;
+        replans: number;
+        planning_closed: boolean;
+      } | null;
+      lastBestofTiming(): {
+        via: string;
+        totalMs: number;
+        planningMs: number;
+        followingMs: number;
+        searchMs: number;
+        planSteps: Array<{
+          plan: number;
+          step: number;
+          serialMs: number;
+          worldsMs: number;
+          worldTimes: number[];
+          busyMs: number;
+          workers: number;
+        }>;
+        judges: Array<{ plan: number; ms: number; worldTimes: number[]; parallel: boolean }>;
+      } | null;
+      setSabotageSwapPlanSeeds(on: boolean): void;
+      setForceSerialBestof(on: boolean): void;
+      setTestGuardAfterPlanSteps(n: number): void;
+      autoBotCores(): number;
       lastBestofTrace(): {
         via: string;
         action: unknown;
@@ -132,6 +160,36 @@ declare global {
         cores: number,
         opts?: { forcePool?: boolean },
       ): Promise<{ actionJson: string; ms: number }>;
+      benchPlayBotTurn(
+        body: {
+          seed: string;
+          deckA: string;
+          deckB: string;
+          first: string;
+          actions: unknown[];
+          hash: string;
+        },
+        policy: string,
+        botSeed: string,
+        cores: number,
+        botSide: string,
+      ): Promise<{
+        ms: number;
+        decisions: Array<{
+          action: unknown;
+          ms: number;
+          via: string;
+          kept: number | null;
+          counters: {
+            plans: number;
+            steps_followed: number;
+            divergences: number;
+            replans: number;
+            planning_closed: boolean;
+          } | null;
+          planValues: Array<{ plan: number; value: number; complete: boolean }>;
+        }>;
+      }>;
     };
   }
 }

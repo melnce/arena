@@ -202,6 +202,11 @@ jobs:
           ARENA_WASM_PKG: wasm/pkg-node
         run: node wasm/tests/bestof-protocol.test.mjs
 
+      - name: node wasm plan slots
+        env:
+          ARENA_WASM_PKG: wasm/pkg-node
+        run: node wasm/tests/plan-slots.test.mjs
+
   ui:
     runs-on: ubuntu-24.04
     # ≈ 20–24 min measured on 2026-10-12; two-thirds rule

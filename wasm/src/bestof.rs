@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 
 use arena_engine::{
-    decode_engine_action, encode_engine_action, legal_actions, parse_h0_policy,
+    decode_engine_action, encode_engine_action, judge_plan_reduce, legal_actions, parse_h0_policy,
     plan_seed_from_decision_seed, policy_rng, rollout_decision_seed, rollout_spec,
     strip_bestof_keys, to_neutral, BestofHost, BestofOutcome, Xoshiro256ss,
 };
@@ -198,28 +198,43 @@ impl BestofHostJs {
 #[wasm_bindgen]
 impl Game {
     #[wasm_bindgen(js_name = enterPlan)]
-    pub fn enter_plan(&self, spec: String, plan_seed: JsValue) -> Result<(), JsValue> {
+    pub fn enter_plan(
+        &self,
+        spec: String,
+        plan_seed: JsValue,
+        plan_slot: Option<u32>,
+    ) -> Result<(), JsValue> {
         let seed = crate::seed_from_js(&plan_seed)?;
-        self.inner.enter_plan(&spec, seed).map_err(JsValue::from)
+        self.inner
+            .enter_plan(&spec, seed, plan_slot)
+            .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = clearPlan)]
-    pub fn clear_plan(&self) {
-        self.inner.clear_plan();
+    pub fn clear_plan(&self, plan_slot: Option<u32>) -> Result<(), JsValue> {
+        self.inner.clear_plan(plan_slot).map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = applyPlanEngineAction)]
-    pub fn apply_plan_engine_action(&self, action: String) -> Result<(), JsValue> {
+    pub fn apply_plan_engine_action(
+        &self,
+        action: String,
+        plan_slot: Option<u32>,
+    ) -> Result<(), JsValue> {
         self.inner
-            .apply_plan_engine_action(&action)
+            .apply_plan_engine_action(&action, plan_slot)
             .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = viewKey)]
     pub fn view_key(&self, which: Option<String>) -> Result<String, JsValue> {
-        let plan = matches!(which.as_deref(), Some("plan"));
+        let plan = matches!(which.as_deref(), Some(s) if s == "plan" || s.starts_with("plan:"));
+        let slot = match which.as_deref() {
+            Some(s) if s.starts_with("plan:") => s[5..].parse::<u32>().ok(),
+            _ => None,
+        };
         self.inner
-            .view_key(plan)
+            .view_key(plan, slot)
             .map(u64_dec)
             .map_err(JsValue::from)
     }
@@ -251,29 +266,81 @@ impl Game {
 
     #[wasm_bindgen(js_name = engineActionAt)]
     pub fn engine_action_at(&self, which: Option<String>, index: u32) -> Result<String, JsValue> {
-        let plan = matches!(which.as_deref(), Some("plan"));
+        let plan = matches!(which.as_deref(), Some(s) if s == "plan" || s.starts_with("plan:"));
+        let slot = match which.as_deref() {
+            Some(s) if s.starts_with("plan:") => s[5..].parse::<u32>().ok(),
+            _ => None,
+        };
         self.inner
-            .engine_action_at(plan, index as usize)
+            .engine_action_at(plan, index as usize, slot)
             .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = planRolloutContinues)]
-    pub fn plan_rollout_continues(&self, actions: u32) -> Result<bool, JsValue> {
+    pub fn plan_rollout_continues(
+        &self,
+        actions: u32,
+        plan_slot: Option<u32>,
+    ) -> Result<bool, JsValue> {
         self.inner
-            .plan_rollout_continues(actions)
+            .plan_rollout_continues(actions, plan_slot)
             .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = planJudge)]
-    pub fn plan_judge(&self, spec: String, plan_seed: JsValue) -> Result<f32, JsValue> {
+    pub fn plan_judge(
+        &self,
+        spec: String,
+        plan_seed: JsValue,
+        plan_slot: Option<u32>,
+    ) -> Result<f32, JsValue> {
         let seed = crate::seed_from_js(&plan_seed)?;
-        self.inner.plan_judge(&spec, seed).map_err(JsValue::from)
+        self.inner
+            .plan_judge(&spec, seed, plan_slot)
+            .map_err(JsValue::from)
+    }
+
+    #[wasm_bindgen(js_name = planJudgeTerminal)]
+    pub fn plan_judge_terminal(
+        &self,
+        spec: String,
+        plan_slot: Option<u32>,
+    ) -> Result<JsValue, JsValue> {
+        match self
+            .inner
+            .plan_judge_terminal(&spec, plan_slot)
+            .map_err(JsValue::from)?
+        {
+            Some(v) => Ok(JsValue::from_f64(f64::from(v))),
+            None => Ok(JsValue::NULL),
+        }
+    }
+
+    #[wasm_bindgen(js_name = planJudgeWorld)]
+    pub fn plan_judge_world(
+        &self,
+        spec: String,
+        plan_seed: JsValue,
+        world: u32,
+        plan_slot: Option<u32>,
+    ) -> Result<f32, JsValue> {
+        let seed = crate::seed_from_js(&plan_seed)?;
+        self.inner
+            .plan_judge_world(&spec, seed, world, plan_slot)
+            .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = copyPlanFromLive)]
-    pub fn copy_plan_from_live(&self) -> Result<(), JsValue> {
-        self.inner.copy_plan_from_live().map_err(JsValue::from)
+    pub fn copy_plan_from_live(&self, plan_slot: Option<u32>) -> Result<(), JsValue> {
+        self.inner
+            .copy_plan_from_live(plan_slot)
+            .map_err(JsValue::from)
     }
+}
+
+#[wasm_bindgen(js_name = planJudgeReduce)]
+pub fn js_plan_judge_reduce(values: Vec<f32>) -> f32 {
+    judge_plan_reduce(&values)
 }
 
 #[wasm_bindgen(js_name = planSeedFromDecisionSeed)]

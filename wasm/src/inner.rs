@@ -6,37 +6,42 @@ use std::collections::{BTreeMap, HashMap};
 use arena_engine::{
     acting_player, apply, apply_neutral, board_info, bot_plan_view_key, bot_turn_still_active,
     by_name, decode_engine_action, encode_engine_action, follow_index, hand_info, hash,
-    judge_plan_end, legal_actions, legal_actions_neutral, mode_choice_info, names, new_game,
-    own_turn_bot_decision, plan_base_from_spec, player_info, policy_rng, refuse_bestof,
-    rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First, GameConfig, H0Job,
-    NeutralAction, PlayerId, Policy, State,
+    judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions, legal_actions_neutral,
+    mode_choice_info, names, new_game, own_turn_bot_decision, plan_base_from_spec, player_info,
+    policy_rng, refuse_bestof, rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First,
+    GameConfig, H0Job, NeutralAction, PlayerId, Policy, State,
 };
 
 use crate::bundle::card_db;
 use crate::ser::{events_json, full_json, phase_str};
 
+/// Concurrent `bestof` plans (browser driver). Slot 0 is today's single plan.
+pub const PLAN_SLOT_COUNT: usize = 4;
+
+#[derive(Default)]
+struct PlanSlot {
+    state: Option<State>,
+    me: Option<PlayerId>,
+    job: Option<H0Job>,
+}
+
 pub struct GameInner {
     state: State,
-    /// Determinized whole-turn plan copy (browser bestof driver).
-    plan: RefCell<Option<State>>,
-    /// Bot side that opened the plan (`enter_plan`); not `acting_player` of the copy.
-    plan_me: RefCell<Option<PlayerId>>,
+    /// Determinized whole-turn plan copies, keyed by plan index.
+    plans: RefCell<[PlanSlot; PLAN_SLOT_COUNT]>,
     /// Cached by policy name. Recreated empty on `clone` (H0 is stateless today).
     policies: RefCell<HashMap<String, Box<dyn Policy>>>,
-    /// In-flight [`H0Job`] for stepped bot decisions on this position.
+    /// In-flight [`H0Job`] for stepped live-position bot decisions.
     h0_job: RefCell<Option<H0Job>>,
-    plan_job: RefCell<Option<H0Job>>,
 }
 
 impl Clone for GameInner {
     fn clone(&self) -> Self {
         Self {
             state: self.state.clone(),
-            plan: RefCell::new(None),
-            plan_me: RefCell::new(None),
+            plans: RefCell::new(std::array::from_fn(|_| PlanSlot::default())),
             policies: RefCell::new(HashMap::new()),
             h0_job: RefCell::new(None),
-            plan_job: RefCell::new(None),
         }
     }
 }
@@ -59,11 +64,9 @@ impl GameInner {
         .map_err(|e| e.to_string())?;
         Ok(Self {
             state,
-            plan: RefCell::new(None),
-            plan_me: RefCell::new(None),
+            plans: RefCell::new(std::array::from_fn(|_| PlanSlot::default())),
             policies: RefCell::new(HashMap::new()),
             h0_job: RefCell::new(None),
-            plan_job: RefCell::new(None),
         })
     }
 
@@ -122,61 +125,85 @@ impl GameInner {
         &self.state
     }
 
-    pub(crate) fn plan_borrow(&self) -> Result<std::cell::Ref<'_, State>, String> {
-        let g = self.plan.borrow();
-        if g.is_none() {
-            return Err("no plan game; call enterPlan first".into());
+    pub fn resolve_plan_slot(slot: Option<u32>) -> Result<usize, String> {
+        let i = slot.unwrap_or(0) as usize;
+        if i >= PLAN_SLOT_COUNT {
+            return Err(format!("plan slot {i} out of range (0..{PLAN_SLOT_COUNT})"));
         }
-        Ok(std::cell::Ref::map(g, |p| p.as_ref().unwrap()))
+        Ok(i)
     }
 
-    pub(crate) fn job_slot(&self, plan: bool) -> std::cell::RefMut<'_, Option<H0Job>> {
+    pub(crate) fn plan_borrow(&self, slot: usize) -> Result<std::cell::Ref<'_, State>, String> {
+        let g = self.plans.borrow();
+        if g.get(slot).and_then(|p| p.state.as_ref()).is_none() {
+            return Err("no plan game; call enterPlan first".into());
+        }
+        Ok(std::cell::Ref::map(g, move |p| {
+            p[slot].state.as_ref().unwrap()
+        }))
+    }
+
+    pub(crate) fn job_slot(&self, plan: bool, slot: usize) -> std::cell::RefMut<'_, Option<H0Job>> {
         if plan {
-            self.plan_job.borrow_mut()
+            std::cell::RefMut::map(self.plans.borrow_mut(), move |p| &mut p[slot].job)
         } else {
             self.h0_job.borrow_mut()
         }
     }
 
-    pub fn enter_plan(&self, spec: &str, plan_seed: u64) -> Result<(), String> {
+    pub fn enter_plan(&self, spec: &str, plan_seed: u64, slot: Option<u32>) -> Result<(), String> {
+        let slot = Self::resolve_plan_slot(slot)?;
         let me = acting_player(&self.state);
         let base = plan_base_from_spec(spec, &self.state, me, plan_seed)?;
-        *self.plan.borrow_mut() = Some(base);
-        *self.plan_me.borrow_mut() = Some(me);
-        *self.plan_job.borrow_mut() = None;
+        let mut plans = self.plans.borrow_mut();
+        plans[slot] = PlanSlot {
+            state: Some(base),
+            me: Some(me),
+            job: None,
+        };
         Ok(())
     }
 
-    pub fn clear_plan(&self) {
-        *self.plan.borrow_mut() = None;
-        *self.plan_me.borrow_mut() = None;
-        *self.plan_job.borrow_mut() = None;
+    pub fn clear_plan(&self, slot: Option<u32>) -> Result<(), String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.plans.borrow_mut()[slot] = PlanSlot::default();
+        Ok(())
     }
 
-    fn plan_side(&self) -> Result<PlayerId, String> {
-        self.plan_me
-            .borrow()
-            .ok_or_else(|| "no plan game; call enterPlan first".to_string())
-    }
-
-    pub fn apply_plan_engine_action(&self, json: &str) -> Result<(), String> {
+    pub fn apply_plan_engine_action(&self, json: &str, slot: Option<u32>) -> Result<(), String> {
+        let slot = Self::resolve_plan_slot(slot)?;
         let action = decode_engine_action(json)?;
-        let mut guard = self.plan.borrow_mut();
-        let st = guard
+        let mut guard = self.plans.borrow_mut();
+        let st = guard[slot]
+            .state
             .as_mut()
             .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
         apply(db(), st, action).map_err(|e| e.to_string())?;
         Ok(())
     }
 
-    pub fn view_key(&self, plan: bool) -> Result<u64, String> {
+    fn with_plan<R>(
+        &self,
+        slot: usize,
+        f: impl FnOnce(&State, PlayerId) -> R,
+    ) -> Result<R, String> {
+        let g = self.plans.borrow();
+        let p = g
+            .get(slot)
+            .ok_or_else(|| format!("plan slot {slot} out of range"))?;
+        let st = p
+            .state
+            .as_ref()
+            .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
+        let me =
+            p.me.ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
+        Ok(f(st, me))
+    }
+
+    pub fn view_key(&self, plan: bool, slot: Option<u32>) -> Result<u64, String> {
         if plan {
-            let g = self.plan.borrow();
-            let st = g
-                .as_ref()
-                .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
-            let me = self.plan_side()?;
-            Ok(bot_plan_view_key(st, me))
+            let slot = Self::resolve_plan_slot(slot)?;
+            self.with_plan(slot, bot_plan_view_key)
         } else {
             let me = acting_player(&self.state);
             Ok(bot_plan_view_key(&self.state, me))
@@ -200,10 +227,17 @@ impl GameInner {
         Ok(follow_index(&self.state, me, &legal, view_key, &action))
     }
 
-    pub fn engine_action_at(&self, plan: bool, index: usize) -> Result<String, String> {
+    pub fn engine_action_at(
+        &self,
+        plan: bool,
+        index: usize,
+        slot: Option<u32>,
+    ) -> Result<String, String> {
         if plan {
-            let g = self.plan.borrow();
-            let st = g
+            let slot = Self::resolve_plan_slot(slot)?;
+            let g = self.plans.borrow();
+            let st = g[slot]
+                .state
                 .as_ref()
                 .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
             let legal = legal_actions(db(), st);
@@ -220,28 +254,45 @@ impl GameInner {
         }
     }
 
-    pub fn plan_rollout_continues(&self, actions: u32) -> Result<bool, String> {
-        let g = self.plan.borrow();
-        let st = g
-            .as_ref()
-            .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
-        let me = self.plan_side()?;
-        Ok(rollout_continues(db(), st, me, actions))
+    pub fn plan_rollout_continues(&self, actions: u32, slot: Option<u32>) -> Result<bool, String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, me| rollout_continues(db(), st, me, actions))
     }
 
-    pub fn plan_judge(&self, spec: &str, plan_seed: u64) -> Result<f32, String> {
-        let g = self.plan.borrow();
-        let st = g
-            .as_ref()
-            .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
-        let me = self.plan_side()?;
-        judge_plan_end(spec, db(), st, me, plan_seed)
+    pub fn plan_judge(&self, spec: &str, plan_seed: u64, slot: Option<u32>) -> Result<f32, String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, me| judge_plan_end(spec, db(), st, me, plan_seed))?
     }
 
-    pub fn copy_plan_from_live(&self) -> Result<(), String> {
-        *self.plan.borrow_mut() = Some(self.state.clone());
-        *self.plan_me.borrow_mut() = Some(acting_player(&self.state));
-        *self.plan_job.borrow_mut() = None;
+    pub fn plan_judge_terminal(
+        &self,
+        spec: &str,
+        slot: Option<u32>,
+    ) -> Result<Option<f32>, String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, me| judge_plan_terminal(spec, st, me))?
+    }
+
+    pub fn plan_judge_world(
+        &self,
+        spec: &str,
+        plan_seed: u64,
+        world: u32,
+        slot: Option<u32>,
+    ) -> Result<f32, String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, me| {
+            judge_plan_world(spec, db(), st, me, plan_seed, world)
+        })?
+    }
+
+    pub fn copy_plan_from_live(&self, slot: Option<u32>) -> Result<(), String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.plans.borrow_mut()[slot] = PlanSlot {
+            state: Some(self.state.clone()),
+            me: Some(acting_player(&self.state)),
+            job: None,
+        };
         Ok(())
     }
 

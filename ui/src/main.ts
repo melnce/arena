@@ -43,7 +43,13 @@ import {
   resetBestofDriver,
   bestofThinkingProgress,
   lastBestofTrace,
+  lastBestofTiming,
+  lastBestofCounters,
+  setSabotageSwapPlanSeeds,
+  setForceSerialBestof,
+  setTestGuardAfterPlanSteps,
   benchDecideAtPosition,
+  benchPlayBotTurn,
   shouldUseBotWorker,
   terminateBotWorker,
 } from "./bot-client.ts";
@@ -363,6 +369,12 @@ function exposeArena(): void {
     servedMax: () => __SERVED_MAX__,
     servedStrong: () => __SERVED_STRONG__,
     lastBestofTrace: () => lastBestofTrace(),
+    lastBestofTiming: () => lastBestofTiming(),
+    lastBestofCounters: () => lastBestofCounters(),
+    setSabotageSwapPlanSeeds,
+    setForceSerialBestof,
+    setTestGuardAfterPlanSteps,
+    autoBotCores,
     benchDecideAtPosition: (body, policy, botSeed, cores, opts) =>
       benchDecideAtPosition(
         body as Parameters<typeof benchDecideAtPosition>[0],
@@ -370,6 +382,14 @@ function exposeArena(): void {
         botSeed,
         cores,
         opts,
+      ),
+    benchPlayBotTurn: (body, policy, botSeed, cores, botSide) =>
+      benchPlayBotTurn(
+        body as Parameters<typeof benchPlayBotTurn>[0],
+        policy,
+        botSeed,
+        cores,
+        botSide,
       ),
     storeCaptureNow: () => storeCaptureNowForTest(),
     mountNamedCounter: (vars) => {

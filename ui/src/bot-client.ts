@@ -11,15 +11,32 @@ import type {
 import {
   bestofThinkingProgress,
   decideBestof,
+  lastBestofCounters,
+  lastBestofTiming,
   lastBestofTrace,
   resetBestofDriver,
+  setSabotageSwapPlanSeeds,
+  setForceSerialBestof,
+  setTestGuardAfterPlanSteps,
   specBestof,
+  specBestofk,
   stripBestofKeys,
   type BestofJobResult,
+  type BestofJobTarget,
   type BestofPool,
 } from "./bestof-driver.ts";
 
-export { bestofThinkingProgress, lastBestofTrace, resetBestofDriver };
+export {
+  bestofThinkingProgress,
+  lastBestofCounters,
+  lastBestofTiming,
+  lastBestofTrace,
+  resetBestofDriver,
+  setSabotageSwapPlanSeeds,
+  setForceSerialBestof,
+  setTestGuardAfterPlanSteps,
+  specBestofk,
+};
 import {
   applyAction,
   botPolicyFor,
@@ -442,31 +459,56 @@ type PoolDecideOpts = {
 function targetFields(target?: JobTarget): JobTarget {
   return {
     which: target?.which,
+    planSlot: target?.planSlot,
     skip: target?.skip,
     policy: target?.policy,
     botSeed: target?.botSeed,
   };
 }
 
-async function drivePreparedH0Job(
+function homeWorkerFor(fields: JobTarget, W: number): number {
+  const slot = fields.planSlot ?? 0;
+  return Math.max(0, slot) % Math.max(1, W);
+}
+
+function stepMatch(data: WorkerOutbound): PoolJobReply | null {
+  if (data.type === "step" || data.type === "decided" || data.type === "error") return data;
+  return null;
+}
+
+function outcomeMatch(data: WorkerOutbound): PoolJobReply | null {
+  if (data.type === "outcome" || data.type === "error") return data;
+  return null;
+}
+
+type JobUntilWorlds =
+  | { kind: "done"; result: BestofJobResult; pendingKillRoll: Promise<PoolJobReply> | null }
+  | {
+      kind: "worlds";
+      budgets: number[];
+      fields: JobTarget;
+      home: number;
+      serialMs: number;
+      pendingKillRoll: Promise<PoolJobReply> | null;
+      startT0: number;
+    };
+
+async function jobUntilWorlds(
   pool: Worker[],
+  home: number,
   W: number,
   allocId: () => number,
-  target?: JobTarget,
-): Promise<BestofJobResult> {
-  const t0 = performance.now();
-  const fields = targetFields(target);
+  fields: JobTarget,
+  startT0: number,
+): Promise<JobUntilWorlds> {
   const startMsgId = allocId();
   let pendingKillRoll: Promise<PoolJobReply> | null = null;
   let start = await poolJob(
     pool,
-    0,
+    home,
     startMsgId,
     { type: "h0JobStart", id: startMsgId, ...fields },
-    (data) => {
-      if (data.type === "step" || data.type === "decided" || data.type === "error") return data;
-      return null;
-    },
+    stepMatch,
   );
 
   while (start.type === "step") {
@@ -477,18 +519,13 @@ async function drivePreparedH0Job(
     };
     if (step.step === "kill") {
       const detMsgId = allocId();
-      const detP = poolJob(pool, 0, detMsgId, { type: "h0KillDet", id: detMsgId, ...fields }, (data) => {
-        if (data.type === "outcome" || data.type === "error") return data;
-        return null;
-      });
+      const detP = poolJob(pool, home, detMsgId, { type: "h0KillDet", id: detMsgId, ...fields }, outcomeMatch);
       let rollOutcome: string | null = null;
       let rollP: Promise<PoolJobReply> | null = null;
-      if (step.roll && W > 1) {
+      const rollWorker = W > 1 ? (home + 1) % W : home;
+      if (step.roll && W > 1 && rollWorker !== home) {
         const rollMsgId = allocId();
-        rollP = poolJob(pool, 1, rollMsgId, { type: "h0KillRoll", id: rollMsgId, ...fields }, (data) => {
-          if (data.type === "outcome" || data.type === "error") return data;
-          return null;
-        });
+        rollP = poolJob(pool, rollWorker, rollMsgId, { type: "h0KillRoll", id: rollMsgId, ...fields }, outcomeMatch);
         pendingKillRoll = rollP;
         rollP.then((roll) => {
           if (roll.type === "outcome") rollOutcome = roll.outcomeJson;
@@ -499,13 +536,10 @@ async function drivePreparedH0Job(
       const feedDetId = allocId();
       start = await poolJob(
         pool,
-        0,
+        home,
         feedDetId,
         { type: "h0JobKillDet", id: feedDetId, outcome: det.outcomeJson, ...fields },
-        (data) => {
-          if (data.type === "step" || data.type === "decided" || data.type === "error") return data;
-          return null;
-        },
+        stepMatch,
       );
       const needsRoll =
         start.type === "step" && (JSON.parse(start.stepJson) as { step: string }).step === "await_roll";
@@ -520,13 +554,10 @@ async function drivePreparedH0Job(
             const rollMsgId = allocId();
             const roll = await poolJob(
               pool,
-              0,
+              home,
               rollMsgId,
               { type: "h0KillRoll", id: rollMsgId, ...fields },
-              (data) => {
-                if (data.type === "outcome" || data.type === "error") return data;
-                return null;
-              },
+              outcomeMatch,
             );
             if (roll.type !== "outcome") throw new Error("kill roll failed");
             rollOutcome = roll.outcomeJson;
@@ -535,13 +566,10 @@ async function drivePreparedH0Job(
         const feedRollId = allocId();
         start = await poolJob(
           pool,
-          0,
+          home,
           feedRollId,
           { type: "h0JobKillRoll", id: feedRollId, outcome: rollOutcome, ...fields },
-          (data) => {
-            if (data.type === "step" || data.type === "decided" || data.type === "error") return data;
-            return null;
-          },
+          stepMatch,
         );
       }
       continue;
@@ -550,83 +578,241 @@ async function drivePreparedH0Job(
       const rollMsgId = allocId();
       const roll = await poolJob(
         pool,
-        0,
+        home,
         rollMsgId,
         { type: "h0KillRoll", id: rollMsgId, ...fields },
-        (data) => {
-          if (data.type === "outcome" || data.type === "error") return data;
-          return null;
-        },
+        outcomeMatch,
       );
       if (roll.type !== "outcome") throw new Error("await_roll failed");
       const feedRollId = allocId();
       start = await poolJob(
         pool,
-        0,
+        home,
         feedRollId,
         { type: "h0JobKillRoll", id: feedRollId, outcome: roll.outcomeJson, ...fields },
-        (data) => {
-          if (data.type === "step" || data.type === "decided" || data.type === "error") return data;
-          return null;
-        },
+        stepMatch,
       );
       continue;
     }
     if (step.step === "worlds" && step.budgets) {
-      const budgets = step.budgets;
-      const k = budgets.length;
-      const outcomes: unknown[] = new Array(k);
-      let nextR = 0;
-      await Promise.all(
-        Array.from({ length: W }, async (_, wi) => {
-          while (true) {
-            const r = nextR++;
-            if (r >= k) break;
-            const msgId = allocId();
-            const out = await poolJob(
-              pool,
-              wi,
-              msgId,
-              { type: "h0JobWorld", id: msgId, r, budget: budgets[r]!, ...fields },
-              (data) => {
-                if (data.type === "outcome" || data.type === "error") return data;
-                return null;
-              },
-            );
-            if (out.type !== "outcome") throw new Error("world failed");
-            outcomes[r] = JSON.parse(out.outcomeJson);
-          }
-        }),
-      );
-      for (let r = 0; r < k; r++) {
-        if (outcomes[r] == null) throw new Error(`missing world ${r}`);
-      }
-      const finishId = allocId();
-      start = await poolJob(
-        pool,
-        0,
-        finishId,
-        { type: "h0JobFinish", id: finishId, outcomes: JSON.stringify(outcomes), ...fields },
-        (data) => {
-          if (data.type === "decided" || data.type === "error") return data;
-          return null;
-        },
-      );
-      continue;
+      return {
+        kind: "worlds",
+        budgets: step.budgets,
+        fields,
+        home,
+        serialMs: performance.now() - startT0,
+        pendingKillRoll,
+        startT0,
+      };
     }
     throw new Error(`unexpected job step ${start.stepJson}`);
   }
 
   if (start.type !== "decided") throw new Error("pool decide failed");
-  // Kill-roll on worker 1 may still be in flight after a det take. The
-  // per-worker slot holds until it finishes; do not await it here or a
-  // lethal would pay tkroll latency.
+  return {
+    kind: "done",
+    result: {
+      action: start.action,
+      engineAction: start.engineAction,
+      ms: performance.now() - startT0,
+      serialMs: performance.now() - startT0,
+      worldsMs: 0,
+      worldTimes: [],
+      busyMs: 0,
+      workers: W,
+    },
+    pendingKillRoll,
+  };
+}
+
+async function runSharedWorlds(
+  pool: Worker[],
+  W: number,
+  allocId: () => number,
+  tasks: Array<{ r: number; budget: number; fields: JobTarget; jobIndex: number }>,
+): Promise<{ outcomes: unknown[][]; times: number[][]; busyMs: number; wallMs: number }> {
+  const byJob = new Map<number, unknown[]>();
+  const timesByJob = new Map<number, number[]>();
+  for (const t of tasks) {
+    if (!byJob.has(t.jobIndex)) byJob.set(t.jobIndex, []);
+    if (!timesByJob.has(t.jobIndex)) timesByJob.set(t.jobIndex, []);
+  }
+  let next = 0;
+  let busyMs = 0;
+  const t0 = performance.now();
+  await Promise.all(
+    Array.from({ length: W }, async (_, wi) => {
+      while (true) {
+        const i = next++;
+        if (i >= tasks.length) break;
+        const t = tasks[i]!;
+        const msgId = allocId();
+        const tw = performance.now();
+        const out = await poolJob(
+          pool,
+          wi,
+          msgId,
+          { type: "h0JobWorld", id: msgId, r: t.r, budget: t.budget, ...t.fields },
+          outcomeMatch,
+        );
+        const dt = performance.now() - tw;
+        busyMs += dt;
+        if (out.type !== "outcome") throw new Error("world failed");
+        const outs = byJob.get(t.jobIndex)!;
+        const times = timesByJob.get(t.jobIndex)!;
+        outs[t.r] = JSON.parse(out.outcomeJson);
+        times[t.r] = dt;
+      }
+    }),
+  );
+  const jobIds = [...byJob.keys()].sort((a, b) => a - b);
+  const maxJob = jobIds.length ? jobIds[jobIds.length - 1]! : -1;
+  const outcomes: unknown[][] = [];
+  const times: number[][] = [];
+  for (let j = 0; j <= maxJob; j++) {
+    outcomes[j] = byJob.get(j) ?? [];
+    times[j] = timesByJob.get(j) ?? [];
+  }
+  return { outcomes, times, busyMs, wallMs: performance.now() - t0 };
+}
+
+async function finishJob(
+  pool: Worker[],
+  home: number,
+  allocId: () => number,
+  fields: JobTarget,
+  outcomes: unknown[],
+  startT0: number,
+  serialMs: number,
+  worldsMs: number,
+  worldTimes: number[],
+  busyMs: number,
+  W: number,
+  pendingKillRoll: Promise<PoolJobReply> | null,
+): Promise<BestofJobResult> {
+  const finishId = allocId();
+  const start = await poolJob(
+    pool,
+    home,
+    finishId,
+    { type: "h0JobFinish", id: finishId, outcomes: JSON.stringify(outcomes), ...fields },
+    (data) => {
+      if (data.type === "decided" || data.type === "error") return data;
+      return null;
+    },
+  );
+  if (start.type !== "decided") throw new Error("pool decide failed");
   void pendingKillRoll;
   return {
     action: start.action,
     engineAction: start.engineAction,
-    ms: performance.now() - t0,
+    ms: performance.now() - startT0,
+    serialMs,
+    worldsMs,
+    worldTimes,
+    busyMs,
+    workers: W,
   };
+}
+
+async function drivePreparedH0Job(
+  pool: Worker[],
+  W: number,
+  allocId: () => number,
+  target?: JobTarget,
+): Promise<BestofJobResult> {
+  const t0 = performance.now();
+  const fields = targetFields(target);
+  const home = homeWorkerFor(fields, W);
+  const phase = await jobUntilWorlds(pool, home, W, allocId, fields, t0);
+  if (phase.kind === "done") {
+    void phase.pendingKillRoll;
+    return phase.result;
+  }
+  const tasks = phase.budgets.map((budget, r) => ({
+    r,
+    budget,
+    fields: phase.fields,
+    jobIndex: 0,
+  }));
+  const worlds = await runSharedWorlds(pool, W, allocId, tasks);
+  for (let r = 0; r < phase.budgets.length; r++) {
+    if (worlds.outcomes[0]?.[r] == null) throw new Error(`missing world ${r}`);
+  }
+  return finishJob(
+    pool,
+    home,
+    allocId,
+    phase.fields,
+    worlds.outcomes[0]!,
+    t0,
+    phase.serialMs,
+    worlds.wallMs,
+    worlds.times[0] ?? [],
+    worlds.busyMs,
+    W,
+    phase.pendingKillRoll,
+  );
+}
+
+async function driveConcurrentH0Jobs(
+  pool: Worker[],
+  W: number,
+  allocId: () => number,
+  targets: BestofJobTarget[],
+): Promise<BestofJobResult[]> {
+  if (targets.length === 0) return [];
+  if (targets.length === 1) {
+    return [await drivePreparedH0Job(pool, W, allocId, targets[0])];
+  }
+  const t0 = performance.now();
+  const phases = await Promise.all(
+    targets.map((target) => {
+      const fields = targetFields(target);
+      const home = homeWorkerFor(fields, W);
+      return jobUntilWorlds(pool, home, W, allocId, fields, t0);
+    }),
+  );
+  const tasks: Array<{ r: number; budget: number; fields: JobTarget; jobIndex: number }> = [];
+  for (let j = 0; j < phases.length; j++) {
+    const phase = phases[j]!;
+    if (phase.kind === "worlds") {
+      for (let r = 0; r < phase.budgets.length; r++) {
+        tasks.push({ r, budget: phase.budgets[r]!, fields: phase.fields, jobIndex: j });
+      }
+    }
+  }
+  const worlds =
+    tasks.length > 0
+      ? await runSharedWorlds(pool, W, allocId, tasks)
+      : { outcomes: [] as unknown[][], times: [] as number[][], busyMs: 0, wallMs: 0 };
+  const results = await Promise.all(
+    phases.map((phase, j) => {
+      if (phase.kind === "done") {
+        void phase.pendingKillRoll;
+        return Promise.resolve(phase.result);
+      }
+      const outs = worlds.outcomes[j] ?? [];
+      for (let r = 0; r < phase.budgets.length; r++) {
+        if (outs[r] == null) throw new Error(`missing world ${r} job ${j}`);
+      }
+      return finishJob(
+        pool,
+        phase.home,
+        allocId,
+        phase.fields,
+        outs,
+        phase.startT0,
+        phase.serialMs,
+        worlds.wallMs,
+        worlds.times[j] ?? [],
+        worlds.busyMs,
+        W,
+        phase.pendingKillRoll,
+      );
+    }),
+  );
+  return results;
 }
 
 async function runPoolDecide(
@@ -688,6 +874,8 @@ function planReplyOk(data: WorkerOutbound): PoolJobReply | null {
     data.type === "planOk" ||
     data.type === "planContinues" ||
     data.type === "planJudge" ||
+    data.type === "planJudgeTerminal" ||
+    data.type === "planJudgeWorld" ||
     data.type === "planViewKey" ||
     data.type === "error"
   ) {
@@ -703,49 +891,114 @@ function makeBestofPool(pool: Worker[], W: number, gamePool: boolean): BestofPoo
     job(target) {
       return drivePreparedH0Job(pool, W, allocId, target);
     },
-    async enterPlan(spec, planSeed) {
+    jobs(targets) {
+      return driveConcurrentH0Jobs(pool, W, allocId, targets);
+    },
+    async enterPlan(spec, planSeed, planSlot) {
       await Promise.all(
         Array.from({ length: W }, (_, i) => {
           const id = allocId();
-          return poolJob(pool, i, id, { type: "enterPlan", id, spec, planSeed }, planReplyOk);
+          return poolJob(
+            pool,
+            i,
+            id,
+            { type: "enterPlan", id, spec, planSeed, planSlot },
+            planReplyOk,
+          );
         }),
       );
     },
-    async applyPlanAction(actionJson) {
+    async applyPlanAction(actionJson, planSlot) {
       await Promise.all(
         Array.from({ length: W }, (_, i) => {
           const id = allocId();
-          return poolJob(pool, i, id, { type: "applyPlanAction", id, actionJson }, planReplyOk);
+          return poolJob(
+            pool,
+            i,
+            id,
+            { type: "applyPlanAction", id, actionJson, planSlot },
+            planReplyOk,
+          );
         }),
       );
     },
-    async planContinues(actions) {
+    async planContinues(actions, planSlot) {
       const id = allocId();
       const reply = await poolJob(
         pool,
         0,
         id,
-        { type: "planContinues", id, actions },
+        { type: "planContinues", id, actions, planSlot },
         planReplyOk,
       );
       if (reply.type !== "planContinues") throw new Error("planContinues failed");
       return reply.continues;
     },
-    async planJudge(spec, planSeed) {
+    async planJudge(spec, planSeed, planSlot) {
+      const termId = allocId();
+      const term = await poolJob(
+        pool,
+        0,
+        termId,
+        { type: "planJudgeTerminal", id: termId, spec, planSlot },
+        planReplyOk,
+      );
+      if (term.type === "planJudgeTerminal" && term.value != null && Number.isFinite(term.value)) {
+        return term.value;
+      }
+      const k = specBestofk(spec);
+      if (W > 1 && k > 1) {
+        const values = new Array<number>(k);
+        let next = 0;
+        await Promise.all(
+          Array.from({ length: W }, async (_, wi) => {
+            while (true) {
+              const w = next++;
+              if (w >= k) break;
+              const id = allocId();
+              const reply = await poolJob(
+                pool,
+                wi,
+                id,
+                { type: "planJudgeWorld", id, spec, planSeed, world: w, planSlot },
+                planReplyOk,
+              );
+              if (reply.type !== "planJudgeWorld") throw new Error("planJudgeWorld failed");
+              values[w] = reply.value;
+            }
+          }),
+        );
+        const reduceId = allocId();
+        const reduced = await poolJob(
+          pool,
+          0,
+          reduceId,
+          { type: "planJudgeReduce", id: reduceId, values },
+          planReplyOk,
+        );
+        if (reduced.type !== "planJudge") throw new Error("planJudgeReduce failed");
+        return reduced.value;
+      }
       const id = allocId();
       const reply = await poolJob(
         pool,
         0,
         id,
-        { type: "planJudge", id, spec, planSeed },
+        { type: "planJudge", id, spec, planSeed, planSlot },
         planReplyOk,
       );
       if (reply.type !== "planJudge") throw new Error("planJudge failed");
       return reply.value;
     },
-    async planViewKey() {
+    async planViewKey(planSlot) {
       const id = allocId();
-      const reply = await poolJob(pool, 0, id, { type: "planViewKey", id }, planReplyOk);
+      const reply = await poolJob(
+        pool,
+        0,
+        id,
+        { type: "planViewKey", id, planSlot },
+        planReplyOk,
+      );
       if (reply.type !== "planViewKey") throw new Error("planViewKey failed");
       return reply.viewKey;
     },
@@ -1226,4 +1479,89 @@ export async function benchDecideAtPosition(
     workerPool: benchWorkers,
   });
   return { actionJson: JSON.stringify(decided.action), ms: decided.ms };
+}
+
+export type BenchTurnDecision = {
+  action: import("./types.ts").NeutralAction;
+  ms: number;
+  via: string;
+  kept: number | null;
+  counters: ReturnType<typeof lastBestofCounters>;
+  planValues: Array<{ plan: number; value: number; complete: boolean }>;
+};
+
+/** Play every bot decision of the current turn through `decideBestof` (host kept). */
+export async function benchPlayBotTurn(
+  body: BenchDecideBody,
+  policy: string,
+  botSeed: string,
+  cores: number,
+  botSide: string,
+): Promise<{ ms: number; decisions: BenchTurnDecision[] }> {
+  resetBestofDriver();
+  const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+  const W = Math.max(1, cores);
+  const actions: BenchDecideBody["actions"] = [...body.actions];
+  let seed = BigInt(botSeed);
+  const decisions: BenchTurnDecision[] = [];
+  const tAll = performance.now();
+  try {
+    for (const step of actions) {
+      if ("reseed" in step && (step as { reseed?: unknown }).reseed != null) {
+        game.reseed((step as { reseed: string | number }).reseed);
+      } else {
+        const raw = JSON.parse(JSON.stringify(step)) as Record<string, unknown>;
+        delete raw.value;
+        delete raw.bot_value;
+        game.apply(JSON.stringify(raw));
+      }
+    }
+    ensureBenchWorkerPool(W);
+    for (let guard = 0; guard < 40; guard++) {
+      if (!game.botTurnStillActive(botSide)) break;
+      const turnBody: BenchDecideBody = { ...body, actions, hash: game.hash() };
+      await preparePoolForDecide(
+        benchWorkers,
+        W,
+        turnBody,
+        stripBestofKeysHeld(policy),
+        seed.toString(),
+        false,
+      );
+      const api = makeBestofPool(benchWorkers, W, false);
+      const t0 = performance.now();
+      const action = await decideBestof({
+        menuPolicy: policy,
+        searchFallbackPolicy: stripBestofKeysHeld(policy),
+        phase: game.phase(),
+        side: game.acting(),
+        seed: seed.toString(),
+        game,
+        pool: api,
+      });
+      const trace = lastBestofTrace();
+      decisions.push({
+        action,
+        ms: performance.now() - t0,
+        via: trace?.via ?? "",
+        kept: trace?.kept ?? null,
+        counters: lastBestofCounters(),
+        planValues: (trace?.plans ?? []).map((p) => ({
+          plan: p.plan,
+          value: p.value,
+          complete: p.complete,
+        })),
+      });
+      game.apply(JSON.stringify(action));
+      actions.push(action);
+      seed += 1n;
+    }
+    const allocId = () => benchNextRequestId++;
+    await Promise.all(
+      Array.from({ length: W }, (_, i) => releaseWorker(benchWorkers, i, allocId())),
+    );
+    return { ms: performance.now() - tAll, decisions };
+  } finally {
+    game.free();
+  }
 }

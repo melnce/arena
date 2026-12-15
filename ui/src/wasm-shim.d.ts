@@ -52,17 +52,24 @@ declare module "../pkg/arena_wasm.js" {
       skip?: number,
     ): string;
     h0JobFinish(outcomesJson: string, which?: string): string;
-    enterPlan(spec: string, planSeed: number | bigint | string): void;
-    clearPlan(): void;
-    applyPlanEngineAction(action: string): void;
+    enterPlan(spec: string, planSeed: number | bigint | string, planSlot?: number): void;
+    clearPlan(planSlot?: number): void;
+    applyPlanEngineAction(action: string, planSlot?: number): void;
     viewKey(which?: string): string;
     ownTurnBotDecision(): boolean;
     botTurnStillActive(player: string): boolean;
     followIndex(viewKey: number | bigint | string, action: string): number | null;
     engineActionAt(which: string | undefined, index: number): string;
-    planRolloutContinues(actions: number): boolean;
-    planJudge(spec: string, planSeed: number | bigint | string): number;
-    copyPlanFromLive(): void;
+    planRolloutContinues(actions: number, planSlot?: number): boolean;
+    planJudge(spec: string, planSeed: number | bigint | string, planSlot?: number): number;
+    planJudgeTerminal(spec: string, planSlot?: number): number | null;
+    planJudgeWorld(
+      spec: string,
+      planSeed: number | bigint | string,
+      world: number,
+      planSlot?: number,
+    ): number;
+    copyPlanFromLive(planSlot?: number): void;
     handInfo(player: string): string;
     boardInfo(player: string): string;
     playerInfo(player: string): string;
@@ -96,4 +103,5 @@ declare module "../pkg/arena_wasm.js" {
   export function rolloutSpec(spec: string): string;
   export function stripBestofKeys(spec: string): string;
   export function specBestof(spec: string): number;
+  export function planJudgeReduce(values: number[] | Float32Array): number;
 }
