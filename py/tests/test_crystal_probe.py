@@ -265,3 +265,89 @@ def test_count_cli_defaults(count_mod) -> None:
     args = count_mod.parse_args([])
     assert args.archive == []
     assert str(args.cards).endswith("cards")
+
+
+def test_depths_hold_exceptions(count_mod) -> None:
+    """Hold unless danger, spare copy, stacked/late, or last chance."""
+    lone_early = {
+        "faith": 8,
+        "hp": 20,
+        "opp_hp": 18,
+        "opp_board_atk": 4,
+        "deck": 20,
+        "turn": 7,
+        "spare_copy": False,
+        "board_lethal": False,
+        "z_lethal": False,
+        "y_save": True,
+    }
+    flags = count_mod._exceptions(lone_early, t=16, n=10, margin=3, deck_few=8)
+    assert flags["release"] is False
+    assert flags["a_danger"] is False
+    assert flags["b_spare"] is False
+
+    danger = dict(lone_early, hp=6, opp_board_atk=8, board_lethal=True)
+    flags = count_mod._exceptions(danger, t=16, n=10, margin=3, deck_few=8)
+    assert flags["a_danger"] is True
+    assert flags["d_last"] is True
+    assert flags["release"] is True
+
+    spare = dict(lone_early, spare_copy=True)
+    assert count_mod._exceptions(spare, t=16, n=10, margin=3, deck_few=8)["b_spare"]
+
+    stacked = dict(lone_early, faith=16)
+    assert count_mod._exceptions(stacked, t=16, n=10, margin=3, deck_few=8)["c_value"]
+
+
+def test_analyze_depths_hold_defaults_and_flip(count_mod) -> None:
+    plays = [
+        {
+            "faith": 12,
+            "hp": 18,
+            "opp_hp": 16,
+            "opp_board_atk": 3,
+            "deck": 20,
+            "turn": 8,
+            "spare_copy": False,
+            "board_lethal": False,
+        }
+    ]
+    # Board lethal, Y would save; Depths was legal.
+    losses = [
+        {
+            "faith": 10,
+            "hp": 6,
+            "opp_hp": 18,
+            "opp_board_atk": 9,
+            "deck": 18,
+            "turn": 8,
+            "spare_copy": False,
+            "board_lethal": True,
+            "playable": True,
+        }
+    ]
+    hold = count_mod.analyze_depths_hold(plays, losses)
+    assert hold["params"] == {"T": 16, "N": 10, "margin": 3, "deck_few": 8}
+    assert hold["plays"]["held"] == 1
+    assert hold["lost_y_or_z_could_flip"] == 1
+    assert hold["lost_flip_and_release"] == 1
+    assert hold["lost_y_flip"] == 1
+
+
+def test_can_make_another_depths_and_board_atk(db, common_mod) -> None:
+    game = crystal_at_turn(
+        db,
+        turn=5,
+        hand_a=[CALGE, ADVENT, SHYMM, CRYSTALSPAWN],
+        seed=5,
+    )
+    full = game.full()
+    assert common_mod.can_make_another_depths(full, "a") is True
+    assert common_mod.evolve_point_left(full, "a") is True
+    snap = common_mod.depths_snapshot(full, "a")
+    assert snap["faith"] >= 0
+    assert snap["hp"] == 20
+    assert "opp_board_atk" in snap
+    assert snap["depths_in_hand"] == 0
+    atk = common_mod.board_attack(full, "b")
+    assert atk >= 0

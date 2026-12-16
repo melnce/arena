@@ -43,6 +43,8 @@ from common import (
     card_id_of,
     crystal_seats,
     deck_fingerprints,
+    depths_legal,
+    depths_snapshot,
     expected_spawns_for_choose,
     expected_spawns_for_play,
     faith_value,
@@ -123,6 +125,12 @@ class Cohort:
         self.spawns_after_low_depths: list[int] = []
         self.games_calge_evolved = 0
         self.games_depths_played = 0
+        self.depths_gained = 0
+        self.depths_play_rows: list[dict[str, Any]] = []
+        self.lost_depths_rows: list[dict[str, Any]] = []
+        self.depths_with_second = 0
+        self.depths_with_another_available = 0
+        self.depths_lone_copy = 0
 
         # 2. Evolve
         self.evolve_by_card: Counter[str] = Counter()
@@ -240,11 +248,17 @@ class Cohort:
                 "calge_evolved": self.calge_evolved,
                 "calge_super_evolved": self.calge_super_evolved,
                 "depths_drawn": self.depths_drawn,
+                "depths_gained": self.depths_gained,
                 "depths_played": self.depths_played,
                 "faith_when_played": dict(sorted(self.depths_faith.items())),
                 "turn_when_played": dict(sorted(self.depths_turn.items())),
                 "low_faith_then_2plus_turns": self.depths_low_faith_game_continued,
                 "spawns_after_low_depths": _hist(self.spawns_after_low_depths),
+                "plays_with_second_in_hand": self.depths_with_second,
+                "plays_with_another_available": self.depths_with_another_available,
+                "plays_lone_copy": self.depths_lone_copy,
+                "lost_with_depths_in_hand": len(self.lost_depths_rows),
+                "hold": analyze_depths_hold(self.depths_play_rows, self.lost_depths_rows),
             },
             "evolve": {
                 "by_card": named(self.evolve_by_card),
@@ -311,6 +325,155 @@ def _hist(xs: list[int]) -> dict[str, Any]:
     }
 
 
+def _exc_a(row: dict[str, Any], margin: int) -> bool:
+    return int(row.get("opp_board_atk") or 0) + margin >= int(row.get("hp") or 0)
+
+
+def _exc_b(row: dict[str, Any]) -> bool:
+    return bool(row.get("spare_copy"))
+
+
+def _exc_c(row: dict[str, Any], t: int, n: int, deck_few: int) -> bool:
+    return (
+        int(row.get("faith") or 0) >= t
+        or int(row.get("turn") or 0) >= n
+        or int(row.get("deck") or 0) <= deck_few
+    )
+
+
+def _exc_d(row: dict[str, Any]) -> bool:
+    """Last chance: empty deck, or the live board already kills."""
+    return int(row.get("deck") or 0) <= 0 or bool(row.get("board_lethal"))
+
+
+def _y_flip(row: dict[str, Any]) -> bool:
+    """Max Y heal would survive the opponent's next board, and that board is lethal."""
+    hp = int(row.get("hp") or 0)
+    faith = int(row.get("faith") or 0)
+    atk = int(row.get("opp_board_atk") or 0)
+    return bool(row.get("board_lethal")) and hp + faith > atk
+
+
+def _z_flip(row: dict[str, Any]) -> bool:
+    return int(row.get("faith") or 0) >= int(row.get("opp_hp") or 0)
+
+
+def _could_flip(row: dict[str, Any]) -> bool:
+    """Playing Depths on that last turn as max Y or max Z could change the result."""
+    return _y_flip(row) or _z_flip(row)
+
+
+def _exceptions(
+    row: dict[str, Any], *, t: int, n: int, margin: int, deck_few: int
+) -> dict[str, bool]:
+    a = _exc_a(row, margin)
+    b = _exc_b(row)
+    c = _exc_c(row, t, n, deck_few)
+    d = _exc_d(row)
+    return {
+        "a_danger": a,
+        "b_spare": b,
+        "c_value": c,
+        "d_last": d,
+        "release": a or b or c or d,
+    }
+
+
+def _rows_compact(rows: list[dict[str, Any]], keys: tuple[str, ...]) -> dict[str, Any]:
+    out: dict[str, Any] = {"n": len(rows)}
+    for key in keys:
+        out[key] = _hist([int(r.get(key) or 0) for r in rows])
+    return out
+
+
+def analyze_depths_hold(
+    plays: list[dict[str, Any]],
+    losses: list[dict[str, Any]],
+    *,
+    t: int = 16,
+    n: int = 10,
+    margin: int = 3,
+    deck_few: int = 8,
+) -> dict[str, Any]:
+    """Hold Depths unless danger / spare copy / stacked-or-late / last chance."""
+
+    def tally(rows: list[dict[str, Any]], **kw: int) -> dict[str, Any]:
+        n_rows = len(rows)
+        flags = [_exceptions(r, **kw) for r in rows]
+        def count(key: str) -> int:
+            return sum(1 for f in flags if f[key])
+        return {
+            "n": n_rows,
+            "a_danger": count("a_danger"),
+            "b_spare": count("b_spare"),
+            "c_value": count("c_value"),
+            "d_last": count("d_last"),
+            "release": count("release"),
+            "held": n_rows - count("release"),
+        }
+
+    kw = {"t": t, "n": n, "margin": margin, "deck_few": deck_few}
+    play_t = tally(plays, **kw)
+    loss_t = tally(losses, **kw)
+    playable_losses = [r for r in losses if r.get("playable") or r.get("legal_during_turn")]
+    flip = [r for r in playable_losses if _could_flip(r)]
+    release_and_flip = [r for r in flip if _exceptions(r, **kw)["release"]]
+    danger_and_flip = [
+        r
+        for r in flip
+        if _exceptions(r, **kw)["a_danger"] or _exceptions(r, **kw)["d_last"]
+    ]
+
+    grid: list[dict[str, Any]] = []
+    for tt in (10, 12, 14, 16, 18):
+        for nn in (8, 9, 10, 11, 12):
+            for mm in (0, 3, 5, 8):
+                gkw = {"t": tt, "n": nn, "margin": mm, "deck_few": deck_few}
+                pt = tally(plays, **gkw)
+                rel = [r for r in flip if _exceptions(r, **gkw)["release"]]
+                ad = [
+                    r
+                    for r in flip
+                    if _exceptions(r, **gkw)["a_danger"]
+                    or _exceptions(r, **gkw)["d_last"]
+                ]
+                grid.append(
+                    {
+                        "T": tt,
+                        "N": nn,
+                        "margin": mm,
+                        "plays_held": pt["held"],
+                        "plays_release": pt["release"],
+                        "plays_a": pt["a_danger"],
+                        "plays_b": pt["b_spare"],
+                        "plays_c": pt["c_value"],
+                        "plays_d": pt["d_last"],
+                        "prevented_losses": len(rel),
+                        "prevented_ad": len(ad),
+                    }
+                )
+
+    snap_keys = ("faith", "hp", "opp_board_atk", "opp_hp", "turn", "deck")
+    return {
+        "params": {"T": t, "N": n, "margin": margin, "deck_few": deck_few},
+        "shape": "hold for value, release when needed",
+        "plays": play_t,
+        "at_play": _rows_compact(plays, snap_keys),
+        "lost_with_hand": loss_t,
+        "at_loss_turn_start": _rows_compact(losses, snap_keys),
+        "lost_playable": len(playable_losses),
+        "lost_y_flip": sum(1 for r in playable_losses if _y_flip(r)),
+        "lost_z_flip": sum(1 for r in playable_losses if _z_flip(r)),
+        "lost_y_or_z_could_flip": len(flip),
+        "lost_flip_and_release": len(release_and_flip),
+        "lost_flip_and_danger_or_last": len(danger_and_flip),
+        "lost_zero_depths_at_turn_start": sum(
+            1 for r in losses if int(r.get("depths_in_hand") or 0) == 0
+        ),
+        "grid": grid,
+    }
+
+
 class Pilot:
     """Per-game, per-seat running state."""
 
@@ -342,6 +505,9 @@ class Pilot:
         self.low_depths: list[dict[str, Any]] = []
         self.last_turn = 0
         self.crest_chance_this_turn = False
+        self.last_turn_snap: dict[str, Any] | None = None
+        self.depths_legal_this_turn = False
+        self.depths_legal_last_turn = False
 
     def on_turn_start(self, full: dict[str, Any], ply: int, turn: int) -> None:
         self._close_turn()
@@ -352,7 +518,10 @@ class Pilot:
         self.this_turn_calge_first = False
         self.this_turn_line = None
         self.crest_chance_this_turn = False
+        self.depths_legal_last_turn = self.depths_legal_this_turn
+        self.depths_legal_this_turn = False
         self.last_turn = turn
+        self.last_turn_snap = depths_snapshot(full, self.seat)
         p = player_of(full, self.seat)
         line = makers_then_calge_line(full, self.seat)
         self.this_turn_line = line
@@ -440,6 +609,8 @@ class Pilot:
         card = (act.get("play") or {}).get("card") if kind == "play" else None
         if kind == "play" and card:
             _bump(self.cohort.plays, str(card))
+        if depths_legal(game, self.seat):
+            self.depths_legal_this_turn = True
 
         # Unused Shymm super-evolve: SE is legal, end turn instead.
         if kind == "end_turn":
@@ -598,25 +769,27 @@ class Pilot:
                         ),
                     )
             if card == DEPTHS:
-                faith = faith_value(full_before, seat)
+                snap = depths_snapshot(full_before, seat)
+                faith = int(snap["faith"])
                 self.cohort.depths_played += 1
                 self.game_depths = True
                 _bump(self.cohort.depths_faith, faith)
                 _bump(self.cohort.depths_turn, turn)
-                _ex(
-                    self.cohort.examples,
-                    "depths_played",
-                    _ex_rec(
-                        self.rec,
-                        seat=seat,
-                        ply=ply,
-                        turn=turn,
-                        extra={"faith": faith},
-                    ),
-                )
+                if snap["second_in_hand"]:
+                    self.cohort.depths_with_second += 1
+                if snap["can_make_another"]:
+                    self.cohort.depths_with_another_available += 1
+                if not snap["spare_copy"]:
+                    self.cohort.depths_lone_copy += 1
+                row = {
+                    **_ex_rec(self.rec, seat=seat, ply=ply, turn=turn),
+                    **snap,
+                }
+                self.cohort.depths_play_rows.append(row)
+                _ex(self.cohort.examples, "depths_played", row)
                 if faith < 8:
                     self.low_depths.append(
-                        {"ply": ply, "turn": turn, "faith": faith, "spawns_then": faith_value(full_before, seat)}
+                        {"ply": ply, "turn": turn, "faith": faith, "spawns_then": faith}
                     )
             if card == REAVED:
                 self.cohort.reaved_plays += 1
@@ -665,6 +838,12 @@ class Pilot:
                 self.game_calge_evo = True
                 if supered:
                     self.cohort.calge_super_evolved += 1
+                after = game.full()
+                gained = len(in_hand(after, seat, DEPTHS)) - len(
+                    in_hand(full_before, seat, DEPTHS)
+                )
+                if gained > 0:
+                    self.cohort.depths_gained += gained
             elif cid == SHYMM:
                 if supered:
                     self.cohort.shymm_super_evolved += 1
@@ -835,7 +1014,7 @@ class Pilot:
                 return True
         return False
 
-    def finish(self, full: dict[str, Any] | None) -> None:
+    def finish(self, full: dict[str, Any] | None, winner: str | None) -> None:
         self._close_turn()
         if self.game_calge_evo:
             self.cohort.games_calge_evolved += 1
@@ -874,6 +1053,31 @@ class Pilot:
                             },
                         ),
                     )
+            lost = winner in ("a", "b") and winner != self.seat
+            end_depths = in_hand(full, self.seat, DEPTHS)
+            if lost and end_depths:
+                snap = dict(self.last_turn_snap or depths_snapshot(full, self.seat))
+                end_snap = depths_snapshot(full, self.seat)
+                row = {
+                    **_ex_rec(
+                        self.rec,
+                        seat=self.seat,
+                        ply=-1,
+                        turn=int(snap.get("turn") or end_turn),
+                    ),
+                    **snap,
+                    "end_hp": end_snap["hp"],
+                    "end_faith": end_snap["faith"],
+                    "end_opp_hp": end_snap["opp_hp"],
+                    "end_depths_in_hand": end_snap["depths_in_hand"],
+                    "legal_during_turn": self.depths_legal_this_turn
+                    or self.depths_legal_last_turn,
+                    "z_lethal": snap["z_lethal"],
+                    "y_save": snap["y_save"],
+                    "board_lethal": snap["board_lethal"],
+                }
+                self.cohort.lost_depths_rows.append(row)
+                _ex(self.cohort.examples, "lost_with_depths_in_hand", row)
 
 
 def replay_crystal_game(
@@ -940,7 +1144,7 @@ def replay_crystal_game(
     except Exception:
         pass
     for seat, pilot in pilots.items():
-        pilot.finish(end_full)
+        pilot.finish(end_full, winner)
         pilot.cohort.note_game_result(winner, seat)
 
 

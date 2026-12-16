@@ -260,6 +260,88 @@ def faith_value(full: dict[str, Any], seat: str) -> int:
     return int(player_of(full, seat).get("faith") or 0)
 
 
+def opp_seat(seat: str) -> str:
+    return "b" if seat == "a" else "a"
+
+
+def board_attack(full: dict[str, Any], seat: str) -> int:
+    """Sum of follower attack on `seat`'s field (amulets skipped)."""
+    total = 0
+    for c in field_followers(full, seat):
+        if str(c.get("kind") or "follower") == "amulet":
+            continue
+        try:
+            total += int(c.get("attack") or 0)
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
+def usable_pp(full: dict[str, Any], seat: str) -> int:
+    p = player_of(full, seat)
+    return int(p.get("pp") or 0) + (1 if p.get("pp_bonus_active") else 0)
+
+
+def evolve_point_left(full: dict[str, Any], seat: str) -> bool:
+    """EP or SEP remaining. Super-evolving Calge still adds Depths."""
+    p = player_of(full, seat)
+    return int(p.get("ep") or 0) > 0 or int(p.get("sep") or 0) > 0
+
+
+def can_make_another_depths(full: dict[str, Any], seat: str) -> bool:
+    """Calge in hand or unevolved on the field, with an evolve point left."""
+    if not evolve_point_left(full, seat):
+        return False
+    if in_hand(full, seat, CALGE):
+        return True
+    return any(not c.get("evolved") for c in on_field(full, seat, CALGE))
+
+
+def depths_snapshot(full: dict[str, Any], seat: str) -> dict[str, Any]:
+    """Faith / life / board / deck at a Crystal decision or turn start."""
+    p = player_of(full, seat)
+    opp = opp_seat(seat)
+    po = player_of(full, opp)
+    copies = in_hand(full, seat, DEPTHS)
+    cost = min((int(c.get("cost") or PRINTED_DEPTHS_COST) for c in copies), default=PRINTED_DEPTHS_COST)
+    pp = usable_pp(full, seat)
+    hp = int(p.get("leader_defense") or 0)
+    opp_hp = int(po.get("leader_defense") or 0)
+    opp_atk = board_attack(full, opp)
+    faith = faith_value(full, seat)
+    n_depths = len(copies)
+    another = can_make_another_depths(full, seat)
+    return {
+        "turn": int(full.get("turn") or 0),
+        "faith": faith,
+        "hp": hp,
+        "opp_hp": opp_hp,
+        "opp_board_atk": opp_atk,
+        "deck": len(p.get("deck") or []),
+        "pp": pp,
+        "depths_in_hand": n_depths,
+        "depths_cost": cost,
+        "playable": n_depths > 0 and pp >= cost,
+        "second_in_hand": n_depths >= 2,
+        "can_make_another": another,
+        "spare_copy": n_depths >= 2 or another,
+        "z_lethal": faith >= opp_hp,
+        "y_save": hp + faith > opp_atk,
+        "board_lethal": opp_atk >= hp,
+    }
+
+
+def depths_legal(game: Any, seat: str) -> bool:
+    for a in game.legal():
+        if not isinstance(a, dict):
+            continue
+        play = a.get("play")
+        if isinstance(play, dict) and str(play.get("card") or "") == DEPTHS:
+            if play.get("player") in (None, seat):
+                return True
+    return False
+
+
 def evolve_unlock_at(is_second: bool) -> int:
     return 4 if is_second else 5
 
