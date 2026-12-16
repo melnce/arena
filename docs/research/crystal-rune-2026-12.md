@@ -277,27 +277,56 @@ Style: `engine/src/policy/xrules.rs`. Drop at the root, fall back to the origina
 
 ### `depths` — hold for value, release when needed
 
-Not a fixed faith number. Drop playing Depths at the root unless one of (a)–(d) holds. Fallback: original list if that would empty the candidates (so a last remaining legal Depths still happens).
+Not a fixed faith number. Drop playing Depths at the root unless one of (a)–(e) holds. Fallback: original list if that would empty the candidates (so a last remaining legal Depths still happens). A root rule only **removes** actions; when an exception is true, Depths stays in the list and search decides as it does today.
 
 - **(a) danger:** opponent board attack + **margin 3** ≥ our defense. Named from the data: margin 0 is already-lethal (136 plays, 97 of the 118 deaths). Margin 5 releases 243 plays and only picks up one extra Y/Z-flip death versus margin 0. Margin 3 is a small off-board buffer (198 / 413 plays) without dumping every slightly threatened copy.
 - **(b) spare copy:** a second Depths is in hand, **or** another can still be made (Calge in hand or unevolved on the field, with an evolve point left). Owner: if you have two spells you can play one earlier. 133 / 413 recorded plays.
-- **(c) stacked or late:** faith ≥ **T = 16**, or turn ≥ **N = 10**, or deck ≤ 8. T sits just above the recorded mean (14.2) / at the p75, so a lone copy in the 8–15 band is held unless (a)/(b)/(d). N = 10 is already late for this match (112 / 413 plays are T≥10; only 29 are T≥11).
+- **(c) stacked or late:** faith ≥ **T = 16**, or turn ≥ **N = 10**, or deck ≤ 8. T sits just above the recorded mean (14.2) / at the p75, so a lone copy in the 8–15 band is held unless (a)/(b)/(d)/(e). N = 10 is already late for this match (112 / 413 plays are T≥10; only 29 are T≥11).
 - **(d) last chance:** deck empty, or the live board already kills (`opp_board_atk ≥ hp`). 136 / 413 plays; 0 recorded plays had an empty deck.
+- **(e) a chance to win now:** the enemy leader's defense is low enough that Depths' damage Z, **alone or with the pilot's attacks this turn**, can finish it. Owner (2026-12-16 20:47, verbatim): *"yeah or obivously if the opponent is at like 5 hp you might just win by playing it even if you could squeeze more value out of it first."* Boolean: `own_face_atk < opp_hp` and `faith + own_face_atk ≥ opp_hp` (attacks do not already kill; max Z = faith could cover the rest). Face attack is the sum of attack on legal attack-to-leader actions (wards / rush / summoning-sick already applied). The Crystalspawn Depths summons is Rush, not Storm, so it does **not** add face this turn.
 
-**Named values: T=16, N=10, margin=3** (deck-few = 8).
+**How the engine draws X+Y+Z.** `random_split_counts` in `engine/src/apply.rs`: `times` is the faith counter; for each of those `n` draws it picks uniformly among the keys (`gen_range(k)` with `k = 3` for X, Y, Z) and increments that bucket. Each faith point independently lands on Z with probability 1/3, so **Z ~ Binomial(n, 1/3)**. Confirmed by `engine/tests/random_split.rs` (`P(3,0,0) = 1/27`, `P(1,1,1) = 6/27`). Faith is read, not spent; the new Crystalspawn then adds +1.
 
-Exception fire rates on the 413 recorded plays, and how many of the **39** playable Y/Z-flip losses-with-Depths-in-hand each version would have released (the rule cannot force the other 79 deaths: 50 never legal, 29 Y/Z would not flip):
+P(Z ≥ enemy defense) at faith values around the recorded mean (14.2). Owner's "like 5 hp" is a coin-flip at typical faith; needing the whole pile is a rounding error:
 
-| T | N | margin | (a) | (b) | (c) | (d) | released plays | held plays | of 39 flips released |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **16** | **10** | **3** | **198** | **133** | **173** | **136** | **339** | **74** | **39** |
-| 16 | 10 | 0 | 136 | 133 | 173 | 136 | 317 | 96 | 39 |
-| 16 | 10 | 5 | 243 | 133 | 173 | 136 | 355 | 58 | 39 |
-| 14 | 10 | 3 | 198 | 133 | 261 | 136 | 367 | 46 | 39 |
-| 18 | 10 | 3 | 198 | 133 | 135 | 136 | 328 | 85 | 39 |
-| 10 | 8 | 0 | 136 | 133 | 401 | 136 | 409 | 4 | 39 |
+| faith \\ need | 1 | 3 | 5 | 8 | 10 | 12 | 14 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 0.96 | 0.53 | 0.09 | 0.00 | — | — | — |
+| 12 | 0.99 | 0.82 | 0.37 | 0.02 | 0.00 | 0.00 | — |
+| **14** | 1.00 | 0.89 | **0.52** | 0.06 | 0.00 | 0.00 | 0.00 |
+| 16 | 1.00 | 0.94 | 0.66 | 0.13 | 0.02 | 0.00 | 0.00 |
+| 20 | 1.00 | 0.98 | 0.85 | 0.34 | 0.09 | 0.01 | 0.00 |
 
-T and N barely move the 39 deaths — (a) and (d) already catch 37 / 39, and the other two are Z-lethal spare copies (`…-portal-cutthroat-g11`, `…-haven-amulet-g4`). T and N only decide how long a **safe lone copy** is held. The 74 held plays under T=16 / N=10 / margin=3 are all lone copies, faith &lt; 16, turn &lt; 10, deck &gt; 8, not within 3 of board lethal.
+**(e) in the recorded games** (413 Depths plays):
+
+| | n |
+|---|---:|
+| (e) true (a chance: max Z + face can finish) | **263** / 413 |
+| of those, only (e) (a–d would still hold) | 48 |
+| remaining after face ≤ 5 (the owner's example) | 17 |
+| P(Z ≥ remaining) ≥ 0.10 | 70 |
+| **Z actually killed** (damage event lethal / Z ≥ opp_hp) | **24** |
+| Z + face would have covered | 25 |
+| expected Z kills (`Σ P(Z ≥ opp_hp)` on the 263) | 25.8 |
+| expected turn kills (`Σ P(Z ≥ remaining)`) | 29.2 |
+| Lost-with-Depths-in-hand where (e) was true | 18 (16 playable; expected 0.8 extra wins) |
+
+24 actual Z-kills vs 25.8 expected is the binomial showing up in the archive. Most of the 263 are a *theoretical* max-Z (faith 12 into 12 hp is P ≈ 2×10⁻⁶). The 24 wins are the real ones; 8 of them had remaining ≤ 5.
+
+**Named values: T=16, N=10, margin=3** (deck-few = 8). (e) does not take a threshold beyond "can finish."
+
+Exception fire rates on the 413 recorded plays, and how many of the **39** playable Y/Z-flip losses-with-Depths-in-hand each version would have released (the rule cannot force the other 79 deaths: 50 never legal, 29 Y/Z would not flip). (e) is 263 on every row:
+
+| T | N | margin | (a) | (b) | (c) | (d) | (e) | released plays | held plays | of 39 flips released |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **16** | **10** | **3** | **198** | **133** | **173** | **136** | **263** | **387** | **26** | **39** |
+| 16 | 10 | 0 | 136 | 133 | 173 | 136 | 263 | 376 | 37 | 39 |
+| 16 | 10 | 5 | 243 | 133 | 173 | 136 | 263 | 393 | 20 | 39 |
+| 14 | 10 | 3 | 198 | 133 | 261 | 136 | 263 | 392 | 21 | 39 |
+| 18 | 10 | 3 | 198 | 133 | 135 | 136 | 263 | 387 | 26 | 39 |
+| 10 | 8 | 0 | 136 | 133 | 401 | 136 | 263 | 409 | 4 | 39 |
+
+T and N barely move the 39 deaths — (a) and (d) already catch 37 / 39, and the other two are Z-lethal spare copies (`…-portal-cutthroat-g11`, `…-haven-amulet-g4`). T and N only decide how long a **safe lone copy** is held. With (e) on, the proposed row holds **26** plays (down from 74 without (e)): lone copies, faith &lt; 16, turn &lt; 10, not in danger, and max Z cannot reach the enemy leader even with this-turn face attacks.
 
 The 118 lost-with-hand rows themselves all fire at least one exception under these params (held = 0 on that set): the rule would have *allowed* Depths. Whether search then plays it is a later probe. A faith-only drop at T=8 would still leave those deaths alone.
 
