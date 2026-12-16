@@ -50,16 +50,24 @@ The served leaf is encoding v3 (`engine/src/encode.rs`). Both signals are in the
 
 A constructed Calge+Advent position in `encode_notes` had `faith_feature == 4`, Calge cost 6 in both state and `own_hand_cost`, and crest id 10634120 in the v3 ids. The net **can** see the package. If it mishandles it, that is policy / search, not a missing feature.
 
-## 1. Depths and faith — bot already stacks
+## 1. Depths and faith — stacks when it plays; dies with it in hand
+
+Owner on when to play Depths (2026-12-16 20:45, verbatim):
+
+> im not an expert, but from my own playing and watching it a bit and playing against it. you wait as long as possible to play it. so you get max value. max healing, max token, max damage. if you manage to get 2 spells going then you can play 1 a bit earlier. but if you only have 1 spell and no evolves left to generate one more. you need to make the most out of it. its difficult to tell. because dying with the spell in hand is absolute what should NEVER happen. its a fine line
+
+That is **hold for value, release when needed** — not a single faith cutoff.
 
 | | Archive M′ | Owner (n=3) |
 |---|---:|---:|
 | Calge played / game | 1.15 | 1.67 |
 | Calge evolved / game | 0.64 | 1.00 |
 | Games that evolved Calge | 547 / 1026 (53%) | 3 / 3 |
+| Depths gained (Calge evolve `addToHand`) | 652 | 3 |
 | Depths played / game | 0.40 | 1.00 |
 | Games that played Depths | 367 / 1026 (36%) | 3 / 3 |
 | Mean faith when Depths is played | **14.2** | 16.0 |
+| Lost with Depths still in hand | **118** | 0 |
 
 Faith when M′ plays Depths (413 plays):
 
@@ -69,7 +77,53 @@ Faith when M′ plays Depths (413 plays):
 
 Turn: mostly **T8–T10** (106 + 162 + 83). Two plays at faith &lt; 8 in a game that then lasted 2+ turns (`meta-rune-crystal-vs-meta-sword-loot-g12` T7 faith 7, then +7 spawns; `…-vs-meta-portal-af-g15` T7 faith 6, then +11). Depths is added by Calge's evolve (`addToHand`), not a draw event.
 
-**Verdict:** suspicion 1 is **not real**. When M′ plays Depths it has already stacked. A `depths` rule that drops Depths at faith &lt; T, for T=8 or even T=10, would fire on a handful of plays. The gap versus the owner is **getting Calge evolved at all** (53% of bot games vs 3/3 owner), which is suspicion 2.
+At each of the 413 Depths plays (snapshot before the play):
+
+| | mean | notes |
+|---|---:|---|
+| Faith | 14.2 | median 14 |
+| Leader defense | 11.8 | |
+| Opponent board attack (next turn) | 8.6 | 136 plays were already board-lethal |
+| Turn | 8.9 | |
+| Cards left in deck | 17.4 | almost never empty (min 4) |
+
+**Spare copy vs lone copy** (owner: play one a bit earlier if you have two):
+
+| | n of 413 |
+|---|---:|
+| Second Depths already in hand | 52 |
+| Another still makeable (Calge in hand or unevolved on field, EP or SEP left) | 86 |
+| Union: spare copy | 133 |
+| Lone copy (one spell, no evolve left to make another) | **280** |
+
+The owner's three captures all released into board-lethal (hp 3 / 3 / 12 vs board 16 / 12 / 13; faith 15, 12, 21). Two were lone copies; the faith-21 play still had Calge + an evolve point.
+
+**Dying with Depths in hand** — the "NEVER" case. 118 lost seat-games still held Depths at the terminal state (11.5% of 1 026). Snapshot is the **last turn start** (faith and leader defense as asked):
+
+| | mean at last turn start |
+|---|---:|
+| Faith | 9.2 |
+| Leader defense | 8.8 |
+| Opponent board attack | 14.5 |
+| Opponent defense | 15.8 |
+| Turn | 8.0 |
+| Deck | 20.4 |
+
+97 / 118 were already board-lethal. 55 / 118 had **zero** Depths at that last turn start and gained it during the turn (almost always Calge evolve) then died with it. 68 / 118 had Depths legal at some point on that last turn (63 already playable at turn start).
+
+Would playing it on that last turn have changed the result, taking max Y heal or max Z damage (X+Y+Z = faith; board damage = sum of enemy follower attack):
+
+| | n of 68 playable |
+|---|---:|
+| Max Y would survive the next board (and that board was lethal) | 33 |
+| Max Z ≥ opponent's defense | 15 |
+| Union: Y or Z could flip | **39** |
+| Board lethal but Y too small, and Z not lethal | 21 |
+| Died with slack vs the board (off-board damage: storm, spells, …) | 10 |
+
+The other 50 / 118 never had a legal Depths play on the last turn — typically generated off Calge after PP was gone. A root drop-rule cannot make an illegal play happen. Examples of the 39: `meta-forest-combo-vs-meta-rune-crystal-g0` T8 faith 8, hp 5, board 10, lone copy, playable (Y puts them to 13); `meta-rune-crystal-vs-meta-portal-cutthroat-g11` T10 faith 15, hp 15, opp 9, board 11, two in hand (Z kills).
+
+**Verdict:** the original "not stacking" suspicion is **not real** when M′ actually plays Depths (mean faith 14.2). The owner's real Depths complaint is the fine line: **118 losses still had the spell in hand**, 39 of them playable with Y or Z that could flip, while 280 / 413 plays were a lone copy. A faith-only `T=8` pin would not touch those deaths. The gap versus the owner is still **getting Calge evolved at all** (53% of bot games vs 3/3 owner) — suspicion 2 — plus **releasing Depths when needed** rather than dying with it. Proposed `depths` below.
 
 ## 2. Evolve use — real, and the main miss
 
@@ -182,7 +236,7 @@ Every owner game evolved Calge and played Depths (faith 12 / 15 / 21 on T9–T11
 
 | # | Owner's words | Frequent? | Rule? |
 |---|---|---|---|
-| 1 | Not stacking faith before the 6-mana spell | **No** — mean faith 14.2, 8/413 plays below 8 | No. `depths` with T=8 would almost never fire. |
+| 1 | Not stacking faith before the 6-mana spell | **Mixed.** Plays are stacked (mean 14.2), but 118 losses still had Depths in hand (39 playable Y/Z flips) | **Yes.** Hold for value, release when needed — not a faith number alone. |
 | 2 | Not saving evolves for Calge and Shymm | **Yes** — 76% of games spend a point on someone else while Calge is in hand; 519 Crystalspawn evolves; 256 Shymm normal-evolves | **Yes.** `cevo` + `shymmevo`. |
 | 3 | Not reducing Calge's cost in hand | **No** — mean paid 2.54, 80% ≤ 4 | No. |
 | 4 | Not reducing then playing him the same turn | **Moderate** — 214 Calge-first turns vs 536 makers-then | Narrow `corder`. |
@@ -221,9 +275,31 @@ Style: `engine/src/policy/xrules.rs`. Drop at the root, fall back to the origina
 - **Fallback:** original list.
 - **Why:** 70 lost Calge fanfare bodies, 89 filled-then-Calge turns. Small.
 
-### `depths` — not recommended
+### `depths` — hold for value, release when needed
 
-Faith-at-play is already high. If you still want a pin, T=8 matches the two continued low-faith games and leaves 405/413 plays alone. I would not spend a spec slot on it.
+Not a fixed faith number. Drop playing Depths at the root unless one of (a)–(d) holds. Fallback: original list if that would empty the candidates (so a last remaining legal Depths still happens).
+
+- **(a) danger:** opponent board attack + **margin 3** ≥ our defense. Named from the data: margin 0 is already-lethal (136 plays, 97 of the 118 deaths). Margin 5 releases 243 plays and only picks up one extra Y/Z-flip death versus margin 0. Margin 3 is a small off-board buffer (198 / 413 plays) without dumping every slightly threatened copy.
+- **(b) spare copy:** a second Depths is in hand, **or** another can still be made (Calge in hand or unevolved on the field, with an evolve point left). Owner: if you have two spells you can play one earlier. 133 / 413 recorded plays.
+- **(c) stacked or late:** faith ≥ **T = 16**, or turn ≥ **N = 10**, or deck ≤ 8. T sits just above the recorded mean (14.2) / at the p75, so a lone copy in the 8–15 band is held unless (a)/(b)/(d). N = 10 is already late for this match (112 / 413 plays are T≥10; only 29 are T≥11).
+- **(d) last chance:** deck empty, or the live board already kills (`opp_board_atk ≥ hp`). 136 / 413 plays; 0 recorded plays had an empty deck.
+
+**Named values: T=16, N=10, margin=3** (deck-few = 8).
+
+Exception fire rates on the 413 recorded plays, and how many of the **39** playable Y/Z-flip losses-with-Depths-in-hand each version would have released (the rule cannot force the other 79 deaths: 50 never legal, 29 Y/Z would not flip):
+
+| T | N | margin | (a) | (b) | (c) | (d) | released plays | held plays | of 39 flips released |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **16** | **10** | **3** | **198** | **133** | **173** | **136** | **339** | **74** | **39** |
+| 16 | 10 | 0 | 136 | 133 | 173 | 136 | 317 | 96 | 39 |
+| 16 | 10 | 5 | 243 | 133 | 173 | 136 | 355 | 58 | 39 |
+| 14 | 10 | 3 | 198 | 133 | 261 | 136 | 367 | 46 | 39 |
+| 18 | 10 | 3 | 198 | 133 | 135 | 136 | 328 | 85 | 39 |
+| 10 | 8 | 0 | 136 | 133 | 401 | 136 | 409 | 4 | 39 |
+
+T and N barely move the 39 deaths — (a) and (d) already catch 37 / 39, and the other two are Z-lethal spare copies (`…-portal-cutthroat-g11`, `…-haven-amulet-g4`). T and N only decide how long a **safe lone copy** is held. The 74 held plays under T=16 / N=10 / margin=3 are all lone copies, faith &lt; 16, turn &lt; 10, deck &gt; 8, not within 3 of board lethal.
+
+The 118 lost-with-hand rows themselves all fire at least one exception under these params (held = 0 on that set): the rule would have *allowed* Depths. Whether search then plays it is a later probe. A faith-only drop at T=8 would still leave those deaths alone.
 
 ## What this does not measure
 
