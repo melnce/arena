@@ -43,9 +43,12 @@ pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
 pub use record::{Recorder, Sample};
 pub use xrules::{
-    action_plays_printed_one, action_plays_thestae, combo3_applies, filter_cand_xrules,
-    filter_cand_xrules_drops, keep1_applies, pp4_applies, thestae1_applies, XRules, XRulesDrops,
-    THESTAE, THESTAE_CREST,
+    action_plays_calge, action_plays_depths, action_plays_maker, action_plays_printed_one,
+    action_plays_thestae, board_kills, cevo_applies, combo3_applies, corder_applies, danger,
+    depths_applies, depthsgo_applies, faith, filter_cand_xrules, filter_cand_xrules_drops,
+    keep1_applies, opp_board_attack, own_face_attack, pp4_applies, shymmevo_applies,
+    thestae1_applies, XRules, XRulesDrops, ADVENT, BEWITCHING, CALGE, CRYSTALSPAWN, DEPTHS, SHYMM,
+    SHYMM_CREST, THESTAE, THESTAE_CREST,
 };
 
 use crate::action::Action;
@@ -181,10 +184,14 @@ impl AnyPolicy {
     /// fuses from the bot's own root candidates and own-turn search; default
     /// `0` = off), `xrules=<name>+…` (`+`-separated expert root filters;
     /// default empty / off; unknown names are a parse error; canonical
-    /// order `thestae1+pp4+keep1+combo3`: `thestae1` holds a lone Thestae
+    /// order `thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo`:
+    /// `thestae1` holds a lone Thestae
     /// until the evolve-unlock turn, `pp4` keeps Extra PP until that turn
     /// going second, `keep1` holds the last 1-cost card, `combo3` refuses
-    /// End Turn while Thestae's crest is up and Combo is below 3), `hbk=<u32>` (after search chooses `EndTurn` with a kill
+    /// End Turn while Thestae's crest is up and Combo is below 3, `cevo`
+    /// keeps EP/SEP for Calge/Shymm, `shymmevo` super-evolves Shymm,
+    /// `corder` plays makers before Calge, `depths` holds a lone Depths,
+    /// `depthsgo` refuses End Turn in danger with Depths legal), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
     /// determinizations before `hbcheck`; applies are outside `node_cap`;
     /// default `0` = off), `hbcheck=<u32>` (after search
