@@ -98,8 +98,8 @@ python -m pytest py\tests\test_crystal_probe.py -q
 Each cohort has counts, per-game rates, distributions, and up to eight
 `(game, turn, ply)` examples per finding. `depths.hold` scores the
 hold-for-value / release-when-needed exceptions (danger, spare copy,
-faith/turn/deck, last chance) on every Depths play and every loss with
-Depths still in hand. `encode` records whether v3 leaf features see faith
-and Calge's reduced hand cost.
+faith/turn/deck, last chance, chance to win now) on every Depths play and
+every loss with Depths still in hand. `encode` records whether v3 leaf
+features see faith and Calge's reduced hand cost.
 
 The write-up is `docs/research/crystal-rune-2026-12.md`.

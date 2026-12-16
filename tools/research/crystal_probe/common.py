@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Iterator
@@ -277,6 +278,116 @@ def board_attack(full: dict[str, Any], seat: str) -> int:
     return total
 
 
+def p_z_at_least(faith: int, need: int) -> float:
+    """P(Z >= need) when Z ~ Binomial(faith, 1/3).
+
+    Engine `random_split_counts`: each of `times` (faith) draws independently
+    picks one of the keys uniformly. Depths keys are X, Y, Z, so each faith
+    point lands on Z with probability 1/3.
+    """
+    n = int(faith)
+    k = int(need)
+    if k <= 0:
+        return 1.0
+    if n <= 0 or k > n:
+        return 0.0
+    p = 1.0 / 3.0
+    q = 2.0 / 3.0
+    total = 0.0
+    for z in range(k, n + 1):
+        total += math.comb(n, z) * (p**z) * (q ** (n - z))
+    return total
+
+
+def leader_damage_from_events(events: Any, seat: str) -> tuple[int, bool]:
+    """(amount, any_lethal) dealt to `seat`'s leader in this event list."""
+    amount = 0
+    lethal = False
+    if not isinstance(events, list):
+        return 0, False
+    for ev in events:
+        if not isinstance(ev, dict):
+            continue
+        body = ev.get("damage")
+        if not isinstance(body, dict):
+            continue
+        target = body.get("target")
+        if not isinstance(target, dict) or target.get("leader") != seat:
+            continue
+        try:
+            amount += int(body.get("amount") or 0)
+        except (TypeError, ValueError):
+            continue
+        if body.get("lethal"):
+            lethal = True
+    return amount, lethal
+
+
+def own_face_attack(full: dict[str, Any], seat: str, game: Any | None = None) -> int:
+    """Attack that can legally hit the enemy leader this turn.
+
+    Prefers `game.legal()` attack-to-leader actions (wards / rush / sick).
+    Fallback walks the snapshot: storm, or can_attack without rush, and no
+    enemy Ward.
+    """
+    field = player_of(full, seat).get("field") or []
+    if game is not None:
+        total = 0
+        seen: set[Any] = set()
+        try:
+            legal = game.legal()
+        except Exception:
+            legal = []
+        for a in legal:
+            if not isinstance(a, dict):
+                continue
+            att = a.get("attack")
+            if not isinstance(att, dict):
+                continue
+            if att.get("player") not in (None, seat):
+                continue
+            if att.get("target") != "leader":
+                continue
+            slot = att.get("attacker_slot")
+            if slot in seen:
+                continue
+            seen.add(slot)
+            if isinstance(slot, int) and 0 <= slot < len(field) and isinstance(field[slot], dict):
+                try:
+                    total += int(field[slot].get("attack") or 0)
+                except (TypeError, ValueError):
+                    continue
+        return total
+    if _enemy_has_ward(full, opp_seat(seat)):
+        return 0
+    total = 0
+    for c in field_followers(full, seat):
+        if str(c.get("kind") or "follower") == "amulet":
+            continue
+        try:
+            if int(c.get("attacks_left") or 0) <= 0:
+                continue
+            atk = int(c.get("attack") or 0)
+        except (TypeError, ValueError):
+            continue
+        traits = {str(t) for t in (c.get("traits") or [])}
+        if "cantAttackLeader" in traits:
+            continue
+        storm = "storm" in traits
+        rush = "rush" in traits
+        if storm or (c.get("can_attack") and not rush):
+            total += atk
+    return total
+
+
+def _enemy_has_ward(full: dict[str, Any], seat: str) -> bool:
+    for c in field_followers(full, seat):
+        traits = {str(t) for t in (c.get("traits") or [])}
+        if "ward" in traits:
+            return True
+    return False
+
+
 def usable_pp(full: dict[str, Any], seat: str) -> int:
     p = player_of(full, seat)
     return int(p.get("pp") or 0) + (1 if p.get("pp_bonus_active") else 0)
@@ -297,7 +408,9 @@ def can_make_another_depths(full: dict[str, Any], seat: str) -> bool:
     return any(not c.get("evolved") for c in on_field(full, seat, CALGE))
 
 
-def depths_snapshot(full: dict[str, Any], seat: str) -> dict[str, Any]:
+def depths_snapshot(
+    full: dict[str, Any], seat: str, game: Any | None = None
+) -> dict[str, Any]:
     """Faith / life / board / deck at a Crystal decision or turn start."""
     p = player_of(full, seat)
     opp = opp_seat(seat)
@@ -311,12 +424,16 @@ def depths_snapshot(full: dict[str, Any], seat: str) -> dict[str, Any]:
     faith = faith_value(full, seat)
     n_depths = len(copies)
     another = can_make_another_depths(full, seat)
+    face = own_face_attack(full, seat, game)
+    need_z = max(0, opp_hp - face)
     return {
         "turn": int(full.get("turn") or 0),
         "faith": faith,
         "hp": hp,
         "opp_hp": opp_hp,
         "opp_board_atk": opp_atk,
+        "own_face_atk": face,
+        "need_z": need_z,
         "deck": len(p.get("deck") or []),
         "pp": pp,
         "depths_in_hand": n_depths,
@@ -326,6 +443,9 @@ def depths_snapshot(full: dict[str, Any], seat: str) -> dict[str, Any]:
         "can_make_another": another,
         "spare_copy": n_depths >= 2 or another,
         "z_lethal": faith >= opp_hp,
+        "e_win_now": face < opp_hp and faith + face >= opp_hp,
+        "p_z_alone": round(p_z_at_least(faith, opp_hp), 6),
+        "p_z_with_atk": round(p_z_at_least(faith, need_z), 6),
         "y_save": hp + faith > opp_atk,
         "board_lethal": opp_atk >= hp,
     }

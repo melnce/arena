@@ -298,6 +298,25 @@ def test_depths_hold_exceptions(count_mod) -> None:
     stacked = dict(lone_early, faith=16)
     assert count_mod._exceptions(stacked, t=16, n=10, margin=3, deck_few=8)["c_value"]
 
+    win_now = dict(lone_early, opp_hp=5, own_face_atk=0)
+    flags = count_mod._exceptions(win_now, t=16, n=10, margin=3, deck_few=8)
+    assert flags["e_win"] is True
+    assert flags["release"] is True
+
+    already_dead_to_attacks = dict(lone_early, opp_hp=5, own_face_atk=8, faith=8)
+    flags = count_mod._exceptions(
+        already_dead_to_attacks, t=16, n=10, margin=3, deck_few=8
+    )
+    assert flags["e_win"] is False
+
+
+def test_random_split_z_is_binomial_one_third(common_mod) -> None:
+    """Each faith point independently lands on Z with probability 1/3."""
+    assert abs(common_mod.p_z_at_least(3, 3) - 1 / 27) < 1e-9
+    assert abs(common_mod.p_z_at_least(3, 1) - 19 / 27) < 1e-9
+    assert common_mod.p_z_at_least(8, 9) == 0.0
+    assert common_mod.p_z_at_least(8, 0) == 1.0
+
 
 def test_analyze_depths_hold_defaults_and_flip(count_mod) -> None:
     plays = [

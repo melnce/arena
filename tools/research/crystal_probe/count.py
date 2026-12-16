@@ -51,12 +51,16 @@ from common import (
     field_count,
     has_crest,
     in_hand,
+    leader_damage_from_events,
     iter_archive_rows,
     load_capture,
     load_card_names,
     makers_then_calge_line,
     new_game,
     on_field,
+    opp_seat,
+    own_face_attack,
+    p_z_at_least,
     play_form_from_events,
     player_of,
     summon_events,
@@ -346,6 +350,16 @@ def _exc_d(row: dict[str, Any]) -> bool:
     return int(row.get("deck") or 0) <= 0 or bool(row.get("board_lethal"))
 
 
+def _exc_e(row: dict[str, Any]) -> bool:
+    """A chance to win now: Z, alone or with this-turn face attacks, can finish."""
+    if "e_win_now" in row:
+        return bool(row.get("e_win_now"))
+    faith = int(row.get("faith") or 0)
+    opp_hp = int(row.get("opp_hp") or 0)
+    face = int(row.get("own_face_atk") or 0)
+    return face < opp_hp and faith + face >= opp_hp
+
+
 def _y_flip(row: dict[str, Any]) -> bool:
     """Max Y heal would survive the opponent's next board, and that board is lethal."""
     hp = int(row.get("hp") or 0)
@@ -370,12 +384,14 @@ def _exceptions(
     b = _exc_b(row)
     c = _exc_c(row, t, n, deck_few)
     d = _exc_d(row)
+    e = _exc_e(row)
     return {
         "a_danger": a,
         "b_spare": b,
         "c_value": c,
         "d_last": d,
-        "release": a or b or c or d,
+        "e_win": e,
+        "release": a or b or c or d or e,
     }
 
 
@@ -408,6 +424,7 @@ def analyze_depths_hold(
             "b_spare": count("b_spare"),
             "c_value": count("c_value"),
             "d_last": count("d_last"),
+            "e_win": count("e_win"),
             "release": count("release"),
             "held": n_rows - count("release"),
         }
@@ -448,10 +465,43 @@ def analyze_depths_hold(
                         "plays_b": pt["b_spare"],
                         "plays_c": pt["c_value"],
                         "plays_d": pt["d_last"],
+                        "plays_e": pt["e_win"],
                         "prevented_losses": len(rel),
                         "prevented_ad": len(ad),
                     }
                 )
+
+    e_plays = [r for r in plays if _exc_e(r)]
+    e_only_plays = [
+        r
+        for r in e_plays
+        if not (
+            _exc_a(r, margin)
+            or _exc_b(r)
+            or _exc_c(r, t, n, deck_few)
+            or _exc_d(r)
+        )
+    ]
+    e_z_killed = sum(
+        1
+        for r in e_plays
+        if r.get("z_actual") is not None
+        and int(r.get("z_actual") or 0) >= int(r.get("opp_hp") or 0)
+    )
+    e_turn_kill = sum(
+        1
+        for r in e_plays
+        if r.get("z_actual") is not None
+        and int(r.get("z_actual") or 0) + int(r.get("own_face_atk") or 0)
+        >= int(r.get("opp_hp") or 0)
+    )
+    e_won_on_play = sum(1 for r in e_plays if r.get("won_on_play"))
+    expected_z = sum(float(r.get("p_z_alone") or 0) for r in e_plays)
+    expected_turn = sum(float(r.get("p_z_with_atk") or 0) for r in e_plays)
+    e_losses = [r for r in losses if _exc_e(r)]
+    e_losses_playable = [
+        r for r in e_losses if r.get("playable") or r.get("legal_during_turn")
+    ]
 
     snap_keys = ("faith", "hp", "opp_board_atk", "opp_hp", "turn", "deck")
     return {
@@ -470,8 +520,55 @@ def analyze_depths_hold(
         "lost_zero_depths_at_turn_start": sum(
             1 for r in losses if int(r.get("depths_in_hand") or 0) == 0
         ),
+        "e_win": {
+            "plays": len(e_plays),
+            "plays_only_e": len(e_only_plays),
+            "plays_need_z_le_5": sum(
+                1 for r in e_plays if int(r.get("need_z") or 0) <= 5
+            ),
+            "plays_p_ge_10": sum(
+                1 for r in e_plays if float(r.get("p_z_with_atk") or 0) >= 0.10
+            ),
+            "z_alone_killed": e_z_killed,
+            "z_plus_face_would_kill": e_turn_kill,
+            "won_on_play": e_won_on_play,
+            "won_on_play_need_z_le_5": sum(
+                1
+                for r in e_plays
+                if r.get("won_on_play") and int(r.get("need_z") or 0) <= 5
+            ),
+            "expected_z_kills": round(expected_z, 3),
+            "expected_turn_kills": round(expected_turn, 3),
+            "losses_with_hand": len(e_losses),
+            "losses_playable": len(e_losses_playable),
+            "losses_playable_expected_z": round(
+                sum(float(r.get("p_z_alone") or 0) for r in e_losses_playable), 3
+            ),
+            "losses_playable_expected_turn": round(
+                sum(float(r.get("p_z_with_atk") or 0) for r in e_losses_playable), 3
+            ),
+        },
+        "z_split": {
+            "engine": (
+                "random_split_counts: for each of n=faith draws, pick uniformly "
+                "among keys [X,Y,Z]; Z ~ Binomial(n, 1/3)"
+            ),
+            "p_z_ge": _z_chance_table(),
+        },
         "grid": grid,
     }
+
+
+def _z_chance_table() -> dict[str, dict[str, float]]:
+    """P(Z >= d) for faith values seen in Crystal games."""
+    needs = (1, 3, 5, 8, 10, 12, 14, 16)
+    faiths = (6, 8, 10, 12, 14, 16, 18, 20)
+    out: dict[str, dict[str, float]] = {}
+    for n in faiths:
+        out[str(n)] = {
+            str(d): round(p_z_at_least(n, d), 4) for d in needs if d <= n
+        }
+    return out
 
 
 class Pilot:
@@ -508,8 +605,11 @@ class Pilot:
         self.last_turn_snap: dict[str, Any] | None = None
         self.depths_legal_this_turn = False
         self.depths_legal_last_turn = False
+        self.pending_own_face_atk: int | None = None
 
-    def on_turn_start(self, full: dict[str, Any], ply: int, turn: int) -> None:
+    def on_turn_start(
+        self, full: dict[str, Any], ply: int, turn: int, game: Any | None = None
+    ) -> None:
         self._close_turn()
         self.this_turn_spawns_before_calge = 0
         self.this_turn_filled = False
@@ -521,7 +621,7 @@ class Pilot:
         self.depths_legal_last_turn = self.depths_legal_this_turn
         self.depths_legal_this_turn = False
         self.last_turn = turn
-        self.last_turn_snap = depths_snapshot(full, self.seat)
+        self.last_turn_snap = depths_snapshot(full, self.seat, game)
         p = player_of(full, self.seat)
         line = makers_then_calge_line(full, self.seat)
         self.this_turn_line = line
@@ -611,6 +711,8 @@ class Pilot:
             _bump(self.cohort.plays, str(card))
         if depths_legal(game, self.seat):
             self.depths_legal_this_turn = True
+        if kind == "play" and card == DEPTHS:
+            self.pending_own_face_atk = own_face_attack(full, self.seat, game)
 
         # Unused Shymm super-evolve: SE is legal, end turn instead.
         if kind == "end_turn":
@@ -770,6 +872,24 @@ class Pilot:
                     )
             if card == DEPTHS:
                 snap = depths_snapshot(full_before, seat)
+                if self.pending_own_face_atk is not None:
+                    snap["own_face_atk"] = self.pending_own_face_atk
+                    snap["need_z"] = max(0, int(snap["opp_hp"]) - int(snap["own_face_atk"]))
+                    snap["e_win_now"] = (
+                        int(snap["own_face_atk"]) < int(snap["opp_hp"])
+                        and int(snap["faith"]) + int(snap["own_face_atk"]) >= int(snap["opp_hp"])
+                    )
+                    snap["p_z_alone"] = round(p_z_at_least(int(snap["faith"]), int(snap["opp_hp"])), 6)
+                    snap["p_z_with_atk"] = round(
+                        p_z_at_least(int(snap["faith"]), int(snap["need_z"])), 6
+                    )
+                    self.pending_own_face_atk = None
+                z_actual, z_lethal_hit = leader_damage_from_events(
+                    events, opp_seat(seat)
+                )
+                won_on_play = bool(z_lethal_hit) or (
+                    game.winner == seat if getattr(game, "winner", None) else False
+                )
                 faith = int(snap["faith"])
                 self.cohort.depths_played += 1
                 self.game_depths = True
@@ -784,6 +904,8 @@ class Pilot:
                 row = {
                     **_ex_rec(self.rec, seat=seat, ply=ply, turn=turn),
                     **snap,
+                    "z_actual": z_actual,
+                    "won_on_play": won_on_play,
                 }
                 self.cohort.depths_play_rows.append(row)
                 _ex(self.cohort.examples, "depths_played", row)
@@ -1118,7 +1240,7 @@ def replay_crystal_game(
                 tt = int(player_of(full, acting).get("turns_taken") or 0)
                 if phase == "main" and tt not in pilot.turn_seen:
                     pilot.turn_seen.add(tt)
-                    pilot.on_turn_start(full, ply, turn)
+                    pilot.on_turn_start(full, ply, turn, game)
                 act_preview = None
                 if mode == "indices":
                     legal = game.legal_engine()
