@@ -1,0 +1,2043 @@
+{
+  "cohorts": {
+    "archive": {
+      "name": "archive",
+      "games": 1026,
+      "wins": 376,
+      "losses": 650,
+      "draws": 0,
+      "win_rate": 0.3664717348927875,
+      "replay_fail": {
+        "IndexError": 1
+      },
+      "decisions": 57227,
+      "per_game": {
+        "calge_played": 1.1510721247563354,
+        "calge_evolved": 0.6354775828460039,
+        "depths_played": 0.40253411306042886,
+        "shymm_played": 1.5692007797270955,
+        "shymm_super_evolved": 0.6208576998050682,
+        "overflow_plays": 0.1267056530214425,
+        "spawns_lost": 0.14035087719298245,
+        "evo_other_while_calge_hand": 1.2387914230019492,
+        "se_other_while_shymm_hand": 0.1023391812865497,
+        "turns_line_exists": 1.2290448343079923,
+        "turns_calge_first": 0.20857699805068225,
+        "turns_skipped_calge": 0.49707602339181284,
+        "reaved": 1.3245614035087718,
+        "world_of_games": 1.530214424951267,
+        "naptime": 1.3557504873294346
+      },
+      "games_with": {
+        "calge_evolved": 547,
+        "depths_played": 367,
+        "shymm_super_evolved": 595,
+        "overflow": 118,
+        "wasted_evo": 782,
+        "calge_first": 201,
+        "skipped_line": 409
+      },
+      "depths": {
+        "calge_played": 1181,
+        "calge_evolved": 652,
+        "calge_super_evolved": 333,
+        "depths_drawn": 0,
+        "depths_played": 413,
+        "faith_when_played": {
+          "6": 1,
+          "7": 7,
+          "8": 11,
+          "9": 10,
+          "10": 18,
+          "11": 30,
+          "12": 41,
+          "13": 50,
+          "14": 58,
+          "15": 55,
+          "16": 41,
+          "17": 32,
+          "18": 28,
+          "19": 14,
+          "20": 6,
+          "21": 6,
+          "22": 3,
+          "23": 1,
+          "25": 1
+        },
+        "turn_when_played": {
+          "6": 2,
+          "7": 31,
+          "8": 106,
+          "9": 162,
+          "10": 83,
+          "11": 22,
+          "12": 6,
+          "13": 1
+        },
+        "low_faith_then_2plus_turns": 2,
+        "spawns_after_low_depths": {
+          "n": 2,
+          "mean": 9.0,
+          "hist": {
+            "7": 1,
+            "11": 1
+          }
+        }
+      },
+      "evolve": {
+        "by_card": {
+          "10631110:Crystalspawn": 519,
+          "10833110:Tico, Mysterian Spellcrafter": 409,
+          "10634120:Calge-Danthla, Eld Crystals": 319,
+          "10534120:Ara, Dawnblossom": 265,
+          "10634110:Shymm, Love Bewitched": 256,
+          "10832110:Sammy & Marie, Flowers of Joy": 49,
+          "10834110:Tetra & Ladica, Forest BFFs": 35,
+          "90074140:Imari's Little Buddies": 1,
+          "90061130:Regal Falcon": 1
+        },
+        "super_by_card": {
+          "10634110:Shymm, Love Bewitched": 637,
+          "10634120:Calge-Danthla, Eld Crystals": 333,
+          "10833110:Tico, Mysterian Spellcrafter": 266,
+          "10534120:Ara, Dawnblossom": 204,
+          "10631110:Crystalspawn": 148,
+          "10834110:Tetra & Ladica, Forest BFFs": 34,
+          "10832110:Sammy & Marie, Flowers of Joy": 19,
+          "90061130:Regal Falcon": 2,
+          "90074140:Imari's Little Buddies": 2
+        },
+        "other_while_calge_in_hand": 1271,
+        "other_while_shymm_in_hand": 511,
+        "super_other_while_shymm_in_hand": 105,
+        "super_other_while_calge_in_hand": 406,
+        "calge_later_no_ep": 412,
+        "shymm_later_no_sep": 39,
+        "shymm_normal_evolved": 256
+      },
+      "calge_cost": {
+        "paid": {
+          "0": 281,
+          "1": 177,
+          "2": 175,
+          "3": 153,
+          "4": 157,
+          "5": 131,
+          "6": 58,
+          "7": 25,
+          "8": 17,
+          "9": 4,
+          "10": 3
+        },
+        "turn_start_cost": {
+          "1": 82,
+          "2": 164,
+          "3": 234,
+          "4": 422,
+          "5": 560,
+          "6": 791,
+          "7": 694,
+          "8": 1378,
+          "9": 467,
+          "10": 2424
+        },
+        "turn_starts_with_calge": 5478,
+        "spawns_since_draw": {
+          "n": 7216,
+          "mean": 2.519817073170732,
+          "hist": {
+            "0": 2361,
+            "1": 467,
+            "2": 1378,
+            "3": 693,
+            "4": 790,
+            "5": 560,
+            "6": 422,
+            "7": 236,
+            "8": 164,
+            "9": 82,
+            "10": 31,
+            "11": 17,
+            "12": 9,
+            "13": 2,
+            "14": 4
+          }
+        }
+      },
+      "reduce_then_play": {
+        "turns_line_exists": 1261,
+        "turns_already_affordable": 1261,
+        "makers_then_calge": 536,
+        "calge_first": 214,
+        "skipped_calge": 510
+      },
+      "board": {
+        "maker_plays": 6140,
+        "overflow_plays": 130,
+        "spawns_expected": 12305,
+        "spawns_actual": 12161,
+        "spawns_lost": 144,
+        "overflow_plays_by_source": {
+          "10634120:Calge-Danthla, Eld Crystals": 64,
+          "10634110:Shymm, Love Bewitched": 32,
+          "10633310:Bewitching Eld Crystals": 17,
+          "10631310:Advent of the Eld Crystals": 12,
+          "90034330:Depths of the Eld Crystals": 5
+        },
+        "lost_by_source": {
+          "10634120:Calge-Danthla, Eld Crystals": 70,
+          "10634110:Shymm, Love Bewitched": 35,
+          "10633310:Bewitching Eld Crystals": 21,
+          "10631310:Advent of the Eld Crystals": 13,
+          "90034330:Depths of the Eld Crystals": 5
+        },
+        "filled_then_calge": 89,
+        "filled_then_shymm": 8
+      },
+      "shymm_crest": {
+        "shymm_played": 1610,
+        "shymm_super_evolved": 637,
+        "crest_gain_chances": 629,
+        "crest_gain_taken": 637,
+        "se_legal_unused_end_turn": 7,
+        "spawn_attacks_with_crest": 4549,
+        "spawn_attacks_without_crest": 6658
+      },
+      "other_plays": {
+        "90031310:Mysterian Missile": 2726,
+        "10631310:Advent of the Eld Crystals": 1656,
+        "10634110:Shymm, Love Bewitched": 1610,
+        "10503210:World of Games": 1570,
+        "10631110:Crystalspawn": 1530,
+        "10831310:Stormy Blast": 1527,
+        "10833110:Tico, Mysterian Spellcrafter": 1489,
+        "10031310:Foresight": 1483,
+        "10803310:Wills United": 1439,
+        "10833310:Amethyst's Naptime": 1391,
+        "10632310:Reaved Order": 1359,
+        "10633310:Bewitching Eld Crystals": 1280,
+        "10634120:Calge-Danthla, Eld Crystals": 1181,
+        "10534120:Ara, Dawnblossom": 757,
+        "10832110:Sammy & Marie, Flowers of Joy": 426,
+        "90034330:Depths of the Eld Crystals": 413,
+        "10834110:Tetra & Ladica, Forest BFFs": 315,
+        "90034340:Delta Cannon": 95,
+        "90034350:Send 'Em Packing": 2
+      },
+      "reaved": 1359,
+      "world_of_games": 1570,
+      "naptime": 1391,
+      "wills_united": 1439,
+      "tico_evolved": 675,
+      "examples": {
+        "shymm_normal_evolve": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 4,
+            "ply": 27,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 4,
+            "ply": 25,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g7",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 33,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g8",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 4,
+            "ply": 31,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g10",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 4,
+            "ply": 27,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g13",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 36,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g13",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 50,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 29,
+            "vs": "meta-abyss-aggro"
+          }
+        ],
+        "calge_turn_start": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 3,
+            "ply": 14,
+            "vs": "meta-abyss-aggro",
+            "cost": 10,
+            "spawns_since_draw": 0,
+            "faith": 2
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 4,
+            "ply": 22,
+            "vs": "meta-abyss-aggro",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 4
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 30,
+            "vs": "meta-abyss-aggro",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 4
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 30,
+            "vs": "meta-abyss-aggro",
+            "cost": 10,
+            "spawns_since_draw": 0,
+            "faith": 4
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 42,
+            "vs": "meta-abyss-aggro",
+            "cost": 6,
+            "spawns_since_draw": 4,
+            "faith": 6
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 42,
+            "vs": "meta-abyss-aggro",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 6
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 55,
+            "vs": "meta-abyss-aggro",
+            "cost": 6,
+            "spawns_since_draw": 4,
+            "faith": 6
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 55,
+            "vs": "meta-abyss-aggro",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 6
+          }
+        ],
+        "evo_other_while_calge_hand": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 33,
+            "vs": "meta-abyss-aggro",
+            "card": "10631110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 58,
+            "vs": "meta-abyss-aggro",
+            "card": "10833110",
+            "super": true
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 40,
+            "vs": "meta-abyss-aggro",
+            "card": "10832110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 53,
+            "vs": "meta-abyss-aggro",
+            "card": "10833110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g5",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 37,
+            "vs": "meta-abyss-aggro",
+            "card": "10833110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g5",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 48,
+            "vs": "meta-abyss-aggro",
+            "card": "10631110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g7",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 65,
+            "vs": "meta-abyss-aggro",
+            "card": "10534120",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g9",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 45,
+            "vs": "meta-abyss-aggro",
+            "card": "10534120",
+            "super": false
+          }
+        ],
+        "makers_then_calge_line": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 51,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 4,
+            "start_pp": 6,
+            "best": [
+              "10631310",
+              "10633310"
+            ],
+            "final_cost": 0
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 71,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 5,
+            "start_pp": 8,
+            "best": [
+              "10633310"
+            ],
+            "final_cost": 2
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g5",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 60,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 5,
+            "start_pp": 7,
+            "best": [
+              "10631310"
+            ],
+            "final_cost": 3
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g8",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 57,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 5,
+            "start_pp": 6,
+            "best": [
+              "10631310"
+            ],
+            "final_cost": 3
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g14",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 50,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 6,
+            "start_pp": 6,
+            "best": [
+              "10631110",
+              "10631110"
+            ],
+            "final_cost": 4
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g14",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 65,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 5,
+            "start_pp": 7,
+            "best": [
+              "10631110"
+            ],
+            "final_cost": 4
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 27,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 4,
+            "start_pp": 5,
+            "best": [
+              "10634110"
+            ],
+            "final_cost": 2
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 74,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 8,
+            "start_pp": 8,
+            "best": [
+              "10631310"
+            ],
+            "final_cost": 6
+          }
+        ],
+        "overflow": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g3",
+            "source": "10634120",
+            "seat": "b",
+            "turn": 6,
+            "ply": 55,
+            "vs": "meta-abyss-aggro",
+            "expected": 2,
+            "actual": 1,
+            "lost": 1,
+            "field": 3
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g15",
+            "source": "10631310",
+            "seat": "b",
+            "turn": 7,
+            "ply": 64,
+            "vs": "meta-abyss-aggro",
+            "expected": 2,
+            "actual": 1,
+            "lost": 1,
+            "field": 4
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g7",
+            "source": "10634120",
+            "seat": "b",
+            "turn": 9,
+            "ply": 104,
+            "vs": "meta-abyss-midrange",
+            "expected": 2,
+            "actual": 1,
+            "lost": 1,
+            "field": 3
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g15",
+            "source": "10634120",
+            "seat": "b",
+            "turn": 6,
+            "ply": 47,
+            "vs": "meta-abyss-midrange",
+            "expected": 2,
+            "actual": 1,
+            "lost": 1,
+            "field": 3
+          },
+          {
+            "game": "meta-dragon-aggro-vs-meta-rune-crystal-g8",
+            "source": "10634120",
+            "seat": "b",
+            "turn": 12,
+            "ply": 143,
+            "vs": "meta-dragon-aggro",
+            "expected": 2,
+            "actual": 1,
+            "lost": 1,
+            "field": 3
+          },
+          {
+            "game": "meta-dragon-aggro-vs-meta-rune-crystal-g9",
+            "source": "10633310",
+            "seat": "b",
+            "turn": 9,
+            "ply": 101,
+            "vs": "meta-dragon-aggro",
+            "expected": 3,
+            "actual": 1,
+            "lost": 2,
+            "field": 4
+          },
+          {
+            "game": "meta-dragon-aggro-vs-meta-rune-crystal-g15",
+            "source": "90034330",
+            "seat": "b",
+            "turn": 10,
+            "ply": 102,
+            "vs": "meta-dragon-aggro",
+            "expected": 1,
+            "actual": 0,
+            "lost": 1,
+            "field": 5
+          },
+          {
+            "game": "meta-dragon-ramp-vs-meta-rune-crystal-g0",
+            "source": "10634120",
+            "seat": "b",
+            "turn": 7,
+            "ply": 53,
+            "vs": "meta-dragon-ramp",
+            "expected": 2,
+            "actual": 0,
+            "lost": 2,
+            "field": 4
+          }
+        ],
+        "evo_other_while_shymm_hand": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 53,
+            "vs": "meta-abyss-aggro",
+            "card": "10833110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g11",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 61,
+            "vs": "meta-abyss-aggro",
+            "card": "10534120",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g11",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 82,
+            "vs": "meta-abyss-aggro",
+            "card": "10631110",
+            "super": true
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 46,
+            "vs": "meta-abyss-midrange",
+            "card": "10534120",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 51,
+            "vs": "meta-abyss-midrange",
+            "card": "10631110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 64,
+            "vs": "meta-abyss-midrange",
+            "card": "10832110",
+            "super": true
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g9",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 29,
+            "vs": "meta-abyss-midrange",
+            "card": "10833110",
+            "super": false
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g9",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 43,
+            "vs": "meta-abyss-midrange",
+            "card": "10834110",
+            "super": false
+          }
+        ],
+        "filled_then_calge": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 83,
+            "vs": "meta-abyss-aggro",
+            "field": 2
+          },
+          {
+            "game": "meta-dragon-aggro-vs-meta-rune-crystal-g12",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 73,
+            "vs": "meta-dragon-aggro",
+            "field": 2
+          },
+          {
+            "game": "meta-dragon-ramp-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 53,
+            "vs": "meta-dragon-ramp",
+            "field": 4
+          },
+          {
+            "game": "meta-forest-combo-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 114,
+            "vs": "meta-forest-combo",
+            "field": 3
+          },
+          {
+            "game": "meta-forest-combo-vs-meta-rune-crystal-g6",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 11,
+            "ply": 149,
+            "vs": "meta-forest-combo",
+            "field": 2
+          },
+          {
+            "game": "meta-forest-combo-vs-meta-rune-crystal-g6",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 11,
+            "ply": 153,
+            "vs": "meta-forest-combo",
+            "field": 3
+          },
+          {
+            "game": "meta-forest-combo-vs-meta-rune-crystal-g13",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 111,
+            "vs": "meta-forest-combo",
+            "field": 3
+          },
+          {
+            "game": "meta-haven-evo-vs-meta-rune-crystal-g13",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 106,
+            "vs": "meta-haven-evo",
+            "field": 2
+          }
+        ],
+        "calge_no_ep": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 84,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g5",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 61,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g7",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 66,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g11",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 81,
+            "vs": "meta-abyss-aggro"
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 78,
+            "vs": "meta-abyss-midrange"
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 97,
+            "vs": "meta-abyss-midrange"
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g7",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 65,
+            "vs": "meta-abyss-midrange"
+          },
+          {
+            "game": "meta-dragon-aggro-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 82,
+            "vs": "meta-dragon-aggro"
+          }
+        ],
+        "calge_first": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g5",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 60,
+            "vs": "meta-abyss-aggro",
+            "paid": 5,
+            "line": {
+              "possible": true,
+              "already_affordable": true,
+              "start_cost": 5,
+              "start_pp": 7,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 1,
+                "final_cost": 3,
+                "pp_left_after_makers": 5,
+                "seq": [
+                  "10631310"
+                ]
+              }
+            }
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g7",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 56,
+            "vs": "meta-abyss-aggro",
+            "paid": 3,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 3,
+              "start_pp": 7,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 3,
+                "pp_left_after_makers": 7,
+                "seq": []
+              }
+            }
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g7",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 73,
+            "vs": "meta-abyss-aggro",
+            "paid": 7,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 7,
+              "start_pp": 8,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 7,
+                "pp_left_after_makers": 8,
+                "seq": []
+              }
+            }
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g8",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 44,
+            "vs": "meta-abyss-aggro",
+            "paid": 4,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 4,
+              "start_pp": 5,
+              "empty": 4,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 4,
+                "pp_left_after_makers": 5,
+                "seq": []
+              }
+            }
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g11",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 80,
+            "vs": "meta-abyss-aggro",
+            "paid": 4,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 4,
+              "start_pp": 8,
+              "empty": 3,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 4,
+                "pp_left_after_makers": 8,
+                "seq": []
+              }
+            }
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 46,
+            "vs": "meta-abyss-midrange",
+            "paid": 6,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 6,
+              "start_pp": 6,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 6,
+                "pp_left_after_makers": 6,
+                "seq": []
+              }
+            }
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 77,
+            "vs": "meta-abyss-midrange",
+            "paid": 3,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 3,
+              "start_pp": 8,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 3,
+                "pp_left_after_makers": 8,
+                "seq": []
+              }
+            }
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g11",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 46,
+            "vs": "meta-abyss-midrange",
+            "paid": 5,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 5,
+              "start_pp": 6,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 5,
+                "pp_left_after_makers": 6,
+                "seq": []
+              }
+            }
+          }
+        ],
+        "depths_played": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g8",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 73,
+            "vs": "meta-abyss-aggro",
+            "faith": 12
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 100,
+            "vs": "meta-abyss-midrange",
+            "faith": 12
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g7",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 97,
+            "vs": "meta-abyss-midrange",
+            "faith": 15
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g11",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 96,
+            "vs": "meta-abyss-midrange",
+            "faith": 12
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g13",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 11,
+            "ply": 118,
+            "vs": "meta-abyss-midrange",
+            "faith": 22
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g14",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 59,
+            "vs": "meta-abyss-midrange",
+            "faith": 9
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": 81,
+            "vs": "meta-abyss-midrange",
+            "faith": 15
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 97,
+            "vs": "meta-abyss-midrange",
+            "faith": 17
+          }
+        ],
+        "skipped_makers_then_calge": [
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g14",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": -1,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 6,
+            "start_pp": 6
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 8,
+            "ply": -1,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 8,
+            "start_pp": 8
+          },
+          {
+            "game": "meta-abyss-aggro-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": -1,
+            "vs": "meta-abyss-aggro",
+            "start_cost": 5,
+            "start_pp": 9
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 10,
+            "ply": -1,
+            "vs": "meta-abyss-midrange",
+            "start_cost": 6,
+            "start_pp": 10
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g1",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": -1,
+            "vs": "meta-abyss-midrange",
+            "start_cost": 5,
+            "start_pp": 7
+          },
+          {
+            "game": "meta-abyss-midrange-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": -1,
+            "vs": "meta-abyss-midrange",
+            "start_cost": 4,
+            "start_pp": 7
+          },
+          {
+            "game": "meta-dragon-aggro-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": -1,
+            "vs": "meta-dragon-aggro",
+            "start_cost": 5,
+            "start_pp": 7
+          },
+          {
+            "game": "meta-dragon-aggro-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": -1,
+            "vs": "meta-dragon-aggro",
+            "start_cost": 6,
+            "start_pp": 6
+          }
+        ],
+        "shymm_no_sep": [
+          {
+            "game": "meta-dragon-ramp-vs-meta-rune-crystal-g6",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 85,
+            "vs": "meta-dragon-ramp"
+          },
+          {
+            "game": "meta-haven-kukishiro-vs-meta-rune-crystal-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 101,
+            "vs": "meta-haven-kukishiro"
+          },
+          {
+            "game": "meta-haven-kukishiro-vs-meta-rune-crystal-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 97,
+            "vs": "meta-haven-kukishiro"
+          },
+          {
+            "game": "meta-portal-cutthroat-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 7,
+            "ply": 68,
+            "vs": "meta-portal-cutthroat"
+          },
+          {
+            "game": "meta-portal-evo-vs-meta-rune-crystal-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 10,
+            "ply": 125,
+            "vs": "meta-portal-evo"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-haven-amulet-g8",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 9,
+            "ply": 91,
+            "vs": "meta-haven-amulet"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-haven-evo-g8",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 9,
+            "ply": 90,
+            "vs": "meta-haven-evo"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-haven-kukishiro-g3",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 10,
+            "ply": 114,
+            "vs": "meta-haven-kukishiro"
+          }
+        ],
+        "filled_then_shymm": [
+          {
+            "game": "meta-haven-amulet-vs-meta-rune-crystal-g0",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 9,
+            "ply": 101,
+            "vs": "meta-haven-amulet",
+            "field": 3
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-dragon-ramp-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 10,
+            "ply": 82,
+            "vs": "meta-dragon-ramp",
+            "field": 4
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-haven-kukishiro-g4",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 9,
+            "ply": 111,
+            "vs": "meta-haven-kukishiro",
+            "field": 2
+          },
+          {
+            "game": "meta-dragon-ramp-vs-meta-rune-crystal-g7",
+            "source": "data143.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 38,
+            "vs": "meta-dragon-ramp",
+            "field": 3
+          },
+          {
+            "game": "meta-haven-amulet-vs-meta-rune-crystal-g0",
+            "source": "data143.games.jsonl.gz",
+            "seat": "b",
+            "turn": 12,
+            "ply": 141,
+            "vs": "meta-haven-amulet",
+            "field": 4
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-dragon-ramp-g7",
+            "source": "data143.games.jsonl.gz",
+            "seat": "a",
+            "turn": 9,
+            "ply": 91,
+            "vs": "meta-dragon-ramp",
+            "field": 4
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-haven-amulet-g12",
+            "source": "data143.games.jsonl.gz",
+            "seat": "a",
+            "turn": 14,
+            "ply": 154,
+            "vs": "meta-haven-amulet",
+            "field": 3
+          },
+          {
+            "game": "meta-sword-rally-vs-meta-rune-crystal-g11",
+            "source": "data143.games.jsonl.gz",
+            "seat": "b",
+            "turn": 5,
+            "ply": 39,
+            "vs": "meta-sword-rally",
+            "field": 3
+          }
+        ],
+        "shymm_se_unused_end_turn": [
+          {
+            "game": "meta-haven-amulet-vs-meta-rune-crystal-g10",
+            "source": "data127.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 53,
+            "vs": "meta-haven-amulet"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-dragon-ramp-g14",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 7,
+            "ply": 64,
+            "vs": "meta-dragon-ramp"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-haven-amulet-g9",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 6,
+            "ply": 47,
+            "vs": "meta-haven-amulet"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-sword-loot-g15",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 7,
+            "ply": 74,
+            "vs": "meta-sword-loot"
+          },
+          {
+            "game": "meta-haven-amulet-vs-meta-rune-crystal-g10",
+            "source": "data143.games.jsonl.gz",
+            "seat": "b",
+            "turn": 6,
+            "ply": 53,
+            "vs": "meta-haven-amulet"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-haven-amulet-g9",
+            "source": "data143.games.jsonl.gz",
+            "seat": "a",
+            "turn": 6,
+            "ply": 50,
+            "vs": "meta-haven-amulet"
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-rune-crystal-g7",
+            "source": "data143.games.jsonl.gz",
+            "seat": "a",
+            "turn": 6,
+            "ply": 63,
+            "vs": "meta-rune-crystal"
+          }
+        ],
+        "depths_low_faith_continued": [
+          {
+            "game": "meta-rune-crystal-vs-meta-sword-loot-g12",
+            "source": "data127.games.jsonl.gz",
+            "seat": "a",
+            "turn": 7,
+            "ply": 59,
+            "vs": "meta-sword-loot",
+            "faith": 7,
+            "end_turn": 10,
+            "spawns_after": 7
+          },
+          {
+            "game": "meta-rune-crystal-vs-meta-portal-af-g15",
+            "source": "data143.games.jsonl.gz",
+            "seat": "a",
+            "turn": 7,
+            "ply": 67,
+            "vs": "meta-portal-af",
+            "faith": 6,
+            "end_turn": 10,
+            "spawns_after": 11
+          }
+        ]
+      }
+    },
+    "owner": {
+      "name": "owner",
+      "games": 3,
+      "wins": 2,
+      "losses": 1,
+      "draws": 0,
+      "win_rate": 0.6666666666666666,
+      "replay_fail": {},
+      "decisions": 172,
+      "per_game": {
+        "calge_played": 1.6666666666666667,
+        "calge_evolved": 1.0,
+        "depths_played": 1.0,
+        "shymm_played": 2.0,
+        "shymm_super_evolved": 1.0,
+        "overflow_plays": 0.0,
+        "spawns_lost": 0.0,
+        "evo_other_while_calge_hand": 0.3333333333333333,
+        "se_other_while_shymm_hand": 0.0,
+        "turns_line_exists": 2.0,
+        "turns_calge_first": 0.3333333333333333,
+        "turns_skipped_calge": 1.6666666666666667,
+        "reaved": 1.0,
+        "world_of_games": 1.6666666666666667,
+        "naptime": 1.3333333333333333
+      },
+      "games_with": {
+        "calge_evolved": 3,
+        "depths_played": 3,
+        "shymm_super_evolved": 2,
+        "overflow": 0,
+        "wasted_evo": 1,
+        "calge_first": 1,
+        "skipped_line": 2
+      },
+      "depths": {
+        "calge_played": 5,
+        "calge_evolved": 3,
+        "calge_super_evolved": 2,
+        "depths_drawn": 0,
+        "depths_played": 3,
+        "faith_when_played": {
+          "12": 1,
+          "15": 1,
+          "21": 1
+        },
+        "turn_when_played": {
+          "9": 1,
+          "10": 1,
+          "11": 1
+        },
+        "low_faith_then_2plus_turns": 0,
+        "spawns_after_low_depths": {
+          "n": 0,
+          "mean": 0.0,
+          "hist": {}
+        }
+      },
+      "evolve": {
+        "by_card": {
+          "10834110:Tetra & Ladica, Forest BFFs": 1,
+          "10634110:Shymm, Love Bewitched": 1,
+          "10634120:Calge-Danthla, Eld Crystals": 1
+        },
+        "super_by_card": {
+          "10634110:Shymm, Love Bewitched": 3,
+          "10634120:Calge-Danthla, Eld Crystals": 2
+        },
+        "other_while_calge_in_hand": 1,
+        "other_while_shymm_in_hand": 0,
+        "super_other_while_shymm_in_hand": 0,
+        "super_other_while_calge_in_hand": 0,
+        "calge_later_no_ep": 1,
+        "shymm_later_no_sep": 0,
+        "shymm_normal_evolved": 1
+      },
+      "calge_cost": {
+        "paid": {
+          "0": 1,
+          "1": 1,
+          "3": 2,
+          "5": 1
+        },
+        "turn_start_cost": {
+          "2": 2,
+          "3": 2,
+          "5": 4,
+          "6": 1,
+          "7": 2,
+          "8": 7,
+          "9": 4,
+          "10": 5
+        },
+        "turn_starts_with_calge": 26,
+        "spawns_since_draw": {
+          "n": 27,
+          "mean": 2.888888888888889,
+          "hist": {
+            "0": 5,
+            "1": 4,
+            "2": 7,
+            "3": 2,
+            "4": 1,
+            "5": 4,
+            "7": 2,
+            "8": 2
+          }
+        }
+      },
+      "reduce_then_play": {
+        "turns_line_exists": 6,
+        "turns_already_affordable": 6,
+        "makers_then_calge": 0,
+        "calge_first": 1,
+        "skipped_calge": 5
+      },
+      "board": {
+        "maker_plays": 25,
+        "overflow_plays": 0,
+        "spawns_expected": 52,
+        "spawns_actual": 52,
+        "spawns_lost": 0,
+        "overflow_plays_by_source": {},
+        "lost_by_source": {},
+        "filled_then_calge": 0,
+        "filled_then_shymm": 0
+      },
+      "shymm_crest": {
+        "shymm_played": 6,
+        "shymm_super_evolved": 3,
+        "crest_gain_chances": 2,
+        "crest_gain_taken": 3,
+        "se_legal_unused_end_turn": 0,
+        "spawn_attacks_with_crest": 24,
+        "spawn_attacks_without_crest": 19
+      },
+      "other_plays": {
+        "10631110:Crystalspawn": 7,
+        "90031310:Mysterian Missile": 6,
+        "10633310:Bewitching Eld Crystals": 6,
+        "10634110:Shymm, Love Bewitched": 6,
+        "10503210:World of Games": 5,
+        "10634120:Calge-Danthla, Eld Crystals": 5,
+        "10631310:Advent of the Eld Crystals": 5,
+        "10833110:Tico, Mysterian Spellcrafter": 4,
+        "10833310:Amethyst's Naptime": 4,
+        "10632310:Reaved Order": 3,
+        "10831310:Stormy Blast": 3,
+        "90034330:Depths of the Eld Crystals": 3,
+        "10031310:Foresight": 2,
+        "10803310:Wills United": 2,
+        "10834110:Tetra & Ladica, Forest BFFs": 2,
+        "90034340:Delta Cannon": 2,
+        "10534120:Ara, Dawnblossom": 1,
+        "10832110:Sammy & Marie, Flowers of Joy": 1
+      },
+      "reaved": 3,
+      "world_of_games": 5,
+      "naptime": 4,
+      "wills_united": 2,
+      "tico_evolved": 0,
+      "examples": {
+        "calge_turn_start": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 2,
+            "ply": 6,
+            "vs": "meta-rune-crystal",
+            "cost": 10,
+            "spawns_since_draw": 0,
+            "faith": 0
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 3,
+            "ply": 11,
+            "vs": "meta-rune-crystal",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 2
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 4,
+            "ply": 23,
+            "vs": "meta-rune-crystal",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 2
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 5,
+            "ply": 30,
+            "vs": "meta-rune-crystal",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 2
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 6,
+            "ply": 40,
+            "vs": "meta-rune-crystal",
+            "cost": 8,
+            "spawns_since_draw": 2,
+            "faith": 2
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 7,
+            "ply": 56,
+            "vs": "meta-rune-crystal",
+            "cost": 5,
+            "spawns_since_draw": 5,
+            "faith": 5
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 8,
+            "ply": 73,
+            "vs": "meta-rune-crystal",
+            "cost": 3,
+            "spawns_since_draw": 7,
+            "faith": 7
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 8,
+            "ply": 73,
+            "vs": "meta-rune-crystal",
+            "cost": 10,
+            "spawns_since_draw": 0,
+            "faith": 7
+          }
+        ],
+        "makers_then_calge_line": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 7,
+            "ply": 56,
+            "vs": "meta-rune-crystal",
+            "start_cost": 5,
+            "start_pp": 7,
+            "best": [
+              "10634110"
+            ],
+            "final_cost": 3
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 8,
+            "ply": 73,
+            "vs": "meta-rune-crystal",
+            "start_cost": 3,
+            "start_pp": 8,
+            "best": [
+              "10631310"
+            ],
+            "final_cost": 1
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 9,
+            "ply": 87,
+            "vs": "meta-rune-crystal",
+            "start_cost": 8,
+            "start_pp": 9,
+            "best": [
+              "10631310"
+            ],
+            "final_cost": 6
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 10,
+            "ply": 103,
+            "vs": "meta-rune-crystal",
+            "start_cost": 6,
+            "start_pp": 10,
+            "best": [
+              "10634110"
+            ],
+            "final_cost": 4
+          },
+          {
+            "game": "15224527892424600511-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 10,
+            "ply": 113,
+            "vs": "meta-rune-crystal",
+            "start_cost": 10,
+            "start_pp": 10,
+            "best": [
+              "10631310"
+            ],
+            "final_cost": 8
+          },
+          {
+            "game": "15224527892424600511-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 11,
+            "ply": 133,
+            "vs": "meta-rune-crystal",
+            "start_cost": 5,
+            "start_pp": 10,
+            "best": [
+              "10631110"
+            ],
+            "final_cost": 4
+          }
+        ],
+        "skipped_makers_then_calge": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 7,
+            "ply": -1,
+            "vs": "meta-rune-crystal",
+            "start_cost": 5,
+            "start_pp": 7
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 9,
+            "ply": -1,
+            "vs": "meta-rune-crystal",
+            "start_cost": 8,
+            "start_pp": 9
+          },
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 10,
+            "ply": -1,
+            "vs": "meta-rune-crystal",
+            "start_cost": 6,
+            "start_pp": 10
+          },
+          {
+            "game": "15224527892424600511-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 10,
+            "ply": -1,
+            "vs": "meta-rune-crystal",
+            "start_cost": 10,
+            "start_pp": 10
+          },
+          {
+            "game": "15224527892424600511-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 11,
+            "ply": -1,
+            "vs": "meta-rune-crystal",
+            "start_cost": 5,
+            "start_pp": 10
+          }
+        ],
+        "calge_first": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 8,
+            "ply": 73,
+            "vs": "meta-rune-crystal",
+            "paid": 3,
+            "line": {
+              "possible": true,
+              "already_affordable": true,
+              "start_cost": 3,
+              "start_pp": 8,
+              "empty": 4,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 1,
+                "final_cost": 1,
+                "pp_left_after_makers": 6,
+                "seq": [
+                  "10631310"
+                ]
+              }
+            }
+          },
+          {
+            "game": "15224527892424600511-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 5,
+            "ply": 31,
+            "vs": "meta-rune-crystal",
+            "paid": 5,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 5,
+              "start_pp": 5,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 5,
+                "pp_left_after_makers": 5,
+                "seq": []
+              }
+            }
+          },
+          {
+            "game": "15224527892424600511-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 12,
+            "ply": 152,
+            "vs": "meta-rune-crystal",
+            "paid": 3,
+            "line": {
+              "possible": false,
+              "already_affordable": true,
+              "start_cost": 3,
+              "start_pp": 10,
+              "empty": 5,
+              "best": {
+                "can_play_calge": true,
+                "played_makers": 0,
+                "final_cost": 3,
+                "pp_left_after_makers": 10,
+                "seq": []
+              }
+            }
+          }
+        ],
+        "evo_other_while_calge_hand": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 9,
+            "ply": 90,
+            "vs": "meta-rune-crystal",
+            "card": "10834110",
+            "super": false
+          }
+        ],
+        "shymm_normal_evolve": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 10,
+            "ply": 106,
+            "vs": "meta-rune-crystal"
+          }
+        ],
+        "depths_played": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 11,
+            "ply": 125,
+            "vs": "meta-rune-crystal",
+            "faith": 15
+          },
+          {
+            "game": "10531926192855595823-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 9,
+            "ply": 89,
+            "vs": "meta-rune-crystal",
+            "faith": 12
+          },
+          {
+            "game": "15224527892424600511-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 10,
+            "ply": 118,
+            "vs": "meta-rune-crystal",
+            "faith": 21
+          }
+        ],
+        "calge_no_ep": [
+          {
+            "game": "1024753525296293191-f76a1a12",
+            "source": "browser",
+            "seat": "a",
+            "turn": 11,
+            "ply": 130,
+            "vs": "meta-rune-crystal"
+          }
+        ]
+      }
+    }
+  },
+  "encode": {
+    "faith_state": 4,
+    "faith_feature": 4.0,
+    "faith_feature_name": "me_scalars[11] (offset 52)",
+    "crest_faith_flags": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "crest_ids_v3": [
+      10634120,
+      0,
+      0,
+      0,
+      0
+    ],
+    "calge_cost_state": 6,
+    "calge_hand_slot": 0,
+    "own_hand_cost_at_slot": 6.0,
+    "own_hand_cost_reduction": 4.0,
+    "own_hand_cost_reduction_offset": 562,
+    "sees_faith": true,
+    "sees_calge_cost": true,
+    "faith_crest_id_in_v3": true
+  },
+  "captures_scanned": 3,
+  "card_ids": {
+    "calge": "10634120",
+    "shymm": "10634110",
+    "crystalspawn": "10631110",
+    "advent": "10631310",
+    "bewitching": "10633310",
+    "reaved": "10632310",
+    "depths": "90034330",
+    "faith": "faith:10634120",
+    "crest_shymm": "crest:10634110",
+    "world_of_games": "10503210",
+    "naptime": "10833310"
+  }
+}
