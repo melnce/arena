@@ -1,0 +1,18 @@
+From https://github.com/melnce/arena
+   3c281ae..ca7ac71  captures                -> origin/captures
+ * [new branch]      cursor/bestof-viewfix   -> origin/cursor/bestof-viewfix
+ * [new branch]      cursor/bot-cores-auto8  -> origin/cursor/bot-cores-auto8
+ * [new branch]      cursor/engine-speed     -> origin/cursor/engine-speed
+ * [new branch]      cursor/forest-combo     -> origin/cursor/forest-combo
+ * [new branch]      cursor/forest-rules     -> origin/cursor/forest-rules
+ * [new branch]      cursor/guard-bound      -> origin/cursor/guard-bound
+   161750b..6d23a32  cursor/max-bestof       -> origin/cursor/max-bestof
+ * [new branch]      cursor/max-bestof-serve -> origin/cursor/max-bestof-serve
+ * [new branch]      cursor/max-speed        -> origin/cursor/max-speed
+ * [new branch]      cursor/owner-games-bestof -> origin/cursor/owner-games-bestof
+ * [new branch]      cursor/pool-determinism -> origin/cursor/pool-determinism
+ * [new branch]      cursor/reply-refit      -> origin/cursor/reply-refit
+ * [new branch]      cursor/two-turn         -> origin/cursor/two-turn
+ * [new branch]      cursor/xrules-thestae   -> origin/cursor/xrules-thestae
+   0169ed0..99c465c  main                    -> origin/main
+Already up to date.
