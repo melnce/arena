@@ -830,6 +830,21 @@ pub struct SearchStats {
     /// Root candidates dropped by `xrules=combo3`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_combo3: u64,
+    /// Root candidates dropped by `xrules=cevo`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_cevo: u64,
+    /// Root candidates dropped by `xrules=shymmevo`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_shymmevo: u64,
+    /// Root candidates dropped by `xrules=corder`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_corder: u64,
+    /// Root candidates dropped by `xrules=depths`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_depths: u64,
+    /// Root candidates dropped by `xrules=depthsgo`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_depthsgo: u64,
 }
 
 impl SearchStats {
@@ -920,6 +935,11 @@ impl SearchStats {
         self.xrules_pp4 += other.xrules_pp4;
         self.xrules_keep1 += other.xrules_keep1;
         self.xrules_combo3 += other.xrules_combo3;
+        self.xrules_cevo += other.xrules_cevo;
+        self.xrules_shymmevo += other.xrules_shymmevo;
+        self.xrules_corder += other.xrules_corder;
+        self.xrules_depths += other.xrules_depths;
+        self.xrules_depthsgo += other.xrules_depthsgo;
     }
 }
 
