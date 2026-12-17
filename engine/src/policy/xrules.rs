@@ -58,6 +58,24 @@ impl XRulesMark {
     pub fn any(self) -> bool {
         self.thestae1 || self.pp4 || self.keep1 || self.combo3
     }
+
+    /// Rule names that are set, in canonical spec order.
+    pub fn names(self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.thestae1 {
+            out.push("thestae1");
+        }
+        if self.pp4 {
+            out.push("pp4");
+        }
+        if self.keep1 {
+            out.push("keep1");
+        }
+        if self.combo3 {
+            out.push("combo3");
+        }
+        out
+    }
 }
 
 /// Soft-rule pick among a searched argmax (`best`) and the argmax among unmarked
