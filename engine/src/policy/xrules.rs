@@ -66,7 +66,7 @@ pub struct XRules {
     pub depths: bool,
     /// Do not End Turn in danger while Depths is legal.
     pub depthsgo: bool,
-    /// Keep the last evolve point for Calge (normal or super).
+    /// Hold the last evolve point for a Calge in reach, if affordable.
     pub calge1: bool,
     /// Play a PP-free Crystalspawn/Advent maker before Calge in the same turn.
     pub corder2: bool,
@@ -659,17 +659,39 @@ fn action_evolves_slot(action: &Action, super_evolve: bool) -> Option<u8> {
     }
 }
 
-/// Keep the last evolution point for Calge. Off in `danger`. With 2+ points
-/// left, nothing is dropped (`ep + sep == 1` only).
+/// Hold one evolve for Calge only if a Calge is in reach and we can afford it.
+/// Saves exactly one point (`ep + sep == 1`) no matter how many Calges.
 pub fn calge1_applies(state: &State, me: PlayerId) -> bool {
     if skip_phase(state) {
         return false;
     }
-    if danger(state, me) {
+    if !calge1_affordable(state, me) {
         return false;
     }
     let p = state.player(me);
-    calge_reserve(state, me) > 0 && p.ep + p.sep == 1
+    p.ep + p.sep == 1 && calge_in_reach(state, me)
+}
+
+/// Unevolved Calge on my field, or a hand Calge playable by next turn
+/// (`current cost <= min(10, pp_max + 1)`). A far-too-expensive Calge does
+/// not count.
+fn calge_in_reach(state: &State, me: PlayerId) -> bool {
+    if unevolved_field_count(state, me, CALGE) > 0 {
+        return true;
+    }
+    let p = state.player(me);
+    let cap = 10.min(p.pp_max + 1);
+    p.hand.iter().any(|c| c.card == CALGE && c.cost <= cap)
+}
+
+/// Not `danger`, and the opponent's board is not pressing
+/// (`2 * opp_board_attack >= my leader's defense`).
+/// "IF you can AFFORD it".
+pub fn calge1_affordable(state: &State, me: PlayerId) -> bool {
+    if danger(state, me) {
+        return false;
+    }
+    2 * opp_board_attack(state, me) < state.player(me).leader_defense
 }
 
 fn calge1_drops_action(state: &State, me: PlayerId, action: &Action) -> bool {
