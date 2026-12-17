@@ -3,7 +3,7 @@
 //! The spec value is a `+`-separated list of rule names. Default empty (off).
 //! Unknown names are a parse error. Further owner rules add a name here.
 //!
-//! Canonical order: `thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo`.
+//! Canonical order: `thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo+calge1+corder2+shymmsuper`.
 
 use crate::action::Action;
 use crate::card::{CardId, CardKind};
@@ -66,6 +66,12 @@ pub struct XRules {
     pub depths: bool,
     /// Do not End Turn in danger while Depths is legal.
     pub depthsgo: bool,
+    /// Keep the last evolve point for Calge (normal or super).
+    pub calge1: bool,
+    /// Play a PP-free Crystalspawn/Advent maker before Calge in the same turn.
+    pub corder2: bool,
+    /// Super-evolve Shymm when that Super-Evolve is legal; do not normal-evolve him.
+    pub shymmsuper: bool,
 }
 
 /// How many root candidates each named rule dropped at one `filter_cand_xrules` call.
@@ -81,6 +87,9 @@ pub struct XRulesDrops {
     pub corder: u64,
     pub depths: u64,
     pub depthsgo: u64,
+    pub calge1: u64,
+    pub corder2: u64,
+    pub shymmsuper: u64,
 }
 
 impl XRulesDrops {
@@ -94,6 +103,9 @@ impl XRulesDrops {
             && self.corder == 0
             && self.depths == 0
             && self.depthsgo == 0
+            && self.calge1 == 0
+            && self.corder2 == 0
+            && self.shymmsuper == 0
     }
 }
 
@@ -108,6 +120,9 @@ impl XRules {
             && !self.corder
             && !self.depths
             && !self.depthsgo
+            && !self.calge1
+            && !self.corder2
+            && !self.shymmsuper
     }
 
     /// Parse a `+`-separated list of rule names. Empty is off.
@@ -131,6 +146,9 @@ impl XRules {
                 "corder" => out.corder = true,
                 "depths" => out.depths = true,
                 "depthsgo" => out.depthsgo = true,
+                "calge1" => out.calge1 = true,
+                "corder2" => out.corder2 = true,
+                "shymmsuper" => out.shymmsuper = true,
                 other => return Err(format!("unknown xrules '{other}'")),
             }
         }
@@ -166,6 +184,15 @@ impl XRules {
         }
         if self.depthsgo {
             names.push("depthsgo");
+        }
+        if self.calge1 {
+            names.push("calge1");
+        }
+        if self.corder2 {
+            names.push("corder2");
+        }
+        if self.shymmsuper {
+            names.push("shymmsuper");
         }
         if names.is_empty() {
             None
@@ -590,6 +617,117 @@ fn shymmevo_drops_action(state: &State, me: PlayerId, action: &Action) -> bool {
     action_evolves(state, me, action, false) == Some(SHYMM)
 }
 
+/// Crystalspawns that enter when this card is played, if that count is a
+/// single known number (no Choose / Enhance).
+///
+/// Crystalspawn (`10631110`) is itself one spawn (`cards/10006/10631110.json`).
+/// Advent (`10631310`) fanfare is `"op": "summon", "card": {"named": "10631110"},
+/// "count": 2` (`cards/10006/10631310.json`). Shymm fanfare also summons 2 but
+/// costs 3; Bewitching is a Choose (1 or 2) / Enhance (6). The engine's
+/// `filter_cand_xrules` has no `CardDb`, so these two are listed here rather
+/// than walked from abilities.
+fn free_maker_spawns(id: CardId) -> Option<usize> {
+    match id {
+        CRYSTALSPAWN => Some(1),
+        ADVENT => Some(2),
+        _ => None,
+    }
+}
+
+/// Calge stays affordable this turn: maker current cost ≤ spawn count, and
+/// the field still has room for those spawns plus Calge plus his two tokens
+/// (`FIELD_SIZE` 5; extras do not enter and do not discount Calge).
+fn action_plays_free_maker(state: &State, me: PlayerId, action: &Action, free: usize) -> bool {
+    match action {
+        Action::Play { hand } => state.player(me).hand.get(*hand as usize).is_some_and(|c| {
+            let Some(spawns) = free_maker_spawns(c.card) else {
+                return false;
+            };
+            c.cost <= spawns as i32 && free >= spawns + 1 + CALGE_TOKENS
+        }),
+        _ => false,
+    }
+}
+
+fn action_evolves_slot(action: &Action, super_evolve: bool) -> Option<u8> {
+    match action {
+        Action::Evolve {
+            slot,
+            super_evolve: se,
+        } if *se == super_evolve => Some(slot.0),
+        _ => None,
+    }
+}
+
+/// Keep the last evolution point for Calge. Off in `danger`. With 2+ points
+/// left, nothing is dropped (`ep + sep == 1` only).
+pub fn calge1_applies(state: &State, me: PlayerId) -> bool {
+    if skip_phase(state) {
+        return false;
+    }
+    if danger(state, me) {
+        return false;
+    }
+    let p = state.player(me);
+    calge_reserve(state, me) > 0 && p.ep + p.sep == 1
+}
+
+fn calge1_drops_action(state: &State, me: PlayerId, action: &Action) -> bool {
+    match action {
+        Action::Evolve { slot, .. } => field_card(state, me, slot.0) != Some(CALGE),
+        _ => false,
+    }
+}
+
+/// PP-free makers (Crystalspawn card / Advent) before Calge while his current
+/// cost is still above 0, unless storm lethal. Same-turn order only: after the
+/// maker, Calge's cost drops by the spawn count so he stays affordable.
+pub fn corder2_applies(state: &State, me: PlayerId, legal: &[Action]) -> bool {
+    if skip_phase(state) {
+        return false;
+    }
+    if !legal
+        .iter()
+        .any(|a| action_plays_calge_cost_pos(state, me, a))
+    {
+        return false;
+    }
+    let free = state.player(me).field_free();
+    if !legal
+        .iter()
+        .any(|a| action_plays_free_maker(state, me, a, free))
+    {
+        return false;
+    }
+    !calge_storm_lethal(state, me, legal)
+}
+
+/// Drop a normal evolve of Shymm when a super-evolve of the same Shymm is
+/// legal right now. Off in `danger`.
+pub fn shymmsuper_applies(state: &State, me: PlayerId, legal: &[Action]) -> bool {
+    if skip_phase(state) {
+        return false;
+    }
+    if danger(state, me) {
+        return false;
+    }
+    legal
+        .iter()
+        .any(|a| shymmsuper_drops_action(state, me, a, legal))
+}
+
+fn shymmsuper_drops_action(state: &State, me: PlayerId, action: &Action, legal: &[Action]) -> bool {
+    let Some(slot) = action_evolves_slot(action, false) else {
+        return false;
+    };
+    if field_card(state, me, slot) != Some(SHYMM) {
+        return false;
+    }
+    legal
+        .iter()
+        .any(|a| action_evolves_slot(a, true) == Some(slot))
+}
+
 /// Makers before Calge while his current cost is still above 0, unless storm lethal.
 pub fn corder_applies(state: &State, me: PlayerId, legal: &[Action]) -> bool {
     if skip_phase(state) {
@@ -661,6 +799,9 @@ pub fn filter_cand_xrules_drops(
     let drop_corder = xrules.corder && corder_applies(state, me, legal);
     let drop_depths = xrules.depths && depths_applies(state, me, legal);
     let drop_depthsgo = xrules.depthsgo && depthsgo_applies(state, me, legal);
+    let drop_calge1 = xrules.calge1 && calge1_applies(state, me);
+    let drop_corder2 = xrules.corder2 && corder2_applies(state, me, legal);
+    let drop_shymmsuper = xrules.shymmsuper && shymmsuper_applies(state, me, legal);
     if !drop_thestae
         && !drop_pp
         && !drop_keep1
@@ -670,6 +811,9 @@ pub fn filter_cand_xrules_drops(
         && !drop_corder
         && !drop_depths
         && !drop_depthsgo
+        && !drop_calge1
+        && !drop_corder2
+        && !drop_shymmsuper
     {
         return (cand, XRulesDrops::default());
     }
@@ -714,6 +858,18 @@ pub fn filter_cand_xrules_drops(
             }
             if drop_depthsgo && matches!(a, Action::EndTurn) {
                 drops.depthsgo += 1;
+                drop = true;
+            }
+            if drop_calge1 && calge1_drops_action(state, me, a) {
+                drops.calge1 += 1;
+                drop = true;
+            }
+            if drop_corder2 && action_plays_calge_cost_pos(state, me, a) {
+                drops.corder2 += 1;
+                drop = true;
+            }
+            if drop_shymmsuper && shymmsuper_drops_action(state, me, a, legal) {
+                drops.shymmsuper += 1;
                 drop = true;
             }
             !drop

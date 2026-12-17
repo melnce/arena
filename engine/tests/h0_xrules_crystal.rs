@@ -2,11 +2,12 @@
 //! `xrules=cevo+shymmevo+corder+depths+depthsgo`.
 
 use arena_engine::{
-    action_plays_depths, board_kills, cevo_applies, corder_applies, danger, depths_applies,
-    depthsgo_applies, filter_cand_xrules, filter_cand_xrules_drops, legal_actions, new_game,
-    own_face_attack, play_game, policy_rng, shymmevo_applies, Action, AnyPolicy, CardDb, End,
-    First, GameConfig, H0Job, JobStep, PlayerId, Policy, XRules, CALGE, CRYSTALSPAWN, DEPTHS, H0,
-    SHYMM, SHYMM_CREST,
+    action_plays_depths, board_kills, calge1_applies, cevo_applies, corder2_applies,
+    corder_applies, danger, depths_applies, depthsgo_applies, filter_cand_xrules,
+    filter_cand_xrules_drops, legal_actions, new_game, own_face_attack, play_game, policy_rng,
+    shymmevo_applies, shymmsuper_applies, Action, AnyPolicy, CardDb, End, First, GameConfig, H0Job,
+    JobStep, PlayerId, Policy, XRules, BEWITCHING, CALGE, CRYSTALSPAWN, DEPTHS, H0, SHYMM,
+    SHYMM_CREST,
 };
 
 mod common;
@@ -19,6 +20,8 @@ const CALGE_STR: &str = "10634120";
 const SHYMM_STR: &str = "10634110";
 const DEPTHS_STR: &str = "90034330";
 const ADVENT: &str = "10631310";
+const SPAWN_STR: &str = "10631110";
+const BEWITCHING_STR: &str = "10633310";
 const CHEAP: &str = "88001110";
 const WARD: &str = "10724120";
 const CRYSTAL: &str = "oracle/decks/meta-rune-crystal.json";
@@ -26,7 +29,11 @@ const FOREST: &str = "oracle/decks/meta-forest-combo.json";
 // Cheap like Forest's `CHEAP_XRULES` (`value=v0,nodes=16`). A default-net
 // `nodes=32` spec made `cargo test` blow the ci job's 35-minute timeout.
 const CHEAP_ALL: &str = "h0:value=v0,nodes=16,k=1,threads=1,xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo";
+const CHEAP_SOFT: &str = "h0:value=v0,nodes=16,k=1,threads=1,xrules=thestae1+pp4+keep1+combo3+depths+depthsgo+calge1+corder2+shymmsuper";
 const FOREST_ONLY: &str = "h0:value=v0,nodes=8,k=1,xrules=thestae1+pp4+keep1+combo3";
+const X3_FIVE: &str = "h0:value=v0,nodes=8,k=1,xrules=cevo+shymmevo+corder+depths+depthsgo";
+const X3_NINE: &str =
+    "h0:value=v0,nodes=8,k=1,xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo";
 const NONE: &str = "h0:value=v0,nodes=8,k=1";
 
 fn parse_h0(spec: &str) -> H0 {
@@ -117,6 +124,26 @@ fn evolve_card_idx(
         })
         .map(|(i, _)| i)
         .collect()
+}
+
+fn field_slots(state: &arena_engine::State, me: PlayerId, card: arena_engine::CardId) -> Vec<u8> {
+    state
+        .player(me)
+        .field
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| s.as_ref().filter(|c| c.card == card).map(|_| i as u8))
+        .collect()
+}
+
+fn evolve_slot_idx(legal: &[Action], slot: u8, supered: bool) -> Option<usize> {
+    legal.iter().enumerate().find_map(|(i, a)| match a {
+        Action::Evolve {
+            slot: s,
+            super_evolve,
+        } if s.0 == slot && *super_evolve == supered => Some(i),
+        _ => None,
+    })
 }
 
 fn play_card_idx(
@@ -239,6 +266,25 @@ fn card_facts_calge_shymm_depths_makers() {
     let spawn = db.card(CRYSTALSPAWN).expect("spawn");
     assert_eq!(spawn.name(), "Crystalspawn");
     assert_eq!(spawn.cost(), 1);
+    assert_eq!(spawn.id(), CRYSTALSPAWN);
+
+    let advent = db.card(cid(ADVENT)).expect("advent");
+    assert_eq!(advent.name(), "Advent of the Eld Crystals");
+    assert_eq!(advent.cost(), 2);
+    assert!(
+        advent.text().contains("Summon 2 copies of Crystalspawn"),
+        "{}",
+        advent.text()
+    );
+
+    let bewitching = db.card(BEWITCHING).expect("bewitching");
+    assert_eq!(bewitching.name(), "Bewitching Eld Crystals");
+    assert_eq!(bewitching.cost(), 4);
+    assert!(
+        bewitching.text().contains("Enhance (6)"),
+        "{}",
+        bewitching.text()
+    );
 
     let crest = db.crest(SHYMM_CREST).expect("shymm crest");
     assert!(
@@ -756,6 +802,8 @@ fn forest_only_and_empty_are_identity_on_crystal_position() {
     );
     assert_choose_identity(&db, &st, NONE);
     assert_choose_identity(&db, &st, FOREST_ONLY);
+    assert_choose_identity(&db, &st, X3_FIVE);
+    assert_choose_identity(&db, &st, X3_NINE);
     let mut h_none = parse_h0(NONE);
     let mut h_forest = parse_h0(FOREST_ONLY);
     let mut rng_a = policy_rng(1);
@@ -763,6 +811,24 @@ fn forest_only_and_empty_are_identity_on_crystal_position() {
     assert_eq!(
         h_none.choose(&db, &st, &legal, &mut rng_a),
         h_forest.choose(&db, &st, &legal, &mut rng_b)
+    );
+    let five = filter_cand_xrules(
+        &st,
+        me,
+        xrules_named("cevo+shymmevo+corder+depths+depthsgo"),
+        &legal,
+        cand.clone(),
+    );
+    let nine = filter_cand_xrules(
+        &st,
+        me,
+        xrules_named("thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo"),
+        &legal,
+        cand,
+    );
+    assert_eq!(
+        five, nine,
+        "Forest names must not change X3's five on this position"
     );
 }
 
@@ -853,6 +919,426 @@ fn seeded_crystal_rune_xrules_games() {
     if fires.xrules_depths == 0 {
         eprintln!(
             "depths never fired on cheap v0 seeds: legal Depths plays were all exception (a)–(e)"
+        );
+    }
+}
+
+#[test]
+fn calge1_drops_non_calge_when_one_point_left() {
+    for (ep, sep, expect_drop) in [
+        (1i32, 0i32, true),
+        (0, 1, true),
+        (1, 1, false),
+        (2, 0, false),
+    ] {
+        let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[]);
+        st.player_mut(me).ep = ep;
+        st.player_mut(me).sep = sep;
+        let legal = legal_actions(&db, &st);
+        assert_eq!(calge1_applies(&st, me), expect_drop, "ep={ep} sep={sep}");
+        let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
+        let cheap_se = evolve_card_idx(&st, me, &legal, cid(CHEAP), true);
+        let (filtered, drops) =
+            filter_cand_xrules_drops(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+        if expect_drop {
+            assert!(drops.calge1 > 0, "ep={ep} sep={sep}");
+            for i in cheap_evo.iter().chain(cheap_se.iter()) {
+                assert!(!filtered.contains(i), "ep={ep} sep={sep} kept cheap {i}");
+            }
+        } else {
+            assert_eq!(drops.calge1, 0, "ep={ep} sep={sep}");
+            assert_eq!(filtered, all_idx(&legal), "ep={ep} sep={sep}");
+        }
+    }
+}
+
+#[test]
+fn calge1_keeps_calge_evolve_and_counts_hand_or_unevolved_field() {
+    let (db, mut st, me) = setup(7, 7, &[], &[CALGE_STR, CHEAP], &[]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 0;
+    let legal = legal_actions(&db, &st);
+    assert!(calge1_applies(&st, me), "unevolved Calge on the field");
+    let calge_evo = evolve_card_idx(&st, me, &legal, CALGE, false);
+    let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
+    assert!(!calge_evo.is_empty());
+    assert!(!cheap_evo.is_empty());
+    let filtered = filter_cand_xrules(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+    for i in &calge_evo {
+        assert!(filtered.contains(i), "Calge evolve {i} was dropped");
+    }
+    for i in &cheap_evo {
+        assert!(!filtered.contains(i), "cheap evolve {i} was kept");
+    }
+
+    set_evolved(&mut st, me, CALGE_STR);
+    assert!(
+        !calge1_applies(&st, me),
+        "evolved Calge is not a reserve and none in hand"
+    );
+    let legal = legal_actions(&db, &st);
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("calge1"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+
+    let (db, mut st, me) = setup(7, 7, &[], &[CHEAP], &[]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 0;
+    assert!(!calge1_applies(&st, me), "no Calge");
+    let legal = legal_actions(&db, &st);
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("calge1"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+}
+
+#[test]
+fn calge1_keeps_calge_super_evolve() {
+    let (db, mut st, me) = setup(7, 7, &[], &[CALGE_STR, CHEAP], &[]);
+    st.player_mut(me).ep = 0;
+    st.player_mut(me).sep = 1;
+    let legal = legal_actions(&db, &st);
+    assert!(calge1_applies(&st, me));
+    let calge_se = evolve_card_idx(&st, me, &legal, CALGE, true);
+    let cheap_se = evolve_card_idx(&st, me, &legal, cid(CHEAP), true);
+    assert!(!calge_se.is_empty());
+    assert!(!cheap_se.is_empty());
+    let filtered = filter_cand_xrules(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+    for i in &calge_se {
+        assert!(filtered.contains(i), "Calge super-evolve {i} was dropped");
+    }
+    for i in &cheap_se {
+        assert!(!filtered.contains(i), "cheap super-evolve {i} was kept");
+    }
+}
+
+#[test]
+fn calge1_off_in_danger() {
+    let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[CHEAP]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 0;
+    set_hp(&mut st, me, 5);
+    assert!(danger(&st, me), "2 attack + 3 >= 5");
+    assert!(!calge1_applies(&st, me));
+    let legal = legal_actions(&db, &st);
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("calge1"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+}
+
+#[test]
+fn corder2_drops_calge_when_spawn_or_advent_legal() {
+    for maker in [SPAWN_STR, ADVENT] {
+        let (db, st, me) = setup(5, 10, &[CALGE_STR, maker], &[], &[]);
+        let legal = legal_actions(&db, &st);
+        assert!(
+            corder2_applies(&st, me, &legal),
+            "maker={maker} should fire"
+        );
+        let calge = play_card_idx(&st, me, &legal, CALGE);
+        let maker_idx = play_card_idx(&st, me, &legal, cid(maker));
+        assert!(!calge.is_empty());
+        assert!(!maker_idx.is_empty());
+        let (filtered, drops) =
+            filter_cand_xrules_drops(&st, me, xrules_named("corder2"), &legal, all_idx(&legal));
+        assert!(drops.corder2 > 0, "maker={maker}");
+        for i in &calge {
+            assert!(!filtered.contains(i), "maker={maker} kept Calge {i}");
+        }
+        for i in &maker_idx {
+            assert!(filtered.contains(i), "maker={maker} dropped maker {i}");
+        }
+    }
+}
+
+#[test]
+fn corder2_shymm_or_bewitching_only_unchanged() {
+    for maker in [SHYMM_STR, BEWITCHING_STR] {
+        let (db, st, me) = setup(5, 10, &[CALGE_STR, maker], &[], &[]);
+        let legal = legal_actions(&db, &st);
+        assert!(
+            !play_card_idx(&st, me, &legal, CALGE).is_empty(),
+            "maker={maker}"
+        );
+        assert!(
+            !play_card_idx(&st, me, &legal, cid(maker)).is_empty(),
+            "maker={maker}"
+        );
+        assert!(
+            !corder2_applies(&st, me, &legal),
+            "maker={maker} is not PP-free"
+        );
+        assert_eq!(
+            filter_cand_xrules(&st, me, xrules_named("corder2"), &legal, all_idx(&legal)),
+            all_idx(&legal),
+            "maker={maker}"
+        );
+    }
+}
+
+#[test]
+fn corder2_not_enough_slots_unchanged() {
+    let one = [CHEAP];
+    let (db, st, me) = setup(5, 10, &[CALGE_STR, ADVENT], &one, &[]);
+    assert_eq!(st.player(me).field_free(), 4);
+    let legal = legal_actions(&db, &st);
+    assert!(!play_card_idx(&st, me, &legal, CALGE).is_empty());
+    assert!(!play_card_idx(&st, me, &legal, cid(ADVENT)).is_empty());
+    assert!(
+        !corder2_applies(&st, me, &legal),
+        "Advent needs 2+3=5 free slots"
+    );
+
+    let two = [CHEAP, CHEAP];
+    let (db, st, me) = setup(5, 10, &[CALGE_STR, SPAWN_STR], &two, &[]);
+    assert_eq!(st.player(me).field_free(), 3);
+    let legal = legal_actions(&db, &st);
+    assert!(!play_card_idx(&st, me, &legal, CALGE).is_empty());
+    assert!(!play_card_idx(&st, me, &legal, CRYSTALSPAWN).is_empty());
+    assert!(
+        !corder2_applies(&st, me, &legal),
+        "Crystalspawn needs 1+3=4 free slots"
+    );
+}
+
+#[test]
+fn corder2_cost_zero_unchanged() {
+    let (db, mut st, me) = setup(5, 10, &[CALGE_STR, ADVENT], &[], &[]);
+    set_hand_cost(&mut st, me, CALGE_STR, 0);
+    let legal = legal_actions(&db, &st);
+    assert!(!corder2_applies(&st, me, &legal));
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("corder2"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+    assert!(!play_card_idx(&st, me, &legal, CALGE).is_empty());
+}
+
+#[test]
+fn corder2_lethal_without_ward_keeps_calge() {
+    let (db, mut st, me) = setup(5, 10, &[CALGE_STR, ADVENT], &[], &[]);
+    set_hp(&mut st, PlayerId::B, 2);
+    let legal = legal_actions(&db, &st);
+    assert_eq!(own_face_attack(&st, me, &legal), 0);
+    assert!(!corder2_applies(&st, me, &legal), "2 storm tokens = 2 face");
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("corder2"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+}
+
+#[test]
+fn corder2_lethal_with_ward_still_drops() {
+    let (db, mut st, me) = setup(5, 10, &[CALGE_STR, ADVENT], &[], &[WARD]);
+    set_hp(&mut st, PlayerId::B, 2);
+    let legal = legal_actions(&db, &st);
+    assert!(
+        corder2_applies(&st, me, &legal),
+        "enemy Ward blocks the exception"
+    );
+    let calge = play_card_idx(&st, me, &legal, CALGE);
+    let filtered = filter_cand_xrules(&st, me, xrules_named("corder2"), &legal, all_idx(&legal));
+    for i in calge {
+        assert!(!filtered.contains(&i));
+    }
+}
+
+#[test]
+fn shymmsuper_drops_normal_when_super_legal() {
+    let (db, st, me) = setup(7, 7, &[], &[SHYMM_STR], &[]);
+    assert!(st.player(me).sep > 0);
+    assert!(!danger(&st, me));
+    let legal = legal_actions(&db, &st);
+    assert!(shymmsuper_applies(&st, me, &legal));
+    let normal = evolve_card_idx(&st, me, &legal, SHYMM, false);
+    let supered = evolve_card_idx(&st, me, &legal, SHYMM, true);
+    assert!(!normal.is_empty());
+    assert!(!supered.is_empty());
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("shymmsuper"), &legal, all_idx(&legal));
+    assert!(drops.shymmsuper > 0);
+    for i in &normal {
+        assert!(!filtered.contains(i));
+    }
+    for i in &supered {
+        assert!(filtered.contains(i));
+    }
+}
+
+#[test]
+fn shymmsuper_without_super_unchanged() {
+    let (db, mut st, me) = setup(7, 7, &[], &[SHYMM_STR], &[]);
+    st.player_mut(me).sep = 0;
+    let legal = legal_actions(&db, &st);
+    assert!(
+        evolve_card_idx(&st, me, &legal, SHYMM, true).is_empty(),
+        "sep=0: super-evolve not legal"
+    );
+    assert!(!evolve_card_idx(&st, me, &legal, SHYMM, false).is_empty());
+    assert!(!shymmsuper_applies(&st, me, &legal));
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("shymmsuper"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+
+    let (db, st, me) = setup(5, 5, &[], &[SHYMM_STR], &[]);
+    assert!(st.player(me).sep > 0, "super unlock is turn 7, not sep");
+    let legal = legal_actions(&db, &st);
+    assert!(
+        evolve_card_idx(&st, me, &legal, SHYMM, true).is_empty(),
+        "super not unlocked on turn 5"
+    );
+    assert!(!shymmsuper_applies(&st, me, &legal));
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("shymmsuper"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+}
+
+#[test]
+fn shymmsuper_two_shymms_one_super_evolvable() {
+    let (db, mut st, me) = setup(7, 7, &[], &[SHYMM_STR, SHYMM_STR, CHEAP], &[]);
+    let slots = field_slots(&st, me, SHYMM);
+    assert_eq!(slots.len(), 2);
+    st.player_mut(me).field[slots[0] as usize]
+        .as_mut()
+        .expect("shymm 0")
+        .evolved = true;
+    let legal = legal_actions(&db, &st);
+    assert!(
+        evolve_slot_idx(&legal, slots[0], false).is_none(),
+        "already evolved: no normal"
+    );
+    assert!(
+        evolve_slot_idx(&legal, slots[0], true).is_none(),
+        "already evolved: no super"
+    );
+    let live_normal = evolve_slot_idx(&legal, slots[1], false);
+    let live_super = evolve_slot_idx(&legal, slots[1], true);
+    assert!(live_normal.is_some());
+    assert!(live_super.is_some());
+    assert!(shymmsuper_applies(&st, me, &legal));
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("shymmsuper"), &legal, all_idx(&legal));
+    assert!(drops.shymmsuper > 0);
+    assert!(!filtered.contains(&live_normal.unwrap()));
+    assert!(filtered.contains(&live_super.unwrap()));
+    let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
+    for i in cheap_evo {
+        assert!(filtered.contains(&i), "non-Shymm normal evolve was dropped");
+    }
+}
+
+#[test]
+fn shymmsuper_off_in_danger() {
+    let (db, mut st, me) = setup(7, 7, &[], &[SHYMM_STR], &[CHEAP]);
+    set_hp(&mut st, me, 5);
+    assert!(danger(&st, me));
+    let legal = legal_actions(&db, &st);
+    assert!(!shymmsuper_applies(&st, me, &legal));
+    assert_eq!(
+        filter_cand_xrules(&st, me, xrules_named("shymmsuper"), &legal, all_idx(&legal)),
+        all_idx(&legal)
+    );
+}
+
+#[test]
+fn new_rules_empty_list_fallback() {
+    let (db, st, me) = setup(5, 10, &[CALGE_STR, ADVENT], &[], &[]);
+    let legal = legal_actions(&db, &st);
+    let calge = play_card_idx(&st, me, &legal, CALGE);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("corder2"), &legal, calge.clone());
+    assert_eq!(filtered, calge);
+    assert!(drops.is_zero());
+
+    let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 0;
+    let legal = legal_actions(&db, &st);
+    let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
+    assert!(!cheap_evo.is_empty());
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("calge1"), &legal, cheap_evo.clone());
+    assert_eq!(filtered, cheap_evo);
+    assert!(drops.is_zero());
+}
+
+#[test]
+fn seeded_crystal_rune_soft_xrules_games() {
+    let db = load_db();
+    let crystal = load_deck_file(CRYSTAL);
+    assert!(deck_ready(&db, &crystal));
+    let opps = [
+        "oracle/decks/meta-abyss-aggro.json",
+        "oracle/decks/meta-dragon-aggro.json",
+        FOREST,
+        CRYSTAL,
+    ];
+    let mut illegal = 0u32;
+    let mut stuck = 0u32;
+    let mut fires = arena_engine::policy::SearchStats::default();
+    for opp_path in opps {
+        let opp = load_deck_file(opp_path);
+        assert!(deck_ready(&db, &opp), "{opp_path}");
+        for (first, seed) in [
+            (First::A, 1u64),
+            (First::B, 2),
+            (First::A, 3),
+            (First::B, 4),
+            (First::A, 5),
+            (First::B, 6),
+            (First::A, 7),
+            (First::B, 8),
+        ] {
+            let mut state = new_game(
+                &db,
+                GameConfig {
+                    seed,
+                    deck_a: crystal.clone(),
+                    deck_b: opp.clone(),
+                    first,
+                    opening_hands: None,
+                },
+            )
+            .expect("new_game");
+            let mut a = parse_h0(CHEAP_SOFT);
+            let mut b = parse_h0(CHEAP_SOFT);
+            let mut rng = policy_rng(seed);
+            let out = play_game(&db, &mut state, &mut a, &mut b, &mut rng);
+            if out.end == End::Illegal {
+                illegal += 1;
+            }
+            if out.end == End::NoLegal {
+                stuck += 1;
+            }
+            fires.add(&a.stats);
+            fires.add(&b.stats);
+        }
+    }
+    eprintln!(
+        "crystal soft xrules fires: calge1={} corder2={} shymmsuper={} depths={} depthsgo={} illegal={illegal} stuck={stuck}",
+        fires.xrules_calge1,
+        fires.xrules_corder2,
+        fires.xrules_shymmsuper,
+        fires.xrules_depths,
+        fires.xrules_depthsgo
+    );
+    assert_eq!(illegal, 0, "illegal applies");
+    assert_eq!(stuck, 0, "stuck turns (no legal)");
+    assert!(fires.xrules_calge1 > 0, "calge1 never fired");
+    assert!(fires.xrules_corder2 > 0, "corder2 never fired");
+    // Super-evolve unlocks on turn 7/6. This spec does not include `shymmevo`,
+    // so cheap v0 spends a normal evolve on Shymm on the earlier unlock turn
+    // (5/4). By the time Super-Evolve of that Shymm is legal he is already
+    // evolved, and the filter never sees both actions at once. Unit tests
+    // cover each case; a run that also named `shymmevo` would hold the
+    // normal evolve until super is legal and then fire this rule.
+    if fires.xrules_shymmsuper == 0 {
+        eprintln!(
+            "shymmsuper never fired on cheap v0 seeds: Shymm was normal-evolved before super unlock"
         );
     }
 }
