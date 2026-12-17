@@ -5,9 +5,10 @@ use std::sync::Arc;
 use arena_engine::trace::NeutralAction;
 use arena_engine::trace::Pick;
 use arena_engine::{
-    apply_neutral, by_name, determinize_block, encode_version, encode_with_vocab, legal_actions,
-    legal_actions_neutral, names, new_game, policy_rng, snapshot_json, to_neutral, vocab,
-    AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase, PlayerId, Policy,
+    acting_player, apply_neutral, by_name, determinize_block, encode_version, encode_with_vocab,
+    legal_actions, legal_actions_neutral, mark_cand_xrules, names, new_game, policy_rng,
+    snapshot_json, to_neutral, vocab, AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig,
+    GameRng, Phase, PlayerId, Policy, XRules,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -107,6 +108,21 @@ impl PyGame {
             })
             .collect();
         value_to_py(py, &serde_json::Value::Array(vals))
+    }
+
+    /// Per-legal-action xrules marks for the side to act (`legal_engine` order).
+    /// `xrules` is the spec-key value (e.g. `"thestae1+pp4+keep1+combo3"`).
+    /// Unmarked actions are `[]`. Does not change the state or its rng.
+    fn xrules_marks(&self, xrules: &str) -> PyResult<Vec<Vec<String>>> {
+        let parsed = XRules::parse(xrules).map_err(py_err_msg)?;
+        let legal = legal_actions(&self.db, &self.state);
+        let me = acting_player(&self.state);
+        let cand: Vec<usize> = (0..legal.len()).collect();
+        let marks = mark_cand_xrules(&self.state, me, parsed, &legal, &cand);
+        Ok(marks
+            .into_iter()
+            .map(|m| m.names().into_iter().map(str::to_string).collect())
+            .collect())
     }
 
     /// Apply a NeutralAction dict. Optional `rng` is that action line's pick
@@ -414,17 +430,8 @@ impl PyGame {
                     ));
                 }
                 let me = self.state.active;
-                let state = determinize_block(
-                    &self.state,
-                    me,
-                    seed,
-                    0,
-                    0,
-                    h0.info,
-                    None,
-                    false,
-                    None,
-                );
+                let state =
+                    determinize_block(&self.state, me, seed, 0, 0, h0.info, None, false, None);
                 Ok(Self {
                     db: self.db.clone(),
                     state,

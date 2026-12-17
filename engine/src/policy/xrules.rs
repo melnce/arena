@@ -123,6 +123,39 @@ impl XRulesMark {
             || self.depths
             || self.depthsgo
     }
+
+    /// Rule names that are set, in canonical spec order.
+    pub fn names(self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.thestae1 {
+            out.push("thestae1");
+        }
+        if self.pp4 {
+            out.push("pp4");
+        }
+        if self.keep1 {
+            out.push("keep1");
+        }
+        if self.combo3 {
+            out.push("combo3");
+        }
+        if self.cevo {
+            out.push("cevo");
+        }
+        if self.shymmevo {
+            out.push("shymmevo");
+        }
+        if self.corder {
+            out.push("corder");
+        }
+        if self.depths {
+            out.push("depths");
+        }
+        if self.depthsgo {
+            out.push("depthsgo");
+        }
+        out
+    }
 }
 
 /// Soft-rule pick among a searched argmax (`best`) and the argmax among unmarked
