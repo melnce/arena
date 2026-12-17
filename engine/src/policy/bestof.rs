@@ -294,7 +294,7 @@ pub(crate) fn h0_for_plan_rollout(h: &H0) -> H0 {
     c
 }
 
-fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
+pub fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
     let block = h.deal == Deal::Block && h.hread.is_none();
     determinize_block(
         state,
