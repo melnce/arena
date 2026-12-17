@@ -59,7 +59,11 @@ def main() -> int:
 
     db = arena.load_cards(str(ROOT / "cards"))
     decks_dir = ROOT / "oracle" / "decks"
-    field = args.opponents or load_pools(decks_dir)["meta"]
+    field = (
+        args.opponents
+        if args.opponents is not None
+        else load_pools(decks_dir)["meta"]
+    )
     all_stems = list(dict.fromkeys([FOREST, *field]))
     decks = load_deck_files(decks_dir, all_stems)
     spec_a = plan2_spec(threads=args.threads_search)
