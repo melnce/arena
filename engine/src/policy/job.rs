@@ -1,6 +1,7 @@
 //! H0 decision job: one `choose` split into steps for multi-instance wasm workers.
 
 pub(crate) mod bestof;
+pub(crate) mod plan2;
 
 use std::collections::HashMap;
 
@@ -1320,6 +1321,12 @@ fn parse_h0_spec(spec: &str) -> Result<H0, String> {
                 return Err(format!(
                     "h0 job mode does not support bestof>1 (got bestof={})",
                     h.bestof
+                ));
+            }
+            if h.plan2 > 0 {
+                return Err(format!(
+                    "h0 job mode does not support plan2>0 (got plan2={})",
+                    h.plan2
                 ));
             }
             Ok(h)

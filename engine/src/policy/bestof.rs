@@ -21,17 +21,197 @@ pub fn mix_seed(a: u64, b: u64) -> u64 {
     policy_rng(a.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(b)).next_u64()
 }
 
-#[derive(Clone, Debug)]
-struct PlanStep {
+/// Test-only offset on protocol rollout seeds. Must stay `0` in production.
+/// Gate 3 sets this to `1`, confirms the fidelity test fails, then restores it.
+pub const ROLLOUT_SEED_BUMP: u64 = 0;
+
+/// First draw from `policy_rng(decision_seed)`, matching `make_plan`.
+pub fn plan_seed_from_decision_seed(decision_seed: u64) -> u64 {
+    policy_rng(decision_seed).next_u64()
+}
+
+/// `search_base` for candidate `plan_index` (native: `mix_seed(plan_seed, i + 0x1000)`).
+pub fn rollout_search_base(plan_seed: u64, plan_index: u32) -> u64 {
+    mix_seed(plan_seed, u64::from(plan_index).wrapping_add(0x1000))
+}
+
+/// Seed for rollout step `action_index` of candidate `plan_index`.
+pub fn rollout_decision_seed(plan_seed: u64, plan_index: u32, action_index: u32) -> u64 {
+    mix_seed(
+        rollout_search_base(plan_seed, plan_index),
+        action_index as u64,
+    )
+    .wrapping_add(ROLLOUT_SEED_BUMP)
+}
+
+/// Judge world seed (native: `mix_seed(plan_seed, w + 1)`).
+pub fn judge_world_seed(plan_seed: u64, world: u32) -> u64 {
+    mix_seed(plan_seed, u64::from(world).wrapping_add(1))
+}
+
+/// Drop `bestof` / `bestofk` / `bestofre` from an h0 spec string.
+pub fn strip_bestof_keys(spec: &str) -> String {
+    let spec = spec.trim();
+    if spec == "h0" || !spec.starts_with("h0:") {
+        return spec.to_string();
+    }
+    let rest = &spec[3..];
+    let kept: Vec<&str> = rest
+        .split(',')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("");
+            key != "bestof" && key != "bestofk" && key != "bestofre"
+        })
+        .collect();
+    if kept.is_empty() {
+        "h0".to_string()
+    } else {
+        format!("h0:{}", kept.join(","))
+    }
+}
+
+/// Spec used for each in-plan h0 job (`bestof=1`).
+pub fn rollout_spec(spec: &str) -> Result<String, String> {
+    let mut h = parse_h0_policy(spec)?;
+    h.bestof = 1;
+    Ok(AnyPolicy::H0(h).spec())
+}
+
+pub fn parse_h0_policy(spec: &str) -> Result<H0, String> {
+    match AnyPolicy::parse_spec(spec.trim())? {
+        AnyPolicy::H0(h) => Ok(h),
+        other => Err(format!("expected h0 spec, got {other:?}")),
+    }
+}
+
+pub fn refuse_bestof(spec: &str, where_: &str) -> Result<(), String> {
+    if let Ok(h) = parse_h0_policy(spec) {
+        if h.bestof > 1 {
+            return Err(format!(
+                "{where_} does not support bestof>1 (got bestof={})",
+                h.bestof
+            ));
+        }
+        if h.plan2 > 0 {
+            return Err(format!(
+                "{where_} does not support plan2>0 (got plan2={})",
+                h.plan2
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Native follow test: view key plus engine `Action ==` in the live legal list.
+pub fn follow_index(
+    state: &State,
+    me: PlayerId,
+    legal: &[Action],
     view_key: u64,
-    action: Action,
+    action: &Action,
+) -> Option<usize> {
+    if bot_plan_view_key(state, me) != view_key {
+        return None;
+    }
+    legal.iter().position(|a| a == action)
+}
+
+/// Same loop exits as `rollout_bot_turn`.
+pub fn rollout_continues(db: &CardDb, pos: &State, me: PlayerId, actions: u32) -> bool {
+    bot_turn_still_active(pos, me)
+        && pos.winner.is_none()
+        && actions < MAX_ACTIONS
+        && acting_player(pos) == me
+        && !legal_actions(db, pos).is_empty()
+}
+
+pub fn judge_plan_end(
+    spec: &str,
+    db: &CardDb,
+    end: &State,
+    me: PlayerId,
+    plan_seed: u64,
+) -> Result<f32, String> {
+    let mut h = parse_h0_policy(spec)?;
+    h.bestof = 1;
+    h.reset_turn_world_cache();
+    h.stats = SearchStats::default();
+    Ok(judge_end_value(&mut h, db, end, me, plan_seed))
+}
+
+/// Terminal plan-end value (`Some`) or `None` if the judge must run `bestofk` worlds.
+pub fn judge_plan_terminal(spec: &str, end: &State, me: PlayerId) -> Result<Option<f32>, String> {
+    let h = parse_h0_policy(spec)?;
+    if let Some(w) = end.winner {
+        return Ok(Some(if w == me { h.wv } else { -h.wv }));
+    }
+    if matches!(end.phase, Phase::Terminal) {
+        return Ok(Some(0.0));
+    }
+    Ok(None)
+}
+
+/// One `bestofk` judge world; same arithmetic as one iteration of [`judge_end_value`].
+pub fn judge_plan_world(
+    spec: &str,
+    db: &CardDb,
+    end: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    world: u32,
+) -> Result<f32, String> {
+    let mut h = parse_h0_policy(spec)?;
+    h.bestof = 1;
+    h.reset_turn_world_cache();
+    h.stats = SearchStats::default();
+    if let Some(v) = judge_plan_terminal(spec, end, me)? {
+        return Ok(v);
+    }
+    let block = h.deal == Deal::Block && h.hread.is_none();
+    let wseed = judge_world_seed(plan_seed, world);
+    let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
+    Ok(h.opponent_value(db, &root, me))
+}
+
+/// Sequential f32 mean, matching [`judge_end_value`]: `sum += v` then `/ k`.
+pub fn judge_plan_reduce(values: &[f32]) -> f32 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut sum = 0.0f32;
+    for &v in values {
+        sum += v;
+    }
+    sum / values.len() as f32
+}
+
+fn parse_h0_policy_for_deal(spec: &str) -> Result<H0, String> {
+    parse_h0_policy(spec)
+}
+
+pub fn plan_base_from_spec(
+    spec: &str,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+) -> Result<State, String> {
+    let h = parse_h0_policy_for_deal(spec)?;
+    Ok(plan_deal_base(&h, state, me, plan_seed))
 }
 
 #[derive(Clone, Debug)]
-struct ActivePlan {
-    judged_value: f32,
-    steps: Vec<PlanStep>,
-    step_ix: usize,
+pub(crate) struct PlanStep {
+    pub(crate) view_key: u64,
+    pub(crate) action: Action,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct ActivePlan {
+    pub(crate) judged_value: f32,
+    pub(crate) steps: Vec<PlanStep>,
+    pub(crate) step_ix: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -44,8 +224,8 @@ pub struct BestofRuntime {
     /// Once the re-plan budget is spent (or the first plan diverged with
     /// `bestofre=0`), later decisions this turn must not plan again.
     planning_closed: bool,
-    last_values: Vec<f32>,
-    last_kept: u32,
+    pub(crate) last_values: Vec<f32>,
+    pub(crate) last_kept: u32,
 }
 
 impl Default for BestofRuntime {
@@ -99,12 +279,13 @@ impl BestofRuntime {
 }
 
 fn plan_enabled(h: &H0) -> bool {
-    h.bestof > 1
+    h.plan2 > 0 || h.bestof > 1
 }
 
-fn h0_for_plan_rollout(h: &H0) -> H0 {
+pub(crate) fn h0_for_plan_rollout(h: &H0) -> H0 {
     let mut c = h.clone();
     c.bestof = 1;
+    c.plan2 = 0;
     c.bestof_runtime = BestofRuntime::default();
     c.reset_turn_world_cache();
     c.last_value = None;
@@ -208,6 +389,9 @@ fn make_plan(
     me: crate::ids::PlayerId,
     rng: &mut Xoshiro256ss,
 ) -> ActivePlan {
+    if h.plan2 > 0 {
+        return super::plan2::make_plan2(h, db, state, me, rng);
+    }
     let plan_seed = rng.next_u64();
     let base = plan_deal_base(h, state, me, plan_seed);
     let n = h.bestof;
