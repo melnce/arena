@@ -235,6 +235,22 @@ pub struct ExplainRecord {
     /// Worlds merged into search when fewer than [`ExplainRecord::k`] ran (`kstop>0`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worlds_scored: Option<u32>,
+    /// Soft-rule pick (`xsoft=<margin>`) when the search argmax ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xsoft: Option<XSoftExplain>,
+}
+
+/// Soft-rule decision recorded when `xsoft` is on and candidates were scored.
+#[derive(Debug, Clone, Serialize)]
+pub struct XSoftExplain {
+    pub margin: f32,
+    pub best_index: usize,
+    pub best_ok_index: Option<usize>,
+    pub best_v: f32,
+    pub best_ok_v: Option<f32>,
+    pub gap: Option<f32>,
+    pub r#override: bool,
+    pub all_marked: bool,
 }
 
 /// Hand-reading explain fields (`hread` spec key).
@@ -270,6 +286,7 @@ impl ExplainRecord {
             hread: None,
             mull: None,
             worlds_scored: None,
+            xsoft: None,
         }
     }
 }

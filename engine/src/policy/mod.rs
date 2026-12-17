@@ -21,7 +21,7 @@ use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
-    MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
+    MullExplainRecord, PvEnd, PvLeaf, WorldRecord, XSoftExplain, CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
 pub use h0::job::bestof::{bot_plan_view_eq, bot_plan_view_key};
@@ -46,9 +46,10 @@ pub use xrules::{
     action_plays_calge, action_plays_depths, action_plays_maker, action_plays_printed_one,
     action_plays_thestae, board_kills, cevo_applies, combo3_applies, corder_applies, danger,
     depths_applies, depthsgo_applies, faith, filter_cand_xrules, filter_cand_xrules_drops,
-    keep1_applies, opp_board_attack, own_face_attack, pp4_applies, shymmevo_applies,
-    thestae1_applies, XRules, XRulesDrops, ADVENT, BEWITCHING, CALGE, CRYSTALSPAWN, DEPTHS, SHYMM,
-    SHYMM_CREST, THESTAE, THESTAE_CREST,
+    keep1_applies, mark_action_xrules, mark_cand_xrules, opp_board_attack, own_face_attack,
+    pp4_applies, shymmevo_applies, thestae1_applies, xsoft_resolve, XRules, XRulesDrops,
+    XRulesMark, XSoftResolve, ADVENT, BEWITCHING, CALGE, CRYSTALSPAWN, DEPTHS, SHYMM, SHYMM_CREST,
+    THESTAE, THESTAE_CREST,
 };
 
 use crate::action::Action;
@@ -191,7 +192,10 @@ impl AnyPolicy {
     /// End Turn while Thestae's crest is up and Combo is below 3, `cevo`
     /// keeps EP/SEP for Calge/Shymm, `shymmevo` super-evolves Shymm,
     /// `corder` plays makers before Calge, `depths` holds a lone Depths,
-    /// `depthsgo` refuses End Turn in danger with Depths legal), `hbk=<u32>` (after search chooses `EndTurn` with a kill
+    /// `depthsgo` refuses End Turn in danger with Depths legal), `xsoft=<margin>`
+    /// (soft `xrules`: search every candidate and play a marked search-best only
+    /// when its merged world value exceeds the unmarked best by more than
+    /// `margin`; absent = off, hard filter as today), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
     /// determinizations before `hbcheck`; applies are outside `node_cap`;
     /// default `0` = off), `hbcheck=<u32>` (after search
@@ -257,6 +261,7 @@ impl AnyPolicy {
     /// non-default `hbcheck`,
     /// `fuseguard=1` when on,
     /// `xrules=<name>+…` when any expert root filter is on,
+    /// `xsoft=<margin>` when soft rules are on,
     /// non-default `wv`,
     /// non-default `pess`, `tt=0` when the table is off, `alloc=root`
     /// when the allocator is the pre-#46 root-major spend, `info=fair`
@@ -378,6 +383,9 @@ fn h0_spec(h: &H0) -> String {
     }
     if let Some(v) = h.xrules.spec_value() {
         parts.push(format!("xrules={v}"));
+    }
+    if let Some(m) = h.xsoft {
+        parts.push(format!("xsoft={m}"));
     }
     if h.osteps != def.osteps {
         parts.push(format!("osteps={}", h.osteps));
@@ -560,6 +568,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.hbk == b.hbk
         && a.fuseguard == b.fuseguard
         && a.xrules == b.xrules
+        && a.xsoft == b.xsoft
         && a.osteps == b.osteps
         && a.wv == b.wv
         && a.pess == b.pess
@@ -768,6 +777,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             }
             "xrules" => {
                 h.xrules = xrules::XRules::parse(val)?;
+            }
+            "xsoft" => {
+                let v: f32 = val.parse().map_err(|_| format!("bad xsoft '{val}'"))?;
+                if !v.is_finite() {
+                    return Err(format!("bad xsoft '{val}'"));
+                }
+                h.xsoft = Some(v);
             }
             "wv" => h.wv = parse_num(val)?,
             "pess" => {

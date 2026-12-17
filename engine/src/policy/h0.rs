@@ -426,6 +426,14 @@ const INF: f32 = 1.0e9;
 const DEFAULT_WV: f32 = 80.0;
 const DEFAULT_HRES: u32 = 200;
 
+fn is_zero_u64(x: &u64) -> bool {
+    *x == 0
+}
+
+fn is_zero_f32(x: &f32) -> bool {
+    *x == 0.0
+}
+
 /// Per-decision search counters, accumulated across [`H0::choose`] calls.
 #[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -641,10 +649,69 @@ pub struct SearchStats {
     /// Root candidates dropped by `xrules=depthsgo`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_depthsgo: u64,
-}
-
-fn is_zero_u64(v: &u64) -> bool {
-    *v == 0
+    /// Search-best was marked by `xrules=thestae1` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_thestae1: u64,
+    /// Search-best was marked by `xrules=pp4` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_pp4: u64,
+    /// Search-best was marked by `xrules=keep1` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_keep1: u64,
+    /// Search-best was marked by `xrules=combo3` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_combo3: u64,
+    /// Search-best was marked by `xrules=cevo` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_cevo: u64,
+    /// Search-best was marked by `xrules=shymmevo` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_shymmevo: u64,
+    /// Search-best was marked by `xrules=corder` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_corder: u64,
+    /// Search-best was marked by `xrules=depths` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_depths: u64,
+    /// Search-best was marked by `xrules=depthsgo` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_depthsgo: u64,
+    /// Marked search-best played anyway (`xrules=thestae1`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_thestae1: u64,
+    /// Marked search-best played anyway (`xrules=pp4`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_pp4: u64,
+    /// Marked search-best played anyway (`xrules=keep1`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_keep1: u64,
+    /// Marked search-best played anyway (`xrules=combo3`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_combo3: u64,
+    /// Marked search-best played anyway (`xrules=cevo`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_cevo: u64,
+    /// Marked search-best played anyway (`xrules=shymmevo`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_shymmevo: u64,
+    /// Marked search-best played anyway (`xrules=corder`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_corder: u64,
+    /// Marked search-best played anyway (`xrules=depths`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_depths: u64,
+    /// Marked search-best played anyway (`xrules=depthsgo`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_depthsgo: u64,
+    /// Decisions where search-best and unmarked-best differed (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_gap_n: u64,
+    /// Sum of `best − best_ok` on those decisions.
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    pub xsoft_gap_sum: f32,
+    /// Per-decision `best − best_ok` where the two picks differ. Not serialized.
+    #[serde(skip)]
+    pub xsoft_gaps: Vec<f32>,
 }
 
 impl SearchStats {
@@ -743,6 +810,27 @@ impl SearchStats {
         self.xrules_corder += other.xrules_corder;
         self.xrules_depths += other.xrules_depths;
         self.xrules_depthsgo += other.xrules_depthsgo;
+        self.xsoft_marked_best_thestae1 += other.xsoft_marked_best_thestae1;
+        self.xsoft_marked_best_pp4 += other.xsoft_marked_best_pp4;
+        self.xsoft_marked_best_keep1 += other.xsoft_marked_best_keep1;
+        self.xsoft_marked_best_combo3 += other.xsoft_marked_best_combo3;
+        self.xsoft_marked_best_cevo += other.xsoft_marked_best_cevo;
+        self.xsoft_marked_best_shymmevo += other.xsoft_marked_best_shymmevo;
+        self.xsoft_marked_best_corder += other.xsoft_marked_best_corder;
+        self.xsoft_marked_best_depths += other.xsoft_marked_best_depths;
+        self.xsoft_marked_best_depthsgo += other.xsoft_marked_best_depthsgo;
+        self.xsoft_override_thestae1 += other.xsoft_override_thestae1;
+        self.xsoft_override_pp4 += other.xsoft_override_pp4;
+        self.xsoft_override_keep1 += other.xsoft_override_keep1;
+        self.xsoft_override_combo3 += other.xsoft_override_combo3;
+        self.xsoft_override_cevo += other.xsoft_override_cevo;
+        self.xsoft_override_shymmevo += other.xsoft_override_shymmevo;
+        self.xsoft_override_corder += other.xsoft_override_corder;
+        self.xsoft_override_depths += other.xsoft_override_depths;
+        self.xsoft_override_depthsgo += other.xsoft_override_depthsgo;
+        self.xsoft_gap_n += other.xsoft_gap_n;
+        self.xsoft_gap_sum += other.xsoft_gap_sum;
+        self.xsoft_gaps.extend_from_slice(&other.xsoft_gaps);
     }
 }
 
@@ -977,6 +1065,8 @@ pub struct H0 {
     pub fuseguard: bool,
     /// Expert root-action filters (`xrules=`). Default empty (off).
     pub xrules: XRules,
+    /// Soft `xrules` margin in pick-value units. `None` = off (hard filter).
+    pub xsoft: Option<f32>,
     /// Opponent hand dealing across roots. Default [`Deal::Indep`].
     pub deal: Deal,
     /// Hand-reading deal weights for [`Info::Open`]. `None` = off (uniform).
@@ -1069,6 +1159,7 @@ impl Default for H0 {
             kbatch: 4,
             fuseguard: false,
             xrules: XRules::default(),
+            xsoft: None,
             deal: Deal::Indep,
             hread: None,
             hreadm: 256,
@@ -2243,6 +2334,14 @@ fn is_lethal(
     })
 }
 
+struct OnePlyResult {
+    best_i: usize,
+    best_v: f32,
+    n: Vec<u32>,
+    acc: Vec<f32>,
+    worst: Vec<f32>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn one_ply(
     roots: &[State],
@@ -2254,7 +2353,7 @@ fn one_ply(
     eval: Evaluator<'_>,
     pess: f32,
     tie_out: Option<(&[usize], &mut Vec<usize>)>,
-) -> (usize, f32) {
+) -> OnePlyResult {
     let mut acc = vec![0.0f32; subset.len()];
     let mut n = vec![0u32; subset.len()];
     let mut worst = vec![f32::INFINITY; subset.len()];
@@ -2306,7 +2405,13 @@ fn one_ply(
     if let Some((cand, out)) = tie_out {
         *out = tie_set_search(&n, &acc, &worst, pess, best_v, cand);
     }
-    (best_i, best_v)
+    OnePlyResult {
+        best_i,
+        best_v,
+        n,
+        acc,
+        worst,
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]

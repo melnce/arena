@@ -3,10 +3,10 @@
 
 use arena_engine::{
     action_plays_depths, board_kills, cevo_applies, corder_applies, danger, depths_applies,
-    depthsgo_applies, filter_cand_xrules, filter_cand_xrules_drops, legal_actions, new_game,
-    own_face_attack, play_game, policy_rng, shymmevo_applies, Action, AnyPolicy, CardDb, End,
-    First, GameConfig, H0Job, JobStep, PlayerId, Policy, XRules, CALGE, CRYSTALSPAWN, DEPTHS, H0,
-    SHYMM, SHYMM_CREST,
+    depthsgo_applies, filter_cand_xrules, filter_cand_xrules_drops, legal_actions,
+    mark_cand_xrules, new_game, own_face_attack, play_game, policy_rng, shymmevo_applies,
+    xsoft_resolve, Action, AnyPolicy, CardDb, End, First, GameConfig, H0Job, JobStep, PlayerId,
+    Policy, XRules, XRulesMark, CALGE, CRYSTALSPAWN, DEPTHS, H0, SHYMM, SHYMM_CREST,
 };
 
 mod common;
@@ -855,4 +855,42 @@ fn seeded_crystal_rune_xrules_games() {
             "depths never fired on cheap v0 seeds: legal Depths plays were all exception (a)–(e)"
         );
     }
+}
+
+#[test]
+fn crystal_xsoft_resolve_uses_crystal_marks() {
+    let marked = XRulesMark {
+        cevo: true,
+        depthsgo: true,
+        ..XRulesMark::default()
+    };
+    assert!(marked.any());
+    let inside = xsoft_resolve((0, 5.0), Some((1, 3.0)), marked, 3.0);
+    assert!(!inside.override_);
+    assert_eq!(inside.pick_j, 1);
+    let outside = xsoft_resolve((0, 12.0), Some((1, 3.0)), marked, 8.0);
+    assert!(outside.override_);
+    assert_eq!(outside.pick_j, 0);
+}
+
+#[test]
+fn xsoft_cevo_marks_without_hard_drop() {
+    let (db, mut st, me) = setup(5, 5, &[CALGE_STR], &[CHEAP], &[]);
+    st.player_mut(me).ep = 1;
+    let legal = legal_actions(&db, &st);
+    let xrules = xrules_named("cevo");
+    let cand = all_idx(&legal);
+    let marks = mark_cand_xrules(&st, me, xrules, &legal, &cand);
+    assert!(
+        marks.iter().any(|m| m.cevo),
+        "cevo should mark cheap evolve"
+    );
+    let (_, drops) = filter_cand_xrules_drops(&st, me, xrules, &legal, cand);
+    assert!(drops.cevo > 0);
+
+    let spec = "h0:value=v0,nodes=8,k=1,threads=1,xrules=cevo,xsoft=3";
+    let mut h = parse_h0(spec);
+    let mut rng = policy_rng(1);
+    let _idx = h.choose(&db, &st, &legal, &mut rng);
+    assert_eq!(h.stats.xrules_cevo, 0, "xsoft must not hard-drop cevo");
 }
