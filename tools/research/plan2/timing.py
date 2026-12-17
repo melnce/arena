@@ -95,12 +95,24 @@ def main() -> int:
             flush=True,
         )
 
+    def pct(xs: list[float], p: float) -> float:
+        if not xs:
+            return 0.0
+        s = sorted(xs)
+        if len(s) == 1:
+            return s[0]
+        i = min(len(s) - 1, max(0, int(round((p / 100.0) * (len(s) - 1)))))
+        return s[i]
+
     def stats(xs: list[float]) -> dict:
         return {
             "n": len(xs),
             "mean": statistics.mean(xs) if xs else 0.0,
             "median": statistics.median(xs) if xs else 0.0,
-            "p90": sorted(xs)[max(0, int(0.9 * len(xs)) - 1)] if xs else 0.0,
+            "p50": pct(xs, 50),
+            "p90": pct(xs, 90),
+            "p95": pct(xs, 95),
+            "max": max(xs) if xs else 0.0,
         }
 
     summary = {

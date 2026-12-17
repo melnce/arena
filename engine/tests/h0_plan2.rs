@@ -1,8 +1,9 @@
 //! `plan2` two-turn planning keys and behaviour.
 
 use arena_engine::{
-    apply, legal_actions, new_game, play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First,
-    GameConfig, H0Job, Phase, PlayerId, Policy, State, H0, MAX_TURNS,
+    action_plays_thestae, apply, legal_actions, new_game, play_game_record, policy_rng,
+    thestae1_applies, AnyPolicy, CardDb, CardId, First, GameConfig, H0Job, Phase, PlayerId, Policy,
+    State, H0, MAX_TURNS,
 };
 
 mod common;
@@ -255,4 +256,43 @@ fn k1_keeps_base_plan() {
         break;
     }
     assert!(saw, "expected a plan with judged values");
+}
+
+/// First player, evolve next turn, one Thestae — `thestae1` applies.
+fn thestae1_setup() -> (CardDb, State, PlayerId) {
+    let db = load_db();
+    let mut st = started(&db, 7);
+    let me = PlayerId::A;
+    skip_to_player_turn(&db, &mut st, me, 4);
+    clear_hand(&mut st, me);
+    put_hand(&db, &mut st, me, "10714110");
+    put_hand(&db, &mut st, me, "88001110");
+    give_pp(&mut st, me, 4, 4);
+    st.player_mut(me).ep = 2;
+    (db, st, me)
+}
+
+#[test]
+fn plan2_rollouts_apply_xrules_thestae1() {
+    let (db, st, me) = thestae1_setup();
+    let legal = legal_actions(&db, &st);
+    assert!(thestae1_applies(&st, me, &legal));
+    assert!(legal.iter().any(|a| action_plays_thestae(&st, me, a)));
+    let spec = with_v3_net(
+        "h0:nodes=80,k=2,plan2=1,plan2k=1,plan2v=2,plan2n=40,tt=0,threads=1,xrules=thestae1",
+    );
+    let (actions, _end, h0) = play_turn_actions(&db, st.clone(), &spec, 9);
+    let mut pos = st;
+    for a in &actions {
+        assert!(
+            !action_plays_thestae(&pos, me, a),
+            "plan2 followed a Thestae play while xrules=thestae1 applies: {a:?}"
+        );
+        let _ = apply(&db, &mut pos, a.clone());
+    }
+    assert!(
+        h0.stats.xrules_thestae1 > 0,
+        "plan2 base/variant/T1 rollouts must call filter_cand_xrules (drops={})",
+        h0.stats.xrules_thestae1
+    );
 }

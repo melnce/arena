@@ -31,6 +31,8 @@ M_PRIME = (
     "net=h0-value-v106,mull=leaf,mulls=256,osteps=12"
 )
 
+FOREST_XRULES = "thestae1+pp4+keep1+combo3"
+
 
 def replace_key(spec: str, key: str, value: str) -> str:
     parts: list[str] = []
@@ -54,10 +56,12 @@ def replace_key(spec: str, key: str, value: str) -> str:
     return ",".join(parts)
 
 
-def m_prime(*, threads: int | None = None) -> str:
+def m_prime(*, threads: int | None = None, xrules: str | None = FOREST_XRULES) -> str:
     spec = M_PRIME
     if threads is not None:
         spec = replace_key(spec, "threads", str(threads))
+    if xrules:
+        spec = replace_key(spec, "xrules", xrules)
     return spec
 
 

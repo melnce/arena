@@ -120,6 +120,10 @@ fn filter_hold(state: &State, me: PlayerId, legal: &[Action], hold: Option<Hold>
     }
 }
 
+/// Roll out one bot turn. Each action goes through
+/// [`run_h0_decision_mode`] → `prepare_roots` → [`filter_cand_xrules`]
+/// on the bot's own root candidates — the same function `bestof` uses.
+/// [`h0_for_plan_rollout`] keeps `xrules` (it only zeros `plan2` / `bestof`).
 fn rollout_bot_turn(
     template: &H0,
     db: &CardDb,
