@@ -1,0 +1,129 @@
+{
+  "n": 375,
+  "n_differ": 252,
+  "games": [
+    "11521841117443136454-8a84d78f",
+    "12508046418180289686-8a84d78f",
+    "15944758092511680544-8a84d78f",
+    "16628220082596107564-8a84d78f",
+    "16993578320705449394-8a84d78f",
+    "17700719212625708145-8a84d78f",
+    "18352423181092851018-8a84d78f",
+    "2670479250868468255-8a84d78f",
+    "5982180466576627350-8a84d78f",
+    "647464537544770275-8a84d78f",
+    "6710131697464182469-8a84d78f",
+    "9571784032197579745-8a84d78f",
+    "9972973583389915328-8a84d78f"
+  ],
+  "hold_thestae": [
+    {
+      "game_id": "12508046418180289686-8a84d78f",
+      "turn": 4,
+      "ply": 18,
+      "human": "play World of Games",
+      "bot": "play Fairy",
+      "differ": true
+    },
+    {
+      "game_id": "15944758092511680544-8a84d78f",
+      "turn": 4,
+      "ply": 24,
+      "human": "play Magachiyo, Aromatic Convict",
+      "bot": "play Crimson Incense",
+      "differ": true
+    },
+    {
+      "game_id": "16993578320705449394-8a84d78f",
+      "turn": 4,
+      "ply": 21,
+      "human": "play World of Games",
+      "bot": "play World of Games",
+      "differ": false
+    },
+    {
+      "game_id": "17700719212625708145-8a84d78f",
+      "turn": 4,
+      "ply": 22,
+      "human": "play Ewiyar, Wind Personified",
+      "bot": "play Sathanid, Eld Lance",
+      "differ": true
+    },
+    {
+      "game_id": "18352423181092851018-8a84d78f",
+      "turn": 4,
+      "ply": 23,
+      "human": "play Thestae, Anathema of Distortion",
+      "bot": "play Fairy",
+      "differ": true
+    },
+    {
+      "game_id": "2670479250868468255-8a84d78f",
+      "turn": 4,
+      "ply": 19,
+      "human": "play Fairy",
+      "bot": "play Moelle, Gloomy Maiden",
+      "differ": true
+    },
+    {
+      "game_id": "5982180466576627350-8a84d78f",
+      "turn": 4,
+      "ply": 17,
+      "human": "play Moelle, Gloomy Maiden",
+      "bot": "play Thestae, Anathema of Distortion",
+      "differ": true
+    },
+    {
+      "game_id": "9571784032197579745-8a84d78f",
+      "turn": 4,
+      "ply": 18,
+      "human": "end turn",
+      "bot": "play Moelle, Gloomy Maiden",
+      "differ": true
+    }
+  ],
+  "moelle_return_diffs": [
+    {
+      "game_id": "16628220082596107564-8a84d78f",
+      "turn": 4,
+      "human": "choose Setus & Maisha, Bladerights",
+      "bot": "choose Fairy"
+    },
+    {
+      "game_id": "16628220082596107564-8a84d78f",
+      "turn": 5,
+      "human": "choose Great Hart of the Glacial Realm",
+      "bot": "choose Ewiyar, Wind Personified"
+    },
+    {
+      "game_id": "16993578320705449394-8a84d78f",
+      "turn": 6,
+      "human": "choose Setus & Maisha, Bladerights",
+      "bot": "choose Thestae, Anathema of Distortion"
+    },
+    {
+      "game_id": "18352423181092851018-8a84d78f",
+      "turn": 5,
+      "human": "choose Virewind Fencer",
+      "bot": "choose Fairy"
+    },
+    {
+      "game_id": "2670479250868468255-8a84d78f",
+      "turn": 5,
+      "human": "choose Lyria, Skydestined",
+      "bot": "choose Fairy"
+    },
+    {
+      "game_id": "9571784032197579745-8a84d78f",
+      "turn": 5,
+      "human": "choose Setus & Maisha, Bladerights",
+      "bot": "choose Moelle, Gloomy Maiden"
+    },
+    {
+      "game_id": "9972973583389915328-8a84d78f",
+      "turn": 5,
+      "human": "choose Setus & Maisha, Bladerights",
+      "bot": "choose Virewind Fencer"
+    }
+  ]
+}
