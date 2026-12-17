@@ -2,8 +2,8 @@
 //! `xrules=cevo+shymmevo+corder+depths+depthsgo`.
 
 use arena_engine::{
-    action_plays_depths, board_kills, calge1_applies, cevo_applies, corder2_applies,
-    corder_applies, danger, depths_applies, depthsgo_applies, filter_cand_xrules,
+    action_plays_depths, board_kills, calge1_affordable, calge1_applies, cevo_applies,
+    corder2_applies, corder_applies, danger, depths_applies, depthsgo_applies, filter_cand_xrules,
     filter_cand_xrules_drops, legal_actions, new_game, own_face_attack, play_game, policy_rng,
     shymmevo_applies, shymmsuper_applies, Action, AnyPolicy, CardDb, End, First, GameConfig, H0Job,
     JobStep, PlayerId, Policy, XRules, BEWITCHING, CALGE, CRYSTALSPAWN, DEPTHS, H0, SHYMM,
@@ -87,6 +87,16 @@ fn set_hand_cost(st: &mut arena_engine::State, me: PlayerId, card: &str, cost: i
     let id = cid(card);
     if let Some(c) = st.player_mut(me).hand.iter_mut().find(|c| c.card == id) {
         c.cost = cost;
+    }
+}
+
+/// Current cost playable by next turn: `<= min(10, pp_max + 1)`.
+fn set_hand_calges_in_reach(st: &mut arena_engine::State, me: PlayerId) {
+    let cap = 10.min(st.player(me).pp_max + 1);
+    for c in &mut st.player_mut(me).hand {
+        if c.card == CALGE {
+            c.cost = cap;
+        }
     }
 }
 
@@ -934,6 +944,7 @@ fn calge1_drops_non_calge_when_one_point_left() {
         let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[]);
         st.player_mut(me).ep = ep;
         st.player_mut(me).sep = sep;
+        set_hand_calges_in_reach(&mut st, me);
         let legal = legal_actions(&db, &st);
         assert_eq!(calge1_applies(&st, me), expect_drop, "ep={ep} sep={sep}");
         let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
@@ -1018,14 +1029,115 @@ fn calge1_off_in_danger() {
     let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[CHEAP]);
     st.player_mut(me).ep = 1;
     st.player_mut(me).sep = 0;
+    set_hand_calges_in_reach(&mut st, me);
     set_hp(&mut st, me, 5);
     assert!(danger(&st, me), "2 attack + 3 >= 5");
+    assert!(!calge1_affordable(&st, me));
     assert!(!calge1_applies(&st, me));
     let legal = legal_actions(&db, &st);
     assert_eq!(
         filter_cand_xrules(&st, me, xrules_named("calge1"), &legal, all_idx(&legal)),
         all_idx(&legal)
     );
+}
+
+#[test]
+fn calge1_expensive_hand_calge_does_not_count() {
+    let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 0;
+    let cap = 10.min(st.player(me).pp_max + 1);
+    set_hand_cost(&mut st, me, CALGE_STR, cap + 1);
+    assert!(
+        st.player(me)
+            .hand
+            .iter()
+            .any(|c| c.card == CALGE && c.cost > cap),
+        "Calge costs more than min(10, pp_max+1)={cap}"
+    );
+    assert!(
+        !calge1_applies(&st, me),
+        "far-too-expensive Calge is not in reach"
+    );
+    let legal = legal_actions(&db, &st);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+    assert_eq!(drops.calge1, 0);
+    assert_eq!(filtered, all_idx(&legal));
+}
+
+#[test]
+fn calge1_two_hand_calges_does_not_drop_with_two_points() {
+    let (db, mut st, me) = setup(7, 7, &[CALGE_STR, CALGE_STR], &[CHEAP], &[]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 1;
+    set_hand_calges_in_reach(&mut st, me);
+    assert_eq!(
+        st.player(me)
+            .hand
+            .iter()
+            .filter(|c| c.card == CALGE)
+            .count(),
+        2
+    );
+    assert_eq!(st.player(me).ep + st.player(me).sep, 2);
+    assert!(
+        !calge1_applies(&st, me),
+        "two points left: do not hold for Calge"
+    );
+    let legal = legal_actions(&db, &st);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+    assert_eq!(drops.calge1, 0);
+    assert_eq!(filtered, all_idx(&legal));
+
+    st.player_mut(me).sep = 0;
+    assert!(
+        calge1_applies(&st, me),
+        "one point: save it no matter how many Calges"
+    );
+    let legal = legal_actions(&db, &st);
+    let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+    assert!(drops.calge1 > 0);
+    for i in &cheap_evo {
+        assert!(!filtered.contains(i), "cheap evolve {i} was kept");
+    }
+}
+
+#[test]
+fn calge1_pressure_on_and_off() {
+    // Two CHEAPs = 4 atk. hp=8: 2*4 >= 8 pressing, danger is 4+3=7 < 8.
+    let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[CHEAP, CHEAP]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 0;
+    set_hand_calges_in_reach(&mut st, me);
+    set_hp(&mut st, me, 8);
+    assert!(!danger(&st, me), "4 attack + 3 < 8");
+    assert!(!calge1_affordable(&st, me), "2 * 4 >= 8");
+    assert!(!calge1_applies(&st, me));
+    let legal = legal_actions(&db, &st);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+    assert_eq!(drops.calge1, 0);
+    assert_eq!(filtered, all_idx(&legal));
+
+    // One CHEAP = 2 atk, default 20 hp: 2*2 < 20, not danger.
+    let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[CHEAP]);
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 0;
+    set_hand_calges_in_reach(&mut st, me);
+    assert!(calge1_affordable(&st, me), "2 * 2 < 20");
+    assert!(calge1_applies(&st, me));
+    let legal = legal_actions(&db, &st);
+    let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
+    let (filtered, drops) =
+        filter_cand_xrules_drops(&st, me, xrules_named("calge1"), &legal, all_idx(&legal));
+    assert!(drops.calge1 > 0);
+    for i in &cheap_evo {
+        assert!(!filtered.contains(i), "cheap evolve {i} was kept");
+    }
 }
 
 #[test]
@@ -1257,6 +1369,7 @@ fn new_rules_empty_list_fallback() {
     let (db, mut st, me) = setup(7, 7, &[CALGE_STR], &[CHEAP], &[]);
     st.player_mut(me).ep = 1;
     st.player_mut(me).sep = 0;
+    set_hand_calges_in_reach(&mut st, me);
     let legal = legal_actions(&db, &st);
     let cheap_evo = evolve_card_idx(&st, me, &legal, cid(CHEAP), false);
     assert!(!cheap_evo.is_empty());

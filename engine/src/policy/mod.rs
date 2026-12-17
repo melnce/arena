@@ -67,11 +67,12 @@ pub use prof::{
 pub use record::{Recorder, Sample};
 pub use xrules::{
     action_plays_calge, action_plays_depths, action_plays_maker, action_plays_printed_one,
-    action_plays_thestae, board_kills, calge1_applies, cevo_applies, combo3_applies,
-    corder2_applies, corder_applies, danger, depths_applies, depthsgo_applies, faith,
-    filter_cand_xrules, filter_cand_xrules_drops, keep1_applies, opp_board_attack, own_face_attack,
-    pp4_applies, shymmevo_applies, shymmsuper_applies, thestae1_applies, XRules, XRulesDrops,
-    ADVENT, BEWITCHING, CALGE, CRYSTALSPAWN, DEPTHS, SHYMM, SHYMM_CREST, THESTAE, THESTAE_CREST,
+    action_plays_thestae, board_kills, calge1_affordable, calge1_applies, cevo_applies,
+    combo3_applies, corder2_applies, corder_applies, danger, depths_applies, depthsgo_applies,
+    faith, filter_cand_xrules, filter_cand_xrules_drops, keep1_applies, opp_board_attack,
+    own_face_attack, pp4_applies, shymmevo_applies, shymmsuper_applies, thestae1_applies, XRules,
+    XRulesDrops, ADVENT, BEWITCHING, CALGE, CRYSTALSPAWN, DEPTHS, SHYMM, SHYMM_CREST, THESTAE,
+    THESTAE_CREST,
 };
 
 use crate::action::Action;
@@ -209,7 +210,7 @@ impl AnyPolicy {
     /// keeps EP/SEP for Calge/Shymm, `shymmevo` super-evolves Shymm,
     /// `corder` plays makers before Calge, `depths` holds a lone Depths,
     /// `depthsgo` refuses End Turn in danger with Depths legal, `calge1`
-    /// keeps the last evolve point for Calge, `corder2` plays a PP-free
+    /// holds the last evolve for a Calge in reach if affordable, `corder2` plays a PP-free
     /// Crystalspawn/Advent before Calge, `shymmsuper` drops a normal Shymm
     /// evolve when that Shymm's Super-Evolve is legal), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
