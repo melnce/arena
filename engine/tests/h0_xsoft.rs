@@ -448,3 +448,126 @@ fn hard_xrules_still_drops_without_xsoft() {
         fires.xrules_pp4 + fires.xrules_keep1 + fires.xrules_combo3 + fires.xrules_thestae1 > 0
     );
 }
+
+fn set_body(st: &mut arena_engine::State, who: PlayerId, slot: u8, atk: i32, def: i32) {
+    let f = st.field_inst_mut(who, slot).unwrap();
+    f.attack = atk;
+    f.defense = def;
+    f.max_defense = def;
+    f.flags.summoning_sick = false;
+    f.flags.attacks_left = 1;
+}
+
+fn lost_thestae_board(db: &CardDb) -> (arena_engine::State, PlayerId) {
+    let mut st = started(db, 9001);
+    let me = PlayerId::A;
+    skip_to_player_turn(db, &mut st, me, 4);
+    clear_hand(&mut st, me);
+    clear_hand(&mut st, me.opponent());
+    put_hand(db, &mut st, me, THESTAE_STR);
+    for _ in 0..5 {
+        let slot = put_field(db, &mut st, me.opponent(), CHEAP);
+        set_body(&mut st, me.opponent(), slot, 20, 20);
+    }
+    st.player_mut(me).leader_defense = 5;
+    let mine = put_field(db, &mut st, me, CHEAP);
+    set_body(&mut st, me, mine, 1, 1);
+    give_pp(&mut st, me, 10, 10);
+    st.player_mut(me).ep = 2;
+    (st, me)
+}
+
+fn holdback_thestae_board(db: &CardDb) -> (arena_engine::State, PlayerId) {
+    let mut st = started(db, 42);
+    let me = PlayerId::A;
+    skip_to_player_turn(db, &mut st, me, 4);
+    clear_hand(&mut st, me);
+    clear_hand(&mut st, me.opponent());
+    put_hand(db, &mut st, me, THESTAE_STR);
+    let mine = put_field(db, &mut st, me, CHEAP);
+    set_body(&mut st, me, mine, 3, 3);
+    if let Some(f) = st.field_inst_mut(me, mine) {
+        f.evolved = true;
+        f.traits.cant_attack_leader = Some(true);
+    }
+    let opp = put_field(db, &mut st, me.opponent(), CHEAP);
+    set_body(&mut st, me.opponent(), opp, 1, 1);
+    give_pp(&mut st, me, 6, 10);
+    st.player_mut(me.opponent()).leader_defense = 20;
+    st.player_mut(me).ep = 2;
+    (st, me)
+}
+
+#[test]
+fn xsoft_lost_rerank_skips_marked_thestae() {
+    let db = load_db();
+    let (st, me) = lost_thestae_board(&db);
+    let legal = legal_actions(&db, &st);
+    assert!(thestae1_applies(&st, me, &legal));
+    assert!(legal.iter().any(|a| action_plays_thestae(&st, me, a)));
+    let spec = "h0:value=v0,olethal=1,horizon=3,depth=3,k=1,nodes=512,hbcheck=0,hbk=0,info=all,wv=400,lostrank=200,xrules=thestae1,xsoft=10000";
+    let mut h = parse_h0(spec);
+    h.arm_explain();
+    let mut rng = policy_rng(77);
+    let pick = h.choose(&db, &st, &legal, &mut rng);
+    let rec = h.take_explain().expect("explain");
+    assert!(
+        rec.lost_rerank.is_some(),
+        "lost rerank should fire on this board"
+    );
+    assert!(
+        !action_plays_thestae(&st, me, &legal[pick]),
+        "lost rerank must not play marked Thestae"
+    );
+    assert!(
+        h.stats.xsoft_post_blocked >= 1,
+        "lostrank would have chosen Thestae and must be counted"
+    );
+}
+
+#[test]
+fn xsoft_holdback_skips_marked_play() {
+    let db = load_db();
+    let (st, me) = holdback_thestae_board(&db);
+    let legal = legal_actions(&db, &st);
+    assert!(thestae1_applies(&st, me, &legal));
+    assert!(legal.iter().any(|a| matches!(a, Action::EndTurn)));
+    assert!(legal.iter().any(|a| action_plays_thestae(&st, me, a)));
+    let spec = "h0:value=v0,nodes=64,k=1,threads=1,hbcheck=2000,hbk=16,xrules=thestae1,xsoft=10000";
+    let mut h = parse_h0(spec);
+    h.arm_explain();
+    let mut rng = policy_rng(1);
+    let pick = h.choose(&db, &st, &legal, &mut rng);
+    let rec = h.take_explain().expect("explain");
+    assert!(
+        !action_plays_thestae(&st, me, &legal[pick]),
+        "holdback must not play marked Thestae; path={:?} pick={pick}",
+        rec.path
+    );
+    let hard = "h0:value=v0,nodes=64,k=1,threads=1,hbcheck=2000,hbk=16,xrules=thestae1";
+    let hard_pick = choose_idx(hard, &db, &st, 1);
+    assert!(
+        !action_plays_thestae(&st, me, &legal[hard_pick]),
+        "hard filter baseline"
+    );
+}
+
+#[test]
+fn xsoft_override_survives_post_pick() {
+    let (db, st, me) = setup_thestae();
+    let legal = legal_actions(&db, &st);
+    assert!(thestae1_applies(&st, me, &legal));
+    let spec = "h0:value=v0,nodes=32,k=1,threads=1,hbcheck=2000,hbk=16,lostrank=200,xrules=thestae1,xsoft=0";
+    let mut h = parse_h0(spec);
+    h.arm_explain();
+    let mut rng = policy_rng(1);
+    let pick = h.choose(&db, &st, &legal, &mut rng);
+    let rec = h.take_explain().expect("explain");
+    if rec.xsoft.as_ref().is_some_and(|x| x.r#override) {
+        assert!(
+            action_plays_thestae(&st, me, &legal[pick]),
+            "override must still play marked Thestae"
+        );
+        assert!(h.stats.xsoft_override_thestae1 >= 1);
+    }
+}

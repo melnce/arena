@@ -175,6 +175,7 @@ fn accum_xsoft_stats(dst: &mut SearchStats, src: &SearchStats) {
     dst.xsoft_gap_n += src.xsoft_gap_n;
     dst.xsoft_gap_sum += src.xsoft_gap_sum;
     dst.xsoft_gaps.extend_from_slice(&src.xsoft_gaps);
+    dst.xsoft_post_blocked += src.xsoft_post_blocked;
 }
 
 fn rollout_bot_turn(

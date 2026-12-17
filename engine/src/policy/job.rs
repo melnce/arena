@@ -609,6 +609,58 @@ fn apply_xsoft_argmax(
     }
 }
 
+/// Unmarked subset indices, plus the current pick (so an override stays eligible).
+/// `None` = no restriction (xsoft off, or every scored candidate is marked).
+fn xsoft_post_allow(xsoft: Option<f32>, marks: &[XRulesMark], pick_j: usize) -> Option<Vec<bool>> {
+    if xsoft.is_none() || marks.is_empty() {
+        return None;
+    }
+    if marks.iter().all(|m| m.any()) {
+        return None;
+    }
+    let mut allow: Vec<bool> = marks.iter().map(|m| !m.any()).collect();
+    if let Some(a) = allow.get_mut(pick_j) {
+        *a = true;
+    }
+    Some(allow)
+}
+
+/// If a post-pick path proposed a disallowed (marked) subset index, count a
+/// block and take the best allowed index from `aggregates`, else `fallback_j`.
+fn xsoft_post_rerank(
+    proposed_j: usize,
+    aggregates: &[f32],
+    allow: Option<&[bool]>,
+    fallback_j: usize,
+    stats: &mut SearchStats,
+) -> usize {
+    let Some(allow) = allow else {
+        return proposed_j;
+    };
+    if allow.get(proposed_j) == Some(&true) {
+        return proposed_j;
+    }
+    stats.xsoft_post_blocked += 1;
+    let mut best_j = fallback_j;
+    let mut best_v = f32::NEG_INFINITY;
+    let mut any = false;
+    for (j, &v) in aggregates.iter().enumerate() {
+        if allow.get(j) != Some(&true) {
+            continue;
+        }
+        if !any || v > best_v {
+            best_v = v;
+            best_j = j;
+            any = true;
+        }
+    }
+    if any {
+        best_j
+    } else {
+        fallback_j
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn pick_after_world_merge(
     h: &mut H0,
@@ -691,6 +743,11 @@ fn pick_after_world_merge(
         }
     }
     let mut xsoft_stats = SearchStats::default();
+    let xsoft_marks = if h.xsoft.is_some() && any_scored {
+        mark_cand_xrules(state, me, h.xrules, legal, cand)
+    } else {
+        Vec::new()
+    };
     if any_scored {
         let pess = h.pess;
         let spreadpess = h.spreadpess;
@@ -712,6 +769,7 @@ fn pick_after_world_merge(
             explain_rec,
         );
     }
+    let xsoft_allow = xsoft_post_allow(h.xsoft, &xsoft_marks, best_i);
     if any_scored {
         const LETHAL_EPS: f32 = 1e-3;
         for (j, &c) in n.iter().enumerate() {
@@ -748,6 +806,13 @@ fn pick_after_world_merge(
                 h.beam,
                 dec_stats,
             ) {
+                let j = xsoft_post_rerank(
+                    j,
+                    &aggregates,
+                    xsoft_allow.as_deref(),
+                    best_i,
+                    &mut xsoft_stats,
+                );
                 lost_rerank_rec = Some(LostRerankRecord {
                     aggregates,
                     nodes: spent,
@@ -799,6 +864,7 @@ fn pick_after_world_merge(
                 h.hres,
                 explain_rec,
                 dec_stats,
+                xsoft_allow.as_deref(),
             ) {
                 chosen_idx = idx;
                 lv = new_lv;
@@ -824,6 +890,7 @@ fn pick_after_world_merge(
                 obeam,
                 explain_rec,
                 dec_stats,
+                xsoft_allow.as_deref(),
             ) {
                 chosen_idx = idx;
                 lv = new_lv;
