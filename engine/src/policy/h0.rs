@@ -830,6 +830,18 @@ pub struct SearchStats {
     /// Root candidates dropped by `xrules=combo3`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_combo3: u64,
+    /// Two-turn plan candidates scored (plain + holds).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plan2_candidates: u64,
+    /// Hold-back variants derived from the plain plan.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plan2_holds: u64,
+    /// Two-turn judge deals (`plan2k` per candidate).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plan2_judge_calls: u64,
+    /// Hold-back variants whose paired mean did not beat the base by `plan2se` SE.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plan2_se_rejects: u64,
 }
 
 impl SearchStats {
@@ -920,6 +932,10 @@ impl SearchStats {
         self.xrules_pp4 += other.xrules_pp4;
         self.xrules_keep1 += other.xrules_keep1;
         self.xrules_combo3 += other.xrules_combo3;
+        self.plan2_candidates += other.plan2_candidates;
+        self.plan2_holds += other.plan2_holds;
+        self.plan2_judge_calls += other.plan2_judge_calls;
+        self.plan2_se_rejects += other.plan2_se_rejects;
     }
 }
 
@@ -1148,6 +1164,16 @@ pub struct H0 {
     pub bestofk: u32,
     /// Re-plans allowed per turn after divergence. Default `2`.
     pub bestofre: u32,
+    /// Two-turn planning (`0` = off). Default `0`. Replaces `bestof` when on.
+    pub plan2: u32,
+    /// Fresh deals of remaining hidden cards per two-turn judge. Default `8`.
+    pub plan2k: u32,
+    /// Max hold-back variants of the plain plan. Default `2`.
+    pub plan2v: u32,
+    /// Node cap for variant T0 and next-turn rollouts (`0` = `nodes/8`). Default `0`.
+    pub plan2n: u32,
+    /// Variant kept only if paired mean-diff exceeds this many SE. Default `1`.
+    pub plan2se: f32,
     /// In-flight turn plan (`bestof>1` only; not in `spec()`).
     pub(crate) bestof_runtime: job::bestof::BestofRuntime,
 }
@@ -1224,6 +1250,11 @@ impl Default for H0 {
             bestof: 1,
             bestofk: 16,
             bestofre: 2,
+            plan2: 0,
+            plan2k: 8,
+            plan2v: 2,
+            plan2n: 0,
+            plan2se: 1.0,
             bestof_runtime: job::bestof::BestofRuntime::default(),
         }
     }
@@ -1500,6 +1531,61 @@ impl H0 {
         self.stats.nodes += u64::from(nodes);
         self.stats.accum(&stats);
         v
+    }
+
+    /// Advance `state` through the opponent's remaining turn using the
+    /// greedy reply (`odepth = 0` path: `greedy_until_end` / `omacro`).
+    /// Used by two-turn planning to continue a plan copy; `oopen` is a
+    /// scoring overlay and is not applied as a unique line.
+    pub(crate) fn apply_opponent_reply(&mut self, db: &CardDb, state: &mut State, me: PlayerId) {
+        if state.winner.is_some() || matches!(state.phase, Phase::Terminal) {
+            return;
+        }
+        if acting_player(state) == me {
+            return;
+        }
+        let mut nodes = 0u32;
+        let root_vocab = self.root_vocab(state);
+        let eval = self.evaluator(db, &root_vocab);
+        let line = [line_key(state)];
+        if eval.omacro {
+            greedy_until_end_omacro(
+                db,
+                state,
+                me.opponent(),
+                me,
+                &mut nodes,
+                self.node_cap,
+                &line,
+                eval,
+                None,
+                0,
+            );
+        } else {
+            greedy_until_end(
+                db,
+                state,
+                me.opponent(),
+                me,
+                &mut nodes,
+                self.node_cap,
+                &line,
+                eval,
+                None,
+                eval.fuseguard,
+                0,
+            );
+        }
+        self.stats.nodes += u64::from(nodes);
+        if acting_player(state) == me.opponent()
+            && state.winner.is_none()
+            && !matches!(state.phase, Phase::Terminal)
+        {
+            let legal = legal_actions(db, state);
+            if let Some(end) = legal.into_iter().find(|a| matches!(a, Action::EndTurn)) {
+                let _ = apply(db, state, end);
+            }
+        }
     }
 
     pub fn reset_stats(&mut self) {

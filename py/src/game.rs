@@ -5,9 +5,10 @@ use std::sync::{Arc, OnceLock};
 use arena_engine::trace::NeutralAction;
 use arena_engine::trace::Pick;
 use arena_engine::{
-    apply_neutral, by_name, determinize_block, encode_version, encode_with_vocab, legal_actions,
-    legal_actions_neutral, names, new_game, policy_rng, snapshot_json, to_neutral, vocab,
-    AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase, PlayerId, Policy,
+    acting_player, apply, apply_neutral, by_name, determinize_block, encode_version,
+    encode_with_vocab, legal_actions, legal_actions_neutral, names, new_game, policy_rng,
+    snapshot_json, to_neutral, vocab, AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig,
+    GameRng, Phase, PlayerId, Policy, MAX_ACTIONS, MAX_TURNS,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -493,6 +494,100 @@ impl PyGame {
             _ => Err(py_err_msg(format!(
                 "determinize requires an h0 policy, got {policy}"
             ))),
+        }
+    }
+
+    /// Play the acting player's remaining turn with one persistent policy.
+    /// `plan2` / `bestof` follow the plan across actions (unlike `bot_action`).
+    fn bot_turn<'py>(
+        &mut self,
+        py: Python<'py>,
+        policy: &str,
+        seed: u64,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let available = serde_json::to_string(names()).unwrap_or_else(|_| "[]".into());
+        let parsed = AnyPolicy::parse_spec(policy).map_err(|e| {
+            py_err_msg(format!(
+                "unknown policy {policy}; available {available}: {e}"
+            ))
+        })?;
+        let mut rng = policy_rng(seed);
+        let me = acting_player(&self.state);
+        let turn = self.state.turn;
+        let mut actions_json = Vec::new();
+        let mut n_actions = 0u32;
+        match parsed {
+            AnyPolicy::H0(mut h0) => {
+                while self.state.turn == turn
+                    && self.state.winner.is_none()
+                    && !matches!(self.state.phase, Phase::Terminal)
+                    && acting_player(&self.state) == me
+                    && n_actions < MAX_ACTIONS
+                    && self.state.turn <= MAX_TURNS
+                {
+                    let legal = legal_actions(&self.db, &self.state);
+                    if legal.is_empty() {
+                        break;
+                    }
+                    let idx = h0
+                        .choose(&self.db, &self.state, &legal, &mut rng)
+                        .min(legal.len().saturating_sub(1));
+                    let chosen = to_neutral(&self.state, &legal[idx]);
+                    actions_json
+                        .push(serde_json::to_value(&chosen).unwrap_or(serde_json::Value::Null));
+                    apply(&self.db, &mut self.state, legal[idx].clone()).map_err(py_err_illegal)?;
+                    n_actions += 1;
+                }
+                let stats = serde_json::to_value(&h0.stats).unwrap_or(serde_json::Value::Null);
+                value_to_py(
+                    py,
+                    &serde_json::json!({
+                        "actions": actions_json,
+                        "followed": h0.stats.bestof_steps_followed,
+                        "plans": h0.stats.bestof_plans,
+                        "values": h0.bestof_plan_values(),
+                        "kept": h0.bestof_kept_index(),
+                        "holds": h0.stats.plan2_holds,
+                        "candidates": h0.stats.plan2_candidates,
+                        "stats": stats,
+                    }),
+                )
+            }
+            other => {
+                let mut boxed: Box<dyn Policy> = Box::new(other);
+                while self.state.turn == turn
+                    && self.state.winner.is_none()
+                    && !matches!(self.state.phase, Phase::Terminal)
+                    && acting_player(&self.state) == me
+                    && n_actions < MAX_ACTIONS
+                    && self.state.turn <= MAX_TURNS
+                {
+                    let legal = legal_actions(&self.db, &self.state);
+                    if legal.is_empty() {
+                        break;
+                    }
+                    let idx = boxed
+                        .choose(&self.db, &self.state, &legal, &mut rng)
+                        .min(legal.len().saturating_sub(1));
+                    let chosen = to_neutral(&self.state, &legal[idx]);
+                    actions_json
+                        .push(serde_json::to_value(&chosen).unwrap_or(serde_json::Value::Null));
+                    apply(&self.db, &mut self.state, legal[idx].clone()).map_err(py_err_illegal)?;
+                    n_actions += 1;
+                }
+                value_to_py(
+                    py,
+                    &serde_json::json!({
+                        "actions": actions_json,
+                        "followed": 0,
+                        "plans": 0,
+                        "values": [],
+                        "kept": 0,
+                        "holds": 0,
+                        "candidates": 0,
+                    }),
+                )
+            }
         }
     }
 

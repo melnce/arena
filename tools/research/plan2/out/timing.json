@@ -1,0 +1,320 @@
+{
+  "spec_a": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,osteps=12,bestof=2",
+  "spec_b": "h0:nodes=32000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=4,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,osteps=12,plan2=1,plan2k=1,plan2v=2",
+  "threads": 4,
+  "bestof_ms": {
+    "n": 30,
+    "mean": 1207.274166800001,
+    "median": 521.1307465001482,
+    "p90": 3179.248593000011
+  },
+  "plan2_ms": {
+    "n": 30,
+    "mean": 1503.6684346999816,
+    "median": 880.8492095001839,
+    "p90": 4101.328658000057
+  },
+  "rows": [
+    {
+      "i": 0,
+      "turn": 3,
+      "ms_bestof": 615.3727690002597,
+      "ms_plan2": 914.0242620001118,
+      "followed_a": 4,
+      "followed_b": 4,
+      "candidates_b": 2,
+      "holds_b": 1
+    },
+    {
+      "i": 1,
+      "turn": 3,
+      "ms_bestof": 34.05410100003792,
+      "ms_plan2": 309.35589699993216,
+      "followed_a": 2,
+      "followed_b": 2,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 2,
+      "turn": 3,
+      "ms_bestof": 13.54111799992097,
+      "ms_plan2": 379.65094199989835,
+      "followed_a": 1,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 3,
+      "turn": 3,
+      "ms_bestof": 102.46385099981126,
+      "ms_plan2": 237.80440200016528,
+      "followed_a": 1,
+      "followed_b": 2,
+      "candidates_b": 2,
+      "holds_b": 1
+    },
+    {
+      "i": 4,
+      "turn": 3,
+      "ms_bestof": 71.32865400035371,
+      "ms_plan2": 160.61739600036162,
+      "followed_a": 1,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 5,
+      "turn": 3,
+      "ms_bestof": 60.39867099980256,
+      "ms_plan2": 219.29094400002214,
+      "followed_a": 1,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 6,
+      "turn": 4,
+      "ms_bestof": 3318.5020089999853,
+      "ms_plan2": 4383.317073999933,
+      "followed_a": 8,
+      "followed_b": 8,
+      "candidates_b": 3,
+      "holds_b": 2
+    },
+    {
+      "i": 7,
+      "turn": 4,
+      "ms_bestof": 579.6857350001119,
+      "ms_plan2": 2720.485923999604,
+      "followed_a": 4,
+      "followed_b": 4,
+      "candidates_b": 2,
+      "holds_b": 1
+    },
+    {
+      "i": 8,
+      "turn": 4,
+      "ms_bestof": 142.16268899963325,
+      "ms_plan2": 1087.8098919997683,
+      "followed_a": 2,
+      "followed_b": 2,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 9,
+      "turn": 4,
+      "ms_bestof": 71.15760299984686,
+      "ms_plan2": 931.1102500000743,
+      "followed_a": 1,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 10,
+      "turn": 4,
+      "ms_bestof": 3179.248593000011,
+      "ms_plan2": 2294.1055460000825,
+      "followed_a": 5,
+      "followed_b": 5,
+      "candidates_b": 2,
+      "holds_b": 1
+    },
+    {
+      "i": 11,
+      "turn": 4,
+      "ms_bestof": 1009.8283440001978,
+      "ms_plan2": 548.4329780001644,
+      "followed_a": 3,
+      "followed_b": 4,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 12,
+      "turn": 4,
+      "ms_bestof": 608.1287689999044,
+      "ms_plan2": 1424.1542479999225,
+      "followed_a": 2,
+      "followed_b": 2,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 13,
+      "turn": 4,
+      "ms_bestof": 462.5757580001846,
+      "ms_plan2": 760.7357789997877,
+      "followed_a": 2,
+      "followed_b": 2,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 14,
+      "turn": 4,
+      "ms_bestof": 81.12751599992407,
+      "ms_plan2": 429.47499599995353,
+      "followed_a": 1,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 15,
+      "turn": 5,
+      "ms_bestof": 3466.2274820002494,
+      "ms_plan2": 3303.471618000003,
+      "followed_a": 7,
+      "followed_b": 7,
+      "candidates_b": 3,
+      "holds_b": 2
+    },
+    {
+      "i": 16,
+      "turn": 5,
+      "ms_bestof": 2483.7199239996153,
+      "ms_plan2": 4901.503861000037,
+      "followed_a": 6,
+      "followed_b": 6,
+      "candidates_b": 2,
+      "holds_b": 1
+    },
+    {
+      "i": 17,
+      "turn": 5,
+      "ms_bestof": 6844.5329969999875,
+      "ms_plan2": 4386.727443999916,
+      "followed_a": 6,
+      "followed_b": 9,
+      "candidates_b": 4,
+      "holds_b": 2
+    },
+    {
+      "i": 18,
+      "turn": 5,
+      "ms_bestof": 2885.342719000164,
+      "ms_plan2": 4101.328658000057,
+      "followed_a": 6,
+      "followed_b": 5,
+      "candidates_b": 2,
+      "holds_b": 1
+    },
+    {
+      "i": 19,
+      "turn": 5,
+      "ms_bestof": 977.8645000001234,
+      "ms_plan2": 847.674157000256,
+      "followed_a": 4,
+      "followed_b": 4,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 20,
+      "turn": 5,
+      "ms_bestof": 206.23442499982048,
+      "ms_plan2": 674.5163489999868,
+      "followed_a": 2,
+      "followed_b": 2,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 21,
+      "turn": 5,
+      "ms_bestof": 87.87128099993424,
+      "ms_plan2": 480.3607989997545,
+      "followed_a": 2,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 22,
+      "turn": 5,
+      "ms_bestof": 62.37501000032353,
+      "ms_plan2": 741.3228390000768,
+      "followed_a": 1,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 23,
+      "turn": 5,
+      "ms_bestof": 2538.536170000043,
+      "ms_plan2": 2825.1093359999686,
+      "followed_a": 9,
+      "followed_b": 5,
+      "candidates_b": 3,
+      "holds_b": 2
+    },
+    {
+      "i": 24,
+      "turn": 5,
+      "ms_bestof": 1136.089962999904,
+      "ms_plan2": 1102.682232999996,
+      "followed_a": 5,
+      "followed_b": 5,
+      "candidates_b": 2,
+      "holds_b": 1
+    },
+    {
+      "i": 25,
+      "turn": 5,
+      "ms_bestof": 249.6008449998044,
+      "ms_plan2": 292.44629599998007,
+      "followed_a": 3,
+      "followed_b": 3,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 26,
+      "turn": 5,
+      "ms_bestof": 138.06496200004403,
+      "ms_plan2": 201.85776499965868,
+      "followed_a": 2,
+      "followed_b": 2,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 27,
+      "turn": 5,
+      "ms_bestof": 63.10886400024174,
+      "ms_plan2": 353.8924169997699,
+      "followed_a": 1,
+      "followed_b": 1,
+      "candidates_b": 1,
+      "holds_b": 0
+    },
+    {
+      "i": 28,
+      "turn": 6,
+      "ms_bestof": 3042.2799110001506,
+      "ms_plan2": 2535.44995700031,
+      "followed_a": 9,
+      "followed_b": 9,
+      "candidates_b": 3,
+      "holds_b": 2
+    },
+    {
+      "i": 29,
+      "turn": 6,
+      "ms_bestof": 1686.7997709996416,
+      "ms_plan2": 1561.3387819998934,
+      "followed_a": 4,
+      "followed_b": 6,
+      "candidates_b": 2,
+      "holds_b": 1
+    }
+  ],
+  "plan2_over_bestof": 1.2455070074808299
+}

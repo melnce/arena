@@ -98,6 +98,12 @@ pub fn refuse_bestof(spec: &str, where_: &str) -> Result<(), String> {
                 h.bestof
             ));
         }
+        if h.plan2 > 0 {
+            return Err(format!(
+                "{where_} does not support plan2>0 (got plan2={})",
+                h.plan2
+            ));
+        }
     }
     Ok(())
 }
@@ -200,16 +206,16 @@ pub fn plan_base_from_spec(
 }
 
 #[derive(Clone, Debug)]
-struct PlanStep {
-    view_key: u64,
-    action: Action,
+pub(crate) struct PlanStep {
+    pub(crate) view_key: u64,
+    pub(crate) action: Action,
 }
 
 #[derive(Clone, Debug)]
-struct ActivePlan {
-    judged_value: f32,
-    steps: Vec<PlanStep>,
-    step_ix: usize,
+pub(crate) struct ActivePlan {
+    pub(crate) judged_value: f32,
+    pub(crate) steps: Vec<PlanStep>,
+    pub(crate) step_ix: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -222,8 +228,8 @@ pub struct BestofRuntime {
     /// Once the re-plan budget is spent (or the first plan diverged with
     /// `bestofre=0`), later decisions this turn must not plan again.
     planning_closed: bool,
-    last_values: Vec<f32>,
-    last_kept: u32,
+    pub(crate) last_values: Vec<f32>,
+    pub(crate) last_kept: u32,
 }
 
 impl Default for BestofRuntime {
@@ -281,12 +287,13 @@ impl BestofRuntime {
 }
 
 fn plan_enabled(h: &H0) -> bool {
-    h.bestof > 1
+    h.plan2 > 0 || h.bestof > 1
 }
 
-fn h0_for_plan_rollout(h: &H0) -> H0 {
+pub(crate) fn h0_for_plan_rollout(h: &H0) -> H0 {
     let mut c = h.clone();
     c.bestof = 1;
+    c.plan2 = 0;
     c.bestof_runtime = BestofRuntime::default();
     c.reset_turn_world_cache();
     c.last_value = None;
@@ -390,6 +397,9 @@ fn make_plan(
     me: crate::ids::PlayerId,
     rng: &mut Xoshiro256ss,
 ) -> ActivePlan {
+    if h.plan2 > 0 {
+        return super::plan2::make_plan2(h, db, state, me, rng);
+    }
     let plan_seed = rng.next_u64();
     let base = plan_deal_base(h, state, me, plan_seed);
     let n = h.bestof;
