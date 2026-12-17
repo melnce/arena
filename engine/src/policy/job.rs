@@ -16,10 +16,12 @@ use crate::rng::{policy_rng, Xoshiro256ss};
 use crate::state::{Phase, State};
 
 use crate::policy::explain::{
-    CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord, PvEnd, PvTracker,
+    CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord, PvEnd, PvTracker, XSoftExplain,
 };
 use crate::policy::fuse_guard::filter_cand_fuseguard;
-use crate::policy::xrules::filter_cand_xrules_drops;
+use crate::policy::xrules::{
+    filter_cand_xrules_drops, mark_cand_xrules, xsoft_resolve, XRulesMark,
+};
 
 use super::prof::{self, Zone, ZoneGuard};
 #[cfg(not(target_arch = "wasm32"))]
@@ -123,11 +125,201 @@ fn merge_world_results(
     world_nodes_sum
 }
 
+fn argmax_among(
+    n: &[u32],
+    votes: &[u32],
+    wargmax: bool,
+    agg: impl Fn(usize) -> f32,
+    allow: impl Fn(usize) -> bool,
+) -> Option<(usize, f32)> {
+    if wargmax {
+        let mut max_votes = 0u32;
+        let mut vote_winners: Vec<usize> = Vec::new();
+        for (j, &v) in votes.iter().enumerate() {
+            if n[j] == 0 || !allow(j) {
+                continue;
+            }
+            if v > max_votes {
+                max_votes = v;
+                vote_winners.clear();
+                vote_winners.push(j);
+            } else if v == max_votes {
+                vote_winners.push(j);
+            }
+        }
+        let mut best_i = 0usize;
+        let mut best_v = f32::NEG_INFINITY;
+        let mut any = false;
+        for &j in &vote_winners {
+            let v = agg(j);
+            if !any || v > best_v || (v == best_v && j < best_i) {
+                best_v = v;
+                best_i = j;
+                any = true;
+            }
+        }
+        any.then_some((best_i, best_v))
+    } else {
+        let mut best_i = 0usize;
+        let mut best_v = f32::NEG_INFINITY;
+        let mut any = false;
+        for (j, &c) in n.iter().enumerate() {
+            if c == 0 || !allow(j) {
+                continue;
+            }
+            let v = agg(j);
+            if !any || v > best_v {
+                best_v = v;
+                best_i = j;
+                any = true;
+            }
+        }
+        any.then_some((best_i, best_v))
+    }
+}
+
+fn record_xsoft_stats(
+    stats: &mut SearchStats,
+    mark: XRulesMark,
+    override_: bool,
+    gap: Option<f32>,
+) {
+    if mark.thestae1 {
+        stats.xsoft_marked_best_thestae1 += 1;
+        if override_ {
+            stats.xsoft_override_thestae1 += 1;
+        }
+    }
+    if mark.pp4 {
+        stats.xsoft_marked_best_pp4 += 1;
+        if override_ {
+            stats.xsoft_override_pp4 += 1;
+        }
+    }
+    if mark.keep1 {
+        stats.xsoft_marked_best_keep1 += 1;
+        if override_ {
+            stats.xsoft_override_keep1 += 1;
+        }
+    }
+    if mark.combo3 {
+        stats.xsoft_marked_best_combo3 += 1;
+        if override_ {
+            stats.xsoft_override_combo3 += 1;
+        }
+    }
+    if let Some(g) = gap {
+        stats.xsoft_gap_n += 1;
+        stats.xsoft_gap_sum += g;
+        stats.xsoft_gaps.push(g);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_xsoft_argmax(
+    xsoft: Option<f32>,
+    xrules: crate::policy::xrules::XRules,
+    stats: &mut SearchStats,
+    state: &State,
+    me: PlayerId,
+    legal: &[Action],
+    cand: &[usize],
+    n: &[u32],
+    votes: &[u32],
+    wargmax: bool,
+    agg: impl Fn(usize) -> f32,
+    best_i: &mut usize,
+    best_v: &mut f32,
+    explain_rec: &mut Option<ExplainRecord>,
+) {
+    let Some(margin) = xsoft else {
+        return;
+    };
+    let marks = mark_cand_xrules(state, me, xrules, legal, cand);
+    let marked_best = marks.get(*best_i).copied().unwrap_or_default();
+    let best_ok = argmax_among(n, votes, wargmax, &agg, |j| {
+        !marks.get(j).is_some_and(|m| m.any())
+    });
+    let resolved = xsoft_resolve((*best_i, *best_v), best_ok, marked_best, margin);
+    record_xsoft_stats(stats, marked_best, resolved.override_, resolved.gap);
+    if let Some(rec) = explain_rec.as_mut() {
+        rec.xsoft = Some(XSoftExplain {
+            margin,
+            best_index: cand.get(*best_i).copied().unwrap_or(*best_i),
+            best_ok_index: best_ok.and_then(|(j, _)| cand.get(j).copied()),
+            best_v: *best_v,
+            best_ok_v: best_ok.map(|(_, v)| v),
+            gap: resolved.gap,
+            r#override: resolved.override_,
+            all_marked: resolved.all_marked,
+        });
+    }
+    *best_i = resolved.pick_j;
+    if let Some((ok_j, ok_v)) = best_ok {
+        if resolved.pick_j == ok_j {
+            *best_v = ok_v;
+        }
+    }
+}
+
+/// Unmarked subset indices, plus the current pick (so an override stays eligible).
+/// `None` = no restriction (xsoft off, or every scored candidate is marked).
+fn xsoft_post_allow(xsoft: Option<f32>, marks: &[XRulesMark], pick_j: usize) -> Option<Vec<bool>> {
+    if xsoft.is_none() || marks.is_empty() {
+        return None;
+    }
+    if marks.iter().all(|m| m.any()) {
+        return None;
+    }
+    let mut allow: Vec<bool> = marks.iter().map(|m| !m.any()).collect();
+    if let Some(a) = allow.get_mut(pick_j) {
+        *a = true;
+    }
+    Some(allow)
+}
+
+/// If a post-pick path proposed a disallowed (marked) subset index, count a
+/// block and take the best allowed index from `aggregates`, else `fallback_j`.
+fn xsoft_post_rerank(
+    proposed_j: usize,
+    aggregates: &[f32],
+    allow: Option<&[bool]>,
+    fallback_j: usize,
+    stats: &mut SearchStats,
+) -> usize {
+    let Some(allow) = allow else {
+        return proposed_j;
+    };
+    if allow.get(proposed_j) == Some(&true) {
+        return proposed_j;
+    }
+    stats.xsoft_post_blocked += 1;
+    let mut best_j = fallback_j;
+    let mut best_v = f32::NEG_INFINITY;
+    let mut any = false;
+    for (j, &v) in aggregates.iter().enumerate() {
+        if allow.get(j) != Some(&true) {
+            continue;
+        }
+        if !any || v > best_v {
+            best_v = v;
+            best_j = j;
+            any = true;
+        }
+    }
+    if any {
+        best_j
+    } else {
+        fallback_j
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn pick_after_world_merge(
     h: &mut H0,
     db: &CardDb,
     state: &State,
+    legal: &[Action],
     roots: &[State],
     subset: &[Action],
     cand: &[usize],
@@ -203,6 +395,34 @@ fn pick_after_world_merge(
             }
         }
     }
+    let mut xsoft_stats = SearchStats::default();
+    let xsoft_marks = if h.xsoft.is_some() && any_scored {
+        mark_cand_xrules(state, me, h.xrules, legal, cand)
+    } else {
+        Vec::new()
+    };
+    if any_scored {
+        let pess = h.pess;
+        let spreadpess = h.spreadpess;
+        let wv = h.wv;
+        apply_xsoft_argmax(
+            h.xsoft,
+            h.xrules,
+            &mut xsoft_stats,
+            state,
+            me,
+            legal,
+            cand,
+            n,
+            votes,
+            wargmax,
+            |j| root_agg_spread(acc[j], n[j], worst[j], best[j], pess, spreadpess, wv),
+            &mut best_i,
+            &mut best_v,
+            explain_rec,
+        );
+    }
+    let xsoft_allow = xsoft_post_allow(h.xsoft, &xsoft_marks, best_i);
     if any_scored {
         const LETHAL_EPS: f32 = 1e-3;
         for (j, &c) in n.iter().enumerate() {
@@ -239,6 +459,13 @@ fn pick_after_world_merge(
                 h.beam,
                 dec_stats,
             ) {
+                let j = xsoft_post_rerank(
+                    j,
+                    &aggregates,
+                    xsoft_allow.as_deref(),
+                    best_i,
+                    &mut xsoft_stats,
+                );
                 lost_rerank_rec = Some(LostRerankRecord {
                     aggregates,
                     nodes: spent,
@@ -290,6 +517,7 @@ fn pick_after_world_merge(
                 h.hres,
                 explain_rec,
                 dec_stats,
+                xsoft_allow.as_deref(),
             ) {
                 chosen_idx = idx;
                 lv = new_lv;
@@ -315,6 +543,7 @@ fn pick_after_world_merge(
                 obeam,
                 explain_rec,
                 dec_stats,
+                xsoft_allow.as_deref(),
             ) {
                 chosen_idx = idx;
                 lv = new_lv;
@@ -327,6 +556,7 @@ fn pick_after_world_merge(
     };
     h.stats.pairs_skipped += pairs_skipped_add;
     h.stats.unscored += unscored_inc;
+    h.stats.accum(&xsoft_stats);
     h.last_value = Some(pick_last_value);
     if let Some(rec) = explain_rec {
         rec.chosen_index = chosen;
@@ -597,7 +827,7 @@ pub(super) fn run_h0_decision_mode(
             rec.path = ChoosePath::OnePly;
         }
         let mut tie_set = Vec::new();
-        let (j, v) = one_ply(
+        let ply = one_ply(
             &roots,
             db,
             &subset,
@@ -611,6 +841,28 @@ pub(super) fn run_h0_decision_mode(
             } else {
                 None
             },
+        );
+        let mut j = ply.best_i;
+        let mut v = ply.best_v;
+        let votes = vec![0u32; ply.n.len()];
+        let pess = h.pess;
+        let xsoft = h.xsoft;
+        let xrules = h.xrules;
+        apply_xsoft_argmax(
+            xsoft,
+            xrules,
+            &mut h.stats,
+            state,
+            me,
+            legal,
+            &cand,
+            &ply.n,
+            &votes,
+            false,
+            |i| root_agg(ply.acc[i], ply.n[i], ply.worst[i], pess),
+            &mut j,
+            &mut v,
+            &mut explain_rec,
         );
         h.last_value = Some(v);
         h.last_path = Some(ChoosePath::OnePly);
@@ -875,6 +1127,7 @@ pub(super) fn run_h0_decision_mode(
                 h,
                 db,
                 state,
+                legal,
                 &roots,
                 &subset,
                 &cand,
@@ -1088,7 +1341,11 @@ fn prepare_roots(
         let _z = ZoneGuard::enter(Zone::Fuseguard);
         filter_cand_fuseguard(db, state, me, h.fuseguard, legal, cand)
     };
-    let (cand, xdrops) = filter_cand_xrules_drops(state, me, h.xrules, legal, cand);
+    let (cand, xdrops) = if h.xsoft.is_some() {
+        (cand, crate::policy::xrules::XRulesDrops::default())
+    } else {
+        filter_cand_xrules_drops(state, me, h.xrules, legal, cand)
+    };
     h.stats.xrules_thestae1 += xdrops.thestae1;
     h.stats.xrules_pp4 += xdrops.pp4;
     h.stats.xrules_keep1 += xdrops.keep1;
@@ -1192,13 +1449,14 @@ fn post_kill_shortcut(
     h: &mut H0,
     db: &CardDb,
     state: &State,
+    legal: &[Action],
     prep: &PreparedRoots,
 ) -> Option<PostKillShortcut> {
     let mut nodes = 0u32;
     if h.depth <= 2 {
         let root_vocab = h.root_vocab(state);
         let eval = h.evaluator(db, &root_vocab);
-        let (j, v) = one_ply(
+        let ply = one_ply(
             &prep.roots,
             db,
             &prep.subset,
@@ -1208,6 +1466,29 @@ fn post_kill_shortcut(
             eval,
             h.pess,
             None,
+        );
+        let mut j = ply.best_i;
+        let mut v = ply.best_v;
+        let votes = vec![0u32; ply.n.len()];
+        let mut no_explain = None;
+        let pess = h.pess;
+        let xsoft = h.xsoft;
+        let xrules = h.xrules;
+        apply_xsoft_argmax(
+            xsoft,
+            xrules,
+            &mut h.stats,
+            state,
+            prep.me,
+            legal,
+            &prep.cand,
+            &ply.n,
+            &votes,
+            false,
+            |i| root_agg(ply.acc[i], ply.n[i], ply.worst[i], pess),
+            &mut j,
+            &mut v,
+            &mut no_explain,
         );
         return Some((prep.cand[j], Some(v), ChoosePath::OnePly, nodes, None));
     }
@@ -1496,7 +1777,8 @@ impl H0Job {
     fn try_shortcut_after_kill(&mut self, db: &CardDb) -> Option<JobStep> {
         let prep = self.prepared_roots();
         let h = self.owned.as_mut().expect("shortcut needs h0");
-        let (idx, lv, path, nodes, lethal_spent) = post_kill_shortcut(h, db, &self.state, &prep)?;
+        let (idx, lv, path, nodes, lethal_spent) =
+            post_kill_shortcut(h, db, &self.state, &self.legal, &prep)?;
         h.last_value = lv;
         job_explain_shortcut(h, &prep, path, idx, nodes, lethal_spent);
         apply_decision_tail(h, nodes, lethal_spent, &mut self.dec_stats, None);
@@ -1871,6 +2153,7 @@ impl H0Job {
             h,
             db,
             &self.state,
+            &self.legal,
             &self.roots,
             &self.subset,
             &self.cand,

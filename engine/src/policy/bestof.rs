@@ -335,6 +335,21 @@ pub fn judge_end_value(
     sum / k as f32
 }
 
+fn accum_xsoft_stats(dst: &mut SearchStats, src: &SearchStats) {
+    dst.xsoft_marked_best_thestae1 += src.xsoft_marked_best_thestae1;
+    dst.xsoft_marked_best_pp4 += src.xsoft_marked_best_pp4;
+    dst.xsoft_marked_best_keep1 += src.xsoft_marked_best_keep1;
+    dst.xsoft_marked_best_combo3 += src.xsoft_marked_best_combo3;
+    dst.xsoft_override_thestae1 += src.xsoft_override_thestae1;
+    dst.xsoft_override_pp4 += src.xsoft_override_pp4;
+    dst.xsoft_override_keep1 += src.xsoft_override_keep1;
+    dst.xsoft_override_combo3 += src.xsoft_override_combo3;
+    dst.xsoft_gap_n += src.xsoft_gap_n;
+    dst.xsoft_gap_sum += src.xsoft_gap_sum;
+    dst.xsoft_gaps.extend_from_slice(&src.xsoft_gaps);
+    dst.xsoft_post_blocked += src.xsoft_post_blocked;
+}
+
 fn rollout_bot_turn(
     h_spec: &H0,
     db: &CardDb,
@@ -342,8 +357,9 @@ fn rollout_bot_turn(
     me: crate::ids::PlayerId,
     plan_seed: u64,
     plan_index: u32,
-) -> (Vec<PlanStep>, State) {
+) -> (Vec<PlanStep>, State, SearchStats) {
     let mut steps = Vec::new();
+    let mut xsoft_stats = SearchStats::default();
     let search_base = mix_seed(plan_seed, u64::from(plan_index).wrapping_add(0x1000));
     let mut actions = 0u32;
     while bot_turn_still_active(&pos, me) {
@@ -369,6 +385,9 @@ fn rollout_bot_turn(
             JobExecMode::Direct,
             None,
         );
+        // Plan rollouts clone H0 with empty stats; fold xsoft counters back so
+        // Max `bestof` planning is visible on the live policy.
+        accum_xsoft_stats(&mut xsoft_stats, &pol.stats);
         let idx = idx.min(legal.len().saturating_sub(1));
         let action = legal[idx].clone();
         steps.push(PlanStep {
@@ -380,7 +399,7 @@ fn rollout_bot_turn(
         }
         actions += 1;
     }
-    (steps, pos)
+    (steps, pos, xsoft_stats)
 }
 
 fn make_plan(
@@ -402,7 +421,8 @@ fn make_plan(
     let mut values = Vec::with_capacity(n as usize);
     h.stats.bestof_plans += 1;
     for i in 0..n {
-        let (steps, end) = rollout_bot_turn(h, db, base.clone(), me, plan_seed, i);
+        let (steps, end, xsoft_stats) = rollout_bot_turn(h, db, base.clone(), me, plan_seed, i);
+        accum_xsoft_stats(&mut h.stats, &xsoft_stats);
         let mut judge_h = h.clone();
         judge_h.bestof = 1;
         judge_h.reset_turn_world_cache();

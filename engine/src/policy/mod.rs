@@ -27,7 +27,7 @@ use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
-    MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
+    MullExplainRecord, PvEnd, PvLeaf, WorldRecord, XSoftExplain, CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
 pub use h0::bot_turn_still_active;
@@ -67,8 +67,9 @@ pub use prof::{
 pub use record::{Recorder, Sample};
 pub use xrules::{
     action_plays_printed_one, action_plays_thestae, combo3_applies, filter_cand_xrules,
-    filter_cand_xrules_drops, keep1_applies, pp4_applies, thestae1_applies, XRules, XRulesDrops,
-    THESTAE, THESTAE_CREST,
+    filter_cand_xrules_drops, keep1_applies, mark_action_xrules, mark_cand_xrules, pp4_applies,
+    thestae1_applies, xsoft_resolve, XRules, XRulesDrops, XRulesMark, XSoftResolve, THESTAE,
+    THESTAE_CREST,
 };
 
 use crate::action::Action;
@@ -201,7 +202,10 @@ impl AnyPolicy {
     /// order `thestae1+pp4+keep1+combo3`: `thestae1` holds a lone Thestae
     /// until the evolve-unlock turn, `pp4` keeps Extra PP until that turn
     /// going second, `keep1` holds the last 1-cost card, `combo3` refuses
-    /// End Turn while Thestae's crest is up and Combo is below 3), `hbk=<u32>` (after search chooses `EndTurn` with a kill
+    /// End Turn while Thestae's crest is up and Combo is below 3), `xsoft=<margin>`
+    /// (soft `xrules`: search every candidate and play a marked search-best only
+    /// when its merged world value exceeds the unmarked best by more than
+    /// `margin`; absent = off, hard filter as today), `hbk=<u32>` (after search chooses `EndTurn` with a kill
     /// attack available, re-score `EndTurn` and each kill on fresh
     /// determinizations before `hbcheck`; applies are outside `node_cap`;
     /// default `0` = off), `hbcheck=<u32>` (after search
@@ -265,6 +269,7 @@ impl AnyPolicy {
     /// non-default `hbcheck`,
     /// `fuseguard=1` when on,
     /// `xrules=<name>+…` when any expert root filter is on,
+    /// `xsoft=<margin>` when soft rules are on,
     /// non-default `wv`,
     /// non-default `pess`, `tt=0` when the table is off, `alloc=root`
     /// when the allocator is the pre-#46 root-major spend, `info=fair`
@@ -371,6 +376,9 @@ fn h0_spec(h: &H0) -> String {
     }
     if let Some(v) = h.xrules.spec_value() {
         parts.push(format!("xrules={v}"));
+    }
+    if let Some(m) = h.xsoft {
+        parts.push(format!("xsoft={m}"));
     }
     if h.osteps != def.osteps {
         parts.push(format!("osteps={}", h.osteps));
@@ -539,6 +547,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.hbk == b.hbk
         && a.fuseguard == b.fuseguard
         && a.xrules == b.xrules
+        && a.xsoft == b.xsoft
         && a.osteps == b.osteps
         && a.wv == b.wv
         && a.pess == b.pess
@@ -727,6 +736,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             }
             "xrules" => {
                 h.xrules = xrules::XRules::parse(val)?;
+            }
+            "xsoft" => {
+                let v: f32 = val.parse().map_err(|_| format!("bad xsoft '{val}'"))?;
+                if !v.is_finite() {
+                    return Err(format!("bad xsoft '{val}'"));
+                }
+                h.xsoft = Some(v);
             }
             "wv" => h.wv = parse_num(val)?,
             "pess" => {
