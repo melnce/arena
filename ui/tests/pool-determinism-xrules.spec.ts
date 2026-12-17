@@ -62,8 +62,12 @@ test.describe("served Full / Max + xrules=thestae1 pool vs native", () => {
     test(`${label}: one-copy + captures identical at pool 1/4/8 and native`, async ({
       page,
     }) => {
-      expect(specs.strong).toContain("xrules=thestae1+pp4+keep1+combo3");
-      expect(specs.max).toContain("xrules=thestae1+pp4+keep1+combo3");
+      expect(specs.strong).toContain(
+        "xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo",
+      );
+      expect(specs.max).toContain(
+        "xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo",
+      );
       expect(mixed.length).toBeGreaterThanOrEqual(3);
       const rows: unknown[] = [];
       for (const pos of mixed) {
@@ -96,7 +100,9 @@ test.describe("served Full / Max + xrules=thestae1 pool vs native", () => {
 
   test("Max + bestof=2: one-copy decision identical at pool 1/4/8", async ({ page }) => {
     expect(specs.max).toContain("bestof=2");
-    expect(specs.max).toContain("xrules=thestae1+pp4+keep1+combo3");
+    expect(specs.max).toContain(
+      "xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo",
+    );
     const pos = thestae[0];
     expect(pos).toBeTruthy();
     let baseline: unknown | null = null;
