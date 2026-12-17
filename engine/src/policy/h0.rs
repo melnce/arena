@@ -640,6 +640,10 @@ fn is_zero_u64(x: &u64) -> bool {
     *x == 0
 }
 
+fn is_zero_f32(x: &f32) -> bool {
+    *x == 0.0
+}
+
 /// Per-decision search counters, accumulated across [`H0::choose`] calls.
 #[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -830,6 +834,39 @@ pub struct SearchStats {
     /// Root candidates dropped by `xrules=combo3`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_combo3: u64,
+    /// Search-best was marked by `xrules=thestae1` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_thestae1: u64,
+    /// Search-best was marked by `xrules=pp4` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_pp4: u64,
+    /// Search-best was marked by `xrules=keep1` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_keep1: u64,
+    /// Search-best was marked by `xrules=combo3` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_combo3: u64,
+    /// Marked search-best played anyway (`xrules=thestae1`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_thestae1: u64,
+    /// Marked search-best played anyway (`xrules=pp4`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_pp4: u64,
+    /// Marked search-best played anyway (`xrules=keep1`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_keep1: u64,
+    /// Marked search-best played anyway (`xrules=combo3`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_combo3: u64,
+    /// Decisions where search-best and unmarked-best differed (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_gap_n: u64,
+    /// Sum of `best − best_ok` on those decisions.
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    pub xsoft_gap_sum: f32,
+    /// Per-decision `best − best_ok` where the two picks differ. Not serialized.
+    #[serde(skip)]
+    pub xsoft_gaps: Vec<f32>,
 }
 
 impl SearchStats {
@@ -920,6 +957,17 @@ impl SearchStats {
         self.xrules_pp4 += other.xrules_pp4;
         self.xrules_keep1 += other.xrules_keep1;
         self.xrules_combo3 += other.xrules_combo3;
+        self.xsoft_marked_best_thestae1 += other.xsoft_marked_best_thestae1;
+        self.xsoft_marked_best_pp4 += other.xsoft_marked_best_pp4;
+        self.xsoft_marked_best_keep1 += other.xsoft_marked_best_keep1;
+        self.xsoft_marked_best_combo3 += other.xsoft_marked_best_combo3;
+        self.xsoft_override_thestae1 += other.xsoft_override_thestae1;
+        self.xsoft_override_pp4 += other.xsoft_override_pp4;
+        self.xsoft_override_keep1 += other.xsoft_override_keep1;
+        self.xsoft_override_combo3 += other.xsoft_override_combo3;
+        self.xsoft_gap_n += other.xsoft_gap_n;
+        self.xsoft_gap_sum += other.xsoft_gap_sum;
+        self.xsoft_gaps.extend_from_slice(&other.xsoft_gaps);
     }
 }
 
@@ -1133,6 +1181,8 @@ pub struct H0 {
     pub fuseguard: bool,
     /// Expert root-action filters (`xrules=`). Default empty (off).
     pub xrules: XRules,
+    /// Soft `xrules` margin in pick-value units. `None` = off (hard filter).
+    pub xsoft: Option<f32>,
     /// Opponent hand dealing across roots. Default [`Deal::Indep`].
     pub deal: Deal,
     /// Hand-reading deal weights for [`Info::Open`]. `None` = off (uniform).
@@ -1217,6 +1267,7 @@ impl Default for H0 {
             lostrank: 0,
             fuseguard: false,
             xrules: XRules::default(),
+            xsoft: None,
             deal: Deal::Indep,
             hread: None,
             hreadm: 256,
@@ -2399,6 +2450,14 @@ fn is_lethal(
     })
 }
 
+struct OnePlyResult {
+    best_i: usize,
+    best_v: f32,
+    n: Vec<u32>,
+    acc: Vec<f32>,
+    worst: Vec<f32>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn one_ply(
     roots: &[State],
@@ -2410,7 +2469,7 @@ fn one_ply(
     eval: Evaluator<'_>,
     pess: f32,
     tie_out: Option<(&[usize], &mut Vec<usize>)>,
-) -> (usize, f32) {
+) -> OnePlyResult {
     let mut acc = vec![0.0f32; subset.len()];
     let mut n = vec![0u32; subset.len()];
     let mut worst = vec![f32::INFINITY; subset.len()];
@@ -2462,7 +2521,13 @@ fn one_ply(
     if let Some((cand, out)) = tie_out {
         *out = tie_set_search(&n, &acc, &worst, pess, best_v, cand);
     }
-    (best_i, best_v)
+    OnePlyResult {
+        best_i,
+        best_v,
+        n,
+        acc,
+        worst,
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]

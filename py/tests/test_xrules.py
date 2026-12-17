@@ -43,6 +43,15 @@ def test_unknown_xrules_is_parse_error(db, root: Path) -> None:
         game.bot_action_explain("h0:xrules=nope", 1)
 
 
+def test_unknown_xsoft_is_parse_error(db, root: Path) -> None:
+    deck = json.loads((root / "oracle" / "decks" / "basic-forest.json").read_text())
+    game = arena.Game(db, 1, deck, deck, "a")
+    game.apply(game.bot_action("first-legal", 1))
+    game.apply(game.bot_action("first-legal", 2))
+    with pytest.raises(ValueError, match="bad xsoft"):
+        game.bot_action_explain("h0:xsoft=nope", 1)
+
+
 def test_served_specs_include_forest_combo_xrules() -> None:
     assert serve.DEFAULT_STRONG.endswith(",xrules=thestae1+pp4+keep1+combo3")
     assert serve.DEFAULT_MAX.endswith(",xrules=thestae1+pp4+keep1+combo3")
