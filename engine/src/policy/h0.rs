@@ -641,6 +641,15 @@ pub struct SearchStats {
     /// Root candidates dropped by `xrules=depthsgo`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_depthsgo: u64,
+    /// Root candidates dropped by `xrules=calge1`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_calge1: u64,
+    /// Root candidates dropped by `xrules=corder2`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_corder2: u64,
+    /// Root candidates dropped by `xrules=shymmsuper`.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xrules_shymmsuper: u64,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -743,6 +752,9 @@ impl SearchStats {
         self.xrules_corder += other.xrules_corder;
         self.xrules_depths += other.xrules_depths;
         self.xrules_depthsgo += other.xrules_depthsgo;
+        self.xrules_calge1 += other.xrules_calge1;
+        self.xrules_corder2 += other.xrules_corder2;
+        self.xrules_shymmsuper += other.xrules_shymmsuper;
     }
 }
 

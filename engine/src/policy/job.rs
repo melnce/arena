@@ -1361,6 +1361,9 @@ fn prepare_roots(
     h.stats.xrules_corder += xdrops.corder;
     h.stats.xrules_depths += xdrops.depths;
     h.stats.xrules_depthsgo += xdrops.depthsgo;
+    h.stats.xrules_calge1 += xdrops.calge1;
+    h.stats.xrules_corder2 += xdrops.corder2;
+    h.stats.xrules_shymmsuper += xdrops.shymmsuper;
     h.stats.candidates += cand.len() as u64;
     if cand.is_empty() {
         if h.explain_armed {
