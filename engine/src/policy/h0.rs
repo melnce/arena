@@ -4137,7 +4137,6 @@ fn opponent_open_search(
     }
 }
 
-#[allow(clippy::too_many_arguments, clippy::needless_option_as_deref)]
 fn is_terminal_endpts(v: f32, wv: f32) -> bool {
     v == INF || v == -INF || v == wv || v == -wv
 }
@@ -4159,6 +4158,7 @@ fn endpts_delta(eval: Evaluator<'_>, state: &State, me: PlayerId) -> Option<f64>
     Some(pts - base)
 }
 
+#[allow(clippy::needless_option_as_deref)]
 fn apply_endpts(
     eval: Evaluator<'_>,
     delta: Option<f64>,
@@ -4181,6 +4181,7 @@ fn apply_endpts(
     out
 }
 
+#[allow(clippy::too_many_arguments, clippy::needless_option_as_deref)]
 fn opponent_reply(
     db: &CardDb,
     state: &State,
