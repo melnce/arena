@@ -1344,8 +1344,8 @@ fn endpts_timing() {
 fn endpts_mix_opponent_value() {
     let db = load_db();
     let stems = meta_stems();
-    let table = builtin_endpts();
     let mix_path = write_mix_table("ov", MIX_VALUE, MIX_STATIC);
+    let table = EndptsTable::load(&mix_path).expect("load mix");
     let mix_spec = cheap_endpts_spec(&mix_path);
     let mut n = 0u32;
     let mut terminal = 0u32;
@@ -1512,8 +1512,8 @@ fn endpts_mix_identity_decisions() {
 #[test]
 fn endpts_mix_sabotage() {
     let db = load_db();
-    let table = builtin_endpts();
     let mix_path = write_mix_table("sab", MIX_VALUE, MIX_STATIC);
+    let table = EndptsTable::load(&mix_path).expect("load mix");
     let mix_spec = cheap_endpts_spec(&mix_path);
     let a = load_meta("meta-forest-combo");
     let b = load_meta("meta-sword-rally");
@@ -1716,8 +1716,8 @@ fn replay_own_turn(
 fn endpts_world_points_match_pv_line() {
     let db = load_db();
     let stems = meta_stems();
-    let table = builtin_endpts();
     let mix_path = write_mix_table("pv", MIX_VALUE, MIX_STATIC);
+    let table = EndptsTable::load(&mix_path).expect("load mix");
     const WBASE: u64 = 1;
     let spec = format!(
         "h0:nodes=400,k=1,oopen=1,tt=0,info=all,wbase={WBASE},endpts={}",
