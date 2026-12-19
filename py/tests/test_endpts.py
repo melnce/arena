@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import load_deck, repo_root
-
-import endpts_reference as ref
+from tests import endpts_reference as ref
 
 arena = pytest.importorskip("arena")
 
