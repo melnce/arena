@@ -336,6 +336,19 @@ impl Game {
             .copy_plan_from_live(plan_slot)
             .map_err(JsValue::from)
     }
+
+    /// Native `H0::choose` plan values for the live position (fidelity checks).
+    #[wasm_bindgen(js_name = nativeBestofPlanValues)]
+    pub fn native_bestof_plan_values(
+        &self,
+        spec: String,
+        seed: JsValue,
+    ) -> Result<Vec<f32>, JsValue> {
+        let seed = crate::seed_from_js(&seed)?;
+        self.inner
+            .native_bestof_plan_values(&spec, seed)
+            .map_err(JsValue::from)
+    }
 }
 
 #[wasm_bindgen(js_name = planJudgeReduce)]

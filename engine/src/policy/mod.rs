@@ -41,8 +41,8 @@ pub use fuse_guard::fuse_is_noop;
 pub use h0::bot_turn_still_active;
 pub use h0::job::bestof::{
     bot_plan_view_eq, bot_plan_view_key, decode_engine_action, encode_engine_action, follow_index,
-    judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world, mix_seed,
-    own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base,
+    judge_end_value_at, judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world,
+    mix_seed, own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base,
     plan_seed_from_decision_seed, refuse_bestof, rollout_continues, rollout_decision_seed,
     rollout_search_base, rollout_spec, strip_bestof_keys, BestofCounters, BestofHost,
     BestofOutcome, ROLLOUT_SEED_BUMP,

@@ -128,7 +128,7 @@ fn max_world_and_judge_zones() {
         }
         reset_decision();
         let t1 = Instant::now();
-        let _ = judge_plan_end(&spec, &db, &base, me, plan_seed);
+        let _ = judge_plan_end(&spec, &db, &base, me, plan_seed, &st);
         judge_rows.push(take_decision(t1.elapsed()));
     }
     assert!(!world_rows.is_empty(), "need at least one world profile");

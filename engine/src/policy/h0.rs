@@ -1662,8 +1662,9 @@ impl H0 {
         self.opponent_value_with_base(db, state, me, 0.0)
     }
 
-    /// Like [`Self::opponent_value`], subtracting `base` (the decision / plan
-    /// origin's points). A direct call from outside uses `base = 0`.
+    /// Like [`Self::opponent_value`], subtracting `base` (the plan origin's
+    /// points). Plan judging passes the origin base so values stay on `±wv`;
+    /// `base = 0` leaves points on the raw scale.
     pub fn opponent_value_with_base(
         &mut self,
         db: &CardDb,

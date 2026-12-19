@@ -407,7 +407,7 @@ fn build_candidates(
             }
             actions += 1;
         }
-        let v = judge_plan_end(spec, db, &pos, me, plan_seed).expect("judge_plan_end");
+        let v = judge_plan_end(spec, db, &pos, me, plan_seed, state).expect("judge_plan_end");
         cands.push((steps, v));
     }
     cands
