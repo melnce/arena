@@ -481,6 +481,10 @@ pub struct SearchStats {
     pub roots: u64,
     /// Opponent-model leaf evaluations.
     pub opp_leaves: u64,
+    /// Finished own-turn lines scored as mix static + points because
+    /// `mix.value[p] == 0` (`odepth=0`, after winner and lethal checks).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub endpts_static_leaves: u64,
     /// Opponent searches truncated by the node cap.
     pub opp_cap_hits: u64,
     /// Lethal sweeps run (`olethal=1`, `odepth=0`).
@@ -707,6 +711,7 @@ impl SearchStats {
         self.candidates += other.candidates;
         self.roots += other.roots;
         self.opp_leaves += other.opp_leaves;
+        self.endpts_static_leaves += other.endpts_static_leaves;
         self.opp_cap_hits += other.opp_cap_hits;
         self.opp_lethal_checks += other.opp_lethal_checks;
         self.opp_lethal_found += other.opp_lethal_found;
@@ -3105,6 +3110,7 @@ fn fix_horizon_pv_end(track: Option<&mut PvTracker>, cutoff: HorizonCutoff) {
                 && line.end != PvEnd::OppNext
                 && line.end != PvEnd::OwnNext
                 && line.end != PvEnd::NextLeaf
+                && line.end != PvEnd::Static
             {
                 line.end = horizon_reply_end(cutoff);
             }
@@ -4209,6 +4215,14 @@ fn is_terminal_endpts(v: f32, wv: f32) -> bool {
     v == INF || v == -INF || v == wv || v == -wv
 }
 
+/// Mix asked for `value[p] == 0`: the modelled reply has no weight.
+fn mix_value_zero(eval: Evaluator<'_>, state: &State, me: PlayerId) -> bool {
+    match eval.endpts {
+        Some(table) if table.has_mix() => table.mix_weights(eval.mix_phase(state, me)).0 == 0.0,
+        _ => false,
+    }
+}
+
 fn clamp_open_wv(v: f32, wv: f32) -> f32 {
     let hi = wv.next_down();
     let lo = (-wv).next_up();
@@ -4325,6 +4339,13 @@ fn opponent_reply(
                     }
                 }
             }
+        }
+        if mix_value_zero(eval, state, me) {
+            stats.endpts_static_leaves += 1;
+            if let Some(t) = track.as_deref_mut() {
+                t.set_leaf(0.0, PvEnd::Static, state);
+            }
+            return apply_endpts(eval, state, me, delta, 0.0, &mut track);
         }
         let plen0 = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
         let mut s = state.clone();

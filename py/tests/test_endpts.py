@@ -449,3 +449,137 @@ def test_explain_omits_endpts_when_off(db, root: Path) -> None:
     raw = json.dumps(exp)
     # world points omitted
     assert '"endpts"' not in raw or exp.get("endpts") is None
+
+
+def test_mix_zero_skips_reply_phase3(db, root: Path) -> None:
+    skip_path = write_mix_table("p3z", value=(1.0, 1.0, 1.0, 0.0, 1.0), static=MIX_STATIC)
+    full_path = write_mix_table("p3f", value=(1.0,) * 5, static=MIX_STATIC)
+    skip_spec = CHEAP_OFF + f",olethal=0,endpts={skip_path}"
+    full_spec = CHEAP_OFF + f",olethal=0,endpts={full_path}"
+    n_p3 = 0
+    n_other = 0
+    stems = meta_stems(root)
+    si = 0
+    seed = 9
+    while n_p3 < 20 or n_other < 20:
+        da = load_deck(root / "oracle/decks" / f"{stems[si % 16]}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 5) % 16]}.json")
+        si += 1
+        seed += 17
+        game = arena.Game(db, seed, da, dbk, first="a")
+        rng = random.Random(seed)
+        nact = 0
+        while game.winner is None and nact < 300 and (n_p3 < 20 or n_other < 20):
+            legal = game.legal_engine()
+            if not legal:
+                break
+            act = legal[rng.randrange(len(legal))]
+            is_end = isinstance(act, dict) and "end_turn" in act
+            ender = game.active if is_end and game.phase == "main" else None
+            game.apply(act)
+            if ender is not None and game.phase == "main" and game.active != ender:
+                got = game.endpts(skip_spec, ender)
+                p = got["phase"]
+                v_skip = game.opponent_value(skip_spec, ender)
+                if p == 3:
+                    if n_p3 < 20:
+                        s = got["static"]
+                        want = MIX_STATIC[3] * s + got["points"]
+                        if abs(want) >= WV - 1e-2:
+                            assert abs(v_skip) < WV and not is_won_or_lost(v_skip)
+                        else:
+                            assert v_skip == pytest.approx(want, abs=1e-3)
+                        n_p3 += 1
+                elif n_other < 20:
+                    v_full = game.opponent_value(full_spec, ender)
+                    assert v_skip == pytest.approx(v_full, abs=1e-5)
+                    n_other += 1
+            nact += 1
+        if seed > 80_000:
+            break
+    skip_path.unlink(missing_ok=True)
+    full_path.unlink(missing_ok=True)
+    assert n_p3 >= 20, n_p3
+    assert n_other >= 20, n_other
+
+
+def test_mix_zero_opponent_value_is_static(db, root: Path) -> None:
+    mix_path = write_mix_table("zov", value=(0.0,) * 5, static=MIX_STATIC)
+    mix_spec = CHEAP_OFF + f",endpts={mix_path}"
+    n = 0
+    stems = meta_stems(root)
+    si = 0
+    seed = 13
+    while n < 100:
+        da = load_deck(root / "oracle/decks" / f"{stems[si % 16]}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 4) % 16]}.json")
+        si += 1
+        seed += 23
+        game = arena.Game(db, seed, da, dbk, first="a")
+        rng = random.Random(seed)
+        nact = 0
+        while game.winner is None and nact < 300 and n < 100:
+            legal = game.legal_engine()
+            if not legal:
+                break
+            act = legal[rng.randrange(len(legal))]
+            is_end = isinstance(act, dict) and "end_turn" in act
+            ender = game.active if is_end and game.phase == "main" else None
+            game.apply(act)
+            if ender is not None and game.phase == "main" and game.active != ender:
+                v = game.opponent_value(mix_spec, ender)
+                if is_won_or_lost(v):
+                    nact += 1
+                    continue
+                got = game.endpts(mix_spec, ender)
+                p = got["phase"]
+                want = MIX_STATIC[p] * got["static"] + got["points"]
+                if abs(want) >= WV - 1e-2:
+                    assert abs(v) < WV and not is_won_or_lost(v)
+                else:
+                    assert v == pytest.approx(want, abs=1e-3)
+                    n += 1
+            nact += 1
+        if seed > 80_000:
+            break
+    mix_path.unlink(missing_ok=True)
+    assert n == 100, n
+
+
+def test_mix_zero_lethal_still_lost(db, root: Path) -> None:
+    mix_path = write_mix_table("zl", value=(0.0,) * 5, static=MIX_STATIC)
+    mix_spec = CHEAP_OFF + f",endpts={mix_path}"
+    no_lethal_spec = CHEAP_OFF + f",olethal=0,endpts={mix_path}"
+    found = False
+    stems = meta_stems(root)
+    si = 0
+    seed = 19
+    while seed < 200_000 and not found:
+        da = load_deck(root / "oracle/decks" / f"{stems[si % 16]}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 6) % 16]}.json")
+        si += 1
+        seed += 29
+        game = arena.Game(db, seed, da, dbk, first="a")
+        rng = random.Random(seed)
+        nact = 0
+        while game.winner is None and nact < 300 and not found:
+            legal = game.legal_engine()
+            if not legal:
+                break
+            act = legal[rng.randrange(len(legal))]
+            is_end = isinstance(act, dict) and "end_turn" in act
+            ender = game.active if is_end and game.phase == "main" else None
+            game.apply(act)
+            if ender is not None and game.phase == "main" and game.active != ender:
+                v_on = game.opponent_value(mix_spec, ender)
+                if v_on != pytest.approx(-WV, abs=1e-5):
+                    nact += 1
+                    continue
+                v_no_lethal = game.opponent_value(no_lethal_spec, ender)
+                if v_no_lethal == pytest.approx(-WV, abs=1e-5):
+                    nact += 1
+                    continue
+                found = True
+            nact += 1
+    mix_path.unlink(missing_ok=True)
+    assert found, "no opponent-lethal after-own-turn state found"
