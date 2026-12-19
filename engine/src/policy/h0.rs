@@ -51,6 +51,7 @@ enum HorizonCutoff {
     Depth,
     Cap,
 }
+use super::endpts::EndptsTable;
 use super::mullcards::{MullCardsTable, MullCardsTerms};
 use super::mulligan::{deck_fingerprint_player, mulligan_seat, MulliganTable};
 use super::needs::NeedsTable;
@@ -327,6 +328,12 @@ struct Evaluator<'a> {
     /// Floor on a reply leaf when a glance sweep finds the bot can kill on
     /// the next turn (`0` = off).
     ownkill: f32,
+    /// Measured end-of-turn points (`endpts=`). `None` when the key is off.
+    endpts: Option<&'a EndptsTable>,
+    /// `points(decision, me)` for this search; 0 for a direct `opponent_value`.
+    endpts_base: f64,
+    endpts_opts: super::endpts::EndptsOpts,
+    endpts_use_base: bool,
 }
 
 impl Evaluator<'_> {
@@ -942,6 +949,20 @@ pub struct H0 {
     pub mullcards: Option<Arc<MullCardsTable>>,
     /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
     pub mullcards_path: Option<String>,
+    /// Measured points at the end of the bot's own turn (`endpts=`; default off).
+    pub endpts: Option<Arc<EndptsTable>>,
+    /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
+    pub endpts_path: Option<String>,
+    /// Per-decision `points(origin, me)`. Not in `spec()` / `h0_fields_eq`.
+    /// Search subtracts this from every corrected reply; a direct
+    /// [`Self::opponent_value`] leaves it at 0.
+    pub endpts_base: f64,
+    /// Pieces of the points formula (test sabotage). Not in `spec()`.
+    pub endpts_opts: super::endpts::EndptsOpts,
+    /// Subtract `endpts_base` (false = sabotage "base left out").
+    pub endpts_use_base: bool,
+    /// Apply points in the bestof judge (false = sabotage "points left out of the judge").
+    pub endpts_judge: bool,
     pub stats: SearchStats,
     /// Root value of the most recent [`Policy::choose`]. Reset every
     /// `choose`; ignored by `h0_fields_eq` and `spec()`.
@@ -1069,6 +1090,12 @@ impl Default for H0 {
             mullm: 0.0,
             mullcards: None,
             mullcards_path: None,
+            endpts: None,
+            endpts_path: None,
+            endpts_base: 0.0,
+            endpts_opts: super::endpts::EndptsOpts::ALL,
+            endpts_use_base: true,
+            endpts_judge: true,
             stats: SearchStats::default(),
             last_value: None,
             last_path: None,
@@ -1191,7 +1218,24 @@ impl H0 {
             okillskip: self.okillskip,
             oppick_greedy: self.oppick_greedy,
             ownkill: self.ownkill,
+            endpts: self.endpts.as_deref(),
+            endpts_base: self.endpts_base,
+            endpts_opts: self.endpts_opts,
+            endpts_use_base: self.endpts_use_base,
         }
+    }
+
+    /// Bind `endpts_base` to `points(state, me)` for a search / plan origin.
+    pub fn bind_endpts_base(&mut self, db: &CardDb, state: &State, me: PlayerId) {
+        self.endpts_base = match self.endpts.as_ref() {
+            Some(t) => t.points_opts(db, state, me, self.endpts_opts),
+            None => 0.0,
+        };
+    }
+
+    /// Direct `opponent_value` / outside calls: do not subtract a decision base.
+    pub fn clear_endpts_base(&mut self) {
+        self.endpts_base = 0.0;
     }
 
     fn lethal_cap(&self, nodes: u32) -> u32 {
@@ -1235,7 +1279,7 @@ impl H0 {
         self.wseed == Wseed::Turn || self.wbase.is_some()
     }
 
-    fn stamp_explain_deal(&self, rec: &mut ExplainRecord, deal_seed: Option<u64>) {
+    fn stamp_explain_deal(&self, rec: &mut ExplainRecord, deal_seed: Option<u64>, state: &State) {
         rec.deal = match self.deal {
             Deal::Indep => "indep".to_string(),
             Deal::Block => "block".to_string(),
@@ -1249,6 +1293,20 @@ impl H0 {
                 delta,
                 m: self.hreadm,
             });
+        self.stamp_explain_endpts(rec, state, acting_player(state));
+    }
+
+    fn stamp_explain_endpts(&self, rec: &mut ExplainRecord, state: &State, me: PlayerId) {
+        let Some(table) = self.endpts.as_ref() else {
+            rec.endpts = None;
+            return;
+        };
+        let own_fp = super::endpts::fingerprint_starting(state.player(me));
+        rec.endpts = Some(super::explain::EndptsExplain {
+            phase: super::endpts::endpts_phase(state, me),
+            base: self.endpts_base,
+            list: table.list_name(&own_fp).to_string(),
+        });
     }
 
     fn hread_deal(&self) -> Option<HreadDeal> {
@@ -1350,6 +1408,20 @@ impl H0 {
     /// turn. `odepth = 0` is the greedy line's value. Records search
     /// counters into `self.stats` (including `opp_lethal_*` when the sweep runs).
     pub fn opponent_value(&mut self, db: &CardDb, state: &State, me: PlayerId) -> f32 {
+        self.opponent_value_with_base(db, state, me, 0.0)
+    }
+
+    /// Like [`Self::opponent_value`], subtracting `base` (the decision / plan
+    /// origin's points). A direct call from outside uses `base = 0`.
+    pub fn opponent_value_with_base(
+        &mut self,
+        db: &CardDb,
+        state: &State,
+        me: PlayerId,
+        base: f64,
+    ) -> f32 {
+        let saved = self.endpts_base;
+        self.endpts_base = base;
         let mut nodes = 0u32;
         let root_vocab = self.root_vocab(state);
         let eval = self.evaluator(db, &root_vocab);
@@ -1371,6 +1443,7 @@ impl H0 {
         );
         self.stats.nodes += u64::from(nodes);
         self.stats.accum(&stats);
+        self.endpts_base = saved;
         v
     }
 
@@ -4065,6 +4138,49 @@ fn opponent_open_search(
 }
 
 #[allow(clippy::too_many_arguments, clippy::needless_option_as_deref)]
+fn is_terminal_endpts(v: f32, wv: f32) -> bool {
+    v == INF || v == -INF || v == wv || v == -wv
+}
+
+fn clamp_open_wv(v: f32, wv: f32) -> f32 {
+    let hi = wv.next_down();
+    let lo = (-wv).next_up();
+    v.clamp(lo, hi)
+}
+
+fn endpts_delta(eval: Evaluator<'_>, state: &State, me: PlayerId) -> Option<f64> {
+    let table = eval.endpts?;
+    let pts = table.points_opts(eval.db, state, me, eval.endpts_opts);
+    let base = if eval.endpts_use_base {
+        eval.endpts_base
+    } else {
+        0.0
+    };
+    Some(pts - base)
+}
+
+fn apply_endpts(
+    eval: Evaluator<'_>,
+    delta: Option<f64>,
+    v: f32,
+    track: &mut Option<&mut PvTracker>,
+) -> f32 {
+    let Some(d) = delta else {
+        return v;
+    };
+    if let Some(t) = track.as_deref_mut() {
+        t.set_endpts_points(d);
+    }
+    if is_terminal_endpts(v, eval.wv) {
+        return v;
+    }
+    let out = clamp_open_wv((v as f64 + d) as f32, eval.wv);
+    if let Some(t) = track.as_deref_mut() {
+        t.retarget_last(out);
+    }
+    out
+}
+
 fn opponent_reply(
     db: &CardDb,
     state: &State,
@@ -4079,17 +4195,18 @@ fn opponent_reply(
     tt: Option<&mut Tt>,
     mut track: Option<&mut PvTracker>,
 ) -> f32 {
+    let delta = endpts_delta(eval, state, me);
     if state.winner == Some(me) {
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(INF, PvEnd::Terminal, state);
         }
-        return INF;
+        return apply_endpts(eval, delta, INF, &mut track);
     }
     if state.winner == Some(me.opponent()) {
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(-eval.wv, PvEnd::Terminal, state);
         }
-        return -eval.wv;
+        return apply_endpts(eval, delta, -eval.wv, &mut track);
     }
     if odepth == 0 {
         if eval.olethal && acting_player(state) == me.opponent() {
@@ -4098,7 +4215,7 @@ fn opponent_reply(
                 if let Some(t) = track.as_deref_mut() {
                     t.set_leaf(-eval.wv, PvEnd::OppLethal, state);
                 }
-                return -eval.wv;
+                return apply_endpts(eval, delta, -eval.wv, &mut track);
             }
             if eval.olsolve > 0 && *nodes < cap {
                 let budget = eval.olsolve.min(cap - *nodes);
@@ -4113,7 +4230,7 @@ fn opponent_reply(
                         if let Some(t) = track.as_deref_mut() {
                             t.set_leaf(-eval.wv, PvEnd::OppSolver, state);
                         }
-                        return -eval.wv;
+                        return apply_endpts(eval, delta, -eval.wv, &mut track);
                     }
                     LethalVerdict::Unknown { nodes: spent } => {
                         *nodes = nodes.saturating_add(spent).min(cap);
@@ -4213,7 +4330,7 @@ fn opponent_reply(
                 t.restore_last(best_pv);
             }
             stats.opp_leaves += 1;
-            return -eval.wv;
+            return apply_endpts(eval, delta, -eval.wv, &mut track);
         }
         if *nodes >= cap {
             stats.opp_cap_hits += 1;
@@ -4222,7 +4339,7 @@ fn opponent_reply(
         if let Some(t) = track.as_deref_mut() {
             t.restore_last(best_pv);
         }
-        return best;
+        return apply_endpts(eval, delta, best, &mut track);
     }
     let mut truncated = false;
     let v = search_opp(
@@ -4243,7 +4360,7 @@ fn opponent_reply(
     if truncated {
         stats.opp_cap_hits += 1;
     }
-    v
+    apply_endpts(eval, delta, v, &mut track)
 }
 
 /// Maximising `eval.value(s, opp)` is minimising `eval.value(s, me)`: the

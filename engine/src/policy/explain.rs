@@ -123,6 +123,9 @@ pub struct WorldRecord {
     pub pv_len: u32,
     pub end: Option<PvEnd>,
     pub leaf: Option<PvLeaf>,
+    /// `points(line end) − base` when `endpts=` is on; omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub points: Option<f64>,
 }
 
 /// One world's symmetric held-back branch (`plain`, `removal`, `v = min`).
@@ -237,9 +240,20 @@ pub struct ExplainRecord {
     /// Leaf mulligan scoring when `mull=leaf`; absent for other modes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mull: Option<MullExplainRecord>,
+    /// Present when `endpts=` is on: phase, decision `base`, and the bot's list name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub endpts: Option<EndptsExplain>,
     /// Worlds merged into search when fewer than [`ExplainRecord::k`] ran (`kstop>0`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worlds_scored: Option<u32>,
+}
+
+/// Top-level `endpts=` explain payload.
+#[derive(Debug, Clone, Serialize)]
+pub struct EndptsExplain {
+    pub phase: u8,
+    pub base: f64,
+    pub list: String,
 }
 
 /// Hand-reading explain fields (`hread` spec key).
@@ -274,6 +288,7 @@ impl ExplainRecord {
             deal_seed: None,
             hread: None,
             mull: None,
+            endpts: None,
             worlds_scored: None,
         }
     }
@@ -297,6 +312,7 @@ pub(crate) struct PvTracker {
     cap: u32,
     hit_cap: bool,
     horizon_nodes: u32,
+    endpts_points: Option<f64>,
 }
 
 impl PvTracker {
@@ -308,6 +324,17 @@ impl PvTracker {
             cap,
             hit_cap: false,
             horizon_nodes: 0,
+            endpts_points: None,
+        }
+    }
+
+    pub(crate) fn set_endpts_points(&mut self, d: f64) {
+        self.endpts_points = Some(d);
+    }
+
+    pub(crate) fn retarget_last(&mut self, v: f32) {
+        if let Some(line) = self.last.as_mut() {
+            line.value = v;
         }
     }
 
@@ -340,10 +367,12 @@ impl PvTracker {
     }
 
     pub(crate) fn set_leaf(&mut self, v: f32, end: PvEnd, state: &State) {
+        self.endpts_points = None;
         self.last = Some(self.make_line(v, end, state));
     }
 
     pub(crate) fn set_tt(&mut self, v: f32, state: &State) {
+        self.endpts_points = None;
         self.last = Some(self.make_line(v, PvEnd::Tt, state));
     }
 
@@ -381,6 +410,7 @@ impl PvTracker {
             pv_len: 0,
             end: None,
             leaf: None,
+            points: None,
         }
     }
 
@@ -424,6 +454,7 @@ impl PvTracker {
             pv_len,
             end,
             leaf,
+            points: self.endpts_points,
         }
     }
 }

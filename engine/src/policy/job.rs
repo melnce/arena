@@ -688,6 +688,7 @@ fn run_h0_decision_mode(
 ) -> usize {
     h.last_value = None;
     h.last_path = None;
+    h.bind_endpts_base(db, state, acting_player(state));
     if mode != JobExecMode::ViaJobPostKill {
         h.stats.decisions += 1;
     }
@@ -711,7 +712,7 @@ fn run_h0_decision_mode(
                 ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
             rec.chosen_index = 0;
             rec.tie_set = vec![0];
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::SingleLegal);
@@ -724,7 +725,7 @@ fn run_h0_decision_mode(
             rec.chosen_index = idx;
             rec.tie_set = vec![idx];
             rec.mull = h.take_pending_mull_explain();
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::Mulligan);
@@ -787,7 +788,7 @@ fn run_h0_decision_mode(
             rec.chosen_index = 0;
             rec.tie_set = vec![0];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::SingleLegal);
@@ -800,7 +801,7 @@ fn run_h0_decision_mode(
             rec.chosen_index = cand[0];
             rec.tie_set = vec![cand[0]];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::SingleLegal);
@@ -813,7 +814,7 @@ fn run_h0_decision_mode(
         rec.wbase = wbase_used;
         rec.wbase_reused = wbase_reused;
         rec.fuse_dropped = fuse_dropped;
-        h.stamp_explain_deal(&mut rec, deal_seed);
+        h.stamp_explain_deal(&mut rec, deal_seed, state);
         Some(rec)
     } else {
         None
@@ -1372,7 +1373,7 @@ fn prepare_roots(
             rec.chosen_index = 0;
             rec.tie_set = vec![0];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         return Err(JobStep::done(0, None));
@@ -1384,7 +1385,7 @@ fn prepare_roots(
             rec.chosen_index = cand[0];
             rec.tie_set = vec![cand[0]];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         return Err(JobStep::done(cand[0], None));
@@ -1511,6 +1512,7 @@ fn job_explain_shortcut(
     chosen: usize,
     nodes: u32,
     lethal_spent: Option<u32>,
+    state: &State,
 ) {
     if !h.explain_armed {
         return;
@@ -1519,7 +1521,7 @@ fn job_explain_shortcut(
     rec.wbase = prep.wbase_used;
     rec.wbase_reused = prep.wbase_reused;
     rec.fuse_dropped = prep.fuse_dropped;
-    h.stamp_explain_deal(&mut rec, prep.deal_seed);
+    h.stamp_explain_deal(&mut rec, prep.deal_seed, state);
     rec.chosen_index = chosen;
     rec.tie_set = vec![chosen];
     rec.nodes = nodes;
@@ -1651,6 +1653,7 @@ pub fn world(
     budget: u32,
 ) -> Result<WorldOutcome, String> {
     let mut h = parse_h0_spec(spec)?;
+    h.bind_endpts_base(db, state, acting_player(state));
     let legal = legal_actions(db, state);
     let mut rng = policy_rng(seed);
     let prep = prepare_roots(&mut h, db, state, &legal, &mut rng).map_err(|e| {
@@ -1731,7 +1734,7 @@ impl H0Job {
         let h = self.owned.as_mut().expect("shortcut needs h0");
         let (idx, lv, path, nodes, lethal_spent) = post_kill_shortcut(h, db, &self.state, &prep)?;
         h.last_value = lv;
-        job_explain_shortcut(h, &prep, path, idx, nodes, lethal_spent);
+        job_explain_shortcut(h, &prep, path, idx, nodes, lethal_spent, &self.state);
         apply_decision_tail(h, nodes, lethal_spent, &mut self.dec_stats, None);
         self.done_index = Some(idx);
         self.done_value = lv;
@@ -1775,6 +1778,7 @@ impl H0Job {
     ) -> Result<(H0Job, JobStep), String> {
         let mut h = parse_h0_spec(spec.trim())?;
         h.threads = 1;
+        h.bind_endpts_base(db, state, acting_player(state));
         let legal = legal_actions(db, state);
         let mut rng = policy_rng(seed);
         h.last_value = None;
@@ -1785,7 +1789,7 @@ impl H0Job {
                     ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
                 rec.chosen_index = 0;
                 rec.tie_set = vec![0];
-                h.stamp_explain_deal(&mut rec, None);
+                h.stamp_explain_deal(&mut rec, None, state);
                 h.explain = Some(rec);
             }
             return Ok((
@@ -1801,7 +1805,7 @@ impl H0Job {
                 rec.chosen_index = idx;
                 rec.tie_set = vec![idx];
                 rec.mull = h.take_pending_mull_explain();
-                h.stamp_explain_deal(&mut rec, None);
+                h.stamp_explain_deal(&mut rec, None, state);
                 h.explain = Some(rec);
             }
             return Ok((
@@ -2049,7 +2053,7 @@ impl H0Job {
             rec.wbase = self.wbase_used;
             rec.wbase_reused = self.wbase_reused;
             rec.fuse_dropped = self.fuse_dropped;
-            h.stamp_explain_deal(&mut rec, self.deal_seed);
+            h.stamp_explain_deal(&mut rec, self.deal_seed, &self.state);
             rec.path = ChoosePath::Search;
             rec.nodes_lethal = self.lethal_spent.unwrap_or(0);
             Some(rec)
