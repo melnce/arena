@@ -661,6 +661,32 @@ sha256 `6bb27768999e896443672ce6f82098ae2a76947b07be5fc94fb42fd7dbce01e7`
 
 Committed files are immutable measured artifacts — a new table is a new file (`mulligan-v4`, …) and becomes the default only after it beats the current default on the registered sweep rule; never regenerate a committed file in place.
 
+# `h0-mullcards-v1`
+
+Card-level opening-mulligan weights (engine format version 1, `kind` `mullcards`). Used with
+`mull=leaf,mullcards=h0-mullcards-v1` (default off). Per list: weights on expected copies, a second
+copy, going first, the opposing list, and pairs. Units are leaf points, added to each legal mask's
+mean leaf value. An unknown opposing list uses the `other` vector; an unknown own list is plain
+`mull=leaf`.
+
+## Provenance
+
+191 360 recorded bot games (2026-11 to 2026-12-18), ridge per list. On 8 192 games held out of the
+fit, the card model explains the result more clearly than the network's value of the same hand
+(R² 0.027 against 0.015). Estimated +1.4 points of win rate per list at no thinking time; a box
+test with paired deals is running.
+
+sha256 `73225a19ccec49e3a6b2e2dc3002028add82d92480ba6a959846fe4c778418e1`
+
+Reach it with `mull=leaf,mullcards=h0-mullcards-v1` (embedded like `mulligan-v3`). Not the served
+default until the box test confirms it.
+
+## Rule
+
+Committed files are immutable measured artifacts — a new table is a new file (`h0-mullcards-v2`, …)
+and becomes the default only after it beats the current default on the registered sweep rule; never
+regenerate a committed file in place.
+
 ## Optional race block
 
 Linear models may include an optional `"race"` block (twelve HP / board-attack
