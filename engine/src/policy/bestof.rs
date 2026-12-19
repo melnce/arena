@@ -317,12 +317,39 @@ pub fn judge_end_value(
     me: crate::ids::PlayerId,
     plan_seed: u64,
 ) -> f32 {
+    judge_end_value_at(h, db, end, me, plan_seed, None)
+}
+
+/// Judge a plan end. `origin` is the position where the plan was made; its
+/// points are subtracted so the judged value stays a win chance. Direct /
+/// WASM calls pass `None` (`base = 0`).
+pub fn judge_end_value_at(
+    h: &mut H0,
+    db: &CardDb,
+    end: &State,
+    me: crate::ids::PlayerId,
+    plan_seed: u64,
+    origin: Option<&State>,
+) -> f32 {
     if let Some(w) = end.winner {
         return if w == me { h.wv } else { -h.wv };
     }
     if matches!(end.phase, Phase::Terminal) {
         return 0.0;
     }
+    let base = if h.endpts_judge {
+        match (h.endpts.as_ref(), origin) {
+            (Some(t), Some(o)) => t.points_opts(db, o, me, h.endpts_opts),
+            _ => 0.0,
+        }
+    } else {
+        0.0
+    };
+    let endpts_saved = if h.endpts_judge {
+        None
+    } else {
+        h.endpts.take()
+    };
     let block = h.deal == Deal::Block && h.hread.is_none();
     let mut sum = 0.0f32;
     let k = h.bestofk;
@@ -330,7 +357,10 @@ pub fn judge_end_value(
         h.stats.bestof_judge_calls += 1;
         let wseed = judge_world_seed(plan_seed, w);
         let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
-        sum += h.opponent_value(db, &root, me);
+        sum += h.opponent_value_with_base(db, &root, me, base);
+    }
+    if let Some(t) = endpts_saved {
+        h.endpts = Some(t);
     }
     sum / k as f32
 }
@@ -407,7 +437,7 @@ fn make_plan(
         judge_h.bestof = 1;
         judge_h.reset_turn_world_cache();
         judge_h.stats = SearchStats::default();
-        let v = judge_end_value(&mut judge_h, db, &end, me, plan_seed);
+        let v = judge_end_value_at(&mut judge_h, db, &end, me, plan_seed, Some(state));
         values.push(v);
         h.stats.accum(&judge_h.stats);
         if let Some(a0) = steps.first() {

@@ -656,7 +656,7 @@ non-default `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
 allocator is the pre-#46 root-major spend, `info=fair` / `info=draws`
 / `info=all` when the information regime is not the default `open`,
 `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the mulligan mode is
-not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), and any non-default weight, or the short
+not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), `endpts=<name|path>` when set, and any non-default weight, or the short
 names). `"h0"` still round-trips to `"h0"`. `by_name` is
 `parse_spec(name).ok()`; `names()` stays
 `["random", "first-legal", "h0"]` so the WASM client's bot list does not
@@ -745,6 +745,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `mulls` | 32 | with `mull=leaf` only: independent determinized samples per decision (`1`–`256`) |
 | `mullm` | 0 | with `mull=leaf` only: keep-table margin in leaf points (≥ 0); when the best leaf mean beats the table by less than `mullm`, the table mask is kept |
 | `mullcards` | off | with `mull=leaf` only: `h0-mullcards-v1` (embedded) or a path to a `mullcards` JSON table; add each mask's card-model score to its leaf mean, then choose as today. An unknown own list is plain `mull=leaf`. Default off — play is byte-identical to today |
+| `endpts` | off | with a network value only: `h0-endpts-v1` (embedded) or a path to an `endpts` JSON table; add measured points of the position at the end of the bot's own turn to the opponent-reply value, minus the decision's own points. Default off — play is byte-identical to today |
 | `tt` | 1 | per-decision transposition table; `0` restores the pre-#32 search |
 | `alloc` | `fair` | budget spend across `(root, candidate)` pairs; `fair` = per-pair share so every candidate is scored on every determinization; `root` = pre-#46 root-major (later pairs skipped when the cap binds); `world` = even split across worlds after consensus lethal, fair within each world (each world has its own node counter and transposition table) |
 | `threads` | `1` | native-only parallelism: with `alloc=world`, worlds run on up to `min(threads, k)` workers; with `tkill>0` and `tkroll>0`, the deterministic and roll kill solvers overlap. Does not change the chosen index, `last_value`, explain record, or `SearchStats` |
@@ -1406,6 +1407,7 @@ For `h0`, the dict also carries:
 | `lost_rerank` | object \| null | When `lostrank>0` re-ranked a lost turn: `{aggregates, nodes, chosen_index}` (`aggregates` in candidate order; `chosen_index` is the legal index picked). Absent when the trigger did not fire. |
 | `fuse_dropped` | int | Root fuse candidates dropped when `fuseguard=1` (`0` when off). |
 | `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index, cards?}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. `cards` is present only with `mullcards=` when the player's list is in the table (scores per legal index); `values` stays the leaf means without those scores. Absent for other mulligan modes. |
+| `endpts` | object \| null | When `endpts=` is on: `{phase, base, list}` — the phase of the decision, `points` of the decision position (the search subtracts this from every finished line), and the bot's list name (`other` if the fingerprint is missing). Omitted when the key is off. |
 
 Each candidate entry:
 
@@ -1434,6 +1436,7 @@ Each world entry:
 | `end` | str \| null | `depth`, `cap`, `depth_reply`, `cap_reply`, `terminal`, `opp_reply`, `opp_open` (opening-search opponent reply on the greedy path), `opp_next` (reply leaf capped after bot turn + opponent next-turn lethal glance, `onext>0`), `own_next` (the bot's greedy next turn won, `onextwin` / `onextleaf`), `next_leaf` (scored after the bot's greedy next turn, `onextleaf`), `opp_lethal`, `opp_solver` (bounded [`forced_lethal`] kill on the greedy opponent path), `opp_search` (opponent beam search leaf), or `tt` (transposition-table hit — no line behind it). |
 | `horizon_nodes` | int | Reserve applies on this pair (see decision `horizon_nodes`). |
 | `leaf` | object \| null | `{value, phase, turn, active}` at the line end. **Invariant:** for scored worlds, `leaf.value == raw` (within float tolerance); it is the value the search returned, not a replay of `pv`. |
+| `points` | float \| null | When `endpts=` is on and this world went through `opponent_reply`: `points(line end) − base`. Omitted when the key is off, on unfinished lines, and on terminal / transposition-table leaves. |
 
 Replay check (tests): for worlds whose `end` is `depth`, `cap`, or `opp_reply` with `pv_len ≤ 12` and `tt` off, replaying `pv` from that world's determinized root under `value=v0` evaluates to `raw`.
 

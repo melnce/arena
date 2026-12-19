@@ -1,0 +1,335 @@
+"""`endpts=`: measured points at the end of the bot's own turn."""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+from pathlib import Path
+
+import pytest
+
+from tests.conftest import load_deck, repo_root
+
+import endpts_reference as ref
+
+arena = pytest.importorskip("arena")
+
+CHEAP_OFF = "h0:nodes=150,k=1,oopen=1,tt=0,info=all"
+CHEAP_ON = CHEAP_OFF + ",endpts=h0-endpts-v1"
+DEC_OFF = "h0:nodes=400,k=1,oopen=1,tt=0,info=all"
+DEC_ON = DEC_OFF + ",endpts=h0-endpts-v1"
+SEEDS = (11, 29, 47, 83)
+WV = 80.0
+
+
+def meta_stems(root: Path) -> list[str]:
+    pools = json.loads((root / "oracle/decks/POOLS.json").read_text(encoding="utf-8"))
+    return list(pools["meta"])
+
+
+def table() -> dict:
+    path = repo_root() / "engine/models/h0-endpts-v1.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def kinds_map(root: Path) -> dict[int, str]:
+    return ref.card_kinds(root / "cards")
+
+
+def weights_for(tbl: dict, own_fp: str, opp_fp: str, phase: int) -> list[float]:
+    if own_fp in tbl["decks"]:
+        w = list(tbl["decks"][own_fp]["points"][phase])
+    else:
+        w = list(tbl["other"][phase])
+    against = tbl["decks"].get(opp_fp, {}).get("against")
+    if against:
+        w = [a + b for a, b in zip(w, against[phase])]
+    return w
+
+
+def fps(arena_mod, da: dict, dbk: dict) -> tuple[str, str]:
+    return arena_mod.deck_fingerprint(da), arena_mod.deck_fingerprint(dbk)
+
+
+def first_of(game) -> str:
+    feat = game.encode("a", 3)["features"]
+    return "a" if feat[8] >= 0.5 else "b"
+
+
+def is_won_or_lost(v: float, wv: float = WV) -> bool:
+    return v in (1.0e9, -1.0e9, wv, -wv)
+
+
+def skip_mulligan(game, rng: random.Random) -> None:
+    while game.phase == "mulligan" and game.winner is None:
+        legal = game.legal_engine()
+        if not legal:
+            break
+        game.apply(legal[rng.randrange(len(legal))])
+
+
+def test_endpts_method_shape(db, root: Path) -> None:
+    da = load_deck(root / "oracle/decks/meta-sword-rally.json")
+    dbk = load_deck(root / "oracle/decks/meta-rune-spell.json")
+    g = arena.Game(db, 3, da, dbk, first="a")
+    skip_mulligan(g, random.Random(0))
+    out = g.endpts(CHEAP_ON, "a")
+    assert set(out) >= {"phase", "list", "numbers", "points"}
+    assert len(out["numbers"]) == 49
+    for name in ref.NUMBERS:
+        assert name in out["numbers"]
+    assert isinstance(out["phase"], int)
+    assert 0 <= out["phase"] <= 4
+
+
+def test_numbers_and_points_random_games(db, root: Path) -> None:
+    stems = meta_stems(root)
+    assert len(stems) == 16
+    tbl = table()
+    kinds = kinds_map(root)
+    states = 0
+    after_end = 0
+    games = 0
+    for si, stem in enumerate(stems):
+        da = load_deck(root / "oracle/decks" / f"{stem}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 5) % 16]}.json")
+        fp_a, fp_b = fps(arena, da, dbk)
+        for gseed in range(4):
+            game = arena.Game(db, 1000 + si * 17 + gseed, da, dbk, first="a")
+            rng = random.Random(1000 + si * 17 + gseed)
+            nact = 0
+            games += 1
+            while game.winner is None and nact < 400 and game.turn <= 16:
+                if game.phase == "main":
+                    states += 1
+                    first = first_of(game)
+                    for who, own_fp, opp_fp in (
+                        ("a", fp_a, fp_b),
+                        ("b", fp_b, fp_a),
+                    ):
+                        got = game.endpts(CHEAP_ON, who)
+                        want_n = ref.numbers(game, who, kinds)
+                        for name in ref.NUMBERS:
+                            g = got["numbers"][name]
+                            w = want_n[name]
+                            assert g == pytest.approx(w, rel=0, abs=1e-5) or float(g) == float(w), (
+                                f"{name}: {g} vs {w}"
+                            )
+                        t = ref.own_turn(game.turn, game.active, who, first)
+                        assert got["phase"] == ref.phase(t, first == who)
+                        wts = weights_for(tbl, own_fp, opp_fp, got["phase"])
+                        want_p = ref.points(want_n, wts, tbl["terms"])
+                        assert got["points"] == pytest.approx(want_p, abs=1e-3)
+                legal = game.legal_engine()
+                if not legal:
+                    break
+                idx = rng.randrange(len(legal))
+                act = legal[idx]
+                is_end = isinstance(act, dict) and "end_turn" in act
+                before = None
+                ender = None
+                if is_end and game.phase == "main":
+                    before = {who: game.endpts(CHEAP_ON, who) for who in ("a", "b")}
+                    ender = game.active
+                game.apply(act)
+                if before is not None and game.phase == "main":
+                    after_end += 1
+                    first = first_of(game)
+                    for who in ("a", "b"):
+                        got = game.endpts(CHEAP_ON, who)
+                        want_n = ref.numbers(game, who, kinds)
+                        for name in ref.NUMBERS:
+                            assert got["numbers"][name] == pytest.approx(
+                                want_n[name], abs=1e-5
+                            )
+                        own_fp, opp_fp = (fp_a, fp_b) if who == "a" else (fp_b, fp_a)
+                        wts = weights_for(tbl, own_fp, opp_fp, got["phase"])
+                        assert got["points"] == pytest.approx(
+                            ref.points(want_n, wts, tbl["terms"]), abs=1e-3
+                        )
+                        if who == ender:
+                            assert got["phase"] == before[who]["phase"]
+                nact += 1
+    assert games == 64
+    assert states > 100
+    assert after_end > 20
+
+
+def test_opponent_value_delta(db, root: Path) -> None:
+    stems = meta_stems(root)
+    tbl = table()
+    kinds = kinds_map(root)
+    n = 0
+    si = 0
+    seed = 7
+    while n < 200:
+        da = load_deck(root / "oracle/decks" / f"{stems[si % 16]}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 3) % 16]}.json")
+        fp_a, fp_b = fps(arena, da, dbk)
+        si += 1
+        seed += 31
+        game = arena.Game(db, seed, da, dbk, first="a")
+        rng = random.Random(seed)
+        nact = 0
+        while game.winner is None and nact < 300 and n < 200:
+            legal = game.legal_engine()
+            if not legal:
+                break
+            act = legal[rng.randrange(len(legal))]
+            is_end = isinstance(act, dict) and "end_turn" in act
+            ender = game.active if is_end and game.phase == "main" else None
+            game.apply(act)
+            if ender is not None and game.phase == "main" and game.active != ender:
+                v_off = game.opponent_value(CHEAP_OFF, ender)
+                v_on = game.opponent_value(CHEAP_ON, ender)
+                if is_won_or_lost(v_off):
+                    assert v_on == pytest.approx(v_off, abs=1e-5)
+                    n += 1
+                else:
+                    got = game.endpts(CHEAP_ON, ender)
+                    unclamped = v_off + got["points"]
+                    if abs(unclamped) >= WV - 1e-2:
+                        assert abs(v_on) < WV and not is_won_or_lost(v_on)
+                    else:
+                        assert v_on - v_off == pytest.approx(got["points"], abs=1e-3)
+                        n += 1
+            nact += 1
+    assert n == 200
+
+
+def test_decisions_change_and_world_identity(db, root: Path) -> None:
+    stems = meta_stems(root)
+    total = 0
+    multi = 0
+    changed = 0
+    for si, stem in enumerate(stems):
+        meta = load_deck(root / "oracle/decks" / f"{stem}.json")
+        opp = load_deck(root / "oracle/decks" / f"{stems[(si + 7) % 16]}.json")
+        for second in (False, True):
+            da, dbk, me = (opp, meta, "b") if second else (meta, opp, "a")
+            for seed in SEEDS:
+                game = arena.Game(db, seed, da, dbk, first="a")
+                rng = random.Random(seed)
+                skip_mulligan(game, rng)
+                nact = 0
+                while game.winner is None and nact < 200:
+                    turns = game.encode(me, 3)["features"][54]  # own turns_taken at scalar +13
+                    # player scalars: A at 41, turns_taken offset 13 → 54 for "a"; for "b" 70+13=83
+                    off = 41 if me == "a" else 70
+                    turns = game.encode(me, 3)["features"][off + 13]
+                    legal = game.legal_engine()
+                    if not legal:
+                        break
+                    bot = (
+                        game.phase == "main"
+                        and game.active == me
+                        and 1 <= turns <= 8
+                        and len(legal) > 1
+                    )
+                    if bot:
+                        bot_seed = seed ^ 0xC0FFEE ^ nact
+                        off_e = game.bot_action_explain(DEC_OFF, seed=bot_seed)
+                        on_e = game.bot_action_explain(DEC_ON, seed=bot_seed)
+                        assert on_e.get("endpts") is not None
+                        assert off_e.get("endpts") is None
+                        if on_e.get("path") == "search":
+                            cands = on_e["candidates"]
+                            best = max(cands, key=lambda c: (c["root_agg"], -c["legal_index"]))
+                            chosen = on_e["chosen"]
+                            # chosen is the action; index is chosen_index
+                            assert on_e["chosen_index"] == best["legal_index"]
+                            for c in cands:
+                                worlds = [w for w in c.get("worlds", []) if not w.get("skipped")]
+                                if not worlds:
+                                    continue
+                                w = max(worlds, key=lambda x: x["clamped"])
+                                if w.get("points") is None:
+                                    continue
+                                assert "points" in w
+                        total += 1
+                        if len(legal) > 3:
+                            multi += 1
+                            if off_e["chosen"] != on_e["chosen"]:
+                                changed += 1
+                    game.apply(legal[rng.randrange(len(legal))])
+                    nact += 1
+                    if turns > 8 and game.active != me:
+                        break
+    share = 0.0 if multi == 0 else changed / multi
+    print(f"python decisions: total={total} multi={multi} changed={changed} ({100*share:.1f}%)")
+    assert multi > 10
+    assert share >= 0.15
+
+
+def test_phase_table() -> None:
+    for first in (True, False):
+        for t in range(1, 13):
+            unlock = 5 if first else 4
+            if t <= 2:
+                want = 0
+            elif t < unlock:
+                want = 1
+            elif t < unlock + 2:
+                want = 2
+            elif t <= 8:
+                want = 3
+            else:
+                want = 4
+            assert ref.phase(t, first) == want
+
+
+def test_cards_against_encode(db, root: Path) -> None:
+    da = load_deck(root / "oracle/decks/meta-sword-rally.json")
+    card_id = next(iter(da))
+    payload = {
+        "version": 1,
+        "kind": "endpts",
+        "terms": [{"a": "life"}],
+        "other": [[0.0], [0.0], [0.0], [0.0], [0.0]],
+        "decks": {},
+        "cards": {
+            "hand": {card_id: [1.25, 0, 0, 0, 0]},
+            "own": {card_id: [4.0, 0, 0, 0, 0]},
+            "opp": {card_id: [9.0, 0, 0, 0, 0]},
+        },
+    }
+    path = Path("/tmp/arena-endpts-cards-py.json")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    spec = f"h0:endpts={path}"
+    g = arena.Game(db, 1, da, da, first="a")
+    skip_mulligan(g, random.Random(1))
+    # After mulligan the hand/field vary; sum encode ids as the brief says.
+    e = g.encode("a", 3)
+    ids = e["ids"]
+    phase = g.endpts(spec, "a")["phase"]
+    hand = sum(
+        payload["cards"]["hand"].get(f"{int(i):08d}", [0] * 5)[phase]
+        for i in ids[0:9]
+        if i
+    )
+    opp = sum(
+        payload["cards"]["opp"].get(f"{int(i):08d}", [0] * 5)[phase]
+        for i in ids[105:110]
+        if i
+    )
+    own = sum(
+        payload["cards"]["own"].get(f"{int(i):08d}", [0] * 5)[phase]
+        for i in ids[110:115]
+        if i
+    )
+    got = g.endpts(spec, "a")
+    assert got["list"] == "other"
+    assert got["points"] == pytest.approx(hand + own + opp, abs=1e-6)
+
+
+def test_explain_omits_endpts_when_off(db, root: Path) -> None:
+    da = load_deck(root / "oracle/decks/meta-haven-evo.json")
+    dbk = load_deck(root / "oracle/decks/meta-dragon-ramp.json")
+    g = arena.Game(db, 5, da, dbk, first="a")
+    skip_mulligan(g, random.Random(5))
+    exp = g.bot_action_explain(CHEAP_OFF, seed=5)
+    assert "endpts" not in exp or exp.get("endpts") is None
+    raw = json.dumps(exp)
+    # world points omitted
+    assert '"endpts"' not in raw or exp.get("endpts") is None

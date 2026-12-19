@@ -687,7 +687,34 @@ Committed files are immutable measured artifacts — a new table is a new file (
 and becomes the default only after it beats the current default on the registered sweep rule; never
 regenerate a committed file in place.
 
-## Optional race block
+# `h0-endpts-v1`
+
+Measured points for the position at the end of the bot's own turn (engine format
+version 1, `kind` `endpts`). Used with `endpts=h0-endpts-v1` (default off; only
+with a network value). 49 numbers, 78 terms, per list, opposing list and phase,
+in leaf points (60 = won). An unknown own list uses `other`; an unknown
+opposing list adds nothing.
+
+## Provenance
+
+128 640 recorded bot games, fitted 2026-12-19 (`gen/rb172/fit5.py`). On 7 800
+coin-flip decisions between two nearly equal lines the terms hold (coefficient
+0.9, t above 6). A Python re-rank of a finished search won 0.58–0.61 of its
+first games against the served bot. Not the served default until a box test
+confirms it.
+
+sha256 `a6681ebecba68b9be8a83fb485ed5c39130fccc92835959e3ccfe0e0643aa94d`
+
+Reach it with `endpts=h0-endpts-v1` (embedded like `h0-mullcards-v1`).
+
+## Rule
+
+Committed files are immutable measured artifacts — a new table is a new file
+(`h0-endpts-v2`, …) and becomes the default only after it beats the current
+default on the registered sweep rule; never regenerate a committed file in
+place.
+
+# Optional race block
 
 Linear models may include an optional `"race"` block (twelve HP / board-attack
 inputs; see `docs/engine-api.md` "Optional race block"). The committed defaults
