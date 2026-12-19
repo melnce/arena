@@ -30,6 +30,9 @@ def meta_stems(root: Path) -> list[str]:
     return list(pools["meta"])
 
 
+NO_MIX = repo_root() / "engine/tests/fixtures/endpts-no-mix.json"
+
+
 def table() -> dict:
     path = repo_root() / "engine/models/h0-endpts-v1.json"
     return json.loads(path.read_text(encoding="utf-8"))
@@ -38,7 +41,7 @@ def table() -> dict:
 def write_mix_table(
     tag: str, value=MIX_VALUE, static=MIX_STATIC, cut=None, own=None, net=None, own_net=None
 ) -> Path:
-    tbl = table()
+    tbl = json.loads(NO_MIX.read_text(encoding="utf-8"))
     mix = {"value": list(value), "static": list(static)}
     if cut is not None:
         mix["cut"] = list(cut)
@@ -99,7 +102,7 @@ def test_endpts_method_shape(db, root: Path) -> None:
     dbk = load_deck(root / "oracle/decks/meta-rune-spell.json")
     g = arena.Game(db, 3, da, dbk, first="a")
     skip_mulligan(g, random.Random(0))
-    out = g.endpts(CHEAP_ON, "a")
+    out = g.endpts(CHEAP_OFF + f",endpts={NO_MIX}", "a")
     assert set(out) >= {"phase", "list", "numbers", "points"}
     assert "static" not in out
     assert len(out["numbers"]) == 49
@@ -184,8 +187,7 @@ def test_numbers_and_points_random_games(db, root: Path) -> None:
 
 def test_opponent_value_delta(db, root: Path) -> None:
     stems = meta_stems(root)
-    tbl = table()
-    kinds = kinds_map(root)
+    cheap_on = CHEAP_OFF + f",endpts={NO_MIX}"
     n = 0
     si = 0
     seed = 7
@@ -208,12 +210,12 @@ def test_opponent_value_delta(db, root: Path) -> None:
             game.apply(act)
             if ender is not None and game.phase == "main" and game.active != ender:
                 v_off = game.opponent_value(CHEAP_OFF, ender)
-                v_on = game.opponent_value(CHEAP_ON, ender)
+                v_on = game.opponent_value(cheap_on, ender)
                 if is_won_or_lost(v_off):
                     assert v_on == pytest.approx(v_off, abs=1e-5)
                     n += 1
                 else:
-                    got = game.endpts(CHEAP_ON, ender)
+                    got = game.endpts(cheap_on, ender)
                     unclamped = v_off + got["points"]
                     if abs(unclamped) >= WV - 1e-2:
                         assert abs(v_on) < WV and not is_won_or_lost(v_on)
@@ -275,6 +277,7 @@ def test_mix_identity_decisions(db, root: Path) -> None:
     stems = meta_stems(root)
     mix_path = write_mix_table("id", value=(1.0,) * 5, static=(0.0,) * 5)
     mix_spec = DEC_OFF + f",endpts={mix_path}"
+    plain_spec = DEC_OFF + f",endpts={NO_MIX}"
     compared = 0
     mismatch = 0
     for si, stem in enumerate(stems):
@@ -307,7 +310,7 @@ def test_mix_identity_decisions(db, root: Path) -> None:
                     )
                     if bot:
                         bot_seed = seed ^ 0xC0FFEE ^ nact
-                        off_e = game.bot_action_explain(DEC_ON, seed=bot_seed)
+                        off_e = game.bot_action_explain(plain_spec, seed=bot_seed)
                         on_e = game.bot_action_explain(mix_spec, seed=bot_seed)
                         if on_e.get("path") == "search":
                             for c in on_e.get("candidates", []):
@@ -315,7 +318,7 @@ def test_mix_identity_decisions(db, root: Path) -> None:
                                     if w.get("skipped"):
                                         continue
                                     if w.get("points") is not None:
-                                        assert "static" in w
+                                        assert w.get("static") is None
                         compared += 1
                         if off_e["chosen"] != on_e["chosen"]:
                             mismatch += 1

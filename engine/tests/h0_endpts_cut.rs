@@ -46,13 +46,18 @@ fn builtin_json() -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string(path).expect("endpts json")).expect("parse")
 }
 
+fn no_mix_json() -> serde_json::Value {
+    let path = repo_root().join("engine/tests/fixtures/endpts-no-mix.json");
+    serde_json::from_str(&std::fs::read_to_string(path).expect("no-mix json")).expect("parse")
+}
+
 fn write_mix_table(
     tag: &str,
     value: [f64; 5],
     static_w: [f64; 5],
     cut: Option<serde_json::Value>,
 ) -> std::path::PathBuf {
-    let mut tbl = builtin_json();
+    let mut tbl = no_mix_json();
     let mut mix = serde_json::json!({ "value": value, "static": static_w });
     if let Some(c) = cut {
         mix["cut"] = c;

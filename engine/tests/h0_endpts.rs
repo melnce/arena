@@ -174,11 +174,24 @@ fn builtin_json() -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string(path).expect("endpts json")).expect("parse")
 }
 
+fn no_mix_path() -> std::path::PathBuf {
+    repo_root().join("engine/tests/fixtures/endpts-no-mix.json")
+}
+
+fn no_mix_json() -> serde_json::Value {
+    serde_json::from_str(&std::fs::read_to_string(no_mix_path()).expect("no-mix json"))
+        .expect("parse")
+}
+
+fn no_mix_table() -> std::sync::Arc<EndptsTable> {
+    EndptsTable::load(no_mix_path()).expect("load no-mix")
+}
+
 const MIX_VALUE: [f64; 5] = [0.70, 0.55, 0.40, 0.25, 0.10];
 const MIX_STATIC: [f64; 5] = [0.20, 0.35, 0.50, 0.65, 0.80];
 
 fn write_mix_table(tag: &str, value: [f64; 5], static_w: [f64; 5]) -> std::path::PathBuf {
-    let mut tbl = builtin_json();
+    let mut tbl = no_mix_json();
     tbl["mix"] = serde_json::json!({ "value": value, "static": static_w });
     let path = std::env::temp_dir().join(format!(
         "arena-endpts-mix-{tag}-{}.json",
@@ -546,7 +559,8 @@ fn endpts_numbers_and_points_on_random_games() {
 fn endpts_opponent_value_delta() {
     let db = load_db();
     let stems = meta_stems();
-    let table = builtin_endpts();
+    let table = no_mix_table();
+    let cheap_on = cheap_endpts_spec(&no_mix_path());
     let mut n = 0u32;
     let mut terminal = 0u32;
     let mut si = 0usize;
@@ -568,7 +582,7 @@ fn endpts_opponent_value_delta() {
                 return;
             }
             let mut off = parse_h0(CHEAP_OFF);
-            let mut on = parse_h0(CHEAP_ON);
+            let mut on = parse_h0(&cheap_on);
             let v_off = off.opponent_value(&db, st, me);
             let v_on = on.opponent_value(&db, st, me);
             let pts = table.points(&db, st, me);
@@ -1022,7 +1036,8 @@ fn endpts_bestof_judge_contains_points() {
 #[test]
 fn endpts_sabotage() {
     let db = load_db();
-    let table = builtin_endpts();
+    let table = no_mix_table();
+    let cheap_on = cheap_endpts_spec(&no_mix_path());
     let a = load_meta("meta-forest-combo");
     let b = load_meta("meta-sword-rally");
     let mut samples = Vec::new();
@@ -1061,7 +1076,7 @@ fn endpts_sabotage() {
     let mut ov_ok = 0u32;
     for (st, me) in &samples {
         let mut off = parse_h0(CHEAP_OFF);
-        let mut on = parse_h0(CHEAP_ON);
+        let mut on = parse_h0(&cheap_on);
         let v_off = off.opponent_value(&db, st, *me);
         let v_on = on.opponent_value(&db, st, *me);
         if is_won_or_lost(v_off, off.wv) {
@@ -1160,7 +1175,7 @@ fn endpts_sabotage() {
                 }
             }
             let mut off = parse_h0(CHEAP_OFF);
-            let mut on = parse_h0(CHEAP_ON);
+            let mut on = parse_h0(&cheap_on);
             on.endpts_opts = opts;
             on.endpts_use_base = use_base;
             on.endpts_judge = judge;
@@ -1398,6 +1413,7 @@ fn endpts_mix_identity_decisions() {
     let stems = meta_stems();
     let mix_path = write_mix_table("id", [1.0; 5], [0.0; 5]);
     let mix_spec = dec_endpts_spec(&mix_path);
+    let plain_spec = dec_endpts_spec(&no_mix_path());
     let mut compared = 0u32;
     let mut mismatch = 0u32;
     for (si, stem) in stems.iter().enumerate() {
@@ -1447,7 +1463,7 @@ fn endpts_mix_identity_decisions() {
                         && st.player(me).turns_taken <= 8;
                     if bot_turn && legal.len() > 1 {
                         let bot_seed = seed ^ 0xC0FFEE ^ nact as u64;
-                        let mut plain = parse_h0(DEC_ON);
+                        let mut plain = parse_h0(&plain_spec);
                         let plain_idx = plain.choose(&db, &st, &legal, &mut policy_rng(bot_seed));
                         let mut mix = parse_h0(&mix_spec);
                         mix.arm_explain();
@@ -1457,9 +1473,11 @@ fn endpts_mix_identity_decisions() {
                             for c in rec.candidates.iter() {
                                 for w in c.worlds.iter().filter(|w| !w.skipped) {
                                     if w.points.is_some() {
+                                        // Identity mix has static[p] = 0 and no cut, so
+                                        // the engine skips the static leaf.
                                         assert!(
-                                            w.r#static.is_some(),
-                                            "world.static missing next to points"
+                                            w.r#static.is_none(),
+                                            "identity mix must skip static"
                                         );
                                     }
                                 }

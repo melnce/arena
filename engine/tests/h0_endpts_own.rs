@@ -58,8 +58,13 @@ struct MixSpec {
     cut: Option<serde_json::Value>,
 }
 
+fn no_mix_json() -> serde_json::Value {
+    let path = repo_root().join("engine/tests/fixtures/endpts-no-mix.json");
+    serde_json::from_str(&std::fs::read_to_string(path).expect("no-mix json")).expect("parse")
+}
+
 fn write_mix_table(tag: &str, spec: MixSpec) -> std::path::PathBuf {
-    let mut tbl = builtin_json();
+    let mut tbl = no_mix_json();
     let mut mix = serde_json::json!({ "value": spec.value, "static": spec.static_w });
     if let Some(own) = spec.own {
         mix["own"] = own;
