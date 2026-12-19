@@ -173,6 +173,34 @@ fn builtin_json() -> serde_json::Value {
     serde_json::from_str(&std::fs::read_to_string(path).expect("endpts json")).expect("parse")
 }
 
+const MIX_VALUE: [f64; 5] = [0.70, 0.55, 0.40, 0.25, 0.10];
+const MIX_STATIC: [f64; 5] = [0.20, 0.35, 0.50, 0.65, 0.80];
+
+fn write_mix_table(tag: &str, value: [f64; 5], static_w: [f64; 5]) -> std::path::PathBuf {
+    let mut tbl = builtin_json();
+    tbl["mix"] = serde_json::json!({ "value": value, "static": static_w });
+    let path = std::env::temp_dir().join(format!(
+        "arena-endpts-mix-{tag}-{}.json",
+        std::process::id()
+    ));
+    std::fs::write(&path, serde_json::to_vec(&tbl).expect("mix json")).expect("write mix");
+    path
+}
+
+fn cheap_endpts_spec(path: &std::path::Path) -> String {
+    format!(
+        "h0:nodes=150,k=1,oopen=1,tt=0,info=all,endpts={}",
+        path.display()
+    )
+}
+
+fn dec_endpts_spec(path: &std::path::Path) -> String {
+    format!(
+        "h0:nodes=400,k=1,oopen=1,tt=0,info=all,endpts={}",
+        path.display()
+    )
+}
+
 fn name_index() -> std::collections::HashMap<&'static str, usize> {
     NUMBER_NAMES
         .iter()
@@ -875,6 +903,27 @@ fn endpts_load_errors_name_file_and_field() {
     assert!(e.contains(&name), "{e}");
     assert!(e.contains("length") || e.contains("other"), "{e}");
 
+    write(
+        r#"{"version":1,"kind":"endpts","terms":[{"a":"life"}],"other":[[0],[0],[0],[0],[0]],"decks":{},"mix":{"static":[0,0,0,0,0]}}"#,
+    );
+    let e = EndptsTable::load(&path).unwrap_err();
+    assert!(e.contains(&name), "{e}");
+    assert!(e.contains("mix.value"), "{e}");
+
+    write(
+        r#"{"version":1,"kind":"endpts","terms":[{"a":"life"}],"other":[[0],[0],[0],[0],[0]],"decks":{},"mix":{"value":[1,1,1,1,1]}}"#,
+    );
+    let e = EndptsTable::load(&path).unwrap_err();
+    assert!(e.contains(&name), "{e}");
+    assert!(e.contains("mix.static"), "{e}");
+
+    write(
+        r#"{"version":1,"kind":"endpts","terms":[{"a":"life"}],"other":[[0],[0],[0],[0],[0]],"decks":{},"mix":{"value":[1,1,1,1],"static":[0,0,0,0,0]}}"#,
+    );
+    let e = EndptsTable::load(&path).unwrap_err();
+    assert!(e.contains(&name), "{e}");
+    assert!(e.contains("mix.value"), "{e}");
+
     let _ = std::fs::remove_file(&path);
 }
 
@@ -1271,6 +1320,352 @@ fn endpts_timing() {
         assert!(
             pct < 1.0,
             "endpts cost {pct:.2}% >= 1% (off={off:.3} on={on:.3})"
+        );
+    }
+}
+
+#[test]
+fn endpts_mix_opponent_value() {
+    let db = load_db();
+    let stems = meta_stems();
+    let table = builtin_endpts();
+    let mix_path = write_mix_table("ov", MIX_VALUE, MIX_STATIC);
+    let mix_spec = cheap_endpts_spec(&mix_path);
+    let mut n = 0u32;
+    let mut terminal = 0u32;
+    let mut si = 0usize;
+    let mut seed = 7u64;
+    while n < 200 {
+        let a = load_meta(&stems[si % stems.len()]);
+        let b = load_meta(&stems[(si + 3) % stems.len()]);
+        si += 1;
+        seed = seed.wrapping_add(31);
+        play_random_main_states(&db, &a, &b, seed, |st, after| {
+            let Some((me, _)) = after else { return };
+            if n >= 200 {
+                return;
+            }
+            if !matches!(st.phase, Phase::Main) {
+                return;
+            }
+            if arena_engine::acting_player(st) == me {
+                return;
+            }
+            let mut off = parse_h0(CHEAP_OFF);
+            let mut on = parse_h0(&mix_spec);
+            let v_off = off.opponent_value(&db, st, me);
+            let v_on = on.opponent_value(&db, st, me);
+            let pts = table.points(&db, st, me);
+            let phase = endpts_phase(st, me) as usize;
+            let s = -(off.evaluate(&db, st, me.opponent()) as f64);
+            if is_won_or_lost(v_off, off.wv) {
+                terminal += 1;
+                assert!(
+                    (v_on - v_off).abs() < 1e-6,
+                    "terminal must stay plain: off={v_off} on={v_on}"
+                );
+                n += 1;
+            } else {
+                let want = MIX_VALUE[phase] * (v_off as f64) + MIX_STATIC[phase] * s + pts;
+                if want.abs() >= f64::from(off.wv) - 1e-2 {
+                    assert!(
+                        v_on.abs() < off.wv && !is_won_or_lost(v_on, off.wv),
+                        "clamped value must stay strictly inside ±wv: on={v_on} wv={}",
+                        off.wv
+                    );
+                } else {
+                    assert!(
+                        (v_on as f64 - want).abs() < 1e-3,
+                        "mix {v_on} vs {want} off={v_off} s={s} pts={pts} p={phase} n={n}"
+                    );
+                    n += 1;
+                }
+            }
+        });
+        if seed > 50_000 {
+            break;
+        }
+    }
+    let _ = std::fs::remove_file(&mix_path);
+    assert_eq!(n, 200, "collected {n} after-own-turn states");
+    eprintln!("mix opponent_value: {n} states, {terminal} terminal/won/lost");
+}
+
+#[test]
+fn endpts_mix_identity_decisions() {
+    let db = load_db();
+    let stems = meta_stems();
+    let mix_path = write_mix_table("id", [1.0; 5], [0.0; 5]);
+    let mix_spec = dec_endpts_spec(&mix_path);
+    let mut compared = 0u32;
+    let mut mismatch = 0u32;
+    for (si, stem) in stems.iter().enumerate() {
+        if compared >= 40 {
+            break;
+        }
+        let meta = load_meta(stem);
+        let opp = load_meta(&stems[(si + 7) % stems.len()]);
+        for meta_second in [false, true] {
+            if compared >= 40 {
+                break;
+            }
+            let (deck_a, deck_b, me) = if meta_second {
+                (opp.as_slice(), meta.as_slice(), PlayerId::B)
+            } else {
+                (meta.as_slice(), opp.as_slice(), PlayerId::A)
+            };
+            for &seed in &SEEDS {
+                if compared >= 40 {
+                    break;
+                }
+                let Ok(mut st) = new_game(
+                    &db,
+                    GameConfig {
+                        seed,
+                        deck_a: deck_a.to_vec(),
+                        deck_b: deck_b.to_vec(),
+                        first: First::A,
+                        opening_hands: None,
+                    },
+                ) else {
+                    continue;
+                };
+                skip_mulligan(&db, &mut st);
+                let mut nact = 0u32;
+                while st.winner.is_none() && nact < 200 && compared < 40 {
+                    if st.player(me).turns_taken > 8 && st.active != me {
+                        break;
+                    }
+                    let legal = legal_actions(&db, &st);
+                    if legal.is_empty() {
+                        break;
+                    }
+                    let bot_turn = arena_engine::acting_player(&st) == me
+                        && matches!(st.phase, Phase::Main)
+                        && st.player(me).turns_taken >= 1
+                        && st.player(me).turns_taken <= 8;
+                    if bot_turn && legal.len() > 1 {
+                        let bot_seed = seed ^ 0xC0FFEE ^ nact as u64;
+                        let mut plain = parse_h0(DEC_ON);
+                        let plain_idx = plain.choose(&db, &st, &legal, &mut policy_rng(bot_seed));
+                        let mut mix = parse_h0(&mix_spec);
+                        mix.arm_explain();
+                        let mix_idx = mix.choose(&db, &st, &legal, &mut policy_rng(bot_seed));
+                        let rec = mix.take_explain().expect("mix explain");
+                        if rec.path == arena_engine::ChoosePath::Search {
+                            for c in rec.candidates.iter() {
+                                for w in c.worlds.iter().filter(|w| !w.skipped) {
+                                    if w.points.is_some() {
+                                        assert!(
+                                            w.r#static.is_some(),
+                                            "world.static missing next to points"
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                        compared += 1;
+                        if plain_idx != mix_idx {
+                            mismatch += 1;
+                        }
+                    }
+                    let idx = {
+                        let mut rng = policy_rng(seed ^ 0x111 ^ nact as u64);
+                        rng.gen_range(legal.len() as u32) as usize
+                    };
+                    if apply(&db, &mut st, legal[idx].clone()).is_err() {
+                        break;
+                    }
+                    nact += 1;
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_file(&mix_path);
+    eprintln!("mix identity decisions: compared={compared} mismatch={mismatch}");
+    assert!(compared >= 40, "too few decisions: {compared}");
+    assert_eq!(
+        mismatch, 0,
+        "identity mix changed {mismatch}/{compared} actions"
+    );
+}
+
+#[test]
+fn endpts_mix_sabotage() {
+    let db = load_db();
+    let table = builtin_endpts();
+    let mix_path = write_mix_table("sab", MIX_VALUE, MIX_STATIC);
+    let mix_spec = cheap_endpts_spec(&mix_path);
+    let a = load_meta("meta-forest-combo");
+    let b = load_meta("meta-sword-rally");
+    let mut samples = Vec::new();
+    play_random_main_states(&db, &a, &b, 3, |st, after| {
+        if samples.len() >= 24 {
+            return;
+        }
+        if let Some((me, _)) = after {
+            if arena_engine::acting_player(st) != me {
+                samples.push((st.clone(), me));
+            }
+        }
+    });
+    assert!(samples.len() >= 8, "need after-turn samples");
+
+    let honest_ok = |st: &arena_engine::State, me: PlayerId, mut on: H0| -> bool {
+        let mut off = parse_h0(CHEAP_OFF);
+        let v_off = off.opponent_value(&db, st, me);
+        let v_on = on.opponent_value(&db, st, me);
+        if is_won_or_lost(v_off, off.wv) {
+            return (v_on - v_off).abs() < 1e-5;
+        }
+        let pts = table.points(&db, st, me);
+        let phase = endpts_phase(st, me) as usize;
+        let s = -(off.evaluate(&db, st, me.opponent()) as f64);
+        let want = MIX_VALUE[phase] * (v_off as f64) + MIX_STATIC[phase] * s + pts;
+        if want.abs() >= f64::from(off.wv) - 1e-2 {
+            return true;
+        }
+        (v_on as f64 - want).abs() < 1e-3
+    };
+
+    let mut base_ok = 0u32;
+    for (st, me) in &samples {
+        if honest_ok(st, *me, parse_h0(&mix_spec)) {
+            base_ok += 1;
+        }
+    }
+
+    let sabotages = [
+        (
+            "static from the bot's own side",
+            EndptsOpts {
+                mix_own_side: true,
+                ..EndptsOpts::ALL
+            },
+        ),
+        (
+            "sign not turned",
+            EndptsOpts {
+                mix_no_sign: true,
+                ..EndptsOpts::ALL
+            },
+        ),
+        (
+            "phase ignored",
+            EndptsOpts {
+                mix_ignore_phase: true,
+                ..EndptsOpts::ALL
+            },
+        ),
+    ];
+
+    eprintln!("mix sabotage (which checks fail):");
+    eprintln!("  baseline: mix formula {base_ok}/{}", samples.len());
+    let mut any_fail = false;
+    for (label, opts) in sabotages {
+        let mut fail = 0u32;
+        for (st, me) in &samples {
+            let mut on = parse_h0(&mix_spec);
+            on.endpts_opts = opts;
+            if !honest_ok(st, *me, on) {
+                fail += 1;
+            }
+        }
+        eprintln!("  {label}: formula_fail {fail}/{}", samples.len());
+        if fail > 0 {
+            any_fail = true;
+        }
+        assert!(fail > 0, "{label}: mix formula still matches");
+    }
+    let _ = std::fs::remove_file(&mix_path);
+    assert!(any_fail);
+}
+
+#[test]
+fn endpts_mix_timing() {
+    let db = load_db();
+    let a = load_meta("meta-rune-spell");
+    let b = load_meta("meta-abyss-midrange");
+    let mix_path = write_mix_table("time", MIX_VALUE, MIX_STATIC);
+    let full = !cfg!(debug_assertions) || std::env::var("ARENA_ENDPTS_TIMING").is_ok();
+    let (spec_off, spec_on, n_want) = if full {
+        (
+            format!("{SERVED},endpts=h0-endpts-v1"),
+            format!("{SERVED},endpts={}", mix_path.display()),
+            60u32,
+        )
+    } else {
+        (
+            "h0:nodes=400,k=1,depth=2,oopen=1,endpts=h0-endpts-v1".to_string(),
+            format!(
+                "h0:nodes=400,k=1,depth=2,oopen=1,endpts={}",
+                mix_path.display()
+            ),
+            20u32,
+        )
+    };
+    let mut states = Vec::new();
+    let mut seed = 21u64;
+    while states.len() < n_want as usize {
+        seed += 1;
+        let Ok(mut st) = new_game(
+            &db,
+            GameConfig {
+                seed,
+                deck_a: a.clone(),
+                deck_b: b.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_mulligan(&db, &mut st);
+        let mut nact = 0u32;
+        while st.winner.is_none() && nact < 120 && states.len() < n_want as usize {
+            let legal = legal_actions(&db, &st);
+            if legal.is_empty() {
+                break;
+            }
+            if matches!(st.phase, Phase::Main) && legal.len() > 2 {
+                states.push(st.clone());
+            }
+            let mut rng = policy_rng(seed ^ nact as u64);
+            let i = rng.gen_range(legal.len() as u32) as usize;
+            if apply(&db, &mut st, legal[i].clone()).is_err() {
+                break;
+            }
+            nact += 1;
+        }
+    }
+    assert_eq!(states.len(), n_want as usize);
+    let time_spec = |spec: &str| -> f64 {
+        let mut ms = 0.0;
+        for (i, st) in states.iter().enumerate() {
+            let legal = legal_actions(&db, st);
+            let mut h = parse_h0(spec);
+            let t0 = Instant::now();
+            let _ = h.choose(&db, st, &legal, &mut policy_rng(1000 + i as u64));
+            ms += t0.elapsed().as_secs_f64() * 1000.0;
+        }
+        ms / states.len() as f64
+    };
+    let off = time_spec(&spec_off);
+    let on = time_spec(&spec_on);
+    let pct = if off > 0.0 {
+        (on - off) / off * 100.0
+    } else {
+        0.0
+    };
+    eprintln!(
+        "endpts mix timing (n={}, full={full}): without={off:.3} ms/dec mix={on:.3} ms/dec cost={pct:.2}%",
+        states.len()
+    );
+    let _ = std::fs::remove_file(&mix_path);
+    if full {
+        assert!(
+            pct < 3.0,
+            "mix cost {pct:.2}% >= 3% (without={off:.3} mix={on:.3})"
         );
     }
 }

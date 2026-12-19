@@ -14,6 +14,7 @@ use crate::card::{CardId, CardKind};
 use crate::db::CardDb;
 use crate::ids::PlayerId;
 use crate::policy::mulligan::deck_fingerprint_counts;
+use crate::policy::net::ValueNet;
 use crate::state::{CardInstance, PlayerState, State, FIELD_SIZE};
 
 const BUILTIN_JSON: &str = include_str!("../../models/h0-endpts-v1.json");
@@ -211,6 +212,24 @@ struct EndptsDeck {
     against: Option<Vec<f64>>,
 }
 
+/// Optional mix of searched value and a static leaf at the reply state.
+#[derive(Clone)]
+struct EndptsMix {
+    value: [f64; N_PHASES],
+    static_w: [f64; N_PHASES],
+    net: Option<Arc<ValueNet>>,
+}
+
+impl std::fmt::Debug for EndptsMix {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EndptsMix")
+            .field("value", &self.value)
+            .field("static", &self.static_w)
+            .field("net", &self.net.is_some())
+            .finish()
+    }
+}
+
 /// Version-1 endpts table (JSON). `version` must be 1 and `kind` `"endpts"`.
 #[derive(Debug, Clone)]
 pub struct EndptsTable {
@@ -220,6 +239,7 @@ pub struct EndptsTable {
     other: Vec<f64>,
     decks: BTreeMap<String, EndptsDeck>,
     cards: CardWeights,
+    mix: Option<EndptsMix>,
 }
 
 impl EndptsTable {
@@ -270,12 +290,14 @@ impl EndptsTable {
             None | Some(serde_json::Value::Null) => CardWeights::default(),
             Some(v) => parse_cards(name, v)?,
         };
+        let mix = parse_mix(name, root.get("mix"))?;
         Ok(EndptsTable {
             path: name.to_string(),
             terms,
             other,
             decks,
             cards,
+            mix,
         })
     }
 
@@ -353,6 +375,24 @@ impl EndptsTable {
             phase,
         );
         total
+    }
+
+    /// Whether the table asked for a mix of searched value and a static leaf.
+    pub fn has_mix(&self) -> bool {
+        self.mix.is_some()
+    }
+
+    /// Override leaf for the static mix term, if `mix.net` was set.
+    pub(crate) fn mix_net(&self) -> Option<&ValueNet> {
+        self.mix.as_ref().and_then(|m| m.net.as_deref())
+    }
+
+    /// `(value[p], static[p])`. Without `mix`: `(1, 0)`.
+    pub(crate) fn mix_weights(&self, phase: usize) -> (f64, f64) {
+        match &self.mix {
+            None => (1.0, 0.0),
+            Some(m) => (m.value[phase], m.static_w[phase]),
+        }
     }
 }
 
@@ -435,6 +475,12 @@ pub struct EndptsOpts {
     pub against: bool,
     pub swap_followers: bool,
     pub phase_from_turn: bool,
+    /// Sabotage: static leaf from the bot's side instead of the opponent's.
+    pub mix_own_side: bool,
+    /// Sabotage: do not negate the opponent-side leaf.
+    pub mix_no_sign: bool,
+    /// Sabotage: mix weights always use phase 0.
+    pub mix_ignore_phase: bool,
 }
 
 impl EndptsOpts {
@@ -443,6 +489,9 @@ impl EndptsOpts {
         against: true,
         swap_followers: false,
         phase_from_turn: false,
+        mix_own_side: false,
+        mix_no_sign: false,
+        mix_ignore_phase: false,
     };
 }
 
@@ -902,5 +951,59 @@ fn parse_card_map(
         out.push((id, w));
     }
     out.sort_unstable_by_key(|e| e.0);
+    Ok(out)
+}
+
+fn parse_mix(path: &str, v: Option<&serde_json::Value>) -> Result<Option<EndptsMix>, String> {
+    let Some(v) = v else {
+        return Ok(None);
+    };
+    if v.is_null() {
+        return Ok(None);
+    }
+    let obj = v
+        .as_object()
+        .ok_or_else(|| format!("{path}: mix must be object"))?;
+    let value = parse_mix_weights(path, "mix.value", obj.get("value"))?;
+    let static_w = parse_mix_weights(path, "mix.static", obj.get("static"))?;
+    let net = match obj.get("net") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(x) => {
+            let name = x
+                .as_str()
+                .ok_or_else(|| format!("{path}: mix.net must be string"))?;
+            if name.is_empty() {
+                return Err(format!("{path}: mix.net must not be empty"));
+            }
+            Some(super::load_value_net_member(name).map_err(|e| format!("{path}: mix.net: {e}"))?)
+        }
+    };
+    Ok(Some(EndptsMix {
+        value,
+        static_w,
+        net,
+    }))
+}
+
+fn parse_mix_weights(
+    path: &str,
+    field: &str,
+    v: Option<&serde_json::Value>,
+) -> Result<[f64; N_PHASES], String> {
+    let arr = v
+        .and_then(|x| x.as_array())
+        .ok_or_else(|| format!("{path}: missing {field}"))?;
+    if arr.len() != N_PHASES {
+        return Err(format!(
+            "{path}: {field} length {} (want {N_PHASES})",
+            arr.len()
+        ));
+    }
+    let mut out = [0.0f64; N_PHASES];
+    for (i, x) in arr.iter().enumerate() {
+        out[i] = x
+            .as_f64()
+            .ok_or_else(|| format!("{path}: {field}.{i} must be number"))?;
+    }
     Ok(out)
 }

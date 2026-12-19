@@ -1103,7 +1103,7 @@ fn parse_net_members(val: &str) -> Result<Vec<String>, String> {
     Ok(parts.into_iter().map(String::from).collect())
 }
 
-fn load_value_net_member(
+pub(crate) fn load_value_net_member(
     path: &str,
 ) -> Result<std::sync::Arc<crate::policy::net::ValueNet>, String> {
     if let Some(net) = crate::policy::h0::builtin_net_by_name(path) {

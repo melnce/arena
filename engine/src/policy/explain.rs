@@ -126,6 +126,9 @@ pub struct WorldRecord {
     /// `points(line end) − base` when `endpts=` is on; omitted otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub points: Option<f64>,
+    /// Opponent-side static leaf `s` when the table has `mix`; omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#static: Option<f64>,
 }
 
 /// One world's symmetric held-back branch (`plain`, `removal`, `v = min`).
@@ -309,6 +312,7 @@ pub(crate) struct PvTracker {
     hit_cap: bool,
     horizon_nodes: u32,
     endpts_points: Option<f64>,
+    endpts_static: Option<f64>,
 }
 
 impl PvTracker {
@@ -321,11 +325,13 @@ impl PvTracker {
             hit_cap: false,
             horizon_nodes: 0,
             endpts_points: None,
+            endpts_static: None,
         }
     }
 
-    pub(crate) fn set_endpts_points(&mut self, d: f64) {
+    pub(crate) fn set_endpts(&mut self, d: f64, s: Option<f64>) {
         self.endpts_points = Some(d);
+        self.endpts_static = s;
     }
 
     pub(crate) fn retarget_last(&mut self, v: f32) {
@@ -364,11 +370,13 @@ impl PvTracker {
 
     pub(crate) fn set_leaf(&mut self, v: f32, end: PvEnd, state: &State) {
         self.endpts_points = None;
+        self.endpts_static = None;
         self.last = Some(self.make_line(v, end, state));
     }
 
     pub(crate) fn set_tt(&mut self, v: f32, state: &State) {
         self.endpts_points = None;
+        self.endpts_static = None;
         self.last = Some(self.make_line(v, PvEnd::Tt, state));
     }
 
@@ -407,6 +415,7 @@ impl PvTracker {
             end: None,
             leaf: None,
             points: None,
+            r#static: None,
         }
     }
 
@@ -451,6 +460,7 @@ impl PvTracker {
             end,
             leaf,
             points: self.endpts_points,
+            r#static: self.endpts_static,
         }
     }
 }

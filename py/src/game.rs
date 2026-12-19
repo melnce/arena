@@ -454,15 +454,16 @@ impl PyGame {
                 for (k, v) in &rep.numbers {
                     numbers.insert(k.clone(), serde_json::json!(v));
                 }
-                value_to_py(
-                    py,
-                    &serde_json::json!({
-                        "phase": rep.phase,
-                        "list": rep.list,
-                        "numbers": numbers,
-                        "points": rep.points,
-                    }),
-                )
+                let mut payload = serde_json::json!({
+                    "phase": rep.phase,
+                    "list": rep.list,
+                    "numbers": numbers,
+                    "points": rep.points,
+                });
+                if let Some(s) = h0.endpts_static(&self.db, &self.state, me) {
+                    payload["static"] = serde_json::json!(s);
+                }
+                value_to_py(py, &payload)
             }
             _ => Err(py_err_msg(format!(
                 "endpts requires an h0 policy, got {policy}"
