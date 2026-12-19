@@ -4,13 +4,14 @@
 //! `wasm32-unknown-unknown`: no `std::time::{Instant, SystemTime}`, threads,
 //! rayon, or `getrandom` without the js feature. The built-in value model is
 //! `include_str!`-embedded and parsed once through `OnceLock`.
-//! `ValueNet::load` is still the only `std::fs` user and is never called
-//! from wasm (it compiles on wasm32). The node cap is the only search
+//! `ValueNet::load` / `MulliganTable::load` / `MullCardsTable::load` use
+//! `std::fs` and are never called from wasm (they compile on wasm32). The node cap is the only search
 //! budget. `Policy` is object-safe so WASM can hold `Box<dyn Policy>`.
 
 mod explain;
 mod fuse_guard;
 mod h0;
+mod mullcards;
 mod mulligan;
 mod needs;
 mod net;
@@ -54,6 +55,10 @@ pub use h0::{
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME, H0,
+};
+pub use mullcards::{
+    builtin_mullcards, load_mullcards, score_hand, MullCardsDeck, MullCardsTable, MullCardsTerms,
+    BUILTIN_MULLCARDS_NAME,
 };
 pub use mulligan::{
     deck_fingerprint_counts, deck_fingerprint_player, mulligan_seat, DeckMulligan, MulliganTable,
@@ -237,7 +242,9 @@ impl AnyPolicy {
     /// length`, at most 4 — deterministic for a seed; `leaf` scores each legal
     /// mulligan mask with the value leaf over determinized post-mulligan
     /// positions (`mulls=` sample count, default 32; `mullm=` table margin in
-    /// leaf points, default `0`); `<path>` loads a keep table at parse time
+    /// leaf points, default `0`; `mullcards=<name|path>` adds a fitted
+    /// per-card score to each mask, default off, only with `mull=leaf`;
+    /// built-in name `h0-mullcards-v1`); `<path>` loads a keep table at parse time
     /// like `net=`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
@@ -270,7 +277,8 @@ impl AnyPolicy {
     /// when the allocator is the pre-#46 root-major spend, `info=fair`
     /// / `info=draws` / `info=all` when the information regime is not the
     /// default `open`, `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the
-    /// mulligan mode is not the built-in table, any non-default weight,
+    /// mulligan mode is not the built-in table, `mullcards=<name|path>` when set
+    /// (after `mulls` / `mullm`), any non-default weight,
     /// non-default `lcap`, non-default `clip`, non-default `horizon`,
     /// non-default `hres`, `deal=block`, `hread=on` or custom weights, and
     /// non-default `hreadm`.
@@ -506,6 +514,9 @@ fn h0_spec(h: &H0) -> String {
             if h.mullm != 0.0 {
                 parts.push(format!("mullm={}", h.mullm));
             }
+            if let Some(path) = &h.mullcards_path {
+                parts.push(format!("mullcards={path}"));
+            }
         }
         MullMode::Table => {
             if let Some(path) = &h.mull_path {
@@ -569,6 +580,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.mull_path == b.mull_path
         && a.mulls == b.mulls
         && a.mullm == b.mullm
+        && a.mullcards_path == b.mullcards_path
         && a.bpp1 == b.bpp1
         && a.bpp2 == b.bpp2
         && a.bppv == b.bppv
@@ -602,6 +614,7 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut order_path: Option<String> = None;
     let mut oorder_model_path: Option<String> = None;
     let mut mull_path: Option<String> = None;
+    let mut mullcards_val: Option<String> = None;
     if body.is_empty() {
         return Ok(h);
     }
@@ -953,6 +966,15 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.mullm = v;
             }
+            "mullcards" => {
+                if h.mull != MullMode::Leaf {
+                    return Err("mullcards requires mull=leaf".to_string());
+                }
+                if val.is_empty() {
+                    return Err("missing key 'mullcards'".to_string());
+                }
+                mullcards_val = Some(val.to_string());
+            }
             other => return Err(format!("unknown key '{other}'")),
         }
     }
@@ -961,6 +983,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         h.mull = MullMode::Table;
         h.mull_table = Some(table);
         h.mull_path = Some(path);
+    }
+    if let Some(path) = mullcards_val {
+        if h.mull != MullMode::Leaf {
+            return Err("mullcards requires mull=leaf".to_string());
+        }
+        h.mullcards = Some(mullcards::load_mullcards(&path)?);
+        h.mullcards_path = Some(path);
     }
     match (h.value, net_path) {
         (ValueVersion::Net, Some(path)) => {

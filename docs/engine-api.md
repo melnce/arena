@@ -646,7 +646,8 @@ sends back slot `i` iff bit `i` is set, `i < hand length`, at most 4
 the value leaf over determinized post-mulligan positions (`mulls=` sample
 count 1–256, default 32; `mullm=` margin in leaf points, default `0` —
 prefer the keep table when the best leaf mean beats the table by less than
-`mullm`; both keys require `mull=leaf`); `<path>` loads a keep table at parse time
+`mullm`; `mullcards=<name|path>` adds a fitted per-card score in leaf points to each
+mask, default off; built-in name `h0-mullcards-v1`; all three keys require `mull=leaf`); `<path>` loads a keep table at parse time
 like `net=`). `Err` names the offending token. `AnyPolicy::spec` is the
 canonical form (`"h0:depth=…,beam=…,k=…,nodes=…"` plus `value=v0` /
 `value=v1` or `value=net,net=<name|path>` — the built-in net is not printed,
@@ -655,7 +656,7 @@ non-default `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
 allocator is the pre-#46 root-major spend, `info=fair` / `info=draws`
 / `info=all` when the information regime is not the default `open`,
 `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the mulligan mode is
-not the built-in table, and any non-default weight, or the short
+not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), and any non-default weight, or the short
 names). `"h0"` still round-trips to `"h0"`. `by_name` is
 `parse_spec(name).ok()`; `names()` stays
 `["random", "first-legal", "h0"]` so the WASM client's bot list does not
@@ -743,6 +744,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `mull` | `builtin` (`mulligan-v3`) | opening mulligan: built-in keep table from sweep 51 pooled 0.5060 [0.4944, 0.5176] / +4.2 Elo vs `mulligan-v2` on the 16-deck meta pool (7 168 final games). `engine/models/mulligan-v1.json` and `engine/models/mulligan-v2.json` remain available via `mull=<path>`. `rule` = cost ≥ 4 send back; `random` = uniform random mask; `leaf` = leaf-scored masks (default off; not served — see below); `<path>` = JSON keep table (see below) |
 | `mulls` | 32 | with `mull=leaf` only: independent determinized samples per decision (`1`–`256`) |
 | `mullm` | 0 | with `mull=leaf` only: keep-table margin in leaf points (≥ 0); when the best leaf mean beats the table by less than `mullm`, the table mask is kept |
+| `mullcards` | off | with `mull=leaf` only: `h0-mullcards-v1` (embedded) or a path to a `mullcards` JSON table; add each mask's card-model score to its leaf mean, then choose as today. An unknown own list is plain `mull=leaf`. Default off — play is byte-identical to today |
 | `tt` | 1 | per-decision transposition table; `0` restores the pre-#32 search |
 | `alloc` | `fair` | budget spend across `(root, candidate)` pairs; `fair` = per-pair share so every candidate is scored on every determinization; `root` = pre-#46 root-major (later pairs skipped when the cap binds); `world` = even split across worlds after consensus lethal, fair within each world (each world has its own node counter and transposition table) |
 | `threads` | `1` | native-only parallelism: with `alloc=world`, worlds run on up to `min(threads, k)` workers; with `tkill>0` and `tkroll>0`, the deterministic and roll kill solvers overlap. Does not change the chosen index, `last_value`, explain record, or `SearchStats` |
@@ -1403,7 +1405,7 @@ For `h0`, the dict also carries:
 | `hread` | object \| null | When `hread` is on: `{eps_fa, eps_s, delta, m}`. Absent when off. |
 | `lost_rerank` | object \| null | When `lostrank>0` re-ranked a lost turn: `{aggregates, nodes, chosen_index}` (`aggregates` in candidate order; `chosen_index` is the legal index picked). Absent when the trigger did not fire. |
 | `fuse_dropped` | int | Root fuse candidates dropped when `fuseguard=1` (`0` when off). |
-| `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. Absent for other mulligan modes. |
+| `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index, cards?}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. `cards` is present only with `mullcards=` when the player's list is in the table (scores per legal index); `values` stays the leaf means without those scores. Absent for other mulligan modes. |
 
 Each candidate entry:
 
@@ -1578,7 +1580,13 @@ vocabulary as search). The mask with the highest sample mean wins (ties: lowest
 legal index); if `mullm>0` and the best mean beats the built-in table by less
 than `mullm`, the table mask is kept; if every sample drops, the table mask is
 used. `mull=leaf` loads the built-in keep table for that fallback and for
-`mullm`; it requires a value leaf (`net=` or the default `h0-linear-v4`). A
+`mullm`; it requires a value leaf (`net=` or the default `h0-linear-v4`).
+`mullcards=<name|path>` (default off; only with `mull=leaf`) adds a fitted
+per-card score in leaf points to each mask's mean, then chooses as today
+(same ties, same `mullm`). Built-in name `h0-mullcards-v1` is embedded like
+the keep table; a missing own-list fingerprint is plain `mull=leaf`; an
+unknown opposing list uses that entry's `opponent["other"]` vector. The
+leaf means and the random stream are unchanged. A
 sweep on the owner's box decides whether to serve it. `mull=<path>` loads a JSON keep table at
 parse time (same path rules as `net=`); `engine/models/mulligan-v1.json` and
 `engine/models/mulligan-v2.json` replay earlier defaults exactly. At the bot's
