@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 from pathlib import Path
 
@@ -21,6 +22,8 @@ DEC_OFF = "h0:nodes=400,k=1,oopen=1,tt=0,info=all"
 DEC_ON = DEC_OFF + ",endpts=h0-endpts-v1"
 SEEDS = (11, 29, 47, 83)
 WV = 80.0
+MIX_VALUE = (0.70, 0.55, 0.40, 0.25, 0.10)
+MIX_STATIC = (0.20, 0.35, 0.50, 0.65, 0.80)
 
 
 def meta_stems(root: Path) -> list[str]:
@@ -31,6 +34,14 @@ def meta_stems(root: Path) -> list[str]:
 def table() -> dict:
     path = repo_root() / "engine/models/h0-endpts-v1.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_mix_table(tag: str, value=MIX_VALUE, static=MIX_STATIC) -> Path:
+    tbl = table()
+    tbl["mix"] = {"value": list(value), "static": list(static)}
+    path = Path("/tmp") / f"arena-endpts-mix-{tag}-{os.getpid()}.json"
+    path.write_text(json.dumps(tbl), encoding="utf-8")
+    return path
 
 
 def kinds_map(root: Path) -> dict[int, str]:
@@ -76,6 +87,7 @@ def test_endpts_method_shape(db, root: Path) -> None:
     skip_mulligan(g, random.Random(0))
     out = g.endpts(CHEAP_ON, "a")
     assert set(out) >= {"phase", "list", "numbers", "points"}
+    assert "static" not in out
     assert len(out["numbers"]) == 49
     for name in ref.NUMBERS:
         assert name in out["numbers"]
@@ -196,6 +208,111 @@ def test_opponent_value_delta(db, root: Path) -> None:
                         n += 1
             nact += 1
     assert n == 200
+
+
+def test_mix_opponent_value(db, root: Path) -> None:
+    stems = meta_stems(root)
+    mix_path = write_mix_table("ov")
+    mix_spec = CHEAP_OFF + f",endpts={mix_path}"
+    n = 0
+    si = 0
+    seed = 7
+    while n < 200:
+        da = load_deck(root / "oracle/decks" / f"{stems[si % 16]}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 3) % 16]}.json")
+        si += 1
+        seed += 31
+        game = arena.Game(db, seed, da, dbk, first="a")
+        rng = random.Random(seed)
+        nact = 0
+        while game.winner is None and nact < 300 and n < 200:
+            legal = game.legal_engine()
+            if not legal:
+                break
+            act = legal[rng.randrange(len(legal))]
+            is_end = isinstance(act, dict) and "end_turn" in act
+            ender = game.active if is_end and game.phase == "main" else None
+            game.apply(act)
+            if ender is not None and game.phase == "main" and game.active != ender:
+                opp = "b" if ender == "a" else "a"
+                v_off = game.opponent_value(CHEAP_OFF, ender)
+                v_on = game.opponent_value(mix_spec, ender)
+                got = game.endpts(mix_spec, ender)
+                assert "static" in got
+                s = -game.evaluate(mix_spec, opp)
+                assert got["static"] == pytest.approx(s, abs=1e-3)
+                if is_won_or_lost(v_off):
+                    assert v_on == pytest.approx(v_off, abs=1e-5)
+                    n += 1
+                else:
+                    p = got["phase"]
+                    want = MIX_VALUE[p] * v_off + MIX_STATIC[p] * s + got["points"]
+                    if abs(want) >= WV - 1e-2:
+                        assert abs(v_on) < WV and not is_won_or_lost(v_on)
+                    else:
+                        assert v_on == pytest.approx(want, abs=1e-3)
+                        n += 1
+            nact += 1
+    mix_path.unlink(missing_ok=True)
+    assert n == 200
+
+
+def test_mix_identity_decisions(db, root: Path) -> None:
+    stems = meta_stems(root)
+    mix_path = write_mix_table("id", value=(1.0,) * 5, static=(0.0,) * 5)
+    mix_spec = DEC_OFF + f",endpts={mix_path}"
+    compared = 0
+    mismatch = 0
+    for si, stem in enumerate(stems):
+        if compared >= 40:
+            break
+        meta = load_deck(root / "oracle/decks" / f"{stem}.json")
+        opp = load_deck(root / "oracle/decks" / f"{stems[(si + 7) % 16]}.json")
+        for second in (False, True):
+            if compared >= 40:
+                break
+            da, dbk, me = (opp, meta, "b") if second else (meta, opp, "a")
+            for seed in SEEDS:
+                if compared >= 40:
+                    break
+                game = arena.Game(db, seed, da, dbk, first="a")
+                rng = random.Random(seed)
+                skip_mulligan(game, rng)
+                nact = 0
+                while game.winner is None and nact < 200 and compared < 40:
+                    off = 41 if me == "a" else 70
+                    turns = game.encode(me, 3)["features"][off + 13]
+                    legal = game.legal_engine()
+                    if not legal:
+                        break
+                    bot = (
+                        game.phase == "main"
+                        and game.active == me
+                        and 1 <= turns <= 8
+                        and len(legal) > 1
+                    )
+                    if bot:
+                        bot_seed = seed ^ 0xC0FFEE ^ nact
+                        off_e = game.bot_action_explain(DEC_ON, seed=bot_seed)
+                        on_e = game.bot_action_explain(mix_spec, seed=bot_seed)
+                        if on_e.get("path") == "search":
+                            for c in on_e.get("candidates", []):
+                                for w in c.get("worlds", []):
+                                    if w.get("skipped"):
+                                        continue
+                                    if w.get("points") is not None:
+                                        assert "static" in w
+                        compared += 1
+                        if off_e["chosen"] != on_e["chosen"]:
+                            mismatch += 1
+                    game.apply(legal[rng.randrange(len(legal))])
+                    nact += 1
+                    if turns > 8 and game.active != me:
+                        break
+    mix_path.unlink(missing_ok=True)
+    print(f"python mix identity: compared={compared} mismatch={mismatch}")
+    assert compared >= 40
+    assert mismatch == 0
 
 
 def test_decisions_change_and_world_identity(db, root: Path) -> None:

@@ -409,6 +409,34 @@ impl Evaluator<'_> {
         v + self.bpp_prior(state, me)
     }
 
+    /// Static mix term `s = −leaf(state` seen by the opponent`)`.
+    fn mix_static_s(self, state: &State, me: PlayerId) -> f64 {
+        let side = if self.endpts_opts.mix_own_side {
+            me
+        } else {
+            me.opponent()
+        };
+        let raw = match self.endpts.and_then(|t| t.mix_net()) {
+            Some(net) => self.net_leaf(state, side, net, net.encoding),
+            None => self.leaf(state, side),
+        };
+        if self.endpts_opts.mix_no_sign {
+            raw as f64
+        } else {
+            -(raw as f64)
+        }
+    }
+
+    fn mix_phase(self, state: &State, me: PlayerId) -> usize {
+        if self.endpts_opts.mix_ignore_phase {
+            0
+        } else if self.endpts_opts.phase_from_turn {
+            super::endpts::phase_from_t(state.turn, true) as usize
+        } else {
+            super::endpts::endpts_phase(state, me) as usize
+        }
+    }
+
     fn order_leaf(self, state: &State, me: PlayerId, order_net: &ValueNet) -> f32 {
         let obs = encode_with_vocab(state, me, self.vocab, order_net.encoding, Some(self.db));
         if self.clip > 0.0 {
@@ -1236,6 +1264,16 @@ impl H0 {
     /// Direct `opponent_value` / outside calls: do not subtract a decision base.
     pub fn clear_endpts_base(&mut self) {
         self.endpts_base = 0.0;
+    }
+
+    /// Opponent-side static leaf `s` when the table has `mix`; `None` otherwise.
+    pub fn endpts_static(&self, db: &CardDb, state: &State, me: PlayerId) -> Option<f64> {
+        let table = self.endpts.as_ref()?;
+        if !table.has_mix() {
+            return None;
+        }
+        let root_vocab = self.root_vocab(state);
+        Some(self.evaluator(db, &root_vocab).mix_static_s(state, me))
     }
 
     fn lethal_cap(&self, nodes: u32) -> u32 {
@@ -4158,9 +4196,11 @@ fn endpts_delta(eval: Evaluator<'_>, state: &State, me: PlayerId) -> Option<f64>
     Some(pts - base)
 }
 
-#[allow(clippy::needless_option_as_deref)]
+#[allow(clippy::needless_option_as_deref, clippy::too_many_arguments)]
 fn apply_endpts(
     eval: Evaluator<'_>,
+    state: &State,
+    me: PlayerId,
     delta: Option<f64>,
     v: f32,
     track: &mut Option<&mut PvTracker>,
@@ -4168,13 +4208,21 @@ fn apply_endpts(
     let Some(d) = delta else {
         return v;
     };
+    let table = eval.endpts.expect("endpts delta implies a table");
+    let s = if table.has_mix() {
+        Some(eval.mix_static_s(state, me))
+    } else {
+        None
+    };
     if let Some(t) = track.as_deref_mut() {
-        t.set_endpts_points(d);
+        t.set_endpts(d, s);
     }
     if is_terminal_endpts(v, eval.wv) {
         return v;
     }
-    let out = clamp_open_wv((v as f64 + d) as f32, eval.wv);
+    let (vw, sw) = table.mix_weights(eval.mix_phase(state, me));
+    let mixed = vw * (v as f64) + sw * s.unwrap_or(0.0) + d;
+    let out = clamp_open_wv(mixed as f32, eval.wv);
     if let Some(t) = track.as_deref_mut() {
         t.retarget_last(out);
     }
@@ -4201,13 +4249,13 @@ fn opponent_reply(
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(INF, PvEnd::Terminal, state);
         }
-        return apply_endpts(eval, delta, INF, &mut track);
+        return apply_endpts(eval, state, me, delta, INF, &mut track);
     }
     if state.winner == Some(me.opponent()) {
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(-eval.wv, PvEnd::Terminal, state);
         }
-        return apply_endpts(eval, delta, -eval.wv, &mut track);
+        return apply_endpts(eval, state, me, delta, -eval.wv, &mut track);
     }
     if odepth == 0 {
         if eval.olethal && acting_player(state) == me.opponent() {
@@ -4216,7 +4264,7 @@ fn opponent_reply(
                 if let Some(t) = track.as_deref_mut() {
                     t.set_leaf(-eval.wv, PvEnd::OppLethal, state);
                 }
-                return apply_endpts(eval, delta, -eval.wv, &mut track);
+                return apply_endpts(eval, state, me, delta, -eval.wv, &mut track);
             }
             if eval.olsolve > 0 && *nodes < cap {
                 let budget = eval.olsolve.min(cap - *nodes);
@@ -4231,7 +4279,7 @@ fn opponent_reply(
                         if let Some(t) = track.as_deref_mut() {
                             t.set_leaf(-eval.wv, PvEnd::OppSolver, state);
                         }
-                        return apply_endpts(eval, delta, -eval.wv, &mut track);
+                        return apply_endpts(eval, state, me, delta, -eval.wv, &mut track);
                     }
                     LethalVerdict::Unknown { nodes: spent } => {
                         *nodes = nodes.saturating_add(spent).min(cap);
@@ -4331,7 +4379,7 @@ fn opponent_reply(
                 t.restore_last(best_pv);
             }
             stats.opp_leaves += 1;
-            return apply_endpts(eval, delta, -eval.wv, &mut track);
+            return apply_endpts(eval, state, me, delta, -eval.wv, &mut track);
         }
         if *nodes >= cap {
             stats.opp_cap_hits += 1;
@@ -4340,7 +4388,7 @@ fn opponent_reply(
         if let Some(t) = track.as_deref_mut() {
             t.restore_last(best_pv);
         }
-        return apply_endpts(eval, delta, best, &mut track);
+        return apply_endpts(eval, state, me, delta, best, &mut track);
     }
     let mut truncated = false;
     let v = search_opp(
@@ -4361,7 +4409,7 @@ fn opponent_reply(
     if truncated {
         stats.opp_cap_hits += 1;
     }
-    apply_endpts(eval, delta, v, &mut track)
+    apply_endpts(eval, state, me, delta, v, &mut track)
 }
 
 /// Maximising `eval.value(s, opp)` is minimising `eval.value(s, me)`: the
