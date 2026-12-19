@@ -35,12 +35,19 @@ def table() -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def write_mix_table(tag: str, value=MIX_VALUE, static=MIX_STATIC) -> Path:
+def write_mix_table(tag: str, value=MIX_VALUE, static=MIX_STATIC, cut=None) -> Path:
     tbl = table()
-    tbl["mix"] = {"value": list(value), "static": list(static)}
+    mix = {"value": list(value), "static": list(static)}
+    if cut is not None:
+        mix["cut"] = list(cut)
+    tbl["mix"] = mix
     path = Path("/tmp") / f"arena-endpts-mix-{tag}-{os.getpid()}.json"
     path.write_text(json.dumps(tbl), encoding="utf-8")
     return path
+
+
+def clamp_open_wv(v: float, wv: float = WV) -> float:
+    return min(max(v, math.nextafter(-wv, math.inf)), math.nextafter(wv, -math.inf))
 
 
 def kinds_map(root: Path) -> dict[int, str]:
@@ -583,3 +590,76 @@ def test_mix_zero_lethal_still_lost(db, root: Path) -> None:
             nact += 1
     mix_path.unlink(missing_ok=True)
     assert found, "no opponent-lethal after-own-turn state found"
+
+
+def test_mix_cut_python_reference(db, root: Path) -> None:
+    stems = meta_stems(root)
+    mix_path = write_mix_table("cutref", value=(0.25,) * 5, static=MIX_STATIC, cut=(10.0,) * 5)
+    mix_spec = CHEAP_OFF + f",endpts={mix_path}"
+    n = 0
+    below = 0
+    si = 0
+    seed = 7
+    while n < 40 or below < 5:
+        da = load_deck(root / "oracle/decks" / f"{stems[si % 16]}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 3) % 16]}.json")
+        si += 1
+        seed += 31
+        game = arena.Game(db, seed, da, dbk, first="a")
+        rng = random.Random(seed)
+        nact = 0
+        while game.winner is None and nact < 300 and (n < 40 or below < 5):
+            legal = game.legal_engine()
+            if not legal:
+                break
+            act = legal[rng.randrange(len(legal))]
+            is_end = isinstance(act, dict) and "end_turn" in act
+            ender = game.active if is_end and game.phase == "main" else None
+            game.apply(act)
+            if ender is not None and game.phase == "main" and game.active != ender:
+                opp = "b" if ender == "a" else "a"
+                v_off = game.opponent_value(CHEAP_OFF, ender)
+                v_on = game.opponent_value(mix_spec, ender)
+                got = game.endpts(mix_spec, ender)
+                s = -game.evaluate(mix_spec, opp)
+                if is_won_or_lost(v_off):
+                    if n < 40:
+                        assert v_on == pytest.approx(v_off, abs=1e-5)
+                        n += 1
+                else:
+                    p = got["phase"]
+                    if v_off < s - 10.0:
+                        below += 1
+                    want = ref.mix(v_off, s, got["points"], 0.25, MIX_STATIC[p], cut=10.0)
+                    if abs(want) >= WV - 1e-2:
+                        if n < 40:
+                            assert abs(v_on) < WV and not is_won_or_lost(v_on)
+                    elif n < 40:
+                        assert v_on == pytest.approx(clamp_open_wv(want), abs=1e-3)
+                        n += 1
+            nact += 1
+        if seed > 80_000:
+            break
+    mix_path.unlink(missing_ok=True)
+    assert n == 40, n
+    assert below >= 5, below
+
+
+def test_mix_cut_parse_errors(db, root: Path) -> None:
+    g = arena.Game(
+        db,
+        1,
+        load_deck(root / "oracle/decks/meta-sword-rally.json"),
+        load_deck(root / "oracle/decks/meta-rune-spell.json"),
+        first="a",
+    )
+    short = write_mix_table("cutshort", cut=(1, 2, 3, 4))
+    with pytest.raises(Exception) as ei:
+        g.endpts(f"h0:endpts={short}", "a")
+    assert "mix.cut" in str(ei.value)
+    short.unlink(missing_ok=True)
+    neg = write_mix_table("cutneg", cut=(1, 2, -0.1, 4, 5))
+    with pytest.raises(Exception) as ei:
+        g.endpts(f"h0:endpts={neg}", "a")
+    assert "mix.cut" in str(ei.value)
+    neg.unlink(missing_ok=True)

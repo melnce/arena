@@ -29,8 +29,8 @@ mod xrules;
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
 pub use endpts::{
-    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, numbers, own_turn,
-    phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
+    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
+    own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
     BUILTIN_ENDPTS_NAME, NUMBER_NAMES,
 };
 pub use explain::{
@@ -254,7 +254,7 @@ impl AnyPolicy {
     /// built-in name `h0-mullcards-v1`); `<path>` loads a keep table at parse time
     /// like `net=`), `endpts=<name|path>` (measured points at the end of the
     /// bot's own turn, default off, only with a network value; built-in name
-    /// `h0-endpts-v1`).
+    /// `h0-endpts-v1`; optional table `mix.cut` is five numbers or `null`s).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
     /// number.
