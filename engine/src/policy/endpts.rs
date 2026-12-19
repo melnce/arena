@@ -318,24 +318,42 @@ impl EndptsTable {
     }
 
     pub fn points_opts(&self, db: &CardDb, state: &State, me: PlayerId, opts: EndptsOpts) -> f64 {
+        let lists = self.bind_lists(state, me, opts);
+        self.points_with_lists(db, state, me, opts, &lists)
+    }
+
+    /// Own-list and opposing-list weight rows. Fingerprints of `starting_deck`
+    /// do not change during a decision, so search binds these once next to `base`.
+    pub fn bind_lists(&self, state: &State, me: PlayerId, opts: EndptsOpts) -> EndptsLists {
+        let own_fp = fingerprint_starting(state.player(me));
+        let opp_fp = fingerprint_starting(state.player(me.opponent()));
+        let own = self
+            .decks
+            .get(&own_fp)
+            .map(|d| d.points.clone())
+            .unwrap_or_else(|| self.other.clone());
+        let against = if opts.against {
+            self.decks.get(&opp_fp).and_then(|d| d.against.clone())
+        } else {
+            None
+        };
+        EndptsLists { own, against }
+    }
+
+    pub fn points_with_lists(
+        &self,
+        db: &CardDb,
+        state: &State,
+        me: PlayerId,
+        opts: EndptsOpts,
+        lists: &EndptsLists,
+    ) -> f64 {
         let nums = numbers_opts(db, state, me, opts);
         let phase = if opts.phase_from_turn {
             phase_from_turn(state.turn)
         } else {
             endpts_phase(state, me)
         } as usize;
-        let own_fp = fingerprint_starting(state.player(me));
-        let opp_fp = fingerprint_starting(state.player(me.opponent()));
-        let own_w = self
-            .decks
-            .get(&own_fp)
-            .map(|d| d.points.as_slice())
-            .unwrap_or(&self.other);
-        let against_w = if opts.against {
-            self.decks.get(&opp_fp).and_then(|d| d.against.as_deref())
-        } else {
-            None
-        };
         let n = self.terms.len();
         let mut total = 0.0;
         for (i, term) in self.terms.iter().enumerate() {
@@ -348,8 +366,8 @@ impl EndptsTable {
             if let Some(b) = term.b {
                 x *= nums[b as usize];
             }
-            let mut w = own_w[phase * n + i];
-            if let Some(aw) = against_w {
+            let mut w = lists.own[phase * n + i];
+            if let Some(aw) = lists.against.as_deref() {
                 w += aw[phase * n + i];
             }
             total += w * x;
@@ -466,6 +484,13 @@ pub fn phase_from_t(own_turn: u32, goes_first: bool) -> u8 {
 fn phase_from_turn(turn: u32) -> u8 {
     // Sabotage: treat `state.turn` as `T` with first-player unlock.
     phase_from_t(turn, true)
+}
+
+/// Bound own-list and opposing-list weight rows for one decision.
+#[derive(Debug, Clone)]
+pub struct EndptsLists {
+    own: Vec<f64>,
+    against: Option<Vec<f64>>,
 }
 
 /// Which additive pieces to include. Production uses [`EndptsOpts::ALL`].

@@ -4,11 +4,12 @@ use std::time::Instant;
 
 use arena_engine::encode::{EncodingVersion, IDS_OPP_BOARD, IDS_OWN_BOARD, LEN_V1, LEN_V2};
 use arena_engine::{
-    acting_player, apply, apply_neutral, builtin_endpts, encode_with_vocab, endpts_numbers,
-    endpts_own_turn, endpts_phase, fingerprint_starting, kill_det, kill_roll, legal_actions,
-    load_endpts, new_game, phase_from_t, policy_rng, vocab, world, Action, AnyPolicy, CardDb,
-    CardId, CardKind, EndptsOpts, EndptsTable, First, GameConfig, H0Job, JobStep, KillDetOutcome,
-    KillRollOutcome, Phase, PlayerId, Policy, WorldOutcome, BUILTIN_ENDPTS_NAME, H0, NUMBER_NAMES,
+    acting_player, apply, apply_neutral, builtin_endpts, determinize_block, encode_with_vocab,
+    endpts_numbers, endpts_own_turn, endpts_phase, fingerprint_starting, kill_det, kill_roll,
+    legal_actions, load_endpts, new_game, phase_from_t, policy_rng, vocab, world, Action,
+    AnyPolicy, CardDb, CardId, CardKind, EndptsOpts, EndptsTable, First, GameConfig, H0Job,
+    JobStep, KillDetOutcome, KillRollOutcome, Phase, PlayerId, Policy, PvEnd, WorldOutcome,
+    Xoshiro256ss, BUILTIN_ENDPTS_NAME, H0, NUMBER_NAMES,
 };
 
 mod common;
@@ -1668,4 +1669,172 @@ fn endpts_mix_timing() {
             "mix cost {pct:.2}% >= 3% (without={off:.3} mix={on:.3})"
         );
     }
+}
+
+/// Replay `pv` while the bot is still to act. Returns the number of own
+/// actions applied (including `end_turn`) and the state at the opponent-reply
+/// entry — the same world as the search when `info=all`.
+fn replay_own_turn(
+    db: &CardDb,
+    start: &arena_engine::State,
+    me: PlayerId,
+    pv: &[arena_engine::NeutralAction],
+) -> Option<(u32, arena_engine::State)> {
+    let mut s = start.clone();
+    let mut n = 0u32;
+    for neu in pv {
+        if acting_player(&s) != me || matches!(s.phase, Phase::Terminal) {
+            break;
+        }
+        if apply_neutral(db, &mut s, neu).is_err() {
+            return None;
+        }
+        n += 1;
+    }
+    Some((n, s))
+}
+
+#[test]
+fn endpts_world_points_match_pv_line() {
+    let db = load_db();
+    let stems = meta_stems();
+    let table = builtin_endpts();
+    let mix_path = write_mix_table("pv", MIX_VALUE, MIX_STATIC);
+    const WBASE: u64 = 1;
+    let spec = format!(
+        "h0:nodes=400,k=1,oopen=1,tt=0,info=all,wbase={WBASE},endpts={}",
+        mix_path.display()
+    );
+    let mut lines = 0u32;
+    let mut pts_ok = 0u32;
+    let mut static_ok = 0u32;
+    let mut games = 0u32;
+    for (si, stem) in stems.iter().enumerate() {
+        if lines >= 300 {
+            break;
+        }
+        let meta = load_meta(stem);
+        let opp = load_meta(&stems[(si + 7) % stems.len()]);
+        for meta_second in [false, true] {
+            if lines >= 300 {
+                break;
+            }
+            let (deck_a, deck_b, me) = if meta_second {
+                (opp.as_slice(), meta.as_slice(), PlayerId::B)
+            } else {
+                (meta.as_slice(), opp.as_slice(), PlayerId::A)
+            };
+            for &seed in &SEEDS {
+                if lines >= 300 {
+                    break;
+                }
+                let Ok(mut st) = new_game(
+                    &db,
+                    GameConfig {
+                        seed,
+                        deck_a: deck_a.to_vec(),
+                        deck_b: deck_b.to_vec(),
+                        first: First::A,
+                        opening_hands: None,
+                    },
+                ) else {
+                    continue;
+                };
+                skip_mulligan(&db, &mut st);
+                games += 1;
+                let mut nact = 0u32;
+                while st.winner.is_none() && nact < 200 && lines < 300 {
+                    if st.player(me).turns_taken > 8 && st.active != me {
+                        break;
+                    }
+                    let legal = legal_actions(&db, &st);
+                    if legal.is_empty() {
+                        break;
+                    }
+                    let bot_turn = arena_engine::acting_player(&st) == me
+                        && matches!(st.phase, Phase::Main)
+                        && st.player(me).turns_taken >= 1
+                        && st.player(me).turns_taken <= 8;
+                    if bot_turn && legal.len() > 1 {
+                        let bot_seed = seed ^ 0xC0FFEE ^ nact as u64;
+                        let mut on = parse_h0(&spec);
+                        on.arm_explain();
+                        let _ = on.choose(&db, &st, &legal, &mut policy_rng(bot_seed));
+                        let rec = on.take_explain().expect("explain");
+                        if rec.path == arena_engine::ChoosePath::Search {
+                            let base = rec.endpts.as_ref().map(|e| e.base).unwrap_or(0.0);
+                            for c in rec.candidates.iter() {
+                                for w in c.worlds.iter().filter(|w| !w.skipped) {
+                                    if w.end != Some(PvEnd::OppReply)
+                                        && w.end != Some(PvEnd::OppOpen)
+                                    {
+                                        continue;
+                                    }
+                                    let mut seed_rng = Xoshiro256ss::from_seed(WBASE);
+                                    let wseed = (0..=w.r).fold(0u64, |_, _| seed_rng.next_u64());
+                                    let world = determinize_block(
+                                        &st,
+                                        me,
+                                        wseed,
+                                        0,
+                                        w.r,
+                                        arena_engine::policy::Info::All,
+                                        None,
+                                        false,
+                                        None,
+                                    );
+                                    let Some((n_own, end)) =
+                                        replay_own_turn(&db, &world, me, &w.pv)
+                                    else {
+                                        continue;
+                                    };
+                                    if n_own < 2 {
+                                        continue;
+                                    }
+                                    if acting_player(&end) == me {
+                                        continue;
+                                    }
+                                    lines += 1;
+                                    let pts = table.points(&db, &end, me);
+                                    if w.points.is_some_and(|d| (d + base - pts).abs() < 1e-3) {
+                                        pts_ok += 1;
+                                    }
+                                    let want_s =
+                                        on.endpts_static_with_vocab_origin(&db, &world, &end, me);
+                                    match (w.r#static, want_s) {
+                                        (Some(got), Some(want)) if (got - want).abs() < 1e-3 => {
+                                            static_ok += 1;
+                                        }
+                                        (None, None) => static_ok += 1,
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let idx = {
+                        let mut rng = policy_rng(seed ^ 0x111 ^ nact as u64);
+                        rng.gen_range(legal.len() as u32) as usize
+                    };
+                    if apply(&db, &mut st, legal[idx].clone()).is_err() {
+                        break;
+                    }
+                    nact += 1;
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_file(&mix_path);
+    eprintln!(
+        "endpts pv-line identity: lines={lines} games={games} points_ok={pts_ok} static_ok={static_ok}"
+    );
+    assert!(lines >= 300, "too few recorded lines: {lines}");
+    assert_eq!(
+        pts_ok, lines,
+        "world.points is not the PV line: {pts_ok}/{lines}"
+    );
+    assert_eq!(
+        static_ok, lines,
+        "world.static is not the PV line: {static_ok}/{lines}"
+    );
 }
