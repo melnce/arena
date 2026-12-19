@@ -350,6 +350,20 @@ pub fn judge_end_value_at(
     } else {
         h.endpts.take()
     };
+    let rp_saved_base = h.replypts_base;
+    let rp_saved_lists = h.replypts_lists.clone();
+    match (h.replypts.as_ref(), origin) {
+        (Some(t), Some(o)) => {
+            let opp = me.opponent();
+            let lists = t.bind_lists(o, opp, h.endpts_opts);
+            h.replypts_base = t.points_with_lists(db, o, opp, h.endpts_opts, &lists);
+            h.replypts_lists = Some(lists);
+        }
+        _ => {
+            h.replypts_base = 0.0;
+            h.replypts_lists = None;
+        }
+    }
     let block = h.deal == Deal::Block && h.hread.is_none();
     let mut sum = 0.0f32;
     let k = h.bestofk;
@@ -362,6 +376,8 @@ pub fn judge_end_value_at(
     if let Some(t) = endpts_saved {
         h.endpts = Some(t);
     }
+    h.replypts_base = rp_saved_base;
+    h.replypts_lists = rp_saved_lists;
     sum / k as f32
 }
 

@@ -656,7 +656,7 @@ non-default `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
 allocator is the pre-#46 root-major spend, `info=fair` / `info=draws`
 / `info=all` when the information regime is not the default `open`,
 `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the mulligan mode is
-not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), `endpts=<name|path>` when set, and any non-default weight, or the short
+not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), `endpts=<name|path>` when set, `replypts=<name|path>` when set, and any non-default weight, or the short
 names). `"h0"` still round-trips to `"h0"`. `by_name` is
 `parse_spec(name).ok()`; `names()` stays
 `["random", "first-legal", "h0"]` so the WASM client's bot list does not
@@ -746,6 +746,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `mullm` | 0 | with `mull=leaf` only: keep-table margin in leaf points (≥ 0); when the best leaf mean beats the table by less than `mullm`, the table mask is kept |
 | `mullcards` | off | with `mull=leaf` only: `h0-mullcards-v1` (embedded) or a path to a `mullcards` JSON table; add each mask's card-model score to its leaf mean, then choose as today. An unknown own list is plain `mull=leaf`. Default off — play is byte-identical to today |
 | `endpts` | off | with a network value only: `h0-endpts-v1` (embedded) or a path to an `endpts` JSON table; add measured points of the position at the end of the bot's own turn to the opponent-reply value, minus the decision's own points. Optional table `mix` weights that value with a static opponent-side leaf (`value[p] * v + static[p] * s + points − base`). When `mix.value[p] == 0` at `odepth=0`, after winner and lethal checks the modelled reply is skipped and the line ends `static`. Default off — play is byte-identical to today |
+| `replypts` | off | with a network value only: same JSON format as `endpts=` (a different file is the normal case); mix `value` must be 0 in all five phases. At `odepth=0`, a finished modelled opponent reply's network value `v` for the bot becomes `static[q] * v − (points(s, opp) − base_opp)`, clamped into `(−wv, wv)`. Unchanged for won/lost, `±wv`, and a reply that did not finish. Opening-line choice uses the wrapped value; picks inside his turn do not. `endpts=` then mixes this as it mixed the searched value before. Default off |
 | `tt` | 1 | per-decision transposition table; `0` restores the pre-#32 search |
 | `alloc` | `fair` | budget spend across `(root, candidate)` pairs; `fair` = per-pair share so every candidate is scored on every determinization; `root` = pre-#46 root-major (later pairs skipped when the cap binds); `world` = even split across worlds after consensus lethal, fair within each world (each world has its own node counter and transposition table) |
 | `threads` | `1` | native-only parallelism: with `alloc=world`, worlds run on up to `min(threads, k)` workers; with `tkill>0` and `tkroll>0`, the deterministic and roll kill solvers overlap. Does not change the chosen index, `last_value`, explain record, or `SearchStats` |
@@ -1438,6 +1439,8 @@ Each world entry:
 | `horizon_nodes` | int | Reserve applies on this pair (see decision `horizon_nodes`). |
 | `leaf` | object \| null | `{value, phase, turn, active}` at the line end. **Invariant:** for scored worlds, `leaf.value == raw` (within float tolerance); it is the value the search returned, not a replay of `pv`. |
 | `points` | float \| null | When `endpts=` is on and this world went through `opponent_reply`: `points(line end) − base`. Omitted when the key is off, on unfinished lines, and on terminal / transposition-table leaves. |
+| `static` | float \| null | Opponent-side static leaf `s` when the `endpts=` table has `mix`. Omitted otherwise. |
+| `searched` | float \| null | Reply value before the `endpts` mix (`v'` when `replypts=` is on), for lines that went through `opponent_reply`. Omitted when there is none (skipped mix-zero leaf, transposition-table hit). |
 
 Replay check (tests): for worlds whose `end` is `depth`, `cap`, or `opp_reply` with `pv_len ≤ 12` and `tt` off, replaying `pv` from that world's determinized root under `value=v0` evaluates to `raw`.
 
