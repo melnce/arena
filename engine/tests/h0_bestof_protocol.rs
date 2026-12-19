@@ -9,7 +9,8 @@ use std::time::Instant;
 
 use arena_engine::{
     acting_player, apply, apply_neutral, bot_plan_view_key, bot_turn_still_active,
-    decode_engine_action, encode_engine_action, judge_plan_end, kill_det_skip, kill_roll_skip,
+    decode_engine_action, encode_engine_action, judge_end_value_at, judge_plan_end,
+    judge_plan_reduce, judge_plan_terminal, judge_plan_world, kill_det_skip, kill_roll_skip,
     legal_actions, new_game, own_turn_bot_decision, plan_base_from_spec,
     plan_seed_from_decision_seed, policy_rng, refuse_bestof, rollout_continues,
     rollout_decision_seed, rollout_spec, strip_bestof_keys, world_skip, Action, AnyPolicy,
@@ -20,7 +21,7 @@ use arena_engine::{
 use serde_json::Value;
 
 mod common;
-use common::{load_recorded_db, repo_root};
+use common::{load_deck_file, load_recorded_db, repo_root};
 
 /// `py/serve.py` `DEFAULT_STRONG`.
 const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
@@ -820,6 +821,147 @@ fn protocol_helpers_roundtrip() {
     assert_eq!(
         decode_engine_action(&end_json).expect("decode EndTurn"),
         end
+    );
+}
+
+/// Plan ends with mixed lost / non-lost judge worlds: `judge_plan_end` and
+/// the mean of `judge_plan_world` match native `judge_end_value_at` to the bit.
+#[test]
+fn judge_plan_mixed_lost_worlds_match_native() {
+    if cfg!(debug_assertions) {
+        eprintln!("skip mixed origin judge in debug (run --release)");
+        return;
+    }
+    let db = load_recorded_db();
+    let spec =
+        "h0:nodes=80,k=1,bestof=2,bestofk=8,tt=0,threads=1,deal=block,net=h0-value-v106,endpts=h0-endpts-v1";
+    let probe = parse_h0(spec);
+    assert!(
+        probe.endpts.is_some(),
+        "built-in endpts table must load for {spec}"
+    );
+    let wv = probe.wv;
+    let k = probe.bestofk;
+    let lost_bits = (-wv).to_bits();
+    const STEMS: &[&str] = &[
+        "meta-abyss-aggro",
+        "meta-portal-cutthroat",
+        "meta-sword-rally",
+        "meta-haven-evo",
+        "meta-forest-combo",
+        "meta-rune-spell",
+        "meta-dragon-aggro",
+        "meta-haven-amulet",
+    ];
+    let mut matched = 0usize;
+    'search: for (list_i, stem) in STEMS.iter().enumerate() {
+        let da = load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")));
+        let dbk = load_deck_file(repo_root().join(format!(
+            "oracle/decks/{}.json",
+            STEMS[(list_i + 3) % STEMS.len()]
+        )));
+        for seed in 1u64..=96 {
+            let Ok(mut state) = new_game(
+                &db,
+                GameConfig {
+                    seed,
+                    deck_a: da.clone(),
+                    deck_b: dbk.clone(),
+                    first: First::A,
+                    opening_hands: None,
+                },
+            ) else {
+                continue;
+            };
+            let mut rng = policy_rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
+            while state.winner.is_none() && !matches!(state.phase, Phase::Terminal) {
+                if state.turn > 14 {
+                    break;
+                }
+                if matches!(state.phase, Phase::Main)
+                    && state.turn >= 6
+                    && own_turn_bot_decision(&state, state.active)
+                {
+                    let origin = state.clone();
+                    let me = state.active;
+                    let plan_seed = seed.wrapping_add(u64::from(origin.turn) << 32);
+                    if let Ok(base) = plan_base_from_spec(spec, &origin, me, plan_seed) {
+                        let mut pos = base;
+                        let mut actions = 0u32;
+                        while rollout_continues(&db, &pos, me, actions) {
+                            let legal = legal_actions(&db, &pos);
+                            if legal.is_empty() {
+                                break;
+                            }
+                            if apply(&db, &mut pos, legal[0].clone()).is_err() {
+                                break;
+                            }
+                            actions += 1;
+                        }
+                        if judge_plan_terminal(spec, &pos, me).unwrap().is_none() {
+                            let mut worlds = Vec::with_capacity(k as usize);
+                            let mut saw_lost = false;
+                            let mut saw_not_lost = false;
+                            for w in 0..k {
+                                let v =
+                                    judge_plan_world(spec, &db, &pos, me, plan_seed, w, &origin)
+                                        .expect("judge_plan_world");
+                                if v.to_bits() == lost_bits {
+                                    saw_lost = true;
+                                } else {
+                                    saw_not_lost = true;
+                                }
+                                worlds.push(v);
+                            }
+                            if saw_lost && saw_not_lost {
+                                let sequential =
+                                    judge_plan_end(spec, &db, &pos, me, plan_seed, &origin)
+                                        .expect("judge_plan_end");
+                                let reduced = judge_plan_reduce(&worlds);
+                                let mut native_h = parse_h0(spec);
+                                native_h.bestof = 1;
+                                let native = judge_end_value_at(
+                                    &mut native_h,
+                                    &db,
+                                    &pos,
+                                    me,
+                                    plan_seed,
+                                    &origin,
+                                );
+                                assert_eq!(
+                                    sequential.to_bits(),
+                                    native.to_bits(),
+                                    "{stem} seed={seed} turn={}: judge_plan_end={sequential} native={native} worlds={worlds:?}",
+                                    origin.turn
+                                );
+                                assert_eq!(
+                                    reduced.to_bits(),
+                                    native.to_bits(),
+                                    "{stem} seed={seed} turn={}: reduce={reduced} native={native} worlds={worlds:?}",
+                                    origin.turn
+                                );
+                                matched += 1;
+                                if matched >= 20 {
+                                    break 'search;
+                                }
+                            }
+                        }
+                    }
+                }
+                let legal = legal_actions(&db, &state);
+                if legal.is_empty() {
+                    break;
+                }
+                let idx = rng.gen_range(legal.len() as u32) as usize;
+                if apply(&db, &mut state, legal[idx].clone()).is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    assert!(
+        matched >= 20,
+        "need 20 mixed lost/non-lost plan ends, got {matched}"
     );
 }
 
