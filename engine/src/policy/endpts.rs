@@ -412,6 +412,17 @@ impl EndptsTable {
             Some(m) => (m.value[phase], m.static_w[phase]),
         }
     }
+
+    /// `replypts=` tables must mix with `value` 0 in every phase.
+    pub fn require_replypts_mix(&self) -> Result<(), String> {
+        match &self.mix {
+            Some(m) if m.value.iter().all(|&x| x == 0.0) => Ok(()),
+            _ => Err(format!(
+                "{}: replypts requires mix with value 0 in all five phases",
+                self.path
+            )),
+        }
+    }
 }
 
 /// The built-in `h0-endpts-v1` table, parsed once. A parse failure is a
@@ -434,6 +445,13 @@ pub fn load_endpts(name_or_path: &str) -> Result<Arc<EndptsTable>, String> {
     } else {
         EndptsTable::load(name_or_path)
     }
+}
+
+/// Resolve `replypts=`: same files as `endpts=`, plus a mix whose `value` is 0.
+pub fn load_replypts(name_or_path: &str) -> Result<Arc<EndptsTable>, String> {
+    let table = load_endpts(name_or_path)?;
+    table.require_replypts_mix()?;
+    Ok(table)
 }
 
 /// Opening-decklist fingerprint (`deck_fingerprint_counts` on `starting_deck`).

@@ -112,6 +112,8 @@ pub(crate) struct Line {
     pub points: Option<f64>,
     /// Opponent-side static leaf when the table has `mix`; absent on a TT hit.
     pub r#static: Option<f64>,
+    /// Reply value before the `endpts` mix (`v'` with `replypts=`). Absent on a TT hit.
+    pub searched: Option<f32>,
 }
 
 /// One world determinization's search result for a root candidate.
@@ -136,6 +138,9 @@ pub struct WorldRecord {
     /// Opponent-side static leaf `s` when the table has `mix`; omitted otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub r#static: Option<f64>,
+    /// Reply value before the `endpts` mix (`v'` when `replypts=` is on).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub searched: Option<f32>,
 }
 
 /// One world's symmetric held-back branch (`plain`, `removal`, `v = min`).
@@ -343,6 +348,15 @@ impl PvTracker {
         }
     }
 
+    pub(crate) fn set_searched(&mut self, v: f32) {
+        if let Some(line) = self.last.as_mut() {
+            if matches!(line.end, PvEnd::Tt | PvEnd::Static) {
+                return;
+            }
+            line.searched = Some(v);
+        }
+    }
+
     pub(crate) fn retarget_last(&mut self, v: f32) {
         if let Some(line) = self.last.as_mut() {
             line.value = v;
@@ -404,6 +418,7 @@ impl PvTracker {
             active: player_str(state.active),
             points: None,
             r#static: None,
+            searched: None,
         }
     }
 
@@ -423,6 +438,7 @@ impl PvTracker {
             leaf: None,
             points: None,
             r#static: None,
+            searched: None,
         }
     }
 
@@ -441,7 +457,7 @@ impl PvTracker {
             return Self::skipped_world(r, self.cap);
         }
         let line = self.last;
-        let (pv, pv_len, end, leaf, points, static_s) = if let Some(line) = line {
+        let (pv, pv_len, end, leaf, points, static_s, searched) = if let Some(line) = line {
             let pv = actions_to_neutral(db, root, &line.actions);
             let leaf = PvLeaf {
                 value: line.value,
@@ -456,9 +472,10 @@ impl PvTracker {
                 Some(leaf),
                 line.points,
                 line.r#static,
+                line.searched,
             )
         } else {
-            (Vec::new(), 0, None, None, None, None)
+            (Vec::new(), 0, None, None, None, None, None)
         };
         WorldRecord {
             r,
@@ -475,6 +492,7 @@ impl PvTracker {
             leaf,
             points,
             r#static: static_s,
+            searched,
         }
     }
 }

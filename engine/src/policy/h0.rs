@@ -337,6 +337,12 @@ struct Evaluator<'a> {
     /// Own / against weight rows bound with `endpts_base`. `None` for a
     /// direct `opponent_value` (falls back to [`EndptsTable::points_opts`]).
     endpts_lists: Option<&'a super::endpts::EndptsLists>,
+    /// Opponent-turn points (`replypts=`). `None` when the key is off.
+    replypts: Option<&'a EndptsTable>,
+    /// `points(decision, opp)` for this search; 0 for a direct `opponent_value`.
+    replypts_base: f64,
+    /// Opp-list / bot-against rows bound with `replypts_base`.
+    replypts_lists: Option<&'a super::endpts::EndptsLists>,
 }
 
 impl Evaluator<'_> {
@@ -989,6 +995,16 @@ pub struct H0 {
     pub endpts: Option<Arc<EndptsTable>>,
     /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
     pub endpts_path: Option<String>,
+    /// Opponent-turn points (`replypts=`; default off). Same table format as
+    /// `endpts=`, mix `value` 0 in every phase.
+    pub replypts: Option<Arc<EndptsTable>>,
+    /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
+    pub replypts_path: Option<String>,
+    /// Per-decision `points(origin, opp)`. Not in `spec()` / `h0_fields_eq`.
+    /// A direct [`Self::opponent_value`] leaves it at 0.
+    pub replypts_base: f64,
+    /// Opp-list / bot-against rows bound with [`Self::bind_endpts_base`].
+    pub replypts_lists: Option<super::endpts::EndptsLists>,
     /// Per-decision `points(origin, me)`. Not in `spec()` / `h0_fields_eq`.
     /// Search subtracts this from every corrected reply; a direct
     /// [`Self::opponent_value`] leaves it at 0.
@@ -1131,6 +1147,10 @@ impl Default for H0 {
             mullcards_path: None,
             endpts: None,
             endpts_path: None,
+            replypts: None,
+            replypts_path: None,
+            replypts_base: 0.0,
+            replypts_lists: None,
             endpts_base: 0.0,
             endpts_lists: None,
             endpts_opts: super::endpts::EndptsOpts::ALL,
@@ -1263,6 +1283,9 @@ impl H0 {
             endpts_opts: self.endpts_opts,
             endpts_use_base: self.endpts_use_base,
             endpts_lists: self.endpts_lists.as_ref(),
+            replypts: self.replypts.as_deref(),
+            replypts_base: self.replypts_base,
+            replypts_lists: self.replypts_lists.as_ref(),
         }
     }
 
@@ -1280,12 +1303,31 @@ impl H0 {
                 self.endpts_lists = None;
             }
         }
+        self.bind_replypts_base(db, state, me);
+    }
+
+    /// Bind `replypts_base` to `points(origin, opp)` and the swapped list rows.
+    pub fn bind_replypts_base(&mut self, db: &CardDb, state: &State, me: PlayerId) {
+        match self.replypts.as_ref() {
+            Some(t) => {
+                let opp = me.opponent();
+                let lists = t.bind_lists(state, opp, self.endpts_opts);
+                self.replypts_base = t.points_with_lists(db, state, opp, self.endpts_opts, &lists);
+                self.replypts_lists = Some(lists);
+            }
+            None => {
+                self.replypts_base = 0.0;
+                self.replypts_lists = None;
+            }
+        }
     }
 
     /// Direct `opponent_value` / outside calls: do not subtract a decision base.
     pub fn clear_endpts_base(&mut self) {
         self.endpts_base = 0.0;
         self.endpts_lists = None;
+        self.replypts_base = 0.0;
+        self.replypts_lists = None;
     }
 
     /// Opponent-side static leaf `s` when the table has `mix`; `None` otherwise.
@@ -1481,7 +1523,11 @@ impl H0 {
     /// turn. `odepth = 0` is the greedy line's value. Records search
     /// counters into `self.stats` (including `opp_lethal_*` when the sweep runs).
     pub fn opponent_value(&mut self, db: &CardDb, state: &State, me: PlayerId) -> f32 {
-        self.opponent_value_with_base(db, state, me, 0.0)
+        let saved_r = self.replypts_base;
+        self.replypts_base = 0.0;
+        let v = self.opponent_value_with_base(db, state, me, 0.0);
+        self.replypts_base = saved_r;
+        v
     }
 
     /// Like [`Self::opponent_value`], subtracting `base` (the decision / plan
@@ -1518,6 +1564,58 @@ impl H0 {
         self.stats.accum(&stats);
         self.endpts_base = saved;
         v
+    }
+
+    /// State after the `odepth=0` greedy opponent line. `None` if that line
+    /// did not finish (cap, still the opponent to move).
+    #[doc(hidden)]
+    pub fn opponent_greedy_end(
+        &self,
+        db: &CardDb,
+        state: &State,
+        me: PlayerId,
+    ) -> Option<crate::state::State> {
+        if state.winner.is_some() {
+            return None;
+        }
+        let mut s = state.clone();
+        let mut nodes = 0u32;
+        let root_vocab = self.root_vocab(state);
+        let eval = self.evaluator(db, &root_vocab);
+        let line = [line_key(state)];
+        if eval.omacro {
+            greedy_until_end_omacro(
+                db,
+                &mut s,
+                me.opponent(),
+                me,
+                &mut nodes,
+                self.node_cap,
+                &line,
+                eval,
+                None,
+                0,
+            );
+        } else {
+            greedy_until_end(
+                db,
+                &mut s,
+                me.opponent(),
+                me,
+                &mut nodes,
+                self.node_cap,
+                &line,
+                eval,
+                None,
+                false,
+                0,
+            );
+        }
+        if acting_player(&s) == me {
+            Some(s)
+        } else {
+            None
+        }
     }
 
     pub fn reset_stats(&mut self) {
@@ -4103,7 +4201,7 @@ fn opponent_open_search(
             let (v, leaf_end) = if s_work.winner == Some(opp) {
                 (-eval.wv, PvEnd::OppOpen)
             } else {
-                let raw = eval.value(&s_work, me);
+                let raw = apply_replypts(eval, &s_work, me, eval.value(&s_work, me));
                 opp_next_cap_value(
                     db,
                     &s_work,
@@ -4229,6 +4327,39 @@ fn clamp_open_wv(v: f32, wv: f32) -> f32 {
     v.clamp(lo, hi)
 }
 
+/// Wrap a finished opponent-reply leaf with `replypts=`. Unchanged for
+/// terminals, `±wv`, and a reply that did not finish (bot is not to move).
+///
+/// Called from `opponent_reply` (`raw_g`) and `opponent_open_search` (`raw`).
+/// Those are the only places that score a state after the modelled opponent's
+/// finished turn at `odepth=0`. Holdback, horizon cut lines, the bestof judge,
+/// jobs and WASM all go through `opponent_reply`. Picks inside his turn
+/// (`pick_value`) are not wrapped. `endpts` then mixes this `v'` as it mixed
+/// the searched value before.
+fn apply_replypts(eval: Evaluator<'_>, state: &State, me: PlayerId, v: f32) -> f32 {
+    let Some(table) = eval.replypts else {
+        return v;
+    };
+    if is_terminal_endpts(v, eval.wv) {
+        return v;
+    }
+    if acting_player(state) != me || state.winner.is_some() {
+        return v;
+    }
+    let opp = me.opponent();
+    let q = super::endpts::endpts_phase(state, opp) as usize;
+    let (_, sw) = table.mix_weights(q);
+    let v_use = match table.mix_net() {
+        Some(net) => eval.net_leaf(state, me, net, net.encoding) as f64,
+        None => v as f64,
+    };
+    let pts = match eval.replypts_lists {
+        Some(lists) => table.points_with_lists(eval.db, state, opp, eval.endpts_opts, lists),
+        None => table.points_opts(eval.db, state, opp, eval.endpts_opts),
+    };
+    clamp_open_wv((sw * v_use - (pts - eval.replypts_base)) as f32, eval.wv)
+}
+
 fn endpts_delta(eval: Evaluator<'_>, state: &State, me: PlayerId) -> Option<f64> {
     let table = eval.endpts?;
     let pts = match eval.endpts_lists {
@@ -4252,6 +4383,9 @@ fn apply_endpts(
     v: f32,
     track: &mut Option<&mut PvTracker>,
 ) -> f32 {
+    if let Some(t) = track.as_deref_mut() {
+        t.set_searched(v);
+    }
     let Some(d) = delta else {
         return v;
     };
@@ -4377,7 +4511,7 @@ fn opponent_reply(
                 0,
             );
         }
-        let raw_g = eval.value(&s, me);
+        let raw_g = apply_replypts(eval, &s, me, eval.value(&s, me));
         let raised_g = apply_ownkill_reply_leaf(db, &s, me, nodes, cap, line, eval, stats, raw_g);
         let (g, g_end) = opp_next_cap_value(
             db,

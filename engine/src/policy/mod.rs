@@ -23,8 +23,8 @@ mod xrules;
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
 pub use endpts::{
-    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, numbers, own_turn,
-    phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
+    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, load_replypts, numbers,
+    own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
     BUILTIN_ENDPTS_NAME, NUMBER_NAMES,
 };
 pub use explain::{
@@ -248,7 +248,9 @@ impl AnyPolicy {
     /// built-in name `h0-mullcards-v1`); `<path>` loads a keep table at parse time
     /// like `net=`), `endpts=<name|path>` (measured points at the end of the
     /// bot's own turn, default off, only with a network value; built-in name
-    /// `h0-endpts-v1`).
+    /// `h0-endpts-v1`), `replypts=<name|path>` (same table format for the
+    /// modelled opponent's finished turn, default off, only with a network
+    /// value; mix `value` must be 0 in all five phases).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
     /// number.
@@ -283,7 +285,7 @@ impl AnyPolicy {
     /// / `info=draws` / `info=all` when the information regime is not the
     /// default `open`, `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the
     /// mulligan mode is not the built-in table, `mullcards=<name|path>` when set
-    /// (after `mulls` / `mullm`), `endpts=<name|path>` when set, any non-default weight,
+    /// (after `mulls` / `mullm`), `endpts=<name|path>` when set, `replypts=<name|path>` when set, any non-default weight,
     /// non-default `lcap`, non-default `clip`, non-default `horizon`,
     /// non-default `hres`, `deal=block`, `hread=on` or custom weights, and
     /// non-default `hreadm`.
@@ -556,6 +558,9 @@ fn h0_spec(h: &H0) -> String {
     if let Some(path) = &h.endpts_path {
         parts.push(format!("endpts={path}"));
     }
+    if let Some(path) = &h.replypts_path {
+        parts.push(format!("replypts={path}"));
+    }
     format!("h0:{}", parts.join(","))
 }
 
@@ -619,6 +624,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.mullm == b.mullm
         && a.mullcards_path == b.mullcards_path
         && a.endpts_path == b.endpts_path
+        && a.replypts_path == b.replypts_path
         && a.bpp1 == b.bpp1
         && a.bpp2 == b.bpp2
         && a.bppv == b.bppv
@@ -657,6 +663,7 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut mull_path: Option<String> = None;
     let mut mullcards_val: Option<String> = None;
     let mut endpts_val: Option<String> = None;
+    let mut replypts_val: Option<String> = None;
     if body.is_empty() {
         return Ok(h);
     }
@@ -1061,6 +1068,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 endpts_val = Some(val.to_string());
             }
+            "replypts" => {
+                if val.is_empty() {
+                    return Err("missing key 'replypts'".to_string());
+                }
+                replypts_val = Some(val.to_string());
+            }
             other => return Err(format!("unknown key '{other}'")),
         }
     }
@@ -1083,6 +1096,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         }
         h.endpts = Some(endpts::load_endpts(&path)?);
         h.endpts_path = Some(path);
+    }
+    if let Some(path) = replypts_val {
+        if h.value != ValueVersion::Net {
+            return Err("replypts requires net=".to_string());
+        }
+        h.replypts = Some(endpts::load_replypts(&path)?);
+        h.replypts_path = Some(path);
     }
     match (h.value, net_path) {
         (ValueVersion::Net, Some(path)) => {
