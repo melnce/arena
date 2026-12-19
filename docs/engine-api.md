@@ -1226,7 +1226,7 @@ cards it cannot see, not by the per-card keep table `mulligan-v3`. The cheater (
 mulligan decision takes ≈ 0.1 s natively; the games it leads to take ≈ 8 % longer to think through (sweeps 72
 and 72b's self-play: × 0.92 games per hour).
 `mullcards=h0-mullcards-v1` since brief X6 (2026-12-19; box test 2 830 paired deals, +1.3 points of win rate against the same stack with `mull=leaf` alone, at no extra thinking time): the bot adds a fitted per-card score to each opening mask. A list that is not in the table is unchanged (plain leaf).
-`--cheat` (default)
+`--cheat` (default
 `h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,net=h0-value-v106`)
 is used for h0 variants whose keys include `info=all` (full-information
 sparring); same `tkill` / `tkroll` behaviour. `random` / `first-legal` and any non-h0 spec pass through
