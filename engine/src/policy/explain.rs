@@ -197,6 +197,11 @@ pub struct MullExplainRecord {
     pub margin: f32,
     pub values: Vec<f32>,
     pub table_index: usize,
+    /// Card-model scores per legal mask when `mullcards=` is on and the
+    /// player's list is in the table; omitted otherwise. `values` stays the
+    /// leaf means without these scores.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cards: Option<Vec<f32>>,
 }
 
 /// Full explain record for one `choose` call.

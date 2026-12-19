@@ -51,6 +51,7 @@ enum HorizonCutoff {
     Depth,
     Cap,
 }
+use super::mullcards::{MullCardsTable, MullCardsTerms};
 use super::mulligan::{deck_fingerprint_player, mulligan_seat, MulliganTable};
 use super::needs::NeedsTable;
 use super::net::ValueNet;
@@ -937,6 +938,10 @@ pub struct H0 {
     /// Prefer the keep table when the best leaf mean beats the table by less than
     /// this margin in leaf points (`mullm=`; default `0`).
     pub mullm: f32,
+    /// Card-level opening-mulligan weights (`mullcards=`; default off).
+    pub mullcards: Option<Arc<MullCardsTable>>,
+    /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
+    pub mullcards_path: Option<String>,
     pub stats: SearchStats,
     /// Root value of the most recent [`Policy::choose`]. Reset every
     /// `choose`; ignored by `h0_fields_eq` and `spec()`.
@@ -1062,6 +1067,8 @@ impl Default for H0 {
             mull_path: None,
             mulls: 32,
             mullm: 0.0,
+            mullcards: None,
+            mullcards_path: None,
             stats: SearchStats::default(),
             last_value: None,
             last_path: None,
@@ -1628,24 +1635,79 @@ fn mulligan_leaf(
             }
         })
         .collect();
-    let table_mean = means.get(table_idx).copied().unwrap_or(f32::NAN);
-    let mut best_idx = table_idx;
-    let mut best_mean = f32::NEG_INFINITY;
-    for (i, &m) in means.iter().enumerate() {
-        if m.is_nan() {
-            continue;
-        }
-        if m > best_mean || (m == best_mean && i < best_idx) {
-            best_mean = m;
-            best_idx = i;
-        }
-    }
-    let chosen = if !best_mean.is_finite()
-        || (h0.mullm > 0.0 && table_mean.is_finite() && best_mean - table_mean < h0.mullm)
-    {
-        table_idx
+    let card_scores = if let Some(table) = h0.mullcards.as_ref() {
+        let own_fp = deck_fingerprint_player(state.player(me));
+        let opp_fp = deck_fingerprint_player(state.player(me.opponent()));
+        let dealt: Vec<CardId> = state
+            .player(me)
+            .hand
+            .iter()
+            .take(4)
+            .map(|c| c.card)
+            .collect();
+        let masks: Vec<[bool; 4]> = legal
+            .iter()
+            .map(|a| match a {
+                Action::MulliganConfirm { swap } => *swap,
+                _ => [false; 4],
+            })
+            .collect();
+        table.score_masks(
+            &own_fp,
+            Some(&opp_fp),
+            state.first == me,
+            &dealt,
+            &masks,
+            MullCardsTerms::ALL,
+        )
     } else {
-        best_idx
+        None
+    };
+    let chosen = if let Some(ref scores) = card_scores {
+        let combined: Vec<f32> = means
+            .iter()
+            .zip(scores.iter())
+            .map(|(&m, &s)| if m.is_nan() { f32::NAN } else { m + s as f32 })
+            .collect();
+        let table_comb = combined.get(table_idx).copied().unwrap_or(f32::NAN);
+        let mut best_idx = table_idx;
+        let mut best = f32::NEG_INFINITY;
+        for (i, &c) in combined.iter().enumerate() {
+            if c.is_nan() {
+                continue;
+            }
+            if c > best || (c == best && i < best_idx) {
+                best = c;
+                best_idx = i;
+            }
+        }
+        if !best.is_finite()
+            || (h0.mullm > 0.0 && table_comb.is_finite() && best - table_comb < h0.mullm)
+        {
+            table_idx
+        } else {
+            best_idx
+        }
+    } else {
+        let table_mean = means.get(table_idx).copied().unwrap_or(f32::NAN);
+        let mut best_idx = table_idx;
+        let mut best_mean = f32::NEG_INFINITY;
+        for (i, &m) in means.iter().enumerate() {
+            if m.is_nan() {
+                continue;
+            }
+            if m > best_mean || (m == best_mean && i < best_idx) {
+                best_mean = m;
+                best_idx = i;
+            }
+        }
+        if !best_mean.is_finite()
+            || (h0.mullm > 0.0 && table_mean.is_finite() && best_mean - table_mean < h0.mullm)
+        {
+            table_idx
+        } else {
+            best_idx
+        }
     };
     if h0.explain_armed {
         h0.pending_mull_explain = Some(MullExplainRecord {
@@ -1655,6 +1717,7 @@ fn mulligan_leaf(
             margin: h0.mullm,
             values: means,
             table_index: table_idx,
+            cards: card_scores.map(|s| s.iter().map(|&x| x as f32).collect()),
         });
     }
     chosen
