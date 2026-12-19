@@ -36,8 +36,8 @@ def _load_serve():
 
 serve = _load_serve()
 
-DEFAULT_STRONG = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,xrules=thestae1+pp4+keep1+combo3"
-DEFAULT_MAX = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3"
+DEFAULT_STRONG = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,xrules=thestae1+pp4+keep1+combo3"
+DEFAULT_MAX = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3"
 DEFAULT_CHEAT = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,net=h0-value-v106"
 CHEAT_SPEC = "h0:nodes=200,info=all"
 
@@ -103,7 +103,7 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
         "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
         "okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,"
         "oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,"
-        "mull=leaf,mulls=256,hres=1600,xrules=thestae1+pp4+keep1+combo3"
+        "mull=leaf,mulls=256,mullcards=h0-mullcards-v1,hres=1600,xrules=thestae1+pp4+keep1+combo3"
     )
 
 

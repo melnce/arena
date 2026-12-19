@@ -678,8 +678,9 @@ test with paired deals is running.
 
 sha256 `73225a19ccec49e3a6b2e2dc3002028add82d92480ba6a959846fe4c778418e1`
 
-Reach it with `mull=leaf,mullcards=h0-mullcards-v1` (embedded like `mulligan-v3`). Not the served
-default until the box test confirms it.
+Reach it with `mull=leaf,mullcards=h0-mullcards-v1` (embedded like `mulligan-v3`). Served on
+`DEFAULT_STRONG` and `DEFAULT_MAX` since brief X6 (the box test: +1.3 points of win rate, 2 830
+paired deals).
 
 ## Rule
 
