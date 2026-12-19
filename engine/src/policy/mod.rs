@@ -23,9 +23,9 @@ mod xrules;
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
 pub use endpts::{
-    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, load_replypts, numbers,
-    own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
-    BUILTIN_ENDPTS_NAME, NUMBER_NAMES,
+    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, load_replypts, mix_combine,
+    numbers, own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport,
+    EndptsTable, BUILTIN_ENDPTS_NAME, NUMBER_NAMES,
 };
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
@@ -248,7 +248,8 @@ impl AnyPolicy {
     /// built-in name `h0-mullcards-v1`); `<path>` loads a keep table at parse time
     /// like `net=`), `endpts=<name|path>` (measured points at the end of the
     /// bot's own turn, default off, only with a network value; built-in name
-    /// `h0-endpts-v1`), `replypts=<name|path>` (same table format for the
+    /// `h0-endpts-v1`; optional table `mix.cut` is five numbers or `null`s),
+    /// `replypts=<name|path>` (same table format for the
     /// modelled opponent's finished turn, default off, only with a network
     /// value; mix `value` must be 0 in all five phases).
     ///

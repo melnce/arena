@@ -1,6 +1,12 @@
 //! Measured points for the position at the end of the bot's own turn (`endpts=`).
 //! Default off.
 //!
+//! Optional table `mix` (`value`, `static`, optional `cut` and `net`). With a
+//! cut the live mixture is `value[p] * v + static[p] * s + (1 - value[p]) *
+//! min(v - s + cut[p], 0) + points − base`. A missing `cut` or a `null` entry
+//! is no cut. `mix.value[p] == 0` still skips the modelled reply only when
+//! that phase has no cut.
+//!
 //! The built-in model is `include_str!`-embedded and parsed once through
 //! [`OnceLock`]. [`EndptsTable::load`] uses `std::fs::read_to_string`, which
 //! compiles for `wasm32-unknown-unknown` and is never called from the WASM
@@ -217,6 +223,8 @@ struct EndptsDeck {
 struct EndptsMix {
     value: [f64; N_PHASES],
     static_w: [f64; N_PHASES],
+    /// Per-phase cut; `None` = no cut in that phase.
+    cut: [Option<f64>; N_PHASES],
     net: Option<Arc<ValueNet>>,
 }
 
@@ -225,6 +233,7 @@ impl std::fmt::Debug for EndptsMix {
         f.debug_struct("EndptsMix")
             .field("value", &self.value)
             .field("static", &self.static_w)
+            .field("cut", &self.cut)
             .field("net", &self.net.is_some())
             .finish()
     }
@@ -411,6 +420,19 @@ impl EndptsTable {
             None => (1.0, 0.0),
             Some(m) => (m.value[phase], m.static_w[phase]),
         }
+    }
+
+    /// Cut in phase `p`. `None` if `mix` is missing, `cut` is missing, or that
+    /// entry is `null`.
+    pub(crate) fn mix_cut(&self, phase: usize) -> Option<f64> {
+        self.mix.as_ref().and_then(|m| m.cut[phase])
+    }
+
+    /// `value[p] * v + static[p] * s + (1 - value[p]) * min(v - s + cut[p], 0)`
+    /// when that phase has a cut, else `value[p] * v + static[p] * s`, then
+    /// `+ delta` (`points - base`).
+    pub(crate) fn mix_line(&self, phase: usize, v: f64, s: f64, delta: f64) -> f64 {
+        mix_combine(self.mix_weights(phase), self.mix_cut(phase), v, s, delta)
     }
 
     /// `replypts=` tables must mix with `value` 0 in every phase.
@@ -1021,11 +1043,57 @@ fn parse_mix(path: &str, v: Option<&serde_json::Value>) -> Result<Option<EndptsM
             Some(super::load_value_net_member(name).map_err(|e| format!("{path}: mix.net: {e}"))?)
         }
     };
+    let cut = parse_mix_cut(path, obj.get("cut"))?;
     Ok(Some(EndptsMix {
         value,
         static_w,
+        cut,
         net,
     }))
+}
+
+/// Mix a searched value with static `s` and `delta = points − base`.
+pub fn mix_combine((vw, sw): (f64, f64), cut: Option<f64>, v: f64, s: f64, delta: f64) -> f64 {
+    let extra = match cut {
+        Some(c) => (1.0 - vw) * (v - s + c).min(0.0),
+        None => 0.0,
+    };
+    vw * v + sw * s + extra + delta
+}
+
+fn parse_mix_cut(
+    path: &str,
+    v: Option<&serde_json::Value>,
+) -> Result<[Option<f64>; N_PHASES], String> {
+    let Some(v) = v else {
+        return Ok([None; N_PHASES]);
+    };
+    if v.is_null() {
+        return Ok([None; N_PHASES]);
+    }
+    let arr = v
+        .as_array()
+        .ok_or_else(|| format!("{path}: mix.cut must be array"))?;
+    if arr.len() != N_PHASES {
+        return Err(format!(
+            "{path}: mix.cut length {} (want {N_PHASES})",
+            arr.len()
+        ));
+    }
+    let mut out = [None; N_PHASES];
+    for (i, x) in arr.iter().enumerate() {
+        if x.is_null() {
+            continue;
+        }
+        let n = x
+            .as_f64()
+            .ok_or_else(|| format!("{path}: mix.cut.{i} must be number or null"))?;
+        if n < 0.0 {
+            return Err(format!("{path}: mix.cut.{i} must be >= 0"));
+        }
+        out[i] = Some(n);
+    }
+    Ok(out)
 }
 
 fn parse_mix_weights(

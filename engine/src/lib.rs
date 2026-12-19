@@ -63,7 +63,7 @@ pub use policy::{
     corder_applies, danger, deck_fingerprint_counts, deck_fingerprint_player, depths_applies,
     depthsgo_applies, endpts_phase, endpts_report, faith, filter_cand_xrules,
     filter_cand_xrules_drops, fingerprint_starting, fuse_is_noop, keep1_applies, kill_det,
-    kill_roll, load_endpts, load_mullcards, load_replypts, mulligan_seat, names,
+    kill_roll, load_endpts, load_mullcards, load_replypts, mix_combine, mulligan_seat, names,
     numbers as endpts_numbers, opp_board_attack, own_face_attack, own_turn as endpts_own_turn,
     phase_from_t, pp4_applies, score_hand, shymmevo_applies, shymmsuper_applies, thestae1_applies,
     world, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, EndptsOpts,

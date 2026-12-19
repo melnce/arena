@@ -90,3 +90,12 @@ def points(nums, weights, terms):
             x *= nums[t["b"]]
         total += w * x
     return total
+
+
+def mix(v, s, points, value, static, cut=None, base=0.0):
+    """Same mixture as the engine: `value*v + static*s + (1-value)*min(v-s+cut, 0) + points − base`.
+
+    `cut` is `None` when that phase has no cut (missing `mix.cut` or a `null` entry).
+    """
+    extra = 0.0 if cut is None else (1.0 - value) * min(v - s + cut, 0.0)
+    return value * v + static * s + extra + points - base

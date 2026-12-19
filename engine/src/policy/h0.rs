@@ -488,7 +488,8 @@ pub struct SearchStats {
     /// Opponent-model leaf evaluations.
     pub opp_leaves: u64,
     /// Finished own-turn lines scored as mix static + points because
-    /// `mix.value[p] == 0` (`odepth=0`, after winner and lethal checks).
+    /// `mix.value[p] == 0` and that phase has no cut (`odepth=0`, after
+    /// winner and lethal checks).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub endpts_static_leaves: u64,
     /// Opponent searches truncated by the node cap.
@@ -4313,10 +4314,14 @@ fn is_terminal_endpts(v: f32, wv: f32) -> bool {
     v == INF || v == -INF || v == wv || v == -wv
 }
 
-/// Mix asked for `value[p] == 0`: the modelled reply has no weight.
+/// Mix asked for `value[p] == 0` and that phase has no cut: the modelled
+/// reply has no weight. A cut in the phase still needs `v`.
 fn mix_value_zero(eval: Evaluator<'_>, state: &State, me: PlayerId) -> bool {
     match eval.endpts {
-        Some(table) if table.has_mix() => table.mix_weights(eval.mix_phase(state, me)).0 == 0.0,
+        Some(table) if table.has_mix() => {
+            let p = eval.mix_phase(state, me);
+            table.mix_weights(p).0 == 0.0 && table.mix_cut(p).is_none()
+        }
         _ => false,
     }
 }
@@ -4401,8 +4406,7 @@ fn apply_endpts(
     if is_terminal_endpts(v, eval.wv) {
         return v;
     }
-    let (vw, sw) = table.mix_weights(eval.mix_phase(state, me));
-    let mixed = vw * (v as f64) + sw * s.unwrap_or(0.0) + d;
+    let mixed = table.mix_line(eval.mix_phase(state, me), v as f64, s.unwrap_or(0.0), d);
     let out = clamp_open_wv(mixed as f32, eval.wv);
     if let Some(t) = track.as_deref_mut() {
         t.retarget_last(out);
