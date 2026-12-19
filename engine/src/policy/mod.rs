@@ -4,10 +4,12 @@
 //! `wasm32-unknown-unknown`: no `std::time::{Instant, SystemTime}`, threads,
 //! rayon, or `getrandom` without the js feature. The built-in value model is
 //! `include_str!`-embedded and parsed once through `OnceLock`.
-//! `ValueNet::load` / `MulliganTable::load` / `MullCardsTable::load` use
-//! `std::fs` and are never called from wasm (they compile on wasm32). The node cap is the only search
+//! `ValueNet::load` / `MulliganTable::load` / `MullCardsTable::load` /
+//! `EndptsTable::load` use `std::fs` and are never called from wasm (they
+//! compile on wasm32). The node cap is the only search
 //! budget. `Policy` is object-safe so WASM can hold `Box<dyn Policy>`.
 
+mod endpts;
 mod explain;
 mod fuse_guard;
 mod h0;
@@ -26,6 +28,11 @@ mod xrules;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
+pub use endpts::{
+    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
+    own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
+    BUILTIN_ENDPTS_NAME, NUMBER_NAMES,
+};
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
     MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
@@ -34,8 +41,8 @@ pub use fuse_guard::fuse_is_noop;
 pub use h0::bot_turn_still_active;
 pub use h0::job::bestof::{
     bot_plan_view_eq, bot_plan_view_key, decode_engine_action, encode_engine_action, follow_index,
-    judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world, mix_seed,
-    own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base,
+    judge_end_value_at, judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world,
+    mix_seed, own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base,
     plan_seed_from_decision_seed, refuse_bestof, rollout_continues, rollout_decision_seed,
     rollout_search_base, rollout_spec, strip_bestof_keys, BestofCounters, BestofHost,
     BestofOutcome, ROLLOUT_SEED_BUMP,
@@ -245,7 +252,9 @@ impl AnyPolicy {
     /// leaf points, default `0`; `mullcards=<name|path>` adds a fitted
     /// per-card score to each mask, default off, only with `mull=leaf`;
     /// built-in name `h0-mullcards-v1`); `<path>` loads a keep table at parse time
-    /// like `net=`).
+    /// like `net=`), `endpts=<name|path>` (measured points at the end of the
+    /// bot's own turn, default off, only with a network value; built-in name
+    /// `h0-endpts-v1`; optional table `mix.cut` / `mix.own` / `mix.own_net`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
     /// number.
@@ -278,7 +287,7 @@ impl AnyPolicy {
     /// / `info=draws` / `info=all` when the information regime is not the
     /// default `open`, `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the
     /// mulligan mode is not the built-in table, `mullcards=<name|path>` when set
-    /// (after `mulls` / `mullm`), any non-default weight,
+    /// (after `mulls` / `mullm`), `endpts=<name|path>` when set, any non-default weight,
     /// non-default `lcap`, non-default `clip`, non-default `horizon`,
     /// non-default `hres`, `deal=block`, `hread=on` or custom weights, and
     /// non-default `hreadm`.
@@ -524,6 +533,9 @@ fn h0_spec(h: &H0) -> String {
             }
         }
     }
+    if let Some(path) = &h.endpts_path {
+        parts.push(format!("endpts={path}"));
+    }
     format!("h0:{}", parts.join(","))
 }
 
@@ -581,6 +593,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.mulls == b.mulls
         && a.mullm == b.mullm
         && a.mullcards_path == b.mullcards_path
+        && a.endpts_path == b.endpts_path
         && a.bpp1 == b.bpp1
         && a.bpp2 == b.bpp2
         && a.bppv == b.bppv
@@ -615,6 +628,7 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut oorder_model_path: Option<String> = None;
     let mut mull_path: Option<String> = None;
     let mut mullcards_val: Option<String> = None;
+    let mut endpts_val: Option<String> = None;
     if body.is_empty() {
         return Ok(h);
     }
@@ -975,6 +989,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 mullcards_val = Some(val.to_string());
             }
+            "endpts" => {
+                if val.is_empty() {
+                    return Err("missing key 'endpts'".to_string());
+                }
+                endpts_val = Some(val.to_string());
+            }
             other => return Err(format!("unknown key '{other}'")),
         }
     }
@@ -990,6 +1010,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         }
         h.mullcards = Some(mullcards::load_mullcards(&path)?);
         h.mullcards_path = Some(path);
+    }
+    if let Some(path) = endpts_val {
+        if h.value != ValueVersion::Net {
+            return Err("endpts requires net=".to_string());
+        }
+        h.endpts = Some(endpts::load_endpts(&path)?);
+        h.endpts_path = Some(path);
     }
     match (h.value, net_path) {
         (ValueVersion::Net, Some(path)) => {
@@ -1076,7 +1103,7 @@ fn parse_net_members(val: &str) -> Result<Vec<String>, String> {
     Ok(parts.into_iter().map(String::from).collect())
 }
 
-fn load_value_net_member(
+pub(crate) fn load_value_net_member(
     path: &str,
 ) -> Result<std::sync::Arc<crate::policy::net::ValueNet>, String> {
     if let Some(net) = crate::policy::h0::builtin_net_by_name(path) {

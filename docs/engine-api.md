@@ -656,7 +656,7 @@ non-default `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
 allocator is the pre-#46 root-major spend, `info=fair` / `info=draws`
 / `info=all` when the information regime is not the default `open`,
 `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the mulligan mode is
-not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), and any non-default weight, or the short
+not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), `endpts=<name|path>` when set, and any non-default weight, or the short
 names). `"h0"` still round-trips to `"h0"`. `by_name` is
 `parse_spec(name).ok()`; `names()` stays
 `["random", "first-legal", "h0"]` so the WASM client's bot list does not
@@ -745,6 +745,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `mulls` | 32 | with `mull=leaf` only: independent determinized samples per decision (`1`–`256`) |
 | `mullm` | 0 | with `mull=leaf` only: keep-table margin in leaf points (≥ 0); when the best leaf mean beats the table by less than `mullm`, the table mask is kept |
 | `mullcards` | off | with `mull=leaf` only: `h0-mullcards-v1` (embedded) or a path to a `mullcards` JSON table; add each mask's card-model score to its leaf mean, then choose as today. An unknown own list is plain `mull=leaf`. Default off — play is byte-identical to today |
+| `endpts` | off | with a network value only: `h0-endpts-v1` (embedded) or a path to an `endpts` JSON table; add measured points of the position at the end of the bot's own turn to the opponent-reply value, minus the decision's own points. Optional table `mix` weights that value with a static opponent-side leaf and an optional bot-side `own_net` leaf (`value[p] * v + static[p] * s + own[p] * u + points − base`). Optional `cut` (`[c0..c4]`, ≥ 0; a `null` entry or a missing `cut` = no cut): below `s − cut[p]` the searched value counts fully via `(1 − value[p]) * min(v − s + cut[p], 0)`. `u` is `own_net` on the same reply state from the bot's side, not negated. Missing `own` is zeros; a non-zero `own` needs `own_net`. When `mix.value[p] == 0` at `odepth=0` and that phase has no cut, after winner and lethal checks the modelled reply is skipped and the line ends `static`. Default off — play is byte-identical to today |
 | `tt` | 1 | per-decision transposition table; `0` restores the pre-#32 search |
 | `alloc` | `fair` | budget spend across `(root, candidate)` pairs; `fair` = per-pair share so every candidate is scored on every determinization; `root` = pre-#46 root-major (later pairs skipped when the cap binds); `world` = even split across worlds after consensus lethal, fair within each world (each world has its own node counter and transposition table) |
 | `threads` | `1` | native-only parallelism: with `alloc=world`, worlds run on up to `min(threads, k)` workers; with `tkill>0` and `tkroll>0`, the deterministic and roll kill solvers overlap. Does not change the chosen index, `last_value`, explain record, or `SearchStats` |
@@ -1050,6 +1051,7 @@ before the pair ran;
 cards dealt into the opponent hand or deck and revealed fuse hosts held
 fixed per determinized root;
 `opp_leaves` /
+`endpts_static_leaves` (finished own-turn lines scored as mix static + points because `mix.value[p] == 0` and that phase has no cut, with no modelled reply) /
 `opp_cap_hit_rate` describe the opponent model; `tt_hits` / `tt_stores`
 are transposition-table lookups that returned a value and writes
 (`0` when `tt=0`); `opp_lethal_checks` / `opp_lethal_found` /
@@ -1179,7 +1181,7 @@ server constructs the policy per call (no cache). Unknown specs raise
 `ValueError` naming the policy and `names()`.
 
 Bind `127.0.0.1` only (`--host`, `--port 8765`). `--strong` (default
-`h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,xrules=thestae1+pp4+keep1+combo3`) is the spec used whenever the request's `policy` is an
+`h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3`) is the spec used whenever the request's `policy` is an
 h0 variant (`h0`, `h0:nodes=6000`, `h0:…`) whose keys do **not** include the
 exact token `info=all`. The default includes `okill=8` since sweep 48 (2026-10-10).
 `okill=15` since 2026-10-19 (sweep 58, +6 Elo at eight worlds): after each of its lines the bot looks for the opponent's kill also through a Ward-break prefix, slot-freeing trades and play-through lines (plays that only open evolve lines, one follower attack per target); it thinks ≈ 5–7 % longer per decision.
@@ -1226,7 +1228,8 @@ cards it cannot see, not by the per-card keep table `mulligan-v3`. The cheater (
 mulligan decision takes ≈ 0.1 s natively; the games it leads to take ≈ 8 % longer to think through (sweeps 72
 and 72b's self-play: × 0.92 games per hour).
 `mullcards=h0-mullcards-v1` since brief X6 (2026-12-19; box test 2 830 paired deals, +1.3 points of win rate against the same stack with `mull=leaf` alone, at no extra thinking time): the bot adds a fitted per-card score to each opening mask. A list that is not in the table is unchanged (plain leaf).
-`--cheat` (default
+`endpts=h0-endpts-v1` since brief X7 (2026-12-19; 410 games against the live bot, score 0.563 SE 0.025; the same idea at bench strength 0.60 in 632 games): the bot judges the end of a turn with a mixture of the searched reply and the static value, plus measured points. The cheater (`info=all`) keeps its spec.
+`--cheat` (default)
 `h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,net=h0-value-v106`)
 is used for h0 variants whose keys include `info=all` (full-information
 sparring); same `tkill` / `tkroll` behaviour. `random` / `first-legal` and any non-h0 spec pass through
@@ -1297,7 +1300,7 @@ any failure is silent (`console.debug` at most) and the badge reads
 `bot: browser`. A settings toggle **"Use local bot server when available"**
 (`localStorage` `svwb.localBot`, default on) gates the probe and the
 remote step. The badge (`#botBackendBadge`, next to the vs-bot policy
-select) is `bot: local server (h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,xrules=thestae1+pp4+keep1+combo3, 28 cpus)` or
+select) is `bot: local server (h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3, 28 cpus)` or
 `bot: local server (<cheat spec>, 28 cpus)` when the cheater policy is
 selected, or `bot: browser`. While a remote decision is pending the badge reads
 `bot: local server — thinking…`.
@@ -1407,6 +1410,7 @@ For `h0`, the dict also carries:
 | `lost_rerank` | object \| null | When `lostrank>0` re-ranked a lost turn: `{aggregates, nodes, chosen_index}` (`aggregates` in candidate order; `chosen_index` is the legal index picked). Absent when the trigger did not fire. |
 | `fuse_dropped` | int | Root fuse candidates dropped when `fuseguard=1` (`0` when off). |
 | `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index, cards?}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. `cards` is present only with `mullcards=` when the player's list is in the table (scores per legal index); `values` stays the leaf means without those scores. Absent for other mulligan modes. |
+| `endpts` | object \| null | When `endpts=` is on: `{phase, base, list}` — the phase of the decision, `points` of the decision position (the search subtracts this from every finished line), and the bot's list name (`other` if the fingerprint is missing). Omitted when the key is off. |
 
 Each candidate entry:
 
@@ -1432,9 +1436,10 @@ Each world entry:
 | `skipped` | bool | Pair never searched (global cap already spent, or `try_apply` failed at the root). |
 | `pv` | list[NeutralAction] | Principal variation (first 12 actions of the line that produced the value). |
 | `pv_len` | int | Full PV length in actions (may exceed `len(pv)`). |
-| `end` | str \| null | `depth`, `cap`, `depth_reply`, `cap_reply`, `terminal`, `opp_reply`, `opp_open` (opening-search opponent reply on the greedy path), `opp_next` (reply leaf capped after bot turn + opponent next-turn lethal glance, `onext>0`), `own_next` (the bot's greedy next turn won, `onextwin` / `onextleaf`), `next_leaf` (scored after the bot's greedy next turn, `onextleaf`), `opp_lethal`, `opp_solver` (bounded [`forced_lethal`] kill on the greedy opponent path), `opp_search` (opponent beam search leaf), or `tt` (transposition-table hit — no line behind it). |
+| `end` | str \| null | `depth`, `cap`, `depth_reply`, `cap_reply`, `terminal`, `opp_reply`, `opp_open` (opening-search opponent reply on the greedy path), `opp_next` (reply leaf capped after bot turn + opponent next-turn lethal glance, `onext>0`), `own_next` (the bot's greedy next turn won, `onextwin` / `onextleaf`), `next_leaf` (scored after the bot's greedy next turn, `onextleaf`), `opp_lethal`, `opp_solver` (bounded [`forced_lethal`] kill on the greedy opponent path), `opp_search` (opponent beam search leaf), `tt` (transposition-table hit — no line behind it), or `static` (mix `value[p] == 0`: scored from static + points, no modelled reply). |
 | `horizon_nodes` | int | Reserve applies on this pair (see decision `horizon_nodes`). |
 | `leaf` | object \| null | `{value, phase, turn, active}` at the line end. **Invariant:** for scored worlds, `leaf.value == raw` (within float tolerance); it is the value the search returned, not a replay of `pv`. |
+| `points` | float \| null | When `endpts=` is on and this world went through `opponent_reply`: `points(line end) − base`. Omitted when the key is off, on unfinished lines, and on terminal / transposition-table leaves. |
 
 Replay check (tests): for worlds whose `end` is `depth`, `cap`, or `opp_reply` with `pv_len ≤ 12` and `tt` off, replaying `pv` from that world's determinized root under `value=v0` evaluates to `raw`.
 

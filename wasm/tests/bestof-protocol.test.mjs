@@ -21,8 +21,16 @@ const {
   stripBestofKeys,
 } = require(path.join(pkgDir, "arena_wasm.js"));
 
+function f32Bits(x) {
+  const a = new Float32Array(1);
+  a[0] = x;
+  return new Uint32Array(a.buffer)[0];
+}
+
 const DEFAULT_STRONG =
-  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,xrules=thestae1+pp4+keep1+combo3";
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_MAX =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
 
 function patchSpec(spec, patches) {
   const parts = spec
@@ -43,6 +51,11 @@ const CHEAP = patchSpec(DEFAULT_STRONG, {
   k: "4",
   threads: "1",
   bestof: "2",
+});
+const CHEAP_MAX = patchSpec(DEFAULT_MAX, {
+  nodes: "4000",
+  k: "4",
+  threads: "1",
 });
 
 function capturePaths() {
@@ -355,6 +368,10 @@ assert.ok(
 );
 
 assert.equal(stripBestofKeys(CHEAP).includes("bestof="), false);
+assert.ok(CHEAP.includes("endpts=h0-endpts-v1"));
+assert.ok(CHEAP_MAX.includes("endpts=h0-endpts-v1"));
+assert.ok(CHEAP_MAX.includes("bestof=2"));
+assert.ok(CHEAP_MAX.includes("oopen=3"));
 
 let totFollow = 0;
 for (const t of picked) {
@@ -369,4 +386,73 @@ for (const t of picked) {
 }
 
 assert.ok(totFollow > 0, `followed steps must be > 0, got ${totFollow}`);
+
+const tMax = picked[0];
+const aMax = runTurn(tMax, CHEAP_MAX, 1);
+const bMax = runTurn(tMax, CHEAP_MAX, 4);
+assert.deepEqual(
+  aMax.actions,
+  bMax.actions,
+  `${tMax.game_id} t${tMax.turn} max pool1 vs pool4 actions`,
+);
+assert.deepEqual(aMax.counters, bMax.counters, `${tMax.game_id} t${tMax.turn} max counters`);
+assert.ok(
+  aMax.actions.length > 0,
+  `served max spec produced no decision on ${tMax.game_id} t${tMax.turn}`,
+);
+console.error(
+  `max ${tMax.game_id} t${tMax.turn} decs=${aMax.actions.length} follow=${aMax.counters.steps_followed} plans=${aMax.counters.plans}`,
+);
+
+const FAIL_ID = "1258327411354386705-5ce21003";
+const failPath = paths.find((p) => p.includes(FAIL_ID));
+assert.ok(failPath, `need capture ${FAIL_ID}`);
+const failCap = JSON.parse(fs.readFileSync(failPath, "utf8"));
+const failTurns = extractBotTurns(failCap);
+const failTurn = failTurns.find((t) => t.turn === 8);
+assert.ok(failTurn, `${FAIL_ID} turn 8`);
+{
+  const cap = failTurn.cap;
+  const game = new Game(
+    String(cap.seed),
+    JSON.stringify(cap.deckA),
+    JSON.stringify(cap.deckB),
+    cap.first || "coin",
+  );
+  const host = BestofHost.fromSpec(CHEAP);
+  try {
+    replayActions(game, cap.actions, failTurn.start_ply);
+    const seed = String(BigInt(cap.seed) + BigInt(failTurn.botSeqAtStart));
+    const nativeGame = game.clone();
+    let native;
+    try {
+      native = nativeGame.nativeBestofPlanValues(CHEAP, seed);
+    } finally {
+      nativeGame.free();
+    }
+    const outcome = JSON.parse(host.beginDecision(game, seed));
+    assert.equal(
+      outcome.kind,
+      "need_plan",
+      `${FAIL_ID} t8 first outcome ${JSON.stringify(outcome)}`,
+    );
+    const cands = buildCandidates(game, CHEAP, outcome.plan_seed, host.bestof(), 1);
+    assert.equal(cands.length, native.length, `${FAIL_ID} t8 plan count`);
+    assert.equal(cands.length, 2, `${FAIL_ID} t8 bestof=2`);
+    for (let i = 0; i < cands.length; i++) {
+      assert.equal(
+        f32Bits(cands[i].value),
+        f32Bits(native[i]),
+        `${FAIL_ID} t8 plan ${i}: proto=${cands[i].value} native=${native[i]}`,
+      );
+    }
+    console.error(
+      `${FAIL_ID} t8 judged=native bits ${cands.map((c) => c.value).join(",")} ok`,
+    );
+  } finally {
+    host.free();
+    game.free();
+  }
+}
+
 console.error(`bestof-protocol wasm: turns=${picked.length} followed=${totFollow} ok`);
