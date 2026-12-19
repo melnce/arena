@@ -745,7 +745,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `mulls` | 32 | with `mull=leaf` only: independent determinized samples per decision (`1`–`256`) |
 | `mullm` | 0 | with `mull=leaf` only: keep-table margin in leaf points (≥ 0); when the best leaf mean beats the table by less than `mullm`, the table mask is kept |
 | `mullcards` | off | with `mull=leaf` only: `h0-mullcards-v1` (embedded) or a path to a `mullcards` JSON table; add each mask's card-model score to its leaf mean, then choose as today. An unknown own list is plain `mull=leaf`. Default off — play is byte-identical to today |
-| `endpts` | off | with a network value only: `h0-endpts-v1` (embedded) or a path to an `endpts` JSON table; add measured points of the position at the end of the bot's own turn to the opponent-reply value, minus the decision's own points. Optional table `mix` weights that value with a static opponent-side leaf (`value[p] * v + static[p] * s + points − base`). Default off — play is byte-identical to today |
+| `endpts` | off | with a network value only: `h0-endpts-v1` (embedded) or a path to an `endpts` JSON table; add measured points of the position at the end of the bot's own turn to the opponent-reply value, minus the decision's own points. Optional table `mix` weights that value with a static opponent-side leaf (`value[p] * v + static[p] * s + points − base`). When `mix.value[p] == 0` at `odepth=0`, after winner and lethal checks the modelled reply is skipped and the line ends `static`. Default off — play is byte-identical to today |
 | `tt` | 1 | per-decision transposition table; `0` restores the pre-#32 search |
 | `alloc` | `fair` | budget spend across `(root, candidate)` pairs; `fair` = per-pair share so every candidate is scored on every determinization; `root` = pre-#46 root-major (later pairs skipped when the cap binds); `world` = even split across worlds after consensus lethal, fair within each world (each world has its own node counter and transposition table) |
 | `threads` | `1` | native-only parallelism: with `alloc=world`, worlds run on up to `min(threads, k)` workers; with `tkill>0` and `tkroll>0`, the deterministic and roll kill solvers overlap. Does not change the chosen index, `last_value`, explain record, or `SearchStats` |
@@ -1051,6 +1051,7 @@ before the pair ran;
 cards dealt into the opponent hand or deck and revealed fuse hosts held
 fixed per determinized root;
 `opp_leaves` /
+`endpts_static_leaves` (finished own-turn lines scored as mix static + points because `mix.value[p] == 0`, with no modelled reply) /
 `opp_cap_hit_rate` describe the opponent model; `tt_hits` / `tt_stores`
 are transposition-table lookups that returned a value and writes
 (`0` when `tt=0`); `opp_lethal_checks` / `opp_lethal_found` /
@@ -1433,7 +1434,7 @@ Each world entry:
 | `skipped` | bool | Pair never searched (global cap already spent, or `try_apply` failed at the root). |
 | `pv` | list[NeutralAction] | Principal variation (first 12 actions of the line that produced the value). |
 | `pv_len` | int | Full PV length in actions (may exceed `len(pv)`). |
-| `end` | str \| null | `depth`, `cap`, `depth_reply`, `cap_reply`, `terminal`, `opp_reply`, `opp_open` (opening-search opponent reply on the greedy path), `opp_next` (reply leaf capped after bot turn + opponent next-turn lethal glance, `onext>0`), `own_next` (the bot's greedy next turn won, `onextwin` / `onextleaf`), `next_leaf` (scored after the bot's greedy next turn, `onextleaf`), `opp_lethal`, `opp_solver` (bounded [`forced_lethal`] kill on the greedy opponent path), `opp_search` (opponent beam search leaf), or `tt` (transposition-table hit — no line behind it). |
+| `end` | str \| null | `depth`, `cap`, `depth_reply`, `cap_reply`, `terminal`, `opp_reply`, `opp_open` (opening-search opponent reply on the greedy path), `opp_next` (reply leaf capped after bot turn + opponent next-turn lethal glance, `onext>0`), `own_next` (the bot's greedy next turn won, `onextwin` / `onextleaf`), `next_leaf` (scored after the bot's greedy next turn, `onextleaf`), `opp_lethal`, `opp_solver` (bounded [`forced_lethal`] kill on the greedy opponent path), `opp_search` (opponent beam search leaf), `tt` (transposition-table hit — no line behind it), or `static` (mix `value[p] == 0`: scored from static + points, no modelled reply). |
 | `horizon_nodes` | int | Reserve applies on this pair (see decision `horizon_nodes`). |
 | `leaf` | object \| null | `{value, phase, turn, active}` at the line end. **Invariant:** for scored worlds, `leaf.value == raw` (within float tolerance); it is the value the search returned, not a replay of `pv`. |
 | `points` | float \| null | When `endpts=` is on and this world went through `opponent_reply`: `points(line end) − base`. Omitted when the key is off, on unfinished lines, and on terminal / transposition-table leaves. |

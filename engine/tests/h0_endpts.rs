@@ -1838,3 +1838,355 @@ fn endpts_world_points_match_pv_line() {
         "world.static is not the PV line: {static_ok}/{lines}"
     );
 }
+
+fn clamp_open_wv_ref(v: f32, wv: f32) -> f32 {
+    let hi = wv.next_down();
+    let lo = (-wv).next_up();
+    v.clamp(lo, hi)
+}
+
+fn mix_static_wrap(h: &H0, db: &CardDb, st: &arena_engine::State, me: PlayerId, sw: f64) -> f32 {
+    let table = h.endpts.as_ref().expect("endpts");
+    let pts = table.points(db, st, me);
+    let s = h.endpts_static(db, st, me).expect("mix static");
+    clamp_open_wv_ref((sw * s + pts) as f32, h.wv)
+}
+
+fn finished_own_lines(s: &arena_engine::policy::SearchStats) -> u64 {
+    s.opp_leaves + s.endpts_static_leaves
+}
+
+/// (a) `value` 0 in phase 3 only: those positions skip the modelled reply;
+/// other phases match a table that still replies.
+#[test]
+fn endpts_mix_zero_skips_reply_in_phase3() {
+    let db = load_db();
+    let stems = meta_stems();
+    let skip_path = write_mix_table("p3z", [1.0, 1.0, 1.0, 0.0, 1.0], MIX_STATIC);
+    let full_path = write_mix_table("p3f", [1.0; 5], MIX_STATIC);
+    let skip_spec = format!(
+        "h0:nodes=150,k=1,oopen=1,tt=0,info=all,olethal=0,endpts={}",
+        skip_path.display()
+    );
+    let full_spec = format!(
+        "h0:nodes=150,k=1,oopen=1,tt=0,info=all,olethal=0,endpts={}",
+        full_path.display()
+    );
+    let mut n_p3 = 0u32;
+    let mut n_other = 0u32;
+    let mut si = 0usize;
+    let mut seed = 9u64;
+    while n_p3 < 20 || n_other < 20 {
+        let a = load_meta(&stems[si % stems.len()]);
+        let b = load_meta(&stems[(si + 5) % stems.len()]);
+        si += 1;
+        seed = seed.wrapping_add(17);
+        play_random_main_states(&db, &a, &b, seed, |st, after| {
+            let Some((me, _)) = after else { return };
+            if arena_engine::acting_player(st) == me {
+                return;
+            }
+            if !matches!(st.phase, Phase::Main) {
+                return;
+            }
+            let phase = endpts_phase(st, me) as usize;
+            if phase == 3 {
+                if n_p3 >= 20 {
+                    return;
+                }
+                let mut skip = parse_h0(&skip_spec);
+                skip.reset_stats();
+                let v = skip.opponent_value(&db, st, me);
+                assert_eq!(
+                    skip.stats.endpts_static_leaves, 1,
+                    "phase 3 should score a static leaf"
+                );
+                assert_eq!(skip.stats.opp_leaves, 0, "phase 3 must not run the reply");
+                assert_eq!(skip.stats.opp_open_replies, 0);
+                assert_eq!(skip.stats.opp_next_checks, 0);
+                assert_eq!(skip.stats.nodes, 0, "phase 3 spends no reply nodes");
+                let want = mix_static_wrap(&skip, &db, st, me, MIX_STATIC[3]);
+                assert!(
+                    (v - want).abs() < 1e-3,
+                    "phase 3 wrap {v} vs {want} n={n_p3}"
+                );
+                n_p3 += 1;
+            } else {
+                if n_other >= 20 {
+                    return;
+                }
+                let mut skip = parse_h0(&skip_spec);
+                let mut full = parse_h0(&full_spec);
+                skip.reset_stats();
+                full.reset_stats();
+                let v_skip = skip.opponent_value(&db, st, me);
+                let v_full = full.opponent_value(&db, st, me);
+                assert_eq!(
+                    skip.stats.endpts_static_leaves, 0,
+                    "phase {phase} must still run the reply"
+                );
+                assert!(
+                    (v_skip - v_full).abs() < 1e-5,
+                    "phase {phase}: skip {v_skip} vs full {v_full}"
+                );
+                n_other += 1;
+            }
+        });
+        if seed > 80_000 {
+            break;
+        }
+    }
+    let _ = std::fs::remove_file(&skip_path);
+    let _ = std::fs::remove_file(&full_path);
+    assert!(n_p3 >= 20, "too few phase-3 states: {n_p3}");
+    assert!(n_other >= 20, "too few other-phase states: {n_other}");
+    eprintln!("mix-zero phase3 skip: p3={n_p3} other={n_other}");
+}
+
+/// Finished skip lines are recorded as `PvEnd::Static`.
+#[test]
+fn endpts_mix_zero_pv_end_static() {
+    let db = load_db();
+    let mix_path = write_mix_table("pve", [0.0; 5], MIX_STATIC);
+    let spec = format!(
+        "h0:nodes=400,k=1,oopen=1,tt=0,info=all,endpts={}",
+        mix_path.display()
+    );
+    let a = load_meta("meta-rune-spell");
+    let b = load_meta("meta-abyss-midrange");
+    let mut n_static = 0u32;
+    let mut n_reply = 0u32;
+    let mut n_lethal = 0u32;
+    let mut seed = 41u64;
+    while n_static + n_reply + n_lethal == 0 && seed < 200 {
+        seed += 1;
+        let Ok(mut st) = new_game(
+            &db,
+            GameConfig {
+                seed,
+                deck_a: a.clone(),
+                deck_b: b.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_mulligan(&db, &mut st);
+        let mut nact = 0u32;
+        while st.winner.is_none() && nact < 80 {
+            let legal = legal_actions(&db, &st);
+            if legal.is_empty() {
+                break;
+            }
+            let me = acting_player(&st);
+            if matches!(st.phase, Phase::Main) && legal.len() > 1 && st.player(me).turns_taken >= 2
+            {
+                let mut on = parse_h0(&spec);
+                on.arm_explain();
+                let _ = on.choose(&db, &st, &legal, &mut policy_rng(seed ^ nact as u64));
+                let rec = on.take_explain().expect("explain");
+                for c in rec.candidates.iter() {
+                    for w in c.worlds.iter().filter(|w| !w.skipped) {
+                        match w.end {
+                            Some(PvEnd::Static) => n_static += 1,
+                            Some(PvEnd::OppReply) | Some(PvEnd::OppOpen) => n_reply += 1,
+                            Some(PvEnd::OppLethal) | Some(PvEnd::OppSolver) => n_lethal += 1,
+                            _ => {}
+                        }
+                    }
+                }
+                if n_static + n_reply + n_lethal > 0 {
+                    break;
+                }
+            }
+            let mut rng = policy_rng(seed ^ 0xabc ^ nact as u64);
+            let i = rng.gen_range(legal.len() as u32) as usize;
+            if apply(&db, &mut st, legal[i].clone()).is_err() {
+                break;
+            }
+            nact += 1;
+        }
+    }
+    let _ = std::fs::remove_file(&mix_path);
+    eprintln!("mix-zero pv end: static={n_static} reply={n_reply} lethal={n_lethal}");
+    assert!(n_static > 0, "expected PvEnd::Static worlds");
+    assert_eq!(n_reply, 0, "mix value 0 must not end opp_reply/opp_open");
+}
+
+/// (b) After an own turn with no opponent lethal, `opponent_value` is
+/// `static[p] * s + points` when `mix.value` is 0.
+#[test]
+fn endpts_mix_zero_opponent_value_is_static() {
+    let db = load_db();
+    let stems = meta_stems();
+    let mix_path = write_mix_table("zov", [0.0; 5], MIX_STATIC);
+    let spec = cheap_endpts_spec(&mix_path);
+    let mut n = 0u32;
+    let mut si = 0usize;
+    let mut seed = 13u64;
+    while n < 100 {
+        let a = load_meta(&stems[si % stems.len()]);
+        let b = load_meta(&stems[(si + 4) % stems.len()]);
+        si += 1;
+        seed = seed.wrapping_add(23);
+        play_random_main_states(&db, &a, &b, seed, |st, after| {
+            let Some((me, _)) = after else { return };
+            if n >= 100 {
+                return;
+            }
+            if arena_engine::acting_player(st) == me || !matches!(st.phase, Phase::Main) {
+                return;
+            }
+            let mut on = parse_h0(&spec);
+            on.reset_stats();
+            let v = on.opponent_value(&db, st, me);
+            if on.stats.opp_lethal_found > 0 || is_won_or_lost(v, on.wv) {
+                return;
+            }
+            let phase = endpts_phase(st, me) as usize;
+            let want = mix_static_wrap(&on, &db, st, me, MIX_STATIC[phase]);
+            assert!(
+                (v - want).abs() < 1e-3,
+                "mix-zero {v} vs {want} p={phase} n={n}"
+            );
+            assert_eq!(on.stats.endpts_static_leaves, 1);
+            n += 1;
+        });
+        if seed > 80_000 {
+            break;
+        }
+    }
+    let _ = std::fs::remove_file(&mix_path);
+    assert_eq!(n, 100, "collected {n} non-lethal after-own-turn states");
+}
+
+/// (c) Opponent lethal still returns the lost value when mix value is 0.
+#[test]
+fn endpts_mix_zero_lethal_still_lost() {
+    let db = load_db();
+    let stems = meta_stems();
+    let mix_path = write_mix_table("zl", [0.0; 5], MIX_STATIC);
+    let spec = cheap_endpts_spec(&mix_path);
+    let mut found = false;
+    let mut si = 0usize;
+    let mut seed = 19u64;
+    'outer: while seed < 200_000 {
+        let a = load_meta(&stems[si % stems.len()]);
+        let b = load_meta(&stems[(si + 6) % stems.len()]);
+        si += 1;
+        seed = seed.wrapping_add(29);
+        play_random_main_states(&db, &a, &b, seed, |st, after| {
+            if found {
+                return;
+            }
+            let Some((me, _)) = after else { return };
+            if arena_engine::acting_player(st) == me || !matches!(st.phase, Phase::Main) {
+                return;
+            }
+            let mut on = parse_h0(&spec);
+            on.reset_stats();
+            let v = on.opponent_value(&db, st, me);
+            if on.stats.opp_lethal_found == 0 {
+                return;
+            }
+            assert!(
+                (v + on.wv).abs() < 1e-6,
+                "lethal must stay lost: v={v} wv={}",
+                on.wv
+            );
+            assert_eq!(on.stats.endpts_static_leaves, 0);
+            found = true;
+        });
+        if found {
+            break 'outer;
+        }
+    }
+    let _ = std::fs::remove_file(&mix_path);
+    assert!(found, "no opponent-lethal after-own-turn state found");
+}
+
+/// (d) Skipping the reply at the same `nodes` finishes at least 3× as many
+/// own lines. 40 middle-game decisions, `nodes=8000,k=2`.
+#[test]
+fn endpts_mix_zero_more_own_lines() {
+    let db = load_db();
+    let a = load_meta("meta-rune-spell");
+    let b = load_meta("meta-abyss-midrange");
+    let reply_path = write_mix_table("lnr", [1.0; 5], MIX_STATIC);
+    let skip_path = write_mix_table("lns", [0.0; 5], MIX_STATIC);
+    let reply_spec = format!(
+        "h0:nodes=8000,k=2,oopen=1,tt=0,info=all,endpts={}",
+        reply_path.display()
+    );
+    let skip_spec = format!(
+        "h0:nodes=8000,k=2,oopen=1,tt=0,info=all,endpts={}",
+        skip_path.display()
+    );
+    let mut states = Vec::new();
+    let mut seed = 33u64;
+    while states.len() < 40 {
+        seed += 1;
+        let Ok(mut st) = new_game(
+            &db,
+            GameConfig {
+                seed,
+                deck_a: a.clone(),
+                deck_b: b.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_mulligan(&db, &mut st);
+        let mut nact = 0u32;
+        while st.winner.is_none() && nact < 160 && states.len() < 40 {
+            let legal = legal_actions(&db, &st);
+            if legal.is_empty() {
+                break;
+            }
+            if matches!(st.phase, Phase::Main) && legal.len() > 2 && st.turn >= 6 && st.turn <= 12 {
+                states.push(st.clone());
+            }
+            let mut rng = policy_rng(seed ^ nact as u64);
+            let i = rng.gen_range(legal.len() as u32) as usize;
+            if apply(&db, &mut st, legal[i].clone()).is_err() {
+                break;
+            }
+            nact += 1;
+        }
+    }
+    assert_eq!(states.len(), 40);
+    let run = |spec: &str| -> (f64, f64, u64) {
+        let mut lines = 0u64;
+        let mut decisions = 0u64;
+        let mut ms = 0.0;
+        for (i, st) in states.iter().enumerate() {
+            let legal = legal_actions(&db, st);
+            let mut h = parse_h0(spec);
+            let t0 = Instant::now();
+            let _ = h.choose(&db, st, &legal, &mut policy_rng(2000 + i as u64));
+            ms += t0.elapsed().as_secs_f64() * 1000.0;
+            lines += finished_own_lines(&h.stats);
+            decisions += h.stats.decisions.max(1);
+        }
+        (
+            lines as f64 / decisions as f64,
+            ms / states.len() as f64,
+            lines,
+        )
+    };
+    let (reply_per, reply_ms, reply_lines) = run(&reply_spec);
+    let (skip_per, skip_ms, skip_lines) = run(&skip_spec);
+    let _ = std::fs::remove_file(&reply_path);
+    let _ = std::fs::remove_file(&skip_path);
+    eprintln!(
+        "mix-zero own lines (n=40, nodes=8000,k=2): reply={reply_per:.2}/dec ({reply_ms:.1} ms/dec, {reply_lines} lines) skip={skip_per:.2}/dec ({skip_ms:.1} ms/dec, {skip_lines} lines) ratio={:.2}",
+        skip_per / reply_per.max(1e-9)
+    );
+    assert!(
+        skip_per >= 3.0 * reply_per,
+        "skip {skip_per:.2} lines/dec is not 3× reply {reply_per:.2}"
+    );
+}

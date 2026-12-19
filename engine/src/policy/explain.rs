@@ -84,6 +84,8 @@ pub enum PvEnd {
     OppSolver,
     OppSearch,
     Tt,
+    /// Mix `value[p] == 0`: scored from static + points, no modelled reply.
+    Static,
 }
 
 /// Leaf snapshot at the end of a principal-variation line.
