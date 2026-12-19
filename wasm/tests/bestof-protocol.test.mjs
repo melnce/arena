@@ -22,7 +22,9 @@ const {
 } = require(path.join(pkgDir, "arena_wasm.js"));
 
 const DEFAULT_STRONG =
-  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,xrules=thestae1+pp4+keep1+combo3";
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_MAX =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
 
 function patchSpec(spec, patches) {
   const parts = spec
@@ -43,6 +45,11 @@ const CHEAP = patchSpec(DEFAULT_STRONG, {
   k: "4",
   threads: "1",
   bestof: "2",
+});
+const CHEAP_MAX = patchSpec(DEFAULT_MAX, {
+  nodes: "4000",
+  k: "4",
+  threads: "1",
 });
 
 function capturePaths() {
@@ -355,6 +362,10 @@ assert.ok(
 );
 
 assert.equal(stripBestofKeys(CHEAP).includes("bestof="), false);
+assert.ok(CHEAP.includes("endpts=h0-endpts-v1"));
+assert.ok(CHEAP_MAX.includes("endpts=h0-endpts-v1"));
+assert.ok(CHEAP_MAX.includes("bestof=2"));
+assert.ok(CHEAP_MAX.includes("oopen=3"));
 
 let totFollow = 0;
 for (const t of picked) {
@@ -369,4 +380,21 @@ for (const t of picked) {
 }
 
 assert.ok(totFollow > 0, `followed steps must be > 0, got ${totFollow}`);
+
+const tMax = picked[0];
+const aMax = runTurn(tMax, CHEAP_MAX, 1);
+const bMax = runTurn(tMax, CHEAP_MAX, 4);
+assert.deepEqual(
+  aMax.actions,
+  bMax.actions,
+  `${tMax.game_id} t${tMax.turn} max pool1 vs pool4 actions`,
+);
+assert.deepEqual(aMax.counters, bMax.counters, `${tMax.game_id} t${tMax.turn} max counters`);
+assert.ok(
+  aMax.actions.length > 0,
+  `served max spec produced no decision on ${tMax.game_id} t${tMax.turn}`,
+);
+console.error(
+  `max ${tMax.game_id} t${tMax.turn} decs=${aMax.actions.length} follow=${aMax.counters.steps_followed} plans=${aMax.counters.plans}`,
+);
 console.error(`bestof-protocol wasm: turns=${picked.length} followed=${totFollow} ok`);
