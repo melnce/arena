@@ -19,7 +19,7 @@ use arena_engine::{
 use common::load_recorded_db;
 
 #[cfg(feature = "h0-prof")]
-const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
 
 #[cfg(feature = "h0-prof")]
 fn deck_from_json(v: &Value) -> Vec<arena_engine::CardId> {
