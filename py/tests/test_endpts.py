@@ -35,11 +35,19 @@ def table() -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def write_mix_table(tag: str, value=MIX_VALUE, static=MIX_STATIC, cut=None) -> Path:
+def write_mix_table(
+    tag: str, value=MIX_VALUE, static=MIX_STATIC, cut=None, own=None, net=None, own_net=None
+) -> Path:
     tbl = table()
     mix = {"value": list(value), "static": list(static)}
     if cut is not None:
         mix["cut"] = list(cut)
+    if own is not None:
+        mix["own"] = list(own)
+    if net is not None:
+        mix["net"] = net
+    if own_net is not None:
+        mix["own_net"] = own_net
     tbl["mix"] = mix
     path = Path("/tmp") / f"arena-endpts-mix-{tag}-{os.getpid()}.json"
     path.write_text(json.dumps(tbl), encoding="utf-8")
@@ -663,3 +671,89 @@ def test_mix_cut_parse_errors(db, root: Path) -> None:
         g.endpts(f"h0:endpts={neg}", "a")
     assert "mix.cut" in str(ei.value)
     neg.unlink(missing_ok=True)
+
+
+OWN_NET = "h0-value-v65"
+STATIC_NET = "h0-value-v64"
+
+
+def test_mix_own_python_reference(db, root: Path) -> None:
+    stems = meta_stems(root)
+    mix_path = write_mix_table(
+        "ownref",
+        value=(0.3,) * 5,
+        static=(0.2,) * 5,
+        own=(0.5,) * 5,
+        net=STATIC_NET,
+        own_net=OWN_NET,
+        cut=(10.0,) * 5,
+    )
+    mix_spec = CHEAP_OFF + f",endpts={mix_path}"
+    n = 0
+    si = 0
+    seed = 7
+    while n < 40:
+        da = load_deck(root / "oracle/decks" / f"{stems[si % 16]}.json")
+        dbk = load_deck(root / "oracle/decks" / f"{stems[(si + 3) % 16]}.json")
+        si += 1
+        seed += 31
+        game = arena.Game(db, seed, da, dbk, first="a")
+        rng = random.Random(seed)
+        nact = 0
+        while game.winner is None and nact < 300 and n < 40:
+            legal = game.legal_engine()
+            if not legal:
+                break
+            act = legal[rng.randrange(len(legal))]
+            is_end = isinstance(act, dict) and "end_turn" in act
+            ender = game.active if is_end and game.phase == "main" else None
+            game.apply(act)
+            if ender is not None and game.phase == "main" and game.active != ender:
+                opp = "b" if ender == "a" else "a"
+                v_off = game.opponent_value(CHEAP_OFF, ender)
+                v_on = game.opponent_value(mix_spec, ender)
+                got = game.endpts(mix_spec, ender)
+                s = -game.evaluate(f"h0:net={STATIC_NET}", opp)
+                u = game.evaluate(f"h0:net={OWN_NET}", ender)
+                if is_won_or_lost(v_off):
+                    assert v_on == pytest.approx(v_off, abs=1e-5)
+                    n += 1
+                else:
+                    want = ref.mix(
+                        v_off, s, got["points"], 0.3, 0.2, cut=10.0, own=0.5, u=u
+                    )
+                    if abs(want) >= WV - 1e-2:
+                        assert abs(v_on) < WV and not is_won_or_lost(v_on)
+                    else:
+                        assert v_on == pytest.approx(clamp_open_wv(want), abs=1e-3)
+                        n += 1
+            nact += 1
+        if seed > 80_000:
+            break
+    mix_path.unlink(missing_ok=True)
+    assert n == 40, n
+
+
+def test_mix_own_parse_errors(db, root: Path) -> None:
+    g = arena.Game(
+        db,
+        1,
+        load_deck(root / "oracle/decks/meta-sword-rally.json"),
+        load_deck(root / "oracle/decks/meta-rune-spell.json"),
+        first="a",
+    )
+    no_net = write_mix_table("ownnonet", own=(0.1, 0, 0, 0, 0))
+    with pytest.raises(Exception) as ei:
+        g.endpts(f"h0:endpts={no_net}", "a")
+    assert "own_net" in str(ei.value)
+    no_net.unlink(missing_ok=True)
+    no_own = write_mix_table("ownnoown", own_net=OWN_NET)
+    with pytest.raises(Exception) as ei:
+        g.endpts(f"h0:endpts={no_own}", "a")
+    assert "mix.own" in str(ei.value)
+    no_own.unlink(missing_ok=True)
+    short = write_mix_table("ownshort", own=(0.1, 0.2, 0.3, 0.4), own_net=OWN_NET)
+    with pytest.raises(Exception) as ei:
+        g.endpts(f"h0:endpts={short}", "a")
+    assert "mix.own" in str(ei.value)
+    short.unlink(missing_ok=True)
