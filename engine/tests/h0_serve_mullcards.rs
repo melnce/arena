@@ -103,20 +103,15 @@ fn drive_to_first_main(
     let mut a = parse_policy(spec);
     let mut b = parse_policy(spec);
     let mut rng = policy_rng(seed);
-    loop {
-        match st.phase {
-            Phase::Mulligan { player } => {
-                let legal = legal_actions(db, &st);
-                let pol = if player == PlayerId::A {
-                    &mut a
-                } else {
-                    &mut b
-                };
-                let idx = pol.choose(db, &st, &legal, &mut rng);
-                apply(db, &mut st, legal[idx].clone()).expect("mulligan");
-            }
-            _ => break,
-        }
+    while let Phase::Mulligan { player } = st.phase {
+        let legal = legal_actions(db, &st);
+        let pol = if player == PlayerId::A {
+            &mut a
+        } else {
+            &mut b
+        };
+        let idx = pol.choose(db, &st, &legal, &mut rng);
+        apply(db, &mut st, legal[idx].clone()).expect("mulligan");
     }
     let legal = legal_actions(db, &st);
     let actor = st.active;
