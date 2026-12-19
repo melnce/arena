@@ -105,6 +105,11 @@ pub(crate) struct Line {
     pub phase: String,
     pub turn: u32,
     pub active: String,
+    /// `points(line end) − base` when this line went through `opponent_reply`.
+    /// Absent on a transposition-table hit.
+    pub points: Option<f64>,
+    /// Opponent-side static leaf when the table has `mix`; absent on a TT hit.
+    pub r#static: Option<f64>,
 }
 
 /// One world determinization's search result for a root candidate.
@@ -315,8 +320,6 @@ pub(crate) struct PvTracker {
     cap: u32,
     hit_cap: bool,
     horizon_nodes: u32,
-    endpts_points: Option<f64>,
-    endpts_static: Option<f64>,
 }
 
 impl PvTracker {
@@ -328,14 +331,14 @@ impl PvTracker {
             cap,
             hit_cap: false,
             horizon_nodes: 0,
-            endpts_points: None,
-            endpts_static: None,
         }
     }
 
     pub(crate) fn set_endpts(&mut self, d: f64, s: Option<f64>) {
-        self.endpts_points = Some(d);
-        self.endpts_static = s;
+        if let Some(line) = self.last.as_mut() {
+            line.points = Some(d);
+            line.r#static = s;
+        }
     }
 
     pub(crate) fn retarget_last(&mut self, v: f32) {
@@ -373,14 +376,10 @@ impl PvTracker {
     }
 
     pub(crate) fn set_leaf(&mut self, v: f32, end: PvEnd, state: &State) {
-        self.endpts_points = None;
-        self.endpts_static = None;
         self.last = Some(self.make_line(v, end, state));
     }
 
     pub(crate) fn set_tt(&mut self, v: f32, state: &State) {
-        self.endpts_points = None;
-        self.endpts_static = None;
         self.last = Some(self.make_line(v, PvEnd::Tt, state));
     }
 
@@ -401,6 +400,8 @@ impl PvTracker {
             phase: phase_str(&state.phase),
             turn: state.turn,
             active: player_str(state.active),
+            points: None,
+            r#static: None,
         }
     }
 
@@ -438,7 +439,7 @@ impl PvTracker {
             return Self::skipped_world(r, self.cap);
         }
         let line = self.last;
-        let (pv, pv_len, end, leaf) = if let Some(line) = line {
+        let (pv, pv_len, end, leaf, points, static_s) = if let Some(line) = line {
             let pv = actions_to_neutral(db, root, &line.actions);
             let leaf = PvLeaf {
                 value: line.value,
@@ -446,9 +447,16 @@ impl PvTracker {
                 turn: line.turn,
                 active: line.active,
             };
-            (pv, line.len as u32, Some(line.end), Some(leaf))
+            (
+                pv,
+                line.len as u32,
+                Some(line.end),
+                Some(leaf),
+                line.points,
+                line.r#static,
+            )
         } else {
-            (Vec::new(), 0, None, None)
+            (Vec::new(), 0, None, None, None, None)
         };
         WorldRecord {
             r,
@@ -463,8 +471,8 @@ impl PvTracker {
             pv_len,
             end,
             leaf,
-            points: self.endpts_points,
-            r#static: self.endpts_static,
+            points,
+            r#static: static_s,
         }
     }
 }

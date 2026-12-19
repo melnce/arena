@@ -334,6 +334,9 @@ struct Evaluator<'a> {
     endpts_base: f64,
     endpts_opts: super::endpts::EndptsOpts,
     endpts_use_base: bool,
+    /// Own / against weight rows bound with `endpts_base`. `None` for a
+    /// direct `opponent_value` (falls back to [`EndptsTable::points_opts`]).
+    endpts_lists: Option<&'a super::endpts::EndptsLists>,
 }
 
 impl Evaluator<'_> {
@@ -985,6 +988,9 @@ pub struct H0 {
     /// Search subtracts this from every corrected reply; a direct
     /// [`Self::opponent_value`] leaves it at 0.
     pub endpts_base: f64,
+    /// Own / against weight rows bound with [`Self::bind_endpts_base`].
+    /// Not in `spec()` / `h0_fields_eq`.
+    pub endpts_lists: Option<super::endpts::EndptsLists>,
     /// Pieces of the points formula (test sabotage). Not in `spec()`.
     pub endpts_opts: super::endpts::EndptsOpts,
     /// Subtract `endpts_base` (false = sabotage "base left out").
@@ -1121,6 +1127,7 @@ impl Default for H0 {
             endpts: None,
             endpts_path: None,
             endpts_base: 0.0,
+            endpts_lists: None,
             endpts_opts: super::endpts::EndptsOpts::ALL,
             endpts_use_base: true,
             endpts_judge: true,
@@ -1250,29 +1257,52 @@ impl H0 {
             endpts_base: self.endpts_base,
             endpts_opts: self.endpts_opts,
             endpts_use_base: self.endpts_use_base,
+            endpts_lists: self.endpts_lists.as_ref(),
         }
     }
 
-    /// Bind `endpts_base` to `points(state, me)` for a search / plan origin.
+    /// Bind `endpts_base` to `points(state, me)` for a search / plan origin,
+    /// and the two list weight rows used by every finished line of this decision.
     pub fn bind_endpts_base(&mut self, db: &CardDb, state: &State, me: PlayerId) {
-        self.endpts_base = match self.endpts.as_ref() {
-            Some(t) => t.points_opts(db, state, me, self.endpts_opts),
-            None => 0.0,
-        };
+        match self.endpts.as_ref() {
+            Some(t) => {
+                let lists = t.bind_lists(state, me, self.endpts_opts);
+                self.endpts_base = t.points_with_lists(db, state, me, self.endpts_opts, &lists);
+                self.endpts_lists = Some(lists);
+            }
+            None => {
+                self.endpts_base = 0.0;
+                self.endpts_lists = None;
+            }
+        }
     }
 
     /// Direct `opponent_value` / outside calls: do not subtract a decision base.
     pub fn clear_endpts_base(&mut self) {
         self.endpts_base = 0.0;
+        self.endpts_lists = None;
     }
 
     /// Opponent-side static leaf `s` when the table has `mix`; `None` otherwise.
+    /// Encodes `state` with this state's own vocab (Python `Game.endpts`).
     pub fn endpts_static(&self, db: &CardDb, state: &State, me: PlayerId) -> Option<f64> {
+        self.endpts_static_with_vocab_origin(db, state, state, me)
+    }
+
+    /// Like [`Self::endpts_static`], encoding `state` with `origin`'s vocab —
+    /// the same as a search leaf scored from `origin`.
+    pub fn endpts_static_with_vocab_origin(
+        &self,
+        db: &CardDb,
+        origin: &State,
+        state: &State,
+        me: PlayerId,
+    ) -> Option<f64> {
         let table = self.endpts.as_ref()?;
         if !table.has_mix() {
             return None;
         }
-        let root_vocab = self.root_vocab(state);
+        let root_vocab = self.root_vocab(origin);
         Some(self.evaluator(db, &root_vocab).mix_static_s(state, me))
     }
 
@@ -4187,7 +4217,10 @@ fn clamp_open_wv(v: f32, wv: f32) -> f32 {
 
 fn endpts_delta(eval: Evaluator<'_>, state: &State, me: PlayerId) -> Option<f64> {
     let table = eval.endpts?;
-    let pts = table.points_opts(eval.db, state, me, eval.endpts_opts);
+    let pts = match eval.endpts_lists {
+        Some(lists) => table.points_with_lists(eval.db, state, me, eval.endpts_opts, lists),
+        None => table.points_opts(eval.db, state, me, eval.endpts_opts),
+    };
     let base = if eval.endpts_use_base {
         eval.endpts_base
     } else {
