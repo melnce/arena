@@ -5,7 +5,7 @@ use std::sync::Arc;
 use arena_engine::trace::NeutralAction;
 use arena_engine::trace::Pick;
 use arena_engine::{
-    apply_neutral, by_name, determinize_block, encode_version, encode_with_vocab, endpts_report,
+    apply_neutral, determinize_block, encode_version, encode_with_vocab, endpts_report,
     legal_actions, legal_actions_neutral, names, new_game, policy_rng, snapshot_json, to_neutral,
     vocab, AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase, PlayerId,
     Policy,
@@ -19,6 +19,7 @@ use crate::convert::{
     resolve_cards_root, value_to_py,
 };
 use crate::play::play_one;
+use crate::policy_cache::parse_game_policy;
 
 #[pyclass(module = "arena", name = "CardDb")]
 #[derive(Clone)]
@@ -26,6 +27,14 @@ pub struct PyCardDb {
     pub inner: Arc<CardDb>,
 }
 
+/// Live game. Policy strings on `bot_action`, `bot_action_value`,
+/// `bot_action_explain`, `evaluate`, `endpts`, `opponent_value`,
+/// `determinize`, and `sample_opponent_hands` are parsed into a thread-local
+/// map (key = the exact string, at most 16; the entry used longest ago is
+/// dropped). Each call clones the stored parse, so stats, bases, and per-turn
+/// caches do not carry over. A network or table file that changes on disk
+/// after the first parse is not noticed. Set `ARENA_POLICY_CACHE=0` (read
+/// once, at first use) to parse on every call.
 #[pyclass(module = "arena", name = "Game")]
 #[derive(Clone)]
 pub struct PyGame {
@@ -150,8 +159,8 @@ impl PyGame {
         self.state.reseed(seed);
     }
 
-    /// One NeutralAction dict for the acting player via `engine::policy::by_name`.
-    /// Mirrors wasm `pick_bot_action` without the per-Game policy cache.
+    /// One NeutralAction dict for the acting player via a cached
+    /// `AnyPolicy::parse_spec` clone (see the `Game` class docstring).
     fn bot_action<'py>(
         &self,
         py: Python<'py>,
@@ -163,8 +172,9 @@ impl PyGame {
             return Err(py_err_msg("no legal actions"));
         }
         let available = serde_json::to_string(names()).unwrap_or_else(|_| "[]".into());
-        let mut boxed = by_name(policy, seed)
-            .ok_or_else(|| py_err_msg(format!("unknown policy {policy}; available {available}")))?;
+        let parsed = parse_game_policy(policy)
+            .map_err(|_| py_err_msg(format!("unknown policy {policy}; available {available}")))?;
+        let mut boxed: Box<dyn Policy> = Box::new(parsed);
         let mut rng = policy_rng(seed);
         let idx = boxed.choose(&self.db, &self.state, &legal, &mut rng);
         if idx >= legal.len() {
@@ -191,8 +201,9 @@ impl PyGame {
             return Err(py_err_msg("no legal actions"));
         }
         let available = serde_json::to_string(names()).unwrap_or_else(|_| "[]".into());
-        let mut boxed = by_name(policy, seed)
-            .ok_or_else(|| py_err_msg(format!("unknown policy {policy}; available {available}")))?;
+        let parsed = parse_game_policy(policy)
+            .map_err(|_| py_err_msg(format!("unknown policy {policy}; available {available}")))?;
+        let mut boxed: Box<dyn Policy> = Box::new(parsed);
         let mut rng = policy_rng(seed);
         let idx = boxed.choose(&self.db, &self.state, &legal, &mut rng);
         if idx >= legal.len() {
@@ -224,7 +235,7 @@ impl PyGame {
             return Err(py_err_msg("no legal actions"));
         }
         let available = serde_json::to_string(names()).unwrap_or_else(|_| "[]".into());
-        let parsed = AnyPolicy::parse_spec(policy).map_err(|e| {
+        let parsed = parse_game_policy(policy).map_err(|e| {
             py_err_msg(format!(
                 "unknown policy {policy}; available {available}: {e}"
             ))
@@ -362,7 +373,7 @@ impl PyGame {
     /// H0 leaf value for `player` under `policy` (`h0` specs only).
     fn evaluate(&self, policy: &str, player: &str) -> PyResult<f32> {
         let me = parse_player(player)?;
-        let parsed = AnyPolicy::parse_spec(policy).map_err(py_err_msg)?;
+        let parsed = parse_game_policy(policy).map_err(py_err_msg)?;
         match parsed {
             AnyPolicy::H0(h0) => Ok(h0.evaluate(&self.db, &self.state, me)),
             _ => Err(py_err_msg(format!(
@@ -379,7 +390,7 @@ impl PyGame {
         player: &str,
     ) -> PyResult<Bound<'py, PyAny>> {
         let me = parse_player(player)?;
-        let parsed = AnyPolicy::parse_spec(policy).map_err(py_err_msg)?;
+        let parsed = parse_game_policy(policy).map_err(py_err_msg)?;
         match parsed {
             AnyPolicy::H0(h0) => {
                 let rep = endpts_report(h0.endpts.as_deref(), &self.db, &self.state, me);
@@ -408,7 +419,7 @@ impl PyGame {
     /// engine's own `H0::opponent_value` on the true state.
     fn opponent_value(&self, policy: &str, player: &str) -> PyResult<f32> {
         let me = parse_player(player)?;
-        let parsed = AnyPolicy::parse_spec(policy).map_err(py_err_msg)?;
+        let parsed = parse_game_policy(policy).map_err(py_err_msg)?;
         match parsed {
             AnyPolicy::H0(mut h0) => Ok(h0.opponent_value(&self.db, &self.state, me)),
             _ => Err(py_err_msg(format!(
@@ -421,7 +432,7 @@ impl PyGame {
     /// policy's `info`, `deal`, and `hread` settings.
     #[pyo3(signature = (policy, seed, n))]
     fn sample_opponent_hands(&self, policy: &str, seed: u64, n: u32) -> PyResult<Vec<Vec<String>>> {
-        let parsed = AnyPolicy::parse_spec(policy)
+        let parsed = parse_game_policy(policy)
             .map_err(|e| py_err_msg(format!("unknown policy {policy}: {e}")))?;
         match parsed {
             AnyPolicy::H0(mut h0) => {
@@ -440,7 +451,7 @@ impl PyGame {
     /// Hidden cards resampled from the side to move's perspective under the
     /// policy's `info` regime (single-world `determinize_block`; `h0` only).
     fn determinize(&self, policy: &str, seed: u64) -> PyResult<Self> {
-        let parsed = AnyPolicy::parse_spec(policy).map_err(py_err_msg)?;
+        let parsed = parse_game_policy(policy).map_err(py_err_msg)?;
         match parsed {
             AnyPolicy::H0(h0) => {
                 if h0.hread.is_some() {
