@@ -107,10 +107,10 @@ fn judge_worlds_reduce_matches_sequential() {
     let spec = with_v3_net("h0:nodes=80,k=2,bestof=2,bestofk=4,tt=0,threads=1");
     let me = arena_engine::acting_player(&st);
     assert!(judge_plan_terminal(&spec, &st, me).unwrap().is_none());
-    let sequential = judge_plan_end(&spec, &db, &st, me, 99).unwrap();
+    let sequential = judge_plan_end(&spec, &db, &st, me, 99, &st).unwrap();
     let mut worlds = Vec::new();
     for w in 0..4 {
-        worlds.push(judge_plan_world(&spec, &db, &st, me, 99, w).unwrap());
+        worlds.push(judge_plan_world(&spec, &db, &st, me, 99, w, &st).unwrap());
     }
     let reduced = judge_plan_reduce(&worlds);
     assert_eq!(

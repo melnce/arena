@@ -131,12 +131,13 @@ pub fn judge_plan_end(
     end: &State,
     me: PlayerId,
     plan_seed: u64,
+    origin: &State,
 ) -> Result<f32, String> {
     let mut h = parse_h0_policy(spec)?;
     h.bestof = 1;
     h.reset_turn_world_cache();
     h.stats = SearchStats::default();
-    Ok(judge_end_value(&mut h, db, end, me, plan_seed))
+    Ok(judge_end_value_at(&mut h, db, end, me, plan_seed, origin))
 }
 
 /// Terminal plan-end value (`Some`) or `None` if the judge must run `bestofk` worlds.
@@ -151,7 +152,7 @@ pub fn judge_plan_terminal(spec: &str, end: &State, me: PlayerId) -> Result<Opti
     Ok(None)
 }
 
-/// One `bestofk` judge world; same arithmetic as one iteration of [`judge_end_value`].
+/// One `bestofk` judge world; same arithmetic as one iteration of [`judge_end_value_at`].
 pub fn judge_plan_world(
     spec: &str,
     db: &CardDb,
@@ -159,6 +160,7 @@ pub fn judge_plan_world(
     me: PlayerId,
     plan_seed: u64,
     world: u32,
+    origin: &State,
 ) -> Result<f32, String> {
     let mut h = parse_h0_policy(spec)?;
     h.bestof = 1;
@@ -167,13 +169,14 @@ pub fn judge_plan_world(
     if let Some(v) = judge_plan_terminal(spec, end, me)? {
         return Ok(v);
     }
+    let base = judge_origin_base(&h, db, origin, me);
     let block = h.deal == Deal::Block && h.hread.is_none();
     let wseed = judge_world_seed(plan_seed, world);
     let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
-    Ok(h.opponent_value(db, &root, me))
+    Ok(h.opponent_value_with_base(db, &root, me, base))
 }
 
-/// Sequential f32 mean, matching [`judge_end_value`]: `sum += v` then `/ k`.
+/// Sequential f32 mean, matching [`judge_end_value_at`]: `sum += v` then `/ k`.
 pub fn judge_plan_reduce(values: &[f32]) -> f32 {
     if values.is_empty() {
         return 0.0;
@@ -310,12 +313,30 @@ pub fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed
     )
 }
 
-pub fn judge_end_value(
+/// Points of `origin` (the live position where the plan was made, seen by
+/// `me`) subtracted by the judge so a plan's value stays on the won/lost
+/// scale (`±wv`). Terminal worlds skip this.
+fn judge_origin_base(h: &H0, db: &CardDb, origin: &State, me: PlayerId) -> f64 {
+    if !h.endpts_judge {
+        return 0.0;
+    }
+    match h.endpts.as_ref() {
+        Some(t) => t.points_opts(db, origin, me, h.endpts_opts),
+        None => 0.0,
+    }
+}
+
+/// Judge a plan end. `origin` is the position where the plan was made, seen
+/// by `me`; its points are subtracted so the judged value stays on the
+/// won/lost scale (`±wv`). Terminal worlds pass through unchanged. The WASM
+/// plan slot keeps `origin` from `enterPlan` / `copyPlanFromLive`.
+pub fn judge_end_value_at(
     h: &mut H0,
     db: &CardDb,
     end: &State,
     me: crate::ids::PlayerId,
     plan_seed: u64,
+    origin: &State,
 ) -> f32 {
     if let Some(w) = end.winner {
         return if w == me { h.wv } else { -h.wv };
@@ -323,6 +344,12 @@ pub fn judge_end_value(
     if matches!(end.phase, Phase::Terminal) {
         return 0.0;
     }
+    let base = judge_origin_base(h, db, origin, me);
+    let endpts_saved = if h.endpts_judge {
+        None
+    } else {
+        h.endpts.take()
+    };
     let block = h.deal == Deal::Block && h.hread.is_none();
     let mut sum = 0.0f32;
     let k = h.bestofk;
@@ -330,7 +357,10 @@ pub fn judge_end_value(
         h.stats.bestof_judge_calls += 1;
         let wseed = judge_world_seed(plan_seed, w);
         let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
-        sum += h.opponent_value(db, &root, me);
+        sum += h.opponent_value_with_base(db, &root, me, base);
+    }
+    if let Some(t) = endpts_saved {
+        h.endpts = Some(t);
     }
     sum / k as f32
 }
@@ -407,7 +437,7 @@ fn make_plan(
         judge_h.bestof = 1;
         judge_h.reset_turn_world_cache();
         judge_h.stats = SearchStats::default();
-        let v = judge_end_value(&mut judge_h, db, &end, me, plan_seed);
+        let v = judge_end_value_at(&mut judge_h, db, &end, me, plan_seed, state);
         values.push(v);
         h.stats.accum(&judge_h.stats);
         if let Some(a0) = steps.first() {

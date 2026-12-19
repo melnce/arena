@@ -112,6 +112,7 @@ enum HorizonCutoff {
     Depth,
     Cap,
 }
+use super::endpts::EndptsTable;
 use super::mullcards::{MullCardsTable, MullCardsTerms};
 use super::mulligan::{deck_fingerprint_player, mulligan_seat, MulliganTable};
 use super::needs::NeedsTable;
@@ -517,6 +518,15 @@ struct Evaluator<'a> {
     onext: u32,
     onextwin: u32,
     onextleaf: bool,
+    /// Measured end-of-turn points (`endpts=`). `None` when the key is off.
+    endpts: Option<&'a EndptsTable>,
+    /// `points(decision, me)` for this search; 0 for a direct `opponent_value`.
+    endpts_base: f64,
+    endpts_opts: super::endpts::EndptsOpts,
+    endpts_use_base: bool,
+    /// Own / against weight rows bound with `endpts_base`. `None` for a
+    /// direct `opponent_value` (falls back to [`EndptsTable::points_opts`]).
+    endpts_lists: Option<&'a super::endpts::EndptsLists>,
 }
 
 impl Evaluator<'_> {
@@ -597,6 +607,53 @@ impl Evaluator<'_> {
         v + self.bpp_prior(state, me)
     }
 
+    /// Static mix term `s = −leaf(state` seen by the opponent`)`.
+    fn mix_static_s(self, state: &State, me: PlayerId) -> f64 {
+        let side = if self.endpts_opts.mix_own_side {
+            me
+        } else {
+            me.opponent()
+        };
+        let raw = match self.endpts.and_then(|t| t.mix_net()) {
+            Some(net) => self.net_leaf(state, side, net, net.encoding),
+            None => self.leaf(state, side),
+        };
+        if self.endpts_opts.mix_no_sign {
+            raw as f64
+        } else {
+            -(raw as f64)
+        }
+    }
+
+    /// Bot-side `own_net` leaf `u` on the reply state. Not negated.
+    fn mix_own_u(self, state: &State, me: PlayerId) -> f64 {
+        let net = self
+            .endpts
+            .and_then(|t| t.mix_own_net())
+            .expect("own_net when own != 0");
+        let side = if self.endpts_opts.mix_own_opp_side {
+            me.opponent()
+        } else {
+            me
+        };
+        let raw = self.net_leaf(state, side, net, net.encoding) as f64;
+        if self.endpts_opts.mix_own_negate {
+            -raw
+        } else {
+            raw
+        }
+    }
+
+    fn mix_phase(self, state: &State, me: PlayerId) -> usize {
+        if self.endpts_opts.mix_ignore_phase {
+            0
+        } else if self.endpts_opts.phase_from_turn {
+            super::endpts::phase_from_t(state.turn, true) as usize
+        } else {
+            super::endpts::endpts_phase(state, me) as usize
+        }
+    }
+
     fn order_leaf(self, state: &State, me: PlayerId, order_net: &ValueNet) -> f32 {
         let key = order_memo_key(state, me, order_net, self.clip);
         if let Some(v) = ORDER_MEMO.with(|m| m.borrow().get(&key).copied()) {
@@ -657,6 +714,14 @@ pub struct SearchStats {
     pub roots: u64,
     /// Opponent-model leaf evaluations.
     pub opp_leaves: u64,
+    /// Finished own-turn lines scored as mix static + points because
+    /// `mix.value[p] == 0` and that phase has no cut (`odepth=0`, after
+    /// winner and lethal checks).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub endpts_static_leaves: u64,
+    /// Times the mix static leaf `s` was evaluated (`static[p] != 0` or a cut).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub endpts_mix_static: u64,
     /// Opponent searches truncated by the node cap.
     pub opp_cap_hits: u64,
     /// Lethal sweeps run (`olethal=1`, `odepth=0`).
@@ -845,6 +910,8 @@ impl SearchStats {
         self.candidates += other.candidates;
         self.roots += other.roots;
         self.opp_leaves += other.opp_leaves;
+        self.endpts_static_leaves += other.endpts_static_leaves;
+        self.endpts_mix_static += other.endpts_mix_static;
         self.opp_cap_hits += other.opp_cap_hits;
         self.opp_lethal_checks += other.opp_lethal_checks;
         self.opp_lethal_found += other.opp_lethal_found;
@@ -1095,6 +1162,23 @@ pub struct H0 {
     pub mullcards: Option<Arc<MullCardsTable>>,
     /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
     pub mullcards_path: Option<String>,
+    /// Measured points at the end of the bot's own turn (`endpts=`; default off).
+    pub endpts: Option<Arc<EndptsTable>>,
+    /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
+    pub endpts_path: Option<String>,
+    /// Per-decision `points(origin, me)`. Not in `spec()` / `h0_fields_eq`.
+    /// Search subtracts this from every corrected reply; a direct
+    /// [`Self::opponent_value`] leaves it at 0.
+    pub endpts_base: f64,
+    /// Own / against weight rows bound with [`Self::bind_endpts_base`].
+    /// Not in `spec()` / `h0_fields_eq`.
+    pub endpts_lists: Option<super::endpts::EndptsLists>,
+    /// Pieces of the points formula (test sabotage). Not in `spec()`.
+    pub endpts_opts: super::endpts::EndptsOpts,
+    /// Subtract `endpts_base` (false = sabotage "base left out").
+    pub endpts_use_base: bool,
+    /// Apply points in the bestof judge (false = sabotage "points left out of the judge").
+    pub endpts_judge: bool,
     pub stats: SearchStats,
     /// Root value of the most recent [`Policy::choose`]. Reset every
     /// `choose`; ignored by `h0_fields_eq` and `spec()`.
@@ -1208,6 +1292,13 @@ impl Default for H0 {
             mullm: 0.0,
             mullcards: None,
             mullcards_path: None,
+            endpts: None,
+            endpts_path: None,
+            endpts_base: 0.0,
+            endpts_lists: None,
+            endpts_opts: super::endpts::EndptsOpts::ALL,
+            endpts_use_base: true,
+            endpts_judge: true,
             stats: SearchStats::default(),
             last_value: None,
             last_path: None,
@@ -1322,7 +1413,76 @@ impl H0 {
             onext: self.onext,
             onextwin: self.onextwin,
             onextleaf: self.onextleaf,
+            endpts: self.endpts.as_deref(),
+            endpts_base: self.endpts_base,
+            endpts_opts: self.endpts_opts,
+            endpts_use_base: self.endpts_use_base,
+            endpts_lists: self.endpts_lists.as_ref(),
         }
+    }
+
+    /// Bind `endpts_base` to `points(state, me)` for a search / plan origin,
+    /// and the two list weight rows used by every finished line of this decision.
+    pub fn bind_endpts_base(&mut self, db: &CardDb, state: &State, me: PlayerId) {
+        match self.endpts.as_ref() {
+            Some(t) => {
+                let lists = t.bind_lists(state, me, self.endpts_opts);
+                self.endpts_base = t.points_with_lists(db, state, me, self.endpts_opts, &lists);
+                self.endpts_lists = Some(lists);
+            }
+            None => {
+                self.endpts_base = 0.0;
+                self.endpts_lists = None;
+            }
+        }
+    }
+
+    /// Direct `opponent_value` / outside calls: do not subtract a decision base.
+    pub fn clear_endpts_base(&mut self) {
+        self.endpts_base = 0.0;
+        self.endpts_lists = None;
+    }
+
+    /// Opponent-side static leaf `s` when the table has `mix`; `None` otherwise.
+    /// Encodes `state` with this state's own vocab (Python `Game.endpts`).
+    pub fn endpts_static(&self, db: &CardDb, state: &State, me: PlayerId) -> Option<f64> {
+        self.endpts_static_with_vocab_origin(db, state, state, me)
+    }
+
+    /// Like [`Self::endpts_static`], encoding `state` with `origin`'s vocab —
+    /// the same as a search leaf scored from `origin`.
+    pub fn endpts_static_with_vocab_origin(
+        &self,
+        db: &CardDb,
+        origin: &State,
+        state: &State,
+        me: PlayerId,
+    ) -> Option<f64> {
+        let table = self.endpts.as_ref()?;
+        if !table.has_mix() {
+            return None;
+        }
+        let root_vocab = self.root_vocab(origin);
+        Some(self.evaluator(db, &root_vocab).mix_static_s(state, me))
+    }
+
+    /// Bot-side `own_net` leaf `u` when the table has `mix.own_net`.
+    pub fn endpts_own(&self, db: &CardDb, state: &State, me: PlayerId) -> Option<f64> {
+        self.endpts_own_with_vocab_origin(db, state, state, me)
+    }
+
+    /// Like [`Self::endpts_own`], encoding `state` with `origin`'s vocab.
+    pub fn endpts_own_with_vocab_origin(
+        &self,
+        db: &CardDb,
+        origin: &State,
+        state: &State,
+        me: PlayerId,
+    ) -> Option<f64> {
+        let table = self.endpts.as_ref()?;
+        table.mix_own_net()?;
+        let root_vocab = self.root_vocab(origin);
+        Some(self.evaluator(db, &root_vocab).mix_own_u(state, me))
     }
 
     fn lethal_cap(&self, nodes: u32) -> u32 {
@@ -1366,7 +1526,7 @@ impl H0 {
         self.wseed == Wseed::Turn || self.wbase.is_some()
     }
 
-    fn stamp_explain_deal(&self, rec: &mut ExplainRecord, deal_seed: Option<u64>) {
+    fn stamp_explain_deal(&self, rec: &mut ExplainRecord, deal_seed: Option<u64>, state: &State) {
         rec.deal = match self.deal {
             Deal::Indep => "indep".to_string(),
             Deal::Block => "block".to_string(),
@@ -1380,6 +1540,20 @@ impl H0 {
                 delta,
                 m: self.hreadm,
             });
+        self.stamp_explain_endpts(rec, state, acting_player(state));
+    }
+
+    fn stamp_explain_endpts(&self, rec: &mut ExplainRecord, state: &State, me: PlayerId) {
+        let Some(table) = self.endpts.as_ref() else {
+            rec.endpts = None;
+            return;
+        };
+        let own_fp = super::endpts::fingerprint_starting(state.player(me));
+        rec.endpts = Some(super::explain::EndptsExplain {
+            phase: super::endpts::endpts_phase(state, me),
+            base: self.endpts_base,
+            list: table.list_name(&own_fp).to_string(),
+        });
     }
 
     pub(crate) fn hread_deal(&self) -> Option<HreadDeal> {
@@ -1485,6 +1659,21 @@ impl H0 {
     /// turn. `odepth = 0` is the greedy line's value. Records search
     /// counters into `self.stats` (including `opp_lethal_*` when the sweep runs).
     pub fn opponent_value(&mut self, db: &CardDb, state: &State, me: PlayerId) -> f32 {
+        self.opponent_value_with_base(db, state, me, 0.0)
+    }
+
+    /// Like [`Self::opponent_value`], subtracting `base` (the plan origin's
+    /// points). Plan judging passes the origin base so values stay on `±wv`;
+    /// `base = 0` leaves points on the raw scale.
+    pub fn opponent_value_with_base(
+        &mut self,
+        db: &CardDb,
+        state: &State,
+        me: PlayerId,
+        base: f64,
+    ) -> f32 {
+        let saved = self.endpts_base;
+        self.endpts_base = base;
         let mut nodes = 0u32;
         let root_vocab = self.root_vocab(state);
         let eval = self.evaluator(db, &root_vocab);
@@ -1506,6 +1695,7 @@ impl H0 {
         );
         self.stats.nodes += u64::from(nodes);
         self.stats.accum(&stats);
+        self.endpts_base = saved;
         v
     }
 
@@ -3099,6 +3289,7 @@ fn fix_horizon_pv_end(track: Option<&mut PvTracker>, cutoff: HorizonCutoff) {
                 && line.end != PvEnd::OppNext
                 && line.end != PvEnd::OwnNext
                 && line.end != PvEnd::NextLeaf
+                && line.end != PvEnd::Static
             {
                 line.end = horizon_reply_end(cutoff);
             }
@@ -4037,6 +4228,82 @@ fn opponent_open_search(
     }
 }
 
+fn is_terminal_endpts(v: f32, wv: f32) -> bool {
+    v == INF || v == -INF || v == wv || v == -wv
+}
+
+/// Mix asked for `value[p] == 0` and that phase has no cut: the modelled
+/// reply has no weight. A cut in the phase still needs `v`.
+fn mix_value_zero(eval: Evaluator<'_>, state: &State, me: PlayerId) -> bool {
+    match eval.endpts {
+        Some(table) if table.has_mix() => {
+            let p = eval.mix_phase(state, me);
+            table.mix_weights(p).0 == 0.0 && table.mix_cut(p).is_none()
+        }
+        _ => false,
+    }
+}
+
+fn clamp_open_wv(v: f32, wv: f32) -> f32 {
+    let hi = wv.next_down();
+    let lo = (-wv).next_up();
+    v.clamp(lo, hi)
+}
+
+fn endpts_delta(eval: Evaluator<'_>, state: &State, me: PlayerId) -> Option<f64> {
+    let table = eval.endpts?;
+    let pts = match eval.endpts_lists {
+        Some(lists) => table.points_with_lists(eval.db, state, me, eval.endpts_opts, lists),
+        None => table.points_opts(eval.db, state, me, eval.endpts_opts),
+    };
+    let base = if eval.endpts_use_base {
+        eval.endpts_base
+    } else {
+        0.0
+    };
+    Some(pts - base)
+}
+
+#[allow(clippy::needless_option_as_deref, clippy::too_many_arguments)]
+fn apply_endpts(
+    eval: Evaluator<'_>,
+    state: &State,
+    me: PlayerId,
+    delta: Option<f64>,
+    v: f32,
+    track: &mut Option<&mut PvTracker>,
+    stats: &mut SearchStats,
+) -> f32 {
+    let Some(d) = delta else {
+        return v;
+    };
+    let table = eval.endpts.expect("endpts delta implies a table");
+    let p = eval.mix_phase(state, me);
+    let s = if table.has_mix() && table.mix_needs_static(p) {
+        stats.endpts_mix_static += 1;
+        Some(eval.mix_static_s(state, me))
+    } else {
+        None
+    };
+    let u = if table.mix_own(p) != 0.0 {
+        eval.mix_own_u(state, me)
+    } else {
+        0.0
+    };
+    if let Some(t) = track.as_deref_mut() {
+        t.set_endpts(d, s);
+    }
+    if is_terminal_endpts(v, eval.wv) {
+        return v;
+    }
+    let mixed = table.mix_line(p, v as f64, s.unwrap_or(0.0), u, d);
+    let out = clamp_open_wv(mixed as f32, eval.wv);
+    if let Some(t) = track.as_deref_mut() {
+        t.retarget_last(out);
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments, clippy::needless_option_as_deref)]
 fn opponent_reply(
     db: &CardDb,
@@ -4052,17 +4319,18 @@ fn opponent_reply(
     tt: Option<&mut Tt>,
     mut track: Option<&mut PvTracker>,
 ) -> f32 {
+    let delta = endpts_delta(eval, state, me);
     if state.winner == Some(me) {
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(INF, PvEnd::Terminal, state);
         }
-        return INF;
+        return apply_endpts(eval, state, me, delta, INF, &mut track, stats);
     }
     if state.winner == Some(me.opponent()) {
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(-eval.wv, PvEnd::Terminal, state);
         }
-        return -eval.wv;
+        return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
     }
     if odepth == 0 {
         if eval.olethal && acting_player(state) == me.opponent() {
@@ -4071,7 +4339,7 @@ fn opponent_reply(
                 if let Some(t) = track.as_deref_mut() {
                     t.set_leaf(-eval.wv, PvEnd::OppLethal, state);
                 }
-                return -eval.wv;
+                return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
             }
             if eval.olsolve > 0 && *nodes < cap {
                 let budget = eval.olsolve.min(cap - *nodes);
@@ -4086,7 +4354,7 @@ fn opponent_reply(
                         if let Some(t) = track.as_deref_mut() {
                             t.set_leaf(-eval.wv, PvEnd::OppSolver, state);
                         }
-                        return -eval.wv;
+                        return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
                     }
                     LethalVerdict::Unknown { nodes: spent } => {
                         *nodes = nodes.saturating_add(spent).min(cap);
@@ -4099,6 +4367,13 @@ fn opponent_reply(
                     }
                 }
             }
+        }
+        if mix_value_zero(eval, state, me) {
+            stats.endpts_static_leaves += 1;
+            if let Some(t) = track.as_deref_mut() {
+                t.set_leaf(0.0, PvEnd::Static, state);
+            }
+            return apply_endpts(eval, state, me, delta, 0.0, &mut track, stats);
         }
         let plen0 = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
         let mut s = state.clone();
@@ -4185,7 +4460,7 @@ fn opponent_reply(
                 t.restore_last(best_pv);
             }
             stats.opp_leaves += 1;
-            return -eval.wv;
+            return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
         }
         if *nodes >= cap {
             stats.opp_cap_hits += 1;
@@ -4194,7 +4469,7 @@ fn opponent_reply(
         if let Some(t) = track.as_deref_mut() {
             t.restore_last(best_pv);
         }
-        return best;
+        return apply_endpts(eval, state, me, delta, best, &mut track, stats);
     }
     let mut truncated = false;
     let v = search_opp(
@@ -4215,7 +4490,7 @@ fn opponent_reply(
     if truncated {
         stats.opp_cap_hits += 1;
     }
-    v
+    apply_endpts(eval, state, me, delta, v, &mut track, stats)
 }
 
 /// Maximising `eval.value(s, opp)` is minimising `eval.value(s, me)`: the

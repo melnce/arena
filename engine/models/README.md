@@ -688,7 +688,41 @@ Committed files are immutable measured artifacts — a new table is a new file (
 and becomes the default only after it beats the current default on the registered sweep rule; never
 regenerate a committed file in place.
 
-## Optional race block
+# `h0-endpts-v1`
+
+Measured points for the position at the end of the bot's own turn (engine format
+version 1, `kind` `endpts`). Used with `endpts=h0-endpts-v1` (only with a
+network value). 49 numbers, 78 terms, per list, opposing list and phase, in
+leaf points (60 = won). An unknown own list uses `other`; an unknown opposing
+list adds nothing.
+
+This file's `mix` weights the searched reply (`value`) with a static
+opponent-side leaf (`static`) by phase. There is no `mix.net`: the static leaf
+is the bot's own `net=` (the served bot: `h0-value-v106`). Optional `cut`,
+`own`, and `own_net` are supported by the engine and not used by this file.
+
+## Provenance
+
+128 640 recorded bot games, fitted 2026-12-19 (`gen/rb172/fit5.py`). On 7 800
+coin-flip decisions between two nearly equal lines the terms hold (coefficient
+0.9, t above 6). Table `s106n` (points next to a mixture of the searched and
+the static value, fitted for the site's network) played with the site's full
+settings against the bot that is live: 410 games, score 0.563 (SE 0.025). At
+bench strength the same idea scored 0.60 in 632 games.
+
+sha256 `b8f996919a10eb68b46e3849aa52a32826a206eca5d3f358360991f9e77a71d0`
+
+Reach it with `endpts=h0-endpts-v1` (embedded like `h0-mullcards-v1`). Served on
+`DEFAULT_STRONG` and `DEFAULT_MAX`.
+
+## Rule
+
+Committed files are immutable measured artifacts — a new table is a new file
+(`h0-endpts-v2`, …) and becomes the default only after it beats the current
+default on the registered sweep rule; never regenerate a committed file in
+place.
+
+# Optional race block
 
 Linear models may include an optional `"race"` block (twelve HP / board-attack
 inputs; see `docs/engine-api.md` "Optional race block"). The committed defaults
