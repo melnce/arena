@@ -11,10 +11,7 @@ const POLICY_CACHE_CAP: usize = 16;
 
 fn policy_cache_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| match std::env::var("ARENA_POLICY_CACHE") {
-        Ok(v) if v == "0" => false,
-        _ => true,
-    })
+    *ENABLED.get_or_init(|| !matches!(std::env::var("ARENA_POLICY_CACHE"), Ok(v) if v == "0"))
 }
 
 struct PolicyCache {
