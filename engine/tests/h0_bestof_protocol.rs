@@ -824,8 +824,282 @@ fn protocol_helpers_roundtrip() {
     );
 }
 
+/// First-legal plan end from `plan_base_from_spec`, same construction as the search.
+const MIXED_ORIGIN_SPEC: &str =
+    "h0:nodes=80,k=1,bestof=2,bestofk=8,tt=0,threads=1,deal=block,net=h0-value-v106,endpts=h0-endpts-v1";
+
+/// Lists the mixed-origin search walks, in order. Opponent is `STEMS[(i + 3) % 8]`.
+const MIXED_ORIGIN_STEMS: &[&str] = &[
+    "meta-abyss-aggro",
+    "meta-portal-cutthroat",
+    "meta-sword-rally",
+    "meta-haven-evo",
+    "meta-forest-combo",
+    "meta-rune-spell",
+    "meta-dragon-aggro",
+    "meta-haven-amulet",
+];
+
+/// First 12 mixed lost/not-lost plan ends from a release search of 8 lists × 96
+/// seeds (2026-12-19, 57.36s). `decision` is the 1-based Main own-turn index
+/// (`turn >= 6`) on that seed. Remake: `cargo test --release -p arena-engine
+/// --test h0_bestof_protocol search_judge_plan_mixed_lost_worlds -- --ignored --nocapture`
+const MIXED_ORIGIN_PINS: &[MixedOriginPin] = &[
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 55,
+        decision: 75,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 55,
+        decision: 76,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 55,
+        decision: 77,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 55,
+        decision: 78,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 55,
+        decision: 79,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 64,
+        decision: 90,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 72,
+        decision: 94,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 72,
+        decision: 95,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 72,
+        decision: 96,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 72,
+        decision: 97,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 72,
+        decision: 98,
+    },
+    MixedOriginPin {
+        a: "meta-portal-cutthroat",
+        b: "meta-forest-combo",
+        seed: 72,
+        decision: 99,
+    },
+];
+
+struct MixedOriginPin {
+    a: &'static str,
+    b: &'static str,
+    seed: u64,
+    decision: u32,
+}
+
+struct MixedOriginCtx<'a> {
+    db: &'a CardDb,
+    spec: &'a str,
+    k: u32,
+    lost_bits: u32,
+}
+
+impl MixedOriginPin {
+    fn remake(&self) -> String {
+        format!(
+            "{} vs {} seed={} decision={} no longer has mixed lost and not-lost worlds. \
+             Remake MIXED_ORIGIN_PINS: cargo test --release -p arena-engine \
+             --test h0_bestof_protocol search_judge_plan_mixed_lost_worlds -- --ignored --nocapture",
+            self.a, self.b, self.seed, self.decision
+        )
+    }
+}
+
+impl MixedOriginCtx<'_> {
+    fn from_spec<'a>(db: &'a CardDb, spec: &'a str) -> MixedOriginCtx<'a> {
+        let probe = parse_h0(spec);
+        assert!(
+            probe.endpts.is_some(),
+            "built-in endpts table must load for {spec}"
+        );
+        MixedOriginCtx {
+            db,
+            spec,
+            k: probe.bestofk,
+            lost_bits: (-probe.wv).to_bits(),
+        }
+    }
+
+    /// First-legal plan end at `origin`, or `None` if the deal/plan cannot be
+    /// built or the end is already a terminal.
+    fn plan_end(
+        &self,
+        origin: &arena_engine::State,
+        me: PlayerId,
+        plan_seed: u64,
+    ) -> Option<arena_engine::State> {
+        let base = plan_base_from_spec(self.spec, origin, me, plan_seed).ok()?;
+        let mut pos = base;
+        let mut actions = 0u32;
+        while rollout_continues(self.db, &pos, me, actions) {
+            let legal = legal_actions(self.db, &pos);
+            if legal.is_empty() {
+                break;
+            }
+            if apply(self.db, &mut pos, legal[0].clone()).is_err() {
+                break;
+            }
+            actions += 1;
+        }
+        if judge_plan_terminal(self.spec, &pos, me).unwrap().is_some() {
+            return None;
+        }
+        Some(pos)
+    }
+
+    fn worlds(
+        &self,
+        origin: &arena_engine::State,
+        pos: &arena_engine::State,
+        me: PlayerId,
+        plan_seed: u64,
+    ) -> (Vec<f32>, bool, bool) {
+        let mut worlds = Vec::with_capacity(self.k as usize);
+        let mut saw_lost = false;
+        let mut saw_not_lost = false;
+        for w in 0..self.k {
+            let v = judge_plan_world(self.spec, self.db, pos, me, plan_seed, w, origin)
+                .expect("judge_plan_world");
+            if v.to_bits() == self.lost_bits {
+                saw_lost = true;
+            } else {
+                saw_not_lost = true;
+            }
+            worlds.push(v);
+        }
+        (worlds, saw_lost, saw_not_lost)
+    }
+
+    fn assert_pin(&self, origin: &arena_engine::State, pin: &MixedOriginPin) {
+        let me = origin.active;
+        let plan_seed = pin.seed.wrapping_add(u64::from(origin.turn) << 32);
+        let pos = self
+            .plan_end(origin, me, plan_seed)
+            .unwrap_or_else(|| panic!("{}", pin.remake()));
+        let (worlds, saw_lost, saw_not_lost) = self.worlds(origin, &pos, me, plan_seed);
+        assert!(saw_lost && saw_not_lost, "{}", pin.remake());
+        let sequential = judge_plan_end(self.spec, self.db, &pos, me, plan_seed, origin)
+            .expect("judge_plan_end");
+        let reduced = judge_plan_reduce(&worlds);
+        let mut native_h = parse_h0(self.spec);
+        native_h.bestof = 1;
+        let native = judge_end_value_at(&mut native_h, self.db, &pos, me, plan_seed, origin);
+        assert_eq!(
+            sequential.to_bits(),
+            native.to_bits(),
+            "{} vs {} seed={} turn={}: judge_plan_end={sequential} native={native} worlds={worlds:?}",
+            pin.a,
+            pin.b,
+            pin.seed,
+            origin.turn
+        );
+        assert_eq!(
+            reduced.to_bits(),
+            native.to_bits(),
+            "{} vs {} seed={} turn={}: reduce={reduced} native={native} worlds={worlds:?}",
+            pin.a,
+            pin.b,
+            pin.seed,
+            origin.turn
+        );
+    }
+
+    fn replay_game(&self, a: &str, b: &str, seed: u64, pins: &[&MixedOriginPin]) {
+        let da = load_deck_file(repo_root().join(format!("oracle/decks/{a}.json")));
+        let dbk = load_deck_file(repo_root().join(format!("oracle/decks/{b}.json")));
+        let mut state = new_game(
+            self.db,
+            GameConfig {
+                seed,
+                deck_a: da,
+                deck_b: dbk,
+                first: First::A,
+                opening_hands: None,
+            },
+        )
+        .unwrap_or_else(|e| panic!("{a} vs {b} seed={seed}: new_game: {e}"));
+        let mut rng = policy_rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
+        let mut wanted: BTreeMap<u32, &MixedOriginPin> =
+            pins.iter().map(|p| (p.decision, *p)).collect();
+        let mut decision = 0u32;
+        while state.winner.is_none() && !matches!(state.phase, Phase::Terminal) {
+            if wanted.is_empty() {
+                break;
+            }
+            if state.turn > 14 {
+                break;
+            }
+            if matches!(state.phase, Phase::Main)
+                && state.turn >= 6
+                && own_turn_bot_decision(&state, state.active)
+            {
+                decision += 1;
+                if let Some(pin) = wanted.remove(&decision) {
+                    self.assert_pin(&state, pin);
+                }
+            }
+            let legal = legal_actions(self.db, &state);
+            if legal.is_empty() {
+                break;
+            }
+            let idx = rng.gen_range(legal.len() as u32) as usize;
+            if apply(self.db, &mut state, legal[idx].clone()).is_err() {
+                break;
+            }
+        }
+        assert!(
+            wanted.is_empty(),
+            "{a} vs {b} seed={seed}: never reached decisions {:?}. Remake MIXED_ORIGIN_PINS: \
+             cargo test --release -p arena-engine --test h0_bestof_protocol \
+             search_judge_plan_mixed_lost_worlds -- --ignored --nocapture",
+            wanted.keys().copied().collect::<Vec<_>>()
+        );
+    }
+}
+
 /// Plan ends with mixed lost / non-lost judge worlds: `judge_plan_end` and
 /// the mean of `judge_plan_world` match native `judge_end_value_at` to the bit.
+/// Replays only the pinned games; remake the table with
+/// `search_judge_plan_mixed_lost_worlds`.
 #[test]
 fn judge_plan_mixed_lost_worlds_match_native() {
     if cfg!(debug_assertions) {
@@ -833,36 +1107,36 @@ fn judge_plan_mixed_lost_worlds_match_native() {
         return;
     }
     let db = load_recorded_db();
-    let spec =
-        "h0:nodes=80,k=1,bestof=2,bestofk=8,tt=0,threads=1,deal=block,net=h0-value-v106,endpts=h0-endpts-v1";
-    let probe = parse_h0(spec);
-    assert!(
-        probe.endpts.is_some(),
-        "built-in endpts table must load for {spec}"
-    );
-    let wv = probe.wv;
-    let k = probe.bestofk;
-    let lost_bits = (-wv).to_bits();
-    const STEMS: &[&str] = &[
-        "meta-abyss-aggro",
-        "meta-portal-cutthroat",
-        "meta-sword-rally",
-        "meta-haven-evo",
-        "meta-forest-combo",
-        "meta-rune-spell",
-        "meta-dragon-aggro",
-        "meta-haven-amulet",
-    ];
+    let ctx = MixedOriginCtx::from_spec(&db, MIXED_ORIGIN_SPEC);
+    let mut groups: BTreeMap<(&str, &str, u64), Vec<&MixedOriginPin>> = BTreeMap::new();
+    for pin in MIXED_ORIGIN_PINS {
+        groups
+            .entry((pin.a, pin.b, pin.seed))
+            .or_default()
+            .push(pin);
+    }
+    for ((a, b, seed), pins) in groups {
+        ctx.replay_game(a, b, seed, &pins);
+    }
+}
+
+/// Walk 8 lists × 96 seeds and print mixed lost/not-lost plan ends. Used to
+/// remake `MIXED_ORIGIN_PINS`.
+#[test]
+#[ignore = "search mixed lost/not-lost plan ends; remake MIXED_ORIGIN_PINS"]
+fn search_judge_plan_mixed_lost_worlds() {
+    let db = load_recorded_db();
+    let ctx = MixedOriginCtx::from_spec(&db, MIXED_ORIGIN_SPEC);
     let mut matched = 0usize;
-    'search: for (list_i, stem) in STEMS.iter().enumerate() {
+    'search: for (list_i, stem) in MIXED_ORIGIN_STEMS.iter().enumerate() {
         let da = load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")));
         let dbk = load_deck_file(repo_root().join(format!(
             "oracle/decks/{}.json",
-            STEMS[(list_i + 3) % STEMS.len()]
+            MIXED_ORIGIN_STEMS[(list_i + 3) % MIXED_ORIGIN_STEMS.len()]
         )));
         for seed in 1u64..=96 {
             let Ok(mut state) = new_game(
-                &db,
+                ctx.db,
                 GameConfig {
                     seed,
                     deck_a: da.clone(),
@@ -874,6 +1148,7 @@ fn judge_plan_mixed_lost_worlds_match_native() {
                 continue;
             };
             let mut rng = policy_rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
+            let mut decision = 0u32;
             while state.winner.is_none() && !matches!(state.phase, Phase::Terminal) {
                 if state.turn > 14 {
                     break;
@@ -882,86 +1157,48 @@ fn judge_plan_mixed_lost_worlds_match_native() {
                     && state.turn >= 6
                     && own_turn_bot_decision(&state, state.active)
                 {
-                    let origin = state.clone();
+                    decision += 1;
                     let me = state.active;
-                    let plan_seed = seed.wrapping_add(u64::from(origin.turn) << 32);
-                    if let Ok(base) = plan_base_from_spec(spec, &origin, me, plan_seed) {
-                        let mut pos = base;
-                        let mut actions = 0u32;
-                        while rollout_continues(&db, &pos, me, actions) {
-                            let legal = legal_actions(&db, &pos);
-                            if legal.is_empty() {
-                                break;
-                            }
-                            if apply(&db, &mut pos, legal[0].clone()).is_err() {
-                                break;
-                            }
-                            actions += 1;
-                        }
-                        if judge_plan_terminal(spec, &pos, me).unwrap().is_none() {
-                            let mut worlds = Vec::with_capacity(k as usize);
-                            let mut saw_lost = false;
-                            let mut saw_not_lost = false;
-                            for w in 0..k {
-                                let v =
-                                    judge_plan_world(spec, &db, &pos, me, plan_seed, w, &origin)
-                                        .expect("judge_plan_world");
-                                if v.to_bits() == lost_bits {
-                                    saw_lost = true;
-                                } else {
-                                    saw_not_lost = true;
-                                }
-                                worlds.push(v);
-                            }
-                            if saw_lost && saw_not_lost {
-                                let sequential =
-                                    judge_plan_end(spec, &db, &pos, me, plan_seed, &origin)
-                                        .expect("judge_plan_end");
-                                let reduced = judge_plan_reduce(&worlds);
-                                let mut native_h = parse_h0(spec);
-                                native_h.bestof = 1;
-                                let native = judge_end_value_at(
-                                    &mut native_h,
-                                    &db,
-                                    &pos,
-                                    me,
-                                    plan_seed,
-                                    &origin,
-                                );
-                                assert_eq!(
-                                    sequential.to_bits(),
-                                    native.to_bits(),
-                                    "{stem} seed={seed} turn={}: judge_plan_end={sequential} native={native} worlds={worlds:?}",
-                                    origin.turn
-                                );
-                                assert_eq!(
-                                    reduced.to_bits(),
-                                    native.to_bits(),
-                                    "{stem} seed={seed} turn={}: reduce={reduced} native={native} worlds={worlds:?}",
-                                    origin.turn
-                                );
-                                matched += 1;
-                                if matched >= 20 {
-                                    break 'search;
-                                }
+                    let plan_seed = seed.wrapping_add(u64::from(state.turn) << 32);
+                    if let Some(pos) = ctx.plan_end(&state, me, plan_seed) {
+                        let (_, saw_lost, saw_not_lost) = ctx.worlds(&state, &pos, me, plan_seed);
+                        if saw_lost && saw_not_lost {
+                            eprintln!(
+                                "MIXED_MATCH n={} a={stem} b={} seed={seed} turn={} me={} dec={decision}",
+                                matched + 1,
+                                MIXED_ORIGIN_STEMS[(list_i + 3) % MIXED_ORIGIN_STEMS.len()],
+                                state.turn,
+                                if me == PlayerId::A { "a" } else { "b" },
+                            );
+                            let pin = MixedOriginPin {
+                                a: stem,
+                                b: MIXED_ORIGIN_STEMS[(list_i + 3) % MIXED_ORIGIN_STEMS.len()],
+                                seed,
+                                decision,
+                            };
+                            ctx.assert_pin(&state, &pin);
+                            matched += 1;
+                            if matched >= MIXED_ORIGIN_PINS.len() {
+                                break 'search;
                             }
                         }
                     }
                 }
-                let legal = legal_actions(&db, &state);
+                let legal = legal_actions(ctx.db, &state);
                 if legal.is_empty() {
                     break;
                 }
                 let idx = rng.gen_range(legal.len() as u32) as usize;
-                if apply(&db, &mut state, legal[idx].clone()).is_err() {
+                if apply(ctx.db, &mut state, legal[idx].clone()).is_err() {
                     break;
                 }
             }
         }
     }
     assert!(
-        matched >= 20,
-        "need 20 mixed lost/non-lost plan ends, got {matched}"
+        matched >= MIXED_ORIGIN_PINS.len(),
+        "need {} mixed lost/non-lost plan ends, got {matched}. Search printed MIXED_MATCH lines above.",
+        MIXED_ORIGIN_PINS.len()
     );
 }
 
