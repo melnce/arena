@@ -759,6 +759,119 @@ def test_lbfgs_final_loss_at_most_adam_train_mse(db, root: Path, tmp_path: Path)
     assert bundle["lbfgs_report"]["final_loss"] <= bundle["adam_train_mse"] + 1e-3
 
 
+def _lbfgs_objective_from_spec(spec: dict, data: dict[str, Any], l2: float) -> float:
+    """Train-set L-BFGS objective (MSE + 0.5*l2*||theta||^2) from a dumped model file."""
+    features = data["features"]
+    ids = data["ids"]
+    y = data["labels"].astype(np.float64)
+    pred = train_value.predict(spec, features, ids).astype(np.float64) / float(spec["scale"])
+    mse = float(np.mean((pred - y) ** 2))
+    lin = spec["linear"]
+    w = np.asarray(lin["w"], dtype=np.float64)
+    zw = np.asarray(lin["zone_w"], dtype=np.float64)
+    b = float(lin["b"])
+    pen = 0.5 * l2 * (float(np.sum(w * w)) + float(np.sum(zw * zw)) + b * b)
+    return mse + pen
+
+
+def test_lbfgs_reported_final_loss_matches_written_model(db, root: Path, tmp_path: Path) -> None:
+    import arena
+
+    export = tmp_path / "teacher"
+    arena.matchup(
+        db,
+        _forest(root),
+        3,
+        41,
+        policy_a="h0-fast",
+        policy_b="h0-fast",
+        export=str(export),
+        threads=1,
+    )
+    out = tmp_path / "lbfgs.json"
+    l2 = 1e-4
+    train_value.main(
+        [
+            "--data",
+            str(export),
+            "--model",
+            "linear",
+            "--out",
+            str(out),
+            "--holdout",
+            "0",
+            "--optimizer",
+            "lbfgs",
+            "--lbfgs-iters",
+            "200",
+            "--l2",
+            str(l2),
+        ]
+    )
+    spec = json.loads(out.read_text())
+    report = json.loads(_report_path(out).read_text())
+    data = train_value.load_dirs([str(export)])
+    recomputed = _lbfgs_objective_from_spec(spec, data, l2)
+    assert recomputed == pytest.approx(report["final_loss"], rel=1e-5)
+
+
+def test_lbfgs_returns_best_point_if_line_search_steps_worse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If an accepted step lands worse, return the best accepted point, not the last."""
+    import torch
+
+    data_dir = tmp_path / "tiny"
+    _write_memory_gate_shard(data_dir, 64, seed=7, rows_per_game=16)
+    data = train_value.load_dirs([str(data_dir)])
+    train_idx = np.arange(data["features"].shape[0], dtype=np.int32)
+    mean, std = train_value._chunk_mean_std(data["features"], train_idx, train_value.STD_FLOOR)
+    vocab = train_value.build_vocab(data["ids"], train_idx)
+    max_iter = 12
+    steps = {"n": 0}
+    RealLBFGS = torch.optim.LBFGS
+
+    class WorseStepLBFGS(RealLBFGS):
+        def step(self, closure, *args, **kwargs):
+            out = super().step(closure, *args, **kwargs)
+            steps["n"] += 1
+            if steps["n"] == max_iter:
+                with torch.no_grad():
+                    for group in self.param_groups:
+                        for p in group["params"]:
+                            p.add_(1.0)
+            return out
+
+    monkeypatch.setattr(torch.optim, "LBFGS", WorseStepLBFGS)
+    model, meta = train_value.train_lbfgs(
+        data["features"],
+        data["ids"],
+        train_idx,
+        data["labels"],
+        mean,
+        std,
+        vocab,
+        l2=1e-4,
+        max_iter=max_iter,
+        grad_tol=-1.0,
+        encoding=2,
+    )
+    spec = train_value.dump_torch(
+        "linear",
+        model,
+        mean,
+        std,
+        vocab,
+        {},
+        int(data["feature_len"]),
+        2,
+    )
+    loss_at_returned = _lbfgs_objective_from_spec(spec, data, l2=1e-4)
+    # +1 on every parameter makes 0.5*l2*||theta||^2 alone >> 1.
+    assert loss_at_returned < 1.0
+    assert loss_at_returned == pytest.approx(meta["final_loss"], rel=1e-5)
+
+
 def test_lbfgs_linear_teacher(db, root: Path, tmp_path: Path) -> None:
     import arena
 
