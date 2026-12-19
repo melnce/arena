@@ -1,11 +1,12 @@
 //! Measured points for the position at the end of the bot's own turn (`endpts=`).
 //! Default off.
 //!
-//! Optional table `mix` (`value`, `static`, optional `cut` and `net`). With a
-//! cut the live mixture is `value[p] * v + static[p] * s + (1 - value[p]) *
-//! min(v - s + cut[p], 0) + points − base`. A missing `cut` or a `null` entry
-//! is no cut. `mix.value[p] == 0` still skips the modelled reply only when
-//! that phase has no cut.
+//! Optional table `mix` (`value`, `static`, optional `cut`, `net`, `own`,
+//! `own_net`). The live mixture is value, static, own, and an optional cut
+//! term, then points minus base. `u` is `own_net` on the reply state from the
+//! bot's side, not negated. A missing `cut` or a `null` entry is no cut.
+//! Missing `own` is zeros. `mix.value[p] == 0` still skips the modelled reply
+//! only when that phase has no cut.
 //!
 //! The built-in model is `include_str!`-embedded and parsed once through
 //! [`OnceLock`]. [`EndptsTable::load`] uses `std::fs::read_to_string`, which
@@ -226,6 +227,9 @@ struct EndptsMix {
     /// Per-phase cut; `None` = no cut in that phase.
     cut: [Option<f64>; N_PHASES],
     net: Option<Arc<ValueNet>>,
+    /// Per-phase weight on the bot-side `own_net` leaf. Missing `own` is zeros.
+    own: [f64; N_PHASES],
+    own_net: Option<Arc<ValueNet>>,
 }
 
 impl std::fmt::Debug for EndptsMix {
@@ -235,6 +239,8 @@ impl std::fmt::Debug for EndptsMix {
             .field("static", &self.static_w)
             .field("cut", &self.cut)
             .field("net", &self.net.is_some())
+            .field("own", &self.own)
+            .field("own_net", &self.own_net.is_some())
             .finish()
     }
 }
@@ -414,6 +420,11 @@ impl EndptsTable {
         self.mix.as_ref().and_then(|m| m.net.as_deref())
     }
 
+    /// Bot-side leaf for the `own` mix term, if `mix.own_net` was set.
+    pub(crate) fn mix_own_net(&self) -> Option<&ValueNet> {
+        self.mix.as_ref().and_then(|m| m.own_net.as_deref())
+    }
+
     /// `(value[p], static[p])`. Without `mix`: `(1, 0)`.
     pub(crate) fn mix_weights(&self, phase: usize) -> (f64, f64) {
         match &self.mix {
@@ -422,17 +433,35 @@ impl EndptsTable {
         }
     }
 
+    /// `own[p]`. Without `mix` or without `own`: `0`.
+    pub(crate) fn mix_own(&self, phase: usize) -> f64 {
+        self.mix.as_ref().map(|m| m.own[phase]).unwrap_or(0.0)
+    }
+
     /// Cut in phase `p`. `None` if `mix` is missing, `cut` is missing, or that
     /// entry is `null`.
     pub(crate) fn mix_cut(&self, phase: usize) -> Option<f64> {
         self.mix.as_ref().and_then(|m| m.cut[phase])
     }
 
-    /// `value[p] * v + static[p] * s + (1 - value[p]) * min(v - s + cut[p], 0)`
-    /// when that phase has a cut, else `value[p] * v + static[p] * s`, then
-    /// `+ delta` (`points - base`).
-    pub(crate) fn mix_line(&self, phase: usize, v: f64, s: f64, delta: f64) -> f64 {
-        mix_combine(self.mix_weights(phase), self.mix_cut(phase), v, s, delta)
+    /// Whether this phase needs the static leaf `s` (`static[p] != 0` or a cut).
+    pub(crate) fn mix_needs_static(&self, phase: usize) -> bool {
+        let sw = self.mix_weights(phase).1;
+        sw != 0.0 || self.mix_cut(phase).is_some()
+    }
+
+    /// Mix one line: `value[p]*v + static[p]*s + own[p]*u` plus the cut term
+    /// when that phase has a cut, then `+ delta` (`points - base`).
+    pub(crate) fn mix_line(&self, phase: usize, v: f64, s: f64, u: f64, delta: f64) -> f64 {
+        mix_combine(
+            self.mix_weights(phase),
+            self.mix_cut(phase),
+            v,
+            s,
+            delta,
+            self.mix_own(phase),
+            u,
+        )
     }
 }
 
@@ -528,6 +557,10 @@ pub struct EndptsOpts {
     pub mix_no_sign: bool,
     /// Sabotage: mix weights always use phase 0.
     pub mix_ignore_phase: bool,
+    /// Sabotage: `own` leaf from the opponent's side instead of the bot's.
+    pub mix_own_opp_side: bool,
+    /// Sabotage: negate the bot-side `own` leaf.
+    pub mix_own_negate: bool,
 }
 
 impl EndptsOpts {
@@ -539,6 +572,8 @@ impl EndptsOpts {
         mix_own_side: false,
         mix_no_sign: false,
         mix_ignore_phase: false,
+        mix_own_opp_side: false,
+        mix_own_negate: false,
     };
 }
 
@@ -1026,21 +1061,88 @@ fn parse_mix(path: &str, v: Option<&serde_json::Value>) -> Result<Option<EndptsM
         }
     };
     let cut = parse_mix_cut(path, obj.get("cut"))?;
+    let has_own = match obj.get("own") {
+        None | Some(serde_json::Value::Null) => false,
+        Some(_) => true,
+    };
+    let own = parse_mix_own(path, obj.get("own"))?;
+    let own_net = match obj.get("own_net") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(x) => {
+            let name = x
+                .as_str()
+                .ok_or_else(|| format!("{path}: mix.own_net must be string"))?;
+            if name.is_empty() {
+                return Err(format!("{path}: mix.own_net must not be empty"));
+            }
+            Some(
+                super::load_value_net_member(name)
+                    .map_err(|e| format!("{path}: mix.own_net: {e}"))?,
+            )
+        }
+    };
+    if own_net.is_some() && !has_own {
+        return Err(format!("{path}: mix.own_net without mix.own"));
+    }
+    if own.iter().any(|&x| x != 0.0) && own_net.is_none() {
+        return Err(format!(
+            "{path}: mix.own is non-zero but mix.own_net is missing"
+        ));
+    }
     Ok(Some(EndptsMix {
         value,
         static_w,
         cut,
         net,
+        own,
+        own_net,
     }))
 }
 
-/// Mix a searched value with static `s` and `delta = points − base`.
-pub fn mix_combine((vw, sw): (f64, f64), cut: Option<f64>, v: f64, s: f64, delta: f64) -> f64 {
+/// Mix a searched value with static `s`, bot-side `u`, and `delta = points − base`.
+pub fn mix_combine(
+    (vw, sw): (f64, f64),
+    cut: Option<f64>,
+    v: f64,
+    s: f64,
+    delta: f64,
+    own: f64,
+    u: f64,
+) -> f64 {
     let extra = match cut {
         Some(c) => (1.0 - vw) * (v - s + c).min(0.0),
         None => 0.0,
     };
-    vw * v + sw * s + extra + delta
+    vw * v + sw * s + own * u + extra + delta
+}
+
+fn parse_mix_own(path: &str, v: Option<&serde_json::Value>) -> Result<[f64; N_PHASES], String> {
+    let Some(v) = v else {
+        return Ok([0.0; N_PHASES]);
+    };
+    if v.is_null() {
+        return Ok([0.0; N_PHASES]);
+    }
+    let arr = v
+        .as_array()
+        .ok_or_else(|| format!("{path}: mix.own must be array"))?;
+    if arr.len() != N_PHASES {
+        return Err(format!(
+            "{path}: mix.own length {} (want {N_PHASES})",
+            arr.len()
+        ));
+    }
+    let mut out = [0.0f64; N_PHASES];
+    for (i, x) in arr.iter().enumerate() {
+        let n = x
+            .as_f64()
+            .ok_or_else(|| format!("{path}: mix.own.{i} must be number"))?;
+        if !n.is_finite() {
+            return Err(format!("{path}: mix.own.{i} must be finite"));
+        }
+        out[i] = n;
+    }
+    Ok(out)
 }
 
 fn parse_mix_cut(

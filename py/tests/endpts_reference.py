@@ -92,10 +92,11 @@ def points(nums, weights, terms):
     return total
 
 
-def mix(v, s, points, value, static, cut=None, base=0.0):
-    """Same mixture as the engine: `value*v + static*s + (1-value)*min(v-s+cut, 0) + points − base`.
+def mix(v, s, points, value, static, cut=None, base=0.0, own=0.0, u=0.0):
+    """Same mixture as the engine: `value*v + static*s + own*u + (1-value)*min(v-s+cut, 0) + points − base`.
 
     `cut` is `None` when that phase has no cut (missing `mix.cut` or a `null` entry).
+    Missing `own` is zeros. `u` is the bot-side `own_net` leaf, not negated.
     """
     extra = 0.0 if cut is None else (1.0 - value) * min(v - s + cut, 0.0)
-    return value * v + static * s + extra + points - base
+    return value * v + static * s + own * u + extra + points - base

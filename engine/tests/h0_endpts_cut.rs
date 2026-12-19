@@ -289,6 +289,8 @@ fn endpts_cut_absent_matches_parent() {
                 v_off as f64,
                 s,
                 pts,
+                0.0,
+                0.0,
             );
             if want.abs() >= f64::from(off.wv) - 1e-2 {
                 return;
@@ -402,6 +404,8 @@ fn endpts_cut_opponent_value_formula() {
                 v,
                 s,
                 pts,
+                0.0,
+                0.0,
             );
             if want.abs() >= f64::from(off.wv) - 1e-2 {
                 assert!(

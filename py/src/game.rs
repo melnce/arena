@@ -463,6 +463,9 @@ impl PyGame {
                 if let Some(s) = h0.endpts_static(&self.db, &self.state, me) {
                     payload["static"] = serde_json::json!(s);
                 }
+                if let Some(u) = h0.endpts_own(&self.db, &self.state, me) {
+                    payload["own"] = serde_json::json!(u);
+                }
                 value_to_py(py, &payload)
             }
             _ => Err(py_err_msg(format!(

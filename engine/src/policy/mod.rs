@@ -254,7 +254,7 @@ impl AnyPolicy {
     /// built-in name `h0-mullcards-v1`); `<path>` loads a keep table at parse time
     /// like `net=`), `endpts=<name|path>` (measured points at the end of the
     /// bot's own turn, default off, only with a network value; built-in name
-    /// `h0-endpts-v1`; optional table `mix.cut` is five numbers or `null`s).
+    /// `h0-endpts-v1`; optional table `mix.cut` / `mix.own` / `mix.own_net`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
     /// number.
