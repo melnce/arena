@@ -693,7 +693,9 @@ Measured points for the position at the end of the bot's own turn (engine format
 version 1, `kind` `endpts`). Used with `endpts=h0-endpts-v1` (default off; only
 with a network value). 49 numbers, 78 terms, per list, opposing list and phase,
 in leaf points (60 = won). An unknown own list uses `other`; an unknown
-opposing list adds nothing.
+opposing list adds nothing. Optional `mix` (`value` and `static`, five numbers
+per phase) weights the searched reply with a static opponent-side leaf; this
+file has no `mix`.
 
 ## Provenance
 
