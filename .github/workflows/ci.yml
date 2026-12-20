@@ -61,7 +61,7 @@ jobs:
         run: cargo test
 
       - name: h0 search suites (release)
-        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv --test h0_bestof_protocol --test h0_ocut
+        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv --test h0_bestof_protocol --test h0_ocut --test h0_hand
 
       - name: soak 100 games
         # Fixture-deck soak (`soak.rs`) and the class-matrix random-deck gate

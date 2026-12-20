@@ -514,21 +514,26 @@ tail reshuffle, and explain omits `deal_seed` even if `deal=block` is set.
 When `hread` is on but there are no unknown hand cards (`h = 0`), the
 `hread=off` shuffle path runs so deck order still varies per root seed.
 
-With `hand=<name|path>` (opt-in; default off), `info=draws` and `info=fair`
-deal the opponent's unknown hand by exact weighted combination sampling:
-the probability of a hand is proportional to the product of per-card
-weights `w_i = exp(log-weight)`. Built-in name `h0-hand-v1` (230 cards);
-a path loads a JSON table of the same shape. Column =
-`min(10, opponent pp_max + 1) - 1`. Ids missing from `cards` use
-`cost[base_cost]`. Publicly known cards (`stay`) are in the hand in every
-world. The remainder is shuffled from `root_seed` as in the block deal
-today. Mulligan positions stay uniform. `info=all` accepts the key and
-leaves the true hidden state unchanged. `hand=` with `hread=on` or
-`info=open` is a parse error. Under `deal=block`, world `r` still draws an
-exact sample; each block of 8 worlds covers `[0, 1)` evenly per card.
-A world's deal depends only on `(root_seed, deal_seed, r)`, not on `k`,
-the other worlds, or the worker. [`determinize_block_hand`] is the
-entry; `hand=None` is bit-identical to [`determinize_block`].
+With `hand=<name|path>` (opt-in; default off), `info=open`, `info=draws`
+and `info=fair` deal the opponent's unknown hand by exact weighted
+combination sampling: the probability of a hand is proportional to the
+product of per-card weights `w_i = exp(log-weight)`. Built-in name
+`h0-hand-v1` (230 cards); a path loads a JSON table of the same shape.
+Column = `min(10, opponent pp_max + 1) - 1`. Ids missing from `cards` use
+`cost[base_cost]`. Under `info=open` the pool is the unknown hand, the
+deck, and the hidden removed cards (canon-sorted); fused hosts and
+publicly known cards stay in the hand in every world; `hand_since` is
+copied onto the filled slots as today; cards not picked are shuffled
+from `root_seed` and fill the deck first, then the hidden slots. Under
+`info=draws` / `info=fair` publicly known cards (`stay`) are in the hand
+in every world and the remainder is shuffled from `root_seed` as in the
+block deal today. Mulligan positions stay uniform. `info=all` accepts the
+key and leaves the true hidden state unchanged. `hand=` with `hread=on`
+is a parse error. Under `deal=block`, world `r` still draws an exact
+sample; each block of 8 worlds covers `[0, 1)` evenly per card. A world's
+deal depends only on `(root_seed, deal_seed, r)`, not on `k`, the other
+worlds, or the worker. [`determinize_block_hand`] is the entry;
+`hand=None` is bit-identical to [`determinize_block`].
 
 ## Policy (M5)
 
@@ -750,7 +755,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `wbase` | — | explicit turn base (`u64`); implies turn-stable worlds and skips the cache (for per-call policies such as `bot_action*`) |
 | `lostrank` | 0 | lost-turn tie-break budget. When every scored candidate's aggregate is `≤ −wv + ε` (all lost in every world), re-score each line on the same roots with the opponent reply and lethal stand-in off, spending at most `lostrank` nodes outside `node_cap`, and pick the best aggregate. `0` = off (today) |
 | `deal` | `indep` | opponent unknown-hand dealing across roots. `indep` (default) = independent shuffle per root (today). `block` = one shared shuffle per decision; world `i` takes the `i`th consecutive block of unknown hand cards. With `wseed=turn` or `wbase`, `deal_seed` is the `(k+1)`-th `next_u64()` from `Xoshiro256ss::from_seed(base)`; otherwise one extra draw from the caller rng after the world seeds. Free at play time |
-| `hand` | off | weighted opponent-hand deal (`info=draws` / `info=fair`). `h0-hand-v1` (embedded) or a path to a `hand` JSON table (`cards` then `cost` log-weights, column = `min(10, opp.pp_max+1)-1`). Exact product-of-weights sampling; mulligan stays uniform. Refused with `hread=on` or `info=open`. No effect under `info=all`. Default off — play is byte-identical to today |
+| `hand` | off | weighted opponent-hand deal (`info=open` / `draws` / `fair`). `h0-hand-v1` (embedded) or a path to a `hand` JSON table (`cards` then `cost` log-weights, column = `min(10, opp.pp_max+1)-1`). Exact product-of-weights sampling; mulligan stays uniform. Refused with `hread=on`. No effect under `info=all`. Default off — play is byte-identical to today |
 | `osteps` | 6 | greedy-line steps before a forced `EndTurn`; hard stop is `osteps+3` (default 9) |
 | `wv` | 80 | saturation bound on every accumulated value (`finite` clamps to ±`wv`); a detected opponent lethal returns exactly `-wv` |
 | `pess` | 0 | pessimism weight on the root aggregation: `(1-pess)*mean + pess*worst` over the K determinizations. `0` is today's mean (that path is the existing expression, not a blend). No default changed; a flip needs the owner's yardstick |

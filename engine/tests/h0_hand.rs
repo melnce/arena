@@ -1,7 +1,7 @@
 //! Weighted opponent-hand deal (`hand=`): parse, exact sampling, block
 //! stratification, stay/mulligan, and sabotage.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -232,19 +232,23 @@ fn decide(
 
 #[test]
 fn spec_round_trip_and_refuse() {
-    assert!(AnyPolicy::parse_spec("h0:hand=h0-hand-v1").is_err());
-    assert!(AnyPolicy::parse_spec("h0:info=open,hand=h0-hand-v1").is_err());
+    let ok = AnyPolicy::parse_spec("h0:hand=h0-hand-v1").unwrap();
+    assert_eq!(ok.spec(), "h0:hand=h0-hand-v1");
+    let explicit_open = AnyPolicy::parse_spec("h0:info=open,hand=h0-hand-v1").unwrap();
+    assert_eq!(explicit_open.spec(), "h0:hand=h0-hand-v1");
+    assert!(AnyPolicy::parse_spec("h0:hread=on,hand=h0-hand-v1").is_err());
     assert!(AnyPolicy::parse_spec("h0:hread=on,info=draws,hand=h0-hand-v1").is_err());
-    let ok = AnyPolicy::parse_spec("h0:info=draws,hand=h0-hand-v1").unwrap();
-    assert_eq!(ok.spec(), "h0:info=draws,hand=h0-hand-v1");
-    let h = parse_h0("h0:info=draws,hand=h0-hand-v1");
+    let h = parse_h0("h0:hand=h0-hand-v1");
     assert_eq!(h.hand_path.as_deref(), Some(BUILTIN_HAND_NAME));
     assert_eq!(h.hand.as_ref().unwrap().card_count(), 230);
+    assert_eq!(h.info, Info::Open);
     let all = parse_h0("h0:info=all,hand=h0-hand-v1");
     assert!(all.hand.is_some());
     let fair = parse_h0("h0:info=fair,hand=h0-hand-v1");
     assert!(fair.hand.is_some());
-    assert!(AnyPolicy::parse_spec("h0:info=draws,hand=").is_err());
+    let draws = parse_h0("h0:info=draws,hand=h0-hand-v1");
+    assert!(draws.hand.is_some());
+    assert!(AnyPolicy::parse_spec("h0:hand=").is_err());
 }
 
 #[test]
@@ -509,9 +513,14 @@ fn occupancy_spread(
     hd: HandDeal<'_>,
     block: bool,
     n_seeds: u32,
+    info: Info,
 ) -> f64 {
     let opp = me.opponent();
-    let rest_ids: Vec<u32> = split_stay_rest(st, me).1.iter().map(|c| c.id).collect();
+    let rest_ids: Vec<u32> = if info == Info::Open {
+        split_open_pool(st, me).1.iter().map(|c| c.id).collect()
+    } else {
+        split_stay_rest(st, me).1.iter().map(|c| c.id).collect()
+    };
     let mut sum = 0.0;
     let mut sum_sq = 0.0;
     let mut n = 0.0;
@@ -524,7 +533,7 @@ fn occupancy_spread(
                 seed as u64 * 17 + u64::from(world),
                 seed as u64,
                 world,
-                Info::Draws,
+                info,
                 None,
                 block,
                 None,
@@ -557,8 +566,8 @@ fn block_deal_spreads_tighter_than_indep() {
         opts: HandOpts::default(),
     };
     let n_seeds = 2000u32;
-    let block = occupancy_spread(&st, me, hd, true, n_seeds);
-    let indep = occupancy_spread(&st, me, hd, false, n_seeds);
+    let block = occupancy_spread(&st, me, hd, true, n_seeds, Info::Draws);
+    let indep = occupancy_spread(&st, me, hd, false, n_seeds, Info::Draws);
     assert!(
         block < indep * 0.75,
         "block occupancy variance {block} should be clearly below indep {indep}"
@@ -614,8 +623,8 @@ fn mulligan_identical_with_and_without_hand() {
     .expect("game");
     assert!(matches!(st.phase, Phase::Mulligan { .. }));
     let legal = legal_actions(&db, &st);
-    let spec_off = "h0:info=draws,mull=rule";
-    let spec_on = "h0:info=draws,mull=rule,hand=h0-hand-v1";
+    let spec_off = "h0:mull=rule";
+    let spec_on = "h0:mull=rule,hand=h0-hand-v1";
     let mut a = parse_h0(spec_off);
     let mut b = parse_h0(spec_on);
     let mut rng_a = policy_rng(7);
@@ -739,8 +748,8 @@ fn sabotage_own_pp_invert_perm_each_fail() {
             ..HandOpts::default()
         },
     };
-    let spread_ok = occupancy_spread(&st, me, hd_ok, true, 800);
-    let spread_bad = occupancy_spread(&st, me, hd_perm, true, 800);
+    let spread_ok = occupancy_spread(&st, me, hd_ok, true, 800, Info::Draws);
+    let spread_bad = occupancy_spread(&st, me, hd_perm, true, 800, Info::Draws);
     assert!(
         spread_bad > spread_ok * 1.15,
         "perm-per-world sabotage should widen occupancy variance ({spread_bad} vs honest {spread_ok})"
@@ -752,7 +761,7 @@ fn explain_records_hand_name() {
     let db = load_db();
     let (st, _) = distinct_pool_fixture(&db);
     let legal = legal_actions(&db, &st);
-    let mut h = parse_h0("h0:info=draws,hand=h0-hand-v1,nodes=40,k=2,value=v0,olethal=0");
+    let mut h = parse_h0("h0:hand=h0-hand-v1,nodes=40,k=2,value=v0,olethal=0");
     h.arm_explain();
     let mut rng = policy_rng(3);
     h.choose(&db, &st, &legal, &mut rng);
@@ -769,7 +778,69 @@ fn zeros_path_parses() {
 }
 
 fn with_hand(spec: &str) -> String {
-    format!("{spec},info=draws,hand=h0-hand-v1")
+    format!("{spec},hand=h0-hand-v1")
+}
+
+fn split_open_pool(
+    state: &arena_engine::State,
+    me: PlayerId,
+) -> (Vec<CardInstance>, Vec<CardInstance>, usize) {
+    let opp = me.opponent();
+    let (_, additions) = state.player(opp).derive_public_knowledge();
+    let mut add_left: BTreeMap<CardId, u32> = BTreeMap::new();
+    for id in additions {
+        *add_left.entry(id).or_insert(0) += 1;
+    }
+    let mut fixed = Vec::new();
+    let mut unknown_hand = Vec::new();
+    for inst in state.player(opp).hand.iter().cloned() {
+        if inst.flags.was_fused {
+            fixed.push(inst);
+            continue;
+        }
+        if let Some(n) = add_left.get_mut(&inst.card) {
+            if *n > 0 {
+                *n -= 1;
+                fixed.push(inst);
+                continue;
+            }
+        }
+        unknown_hand.push(inst);
+    }
+    let h = unknown_hand.len();
+    let mut pool = unknown_hand;
+    pool.extend(state.player(opp).deck.iter().cloned());
+    let mut seen = BTreeSet::new();
+    for &id in state.player(opp).hidden_removals.iter() {
+        if !seen.insert(id) {
+            continue;
+        }
+        if let Some(inst) = state.player(opp).cemetery.iter().find(|c| c.id == id) {
+            pool.push(inst.clone());
+        } else if let Some(inst) = state.player(opp).banished.iter().find(|c| c.id == id) {
+            pool.push(inst.clone());
+        }
+    }
+    pool.sort_by(|a, b| a.card.cmp(&b.card).then(a.id.cmp(&b.id)));
+    (fixed, pool, h)
+}
+
+fn with_hidden_removed(db: &CardDb, st: &mut arena_engine::State, me: PlayerId) -> u32 {
+    let opp = me.opponent();
+    let card = db.card(cid("10714110")).expect("hidden card");
+    let inst = CardInstance::from_card(card, st.alloc_id());
+    let id = inst.id;
+    let card_id = inst.card;
+    st.player_mut(opp).cemetery.push(inst);
+    st.note_hidden_removal(opp, id, card_id);
+    id
+}
+
+fn with_fused_host(st: &mut arena_engine::State, me: PlayerId) -> u32 {
+    let opp = me.opponent();
+    let id = st.player(opp).hand[0].id;
+    st.player_mut(opp).hand[0].flags.was_fused = true;
+    id
 }
 
 fn serde_round<T: serde::Serialize + serde::de::DeserializeOwned>(v: &T) -> T {
@@ -838,46 +909,48 @@ fn world_r_alone_matches_batch() {
         opts: HandOpts::default(),
     };
     let deal_seed = 99u64;
-    for block in [false, true] {
-        for r in 0..8u32 {
-            let alone = determinize_block_hand(
-                &st,
-                me,
-                7 + u64::from(r),
-                deal_seed,
-                r,
-                Info::Draws,
-                None,
-                block,
-                None,
-                Some(hd),
-            );
-            let in_batch: Vec<_> = (0..8u32)
-                .map(|w| {
-                    determinize_block_hand(
-                        &st,
-                        me,
-                        7 + u64::from(w),
-                        deal_seed,
-                        w,
-                        Info::Draws,
-                        None,
-                        block,
-                        None,
-                        Some(hd),
-                    )
-                })
-                .collect();
-            assert_eq!(
-                zone_ids(&alone.player(opp).hand),
-                zone_ids(&in_batch[r as usize].player(opp).hand),
-                "block={block} r={r} hand"
-            );
-            assert_eq!(
-                zone_ids(&alone.player(opp).deck),
-                zone_ids(&in_batch[r as usize].player(opp).deck),
-                "block={block} r={r} deck"
-            );
+    for info in [Info::Draws, Info::Open] {
+        for block in [false, true] {
+            for r in 0..8u32 {
+                let alone = determinize_block_hand(
+                    &st,
+                    me,
+                    7 + u64::from(r),
+                    deal_seed,
+                    r,
+                    info,
+                    None,
+                    block,
+                    None,
+                    Some(hd),
+                );
+                let in_batch: Vec<_> = (0..8u32)
+                    .map(|w| {
+                        determinize_block_hand(
+                            &st,
+                            me,
+                            7 + u64::from(w),
+                            deal_seed,
+                            w,
+                            info,
+                            None,
+                            block,
+                            None,
+                            Some(hd),
+                        )
+                    })
+                    .collect();
+                assert_eq!(
+                    zone_ids(&alone.player(opp).hand),
+                    zone_ids(&in_batch[r as usize].player(opp).hand),
+                    "{info:?} block={block} r={r} hand"
+                );
+                assert_eq!(
+                    zone_ids(&alone.player(opp).deck),
+                    zone_ids(&in_batch[r as usize].player(opp).deck),
+                    "{info:?} block={block} r={r} deck"
+                );
+            }
         }
     }
 }
@@ -920,7 +993,7 @@ fn hand_move_time_within_two_percent() {
     let positions = collect_turns(&db, &[2, 3, 4, 5, 6, 7, 8, 9]);
     let cases: Vec<_> = positions.into_iter().cycle().take(20).collect();
     assert!(cases.len() >= 20, "need 20, got {}", cases.len());
-    let off = format!("{},info=draws", cheap_served(SERVED_STRONG));
+    let off = cheap_served(SERVED_STRONG);
     let on = with_hand(&cheap_served(SERVED_STRONG));
     for spec in [&off, &on] {
         let _ = decide(spec, &db, &cases[0], 1);
@@ -937,8 +1010,261 @@ fn hand_move_time_within_two_percent() {
         t_on += b.elapsed().as_secs_f64();
     }
     let ratio = t_on / t_off.max(1e-9);
+    eprintln!(
+        "hand_move_time_cheap: 20 pos off {t_off:.4}s ({:.4}s/move) on {t_on:.4}s ({:.4}s/move) ×{ratio:.4}",
+        t_off / 20.0,
+        t_on / 20.0,
+    );
     assert!(
         ratio <= 1.02,
         "hand= time {t_on:.4}s vs off {t_off:.4}s (ratio {ratio:.4}) on 20 positions"
+    );
+}
+
+fn count_open_inclusions(
+    st: &arena_engine::State,
+    me: PlayerId,
+    hd: HandDeal<'_>,
+    n_worlds: usize,
+    block: bool,
+) -> (Vec<CardInstance>, usize, Vec<u32>, usize) {
+    let opp = me.opponent();
+    let (fixed, pool, need) = split_open_pool(st, me);
+    let mut counts = vec![0u32; pool.len()];
+    let id_index: BTreeMap<u32, usize> = pool.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+    let want_len = st.player(opp).hand.len();
+    for r in 0..n_worlds {
+        let d = determinize_block_hand(
+            st,
+            me,
+            17 + r as u64,
+            3,
+            r as u32,
+            Info::Open,
+            None,
+            block,
+            None,
+            Some(hd),
+        );
+        assert_eq!(d.player(opp).hand.len(), want_len, "world {r} hand size");
+        for inst in &fixed {
+            assert!(
+                d.player(opp).hand.iter().any(|c| c.id == inst.id),
+                "world {r} missing fixed {}",
+                inst.id
+            );
+        }
+        for inst in d.player(opp).hand.iter() {
+            if let Some(&i) = id_index.get(&inst.id) {
+                counts[i] += 1;
+            }
+        }
+    }
+    (pool, need, counts, n_worlds)
+}
+
+#[test]
+fn open_zeros_table_uniform_over_worlds() {
+    let db = load_db();
+    let (mut st, me) = distinct_pool_fixture(&db);
+    let hidden_id = with_hidden_removed(&db, &mut st, me);
+    let hd = HandDeal {
+        table: &zeros_table(),
+        opts: HandOpts::default(),
+    };
+    let (pool, need, counts, n_worlds) = count_open_inclusions(&st, me, hd, 20_000, false);
+    assert!(need > 0 && need < pool.len());
+    assert!(pool.iter().any(|c| c.id == hidden_id));
+    let p = need as f64 / pool.len() as f64;
+    let se = (p * (1.0 - p) / n_worlds as f64).sqrt();
+    let tol = 4.0 * se;
+    for (i, inst) in pool.iter().enumerate() {
+        let f = counts[i] as f64 / n_worlds as f64;
+        assert!(
+            (f - p).abs() <= tol,
+            "open card {} freq {f} vs p={p} tol={tol}",
+            inst.id
+        );
+    }
+}
+
+#[test]
+fn open_real_table_matches_exact_probs() {
+    let db = load_db();
+    let table = builtin_hand();
+    let hd = HandDeal {
+        table: &table,
+        opts: HandOpts::default(),
+    };
+    let mut positions = collect_turns(&db, &[2, 4, 6, 8, 9]);
+    assert_eq!(positions.len(), 5, "need turns 2,4,6,8,9");
+    let me0 = positions[0].active;
+    with_hidden_removed(&db, &mut positions[0], me0);
+    let me1 = positions[1].active;
+    with_fused_host(&mut positions[1], me1);
+    let n_worlds = 20_000usize;
+    for (pi, st) in positions.iter().enumerate() {
+        let me = st.active;
+        let opp = me.opponent();
+        let (fixed, pool, need) = split_open_pool(st, me);
+        if pool.is_empty() || need == 0 || need >= pool.len() {
+            continue;
+        }
+        let col = pp_column(st.player(opp).pp_max);
+        let log_w: Vec<f64> = pool
+            .iter()
+            .map(|inst| table.log_weight(inst.card, inst.base_cost, col))
+            .collect();
+        let exact = weighted_hand_inclusion_probs(&log_w, need);
+        let mut counts = vec![0u32; pool.len()];
+        let id_index: BTreeMap<u32, usize> =
+            pool.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
+        for r in 0..n_worlds {
+            let d = determinize_block_hand(
+                st,
+                me,
+                100 + r as u64,
+                0,
+                r as u32,
+                Info::Open,
+                None,
+                false,
+                None,
+                Some(hd),
+            );
+            for inst in &fixed {
+                assert!(
+                    d.player(opp).hand.iter().any(|c| c.id == inst.id),
+                    "pos {pi} world {r} missing fixed {}",
+                    inst.id
+                );
+            }
+            for inst in d.player(opp).hand.iter() {
+                if let Some(&i) = id_index.get(&inst.id) {
+                    counts[i] += 1;
+                }
+            }
+        }
+        for i in 0..pool.len() {
+            let p = exact[i];
+            let f = counts[i] as f64 / n_worlds as f64;
+            let se = (p * (1.0 - p).max(0.0) / n_worlds as f64).sqrt().max(1e-6);
+            let tol = 4.0 * se;
+            assert!(
+                (f - p).abs() <= tol,
+                "open pos {pi} turn {} card {} freq {f} vs p={p} tol={tol}",
+                st.turn,
+                pool[i].id
+            );
+        }
+    }
+}
+
+#[test]
+fn open_block_deal_spreads_tighter_than_indep() {
+    let db = load_db();
+    let (st, me) = distinct_pool_fixture(&db);
+    let table = builtin_hand();
+    let hd = HandDeal {
+        table: &table,
+        opts: HandOpts::default(),
+    };
+    let n_seeds = 2000u32;
+    let block = occupancy_spread(&st, me, hd, true, n_seeds, Info::Open);
+    let indep = occupancy_spread(&st, me, hd, false, n_seeds, Info::Open);
+    assert!(
+        block < indep * 0.75,
+        "open block occupancy variance {block} should be clearly below indep {indep}"
+    );
+}
+
+#[test]
+fn open_public_and_fused_stay_in_every_world() {
+    let db = load_db();
+    let (mut st, me) = distinct_pool_fixture(&db);
+    let opp = me.opponent();
+    let known = st.player(opp).hand[0].card;
+    let known_id = st.player(opp).hand[0].id;
+    st.player_mut(opp).public_hand_additions.push(known);
+    let fused_id = st.player(opp).hand[1].id;
+    st.player_mut(opp).hand[1].flags.was_fused = true;
+    let table = builtin_hand();
+    let hd = HandDeal {
+        table: &table,
+        opts: HandOpts::default(),
+    };
+    for r in 0..200u32 {
+        let d = determinize_block_hand(
+            &st,
+            me,
+            9 + u64::from(r),
+            1,
+            r,
+            Info::Open,
+            None,
+            true,
+            None,
+            Some(hd),
+        );
+        assert!(
+            d.player(opp).hand.iter().any(|c| c.id == known_id),
+            "world {r} missing public card"
+        );
+        assert!(
+            d.player(opp).hand.iter().any(|c| c.id == fused_id),
+            "world {r} missing fused host"
+        );
+    }
+}
+
+#[test]
+fn served_specs_parse_and_worlds_differ() {
+    let db = load_db();
+    let (st, _) = distinct_pool_fixture(&db);
+    for spec in [SERVED_STRONG, SERVED_MAX] {
+        let on = format!("{spec},hand=h0-hand-v1");
+        let parsed = parse_h0(&on);
+        assert!(parsed.hand.is_some(), "{spec}");
+        assert_eq!(parsed.info, Info::Open);
+        let mut hoff = parse_h0(spec);
+        let mut hon = parse_h0(&on);
+        let a = hoff.sample_opponent_hands(&st, 11, 16);
+        let b = hon.sample_opponent_hands(&st, 11, 16);
+        assert_ne!(a, b, "{spec} worlds must change with hand=");
+    }
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: served strong timing")]
+#[test]
+fn hand_move_time_served_strong() {
+    let db = load_db();
+    let positions = collect_turns(&db, &[2, 3, 4, 5, 6, 7, 8, 9]);
+    let cases: Vec<_> = positions.into_iter().cycle().take(20).collect();
+    assert!(cases.len() >= 20, "need 20, got {}", cases.len());
+    let off = SERVED_STRONG.replace("threads=8", "threads=1");
+    let on = format!("{off},hand=h0-hand-v1");
+    for spec in [&off, &on] {
+        let _ = decide(spec, &db, &cases[0], 1);
+    }
+    let mut t_off = 0.0;
+    let mut t_on = 0.0;
+    for (i, st) in cases.iter().enumerate() {
+        let seed = 3000 + i as u64;
+        let a = Instant::now();
+        let _ = decide(&off, &db, st, seed);
+        t_off += a.elapsed().as_secs_f64();
+        let b = Instant::now();
+        let _ = decide(&on, &db, st, seed);
+        t_on += b.elapsed().as_secs_f64();
+    }
+    let ratio = t_on / t_off.max(1e-9);
+    eprintln!(
+        "hand_move_time_served_strong: 20 pos off {t_off:.4}s ({:.4}s/move) on {t_on:.4}s ({:.4}s/move) ×{ratio:.4}",
+        t_off / 20.0,
+        t_on / 20.0,
+    );
+    assert!(
+        ratio <= 1.02,
+        "served strong hand= time {t_on:.4}s vs off {t_off:.4}s (ratio {ratio:.4})"
     );
 }

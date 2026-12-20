@@ -24,10 +24,26 @@ const {
 
 const STRONG =
   "h0:nodes=4000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=8,hbk=16,alloc=world,threads=8";
-const HAND_STRONG =
-  "h0:nodes=400,horizon=3,k=4,tkill=0,alloc=world,deal=block,info=draws,hand=h0-hand-v1,net=h0-value-v106,olethal=0";
-const HAND_MAX =
-  "h0:nodes=400,horizon=3,k=4,oopen=3,tkill=0,alloc=world,deal=block,info=draws,hand=h0-hand-v1,net=h0-value-v106,olethal=0";
+const SERVED_STRONG =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const SERVED_MAX =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+function cheapHand(spec) {
+  return spec
+    .replace("nodes=64000", "nodes=400")
+    .replace("threads=8", "threads=1")
+    .replace("tkill=10000", "tkill=0")
+    .replace("tkroll=8", "tkroll=0")
+    .replace("hbcheck=2000", "hbcheck=0")
+    .replace("hbk=16", "hbk=0")
+    .replace("okill=15", "okill=0")
+    .replace("lostrank=4000", "lostrank=0")
+    .replace(",bestof=2", "")
+    .replace(",hres=1600", "")
+    + ",hand=h0-hand-v1";
+}
+const HAND_STRONG = cheapHand(SERVED_STRONG);
+const HAND_MAX = cheapHand(SERVED_MAX);
 const PLAY = "h0:nodes=300";
 
 function loadDeck(stem) {
