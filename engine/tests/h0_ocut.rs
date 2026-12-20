@@ -50,6 +50,26 @@ fn with_threads1(spec: &str) -> String {
         .join(",")
 }
 
+fn set_key(spec: &str, key: &str, val: &str) -> String {
+    let prefix = format!("{key}=");
+    let mut found = false;
+    let mut parts: Vec<String> = spec
+        .split(',')
+        .map(|p| {
+            if p.starts_with(&prefix) {
+                found = true;
+                format!("{prefix}{val}")
+            } else {
+                p.to_string()
+            }
+        })
+        .collect();
+    if !found {
+        parts.push(format!("{prefix}{val}"));
+    }
+    parts.join(",")
+}
+
 fn strip_bestof(spec: &str) -> String {
     spec.split(',')
         .filter(|p| {
@@ -915,4 +935,50 @@ fn ocut_bench_sixty() {
             cases.len()
         );
     }
+}
+
+fn bench_ocut_ratio(name: &str, spec: &str, cases: &[Case], db: &CardDb) {
+    let mut t0 = 0.0;
+    let mut t1 = 0.0;
+    let mut eq = 0usize;
+    for case in cases {
+        let a0 = Instant::now();
+        let off = decide(spec, db, case, false);
+        t0 += a0.elapsed().as_secs_f64();
+        let a1 = Instant::now();
+        let on = decide(&format!("{spec},ocut=1"), db, case, false);
+        t1 += a1.elapsed().as_secs_f64();
+        if off.idx == on.idx {
+            eq += 1;
+        }
+    }
+    let n = cases.len() as f64;
+    eprintln!(
+        "{name}\tn={}\tsec/move ocut=0={:.4}\tocut=1={:.4}\tx {:.3}\tequal {}/{}",
+        cases.len(),
+        t0 / n,
+        t1 / n,
+        t1 / t0,
+        eq,
+        cases.len()
+    );
+}
+
+#[ignore = "local bench table, not a gate; run with --ignored ocut_bench_review"]
+#[test]
+fn ocut_bench_review() {
+    let db = load_recorded_db();
+    let strong_cases = recorded_cases(&db, 24);
+    let open_cases = recorded_cases(&db, 10);
+    assert!(
+        strong_cases.len() >= 20,
+        "strong cases {}",
+        strong_cases.len()
+    );
+    assert!(open_cases.len() >= 10, "open cases {}", open_cases.len());
+    let strong = with_threads1(SERVED_STRONG);
+    let oopen3 = set_key(&set_key(&strong, "oopen", "3"), "hres", "1600");
+    eprintln!("ocut bench review: one thread");
+    bench_ocut_ratio("served strong", &strong, &strong_cases, &db);
+    bench_ocut_ratio("strong oopen=3,hres=1600", &oopen3, &open_cases, &db);
 }
