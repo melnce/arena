@@ -7,10 +7,10 @@ use std::time::Instant;
 
 use arena_engine::policy::SearchStats;
 use arena_engine::{
-    acting_player, apply, apply_neutral, apply_plan, bot_plan_view_key, deal_plan_world,
-    legal_actions, mix_seed, new_game, own_part, plan_end_value, policy_rng, AnyPolicy, CardDb,
-    CardId, First, FirstLegal, GameConfig, Phase, PlanPair, PlayerId, Policy, State, H0,
-    MAX_ACTIONS, MAX_TURNS,
+    acting_player, apply, apply_neutral, apply_plan, bot_plan_view_key, deal_plan_world, hash,
+    legal_actions, mix_seed, new_game, own_part, plan_end_value, policy_rng, Action, AnyPolicy,
+    AttackTarget, CardDb, CardId, First, FirstLegal, GameConfig, Phase, PlanPair, PlayerId, Policy,
+    Slot, State, H0, MAX_ACTIONS, MAX_TURNS,
 };
 use serde_json::Value;
 
@@ -707,7 +707,7 @@ fn compare_search_step(
         .map(|c| c.root_agg)
         .or_else(|| search_j.and_then(|j| pairs.iter().find(|p| p.j == j).map(|p| p.root_agg)))
         .unwrap_or(0.0);
-    let cands = ref_candidates(
+    let built = ref_candidates(
         &pairs,
         &subset,
         search_j.unwrap_or(0),
@@ -717,6 +717,37 @@ fn compare_search_step(
         carried,
         legal,
     );
+    let me = acting_player(state);
+    let mapped: Vec<_> = built
+        .iter()
+        .map(|c| (c.actions.clone(), c.carried))
+        .collect();
+    let (kept, _merged) = merge_equivalent_action_plans(h, db, state, me, plan_seed, &mapped);
+    let cands: Vec<RefCand> = kept
+        .into_iter()
+        .map(|(actions, carried_flag)| {
+            let mut src = built
+                .iter()
+                .find(|c| c.actions == actions)
+                .or_else(|| {
+                    built
+                        .iter()
+                        .find(|c| c.carried == carried_flag && carried_flag)
+                })
+                .cloned()
+                .unwrap_or_else(|| RefCand {
+                    score: 0.0,
+                    j: usize::MAX,
+                    r: u32::MAX,
+                    worlds: 0,
+                    actions: actions.clone(),
+                    carried: carried_flag,
+                });
+            src.actions = actions;
+            src.carried = carried_flag;
+            src
+        })
+        .collect();
     if cands.len() != pe.candidates.len() {
         return Err(format!(
             "cand len {} vs {} at {spec_label}",
@@ -746,7 +777,6 @@ fn compare_search_step(
         }
         return Ok(cands.first().map(|c| c.actions.clone()).unwrap_or_default());
     }
-    let me = acting_player(state);
     let (chosen, means, counts) = ref_look(h, db, state, me, &cands, plan_seed);
     if chosen != pe.chosen {
         return Err(format!("chosen {chosen} vs {} at {spec_label}", pe.chosen));
@@ -1306,4 +1336,120 @@ fn plans_timing_table() {
             total / cases.len() as f64
         );
     }
+}
+
+fn two_attacker_position(db: &CardDb, seed: u64) -> (State, u8, u8) {
+    let mut st = started(db, seed);
+    st.player_mut(PlayerId::A).hand.clear();
+    give_pp(&mut st, PlayerId::A, 0, 0);
+    let a0 = put_field(db, &mut st, PlayerId::A, "88001110");
+    let a1 = put_field(db, &mut st, PlayerId::A, "88001110");
+    (st, a0, a1)
+}
+
+#[test]
+fn equivalent_orders_merge_to_first_plan() {
+    let db = load_db();
+    let (st, a0, a1) = two_attacker_position(&db, 11);
+    let a0 = Slot(a0);
+    let a1 = Slot(a1);
+    let p0 = vec![
+        Action::Attack {
+            attacker: a0,
+            target: AttackTarget::Leader,
+        },
+        Action::Attack {
+            attacker: a1,
+            target: AttackTarget::Leader,
+        },
+        Action::EndTurn,
+    ];
+    let p1 = vec![
+        Action::Attack {
+            attacker: a1,
+            target: AttackTarget::Leader,
+        },
+        Action::Attack {
+            attacker: a0,
+            target: AttackTarget::Leader,
+        },
+        Action::EndTurn,
+    ];
+    let mut end0 = st.clone();
+    apply_plan(&db, &mut end0, &p0, PlayerId::A, false);
+    let mut end1 = st.clone();
+    apply_plan(&db, &mut end1, &p1, PlayerId::A, false);
+    assert_eq!(hash(&end0), hash(&end1), "orders must hash equal");
+    let spec = "h0:nodes=400,k=1,alloc=world,threads=1,horizon=1,tt=0,plans=8,planw=4,planin=12";
+    let h = parse_h0(spec);
+    let (kept, merged) = merge_equivalent_action_plans(
+        &h,
+        &db,
+        &st,
+        PlayerId::A,
+        1,
+        &[(p0.clone(), false), (p1, false)],
+    );
+    assert!(merged >= 1, "two orders must merge, got {merged}");
+    assert_eq!(kept.len(), 1, "one plan left");
+    assert_eq!(kept[0].0, p0, "the first one stays");
+    let mut bot = parse_h0(spec);
+    bot.arm_explain();
+    let legal = legal_actions(&db, &st);
+    let mut rng = policy_rng(11);
+    let _ = bot.choose(&db, &st, &legal, &mut rng);
+    let rec = bot.take_explain().expect("explain");
+    let pe = rec.plans.as_ref().expect("plans");
+    assert!(
+        pe.merged >= 1,
+        "engine merged={}, cands={}",
+        pe.merged,
+        pe.candidates.len()
+    );
+    let long = pe.candidates.iter().filter(|c| c.n_actions >= 3).count();
+    assert_eq!(long, 1, "one surviving full-turn order, got {long}");
+}
+
+#[test]
+fn carried_equal_candidate_stays_carried() {
+    let db = load_db();
+    let (st, a0, a1) = two_attacker_position(&db, 11);
+    let a0 = Slot(a0);
+    let a1 = Slot(a1);
+    let search = vec![
+        Action::Attack {
+            attacker: a0,
+            target: AttackTarget::Leader,
+        },
+        Action::Attack {
+            attacker: a1,
+            target: AttackTarget::Leader,
+        },
+        Action::EndTurn,
+    ];
+    let carried = vec![
+        Action::Attack {
+            attacker: a1,
+            target: AttackTarget::Leader,
+        },
+        Action::Attack {
+            attacker: a0,
+            target: AttackTarget::Leader,
+        },
+        Action::EndTurn,
+    ];
+    let spec = "h0:nodes=400,k=1,alloc=world,threads=1,horizon=1,tt=0,plans=8,planw=4,planin=12";
+    let h = parse_h0(spec);
+    let (kept, merged) = merge_equivalent_action_plans(
+        &h,
+        &db,
+        &st,
+        PlayerId::A,
+        1,
+        &[(search, false), (carried.clone(), true)],
+    );
+    assert!(merged >= 1);
+    assert_eq!(kept.len(), 1);
+    assert!(kept[0].1, "survivor counts as carried");
+    assert_eq!(kept[0].0, carried, "keeps the carried plan's own steps");
 }

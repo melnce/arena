@@ -559,3 +559,59 @@ pub fn play_keeping_hand(db: &CardDb, st: &mut State, who: PlayerId, id: &str, p
     play_id(db, st, who, id);
     drain_choice(db, st);
 }
+
+/// Same grouping as the engine look: plans that hash equal in worlds 0..=3 collapse
+/// to the first; a carried member keeps its steps and the carried flag.
+pub fn merge_equivalent_action_plans(
+    h: &arena_engine::H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    plans: &[(Vec<arena_engine::Action>, bool)],
+) -> (Vec<(Vec<arena_engine::Action>, bool)>, u32) {
+    if plans.len() < 2 {
+        return (plans.to_vec(), 0);
+    }
+    let worlds: Vec<State> = (0..4)
+        .map(|w| {
+            arena_engine::deal_plan_world(h, origin, me, plan_seed, w, None, false, None, None)
+        })
+        .collect();
+    let keys: Vec<[u64; 4]> = plans
+        .iter()
+        .map(|(actions, _)| {
+            let mut hs = [0u64; 4];
+            for (w, src) in worlds.iter().enumerate() {
+                let mut pos = src.clone();
+                arena_engine::apply_plan(db, &mut pos, actions, me, false);
+                hs[w] = arena_engine::hash(&pos);
+            }
+            hs
+        })
+        .collect();
+    let n = plans.len();
+    let mut used = vec![false; n];
+    let mut keep = Vec::new();
+    let mut merged = 0u32;
+    for i in 0..n {
+        if used[i] {
+            continue;
+        }
+        let mut survivor = plans[i].clone();
+        for j in i + 1..n {
+            if used[j] || keys[j] != keys[i] {
+                continue;
+            }
+            used[j] = true;
+            merged += 1;
+            if plans[j].1 {
+                survivor.1 = true;
+                survivor.0 = plans[j].0.clone();
+            }
+        }
+        used[i] = true;
+        keep.push(survivor);
+    }
+    (keep, merged)
+}

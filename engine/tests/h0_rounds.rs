@@ -9,8 +9,9 @@ use arena_engine::policy::SearchStats;
 use arena_engine::{
     acting_player, apply, apply_neutral, apply_plan, continuation_value, deal_plan_world,
     deal_round_world, endpts_phase, legal_actions, mix_seed, new_game, own_part, plan_end_value,
-    play_quick_turn, policy_rng, Action, AnyPolicy, AttackTarget, CardDb, CardId, First, FirstLegal,
-    GameConfig, Phase, PlanPair, PlayerId, Policy, Slot, State, H0, MAX_ACTIONS, MAX_TURNS,
+    play_quick_turn, policy_rng, Action, AnyPolicy, AttackTarget, CardDb, CardId, First,
+    FirstLegal, GameConfig, Phase, PlanPair, PlayerId, Policy, Slot, State, H0, MAX_ACTIONS,
+    MAX_TURNS,
 };
 use serde_json::Value;
 
@@ -86,10 +87,7 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert_eq!(h2.rounds, 2);
     assert_eq!(h2.roundw, 64);
     let err = AnyPolicy::parse_spec("h0:rounds=2,alloc=world").unwrap_err();
-    assert!(
-        err.contains("plans") && err.contains("rounds"),
-        "{err}"
-    );
+    assert!(err.contains("plans") && err.contains("rounds"), "{err}");
     let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,rounds=2").unwrap_err();
     assert!(err.contains("roundbot"), "{err}");
     let off = parse_h0("h0:nodes=100");
@@ -465,8 +463,16 @@ fn rounds_timing_table() {
     write_timing_roundbot();
     let own_net = repo_root().join("results/run179/nets/own-2.json");
     let e5s = repo_root().join("results/run179/tables/e5s.json");
-    assert!(own_net.is_file(), "missing {} (fetch from branch results)", own_net.display());
-    assert!(e5s.is_file(), "missing {} (fetch from branch results)", e5s.display());
+    assert!(
+        own_net.is_file(),
+        "missing {} (fetch from branch results)",
+        own_net.display()
+    );
+    assert!(
+        e5s.is_file(),
+        "missing {} (fetch from branch results)",
+        e5s.display()
+    );
     let db = load_recorded_db();
     let cases = recorded_cases(&db, 40);
     assert!(cases.len() >= 40, "need 40, got {}", cases.len());
@@ -505,11 +511,7 @@ fn rounds_timing_table() {
         let n = cases.len() as f64;
         let per = total / n;
         let c_turn = cont as f64 / n;
-        let per_c = if cont > 0 {
-            total / cont as f64
-        } else {
-            0.0
-        };
+        let per_c = if cont > 0 { total / cont as f64 } else { 0.0 };
         eprintln!(
             "  {name:16}  {total:.3}s total  {per:.3}s/turn  {c_turn:.1} cont/turn  {per_c:.4}s/cont"
         );
@@ -1094,13 +1096,30 @@ fn compare_to_ref(
         .map(|c| c.root_agg)
         .or_else(|| search_j.and_then(|j| pairs.iter().find(|p| p.j == j).map(|p| p.root_agg)))
         .unwrap_or(0.0);
-    let cands = ref_candidates(
-        &pairs,
-        &subset,
-        search_v,
-        h.planin,
-        h.plans.max(1) as usize,
-    );
+    let built = ref_candidates(&pairs, &subset, search_v, h.planin, h.plans.max(1) as usize);
+    let me = acting_player(&case.state);
+    let mapped: Vec<_> = built.iter().map(|c| (c.actions.clone(), false)).collect();
+    let (kept, _merged) =
+        merge_equivalent_action_plans(&h, db, &case.state, me, plan_seed, &mapped);
+    let cands: Vec<RefCand> = kept
+        .into_iter()
+        .map(|(actions, _)| {
+            let mut src = built
+                .iter()
+                .find(|c| c.actions == actions)
+                .cloned()
+                .unwrap_or(RefCand {
+                    score: 0.0,
+                    j: usize::MAX,
+                    r: u32::MAX,
+                    worlds: 0,
+                    actions: actions.clone(),
+                    carried: false,
+                });
+            src.actions = actions;
+            src
+        })
+        .collect();
     if cands.len() != pe.candidates.len() {
         return Some((
             false,
@@ -1116,7 +1135,6 @@ fn compare_to_ref(
         let _ = idx;
         return Some((true, format!("one-cand {}", case.label)));
     }
-    let me = acting_player(&case.state);
     let extra = if href.rounds > 0 { href.roundin } else { 0.0 };
     let look = ref_look(&href, db, &case.state, me, &cands, plan_seed, extra);
     for i in 0..cands.len() {
@@ -1134,10 +1152,7 @@ fn compare_to_ref(
                 if look.counts[i] > 0 && look.means[i].to_bits() != m.to_bits() {
                     return Some((
                         false,
-                        format!(
-                            "look mean[{i}] {} vs {m} at {}",
-                            look.means[i], case.label
-                        ),
+                        format!("look mean[{i}] {} vs {m} at {}", look.means[i], case.label),
                     ));
                 }
             }
@@ -1151,8 +1166,14 @@ fn compare_to_ref(
     let rr = ref_rounds(&href, db, &case.state, me, &cands, plan_seed, &look);
     match (rr, pe.rounds.as_ref()) {
         (None, None) => Some((true, case.label.clone())),
-        (Some(_), None) => Some((false, format!("ref ran rounds, native skipped {}", case.label))),
-        (None, Some(_)) => Some((false, format!("native ran rounds, ref skipped {}", case.label))),
+        (Some(_), None) => Some((
+            false,
+            format!("ref ran rounds, native skipped {}", case.label),
+        )),
+        (None, Some(_)) => Some((
+            false,
+            format!("native ran rounds, ref skipped {}", case.label),
+        )),
         (Some(rr), Some(_)) => {
             if rr.chosen != pe.chosen {
                 return Some((
@@ -1178,16 +1199,16 @@ fn compare_to_ref(
                         ));
                     }
                     (Some(_), None) | (None, Some(_)) => {
-                        return Some((false, format!("round mean[{i}] mismatch at {}", case.label)));
+                        return Some((
+                            false,
+                            format!("round mean[{i}] mismatch at {}", case.label),
+                        ));
                     }
                     _ => {}
                 }
                 match (rr.scores[i], pe.candidates[i].score) {
                     (Some(a), Some(b)) if a.to_bits() != b.to_bits() => {
-                        return Some((
-                            false,
-                            format!("score[{i}] {a} vs {b} at {}", case.label),
-                        ));
+                        return Some((false, format!("score[{i}] {a} vs {b} at {}", case.label)));
                     }
                     (Some(_), None) | (None, Some(_)) => {
                         return Some((false, format!("score[{i}] mismatch at {}", case.label)));
@@ -1256,7 +1277,11 @@ fn rounds_threads_identity() {
     }
 }
 
-fn first_plan_from(db: &CardDb, spec: &str, case: &Case) -> Option<(H0, Vec<Action>, u64, PlayerId)> {
+fn first_plan_from(
+    db: &CardDb,
+    spec: &str,
+    case: &Case,
+) -> Option<(H0, Vec<Action>, u64, PlayerId)> {
     let legal = legal_actions(db, &case.state);
     let mut h = parse_h0(spec);
     h.threads = 1;
@@ -1288,15 +1313,39 @@ fn continuation_isolated_from_prior_work() {
         let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
         quick.threads = 1;
         let (alone, _) = continuation_value(
-            &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, 0, None,
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            0,
+            None,
         );
         for w in 1..21u32 {
             let _ = continuation_value(
-                &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, w, None,
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
             );
         }
         let (after, _) = continuation_value(
-            &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, 0, None,
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            0,
+            None,
         );
         assert_eq!(
             alone.to_bits(),
@@ -1421,9 +1470,7 @@ fn terminal_continuation_is_plus_or_minus_eighty() {
     let judge = parse_h0(&look_rounds_spec());
     let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
     let me = PlayerId::A;
-    let (v, searches) = continuation_value(
-        &judge, &mut quick, &db, &st, me, &plan, 99, 0, None,
-    );
+    let (v, searches) = continuation_value(&judge, &mut quick, &db, &st, me, &plan, 99, 0, None);
     assert_eq!(searches, 0, "plan already ended the game");
     assert_eq!(v, judge.wv);
     assert_eq!(v, 80.0);
@@ -1448,7 +1495,15 @@ fn continuation_time_before_after() {
             let mut quick = parse_h0(&line);
             quick.arm_explain();
             let _ = continuation_value(
-                &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, w, None,
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
             );
         }
         before_s += t0.elapsed().as_secs_f64();
@@ -1458,7 +1513,15 @@ fn continuation_time_before_after() {
         let t1 = Instant::now();
         for w in 0..4u32 {
             let (_, s) = continuation_value(
-                &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, w, None,
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
             );
             searches += s;
         }
