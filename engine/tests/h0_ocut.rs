@@ -571,9 +571,8 @@ fn assert_exact(off: &Decision, on: &Decision, ctx: &str) {
 fn run_exact(cases: &[Case], extra: &str, bases: &[&str]) {
     let db = load_recorded_db();
     for base in bases {
-        // `tt=0`: a stopped bound must not be stored, but a shared table still
-        // lets one pair's exact hit change which nodes another pair searches.
-        let off_spec = format!("{base}{extra},tt=0");
+        // Default `tt=1`: the table is shared across first moves of a world.
+        let off_spec = format!("{base}{extra}");
         let on_spec = format!("{off_spec},ocut=1");
         for case in cases {
             let off = decide(&off_spec, &db, case, true);

@@ -381,6 +381,8 @@ pub(super) fn run_h0_decision_mode(
     if recording {
         h.explain = None;
     }
+    // Shared across first moves of a world (and across worlds in job
+    // mode, as today). Not per pair: ocut must not split this table.
     let mut shared_table = if h.info != Info::All {
         h.tt.then(HashMap::new)
     } else {
