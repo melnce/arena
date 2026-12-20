@@ -5,7 +5,7 @@
 //! rayon, or `getrandom` without the js feature. The built-in value model is
 //! `include_str!`-embedded and parsed once through `OnceLock`.
 //! `ValueNet::load` / `MulliganTable::load` / `MullCardsTable::load` /
-//! `EndptsTable::load` use `std::fs` and are never called from wasm (they
+//! `EndptsTable::load` / `HandTable::load` use `std::fs` and are never called from wasm (they
 //! compile on wasm32). The node cap is the only search
 //! budget. `Policy` is object-safe so WASM can hold `Box<dyn Policy>`.
 
@@ -22,6 +22,7 @@ mod xrules;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
+pub use crate::hand::{builtin_hand, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME};
 pub use endpts::{
     builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, load_replypts, mix_combine,
     numbers, own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport,
@@ -290,8 +291,8 @@ impl AnyPolicy {
     /// mulligan mode is not the built-in table, `mullcards=<name|path>` when set
     /// (after `mulls` / `mullm`), `endpts=<name|path>` when set, `replypts=<name|path>` when set, any non-default weight,
     /// non-default `lcap`, non-default `clip`, non-default `horizon`,
-    /// non-default `hres`, `deal=block`, `hread=on` or custom weights, and
-    /// non-default `hreadm`.
+    /// non-default `hres`, `deal=block`, `hread=on` or custom weights,
+    /// non-default `hreadm`, and `hand=<name|path>` when set.
     /// `"h0"` still round-trips to `"h0"`.
     pub fn spec(&self) -> String {
         match self {
@@ -531,6 +532,9 @@ fn h0_spec(h: &H0) -> String {
     if h.hreadm != def.hreadm {
         parts.push(format!("hreadm={}", h.hreadm));
     }
+    if let Some(path) = &h.hand_path {
+        parts.push(format!("hand={path}"));
+    }
     if h.bestof != def.bestof {
         parts.push(format!("bestof={}", h.bestof));
     }
@@ -646,6 +650,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.deal == b.deal
         && a.hread == b.hread
         && a.hreadm == b.hreadm
+        && a.hand_path == b.hand_path
         && a.bestof == b.bestof
         && a.bestofk == b.bestofk
         && a.bestofre == b.bestofre
@@ -671,6 +676,7 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut mullcards_val: Option<String> = None;
     let mut endpts_val: Option<String> = None;
     let mut replypts_val: Option<String> = None;
+    let mut hand_val: Option<String> = None;
     if body.is_empty() {
         return Ok(h);
     }
@@ -1005,6 +1011,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.hreadm = v;
             }
+            "hand" => {
+                if val.is_empty() {
+                    return Err("missing key 'hand'".to_string());
+                }
+                hand_val = Some(val.to_string());
+            }
             "bestof" => {
                 let v: u32 = parse_num(val)?;
                 if v == 0 {
@@ -1175,6 +1187,16 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     if h.bestof > 1 && h.hread.is_some() {
         return Err("bestof>1 with hread enabled".to_string());
+    }
+    if let Some(path) = hand_val {
+        if h.hread.is_some() {
+            return Err("hand= cannot be combined with hread".to_string());
+        }
+        if h.info == Info::Open {
+            return Err("hand= cannot be combined with info=open".to_string());
+        }
+        h.hand = Some(crate::hand::load_hand(&path)?);
+        h.hand_path = Some(path);
     }
     Ok(h)
 }

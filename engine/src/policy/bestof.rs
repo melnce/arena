@@ -9,7 +9,7 @@ use crate::action::{acting_player, Action};
 use crate::apply::{apply, legal_actions};
 use crate::card::CardId;
 use crate::db::CardDb;
-use crate::determinize::determinize_block;
+use crate::determinize::determinize_block_hand;
 use crate::limits::MAX_ACTIONS;
 use crate::policy::explain::ChoosePath;
 use crate::rng::{policy_rng, Xoshiro256ss};
@@ -115,7 +115,7 @@ fn h0_for_plan_rollout(h: &H0) -> H0 {
 
 fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
     let block = h.deal == Deal::Block && h.hread.is_none();
-    determinize_block(
+    determinize_block_hand(
         state,
         me,
         plan_seed,
@@ -125,6 +125,7 @@ fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u6
         None,
         block,
         h.hread_deal(),
+        h.hand_deal(),
     )
 }
 
@@ -189,7 +190,18 @@ pub fn judge_end_value_at(
     for w in 0..k {
         h.stats.bestof_judge_calls += 1;
         let wseed = mix_seed(plan_seed, u64::from(w).wrapping_add(1));
-        let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
+        let root = determinize_block_hand(
+            end,
+            me,
+            wseed,
+            0,
+            0,
+            h.info,
+            None,
+            block,
+            h.hread_deal(),
+            h.hand_deal(),
+        );
         sum += h.opponent_value_with_base(db, &root, me, base);
     }
     if let Some(t) = endpts_saved {

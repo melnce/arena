@@ -370,6 +370,16 @@ sha256 `6bb27768999e896443672ce6f82098ae2a76947b07be5fc94fb42fd7dbce01e7`
 
 Committed files are immutable measured artifacts — a new table is a new file (`mulligan-v4`, …) and becomes the default only after it beats the current default on the registered sweep rule; never regenerate a committed file in place.
 
+# `h0-hand-v1`
+
+Log-weight table for sampling an unknown opponent hand (`hand=h0-hand-v1`).
+`kind` is `hand`. `cards[<card id>]` is 10 numbers (play-point columns 0..9);
+`cost[<base cost 0..10>]` is 10 numbers for ids not in `cards`. Column =
+`min(10, opponent pp_max + 1) - 1`. Copied byte-for-byte from
+`results/endpts/h0-hand-v1.json` (230 cards).
+
+sha256 `302f3106144fccfb24172fce3499defaa82e698267a4b05b2cf1b9a3e2020310`
+
 ## Optional race block
 
 Linear models may include an optional `"race"` block (twelve HP / board-attack

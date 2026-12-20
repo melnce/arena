@@ -5,7 +5,7 @@ use std::sync::Arc;
 use arena_engine::trace::NeutralAction;
 use arena_engine::trace::Pick;
 use arena_engine::{
-    apply_neutral, determinize_block, encode_version, encode_with_vocab, endpts_report,
+    apply_neutral, determinize_block_hand, encode_version, encode_with_vocab, endpts_report,
     legal_actions, legal_actions_neutral, names, new_game, policy_rng, snapshot_json, to_neutral,
     vocab, AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase, PlayerId,
     Policy,
@@ -286,6 +286,9 @@ impl PyGame {
                     "hread": explain_json.get("hread"),
                     "mull": explain_json.get("mull"),
                 });
+                if let Some(v) = explain_json.get("hand") {
+                    payload["hand"] = v.clone();
+                }
                 if let Some(v) = explain_json.get("endpts") {
                     payload["endpts"] = v.clone();
                 }
@@ -463,8 +466,18 @@ impl PyGame {
                     ));
                 }
                 let me = self.state.active;
-                let state =
-                    determinize_block(&self.state, me, seed, 0, 0, h0.info, None, false, None);
+                let state = determinize_block_hand(
+                    &self.state,
+                    me,
+                    seed,
+                    0,
+                    0,
+                    h0.info,
+                    None,
+                    false,
+                    None,
+                    h0.hand_deal(),
+                );
                 Ok(Self {
                     db: self.db.clone(),
                     state,

@@ -12,6 +12,7 @@ pub mod encode;
 pub mod error;
 pub mod event;
 pub mod fxhash;
+pub mod hand;
 pub mod ids;
 pub mod info;
 pub mod lethal;
@@ -35,14 +36,17 @@ pub use apply::{apply, apply_neutral, legal_actions, new_game, zone_count};
 pub use card::{Card, CardId, CardKind, CardOrCrest};
 pub use db::{AsRecorded, CardDb};
 pub use determinize::{
-    determinize, determinize_block, HreadDeal, HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S,
-    HREAD_M_DEFAULT,
+    determinize, determinize_block, determinize_block_hand, weighted_hand_inclusion_probs,
+    HreadDeal, HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S, HREAD_M_DEFAULT,
 };
 pub use encode::{
     encode, encode_version, encode_with_vocab, race_features, vocab, EncodingVersion, Observation,
     BOARD_WIDTH, RACE_LEN, RACE_NAMES,
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
+pub use hand::{
+    builtin_hand, load_hand, pp_column, HandDeal, HandOpts, HandTable, BUILTIN_HAND_NAME,
+};
 pub use ids::{AttackTarget, First, PlayerId, Slot};
 pub use info::{
     board_info, hand_info, mode_choice_info, player_info, BoardCardInfo, GateInfo, HandCardInfo,

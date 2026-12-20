@@ -7,9 +7,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::card::{CardId, CardKind};
+use crate::hand::{pp_column, HandDeal};
 use crate::ids::PlayerId;
 use crate::rng::Xoshiro256ss;
-use crate::state::{CardInstance, State, TurnEnd};
+use crate::state::{CardInstance, Phase, State, TurnEnd};
 
 /// Distinct from the opponent-hand shuffle stream so the two sides do
 /// not correlate under [`Info::Fair`].
@@ -17,6 +18,10 @@ const OWN_DECK_SEED_XOR: u64 = 0x9E37_79B9_7F4A_7C15;
 
 /// Distinct from the root shuffle stream for hand-reading SIR candidates.
 const HREAD_SEED_XOR: u64 = 0xC2B2_AE3D_27D4_EB4F;
+
+/// Distinct from the root shuffle stream for weighted-hand uniforms.
+const HAND_XOR: u64 = 0x85EB_CA77_C2B2_AE35;
+const MIX_GOLDEN: u64 = 0x9E37_79B9_7F4A_7C15;
 
 /// Hand-reading deal weights (`hread=on` defaults).
 pub const HREAD_EPS_FA: f32 = 0.15;
@@ -119,6 +124,34 @@ pub fn determinize_block(
     block: bool,
     hread: Option<HreadDeal>,
 ) -> State {
+    determinize_block_hand(
+        state,
+        perspective,
+        root_seed,
+        deal_seed,
+        world,
+        info,
+        open_stats,
+        block,
+        hread,
+        None,
+    )
+}
+
+/// [`determinize_block`] with an optional weighted opponent-hand table.
+#[allow(clippy::too_many_arguments)]
+pub fn determinize_block_hand(
+    state: &State,
+    perspective: PlayerId,
+    root_seed: u64,
+    deal_seed: u64,
+    world: u32,
+    info: Info,
+    open_stats: Option<&mut OpenStats>,
+    block: bool,
+    hread: Option<HreadDeal>,
+    hand: Option<HandDeal<'_>>,
+) -> State {
     match info {
         Info::All => {
             let mut out = state.clone();
@@ -126,11 +159,18 @@ pub fn determinize_block(
             out
         }
         Info::Draws => {
-            determinize_draws_impl(state, perspective, root_seed, deal_seed, world, block)
+            determinize_draws_impl(state, perspective, root_seed, deal_seed, world, block, hand)
         }
         Info::Fair => {
-            let mut out =
-                determinize_draws_impl(state, perspective, root_seed, deal_seed, world, block);
+            let mut out = determinize_draws_impl(
+                state,
+                perspective,
+                root_seed,
+                deal_seed,
+                world,
+                block,
+                hand,
+            );
             resample_own_deck(&mut out, perspective, root_seed ^ OWN_DECK_SEED_XOR);
             out
         }
@@ -382,6 +422,7 @@ fn determinize_draws_impl(
     deal_seed: u64,
     world: u32,
     block: bool,
+    hand: Option<HandDeal<'_>>,
 ) -> State {
     let mut out = state.clone();
     out.rng.reseed(root_seed);
@@ -390,15 +431,15 @@ fn determinize_draws_impl(
     let (_, additions) = out.player(opp).derive_public_knowledge();
     let mut add_left = counts(&additions);
 
-    let mut hand = std::mem::take(&mut out.player_mut(opp).hand);
+    let mut hand_zone = std::mem::take(&mut out.player_mut(opp).hand);
     let mut deck = std::mem::take(&mut out.player_mut(opp).deck);
     // Instance order is not information; sort so the same multiset + seed
     // yields the same deal (needed so H0's roots are observation-stable).
-    canon_sort(&mut hand);
+    canon_sort(&mut hand_zone);
     canon_sort(&mut deck);
     let mut stay = Vec::new();
     let mut rest = Vec::new();
-    for inst in hand {
+    for inst in hand_zone {
         if take_one(&mut add_left, inst.card) {
             stay.push(inst);
         } else {
@@ -410,6 +451,50 @@ fn determinize_draws_impl(
     canon_sort(&mut rest);
 
     let need = hand_size.saturating_sub(stay.len());
+    let mulligan = matches!(state.phase, Phase::Mulligan { .. });
+    let take = need.min(rest.len());
+    let weighted = hand.is_some() && !mulligan && take > 0 && take < rest.len();
+    if weighted {
+        let hd = hand.expect("weighted");
+        let pp_src = if hd.opts.use_own_pp {
+            out.player(perspective).pp_max
+        } else {
+            out.player(opp).pp_max
+        };
+        let col = pp_column(pp_src);
+        let log_w: Vec<f64> = rest
+            .iter()
+            .map(|inst| {
+                let mut lw = hd.table.log_weight(inst.card, inst.base_cost, col);
+                if hd.opts.invert {
+                    lw = -lw;
+                }
+                lw
+            })
+            .collect();
+        let picked = sample_weighted_combo(
+            &log_w,
+            take,
+            root_seed,
+            deal_seed,
+            world,
+            block,
+            hd.opts.perm_per_world,
+        );
+        let mut deck_rest = Vec::with_capacity(rest.len() - take);
+        for (inst, keep) in rest.into_iter().zip(picked) {
+            if keep {
+                stay.push(inst);
+            } else {
+                deck_rest.push(inst);
+            }
+        }
+        let mut rng = Xoshiro256ss::from_seed(root_seed);
+        shuffle(&mut deck_rest, &mut rng);
+        out.player_mut(opp).hand = stay.into();
+        out.player_mut(opp).deck = deck_rest.into();
+        return out;
+    }
     if block {
         let mut rng = Xoshiro256ss::from_seed(deal_seed);
         shuffle(&mut rest, &mut rng);
@@ -422,7 +507,6 @@ fn determinize_draws_impl(
         shuffle(&mut rest, &mut rng);
     }
 
-    let take = need.min(rest.len());
     stay.extend(rest.drain(..take));
     if block {
         let mut rng = Xoshiro256ss::from_seed(root_seed);
@@ -591,4 +675,146 @@ fn hread_deal_pool(
         .iter()
         .map(|&p| pool[p].clone())
         .collect()
+}
+
+fn mix2(a: u64, b: u64) -> u64 {
+    a.wrapping_mul(MIX_GOLDEN).wrapping_add(b)
+}
+
+fn mix4(a: u64, b: u64, c: u64, d: u64) -> u64 {
+    mix2(mix2(mix2(a, b), c), d)
+}
+
+fn unit01(rng: &mut Xoshiro256ss) -> f64 {
+    (rng.next_u64() as f64) / ((u64::MAX as f64) + 1.0)
+}
+
+fn perm8(rng: &mut Xoshiro256ss) -> [u8; 8] {
+    let mut p = [0u8, 1, 2, 3, 4, 5, 6, 7];
+    for i in (1..8).rev() {
+        let j = rng.gen_range((i + 1) as u32) as usize;
+        p.swap(i, j);
+    }
+    p
+}
+
+fn combo_suffix(w: &[f64], m: usize) -> Vec<Vec<f64>> {
+    let n = w.len();
+    let mut e = vec![vec![0.0f64; m + 1]; n + 1];
+    e[n][0] = 1.0;
+    for i in (0..n).rev() {
+        e[i][0] = e[i + 1][0];
+        let hi = m.min(n - i);
+        for j in 1..=hi {
+            e[i][j] = e[i + 1][j] + w[i] * e[i + 1][j - 1];
+        }
+    }
+    e
+}
+
+fn shifted_weights(log_w: &[f64]) -> Vec<f64> {
+    let max_log = log_w.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    log_w
+        .iter()
+        .map(|&lw| {
+            if !lw.is_finite() {
+                0.0
+            } else {
+                (lw - max_log).exp()
+            }
+        })
+        .collect()
+}
+
+/// Exact P(card i is among the `m` drawn) under product-of-weights sampling.
+pub fn weighted_hand_inclusion_probs(log_w: &[f64], m: usize) -> Vec<f64> {
+    let n = log_w.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let w = shifted_weights(log_w);
+    let e = combo_suffix(&w, m);
+    let total = e[0][m];
+    if total <= 0.0 || m == 0 {
+        return vec![0.0; n];
+    }
+    let mut f = vec![0.0f64; m + 1];
+    f[0] = 1.0;
+    let mut out = vec![0.0f64; n];
+    for i in 0..n {
+        let mut acc = 0.0;
+        for k in 0..m {
+            acc += f[k] * w[i] * e[i + 1][m - 1 - k];
+        }
+        out[i] = acc / total;
+        let mut nf = vec![0.0f64; m + 1];
+        nf[0] = f[0];
+        for j in 1..=m {
+            nf[j] = f[j] + w[i] * f[j - 1];
+        }
+        f = nf;
+    }
+    out
+}
+
+fn sample_weighted_combo(
+    log_w: &[f64],
+    m: usize,
+    root_seed: u64,
+    deal_seed: u64,
+    world: u32,
+    block: bool,
+    perm_per_world: bool,
+) -> Vec<bool> {
+    let n = log_w.len();
+    let mut picked = vec![false; n];
+    if m == 0 || n == 0 {
+        return picked;
+    }
+    if m >= n {
+        return vec![true; n];
+    }
+    let w = shifted_weights(log_w);
+    let e = combo_suffix(&w, m);
+    let mut indep_rng = if block {
+        None
+    } else {
+        Some(Xoshiro256ss::from_seed(root_seed ^ HAND_XOR))
+    };
+    let mut j = m;
+    for i in 0..n {
+        if j == 0 {
+            break;
+        }
+        if n - i == j {
+            picked[i..n].fill(true);
+            break;
+        }
+        let denom = e[i][j];
+        let numer = w[i] * e[i + 1][j - 1];
+        let p = if denom > 0.0 {
+            (numer / denom).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let u = if block {
+            let b = world / 8;
+            let q = (world % 8) as usize;
+            let perm_key = if perm_per_world { world } else { b };
+            let mut perm_rng =
+                Xoshiro256ss::from_seed(mix4(deal_seed, HAND_XOR, i as u64, u64::from(perm_key)));
+            let perm = perm8(&mut perm_rng);
+            let mut jitter_rng =
+                Xoshiro256ss::from_seed(mix4(deal_seed, HAND_XOR, i as u64, u64::from(world)));
+            let jitter = unit01(&mut jitter_rng);
+            (f64::from(perm[q]) + jitter) / 8.0
+        } else {
+            unit01(indep_rng.as_mut().expect("indep rng"))
+        };
+        if u < p {
+            picked[i] = true;
+            j -= 1;
+        }
+    }
+    picked
 }

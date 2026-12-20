@@ -20,7 +20,8 @@ use crate::action::{acting_player, to_neutral, Action};
 use crate::apply::{apply, legal_actions};
 use crate::card::{CardId, CardKind};
 use crate::db::CardDb;
-use crate::determinize::{determinize_block, HreadDeal};
+use crate::determinize::{determinize_block, determinize_block_hand, HreadDeal};
+use crate::hand::{HandDeal, HandOpts, HandTable};
 
 pub use crate::determinize::Info;
 use crate::encode::{encode_with_vocab, vocab, EncodingVersion};
@@ -1173,6 +1174,12 @@ pub struct H0 {
     pub hread: Option<(f32, f32, f32)>,
     /// SIR candidates per world when `hread` is on. Default `256`.
     pub hreadm: u32,
+    /// Weighted opponent-hand deal (`hand=`). `None` = uniform (today).
+    pub hand: Option<Arc<HandTable>>,
+    /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
+    pub hand_path: Option<String>,
+    /// Test sabotage knobs. Not in `spec()`.
+    pub hand_opts: HandOpts,
     /// Per-turn world base cache (`wseed=turn` only; not in `spec()`).
     turn_world_cache: Option<TurnWorldCache>,
     /// Whole-turn plan count (`1` = off). Default `1`.
@@ -1278,6 +1285,9 @@ impl Default for H0 {
             deal: Deal::Indep,
             hread: None,
             hreadm: 256,
+            hand: None,
+            hand_path: None,
+            hand_opts: HandOpts::default(),
             turn_world_cache: None,
             bestof: 1,
             bestofk: 16,
@@ -1532,6 +1542,7 @@ impl H0 {
                 delta,
                 m: self.hreadm,
             });
+        rec.hand = self.hand_path.clone();
         self.stamp_explain_endpts(rec, state, acting_player(state));
     }
 
@@ -1554,6 +1565,14 @@ impl H0 {
             eps_s,
             delta,
             m: self.hreadm,
+        })
+    }
+
+    /// Weighted-hand deal view, or `None` when `hand=` is off.
+    pub fn hand_deal(&self) -> Option<HandDeal<'_>> {
+        self.hand.as_ref().map(|table| HandDeal {
+            table,
+            opts: self.hand_opts,
         })
     }
 
@@ -1621,7 +1640,7 @@ impl H0 {
         };
         let mut hands = Vec::with_capacity(world_seeds.len());
         for (world, wseed) in world_seeds.into_iter().enumerate() {
-            let d = determinize_block(
+            let d = determinize_block_hand(
                 state,
                 me,
                 wseed,
@@ -1631,6 +1650,7 @@ impl H0 {
                 None,
                 block,
                 self.hread_deal(),
+                self.hand_deal(),
             );
             hands.push(d.player(opp).hand.iter().map(|c| c.card).collect());
         }
@@ -7510,6 +7530,7 @@ fn try_holdback_resample(
     wbase: Option<u64>,
     root_world_seeds: &[u64],
     hread_deal: Option<HreadDeal>,
+    hand_deal: Option<HandDeal<'_>>,
     db: &CardDb,
     roots: &[State],
     visible: &State,
@@ -7570,7 +7591,7 @@ fn try_holdback_resample(
         } else {
             None
         };
-        let root = determinize_block(
+        let root = determinize_block_hand(
             visible,
             me,
             *wseed,
@@ -7580,6 +7601,7 @@ fn try_holdback_resample(
             None,
             block,
             hread_deal,
+            hand_deal,
         );
         for j in std::iter::once(end_j).chain(kill_js.iter().copied()) {
             if let Some(fv) = score_search_candidate_pair(
