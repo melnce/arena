@@ -1316,6 +1316,9 @@ pub struct H0 {
     pub bestofk: u32,
     /// Re-plans allowed per turn after divergence. Default `2`.
     pub bestofre: u32,
+    /// Test sabotage: judge every world with `deal_seed=0` and `world=0`
+    /// (the pre-fix one-hand deal). Not in `spec()`.
+    pub bestof_one_hand: bool,
     /// In-flight turn plan (`bestof>1` only; not in `spec()`).
     pub(crate) bestof_runtime: job::bestof::BestofRuntime,
 }
@@ -1408,6 +1411,7 @@ impl Default for H0 {
             bestof: 1,
             bestofk: 16,
             bestofre: 2,
+            bestof_one_hand: false,
             bestof_runtime: job::bestof::BestofRuntime::default(),
         }
     }
