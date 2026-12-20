@@ -20,6 +20,10 @@ const hosts = new Map<string, PlansHost>();
 export type PlansDecisionTrace = {
   via: "follow" | "search" | "off";
   action: NeutralAction;
+  serialMs?: number;
+  worldsMs?: number;
+  lookMs?: number;
+  roundsMs?: number;
 };
 
 let lastTrace: PlansDecisionTrace | null = null;
@@ -156,7 +160,14 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
   }
   if (outcome.kind === "off") {
     const r = await opts.pool.job({ policy: opts.policy, botSeed: opts.seed });
-    lastTrace = { via: "off", action: r.action };
+    lastTrace = {
+      via: "off",
+      action: r.action,
+      serialMs: r.serialMs,
+      worldsMs: r.worldsMs,
+      lookMs: r.lookMs,
+      roundsMs: r.roundsMs,
+    };
     return r.action;
   }
   const carried =
@@ -167,7 +178,14 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
     carriedPlan: carried,
   });
   installRest(host, r);
-  lastTrace = { via: "search", action: r.action };
+  lastTrace = {
+    via: "search",
+    action: r.action,
+    serialMs: r.serialMs,
+    worldsMs: r.worldsMs,
+    lookMs: r.lookMs,
+    roundsMs: r.roundsMs,
+  };
   return r.action;
 }
 

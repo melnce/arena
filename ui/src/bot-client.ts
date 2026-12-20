@@ -725,14 +725,18 @@ async function drainLookTasks(
 ): Promise<BestofJobResult> {
   let step = first;
   const menu = fields.policy ?? "";
+  let lookMs = 0;
+  let roundsMs = 0;
   while (step.step === "tasks" && step.tasks && step.plans) {
     const plans = step.plans;
     const planSeed = String(step.plan_seed ?? "0");
     const tasks = step.tasks;
     const values: number[] = new Array(tasks.length);
     let next = 0;
+    const stage2 = tasks.some((t) => t.stage === 2) || step.stage === 2;
+    const tBatch = performance.now();
     await Promise.all(
-      Array.from({ length: Math.max(1, W) }, async () => {
+      Array.from({ length: Math.max(1, W) }, async (_, k) => {
         while (true) {
           const i = next++;
           if (i >= tasks.length) break;
@@ -742,7 +746,7 @@ async function drainLookTasks(
           const lookType = t.stage === 2 || step.stage === 2 ? "roundsLookWorld" : "plansLookWorld";
           const reply = await poolJob(
             pool,
-            i % Math.max(1, W),
+            k,
             msgId,
             {
               type: lookType,
@@ -759,6 +763,9 @@ async function drainLookTasks(
         }
       }),
     );
+    const batchMs = performance.now() - tBatch;
+    if (stage2) roundsMs += batchMs;
+    else lookMs += batchMs;
     const abort = maxTurnGuardFired(menu);
     const provideId = allocId();
     const provided = await poolJob(
@@ -784,6 +791,8 @@ async function drainLookTasks(
         worldsMs,
         worldTimes,
         busyMs,
+        lookMs,
+        roundsMs,
         workers: W,
       };
     }
@@ -1719,6 +1728,9 @@ export type BenchTurnDecision = {
   kept: number | null;
   counters: ReturnType<typeof lastBestofCounters>;
   planValues: Array<{ plan: number; value: number; complete: boolean }>;
+  searchMs: number;
+  lookMs: number;
+  roundsMs: number;
 };
 
 /** Play every bot decision of the current turn through `decideBestof` (host kept). */
@@ -1763,6 +1775,7 @@ export async function benchPlayBotTurn(
           pool: api,
         });
         const trace = lastPlansTrace();
+        const searchMs = (trace?.serialMs ?? 0) + (trace?.worldsMs ?? 0);
         decisions.push({
           action,
           ms: performance.now() - t0,
@@ -1770,6 +1783,9 @@ export async function benchPlayBotTurn(
           kept: null,
           counters: null,
           planValues: [],
+          searchMs,
+          lookMs: trace?.lookMs ?? 0,
+          roundsMs: trace?.roundsMs ?? 0,
         });
         game.apply(JSON.stringify(action));
         actions.push(action);
@@ -1826,6 +1842,7 @@ export async function benchPlayBotTurn(
         pool: api,
       });
       const trace = lastBestofTrace();
+      const timing = lastBestofTiming();
       decisions.push({
         action,
         ms: performance.now() - t0,
@@ -1837,6 +1854,9 @@ export async function benchPlayBotTurn(
           value: p.value,
           complete: p.complete,
         })),
+        searchMs: timing?.searchMs ?? performance.now() - t0,
+        lookMs: 0,
+        roundsMs: 0,
       });
       game.apply(JSON.stringify(action));
       actions.push(action);
