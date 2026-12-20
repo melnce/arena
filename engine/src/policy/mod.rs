@@ -26,13 +26,16 @@ mod prof;
 mod record;
 mod xrules;
 
+use std::sync::OnceLock;
+
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
 pub use crate::hand::{builtin_hand, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME};
 pub use endpts::{
-    builtin_endpts, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
-    own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
-    BUILTIN_ENDPTS_NAME, NUMBER_NAMES,
+    builtin_endpts, builtin_endpts_quick, builtin_endpts_v2, endpts_phase, fingerprint_starting,
+    load_endpts, mix_combine, numbers, own_turn, phase_from_t, report as endpts_report, EndptsOpts,
+    EndptsReport, EndptsTable, BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME,
+    BUILTIN_ENDPTS_V2_NAME, NUMBER_NAMES,
 };
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
@@ -50,22 +53,24 @@ pub use h0::job::bestof::{
     BestofCounters, BestofHost, BestofOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
 };
 pub use h0::job::plans::{
-    apply_plan, deal_plan_world, own_part, plan_end_value, plans_look_world, PlanPair, PlansHost,
-    PlansHostOutcome,
+    apply_plan, cached_h0, deal_plan_world, own_part, plan_end_value, plans_look_world, PlanPair,
+    PlansHost, PlansHostOutcome,
 };
-pub use h0::job::rounds::{continuation_value, deal_round_world, play_quick_turn};
+pub use h0::job::rounds::{
+    continuation_value, deal_round_world, play_quick_turn, rounds_look_world,
+};
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
     KillDetOutcome, KillRollOutcome, PlanTask, WorldOutcome,
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
-    builtin_order_v59, builtin_value_v106, builtin_value_v64, builtin_value_v65, builtin_value_v66,
-    builtin_value_v69, builtin_value_v73, builtin_value_v75, builtin_value_v77, builtin_value_v83,
-    builtin_value_v87, builtin_value_v89, builtin_value_v92, builtin_value_v97,
+    builtin_order_v59, builtin_own_v1, builtin_value_v106, builtin_value_v64, builtin_value_v65,
+    builtin_value_v66, builtin_value_v69, builtin_value_v73, builtin_value_v75, builtin_value_v77,
+    builtin_value_v83, builtin_value_v87, builtin_value_v89, builtin_value_v92, builtin_value_v97,
     fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats, ValueVersion, Weights,
     Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
-    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    BUILTIN_OWN_V1_NAME, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME, H0,
@@ -1286,12 +1291,32 @@ fn parse_roundshare(val: &str) -> Result<[f32; 5], String> {
     Ok(out)
 }
 
+/// Committed name of the built-in quick bot (`roundbot=h0-quick-v1`).
+pub const BUILTIN_QUICK_NAME: &str = "h0-quick-v1";
+/// Spec body stored under [`BUILTIN_QUICK_NAME`].
+pub const BUILTIN_QUICK_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v1";
+static BUILTIN_QUICK: OnceLock<H0> = OnceLock::new();
+
+/// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick() -> H0 {
+    BUILTIN_QUICK
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v1 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v1 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
+    if val == BUILTIN_QUICK_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick())));
+    }
     let spec = if val.starts_with("h0:") {
         val.to_string()
     } else {
-        let text = std::fs::read_to_string(val)
-            .map_err(|e| format!("roundbot '{val}': {e}"))?;
+        let text = std::fs::read_to_string(val).map_err(|e| format!("roundbot '{val}': {e}"))?;
         let line = text
             .lines()
             .map(str::trim)
@@ -1303,9 +1328,9 @@ fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
         }
         line
     };
-    let body = spec.strip_prefix("h0:").ok_or_else(|| {
-        format!("roundbot must be an h0 spec (got '{spec}')")
-    })?;
+    let body = spec
+        .strip_prefix("h0:")
+        .ok_or_else(|| format!("roundbot must be an h0 spec (got '{spec}')"))?;
     let bot = parse_h0_params(body)?;
     Ok((val.to_string(), Box::new(bot)))
 }

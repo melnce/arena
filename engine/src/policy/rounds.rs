@@ -1,18 +1,22 @@
 //! Play the look's surviving plans on for `rounds` quick-bot turns (`rounds>`0).
+#![allow(clippy::too_many_arguments)]
 
 use super::super::{Deal, SearchStats, H0};
 use super::bestof::mix_seed;
-use super::plans::{apply_plan, deal_plan_world, own_part, Cand, LookResult, PlansRuntime};
+use super::plans::{
+    apply_plan, cached_h0, deal_plan_world, own_part, Cand, LookAdvance, LookResult, PlansRuntime,
+};
 use crate::action::{acting_player, Action};
 use crate::apply::{apply_known_legal, legal_actions};
 use crate::db::CardDb;
 use crate::determinize::determinize_block_hand;
 use crate::ids::PlayerId;
 use crate::policy::endpts::endpts_phase;
-use crate::policy::Policy;
 use crate::policy::explain::RoundsExplain;
+use crate::policy::Policy;
 use crate::rng::policy_rng;
 use crate::state::{Phase, State};
+use std::cell::RefCell;
 
 pub const DEFAULT_ROUNDW: u32 = 64;
 pub const DEFAULT_ROUNDP: u32 = 8;
@@ -75,10 +79,7 @@ fn hand_ids(pos: &State, who: PlayerId) -> Vec<u32> {
 }
 
 fn gained_a_card(old: &[u32], pos: &State, who: PlayerId) -> bool {
-    pos.player(who)
-        .hand
-        .iter()
-        .any(|c| !old.iter().any(|&id| id == c.id))
+    pos.player(who).hand.iter().any(|c| !old.contains(&c.id))
 }
 
 pub(crate) fn reset_quick(bot: &mut H0) {
@@ -92,8 +93,6 @@ pub(crate) fn reset_quick(bot: &mut H0) {
     bot.plans_runtime = PlansRuntime::default();
     bot.endpts_base = 0.0;
     bot.endpts_lists = None;
-    bot.replypts_base = 0.0;
-    bot.replypts_lists = None;
     bot.plans_block_look = false;
     bot.stats = SearchStats::default();
 }
@@ -218,13 +217,7 @@ pub fn continuation_value(
 ) -> (f32, u32) {
     reset_quick(quick);
     let mut pos = deal_round_world(judge, origin, me, plan_seed, world, mix_plan);
-    apply_plan(
-        db,
-        &mut pos,
-        plan,
-        me,
-        judge.plans_sabotage_illegal_ends,
-    );
+    apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
     if let Some(v) = end_value(judge, &pos, me) {
         return (v, 0);
     }
@@ -284,7 +277,12 @@ fn best_by_score(scores: &[Option<f32>], live: &[usize]) -> usize {
         .unwrap_or(live[0])
 }
 
-fn select_round_plans(cands: &[Cand], look: &LookResult, roundin: f32, roundp: usize) -> Vec<usize> {
+fn select_round_plans(
+    cands: &[Cand],
+    look: &LookResult,
+    roundin: f32,
+    roundp: usize,
+) -> Vec<usize> {
     if look.live.len() < 2 {
         return Vec::new();
     }
@@ -345,11 +343,7 @@ fn run_batch(
     let run_task = |li: usize, wi: usize, bot: &mut H0| {
         let q = live[li];
         let world = worlds[wi];
-        let mix = if mix_plan_flag {
-            Some(q as u32)
-        } else {
-            None
-        };
+        let mix = if mix_plan_flag { Some(q as u32) } else { None };
         continuation_value(
             h,
             bot,
@@ -363,7 +357,10 @@ fn run_batch(
         )
     };
     let mut results = Vec::with_capacity(n_tasks);
-    results.resize_with(n_tasks, || TaskOut { v: 0.0, searches: 0 });
+    results.resize_with(n_tasks, || TaskOut {
+        v: 0.0,
+        searches: 0,
+    });
     #[cfg(not(target_arch = "wasm32"))]
     {
         if bots.len() > 1 && n_tasks > 1 {
@@ -434,7 +431,11 @@ pub(crate) fn after_look(
     }
     let phase = endpts_phase(origin, me) as usize;
     let share = h.roundshare.get(phase).copied().unwrap_or(0.0);
-    let n0 = if h.roundn0 > 0.0 { h.roundn0 } else { DEFAULT_ROUNDN0 };
+    let n0 = if h.roundn0 > 0.0 {
+        h.roundn0
+    } else {
+        DEFAULT_ROUNDN0
+    };
     let roundw = h.roundw.max(1);
     let n_cands = cands.len();
     let mut cont: Vec<Vec<f32>> = vec![Vec::new(); n_cands];
@@ -456,7 +457,11 @@ pub(crate) fn after_look(
         })
         .collect();
     while w < roundw {
-        let batch = if batch_ix == 0 { FIRST_BATCH } else { NEXT_BATCH };
+        let batch = if batch_ix == 0 {
+            FIRST_BATCH
+        } else {
+            NEXT_BATCH
+        };
         let batch_end = (w + batch).min(roundw);
         let worlds: Vec<u32> = (w..batch_end).collect();
         let n_worlds = worlds.len();
@@ -477,43 +482,13 @@ pub(crate) fn after_look(
         if w >= roundw || live.len() <= 1 {
             break;
         }
-        let n = cont[live[0]].len() as f32;
-        if n < 1.0 {
-            continue;
-        }
-        let c = share_c(share, n, n0);
-        let mut scores = vec![None; n_cands];
-        for &q in &live {
-            scores[q] = Some(score_of(c, look.means[q], mean_f32(&cont[q])));
-        }
-        let top = best_by_score(&scores, &live);
-        let mut keep = Vec::new();
-        for &q in &live {
-            if q == top {
-                keep.push(q);
-                continue;
-            }
-            let d: Vec<f32> = cont[top]
-                .iter()
-                .zip(cont[q].iter())
-                .map(|(x, y)| x - y)
-                .collect();
-            let sd = sample_sd(&d);
-            let lim = DROP_K * c * (sd + 5.0) / n.sqrt();
-            let gap = scores[top].unwrap_or(0.0) - scores[q].unwrap_or(0.0);
-            if gap <= lim {
-                keep.push(q);
-            }
-        }
-        live = keep;
+        live = drop_live(look, &live, &cont, n_cands, share, n0);
         if live.len() <= 1 {
             break;
         }
     }
     let carried = cands.iter().position(|c| c.carried);
-    let Some(fin) = finalize_live(&look.means, &cont, &live, carried, share, n0) else {
-        return None;
-    };
+    let fin = finalize_live(&look.means, &cont, &live, carried, share, n0)?;
     Some(RoundsResult {
         chosen: fin.chosen,
         score: fin.score,
@@ -558,7 +533,10 @@ fn finalize_live(
         let l = look_means.get(q).copied().unwrap_or(0.0);
         scores[q] = Some(score_of(cq, l, means[q].unwrap()));
     }
-    if live.iter().any(|&q| scores.get(q).copied().flatten().is_none()) {
+    if live
+        .iter()
+        .any(|&q| scores.get(q).copied().flatten().is_none())
+    {
         return None;
     }
     let best = best_by_score(&scores, live);
@@ -573,10 +551,7 @@ fn finalize_live(
             }
         }
     }
-    let n = cont
-        .get(live[0])
-        .map(|v| v.len() as f32)
-        .unwrap_or(0.0);
+    let n = cont.get(live[0]).map(|v| v.len() as f32).unwrap_or(0.0);
     Some(Finalize {
         chosen,
         score: scores[chosen].unwrap_or(look_means.get(chosen).copied().unwrap_or(0.0)),
@@ -596,9 +571,240 @@ struct Finalize {
     scores: Vec<Option<f32>>,
 }
 
+fn drop_live(
+    look: &LookResult,
+    live: &[usize],
+    cont: &[Vec<f32>],
+    n_cands: usize,
+    share: f32,
+    n0: f32,
+) -> Vec<usize> {
+    if live.len() <= 1 {
+        return live.to_vec();
+    }
+    let n = cont[live[0]].len() as f32;
+    if n < 1.0 {
+        return live.to_vec();
+    }
+    let c = share_c(share, n, n0);
+    let mut scores = vec![None; n_cands];
+    for &q in live {
+        scores[q] = Some(score_of(c, look.means[q], mean_f32(&cont[q])));
+    }
+    let top = best_by_score(&scores, live);
+    let mut keep = Vec::new();
+    for &q in live {
+        if q == top {
+            keep.push(q);
+            continue;
+        }
+        let d: Vec<f32> = cont[top]
+            .iter()
+            .zip(cont[q].iter())
+            .map(|(x, y)| x - y)
+            .collect();
+        let sd = sample_sd(&d);
+        let lim = DROP_K * c * (sd + 5.0) / n.sqrt();
+        let gap = scores[top].unwrap_or(0.0) - scores[q].unwrap_or(0.0);
+        if gap <= lim {
+            keep.push(q);
+        }
+    }
+    keep
+}
+
+pub(crate) const ROUNDS_STAGE: u32 = 2;
+
+thread_local! {
+    static CACHED_QUICK: RefCell<Option<(String, H0, H0)>> = const { RefCell::new(None) };
+}
+
+/// One continuation world: deal, apply the plan, play `rounds`, score.
+pub fn rounds_look_world(
+    spec: &str,
+    db: &CardDb,
+    origin: &State,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+) -> Result<f32, String> {
+    CACHED_QUICK.with(|slot| {
+        let mut g = slot.borrow_mut();
+        if g.as_ref().map(|(s, _, _)| s.as_str()) != Some(spec) {
+            let h = cached_h0(spec)?;
+            let mut q = h
+                .roundbot
+                .as_deref()
+                .ok_or_else(|| "rounds look needs roundbot=".to_string())?
+                .clone();
+            q.capture_line = true;
+            q.threads = 1;
+            *g = Some((spec.to_string(), h, q));
+        }
+        let Some((_, h, q)) = g.as_mut() else {
+            unreachable!();
+        };
+        let me = acting_player(origin);
+        let (v, _) = continuation_value(h, q, db, origin, me, plan, plan_seed, world, None);
+        Ok(v)
+    })
+}
+
+pub(super) struct JobRounds {
+    cands: Vec<Cand>,
+    look: LookResult,
+    plan_seed: u64,
+    live: Vec<usize>,
+    cont: Vec<Vec<f32>>,
+    next_world: u32,
+    roundw: u32,
+    share: f32,
+    n0: f32,
+    current: Vec<(u32, u32)>,
+    batch_ix: u32,
+    n_cont: u32,
+}
+
+impl JobRounds {
+    pub fn try_from_look(
+        h: &H0,
+        origin: &State,
+        me: PlayerId,
+        cands: Vec<Cand>,
+        look: LookResult,
+        plan_seed: u64,
+    ) -> Option<Self> {
+        if h.rounds == 0 {
+            return None;
+        }
+        h.roundbot.as_deref()?;
+        let selected = select_round_plans(&cands, &look, h.roundin, h.roundp.max(1) as usize);
+        if selected.len() < 2 {
+            return None;
+        }
+        let phase = endpts_phase(origin, me) as usize;
+        let share = h.roundshare.get(phase).copied().unwrap_or(0.0);
+        let n0 = if h.roundn0 > 0.0 {
+            h.roundn0
+        } else {
+            DEFAULT_ROUNDN0
+        };
+        let n_cands = cands.len();
+        Some(Self {
+            cands,
+            look,
+            plan_seed,
+            live: selected,
+            cont: vec![Vec::new(); n_cands],
+            next_world: 0,
+            roundw: h.roundw.max(1),
+            share,
+            n0,
+            current: Vec::new(),
+            batch_ix: 0,
+            n_cont: 0,
+        })
+    }
+
+    pub fn plan_seed(&self) -> u64 {
+        self.plan_seed
+    }
+
+    pub fn plan_actions(&self) -> Vec<Vec<Action>> {
+        self.cands.iter().map(|c| c.actions.clone()).collect()
+    }
+
+    pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
+        let batch = if self.batch_ix == 0 {
+            FIRST_BATCH
+        } else {
+            NEXT_BATCH
+        };
+        let end = (self.next_world + batch).min(self.roundw);
+        let mut tasks = Vec::new();
+        for w in self.next_world..end {
+            for &q in &self.live {
+                tasks.push((q as u32, w));
+            }
+        }
+        self.current = tasks.clone();
+        tasks
+    }
+
+    pub fn provide(&mut self, values: &[f32], abort: bool) -> Result<LookAdvance, String> {
+        if values.len() != self.current.len() {
+            return Err(format!(
+                "rounds provide {} values for {} tasks",
+                values.len(),
+                self.current.len()
+            ));
+        }
+        for ((q, _), &v) in self.current.iter().zip(values.iter()) {
+            let qi = *q as usize;
+            self.cont[qi].push(v);
+            self.n_cont += 1;
+        }
+        let n_worlds = if self.live.is_empty() {
+            0
+        } else {
+            self.current.len() as u32 / self.live.len() as u32
+        };
+        self.next_world += n_worlds;
+        self.batch_ix += 1;
+        self.current.clear();
+        if self.live.len() > 1 && self.next_world < self.roundw && !self.live.is_empty() {
+            self.live = drop_live(
+                &self.look,
+                &self.live,
+                &self.cont,
+                self.cands.len(),
+                self.share,
+                self.n0,
+            );
+        }
+        if abort || self.next_world >= self.roundw || self.live.len() <= 1 {
+            return Ok(LookAdvance::Choose);
+        }
+        let tasks = self.next_tasks();
+        if tasks.is_empty() {
+            return Ok(LookAdvance::Choose);
+        }
+        Ok(LookAdvance::Tasks {
+            stage: ROUNDS_STAGE,
+            tasks,
+        })
+    }
+
+    pub fn finish(self) -> Option<RoundsResult> {
+        let carried = self.cands.iter().position(|c| c.carried);
+        let fin = finalize_live(
+            &self.look.means,
+            &self.cont,
+            &self.live,
+            carried,
+            self.share,
+            self.n0,
+        )?;
+        Some(RoundsResult {
+            chosen: fin.chosen,
+            score: fin.score,
+            explain: RoundsExplain {
+                share: fin.share,
+                look_changed: fin.chosen != self.look.chosen,
+                continuations: self.n_cont,
+                searches: 0,
+            },
+            means: fin.means,
+            counts: fin.counts,
+            scores: fin.scores,
+        })
+    }
+}
+
 /// Old (buggy) choice: every plan with any continuation, all scored with the
 /// survivors' `c`. Used only to prove a dropped plan can steal the pick.
 #[cfg(test)]
+#[allow(clippy::needless_range_loop)]
 fn stale_shared_c_choice(
     look_means: &[f32],
     cont: &[Vec<f32>],
@@ -676,10 +882,13 @@ mod finalize_tests {
         let fin = finalize_live(&look, &cont, &live, Some(1), share, n0).expect("live");
         assert_eq!(fin.chosen, 0);
         assert!(
-            (fin.scores[0].unwrap() - fin.scores[1].unwrap()).abs() < 2.0
-                || stale == Some(1),
+            (fin.scores[0].unwrap() - fin.scores[1].unwrap()).abs() < 2.0 || stale == Some(1),
             "carried would steal with slack if still considered"
         );
-        assert_eq!(stale, Some(1), "old choice keeps carried slack on a dropped plan");
+        assert_eq!(
+            stale,
+            Some(1),
+            "old choice keeps carried slack on a dropped plan"
+        );
     }
 }

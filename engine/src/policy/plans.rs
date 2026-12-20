@@ -3,16 +3,17 @@
 
 use super::super::{root_agg_spread, Deal, SearchStats, WorldSearchResult, H0};
 use super::bestof::{bot_plan_view_key, mix_seed, own_turn_bot_decision};
+use super::rounds;
 use crate::action::{acting_player, to_neutral, Action};
 use crate::apply::{apply, legal_actions};
 use crate::db::CardDb;
 use crate::determinize::determinize_block_hand;
 use crate::ids::PlayerId;
 use crate::policy::explain::{ChoosePath, ExplainRecord, PlanCandExplain, PlansExplain};
-use super::rounds;
 use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
+use std::cell::RefCell;
 
 #[allow(dead_code)]
 pub const DEFAULT_PLANW: u32 = 24;
@@ -975,8 +976,10 @@ pub(super) fn after_search(
                 c.round_count = rr.counts.get(i).copied().unwrap_or(0);
                 c.score = rr.scores.get(i).copied().flatten();
             }
-            h.stats.rounds_continuations += u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
-            h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
+            h.stats.rounds_continuations +=
+                u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
+            h.stats.rounds_searches +=
+                u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
         }
     }
     let first = &cands[chosen].actions[0];
@@ -1057,7 +1060,7 @@ pub(super) struct JobLook {
     prune_extra: f32,
 }
 
-pub(super) enum LookAdvance {
+pub(crate) enum LookAdvance {
     Tasks { stage: u32, tasks: Vec<(u32, u32)> },
     Choose,
 }
@@ -1093,6 +1096,20 @@ impl JobLook {
 
     pub fn plan_actions(&self) -> Vec<Vec<Action>> {
         self.cands.iter().map(|c| c.actions.clone()).collect()
+    }
+
+    pub fn cands(&self) -> &[Cand] {
+        &self.cands
+    }
+
+    pub fn look_result(&self) -> LookResult {
+        let (means, counts) = self.means_counts();
+        LookResult {
+            chosen: self.choose(),
+            means,
+            counts,
+            live: self.live.clone(),
+        }
     }
 
     pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
@@ -1178,6 +1195,29 @@ impl JobLook {
     }
 }
 
+thread_local! {
+    static CACHED_SPEC: RefCell<Option<(String, H0)>> = const { RefCell::new(None) };
+}
+
+/// Last-used h0 spec, parsed once per distinct string on this thread.
+pub fn cached_h0(spec: &str) -> Result<H0, String> {
+    CACHED_SPEC.with(|slot| {
+        let mut g = slot.borrow_mut();
+        if let Some((s, h)) = g.as_ref() {
+            if s == spec {
+                return Ok(h.clone());
+            }
+        }
+        let h = match crate::policy::AnyPolicy::parse_spec(spec) {
+            Ok(crate::policy::AnyPolicy::H0(h)) => h,
+            Ok(_) => return Err("requires an h0 spec".into()),
+            Err(e) => return Err(e),
+        };
+        *g = Some((spec.to_string(), h.clone()));
+        Ok(h)
+    })
+}
+
 /// One look world: deal, apply the plan, score the end (`plans` judge).
 pub fn plans_look_world(
     spec: &str,
@@ -1187,11 +1227,7 @@ pub fn plans_look_world(
     plan_seed: u64,
     world: u32,
 ) -> Result<f32, String> {
-    let h = match crate::policy::AnyPolicy::parse_spec(spec) {
-        Ok(crate::policy::AnyPolicy::H0(h)) => h,
-        Ok(_) => return Err("plans look requires an h0 spec".into()),
-        Err(e) => return Err(e),
-    };
+    let h = cached_h0(spec)?;
     let me = acting_player(origin);
     Ok(value_one_world(
         &h, db, origin, me, plan, plan_seed, world, None, None, None,
@@ -1378,10 +1414,38 @@ pub(super) fn finish_job_look(
     look: &JobLook,
     search_roots: &[u64],
     search_deal: Option<u64>,
+    rounds: Option<rounds::RoundsResult>,
 ) -> usize {
-    let chosen = look.choose();
+    let mut chosen = look.choose();
     let (means, counts) = look.means_counts();
-    let judged = means.get(chosen).copied().unwrap_or(look.search_v);
+    let mut judged = means.get(chosen).copied().unwrap_or(look.search_v);
+    let mean_opts: Vec<Option<(f32, u32)>> = means
+        .iter()
+        .zip(counts.iter())
+        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
+        .collect();
+    let look_ix = legal_index(legal, &look.cands[chosen].actions[0]).unwrap_or(look.search_pick);
+    let mut pe = PlansExplain {
+        followed: false,
+        candidates: cand_explain(state, &look.cands, &mean_opts, chosen),
+        chosen,
+        look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
+        rounds: None,
+    };
+    if let Some(rr) = rounds {
+        chosen = rr.chosen;
+        judged = rr.score;
+        pe.chosen = chosen;
+        pe.rounds = Some(rr.explain);
+        for (i, c) in pe.candidates.iter_mut().enumerate() {
+            c.round_mean = rr.means.get(i).copied().flatten();
+            c.round_count = rr.counts.get(i).copied().unwrap_or(0);
+            c.score = rr.scores.get(i).copied().flatten();
+        }
+        h.stats.rounds_continuations +=
+            u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
+        h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
+    }
     let first = &look.cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(look.search_pick);
     let steps = install_from_world0(
@@ -1404,19 +1468,9 @@ pub(super) fn finish_job_look(
     } else {
         h.plans_runtime.plan = None;
     }
-    let mean_opts: Vec<Option<(f32, u32)>> = means
-        .iter()
-        .zip(counts.iter())
-        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
-        .collect();
     let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
-    h.plans_runtime.last_explain = Some(PlansExplain {
-        followed: false,
-        candidates: cand_explain(state, &look.cands, &mean_opts, chosen),
-        chosen,
-        look_changed,
-        rounds: None,
-    });
+    pe.look_changed = look_changed;
+    h.plans_runtime.last_explain = Some(pe);
     h.last_value = Some(judged);
     ix
 }

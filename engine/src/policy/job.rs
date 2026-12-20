@@ -1154,6 +1154,7 @@ pub struct H0Job {
     pending_kill_roll: Option<KillRollOutcome>,
     rng: Option<Xoshiro256ss>,
     look: Option<plans::JobLook>,
+    rounds: Option<rounds::JobRounds>,
     carried: Option<Vec<Action>>,
     held_explain: Option<ExplainRecord>,
     search_pick: Option<usize>,
@@ -1770,6 +1771,7 @@ impl H0Job {
             pending_kill_roll: None,
             rng: Some(rng),
             look: None,
+            rounds: None,
             carried: None,
             held_explain: None,
             search_pick: None,
@@ -1819,6 +1821,7 @@ impl H0Job {
             pending_kill_roll: None,
             rng: None,
             look: None,
+            rounds: None,
             carried: None,
             held_explain: None,
             search_pick: None,
@@ -2152,14 +2155,17 @@ impl H0Job {
         Ok((job, step))
     }
 
-    /// Feed look (or later-stage) values, in task order. `abort` ends the look
-    /// after this batch (Max turn guard).
+    /// Feed look (or later-stage) values, in task order. `abort` ends the
+    /// current stage after this batch (Max turn guard).
     pub fn provide_tasks(
         &mut self,
         db: &CardDb,
         values: &[f32],
         abort: bool,
     ) -> Result<JobStep, String> {
+        if self.rounds.is_some() {
+            return self.provide_round_tasks(db, values, abort);
+        }
         let look = self
             .look
             .as_mut()
@@ -2179,34 +2185,113 @@ impl H0Job {
                 })
             }
             plans::LookAdvance::Choose => {
-                let look = self.look.take().unwrap();
-                let me = self.me;
-                let roots = self.root_world_seeds.clone();
-                let deal = self.deal_seed;
-                let h = self.owned.as_mut().ok_or("provide_tasks needs h0")?;
-                let pick = plans::finish_job_look(
-                    h,
-                    db,
-                    &self.state,
-                    me,
-                    &self.legal,
-                    &look,
-                    &roots,
-                    deal,
-                );
-                if let Some(pe) = h.plans_runtime.last_explain().cloned() {
-                    if let Some(rec) = &mut self.held_explain {
-                        rec.plans = Some(pe);
+                if !abort {
+                    if let Some(step) = self.try_begin_rounds() {
+                        return Ok(step);
                     }
                 }
-                if let Some(rec) = self.held_explain.take() {
-                    h.explain = Some(rec);
-                }
-                self.done_index = Some(pick);
-                self.done_value = h.last_value;
-                self.drive = JobDrive::Done;
-                Ok(JobStep::done(pick, h.last_value))
+                self.finish_look_choice(db, None)
             }
         }
+    }
+
+    fn try_begin_rounds(&mut self) -> Option<JobStep> {
+        let look = self.look.as_ref()?;
+        let h = self.owned.as_ref()?;
+        let mut jr = rounds::JobRounds::try_from_look(
+            h,
+            &self.state,
+            self.me,
+            look.cands().to_vec(),
+            look.look_result(),
+            look.plan_seed(),
+        )?;
+        let tasks = jr.next_tasks();
+        if tasks.is_empty() {
+            return None;
+        }
+        let plan_seed = jr.plan_seed();
+        let plans = encode_plan_lists(&jr.plan_actions());
+        let stage = rounds::ROUNDS_STAGE;
+        self.rounds = Some(jr);
+        Some(JobStep::Tasks {
+            stage,
+            plan_seed,
+            plans,
+            tasks: tasks
+                .into_iter()
+                .map(|(plan, world)| PlanTask { stage, plan, world })
+                .collect(),
+        })
+    }
+
+    fn provide_round_tasks(
+        &mut self,
+        db: &CardDb,
+        values: &[f32],
+        abort: bool,
+    ) -> Result<JobStep, String> {
+        let r = self
+            .rounds
+            .as_mut()
+            .ok_or_else(|| "provide_tasks without an open rounds".to_string())?;
+        match r.provide(values, abort)? {
+            plans::LookAdvance::Tasks { stage, tasks } => {
+                let plan_seed = r.plan_seed();
+                let plans = encode_plan_lists(&r.plan_actions());
+                Ok(JobStep::Tasks {
+                    stage,
+                    plan_seed,
+                    plans,
+                    tasks: tasks
+                        .into_iter()
+                        .map(|(plan, world)| PlanTask { stage, plan, world })
+                        .collect(),
+                })
+            }
+            plans::LookAdvance::Choose => {
+                let jr = self.rounds.take().unwrap();
+                let rr = jr.finish();
+                self.finish_look_choice(db, rr)
+            }
+        }
+    }
+
+    fn finish_look_choice(
+        &mut self,
+        db: &CardDb,
+        rounds: Option<rounds::RoundsResult>,
+    ) -> Result<JobStep, String> {
+        let look = self
+            .look
+            .take()
+            .ok_or_else(|| "finish look without an open look".to_string())?;
+        let me = self.me;
+        let roots = self.root_world_seeds.clone();
+        let deal = self.deal_seed;
+        let h = self.owned.as_mut().ok_or("provide_tasks needs h0")?;
+        let pick = plans::finish_job_look(
+            h,
+            db,
+            &self.state,
+            me,
+            &self.legal,
+            &look,
+            &roots,
+            deal,
+            rounds,
+        );
+        if let Some(pe) = h.plans_runtime.last_explain().cloned() {
+            if let Some(rec) = &mut self.held_explain {
+                rec.plans = Some(pe);
+            }
+        }
+        if let Some(rec) = self.held_explain.take() {
+            h.explain = Some(rec);
+        }
+        self.done_index = Some(pick);
+        self.done_value = h.last_value;
+        self.drive = JobDrive::Done;
+        Ok(JobStep::done(pick, h.last_value))
     }
 }
