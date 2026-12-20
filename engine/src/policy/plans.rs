@@ -574,8 +574,10 @@ fn merge_equivalent_plans(
                 survivor.actions = cands[j].actions.clone();
             }
         }
-        // Explain (and tests) mark the carried plan as worlds=0 even when it
-        // merged with a search candidate that had a positive world count.
+        // worlds=0 is how explain (and tests) mark the carried plan. Merge
+        // keeps the first of the group, which is usually a search candidate
+        // with a positive world count; without this the carried rest would
+        // still be chosen and judged, but would no longer show as carried.
         if survivor.carried {
             survivor.worlds = 0;
         }
