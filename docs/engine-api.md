@@ -239,6 +239,7 @@ fn determinize_block(
     info: Info, open_stats: Option<&mut OpenStats>, block: bool,
     hread: Option<HreadDeal>,
 ) -> State;
+fn determinize_block_hand(…, hand: Option<HandDeal>) -> State;  // same as block; `None` is bit-identical
 ```
 
 The engine stays perfect-information. `encode` masks. The bot is given the
@@ -513,6 +514,27 @@ tail reshuffle, and explain omits `deal_seed` even if `deal=block` is set.
 When `hread` is on but there are no unknown hand cards (`h = 0`), the
 `hread=off` shuffle path runs so deck order still varies per root seed.
 
+With `hand=<name|path>` (opt-in; default off), `info=open`, `info=draws`
+and `info=fair` deal the opponent's unknown hand by exact weighted
+combination sampling: the probability of a hand is proportional to the
+product of per-card weights `w_i = exp(log-weight)`. Built-in name
+`h0-hand-v1` (230 cards); a path loads a JSON table of the same shape.
+Column = `min(10, opponent pp_max + 1) - 1`. Ids missing from `cards` use
+`cost[base_cost]`. Under `info=open` the pool is the unknown hand, the
+deck, and the hidden removed cards (canon-sorted); fused hosts and
+publicly known cards stay in the hand in every world; `hand_since` is
+copied onto the filled slots as today; cards not picked are shuffled
+from `root_seed` and fill the deck first, then the hidden slots. Under
+`info=draws` / `info=fair` publicly known cards (`stay`) are in the hand
+in every world and the remainder is shuffled from `root_seed` as in the
+block deal today. Mulligan positions stay uniform. `info=all` accepts the
+key and leaves the true hidden state unchanged. `hand=` with `hread=on`
+is a parse error. Under `deal=block`, world `r` still draws an exact
+sample; each block of 8 worlds covers `[0, 1)` evenly per card. A world's
+deal depends only on `(root_seed, deal_seed, r)`, not on `k`, the other
+worlds, or the worker. [`determinize_block_hand`] is the entry;
+`hand=None` is bit-identical to [`determinize_block`].
+
 ## Policy (M5)
 
 ```text
@@ -656,7 +678,7 @@ non-default `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
 allocator is the pre-#46 root-major spend, `info=fair` / `info=draws`
 / `info=all` when the information regime is not the default `open`,
 `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the mulligan mode is
-not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), `endpts=<name|path>` when set, and any non-default weight, or the short
+not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), `endpts=<name|path>` when set, `hand=<name|path>` when set, and any non-default weight, or the short
 names). `"h0"` still round-trips to `"h0"`. `by_name` is
 `parse_spec(name).ok()`; `names()` stays
 `["random", "first-legal", "h0"]` so the WASM client's bot list does not
@@ -733,6 +755,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `wbase` | — | explicit turn base (`u64`); implies turn-stable worlds and skips the cache (for per-call policies such as `bot_action*`) |
 | `lostrank` | 0 | lost-turn tie-break budget. When every scored candidate's aggregate is `≤ −wv + ε` (all lost in every world), re-score each line on the same roots with the opponent reply and lethal stand-in off, spending at most `lostrank` nodes outside `node_cap`, and pick the best aggregate. `0` = off (today) |
 | `deal` | `indep` | opponent unknown-hand dealing across roots. `indep` (default) = independent shuffle per root (today). `block` = one shared shuffle per decision; world `i` takes the `i`th consecutive block of unknown hand cards. With `wseed=turn` or `wbase`, `deal_seed` is the `(k+1)`-th `next_u64()` from `Xoshiro256ss::from_seed(base)`; otherwise one extra draw from the caller rng after the world seeds. Free at play time |
+| `hand` | off | weighted opponent-hand deal (`info=open` / `draws` / `fair`). `h0-hand-v1` (embedded) or a path to a `hand` JSON table (`cards` then `cost` log-weights, column = `min(10, opp.pp_max+1)-1`). Exact product-of-weights sampling; mulligan stays uniform. Refused with `hread=on`. No effect under `info=all`. Default off — play is byte-identical to today |
 | `osteps` | 6 | greedy-line steps before a forced `EndTurn`; hard stop is `osteps+3` (default 9) |
 | `wv` | 80 | saturation bound on every accumulated value (`finite` clamps to ±`wv`); a detected opponent lethal returns exactly `-wv` |
 | `pess` | 0 | pessimism weight on the root aggregation: `(1-pess)*mean + pess*worst` over the K determinizations. `0` is today's mean (that path is the existing expression, not a blend). No default changed; a flip needs the owner's yardstick |
@@ -1358,7 +1381,8 @@ every deck id. `State: Send` and `CardDb: Sync` so rayon can share one db.
 | `Game.bot_action(policy, seed) -> dict` | One NeutralAction for the acting player (`by_name` + `policy_rng` + `choose`). |
 | `Game.bot_action_value(policy, seed) -> dict` | Same decision as `bot_action`, plus `{"action": NeutralAction, "value": float \| None}` where `value` is the policy's `last_value()` after `choose` (`None` for policies that do not search, e.g. `random`). |
 | `Game.bot_action_explain(policy, seed) -> dict` | Same decision as `bot_action_value` for `h0` specs, plus a per-candidate explain record (see below). Non-`h0` policies return `{"chosen": NeutralAction, "path": "opaque"}`. Recording does not change the chosen action or node count. |
-| `Game.sample_opponent_hands(policy, seed, n) -> list[list[str]]` | `n` sampled opponent hands (card ids) for the side to move's opponent under the policy's `info`, `deal`, and `hread` settings. Root seeds match `H0::choose`. `h0` only. |
+| `Game.sample_opponent_hands(policy, seed, n) -> list[list[str]]` | `n` sampled opponent hands (card ids) for the side to move's opponent under the policy's `info`, `deal`, `hread`, and `hand` settings. Root seeds match `H0::choose`. `h0` only. |
+| `Game.determinize(policy, seed) -> Game` | Hidden cards resampled from the side to move's perspective under the policy's `info` / `deal` / `hand` (single-world `determinize_block_hand`; `h0` only). Refuses `hread`. |
 | `arena.forced_lethal(game, budget, det=False) -> dict` | Within-turn solver (`verdict`, `nodes`, optional `line` / `rng_dependent`). `det=True` is `forced_lethal_det`. |
 | `arena.play_random(db, seed, deck_a, deck_b, first="coin") -> dict` | `{winner, turns, actions, first}`. Random-legal + `policy_rng`. |
 | `arena.matchup(db, decks, games, seed, policy="random", threads=None, policy_a=None, policy_b=None, first="alternate", records=False, export=None, export_epsilon=0.0, encoding=1, game_offset=0, record_games=False) -> dict` | Every ordered pair including mirrors. `policy_a` / `policy_b` default to `policy` and accept any `parse_spec` string (a bad spec raises `ValueError` with the parser message). `first`: `"alternate"` (default) — game `g` of every pair is `First::A` when `g` is even and `First::B` when odd, so seats are mirrored at equal counts; `"coin"` — today's `First::Coin` (the game seed decides); `"a"` / `"b"`. Seeds are unchanged: `game_seed(seed, pair_index, game_index)` where `game_index` is the per-pair game index `g`; both seats share `policy_rng(game seed)` as the bench does. Optional `game_offset=K` (default `0`) plays indices `K..K+games−1` instead of `0..games−1` (same seed, first player, and `records[].g`); `export` with `K>0` is refused. `record_games` with `export=<dir>` is refused (export games use a separate play path). When `K>0`, the JSON includes `"game_offset": K`; `K=0` is byte-identical to before. Per pair `{games, a_wins, b_wins, draws, first_player_wins, a_games_as_first, a_wins_as_first, mean_turns, mean_actions, end}` where `draws = games − a_wins − b_wins` and `end` counts `{lethal, deckout, turn_cap, action_cap, no_legal, illegal}`. Top level: `seed, games, policy_a, policy_b, first, threads, matrix`. With `records=True`, a list `records` in job order of `{a, b, g, seed, first, winner, turns, actions, end, mull_a, mull_b}` (deck names, `"a"`/`"b"`/`None`, end reason as a string). `mull_a` / `mull_b` are each `{"hand": ["<id>", …], "swap": [bool, bool, bool, bool]}` or `null` (pre-mulligan hand in slot order and the confirm mask). With `record_games=True`, each record also has `chosen`, `paths` (path codes), `values` (`null` = NaN), and `final_hash` (16 hex digits) in the Python return dict; `matchup.py` strips those four keys from `--out`'s `records` and writes them only to the `--record-games` archive. The return dict includes `game_records` for drivers (not written to `--out` JSON by `matchup.py`). With `records=False` and `record_games=False` the output is byte-identical to before these fields were added. Same seed + same thread count → identical output including `records`; `threads=1` equals `threads=None`. `export=None` (default) is byte-identical to today — no extra files, no `"export"` key. `export=<dir>` writes training-sample shards (see Training samples (M5b)) and adds `"export": {dir, samples, games}`; `export_epsilon` is ε-greedy exploration on those games (inner policy still asked first). |
@@ -1407,6 +1431,7 @@ For `h0`, the dict also carries:
 | `deal` | str | `indep` or `block` (`deal=` spec key). |
 | `deal_seed` | int \| null | Shared shuffle seed when `deal=block`; absent when `deal=indep`. |
 | `hread` | object \| null | When `hread` is on: `{eps_fa, eps_s, delta, m}`. Absent when off. |
+| `hand` | str \| null | Weighted-hand model name when `hand=` is on. Absent when off. |
 | `lost_rerank` | object \| null | When `lostrank>0` re-ranked a lost turn: `{aggregates, nodes, chosen_index}` (`aggregates` in candidate order; `chosen_index` is the legal index picked). Absent when the trigger did not fire. |
 | `fuse_dropped` | int | Root fuse candidates dropped when `fuseguard=1` (`0` when off). |
 | `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index, cards?}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. `cards` is present only with `mullcards=` when the player's list is in the table (scores per legal index); `values` stays the leaf means without those scores. Absent for other mulligan modes. |

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{acting_player, Action};
 use crate::apply::legal_actions;
 use crate::db::CardDb;
-use crate::determinize::{determinize_block, OpenStats};
+use crate::determinize::{determinize_block_hand, OpenStats};
 use crate::ids::PlayerId;
 use crate::policy::AnyPolicy;
 use crate::rng::{policy_rng, Xoshiro256ss};
@@ -272,6 +272,7 @@ fn pick_after_world_merge(
                 wbase_used,
                 root_world_seeds,
                 h.hread_deal(),
+                h.hand_deal(),
                 db,
                 roots,
                 state,
@@ -1152,7 +1153,7 @@ fn prepare_roots(
     for (world, seed) in world_seeds.into_iter().enumerate() {
         if h.info == Info::Open {
             let mut open = OpenStats::default();
-            roots.push(determinize_block(
+            roots.push(determinize_block_hand(
                 state,
                 me,
                 seed,
@@ -1162,11 +1163,12 @@ fn prepare_roots(
                 Some(&mut open),
                 block,
                 h.hread_deal(),
+                h.hand_deal(),
             ));
             h.stats.open_hidden += u64::from(open.hidden);
             h.stats.open_hosts += u64::from(open.hosts);
         } else {
-            roots.push(determinize_block(
+            roots.push(determinize_block_hand(
                 state,
                 me,
                 seed,
@@ -1176,6 +1178,7 @@ fn prepare_roots(
                 None,
                 block,
                 h.hread_deal(),
+                h.hand_deal(),
             ));
         }
     }

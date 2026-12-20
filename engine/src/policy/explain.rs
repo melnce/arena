@@ -247,6 +247,9 @@ pub struct ExplainRecord {
     pub deal_seed: Option<u64>,
     /// Hand-reading deal weights when `hread` is on; absent otherwise.
     pub hread: Option<HreadExplain>,
+    /// Weighted-hand model name when `hand=` is on; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hand: Option<String>,
     /// Leaf mulligan scoring when `mull=leaf`; absent for other modes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mull: Option<MullExplainRecord>,
@@ -294,6 +297,7 @@ impl ExplainRecord {
             deal: "indep".to_string(),
             deal_seed: None,
             hread: None,
+            hand: None,
             mull: None,
             endpts: None,
         }
