@@ -14,6 +14,14 @@ export const STORED_SERVED_CHEAT = "served:cheat";
 export const MAX_POLICY_LABEL =
   "Max (very slow, up to about five minutes per turn)";
 
+/** Specs served until `ocut=1` landed on DEFAULT_*. Saved menu choices map to the current strings. */
+export const FORMER_SERVED_STRONG =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+export const FORMER_SERVED_MAX =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+export const FORMER_SERVED_CHEAT =
+  "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,net=h0-value-v106";
+
 export function resolveStoredBotPolicy(
   stored: string | null,
   allowed: Set<string>,
@@ -25,6 +33,9 @@ export function resolveStoredBotPolicy(
   if (stored === STORED_SERVED_STRONG) return servedStrong;
   if (stored === STORED_SERVED_MAX) return servedMax;
   if (stored === STORED_SERVED_CHEAT) return servedCheat;
+  if (stored === FORMER_SERVED_STRONG) return servedStrong;
+  if (stored === FORMER_SERVED_MAX) return servedMax;
+  if (stored === FORMER_SERVED_CHEAT) return servedCheat;
   if (stored && allowed.has(stored)) return stored;
   if (
     stored &&
