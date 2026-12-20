@@ -1,6 +1,7 @@
 //! H0 decision job: one `choose` split into steps for multi-instance wasm workers.
 
 pub(crate) mod bestof;
+pub(crate) mod plans;
 
 use std::collections::HashMap;
 
@@ -291,6 +292,7 @@ fn run_alloc_world_searches(
             h.horizon,
             h.hres,
             recording,
+            h.plans > 0,
         )
     };
     let kstop_on = h.kstop > 0.0 && mode == JobExecMode::Direct && h.alloc == Alloc::World;
@@ -647,6 +649,9 @@ fn pick_after_world_merge(
     h.stats.pairs_skipped += pairs_skipped_add;
     h.stats.unscored += unscored_inc;
     h.last_value = Some(pick_last_value);
+    if lost_rerank_rec.is_some() {
+        h.plans_block_look = true;
+    }
     if let Some(rec) = explain_rec {
         rec.chosen_index = chosen;
         let did_lost_rerank = lost_rerank_rec.is_some();
@@ -690,6 +695,7 @@ fn run_h0_decision_mode(
 ) -> usize {
     h.last_value = None;
     h.last_path = None;
+    h.plans_block_look = false;
     h.bind_endpts_base(db, state, acting_player(state));
     if mode != JobExecMode::ViaJobPostKill {
         h.stats.decisions += 1;
@@ -709,8 +715,12 @@ fn run_h0_decision_mode(
         if let Some(ix) = bestof::try_bestof_choose(h, db, state, legal, rng) {
             return ix;
         }
+        if let Some(ix) = plans::try_plans_follow(h, db, state, legal, recording) {
+            return ix;
+        }
     }
     if legal.len() <= 1 {
+        plans::drop_plans_on_shortcut(h);
         if recording {
             let mut rec =
                 ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
@@ -723,6 +733,7 @@ fn run_h0_decision_mode(
         return 0;
     }
     if matches!(state.phase, Phase::Mulligan { .. }) {
+        plans::drop_plans_on_shortcut(h);
         let idx = h.choose_mulligan(db, state, legal, rng);
         if recording {
             let mut rec = ExplainRecord::new(ChoosePath::Mulligan, 0, h.node_cap, h.alloc_label());
@@ -775,17 +786,20 @@ fn run_h0_decision_mode(
                 p.wbase_reused,
             ),
             Err(JobStep::Done { index, value }) => {
+                plans::drop_plans_on_shortcut(h);
                 h.last_value = value;
                 h.last_path = Some(ChoosePath::SingleLegal);
                 return index as usize;
             }
             Err(_) => {
+                plans::drop_plans_on_shortcut(h);
                 h.last_path = Some(ChoosePath::SingleLegal);
                 return 0;
             }
         }
     };
     if cand.is_empty() {
+        plans::drop_plans_on_shortcut(h);
         if recording {
             let mut rec =
                 ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
@@ -799,6 +813,7 @@ fn run_h0_decision_mode(
         return 0;
     }
     if cand.len() == 1 {
+        plans::drop_plans_on_shortcut(h);
         if recording {
             let mut rec =
                 ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
@@ -872,6 +887,7 @@ fn run_h0_decision_mode(
             }
         };
         if let Some((idx, path)) = kill {
+            plans::drop_plans_on_shortcut(h);
             h.last_value = Some(h.wv);
             h.last_path = Some(path);
             if let Some(rec) = &mut explain_rec {
@@ -912,7 +928,8 @@ fn run_h0_decision_mode(
     // apply) was the 8× regression vs pre-R2 greedy. Immediate wins are
     // still taken; constructed lethals use `H0::default()`.
     let mut lethal_spent = None;
-    let pick = if h.depth <= 2 {
+    let mut plan_pairs = Vec::new();
+    let mut pick = if h.depth <= 2 {
         if let Some(rec) = &mut explain_rec {
             rec.path = ChoosePath::OnePly;
         }
@@ -968,8 +985,9 @@ fn run_h0_decision_mode(
             let mut attempted = 0u64;
             let nodes_after_lethal = nodes;
             let mut cap_exhausted = false;
+            let mut world_results = Vec::new();
             if h.alloc == Alloc::World {
-                let (world_results, world_nodes_sum) = run_alloc_world_searches(
+                let (wr, world_nodes_sum) = run_alloc_world_searches(
                     h,
                     mode,
                     db,
@@ -991,6 +1009,7 @@ fn run_h0_decision_mode(
                     &mut best,
                     &mut votes,
                 );
+                world_results = wr;
                 nodes = nodes_after_lethal + world_nodes_sum;
                 if h.kstop > 0.0 && mode == JobExecMode::Direct {
                     let scored = world_results.len() as u64;
@@ -1156,7 +1175,7 @@ fn run_h0_decision_mode(
                 0
             };
 
-            pick_after_world_merge(
+            let chosen = pick_after_world_merge(
                 h,
                 db,
                 state,
@@ -1180,9 +1199,34 @@ fn run_h0_decision_mode(
                 &mut explain_rec,
                 &mut explain_cands,
                 &mut dec_stats,
-            )
+            );
+            if h.plans > 0 {
+                plan_pairs = plans::collect_plan_pairs(&world_results, &acc, &n, &worst, &best, h);
+            }
+            chosen
         }
     };
+    if h.plans > 0 {
+        pick = plans::after_search(
+            h,
+            db,
+            state,
+            legal,
+            rng,
+            me,
+            pick,
+            &plan_pairs,
+            &subset,
+            &cand,
+            &root_world_seeds,
+            deal_seed,
+        );
+        if let Some(pe) = h.plans_runtime.last_explain().cloned() {
+            if let Some(rec) = &mut explain_rec {
+                rec.plans = Some(pe);
+            }
+        }
+    }
     h.stats.nodes += u64::from(nodes);
     if nodes >= h.node_cap {
         h.stats.cap_hits += 1;
@@ -1254,6 +1298,7 @@ impl WorldOutcome {
 
     fn to_search_result(&self) -> WorldSearchResult {
         WorldSearchResult {
+            r: self.r as usize,
             acc: self.acc_bits.iter().map(|b| f32_from_bits(*b)).collect(),
             n: self.n.clone(),
             worst: self.worst_bits.iter().map(|b| f32_from_bits(*b)).collect(),
@@ -1267,6 +1312,7 @@ impl WorldOutcome {
             attempted: self.attempted,
             skipped_worlds: self.skipped_worlds,
             explain: Vec::new(),
+            plan_pvs: Vec::new(),
         }
     }
 }
@@ -1331,6 +1377,12 @@ fn parse_h0_spec(spec: &str) -> Result<H0, String> {
                 return Err(format!(
                     "h0 job mode does not support bestof>1 (got bestof={})",
                     h.bestof
+                ));
+            }
+            if h.plans > 0 {
+                return Err(format!(
+                    "h0 job mode does not support plans>0 (got plans={})",
+                    h.plans
                 ));
             }
             Ok(h)
@@ -1698,6 +1750,7 @@ pub fn world(
         h.horizon,
         h.hres,
         h.explain_armed,
+        false,
     );
     Ok(WorldOutcome::from_wr(r as u32, &wr))
 }

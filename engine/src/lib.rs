@@ -80,7 +80,10 @@ pub use policy::{
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, CALGE, CRYSTALSPAWN,
     DEPTHS, H0, NUMBER_NAMES, SHYMM, SHYMM_CREST, THESTAE, THESTAE_CREST,
 };
-pub use policy::{bot_plan_view_eq, bot_plan_view_key};
+pub use policy::{
+    apply_plan, bot_plan_view_eq, bot_plan_view_key, deal_plan_world, mix_seed, own_part,
+    plan_end_value, PlanCandExplain, PlanPair, PlansExplain,
+};
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
 pub use snapshot::{hash, snapshot, snapshot_json};

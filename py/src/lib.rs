@@ -13,7 +13,7 @@ mod play;
 mod policy_cache;
 
 use convert::{deck_counts_from_value, py_to_value};
-use game::{load_cards, play_random, PyCardDb, PyGame};
+use game::{load_cards, play_random, PyBot, PyCardDb, PyGame};
 use lethal::py_forced_lethal;
 use matchup::py_matchup;
 use policy_cache::policy_cache_len;
@@ -36,6 +36,7 @@ fn arena(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("Illegal", m.py().get_type::<Illegal>())?;
     m.add_class::<PyCardDb>()?;
     m.add_class::<PyGame>()?;
+    m.add_class::<PyBot>()?;
     m.add_function(wrap_pyfunction!(load_cards, m)?)?;
     m.add_function(wrap_pyfunction!(play_random, m)?)?;
     m.add_function(wrap_pyfunction!(py_matchup, m)?)?;

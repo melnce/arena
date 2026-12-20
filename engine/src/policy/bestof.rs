@@ -441,7 +441,7 @@ fn anonymous_hidden(id: u32) -> CardInstance {
     c
 }
 
-fn own_turn_bot_decision(state: &State, me: crate::ids::PlayerId) -> bool {
+pub(super) fn own_turn_bot_decision(state: &State, me: crate::ids::PlayerId) -> bool {
     if matches!(state.phase, Phase::Mulligan { .. }) {
         return false;
     }
