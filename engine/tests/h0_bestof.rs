@@ -1,11 +1,17 @@
 //! `bestof` whole-turn planning keys and behaviour.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use arena_engine::{
-    apply, bot_plan_view_eq, bot_plan_view_key, determinize_block, follow_index, judge_plan_end,
-    judge_plan_reduce, judge_plan_terminal, judge_plan_world, legal_actions, new_game,
-    play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First, GameConfig, H0Job, Phase,
-    PlayerId, Policy, State, H0, MAX_TURNS,
+    apply, bot_plan_view_eq, bot_plan_view_key, determinize_block, follow_index, judge_deal_seed,
+    judge_end_value_at, judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world,
+    judge_world_seed, legal_actions, mix_seed, new_game, plan_base_from_spec,
+    plan_seed_from_decision_seed, play_game_record, policy_rng, AnyPolicy, CardDb, CardId, First,
+    GameConfig, H0Job, Phase, PlayerId, Policy, State, H0, JUDGE_DEAL_SEED_SALT, MAX_TURNS,
 };
+use serde_json::Value;
 
 mod common;
 use common::*;
@@ -634,4 +640,346 @@ fn kept_plan_is_argmax_lowest_index() {
         break;
     }
     assert!(saw, "expected a plan with judged values");
+}
+
+fn unknown_hand_n(state: &State, me: PlayerId) -> usize {
+    let opp = me.opponent();
+    let (_, additions) = state.player(opp).derive_public_knowledge();
+    let mut add_left: BTreeMap<CardId, u32> = BTreeMap::new();
+    for id in additions {
+        *add_left.entry(id).or_insert(0) += 1;
+    }
+    state
+        .player(opp)
+        .hand
+        .iter()
+        .filter(|inst| {
+            if inst.flags.was_fused {
+                return false;
+            }
+            if let Some(n) = add_left.get_mut(&inst.card) {
+                if *n > 0 {
+                    *n -= 1;
+                    return false;
+                }
+            }
+            true
+        })
+        .count()
+}
+
+fn unknown_all_n(state: &State, me: PlayerId) -> usize {
+    unknown_hand_n(state, me) + state.player(me.opponent()).deck.len()
+}
+
+fn opp_hand_key(state: &State, me: PlayerId) -> Vec<u32> {
+    let mut ids: Vec<u32> = state
+        .player(me.opponent())
+        .hand
+        .iter()
+        .map(|c| c.id)
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+fn capture_json_paths() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let base = repo_root().join("captures");
+    if !base.is_dir() {
+        return out;
+    }
+    if let Ok(months) = fs::read_dir(&base) {
+        let mut months: Vec<_> = months.filter_map(|e| e.ok()).collect();
+        months.sort_by_key(|e| e.file_name());
+        for month in months {
+            if !month.path().is_dir() {
+                continue;
+            }
+            if let Ok(files) = fs::read_dir(month.path()) {
+                let mut files: Vec<_> = files.filter_map(|e| e.ok()).collect();
+                files.sort_by_key(|e| e.file_name());
+                for f in files {
+                    if f.path().extension().and_then(|s| s.to_str()) == Some("json") {
+                        out.push(f.path());
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+struct RecordedPos {
+    label: String,
+    state: State,
+    seed: u64,
+}
+
+fn load_json(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).expect("read")).expect("json")
+}
+
+fn capture_seed(cap: &Value) -> u64 {
+    cap["seed"]
+        .as_u64()
+        .or_else(|| cap["seed"].as_str().and_then(|s| s.parse().ok()))
+        .expect("seed")
+}
+
+fn recorded_hidden_positions(db: &CardDb, want: usize) -> Vec<RecordedPos> {
+    let mut out = Vec::new();
+    for path in capture_json_paths() {
+        if out.len() >= want {
+            break;
+        }
+        let cap = load_json(&path);
+        let Ok(full) = replay_capture_to_ply(db, &cap, usize::MAX) else {
+            continue;
+        };
+        let n = cap["actions"].as_array().map(|a| a.len()).unwrap_or(0);
+        let mut last_turn = u32::MAX;
+        let mut taken_this_file = false;
+        for ply in 0..n {
+            if out.len() >= want || taken_this_file {
+                break;
+            }
+            let Ok(st) = replay_capture_to_ply(db, &cap, ply) else {
+                continue;
+            };
+            if !matches!(st.phase, Phase::Main) || st.turn < 6 {
+                continue;
+            }
+            if st.turn == last_turn {
+                continue;
+            }
+            let me = st.active;
+            if unknown_hand_n(&st, me) < 3 || unknown_all_n(&st, me) < 12 {
+                continue;
+            }
+            if legal_actions(db, &st).len() < 2 {
+                continue;
+            }
+            last_turn = st.turn;
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("cap");
+            out.push(RecordedPos {
+                label: format!("{stem}@ply{ply:04}/t{}", st.turn),
+                state: st,
+                seed: capture_seed(&cap) + ply as u64,
+            });
+            taken_this_file = true;
+            let _ = &full;
+        }
+    }
+    out
+}
+
+fn judge_spec() -> String {
+    with_v3_net("h0:nodes=400,k=2,threads=1,tt=0,deal=block,bestof=2,bestofk=16")
+}
+
+fn pin_strong_spec() -> String {
+    with_v3_net("h0:nodes=400,k=2,threads=1,tt=0,deal=block")
+}
+
+fn pin_max_spec() -> String {
+    with_v3_net("h0:nodes=2000,k=4,threads=1,tt=0,deal=block,bestof=2,bestofk=16,oopen=3")
+}
+
+fn judge_hands(
+    h: &H0,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    worlds: &[u32],
+) -> Vec<Vec<u32>> {
+    let block = h.deal == arena_engine::policy::Deal::Block && h.hread.is_none();
+    let deal = judge_deal_seed(plan_seed);
+    worlds
+        .iter()
+        .map(|&w| {
+            let root = determinize_block(
+                state,
+                me,
+                judge_world_seed(plan_seed, w),
+                deal,
+                w,
+                h.info,
+                None,
+                block,
+                None,
+            );
+            opp_hand_key(&root, me)
+        })
+        .collect()
+}
+
+/// First-action pins on 10 recorded hidden positions (`turn >= 6`, one per capture).
+/// Strong has no `bestof` (must match parent). Max is the post-fix index.
+/// Against the one-hand sabotage, 0 of these 10 Max first actions changed.
+const DECISION_PINS: &[(&str, usize, usize)] = &[
+    ("1063547098507149810-104cf827-w6dqdyngzp@ply0040/t6", 8, 5),
+    ("10738062385506036508-5ce21003-szadmjusmw@ply0040/t6", 2, 2),
+    ("10919757616131007080-5ce21003-qz9a9qb7ik@ply0046/t6", 3, 3),
+    ("10948694022522588250-8795ded2-xtk2vdyyau@ply0038/t6", 5, 5),
+    ("11030181580879783639-5ce21003-ky5v5807j1@ply0040/t6", 2, 2),
+    ("11217091426694948306-97db9ba4-gbc917dyj5@ply0045/t6", 2, 8),
+    ("11267827026531234656-5ce21003-3ve4xl9635@ply0043/t6", 1, 5),
+    ("11462799888168798647-8795ded2-auih3reevx@ply0035/t6", 2, 2),
+    ("11620224619124479943-104cf827-jaz9kfu0zc@ply0039/t6", 1, 1),
+    ("11620224619124479943-5ce21003-53nnqzn2hk@ply0036/t6", 0, 0),
+];
+
+#[test]
+fn judge_worlds_hold_distinct_dealt_hands() {
+    let db = load_recorded_db();
+    let cases = recorded_hidden_positions(&db, 10);
+    assert!(
+        cases.len() >= 10,
+        "need 10 recorded positions with ≥3 unknown opp-hand cards and ≥12 unknown in all, got {}",
+        cases.len()
+    );
+    let spec = judge_spec();
+    let h = parse_h0(&spec);
+    assert_eq!(h.bestofk, 16);
+    assert_eq!(JUDGE_DEAL_SEED_SALT, 0x2000);
+    let worlds: Vec<u32> = (0..16).collect();
+    let zero: Vec<u32> = vec![0; 16];
+    for case in &cases {
+        assert!(
+            unknown_hand_n(&case.state, case.state.active) >= 3,
+            "{} unknown hand",
+            case.label
+        );
+        assert!(
+            unknown_all_n(&case.state, case.state.active) >= 12,
+            "{} unknown all",
+            case.label
+        );
+        let me = case.state.active;
+        let plan_seed = plan_seed_from_decision_seed(case.seed);
+        let hands = judge_hands(&h, &case.state, me, plan_seed, &worlds);
+        let unique: BTreeSet<_> = hands.iter().cloned().collect();
+        assert!(
+            unique.len() >= 6,
+            "{}: 16 judge worlds held {} distinct hands (need ≥6)",
+            case.label,
+            unique.len()
+        );
+        let sabotaged = judge_hands(&h, &case.state, me, plan_seed, &zero);
+        let sab_unique: BTreeSet<_> = sabotaged.iter().cloned().collect();
+        assert!(
+            sab_unique.len() < 6,
+            "{}: sabotage world=0 must fail the ≥6-hand check, got {}",
+            case.label,
+            sab_unique.len()
+        );
+    }
+}
+
+#[test]
+fn both_plans_meet_the_same_judge_hands() {
+    let db = load_recorded_db();
+    let cases = recorded_hidden_positions(&db, 10);
+    assert!(
+        cases.len() >= 10,
+        "need 10 recorded positions, got {}",
+        cases.len()
+    );
+    let spec = judge_spec();
+    let h = parse_h0(&spec);
+    let worlds: Vec<u32> = (0..16).collect();
+    for case in &cases {
+        let me = case.state.active;
+        let plan_seed = plan_seed_from_decision_seed(case.seed);
+        let a = judge_hands(&h, &case.state, me, plan_seed, &worlds);
+        let b = judge_hands(&h, &case.state, me, plan_seed, &worlds);
+        assert_eq!(
+            a, b,
+            "{}: two plans of a turn must meet the same 16 hands",
+            case.label
+        );
+        let base = plan_base_from_spec(&spec, &case.state, me, plan_seed).expect("plan_base");
+        assert_eq!(
+            opp_hand_key(&base, me),
+            a[0],
+            "{}: plan_deal_base is judge world 0",
+            case.label
+        );
+        assert_eq!(
+            mix_seed(plan_seed, JUDGE_DEAL_SEED_SALT),
+            judge_deal_seed(plan_seed)
+        );
+    }
+}
+
+#[test]
+fn judge_plan_world_matches_end_value_bits() {
+    let db = load_recorded_db();
+    let cases = recorded_hidden_positions(&db, 4);
+    assert!(!cases.is_empty());
+    let spec = judge_spec();
+    let mut h = parse_h0(&spec);
+    for case in &cases {
+        let me = case.state.active;
+        let plan_seed = plan_seed_from_decision_seed(case.seed);
+        let sequential = judge_end_value_at(&mut h, &db, &case.state, me, plan_seed, &case.state);
+        let mut worlds = Vec::new();
+        for w in 0..h.bestofk {
+            worlds.push(
+                judge_plan_world(&spec, &db, &case.state, me, plan_seed, w, &case.state).unwrap(),
+            );
+        }
+        assert_eq!(
+            sequential.to_bits(),
+            judge_plan_reduce(&worlds).to_bits(),
+            "{} native vs per-world",
+            case.label
+        );
+    }
+}
+
+#[test]
+fn no_bestof_pins_match_parent_max_pins_update() {
+    let db = load_recorded_db();
+    let cases = recorded_hidden_positions(&db, 10);
+    assert!(
+        cases.len() >= 10,
+        "need 10 recorded hidden positions, got {}",
+        cases.len()
+    );
+    let strong = pin_strong_spec();
+    let max = pin_max_spec();
+    let mut max_changed = 0usize;
+    let mut live: Vec<(&str, usize, usize)> = Vec::new();
+    for case in &cases {
+        let legal = legal_actions(&db, &case.state);
+        let mut hs = parse_h0(&strong);
+        let mut rng = policy_rng(case.seed);
+        let si = hs.choose(&db, &case.state, &legal, &mut rng);
+        assert_eq!(
+            hs.stats.bestof_judge_calls, 0,
+            "{}: specs without bestof must not judge plan worlds",
+            case.label
+        );
+        let mut hold = parse_h0(&max);
+        hold.bestof_one_hand = true;
+        let mut rng = policy_rng(case.seed);
+        let old_m = hold.choose(&db, &case.state, &legal, &mut rng);
+        let mut hm = parse_h0(&max);
+        let mut rng = policy_rng(case.seed);
+        let mi = hm.choose(&db, &case.state, &legal, &mut rng);
+        if mi != old_m {
+            max_changed += 1;
+        }
+        eprintln!("    (\"{}\", {si}, {mi}), // one-hand {old_m}", case.label);
+        live.push((case.label.as_str(), si, mi));
+    }
+    eprintln!("max decisions changed {max_changed}/{}", cases.len());
+    assert_eq!(live.len(), DECISION_PINS.len());
+    for ((label, si, mi), &(want_l, want_s, want_m)) in live.iter().zip(DECISION_PINS.iter()) {
+        assert_eq!(*label, want_l, "recorded order drifted");
+        assert_eq!(*si, want_s, "{label}: no-bestof decision changed");
+        assert_eq!(*mi, want_m, "{label}: Max decision drifted");
+    }
 }

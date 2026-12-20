@@ -29,6 +29,10 @@ pub fn mix_seed(a: u64, b: u64) -> u64 {
 /// Gate 3 sets this to `1`, confirms the fidelity test fails, then restores it.
 pub const ROLLOUT_SEED_BUMP: u64 = 0;
 
+/// Salt for the per-turn judge deal seed (`mix_seed(plan_seed, this)`).
+/// Distinct from the rollout search salt `0x1000`.
+pub const JUDGE_DEAL_SEED_SALT: u64 = 0x2000;
+
 /// First draw from `policy_rng(decision_seed)`, matching `make_plan`.
 pub fn plan_seed_from_decision_seed(decision_seed: u64) -> u64 {
     policy_rng(decision_seed).next_u64()
@@ -51,6 +55,40 @@ pub fn rollout_decision_seed(plan_seed: u64, plan_index: u32, action_index: u32)
 /// Judge world seed (native: `mix_seed(plan_seed, w + 1)`).
 pub fn judge_world_seed(plan_seed: u64, world: u32) -> u64 {
     mix_seed(plan_seed, u64::from(world).wrapping_add(1))
+}
+
+/// One deal seed per planned turn, shared by every plan and every judge world.
+pub fn judge_deal_seed(plan_seed: u64) -> u64 {
+    mix_seed(plan_seed, JUDGE_DEAL_SEED_SALT)
+}
+
+fn judge_deal_and_world(h: &H0, plan_seed: u64, world: u32) -> (u64, u32) {
+    if h.bestof_one_hand {
+        (0, 0)
+    } else {
+        (judge_deal_seed(plan_seed), world)
+    }
+}
+
+/// Determinized copy of `end` for judge world `world` (`deal=block` uses
+/// [`judge_deal_seed`] and the world's own index so the 16 worlds hold
+/// distinct opponent hands).
+fn judge_world_root(h: &H0, end: &State, me: PlayerId, plan_seed: u64, world: u32) -> State {
+    let block = h.deal == Deal::Block && h.hread.is_none();
+    let wseed = judge_world_seed(plan_seed, world);
+    let (deal_seed, world) = judge_deal_and_world(h, plan_seed, world);
+    determinize_block_hand(
+        end,
+        me,
+        wseed,
+        deal_seed,
+        world,
+        h.info,
+        None,
+        block,
+        h.hread_deal(),
+        h.hand_deal(),
+    )
 }
 
 /// Drop `bestof` / `bestofk` / `bestofre` from an h0 spec string.
@@ -170,20 +208,7 @@ pub fn judge_plan_world(
         return Ok(v);
     }
     let base = judge_origin_base(&h, db, origin, me);
-    let block = h.deal == Deal::Block && h.hread.is_none();
-    let wseed = judge_world_seed(plan_seed, world);
-    let root = determinize_block_hand(
-        end,
-        me,
-        wseed,
-        0,
-        0,
-        h.info,
-        None,
-        block,
-        h.hread_deal(),
-        h.hand_deal(),
-    );
+    let root = judge_world_root(&h, end, me, plan_seed, world);
     Ok(h.opponent_value_with_base(db, &root, me, base))
 }
 
@@ -311,12 +336,13 @@ fn h0_for_plan_rollout(h: &H0) -> H0 {
 
 pub fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
     let block = h.deal == Deal::Block && h.hread.is_none();
+    let (deal_seed, world) = judge_deal_and_world(h, plan_seed, 0);
     determinize_block_hand(
         state,
         me,
         plan_seed,
-        0,
-        0,
+        deal_seed,
+        world,
         h.info,
         None,
         block,
@@ -362,24 +388,11 @@ pub fn judge_end_value_at(
     } else {
         h.endpts.take()
     };
-    let block = h.deal == Deal::Block && h.hread.is_none();
     let mut sum = 0.0f32;
     let k = h.bestofk;
     for w in 0..k {
         h.stats.bestof_judge_calls += 1;
-        let wseed = judge_world_seed(plan_seed, w);
-        let root = determinize_block_hand(
-            end,
-            me,
-            wseed,
-            0,
-            0,
-            h.info,
-            None,
-            block,
-            h.hread_deal(),
-            h.hand_deal(),
-        );
+        let root = judge_world_root(h, end, me, plan_seed, w);
         sum += h.opponent_value_with_base(db, &root, me, base);
     }
     if let Some(t) = endpts_saved {

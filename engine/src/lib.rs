@@ -83,13 +83,13 @@ pub use policy::{
 };
 pub use policy::{
     apply_plan, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, deal_plan_world,
-    decode_engine_action, encode_engine_action, follow_index, judge_end_value_at, judge_plan_end,
-    judge_plan_reduce, judge_plan_terminal, judge_plan_world, mix_seed, own_part,
-    own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base, plan_end_value,
-    plan_seed_from_decision_seed, plans_look_world, refuse_bestof, rollout_continues,
-    rollout_decision_seed, rollout_search_base, rollout_spec, strip_bestof_keys, BestofCounters,
-    BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain, PlansHost,
-    PlansHostOutcome, ROLLOUT_SEED_BUMP,
+    decode_engine_action, encode_engine_action, follow_index, judge_deal_seed, judge_end_value_at,
+    judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world, judge_world_seed,
+    mix_seed, own_part, own_turn_bot_decision, parse_h0_policy, plan_base_from_spec,
+    plan_deal_base, plan_end_value, plan_seed_from_decision_seed, plans_look_world, refuse_bestof,
+    rollout_continues, rollout_decision_seed, rollout_search_base, rollout_spec, strip_bestof_keys,
+    BestofCounters, BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain,
+    PlansHost, PlansHostOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
