@@ -1,4 +1,5 @@
 //! `plans`: one search per own turn; distinct lines compared in fresh worlds.
+#![allow(clippy::too_many_arguments)]
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
