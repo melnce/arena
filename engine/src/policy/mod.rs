@@ -34,7 +34,9 @@ pub use explain::{
     CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
-pub use h0::job::bestof::{bot_plan_view_eq, bot_plan_view_key, mix_seed};
+pub use h0::job::bestof::{
+    bot_plan_view_eq, bot_plan_view_key, judge_deal_seed, mix_seed, JUDGE_DEAL_SEED_SALT,
+};
 pub use h0::job::plans::{apply_plan, deal_plan_world, own_part, plan_end_value, PlanPair};
 pub use h0::job::rounds::{continuation_value, deal_round_world, play_quick_turn};
 pub use h0::job::{

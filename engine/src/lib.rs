@@ -85,8 +85,8 @@ pub use policy::{
 };
 pub use policy::{
     apply_plan, bot_plan_view_eq, bot_plan_view_key, continuation_value, deal_plan_world,
-    deal_round_world, mix_seed, own_part, plan_end_value, play_quick_turn, PlanCandExplain,
-    PlanPair, PlansExplain, RoundsExplain,
+    deal_round_world, judge_deal_seed, mix_seed, own_part, plan_end_value, play_quick_turn,
+    PlanCandExplain, PlanPair, PlansExplain, RoundsExplain, JUDGE_DEAL_SEED_SALT,
 };
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};

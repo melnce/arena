@@ -21,6 +21,47 @@ pub fn mix_seed(a: u64, b: u64) -> u64 {
     policy_rng(a.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(b)).next_u64()
 }
 
+/// Salt for the per-turn judge deal seed (`mix_seed(plan_seed, this)`).
+/// Distinct from the rollout search salt `0x1000`.
+pub const JUDGE_DEAL_SEED_SALT: u64 = 0x2000;
+
+/// One deal seed per planned turn, shared by every plan and every judge world.
+pub fn judge_deal_seed(plan_seed: u64) -> u64 {
+    mix_seed(plan_seed, JUDGE_DEAL_SEED_SALT)
+}
+
+fn judge_deal_and_world(h: &H0, plan_seed: u64, world: u32) -> (u64, u32) {
+    if h.bestof_one_hand {
+        (0, 0)
+    } else {
+        (judge_deal_seed(plan_seed), world)
+    }
+}
+
+fn judge_world_root(
+    h: &H0,
+    end: &State,
+    me: crate::ids::PlayerId,
+    plan_seed: u64,
+    world: u32,
+) -> State {
+    let block = h.deal == Deal::Block && h.hread.is_none();
+    let wseed = mix_seed(plan_seed, u64::from(world).wrapping_add(1));
+    let (deal_seed, world) = judge_deal_and_world(h, plan_seed, world);
+    determinize_block_hand(
+        end,
+        me,
+        wseed,
+        deal_seed,
+        world,
+        h.info,
+        None,
+        block,
+        h.hread_deal(),
+        h.hand_deal(),
+    )
+}
+
 #[derive(Clone, Debug)]
 struct PlanStep {
     view_key: u64,
@@ -115,12 +156,13 @@ fn h0_for_plan_rollout(h: &H0) -> H0 {
 
 fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
     let block = h.deal == Deal::Block && h.hread.is_none();
+    let (deal_seed, world) = judge_deal_and_world(h, plan_seed, 0);
     determinize_block_hand(
         state,
         me,
         plan_seed,
-        0,
-        0,
+        deal_seed,
+        world,
         h.info,
         None,
         block,
@@ -184,24 +226,11 @@ pub fn judge_end_value_at(
             h.replypts_lists = None;
         }
     }
-    let block = h.deal == Deal::Block && h.hread.is_none();
     let mut sum = 0.0f32;
     let k = h.bestofk;
     for w in 0..k {
         h.stats.bestof_judge_calls += 1;
-        let wseed = mix_seed(plan_seed, u64::from(w).wrapping_add(1));
-        let root = determinize_block_hand(
-            end,
-            me,
-            wseed,
-            0,
-            0,
-            h.info,
-            None,
-            block,
-            h.hread_deal(),
-            h.hand_deal(),
-        );
+        let root = judge_world_root(h, end, me, plan_seed, w);
         sum += h.opponent_value_with_base(db, &root, me, base);
     }
     if let Some(t) = endpts_saved {
