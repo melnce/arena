@@ -1842,10 +1842,10 @@ export async function benchPlayBotTurn(
         pool: api,
       });
       const trace = lastBestofTrace();
-      const timing = lastBestofTiming();
+      const ms = performance.now() - t0;
       decisions.push({
         action,
-        ms: performance.now() - t0,
+        ms,
         via: trace?.via ?? "",
         kept: trace?.kept ?? null,
         counters: lastBestofCounters(),
@@ -1854,7 +1854,8 @@ export async function benchPlayBotTurn(
           value: p.value,
           complete: p.complete,
         })),
-        searchMs: timing?.searchMs ?? performance.now() - t0,
+        // Max has no look/rounds; the whole decision is search.
+        searchMs: ms,
         lookMs: 0,
         roundsMs: 0,
       });
