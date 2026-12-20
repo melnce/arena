@@ -1006,3 +1006,10 @@ fn h0_default_hreadm_is_256() {
     let h = parse_h0("h0");
     assert_eq!(h.hreadm, 256);
 }
+
+#[test]
+fn h0_default_hand_is_off() {
+    let h = parse_h0("h0");
+    assert!(h.hand.is_none());
+    assert!(h.hand_path.is_none());
+}

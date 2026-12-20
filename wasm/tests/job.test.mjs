@@ -24,6 +24,10 @@ const {
 
 const STRONG =
   "h0:nodes=4000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=8,hbk=16,alloc=world,threads=8";
+const HAND_STRONG =
+  "h0:nodes=400,horizon=3,k=4,tkill=0,alloc=world,deal=block,info=draws,hand=h0-hand-v1,net=h0-value-v106,olethal=0";
+const HAND_MAX =
+  "h0:nodes=400,horizon=3,k=4,oopen=3,tkill=0,alloc=world,deal=block,info=draws,hand=h0-hand-v1,net=h0-value-v106,olethal=0";
 const PLAY = "h0:nodes=300";
 
 function loadDeck(stem) {
@@ -122,6 +126,19 @@ for (const { label, game, seed } of cases) {
   assert.deepEqual(direct, job.action, `${label} botAction vs job path`);
   if (valued.value !== null) {
     assert.equal(job.value, valued.value, `${label} value`);
+  }
+}
+
+for (const spec of [HAND_STRONG, HAND_MAX]) {
+  for (const { label, game, seed } of cases) {
+    const direct = JSON.parse(game.botAction(spec, seed));
+    const valued = JSON.parse(game.botActionValue(spec, seed));
+    assert.deepEqual(direct, valued.action, `${label} ${spec} botAction vs botActionValue`);
+    const job = runJobSeparateGames(game, spec, seed);
+    assert.deepEqual(direct, job.action, `${label} ${spec} botAction vs job path`);
+    if (valued.value !== null) {
+      assert.equal(job.value, valued.value, `${label} ${spec} value`);
+    }
   }
 }
 
