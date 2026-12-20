@@ -301,6 +301,10 @@ pub struct PlansExplain {
     pub candidates: Vec<PlanCandExplain>,
     pub chosen: usize,
     pub look_changed: bool,
+    /// Candidates dropped because they ended in the same position as an earlier plan
+    /// in look worlds 0..=3.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub merged: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rounds: Option<RoundsExplain>,
 }

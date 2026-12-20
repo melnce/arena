@@ -1076,7 +1076,30 @@ fn compare_to_ref(
         .map(|c| c.root_agg)
         .or_else(|| search_j.and_then(|j| pairs.iter().find(|p| p.j == j).map(|p| p.root_agg)))
         .unwrap_or(0.0);
-    let cands = ref_candidates(&pairs, &subset, search_v, h.planin, h.plans.max(1) as usize);
+    let built = ref_candidates(&pairs, &subset, search_v, h.planin, h.plans.max(1) as usize);
+    let me = acting_player(&case.state);
+    let mapped: Vec<_> = built.iter().map(|c| (c.actions.clone(), false)).collect();
+    let (kept, _merged) =
+        merge_equivalent_action_plans(&h, db, &case.state, me, plan_seed, &mapped);
+    let cands: Vec<RefCand> = kept
+        .into_iter()
+        .map(|(actions, _)| {
+            let mut src = built
+                .iter()
+                .find(|c| c.actions == actions)
+                .cloned()
+                .unwrap_or(RefCand {
+                    score: 0.0,
+                    j: usize::MAX,
+                    r: u32::MAX,
+                    worlds: 0,
+                    actions: actions.clone(),
+                    carried: false,
+                });
+            src.actions = actions;
+            src
+        })
+        .collect();
     if cands.len() != pe.candidates.len() {
         return Some((
             false,
@@ -1092,7 +1115,6 @@ fn compare_to_ref(
         let _ = idx;
         return Some((true, format!("one-cand {}", case.label)));
     }
-    let me = acting_player(&case.state);
     let extra = if href.rounds > 0 { href.roundin } else { 0.0 };
     let look = ref_look(&href, db, &case.state, me, &cands, plan_seed, extra);
     for i in 0..cands.len() {

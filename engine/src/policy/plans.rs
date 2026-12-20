@@ -20,6 +20,7 @@ pub const DEFAULT_PLANW: u32 = 24;
 #[allow(dead_code)]
 pub const DEFAULT_PLANIN: f32 = 12.0;
 const LOOK_BATCH: u32 = 4;
+const MERGE_WORLDS: u32 = 4;
 const FINISH_CAP: u32 = 20;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 1.0;
@@ -524,6 +525,61 @@ fn build_candidates(
     found
 }
 
+/// Collapse candidates that end in the same position in look worlds 0..=3.
+/// The first of each group stays. If the carried plan is in the group, that
+/// survivor is marked carried and keeps the carried plan's own steps.
+fn merge_equivalent_plans(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    cands: Vec<Cand>,
+) -> (Vec<Cand>, u32) {
+    if cands.len() < 2 {
+        return (cands, 0);
+    }
+    let worlds: Vec<State> = (0..MERGE_WORLDS)
+        .map(|w| deal_plan_world(h, origin, me, plan_seed, w, None, false, None, None))
+        .collect();
+    let keys: Vec<[u64; MERGE_WORLDS as usize]> = cands
+        .iter()
+        .map(|c| {
+            let mut hs = [0u64; MERGE_WORLDS as usize];
+            for (w, src) in worlds.iter().enumerate() {
+                let mut pos = src.clone();
+                apply_plan(db, &mut pos, &c.actions, me, h.plans_sabotage_illegal_ends);
+                hs[w] = crate::snapshot::hash(&pos);
+            }
+            hs
+        })
+        .collect();
+    let n = cands.len();
+    let mut used = vec![false; n];
+    let mut keep = Vec::new();
+    let mut merged = 0u32;
+    for i in 0..n {
+        if used[i] {
+            continue;
+        }
+        let mut survivor = cands[i].clone();
+        for j in i + 1..n {
+            if used[j] || keys[j] != keys[i] {
+                continue;
+            }
+            used[j] = true;
+            merged += 1;
+            if cands[j].carried {
+                survivor.carried = true;
+                survivor.actions = cands[j].actions.clone();
+            }
+        }
+        used[i] = true;
+        keep.push(survivor);
+    }
+    (keep, merged)
+}
+
 fn steps_from_apply(applied: &[(u64, Action)]) -> Vec<PlanStep> {
     applied
         .iter()
@@ -807,6 +863,7 @@ pub(super) fn try_plans_follow(
                             candidates: Vec::new(),
                             chosen: 0,
                             look_changed: false,
+                            merged: 0,
                             rounds: None,
                         });
                     pe.followed = true;
@@ -880,7 +937,7 @@ pub(super) fn after_search(
     let search_v = h.last_value.unwrap_or(0.0);
     let search_j = cand.iter().position(|&i| i == search_pick);
     let carried = h.plans_runtime.carried.take();
-    let cands = build_candidates(
+    let built = build_candidates(
         pairs,
         subset,
         search_j,
@@ -890,6 +947,7 @@ pub(super) fn after_search(
         carried.as_deref(),
         legal,
     );
+    let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
         h.plans_runtime.plan = None;
         h.plans_runtime.last_explain = Some(PlansExplain {
@@ -897,6 +955,7 @@ pub(super) fn after_search(
             candidates: Vec::new(),
             chosen: 0,
             look_changed: false,
+            merged,
             rounds: None,
         });
         return search_pick;
@@ -932,6 +991,7 @@ pub(super) fn after_search(
             candidates: cand_explain(state, &cands, &[Some((judged, 0))], chosen),
             chosen,
             look_changed,
+            merged,
             rounds: None,
         };
         h.plans_runtime.last_explain = Some(pe);
@@ -963,6 +1023,7 @@ pub(super) fn after_search(
         candidates: cand_explain(state, &cands, &mean_opts, chosen),
         chosen,
         look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
+        merged,
         rounds: None,
     };
     if h.rounds > 0 {
@@ -1058,6 +1119,7 @@ pub(super) struct JobLook {
     current: Vec<(u32, u32)>,
     pub stage: u32,
     prune_extra: f32,
+    merged: u32,
 }
 
 pub(crate) enum LookAdvance {
@@ -1073,6 +1135,7 @@ impl JobLook {
         search_v: f32,
         planw: u32,
         prune_extra: f32,
+        merged: u32,
     ) -> Self {
         let n = cands.len();
         Self {
@@ -1087,6 +1150,7 @@ impl JobLook {
             current: Vec::new(),
             stage: 0,
             prune_extra,
+            merged,
         }
     }
 
@@ -1339,7 +1403,7 @@ pub(super) fn begin_job_look(
     h.stats.plans_searches += 1;
     let search_v = h.last_value.unwrap_or(0.0);
     let search_j = cand.iter().position(|&i| i == search_pick);
-    let cands = build_candidates(
+    let built = build_candidates(
         pairs,
         subset,
         search_j,
@@ -1349,6 +1413,7 @@ pub(super) fn begin_job_look(
         carried.as_deref(),
         legal,
     );
+    let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
         h.plans_runtime.plan = None;
         h.plans_runtime.last_explain = Some(PlansExplain {
@@ -1356,6 +1421,7 @@ pub(super) fn begin_job_look(
             candidates: Vec::new(),
             chosen: 0,
             look_changed: false,
+            merged,
             rounds: None,
         });
         return Err(search_pick);
@@ -1389,6 +1455,7 @@ pub(super) fn begin_job_look(
             candidates: cand_explain(state, &cands, &[Some((search_v, 0))], 0),
             chosen: 0,
             look_changed,
+            merged,
             rounds: None,
         });
         h.last_value = Some(search_v);
@@ -1402,6 +1469,7 @@ pub(super) fn begin_job_look(
         search_v,
         h.planw,
         if h.rounds > 0 { h.roundin } else { 0.0 },
+        merged,
     ))
 }
 
@@ -1430,6 +1498,7 @@ pub(super) fn finish_job_look(
         candidates: cand_explain(state, &look.cands, &mean_opts, chosen),
         chosen,
         look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
+        merged: look.merged,
         rounds: None,
     };
     if let Some(rr) = rounds {
