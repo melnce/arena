@@ -128,6 +128,7 @@ fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u6
     )
 }
 
+#[allow(dead_code)]
 pub fn judge_end_value(
     h: &mut H0,
     db: &CardDb,

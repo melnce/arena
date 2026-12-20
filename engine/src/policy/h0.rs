@@ -343,6 +343,17 @@ struct Evaluator<'a> {
     replypts_base: f64,
     /// Opp-list / bot-against rows bound with `replypts_base`.
     replypts_lists: Option<&'a super::endpts::EndptsLists>,
+    /// Stop a modelled reply once it cannot beat the pair's best exact value.
+    ocut: bool,
+    /// Unmixed reply ceiling `(best − rest) / w` for this finished turn.
+    /// `NEG_INFINITY` means this reply does not cut.
+    ocut_vlim: f32,
+    /// Test sabotage: form the cutoff from `−rest`.
+    ocut_wrong_rest_sign: bool,
+    /// Test sabotage: store stopped bounds in the transposition table.
+    ocut_store_bounds: bool,
+    /// Test sabotage: do not reset pair `best` at the start of a pair.
+    ocut_no_reset: bool,
 }
 
 impl Evaluator<'_> {
@@ -481,6 +492,38 @@ impl Evaluator<'_> {
             return v;
         }
         v + self.bpp_prior(state, me)
+    }
+}
+
+/// Running exact-best for one `(world, first move)` pair. Not shared across
+/// pairs, worlds, or threads. Outside a pair (`opponent_value`, holdback
+/// leaf, lost re-rank) this stays at minus infinity, so nothing cuts.
+pub(super) struct PairCut {
+    best: f32,
+    /// Any reply under this pair was a bound (own-node TT).
+    stopped: bool,
+    /// The `opponent_reply` that just returned was itself cut.
+    last_cut: bool,
+}
+
+impl PairCut {
+    pub(super) fn fresh() -> Self {
+        Self {
+            best: f32::NEG_INFINITY,
+            stopped: false,
+            last_cut: false,
+        }
+    }
+
+    pub(super) fn note_exact(&mut self, v: f32) {
+        if v > self.best {
+            self.best = v;
+        }
+    }
+
+    fn cut_reply(&mut self) {
+        self.stopped = true;
+        self.last_cut = true;
     }
 }
 
@@ -722,6 +765,18 @@ pub struct SearchStats {
     /// Root candidates dropped by `xrules=shymmsuper`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_shymmsuper: u64,
+    /// Finished own turns judged for an opponent-reply cut (`ocut=1`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub opp_ocut_judged: u64,
+    /// Finished turns stopped before any lethal sweep or reply (`ocut=1`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub opp_ocut_before: u64,
+    /// Finished turns stopped after the greedy reply (`ocut=1`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub opp_ocut_greedy: u64,
+    /// Finished turns stopped inside opening search (`ocut=1`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub opp_ocut_open: u64,
 }
 
 fn is_zero_u64(v: &u64) -> bool {
@@ -829,6 +884,10 @@ impl SearchStats {
         self.xrules_calge1 += other.xrules_calge1;
         self.xrules_corder2 += other.xrules_corder2;
         self.xrules_shymmsuper += other.xrules_shymmsuper;
+        self.opp_ocut_judged += other.opp_ocut_judged;
+        self.opp_ocut_before += other.opp_ocut_before;
+        self.opp_ocut_greedy += other.opp_ocut_greedy;
+        self.opp_ocut_open += other.opp_ocut_open;
     }
 }
 
@@ -901,6 +960,15 @@ pub struct H0 {
     pub obeam: usize,
     /// Opening actions explored on the greedy opponent reply (`odepth=0` only).
     pub oopen: u32,
+    /// Stop a modelled reply once it cannot beat the pair's best exact value.
+    /// Default `0` (off) is bit-identical to today.
+    pub ocut: bool,
+    /// Test sabotage: form the cutoff from `−rest`. Not in `spec()`.
+    pub ocut_wrong_rest_sign: bool,
+    /// Test sabotage: do not reset pair `best` at the start of a pair. Not in `spec()`.
+    pub ocut_no_reset: bool,
+    /// Test sabotage: store stopped bounds in the transposition table. Not in `spec()`.
+    pub ocut_store_bounds: bool,
     /// After a greedy-reply leaf, play the bot's turn greedily and glance for
     /// opponent lethal on the following turn (`odepth=0` only).
     pub onext: u32,
@@ -1128,6 +1196,10 @@ impl Default for H0 {
             odepth: 0,
             obeam: 3,
             oopen: 0,
+            ocut: false,
+            ocut_wrong_rest_sign: false,
+            ocut_no_reset: false,
+            ocut_store_bounds: false,
             onext: 0,
             onextwin: 0,
             onextleaf: false,
@@ -1294,6 +1366,11 @@ impl H0 {
                 }
             },
             oopen: self.oopen,
+            ocut: self.ocut,
+            ocut_vlim: f32::NEG_INFINITY,
+            ocut_wrong_rest_sign: self.ocut_wrong_rest_sign,
+            ocut_store_bounds: self.ocut_store_bounds,
+            ocut_no_reset: self.ocut_no_reset,
             onext: self.onext,
             onextwin: self.onextwin,
             onextleaf: self.onextleaf,
@@ -1589,6 +1666,7 @@ impl H0 {
         let eval = self.evaluator(db, &root_vocab);
         let line = [line_key(state)];
         let mut stats = SearchStats::default();
+        let mut pair = PairCut::fresh();
         let v = opponent_reply(
             db,
             state,
@@ -1600,6 +1678,7 @@ impl H0 {
             self.odepth,
             self.obeam,
             &mut stats,
+            &mut pair,
             None,
             None,
         );
@@ -1703,6 +1782,47 @@ fn tt_put(
     if let Some(tt) = tt {
         tt.insert((search_key_id(state), depth as u8, me_to_move), v);
         stats.tt_stores += 1;
+    }
+}
+
+/// Store an own node only when the result is exact. A stopped descendant
+/// makes the result a bound unless it is strictly above the pair-best this
+/// node started with.
+#[allow(clippy::too_many_arguments)]
+fn tt_put_own(
+    tt: Option<&mut Tt>,
+    state: &State,
+    depth: u32,
+    v: f32,
+    stats: &mut SearchStats,
+    pair: &mut PairCut,
+    started: f32,
+    store_bounds: bool,
+) {
+    let exact = !pair.stopped || v > started;
+    if exact || store_bounds {
+        tt_put(tt, state, depth, true, v, stats);
+    }
+    if exact {
+        pair.note_exact(v);
+    }
+}
+
+/// Store a finished-turn value only when the reply was played out in full.
+fn tt_put_reply(
+    tt: Option<&mut Tt>,
+    state: &State,
+    depth: u32,
+    v: f32,
+    stats: &mut SearchStats,
+    pair: &mut PairCut,
+    store_bounds: bool,
+) {
+    if !pair.last_cut || store_bounds {
+        tt_put(tt, state, depth, false, v, stats);
+    }
+    if !pair.last_cut || store_bounds {
+        pair.note_exact(v);
     }
 }
 
@@ -2234,6 +2354,7 @@ fn search_world(
         None
     };
     let root_key = line_key(root);
+    let mut pair = PairCut::fresh();
     for (j, a) in subset.iter().enumerate() {
         if world_nodes >= world_budget {
             skipped_worlds += (subset.len() - j) as u64;
@@ -2249,6 +2370,9 @@ fn search_world(
         let remaining = world_budget - world_nodes;
         let cap = fair_world_pair_cap(remaining, pairs_left, world_nodes, world_budget);
         let pair_nodes_start = world_nodes;
+        if !eval.ocut_no_reset {
+            pair = PairCut::fresh();
+        }
         let mut tracker = if recording {
             Some(PvTracker::new(cap))
         } else {
@@ -2267,6 +2391,7 @@ fn search_world(
             if let Some(t) = tracker.as_mut() {
                 t.set_leaf(eval.wv, PvEnd::Terminal, &s);
             }
+            pair.note_exact(eval.wv);
             eval.wv
         } else {
             let line = vec![root_key, line_key(&s)];
@@ -2289,6 +2414,7 @@ fn search_world(
                 odepth,
                 obeam,
                 &mut stats,
+                &mut pair,
                 if info == Info::All {
                     root_table.as_mut()
                 } else {
@@ -3397,6 +3523,7 @@ fn horizon_score_leaf(
     odepth: u32,
     obeam: usize,
     stats: &mut SearchStats,
+    pair: &mut PairCut,
     mut track: Option<&mut PvTracker>,
     cutoff: HorizonCutoff,
 ) -> f32 {
@@ -3466,6 +3593,7 @@ fn horizon_score_leaf(
         odepth,
         obeam,
         stats,
+        pair,
         None,
         track.as_deref_mut(),
     );
@@ -3499,6 +3627,7 @@ fn search_own_fuse_choice(
     odepth: u32,
     obeam: usize,
     stats: &mut SearchStats,
+    pair: &mut PairCut,
     mut tt: Option<&mut Tt>,
     mut track: Option<&mut PvTracker>,
     fusemacro: bool,
@@ -3521,8 +3650,10 @@ fn search_own_fuse_choice(
         if let Some(t) = track.as_deref_mut() {
             t.set_tt(v, state);
         }
+        pair.note_exact(v);
         return v;
     }
+    let started = pair.best;
     let completions = fuse_completions(db, state, me);
     if completions.is_empty() {
         return fuse_overshoot_score(
@@ -3568,6 +3699,7 @@ fn search_own_fuse_choice(
             odepth,
             obeam,
             stats,
+            pair,
             tt.as_deref_mut(),
             track.as_deref_mut(),
             fusemacro,
@@ -3595,13 +3727,31 @@ fn search_own_fuse_choice(
             track.as_deref_mut(),
             PvEnd::Cap,
         );
-        tt_put(tt, state, depth, true, v, stats);
+        tt_put_own(
+            tt,
+            state,
+            depth,
+            v,
+            stats,
+            pair,
+            started,
+            eval.ocut_store_bounds,
+        );
         return v;
     }
     if let Some(t) = track.as_deref_mut() {
         t.restore_last(best_line);
     }
-    tt_put(tt, state, depth, true, best, stats);
+    tt_put_own(
+        tt,
+        state,
+        depth,
+        best,
+        stats,
+        pair,
+        started,
+        eval.ocut_store_bounds,
+    );
     best
 }
 
@@ -3619,6 +3769,7 @@ fn search_own(
     odepth: u32,
     obeam: usize,
     stats: &mut SearchStats,
+    pair: &mut PairCut,
     mut tt: Option<&mut Tt>,
     mut track: Option<&mut PvTracker>,
     fusemacro: bool,
@@ -3629,12 +3780,14 @@ fn search_own(
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(INF, PvEnd::Terminal, state);
         }
+        pair.note_exact(INF);
         return INF;
     }
     if state.winner == Some(me.opponent()) {
         if let Some(t) = track.as_deref_mut() {
             t.set_leaf(-INF, PvEnd::Terminal, state);
         }
+        pair.note_exact(-INF);
         return -INF;
     }
     let turn_over = acting_player(state) != me || matches!(state.phase, Phase::Terminal);
@@ -3652,6 +3805,7 @@ fn search_own(
             odepth,
             obeam,
             stats,
+            pair,
             track.as_deref_mut(),
             HorizonCutoff::Cap,
         );
@@ -3683,6 +3837,7 @@ fn search_own(
                 odepth,
                 obeam,
                 stats,
+                pair,
                 track.as_deref_mut(),
                 HorizonCutoff::Cap,
             );
@@ -3705,6 +3860,7 @@ fn search_own(
             if let Some(t) = track.as_deref_mut() {
                 t.set_tt(v, state);
             }
+            pair.note_exact(v);
             return v;
         }
         let v = opponent_reply(
@@ -3718,16 +3874,17 @@ fn search_own(
             odepth,
             obeam,
             stats,
+            pair,
             tt.as_deref_mut(),
             track.as_deref_mut(),
         );
-        tt_put(tt, state, depth, false, v, stats);
+        tt_put_reply(tt, state, depth, v, stats, pair, eval.ocut_store_bounds);
         return v;
     }
     if fusemacro && own_fuse_partners(state, me).is_some() {
         return search_own_fuse_choice(
-            db, state, me, depth, beam, nodes, cap, line, eval, odepth, obeam, stats, tt, track,
-            fusemacro, horizon, hres,
+            db, state, me, depth, beam, nodes, cap, line, eval, odepth, obeam, stats, pair, tt,
+            track, fusemacro, horizon, hres,
         );
     }
     if depth == 0 {
@@ -3745,6 +3902,7 @@ fn search_own(
                 odepth,
                 obeam,
                 stats,
+                pair,
                 track.as_deref_mut(),
                 HorizonCutoff::Depth,
             );
@@ -3759,8 +3917,10 @@ fn search_own(
         if let Some(t) = track.as_deref_mut() {
             t.set_tt(v, state);
         }
+        pair.note_exact(v);
         return v;
     }
+    let started = pair.best;
     let legal = legal_actions(db, state);
     if legal.is_empty() {
         let v = eval.value(state, me);
@@ -3814,7 +3974,16 @@ fn search_own(
                     }
                     t.set_leaf(INF, PvEnd::Terminal, &s);
                 }
-                tt_put(tt, state, depth, true, INF, stats);
+                tt_put_own(
+                    tt,
+                    state,
+                    depth,
+                    INF,
+                    stats,
+                    pair,
+                    started,
+                    eval.ocut_store_bounds,
+                );
                 return INF;
             }
             scored.push((v, s, k, prefix));
@@ -3828,7 +3997,16 @@ fn search_own(
                 t.push(a.clone());
                 t.set_leaf(INF, PvEnd::Terminal, &s);
             }
-            tt_put(tt, state, depth, true, INF, stats);
+            tt_put_own(
+                tt,
+                state,
+                depth,
+                INF,
+                stats,
+                pair,
+                started,
+                eval.ocut_store_bounds,
+            );
             return INF;
         }
         let k = line_key(&s);
@@ -3861,6 +4039,7 @@ fn search_own(
             odepth,
             obeam,
             stats,
+            pair,
             tt.as_deref_mut(),
             track.as_deref_mut(),
             fusemacro,
@@ -3880,7 +4059,16 @@ fn search_own(
     if let Some(t) = track.as_deref_mut() {
         t.restore_last(best_line);
     }
-    tt_put(tt, state, depth, true, best, stats);
+    tt_put_own(
+        tt,
+        state,
+        depth,
+        best,
+        stats,
+        pair,
+        started,
+        eval.ocut_store_bounds,
+    );
     best
 }
 
@@ -3949,6 +4137,7 @@ fn apply_ownkill_reply_leaf(
 
 /// The reply is the minimum over lines; only the current argmin needs an
 /// own-kill check, and a raised line may hand argmin to the next line.
+#[allow(clippy::too_many_arguments, clippy::while_let_loop)]
 fn resolve_ownkill_reply_minimum(
     db: &CardDb,
     me: PlayerId,
@@ -4099,6 +4288,7 @@ fn opponent_open_search(
     oopen: u32,
     d: u32,
     stats: &mut SearchStats,
+    pair: &mut PairCut,
     mut track: Option<&mut PvTracker>,
 ) -> Option<(f32, Option<Line>)> {
     let nodes_start = *nodes;
@@ -4260,7 +4450,13 @@ fn opponent_open_search(
                 )
             };
             stats.opp_open_lines += 1;
-            if v == -eval.wv {
+            let ocut_here = eval.ocut_vlim.is_finite()
+                && v <= eval.ocut_vlim
+                && reply_line_complete(&s_work, me);
+            if v == -eval.wv || ocut_here {
+                if ocut_here && v != -eval.wv {
+                    pair.cut_reply();
+                }
                 if let Some(t) = track.as_deref_mut() {
                     t.set_leaf(v, leaf_end, &s_work);
                     let win_line = t.take_last();
@@ -4304,9 +4500,10 @@ fn opponent_open_search(
                 oopen,
                 d + 1,
                 stats,
+                pair,
                 track.as_deref_mut(),
             ) {
-                if rv == -eval.wv {
+                if rv == -eval.wv || pair.last_cut {
                     stats.opp_open_nodes += u64::from(*nodes - nodes_start);
                     return Some((rv, rline));
                 }
@@ -4421,6 +4618,116 @@ fn endpts_delta(eval: Evaluator<'_>, state: &State, me: PlayerId) -> Option<f64>
     Some(pts - base)
 }
 
+/// Points, static, and own-side terms for one finished turn. `rest` is the
+/// part of `clamp(w * V + rest)` that does not depend on the reply.
+struct MixParts {
+    delta: Option<f64>,
+    s: Option<f64>,
+    u: f64,
+    w: f64,
+    rest: f64,
+}
+
+fn mix_parts(
+    eval: Evaluator<'_>,
+    state: &State,
+    me: PlayerId,
+    stats: &mut SearchStats,
+    count_static: bool,
+) -> MixParts {
+    let delta = endpts_delta(eval, state, me);
+    let (w, sw, s, u, own_w) = match eval.endpts {
+        Some(table) => {
+            let p = eval.mix_phase(state, me);
+            let (w, sw) = table.mix_weights(p);
+            let s = if table.has_mix() && table.mix_needs_static(p) {
+                if count_static {
+                    stats.endpts_mix_static += 1;
+                }
+                Some(eval.mix_static_s(state, me))
+            } else {
+                None
+            };
+            let own_w = table.mix_own(p);
+            let u = if own_w != 0.0 {
+                eval.mix_own_u(state, me)
+            } else {
+                0.0
+            };
+            (w, sw, s, u, own_w)
+        }
+        None => (1.0, 0.0, None, 0.0, 0.0),
+    };
+    let rest = sw * s.unwrap_or(0.0) + own_w * u + delta.unwrap_or(0.0);
+    MixParts {
+        delta,
+        s,
+        u,
+        w,
+        rest,
+    }
+}
+
+/// Greedy / opening lines that stop mid-turn (`osteps` without EndTurn) are
+/// not an upper bound on a complete reply, so `ocut` must not prune on them.
+fn reply_line_complete(state: &State, me: PlayerId) -> bool {
+    state.winner.is_some()
+        || matches!(state.phase, Phase::Terminal)
+        || acting_player(state) != me.opponent()
+}
+
+/// Whether this finished turn's reply is a linear min in `V` that `ocut` may
+/// prune. No cut with `mix.cut`, `value[p]==0`, `onext`, `odepth>0`,
+/// `ownkill`, or `replypts`.
+fn ocut_reply_ok(eval: Evaluator<'_>, state: &State, me: PlayerId, odepth: u32) -> bool {
+    if !eval.ocut || odepth != 0 {
+        return false;
+    }
+    if eval.onext > 0 {
+        return false;
+    }
+    if eval.ownkill > 0.0 || eval.replypts.is_some() {
+        return false;
+    }
+    match eval.endpts {
+        Some(table) if table.has_mix() => {
+            let p = eval.mix_phase(state, me);
+            table.mix_weights(p).0 > 0.0 && table.mix_cut(p).is_none()
+        }
+        _ => true,
+    }
+}
+
+fn apply_endpts_with(
+    eval: Evaluator<'_>,
+    state: &State,
+    me: PlayerId,
+    parts: &MixParts,
+    v: f32,
+    track: &mut Option<&mut PvTracker>,
+) -> f32 {
+    if let Some(t) = track.as_deref_mut() {
+        t.set_searched(v);
+    }
+    let Some(d) = parts.delta else {
+        return v;
+    };
+    let table = eval.endpts.expect("endpts delta implies a table");
+    if let Some(t) = track.as_deref_mut() {
+        t.set_endpts(d, parts.s);
+    }
+    if is_terminal_endpts(v, eval.wv) {
+        return v;
+    }
+    let p = eval.mix_phase(state, me);
+    let mixed = table.mix_line(p, v as f64, parts.s.unwrap_or(0.0), parts.u, d);
+    let out = clamp_open_wv(mixed as f32, eval.wv);
+    if let Some(t) = track.as_deref_mut() {
+        t.retarget_last(out);
+    }
+    out
+}
+
 #[allow(clippy::needless_option_as_deref, clippy::too_many_arguments)]
 fn apply_endpts(
     eval: Evaluator<'_>,
@@ -4464,6 +4771,31 @@ fn apply_endpts(
     out
 }
 
+fn ocut_bound(mixed: f32, pair: &PairCut, store_bounds: bool) -> f32 {
+    if pair.best.is_finite() && !store_bounds {
+        mixed.min(pair.best)
+    } else {
+        mixed
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn mix_out(
+    eval: Evaluator<'_>,
+    state: &State,
+    me: PlayerId,
+    delta: Option<f64>,
+    parts: Option<&MixParts>,
+    v: f32,
+    track: &mut Option<&mut PvTracker>,
+    stats: &mut SearchStats,
+) -> f32 {
+    match parts {
+        Some(p) => apply_endpts_with(eval, state, me, p, v, track),
+        None => apply_endpts(eval, state, me, delta, v, track, stats),
+    }
+}
+
 #[allow(clippy::too_many_arguments, clippy::needless_option_as_deref)]
 fn opponent_reply(
     db: &CardDb,
@@ -4472,13 +4804,15 @@ fn opponent_reply(
     nodes: &mut u32,
     cap: u32,
     line: &[u64],
-    eval: Evaluator<'_>,
+    mut eval: Evaluator<'_>,
     odepth: u32,
     obeam: usize,
     stats: &mut SearchStats,
+    pair: &mut PairCut,
     tt: Option<&mut Tt>,
     mut track: Option<&mut PvTracker>,
 ) -> f32 {
+    pair.last_cut = false;
     let delta = endpts_delta(eval, state, me);
     if state.winner == Some(me) {
         if let Some(t) = track.as_deref_mut() {
@@ -4492,14 +4826,64 @@ fn opponent_reply(
         }
         return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
     }
+    let can_cut = ocut_reply_ok(eval, state, me, odepth);
+    let parts = if can_cut {
+        stats.opp_ocut_judged += 1;
+        let parts = mix_parts(eval, state, me, stats, true);
+        let rest = if eval.ocut_wrong_rest_sign {
+            -parts.rest
+        } else {
+            parts.rest
+        };
+        eval.ocut_vlim = ((pair.best as f64 - rest) / parts.w) as f32;
+        Some(parts)
+    } else {
+        None
+    };
     if odepth == 0 {
+        if can_cut {
+            let rest = if eval.ocut_wrong_rest_sign {
+                -parts.as_ref().expect("can_cut parts").rest
+            } else {
+                parts.as_ref().expect("can_cut parts").rest
+            };
+            let w = parts.as_ref().expect("can_cut parts").w;
+            if w * f64::from(eval.wv) + rest <= f64::from(pair.best) {
+                stats.opp_ocut_before += 1;
+                stats.opp_leaves += 1;
+                pair.cut_reply();
+                if let Some(t) = track.as_deref_mut() {
+                    t.set_leaf(eval.wv, PvEnd::OppReply, state);
+                }
+                let mixed = mix_out(
+                    eval,
+                    state,
+                    me,
+                    delta,
+                    parts.as_ref(),
+                    eval.wv,
+                    &mut track,
+                    stats,
+                );
+                return ocut_bound(mixed, pair, eval.ocut_store_bounds);
+            }
+        }
         if eval.olethal && acting_player(state) == me.opponent() {
             if opp_lethal_sweep(db, state, me, nodes, cap, line, eval, stats) {
                 stats.opp_leaves += 1;
                 if let Some(t) = track.as_deref_mut() {
                     t.set_leaf(-eval.wv, PvEnd::OppLethal, state);
                 }
-                return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
+                return mix_out(
+                    eval,
+                    state,
+                    me,
+                    delta,
+                    parts.as_ref(),
+                    -eval.wv,
+                    &mut track,
+                    stats,
+                );
             }
             if eval.olsolve > 0 && *nodes < cap {
                 let budget = eval.olsolve.min(cap - *nodes);
@@ -4514,7 +4898,16 @@ fn opponent_reply(
                         if let Some(t) = track.as_deref_mut() {
                             t.set_leaf(-eval.wv, PvEnd::OppSolver, state);
                         }
-                        return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
+                        return mix_out(
+                            eval,
+                            state,
+                            me,
+                            delta,
+                            parts.as_ref(),
+                            -eval.wv,
+                            &mut track,
+                            stats,
+                        );
                     }
                     LethalVerdict::Unknown { nodes: spent } => {
                         *nodes = nodes.saturating_add(spent).min(cap);
@@ -4533,7 +4926,16 @@ fn opponent_reply(
             if let Some(t) = track.as_deref_mut() {
                 t.set_leaf(0.0, PvEnd::Static, state);
             }
-            return apply_endpts(eval, state, me, delta, 0.0, &mut track, stats);
+            return mix_out(
+                eval,
+                state,
+                me,
+                delta,
+                parts.as_ref(),
+                0.0,
+                &mut track,
+                stats,
+            );
         }
         let plen0 = track.as_ref().map(|t| t.path_len()).unwrap_or(0);
         let mut s = state.clone();
@@ -4586,6 +4988,16 @@ fn opponent_reply(
             best_pv = t.take_last();
         }
         let mut best = g;
+        if can_cut && pair.best.is_finite() && g <= eval.ocut_vlim && reply_line_complete(&s, me) {
+            stats.opp_ocut_greedy += 1;
+            stats.opp_leaves += 1;
+            pair.cut_reply();
+            if let Some(t) = track.as_deref_mut() {
+                t.restore_last(best_pv);
+            }
+            let mixed = mix_out(eval, state, me, delta, parts.as_ref(), g, &mut track, stats);
+            return ocut_bound(mixed, pair, eval.ocut_store_bounds);
+        }
         if eval.oopen > 0 && acting_player(state) == me.opponent() && *nodes < cap {
             stats.opp_open_replies += 1;
             if let Some(t) = track.as_deref_mut() {
@@ -4603,6 +5015,7 @@ fn opponent_reply(
                 eval.oopen,
                 0,
                 stats,
+                pair,
                 track.as_deref_mut(),
             ) {
                 if ov < g - 1e-5 {
@@ -4614,6 +5027,24 @@ fn opponent_reply(
                         best_pv = oline;
                     }
                 }
+                if pair.last_cut {
+                    stats.opp_ocut_open += 1;
+                    stats.opp_leaves += 1;
+                    if let Some(t) = track.as_deref_mut() {
+                        t.restore_last(best_pv);
+                    }
+                    let mixed = mix_out(
+                        eval,
+                        state,
+                        me,
+                        delta,
+                        parts.as_ref(),
+                        best,
+                        &mut track,
+                        stats,
+                    );
+                    return ocut_bound(mixed, pair, eval.ocut_store_bounds);
+                }
             }
         }
         if best == -eval.wv {
@@ -4621,7 +5052,16 @@ fn opponent_reply(
                 t.restore_last(best_pv);
             }
             stats.opp_leaves += 1;
-            return apply_endpts(eval, state, me, delta, -eval.wv, &mut track, stats);
+            return mix_out(
+                eval,
+                state,
+                me,
+                delta,
+                parts.as_ref(),
+                -eval.wv,
+                &mut track,
+                stats,
+            );
         }
         if *nodes >= cap {
             stats.opp_cap_hits += 1;
@@ -4630,7 +5070,16 @@ fn opponent_reply(
         if let Some(t) = track.as_deref_mut() {
             t.restore_last(best_pv);
         }
-        return apply_endpts(eval, state, me, delta, best, &mut track, stats);
+        return mix_out(
+            eval,
+            state,
+            me,
+            delta,
+            parts.as_ref(),
+            best,
+            &mut track,
+            stats,
+        );
     }
     let mut truncated = false;
     let v = search_opp(
@@ -4651,7 +5100,7 @@ fn opponent_reply(
     if truncated {
         stats.opp_cap_hits += 1;
     }
-    apply_endpts(eval, state, me, delta, v, &mut track, stats)
+    mix_out(eval, state, me, delta, parts.as_ref(), v, &mut track, stats)
 }
 
 /// Maximising `eval.value(s, opp)` is minimising `eval.value(s, me)`: the
@@ -6523,6 +6972,7 @@ fn holdback_leaf_value(
     let cap = u32::MAX;
     let line = vec![root_key, line_key(turn_start)];
     let mut hb_stats = SearchStats::default();
+    let mut pair = PairCut::fresh();
     let v = if horizon >= 1 {
         horizon_score_leaf(
             db,
@@ -6537,6 +6987,7 @@ fn holdback_leaf_value(
             odepth,
             obeam,
             &mut hb_stats,
+            &mut pair,
             None,
             HorizonCutoff::Depth,
         )
@@ -6552,6 +7003,7 @@ fn holdback_leaf_value(
             odepth,
             obeam,
             &mut hb_stats,
+            &mut pair,
             None,
             None,
         )
@@ -6635,6 +7087,7 @@ fn try_lost_rerank(
             let v = if s.winner == Some(me) {
                 eval_lost.wv
             } else {
+                let mut pair = PairCut::fresh();
                 search_own(
                     db,
                     &s,
@@ -6648,6 +7101,7 @@ fn try_lost_rerank(
                     odepth,
                     obeam,
                     stats,
+                    &mut pair,
                     None,
                     None,
                     fusemacro,
@@ -6964,6 +7418,7 @@ fn score_search_candidate_pair(
     } else {
         let line = vec![root_key, line_key(&s)];
         let mut pair_stats = SearchStats::default();
+        let mut pair = PairCut::fresh();
         search_own(
             db,
             &s,
@@ -6977,6 +7432,7 @@ fn score_search_candidate_pair(
             odepth,
             obeam,
             &mut pair_stats,
+            &mut pair,
             if info == Info::All {
                 root_table.as_mut()
             } else {

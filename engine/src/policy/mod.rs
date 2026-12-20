@@ -170,7 +170,9 @@ impl AnyPolicy {
     /// `h0:value=net,net=<name|path>`; members may not contain commas or `+`; a
     /// missing file is a parse error naming the path),
     /// `odepth=` / `obeam=`
-    /// (opponent model; `odepth=0` is the greedy line), `olethal=0|1` (cheap
+    /// (opponent model; `odepth=0` is the greedy line), `ocut=0|1` (stop a
+    /// modelled greedy reply once it cannot beat the pair's best exact
+    /// value; default `0` is bit-identical to today), `olethal=0|1` (cheap
     /// opponent-lethal sweep on the greedy path; default `1`; `olethal=0`
     /// restores the pre-flip greedy path; ignored when
     /// `odepth≥1`), `oevo=0|1` (extend that sweep with one evolve;
@@ -271,7 +273,7 @@ impl AnyPolicy {
     /// `"h0:depth=…,beam=…,k=…,nodes=…"` plus `value=v0` / `value=v1` or
     /// `value=net,net=<path>` (the built-in net is the default and is not
     /// printed), non-default
-    /// `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
+    /// `odepth` / `obeam`, `ocut=1` when the reply cut is on, `olethal=0` / non-default `osteps` when set,
     /// `oevo=0` when the evolve branch is off, non-default `okill`,
     /// non-default `oopenmax` / `okillcap` / `okillskip`,
     /// `oppick=greedy` when on,
@@ -345,6 +347,9 @@ fn h0_spec(h: &H0) -> String {
     }
     if h.oopen != def.oopen {
         parts.push(format!("oopen={}", h.oopen));
+    }
+    if h.ocut {
+        parts.push("ocut=1".to_string());
     }
     if h.onext != def.onext {
         parts.push(format!("onext={}", h.onext));
@@ -574,6 +579,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.odepth == b.odepth
         && a.obeam == b.obeam
         && a.oopen == b.oopen
+        && a.ocut == b.ocut
         && a.onext == b.onext
         && a.onextwin == b.onextwin
         && a.onextleaf == b.onextleaf
@@ -726,6 +732,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "odepth" => h.odepth = parse_num(val)?,
             "obeam" => h.obeam = parse_num(val)?,
             "oopen" => h.oopen = parse_num(val)?,
+            "ocut" => {
+                h.ocut = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("unknown ocut '{other}'")),
+                }
+            }
             "onext" => h.onext = parse_num(val)?,
             "onextwin" => h.onextwin = parse_num(val)?,
             "onextleaf" => {
