@@ -8,6 +8,7 @@ use crate::db::CardDb;
 use crate::determinize::determinize_block_hand;
 use crate::ids::PlayerId;
 use crate::policy::explain::{ChoosePath, ExplainRecord, PlanCandExplain, PlansExplain};
+use super::rounds;
 use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
@@ -20,7 +21,7 @@ const LOOK_BATCH: u32 = 4;
 const FINISH_CAP: u32 = 20;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 1.0;
-const PRUNE_K: f32 = 1.5;
+pub(crate) const PRUNE_K: f32 = 1.5;
 
 #[derive(Clone, Debug)]
 pub struct PlanStep {
@@ -111,13 +112,21 @@ pub struct PlanPair {
 }
 
 #[derive(Clone, Debug)]
-struct Cand {
+pub(crate) struct Cand {
     score: f32,
     j: usize,
     r: u32,
     worlds: u32,
-    actions: Vec<Action>,
-    carried: bool,
+    pub(crate) actions: Vec<Action>,
+    pub(crate) carried: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LookResult {
+    pub chosen: usize,
+    pub means: Vec<f32>,
+    pub counts: Vec<u32>,
+    pub live: Vec<usize>,
 }
 
 /// Bot's own actions of a line up to and including `EndTurn`; `None` if the line
@@ -383,7 +392,7 @@ fn value_one_world(
     plan_end_value(h, db, &pos, me, origin)
 }
 
-fn prune_live(values: &[Vec<f32>], live: &[usize]) -> Vec<usize> {
+fn prune_live(values: &[Vec<f32>], live: &[usize], extra: f32) -> Vec<usize> {
     if live.len() <= 1 {
         return live.to_vec();
     }
@@ -414,7 +423,7 @@ fn prune_live(values: &[Vec<f32>], live: &[usize]) -> Vec<usize> {
             .collect();
         let md = mean_f32(&d);
         let sd = sample_sd(&d);
-        let lim = PRUNE_K * (sd + 1.0) / n.sqrt();
+        let lim = extra + PRUNE_K * (sd + 1.0) / n.sqrt();
         if md <= lim {
             keep.push(q);
         }
@@ -560,6 +569,9 @@ fn cand_explain(
                     Some(mean)
                 },
                 count,
+                round_mean: None,
+                round_count: 0,
+                score: None,
             }
         })
         .collect()
@@ -574,7 +586,7 @@ fn look_and_choose(
     plan_seed: u64,
     search_roots: Option<&[u64]>,
     search_deal: Option<u64>,
-) -> (usize, Vec<f32>, Vec<u32>) {
+) -> LookResult {
     let n = cands.len();
     let mut values: Vec<Vec<f32>> = vec![Vec::new(); n];
     let mut live: Vec<usize> = (0..n).collect();
@@ -660,7 +672,8 @@ fn look_and_choose(
         }
         w = batch_end;
         if w < planw && w % LOOK_BATCH == 0 {
-            live = prune_live(&values, &live);
+            let extra = if h.rounds > 0 { h.roundin } else { 0.0 };
+            live = prune_live(&values, &live, extra);
             if live.len() <= 1 {
                 break;
             }
@@ -689,7 +702,12 @@ fn look_and_choose(
     let _ = means;
     let counts: Vec<u32> = values.iter().map(|v| v.len() as u32).collect();
     let ms: Vec<f32> = values.iter().map(|v| mean_f32(v)).collect();
-    (chosen, ms, counts)
+    LookResult {
+        chosen,
+        means: ms,
+        counts,
+        live,
+    }
 }
 
 fn install_from_world0(
@@ -795,6 +813,7 @@ pub(super) fn try_plans_follow(
                             candidates: Vec::new(),
                             chosen: 0,
                             look_changed: false,
+                            rounds: None,
                         });
                     pe.followed = true;
                     rec.plans = Some(pe);
@@ -879,6 +898,7 @@ pub(super) fn after_search(
             candidates: Vec::new(),
             chosen: 0,
             look_changed: false,
+            rounds: None,
         });
         return search_pick;
     }
@@ -913,13 +933,14 @@ pub(super) fn after_search(
             candidates: cand_explain(state, &cands, &[Some((judged, 0))], chosen),
             chosen,
             look_changed,
+            rounds: None,
         };
         h.plans_runtime.last_explain = Some(pe);
         h.last_value = Some(judged);
         return ix;
     }
     h.stats.plans_looks += 1;
-    let (chosen, means, counts) = look_and_choose(
+    let look = look_and_choose(
         h,
         db,
         state,
@@ -929,7 +950,37 @@ pub(super) fn after_search(
         Some(search_roots),
         search_deal,
     );
-    let judged = means.get(chosen).copied().unwrap_or(search_v);
+    let mut chosen = look.chosen;
+    let mut judged = look.means.get(chosen).copied().unwrap_or(search_v);
+    let mean_opts: Vec<Option<(f32, u32)>> = look
+        .means
+        .iter()
+        .zip(look.counts.iter())
+        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
+        .collect();
+    let look_ix = legal_index(legal, &cands[chosen].actions[0]).unwrap_or(search_pick);
+    let mut pe = PlansExplain {
+        followed: false,
+        candidates: cand_explain(state, &cands, &mean_opts, chosen),
+        chosen,
+        look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
+        rounds: None,
+    };
+    if h.rounds > 0 {
+        if let Some(rr) = rounds::after_look(h, db, state, me, &cands, plan_seed, &look) {
+            chosen = rr.chosen;
+            judged = rr.score;
+            pe.chosen = chosen;
+            pe.rounds = Some(rr.explain);
+            for (i, c) in pe.candidates.iter_mut().enumerate() {
+                c.round_mean = rr.means.get(i).copied().flatten();
+                c.round_count = rr.counts.get(i).copied().unwrap_or(0);
+                c.score = rr.scores.get(i).copied().flatten();
+            }
+            h.stats.rounds_continuations += u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
+            h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
+        }
+    }
     let first = &cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(search_pick);
     let steps = install_from_world0(
@@ -952,18 +1003,6 @@ pub(super) fn after_search(
     } else {
         h.plans_runtime.plan = None;
     }
-    let mean_opts: Vec<Option<(f32, u32)>> = means
-        .iter()
-        .zip(counts.iter())
-        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
-        .collect();
-    let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
-    let pe = PlansExplain {
-        followed: false,
-        candidates: cand_explain(state, &cands, &mean_opts, chosen),
-        chosen,
-        look_changed,
-    };
     h.plans_runtime.last_explain = Some(pe);
     h.last_value = Some(judged);
     ix

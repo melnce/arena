@@ -30,21 +30,24 @@ pub use endpts::{
 };
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
-    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
+    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, RoundsExplain, WorldRecord,
+    CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
 pub use h0::job::bestof::{bot_plan_view_eq, bot_plan_view_key, mix_seed};
 pub use h0::job::plans::{apply_plan, deal_plan_world, own_part, plan_end_value, PlanPair};
+pub use h0::job::rounds::{continuation_value, deal_round_world, play_quick_turn};
 pub use h0::job::{
     kill_det, kill_roll, world, H0Job, JobStep, KillDetOutcome, KillRollOutcome, WorldOutcome,
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
     builtin_order_v59, builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69,
-    builtin_value_v73, fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats,
-    ValueVersion, Weights, Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME,
-    BUILTIN_ORDER_V59_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME, BUILTIN_VALUE_V66_NAME,
-    BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, H0,
+    builtin_value_v73, builtin_value_v106, fuse_completion_partner_sets, Alloc, Deal, Info,
+    MullMode, SearchStats, ValueVersion, Weights, Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
+    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V106_NAME,
+    H0,
 };
 pub use mullcards::{
     builtin_mullcards, load_mullcards, score_hand, MullCardsDeck, MullCardsTable, MullCardsTerms,
@@ -563,6 +566,28 @@ fn h0_spec(h: &H0) -> String {
     if let Some(v) = h.planhres {
         parts.push(format!("planhres={v}"));
     }
+    if h.rounds != def.rounds {
+        parts.push(format!("rounds={}", h.rounds));
+    }
+    if h.roundw != def.roundw {
+        parts.push(format!("roundw={}", h.roundw));
+    }
+    if h.roundp != def.roundp {
+        parts.push(format!("roundp={}", h.roundp));
+    }
+    if h.roundin != def.roundin {
+        parts.push(format!("roundin={}", h.roundin));
+    }
+    if h.roundshare != def.roundshare {
+        let [a, b, c, d, e] = h.roundshare;
+        parts.push(format!("roundshare={a}/{b}/{c}/{d}/{e}"));
+    }
+    if h.roundn0 != def.roundn0 {
+        parts.push(format!("roundn0={}", h.roundn0));
+    }
+    if let Some(path) = &h.roundbot_path {
+        parts.push(format!("roundbot={path}"));
+    }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
         MullMode::Random => parts.push("mull=random".to_string()),
@@ -678,6 +703,13 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.planin == b.planin
         && a.planoopen == b.planoopen
         && a.planhres == b.planhres
+        && a.rounds == b.rounds
+        && a.roundw == b.roundw
+        && a.roundp == b.roundp
+        && a.roundin == b.roundin
+        && a.roundshare == b.roundshare
+        && a.roundn0 == b.roundn0
+        && a.roundbot_path == b.roundbot_path
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -1085,6 +1117,49 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 let v: u32 = parse_num(val)?;
                 h.planhres = Some(v);
             }
+            "rounds" => {
+                let v: u32 = parse_num(val)?;
+                h.rounds = v;
+            }
+            "roundw" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("roundw out of range '{val}'"));
+                }
+                h.roundw = v;
+            }
+            "roundp" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("roundp out of range '{val}'"));
+                }
+                h.roundp = v;
+            }
+            "roundin" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("roundin out of range '{val}'"));
+                }
+                h.roundin = v;
+            }
+            "roundshare" => {
+                h.roundshare = parse_roundshare(val)?;
+            }
+            "roundn0" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("roundn0 out of range '{val}'"));
+                }
+                h.roundn0 = v;
+            }
+            "roundbot" => {
+                if val.is_empty() {
+                    return Err("missing key 'roundbot'".to_string());
+                }
+                let (path, bot) = load_roundbot(val)?;
+                h.roundbot_path = Some(path);
+                h.roundbot = Some(bot);
+            }
             "mull" => match val {
                 "builtin" => {
                     h.mull = MullMode::Table;
@@ -1252,6 +1327,18 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         };
         return Err(format!("plans>0 requires alloc=world (got alloc={alloc})"));
     }
+    if h.rounds > 0 && h.plans == 0 {
+        return Err(format!(
+            "rounds>0 needs plans>0 (got rounds={}, plans=0)",
+            h.rounds
+        ));
+    }
+    if h.rounds > 0 && h.roundbot.is_none() {
+        return Err(format!(
+            "rounds>0 needs roundbot= (got rounds={})",
+            h.rounds
+        ));
+    }
     if let Some(path) = hand_val {
         if h.hread.is_some() {
             return Err("hand= cannot be combined with hread".to_string());
@@ -1264,6 +1351,48 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
 
 fn parse_num<T: std::str::FromStr>(val: &str) -> Result<T, String> {
     val.parse().map_err(|_| format!("bad number '{val}'"))
+}
+
+fn parse_roundshare(val: &str) -> Result<[f32; 5], String> {
+    let parts: Vec<&str> = val.split('/').collect();
+    if parts.len() != 5 {
+        return Err(format!(
+            "roundshare expects five numbers a/b/c/d/e (got '{val}')"
+        ));
+    }
+    let mut out = [0.0f32; 5];
+    for (i, p) in parts.iter().enumerate() {
+        let v: f32 = parse_num(p.trim())?;
+        if !v.is_finite() {
+            return Err(format!("roundshare out of range '{val}'"));
+        }
+        out[i] = v;
+    }
+    Ok(out)
+}
+
+fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
+    let spec = if val.starts_with("h0:") {
+        val.to_string()
+    } else {
+        let text = std::fs::read_to_string(val)
+            .map_err(|e| format!("roundbot '{val}': {e}"))?;
+        let line = text
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("")
+            .to_string();
+        if line.is_empty() {
+            return Err(format!("roundbot '{val}' is empty"));
+        }
+        line
+    };
+    let body = spec.strip_prefix("h0:").ok_or_else(|| {
+        format!("roundbot must be an h0 spec (got '{spec}')")
+    })?;
+    let bot = parse_h0_params(body)?;
+    Ok((val.to_string(), Box::new(bot)))
 }
 
 fn parse_net_members(val: &str) -> Result<Vec<String>, String> {

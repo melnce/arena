@@ -63,6 +63,7 @@ pub use policy::{
     action_plays_thestae, board_kills, builtin_endpts, builtin_mullcards, builtin_mulligan,
     builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name, builtin_order_v59,
     builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73,
+    builtin_value_v106,
     by_name, calge1_affordable, calge1_applies, cevo_applies, combo3_applies, corder2_applies,
     corder_applies, danger, deck_fingerprint_counts, deck_fingerprint_player, depths_applies,
     depthsgo_applies, endpts_phase, endpts_report, faith, filter_cand_xrules,
@@ -77,12 +78,14 @@ pub use policy::{
     ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops, ADVENT, BEWITCHING,
     BUILTIN_ENDPTS_NAME, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
     BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
-    BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, CALGE, CRYSTALSPAWN,
+    BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V106_NAME,
+    CALGE, CRYSTALSPAWN,
     DEPTHS, H0, NUMBER_NAMES, SHYMM, SHYMM_CREST, THESTAE, THESTAE_CREST,
 };
 pub use policy::{
-    apply_plan, bot_plan_view_eq, bot_plan_view_key, deal_plan_world, mix_seed, own_part,
-    plan_end_value, PlanCandExplain, PlanPair, PlansExplain,
+    apply_plan, bot_plan_view_eq, bot_plan_view_key, continuation_value, deal_plan_world,
+    deal_round_world, mix_seed, own_part, plan_end_value, play_quick_turn, PlanCandExplain,
+    PlanPair, PlansExplain, RoundsExplain,
 };
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
