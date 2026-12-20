@@ -80,3 +80,17 @@ fn parse_no_longer_falls_back_to_random() {
     let err = std::panic::catch_unwind(|| AnyPolicy::parse("hzero"));
     assert!(err.is_err(), "parse must panic on unknown names");
 }
+
+#[test]
+fn ocut_parses_and_round_trips() {
+    assert_eq!(AnyPolicy::parse_spec("h0:ocut=0").unwrap().spec(), "h0");
+    let p = AnyPolicy::parse_spec("h0:ocut=1").unwrap();
+    assert_eq!(p.spec(), "h0:ocut=1");
+    assert_eq!(AnyPolicy::parse_spec(&p.spec()).unwrap(), p);
+    let AnyPolicy::H0(h) = AnyPolicy::parse_spec("h0:oopen=1,ocut=1").unwrap() else {
+        panic!("h0");
+    };
+    assert!(h.ocut);
+    assert_eq!(h.oopen, 1);
+    assert!(AnyPolicy::parse_spec("h0:ocut=2").is_err());
+}
