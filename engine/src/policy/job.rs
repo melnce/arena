@@ -2,6 +2,7 @@
 
 pub(crate) mod bestof;
 pub(crate) mod plans;
+pub(crate) mod rounds;
 
 use std::collections::HashMap;
 
@@ -376,6 +377,7 @@ pub(super) fn run_h0_decision_mode(
 ) -> usize {
     h.last_value = None;
     h.last_path = None;
+    h.last_line = None;
     h.plans_block_look = false;
     prof::reset_decision();
     super::reset_eval_scratch();
@@ -926,6 +928,17 @@ pub(super) fn run_h0_decision_mode(
             );
             if h.plans > 0 {
                 plan_pairs = plans::collect_plan_pairs(&world_results, &acc, &n, &worst, &best, h);
+            }
+            if h.capture_line {
+                h.last_line = None;
+                if let Some(j) = cand.iter().position(|&i| i == chosen) {
+                    for wr in &world_results {
+                        if let Some(Some(pv)) = wr.plan_pvs.get(j) {
+                            h.last_line = Some(pv.clone());
+                            break;
+                        }
+                    }
+                }
             }
             chosen
         }

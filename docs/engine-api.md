@@ -778,6 +778,22 @@ streams and output as before). `H0` is a determinized search bot:
 | `bpp1` | 1 | do not activate the early Bonus PP charge before this turn (`1`–`6`; `6` = never) |
 | `bpp2` | 6 | do not activate the late Bonus PP charge before this turn (`≥ 6`) |
 | `bppv` | 0 | value prior on usable Bonus PP charges (all value versions; added after clipping for `value=net`) |
+| `plans` | 0 | whole-turn plans after one search. `0` = off (today). `>0` is the number of distinct own-turn lines compared in fresh worlds; requires `alloc=world` and cannot combine with `bestof>1`. One search per own turn; the chosen line is followed until it is illegal, the hand gains a card, or the turn ends |
+| `planw` | 24 | worlds in the plan look |
+| `planin` | 12 | keep search lines whose root aggregate is within this many points of the search pick; also the carried-plan slack in the look |
+| `planoopen` | — | override `oopen` on the look's judge (the modelled reply). Absent = the spec's `oopen` |
+| `planhres` | — | override `hres` on the look's judge. Absent = the spec's `hres` |
+| `rounds` | 0 | after the plan look, play surviving plans on for this many rounds with a quick bot. `0` = off (today, bit-identical). `>0` needs `plans>0` and `roundbot=` |
+| `roundw` | 64 | worlds at most for the rounds stage |
+| `roundp` | 8 | plans played on at most (plus the carried plan when it is in the look window) |
+| `roundin` | 12 | look-mean window behind the best, and extra look-prune slack while `rounds>0` |
+| `roundbot` | — | file path (one line of text) or `h0:…` spec of the quick bot used for both sides. Parsed once per decision |
+| `roundshare` | `0.65/0.85/0.45/0.75/0.7` | blend share per `endpts_phase` (five numbers `a/b/c/d/e`) |
+| `roundn0` | 8 | blend prior count: `c = share[phase] × n / (n + roundn0)` |
+
+`plans>0`: one search on the live turn (`keep_plans` keeps each world's own-turn PV). Distinct lines whose first action is within `planin` of the search pick are compared in `planw` freshly dealt worlds (root seed `mix_seed(plan_seed, world+1)`, deal seed `mix_seed(plan_seed, 0x2000)`). After every 4 worlds a plan drops when its paired mean lag exceeds `1.5 × (sd+1)/√n`. The look picks the best mean; the carried plan stays if it is within 1 of the best. While `rounds>0` the look instead drops only when the lag exceeds `roundin + 1.5 × (sd+1)/√n`, so the rounds stage can still put a trailing plan in front.
+
+`rounds>0`: the plans still in after the look take part if `L ≥ best L − roundin`, the best `roundp` of them (and the carried plan when it was valued and in that window). Fewer than two plans, or a best mean at or beyond ±70: the look decides as today. Each continuation deals world `w` with root `mix_seed(plan_seed, 0x3000+w)` and deal `mix_seed(plan_seed, 0x3fff)`, applies the plan, then `rounds` times plays the opponent's turn with the quick bot and, except after the last time, the bot's own turn (`rounds=2` is three quick turns). A finished game scores `±wv` or 0; otherwise the deciding bot's `H0::evaluate` at the start of its own turn, clipped to [−80, 80]. Score `(1−c)×L + c×mean(continuations)` with `c` as above. After 8 worlds and then every 4th (not after the last), a plan drops when `score(top)−score(q) > 1.6 × c × (sd+5)/√n` of the paired continuation differences. The best score wins; the carried plan stays if its score is at least `best − 2`. Within a batch, `(plan, world)` tasks run in parallel over `threads`; dropping is only between batches. Seeds for a quick turn are `mix_seed(mix_seed(plan_seed, 0x4000+w), turn, action)` and do not contain the plan index, so every plan of a world meets the same dice as far as they go. The quick bot is one object per worker, built once per decision; its caches are cleared between continuations.
 
 H0 builds `K = max(1, determinizations)` search roots via
 `determinize_with(state, me, seed, info)` (which reseeds the game RNG)
@@ -1436,6 +1452,9 @@ For `h0`, the dict also carries:
 | `fuse_dropped` | int | Root fuse candidates dropped when `fuseguard=1` (`0` when off). |
 | `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index, cards?}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. `cards` is present only with `mullcards=` when the player's list is in the table (scores per legal index); `values` stays the leaf means without those scores. Absent for other mulligan modes. |
 | `endpts` | object \| null | When `endpts=` is on: `{phase, base, list}` — the phase of the decision, `points` of the decision position (the search subtracts this from every finished line), and the bot's list name (`other` if the fingerprint is missing). Omitted when the key is off. |
+| `plans` | object \| null | When `plans>0` on a search-path decision: `{followed, candidates, chosen, look_changed, rounds}`. `followed` is true when the live plan was replayed without a search. `candidates` are the compared plans. `look_changed` is whether the look picked a different first action than the search. Absent when `plans=0`. New rounds fields on each candidate (`round_mean`, `round_count`, `score`) and `rounds` itself are omitted when the rounds stage did not run. |
+
+`plans.candidates[]` extra keys when `rounds>0` valued that plan: `round_mean` (continuation mean), `round_count` (worlds scored), `score` (blended look/continuation score). `plans.rounds`: `{share, look_changed, continuations, searches}` — blend `c`, whether this stage changed the look's choice, and the number of continuations and quick searches.
 
 Each candidate entry:
 

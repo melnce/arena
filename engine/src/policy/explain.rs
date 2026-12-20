@@ -261,6 +261,10 @@ pub struct ExplainRecord {
     pub plans: Option<PlansExplain>,
 }
 
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
 /// One compared plan in the `plans` look.
 #[derive(Clone, Debug, Serialize)]
 pub struct PlanCandExplain {
@@ -269,6 +273,25 @@ pub struct PlanCandExplain {
     pub worlds: u32,
     pub mean: Option<f32>,
     pub count: u32,
+    /// Continuation mean when `rounds>`0 valued this plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_mean: Option<f32>,
+    /// Worlds scored by the rounds stage.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub round_count: u32,
+    /// Blended look/continuation score when `rounds>`0 valued this plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score: Option<f32>,
+}
+
+/// `rounds>`0 stage summary.
+#[derive(Clone, Debug, Serialize)]
+pub struct RoundsExplain {
+    pub share: f32,
+    /// This stage changed the look's choice.
+    pub look_changed: bool,
+    pub continuations: u32,
+    pub searches: u32,
 }
 
 /// Per-decision `plans` explain payload.
@@ -278,6 +301,8 @@ pub struct PlansExplain {
     pub candidates: Vec<PlanCandExplain>,
     pub chosen: usize,
     pub look_changed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rounds: Option<RoundsExplain>,
 }
 
 /// Top-level `endpts=` explain payload.
