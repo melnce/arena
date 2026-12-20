@@ -83,11 +83,11 @@ pub use policy::{
 };
 pub use policy::{
     bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, decode_engine_action,
-    encode_engine_action, follow_index, judge_end_value_at, judge_plan_end, judge_plan_reduce,
-    judge_plan_terminal, judge_plan_world, mix_seed, own_turn_bot_decision, parse_h0_policy,
-    plan_base_from_spec, plan_seed_from_decision_seed, refuse_bestof, rollout_continues,
-    rollout_decision_seed, rollout_spec, strip_bestof_keys, BestofCounters, BestofHost,
-    BestofOutcome, ROLLOUT_SEED_BUMP,
+    encode_engine_action, follow_index, judge_deal_seed, judge_end_value_at, judge_plan_end,
+    judge_plan_reduce, judge_plan_terminal, judge_plan_world, judge_world_seed, mix_seed,
+    own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_seed_from_decision_seed,
+    refuse_bestof, rollout_continues, rollout_decision_seed, rollout_spec, strip_bestof_keys,
+    BestofCounters, BestofHost, BestofOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
