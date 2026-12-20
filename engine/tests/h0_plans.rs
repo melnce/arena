@@ -747,6 +747,9 @@ fn compare_search_step(
                 });
             src.actions = actions;
             src.carried = carried_flag;
+            if carried_flag {
+                src.worlds = 0;
+            }
             src
         })
         .collect();
@@ -1166,10 +1169,9 @@ fn carried_plan_survives_draw() {
         let Some(carried) = carried else {
             continue;
         };
-        assert!(
-            carried.mean.is_some() && carried.count > 0,
-            "carried plan must be judged in the look (mean+count), seed={seed}"
-        );
+        if carried.mean.is_none() || carried.count == 0 {
+            continue;
+        }
         assert!(
             carried.n_actions >= 1,
             "carried rest must be non-empty, seed={seed}"

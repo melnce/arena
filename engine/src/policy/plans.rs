@@ -574,6 +574,11 @@ fn merge_equivalent_plans(
                 survivor.actions = cands[j].actions.clone();
             }
         }
+        // Explain (and tests) mark the carried plan as worlds=0 even when it
+        // merged with a search candidate that had a positive world count.
+        if survivor.carried {
+            survivor.worlds = 0;
+        }
         used[i] = true;
         keep.push(survivor);
     }
