@@ -841,81 +841,82 @@ const MIXED_ORIGIN_STEMS: &[&str] = &[
 ];
 
 /// First 12 mixed lost/not-lost plan ends from a release search of 8 lists × 96
-/// seeds (2026-12-19, 57.36s). `decision` is the 1-based Main own-turn index
-/// (`turn >= 6`) on that seed. Remake: `cargo test --release -p arena-engine
-/// --test h0_bestof_protocol search_judge_plan_mixed_lost_worlds -- --ignored --nocapture`
+/// seeds (2026-12-20, sixteen distinct judge hands). `decision` is the 1-based
+/// Main own-turn index (`turn >= 6`) on that seed. Remake: `cargo test --release
+/// -p arena-engine --test h0_bestof_protocol search_judge_plan_mixed_lost_worlds
+/// -- --ignored --nocapture`
 const MIXED_ORIGIN_PINS: &[MixedOriginPin] = &[
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 55,
-        decision: 75,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 2,
+        decision: 9,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 55,
-        decision: 76,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 2,
+        decision: 23,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 55,
-        decision: 77,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 36,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 55,
-        decision: 78,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 37,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 55,
-        decision: 79,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 38,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 64,
-        decision: 90,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 39,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 72,
-        decision: 94,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 46,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 72,
-        decision: 95,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 49,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 72,
-        decision: 96,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 52,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 72,
-        decision: 97,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 53,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 72,
-        decision: 98,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 54,
     },
     MixedOriginPin {
-        a: "meta-portal-cutthroat",
-        b: "meta-forest-combo",
-        seed: 72,
-        decision: 99,
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 55,
     },
 ];
 
