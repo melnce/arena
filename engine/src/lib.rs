@@ -41,8 +41,8 @@ pub use determinize::{
     HreadDeal, HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S, HREAD_M_DEFAULT,
 };
 pub use encode::{
-    encode, encode_into, encode_sparse, encode_version, encode_with_vocab, race_features,
-    set_encode_sabotage, vocab, EncodingVersion, Observation, SparseObs, VocabTable, BOARD_WIDTH,
+    encode, encode_into, encode_sparse, encode_sparse_sabotage, encode_version, encode_with_vocab,
+    race_features, vocab, EncodingVersion, Observation, SparseObs, VocabTable, BOARD_WIDTH,
     RACE_LEN, RACE_NAMES, SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD, SABOTAGE_SKIP_AMULET,
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};

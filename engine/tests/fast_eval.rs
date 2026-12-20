@@ -7,9 +7,9 @@ use std::path::PathBuf;
 use arena_engine::{
     accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar, apply, apply_neutral,
     builtin_order_v59, builtin_value_v106, encode_with_vocab, forced_lethal, hash, legal_actions,
-    new_game, policy_rng, public_id, set_encode_sabotage, set_lethal_use_snapshot_hash, vocab,
-    Action, CardDb, CardId, EncodingVersion, First, GameConfig, Phase, PlayerId, Policy, Random,
-    State, ValueNet, SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD, SABOTAGE_SKIP_AMULET,
+    new_game, policy_rng, public_id, set_lethal_use_snapshot_hash, vocab, Action, CardDb, CardId,
+    EncodingVersion, First, GameConfig, Phase, PlayerId, Policy, Random, State, ValueNet,
+    SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD, SABOTAGE_SKIP_AMULET,
 };
 use serde_json::Value;
 
@@ -574,17 +574,17 @@ fn h_sabotage_each_fails() {
     let net = builtin_value_v106();
     let honest = net.value_state(&st, PlayerId::A, &vcb, &db, 5.0).unwrap();
 
-    set_encode_sabotage(SABOTAGE_SKIP_AMULET);
-    let skip = net.value_state(&st, PlayerId::A, &vcb, &db, 5.0).unwrap();
-    set_encode_sabotage(0);
+    let skip = net
+        .value_state_sabotage(&st, PlayerId::A, &vcb, &db, 5.0, SABOTAGE_SKIP_AMULET)
+        .unwrap();
     assert!(
         (skip - honest).abs() > 1e-6,
         "amulet countdown left out must fail"
     );
 
-    set_encode_sabotage(SABOTAGE_EMPTY_OCCUPIED);
-    let empty = net.value_state(&st, PlayerId::A, &vcb, &db, 5.0).unwrap();
-    set_encode_sabotage(0);
+    let empty = net
+        .value_state_sabotage(&st, PlayerId::A, &vcb, &db, 5.0, SABOTAGE_EMPTY_OCCUPIED)
+        .unwrap();
     assert!(
         (empty - honest).abs() > 1e-6,
         "empty slot counted occupied must fail honest={honest} empty={empty}"
@@ -608,11 +608,9 @@ fn h_sabotage_each_fails() {
         .unwrap();
     // Bind the first game's table, then refuse to rebuild.
     let _ = net.value_state(&st, PlayerId::A, &vcb, &db, 5.0);
-    set_encode_sabotage(SABOTAGE_NO_REBUILD);
     let stale = net
-        .value_state(&other, PlayerId::A, &v_other, &db, 5.0)
+        .value_state_sabotage(&other, PlayerId::A, &v_other, &db, 5.0, SABOTAGE_NO_REBUILD)
         .unwrap();
-    set_encode_sabotage(0);
     assert!(
         (stale - honest_other).abs() > 1e-6,
         "vocab table not rebuilt must fail"
@@ -626,6 +624,35 @@ fn sparse_feats_match_dense_nonzero() {
     let mut table = arena_engine::VocabTable::new();
     let mut obs = arena_engine::SparseObs::new();
     for st in &states {
+        for p in &st.players {
+            let cards = p
+                .hand
+                .iter()
+                .chain(p.deck.iter())
+                .chain(p.cemetery.iter())
+                .chain(p.field.iter().filter_map(|s| s.as_ref()));
+            for c in cards {
+                let Ok(card) = db.card(c.card) else { continue };
+                assert_eq!(
+                    c.statics.printed_cost,
+                    card.cost(),
+                    "printed cost {}",
+                    c.card.0
+                );
+                assert_eq!(
+                    c.statics.printed_attack,
+                    card.attack(),
+                    "printed attack {}",
+                    c.card.0
+                );
+                assert_eq!(
+                    c.statics.printed_defense,
+                    card.defense(),
+                    "printed defense {}",
+                    c.card.0
+                );
+            }
+        }
         let vcb = vocab(st);
         table.bind(&vcb);
         for me in [PlayerId::A, PlayerId::B] {

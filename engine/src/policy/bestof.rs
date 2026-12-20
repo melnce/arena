@@ -612,6 +612,9 @@ fn anonymous_hidden(id: u32) -> CardInstance {
             printed_tags: Default::default(),
             tribes: Vec::new(),
             has_fuse: false,
+            printed_cost: 0,
+            printed_attack: 0,
+            printed_defense: 0,
         }
         .into(),
         flags: Default::default(),

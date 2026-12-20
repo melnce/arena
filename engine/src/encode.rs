@@ -1,6 +1,5 @@
 //! Perspective-masked observation. Perfect information stays in `State`.
 
-use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use crate::action_id::ActionId;
@@ -518,9 +517,9 @@ pub fn encode_into(
     }
 
     if matches!(version, EncodingVersion::V2 | EncodingVersion::V3) {
-        let db = db.expect("encoding v2/v3 requires CardDb for printed stats");
-        let deck_bonus = zone_bonuses(&state.player(me).deck, db);
-        let hand_bonus = zone_bonuses(&state.player(me).hand, db);
+        let _ = db.expect("encoding v2/v3 requires CardDb for printed stats");
+        let deck_bonus = zone_bonuses(&state.player(me).deck);
+        let hand_bonus = zone_bonuses(&state.player(me).hand);
         for (i, v) in deck_bonus.iter().chain(hand_bonus.iter()).enumerate() {
             feat[LEN_V1 + i] = *v;
         }
@@ -758,24 +757,19 @@ fn strict_pool_hist(p: &PlayerState, vocab: &[CardId]) -> [f32; HIST_WIDTH] {
 }
 
 /// Order-free zone sums: attack/defence bonuses by cost bucket and storm,
-/// plus cost reduction. Nine floats per zone.
-fn zone_bonuses(cards: &[CardInstance], db: &CardDb) -> [f32; 9] {
+/// plus cost reduction. Nine floats per zone. Printed stats come from `InstStatic`.
+fn zone_bonuses(cards: &[CardInstance]) -> [f32; 9] {
     let mut out = [0.0f32; 9];
     for c in cards {
-        let printed_cost = match db.card(c.card) {
-            Ok(card) => card.cost(),
-            Err(_) => c.cost,
-        };
+        let printed_cost = c.statics.printed_cost;
         let cost_red = (printed_cost - c.cost).max(0);
         out[8] += cost_red as f32;
 
         if c.kind != CardKind::Follower {
             continue;
         }
-        let (printed_atk, printed_def) = match db.card(c.card) {
-            Ok(card) => (card.attack(), card.defense()),
-            Err(_) => (c.attack, c.max_defense),
-        };
+        let printed_atk = c.statics.printed_attack;
+        let printed_def = c.statics.printed_defense;
         let atk_bonus = (c.attack - printed_atk) as f32;
         let def_bonus = (c.max_defense - printed_def) as f32;
         let cost = c.cost;
@@ -805,26 +799,12 @@ pub fn choice_option_len(state: &State) -> usize {
     }
 }
 
-thread_local! {
-    static SABOTAGE: Cell<u8> = const { Cell::new(0) };
-}
-
 /// Leave amulet countdown features out of the sparse list.
 pub const SABOTAGE_SKIP_AMULET: u8 = 1;
-/// Treat empty hand / board / crest slots as occupied (id 0).
+/// Treat empty hand / board / crest slots as occupied.
 pub const SABOTAGE_EMPTY_OCCUPIED: u8 = 2;
 /// Never rebuild the vocabulary table after the first bind.
 pub const SABOTAGE_NO_REBUILD: u8 = 4;
-
-/// Test sabotage for the sparse encoder / vocabulary table. `0` is honest.
-#[doc(hidden)]
-pub fn set_encode_sabotage(flags: u8) {
-    SABOTAGE.with(|s| s.set(flags));
-}
-
-fn sabotage(bit: u8) -> bool {
-    SABOTAGE.with(|s| s.get() & bit != 0)
-}
 
 /// Card id to vocabulary index, one probe in the usual case. Rebuilt when the vocabulary changes.
 pub struct VocabTable {
@@ -845,10 +825,13 @@ impl VocabTable {
     fn slot(id: u32) -> usize {
         (id.wrapping_mul(0x9E37_79B1) >> 23) as usize
     }
-    /// True when the table was rebuilt.
+    /// True when the table was rebuilt. `FLAGS = 0` is the served path (no test knobs).
     pub fn bind(&mut self, vocab: &[CardId]) -> bool {
+        self.bind_flags::<0>(vocab)
+    }
+    pub fn bind_flags<const FLAGS: u8>(&mut self, vocab: &[CardId]) -> bool {
         let vocab = &vocab[..vocab.len().min(HIST_WIDTH)];
-        if sabotage(SABOTAGE_NO_REBUILD) && !self.keys.is_empty() {
+        if FLAGS & SABOTAGE_NO_REBUILD != 0 && !self.keys.is_empty() {
             return false;
         }
         if self.vocab == vocab && !self.keys.is_empty() {
@@ -918,7 +901,7 @@ impl SparseObs {
     }
     #[inline]
     fn id(&mut self, i: usize, v: u32) {
-        if v != 0 || sabotage(SABOTAGE_EMPTY_OCCUPIED) {
+        if v != 0 {
             self.ids.push((i as u16, v));
         }
     }
@@ -938,8 +921,43 @@ impl Default for SparseObs {
     }
 }
 
-/// [`encode_with_vocab`] at version 3, zeros left out.
+/// [`encode_with_vocab`] at version 3, zeros left out. Writes features and ids in index order.
 pub fn encode_sparse(
+    state: &State,
+    perspective: PlayerId,
+    table: &VocabTable,
+    db: &CardDb,
+    out: &mut SparseObs,
+) {
+    encode_sparse_flags::<0>(state, perspective, table, db, out);
+}
+
+/// Test-only instances of [`encode_sparse`]. `flags` is a combination of `SABOTAGE_*`.
+#[doc(hidden)]
+pub fn encode_sparse_sabotage(
+    flags: u8,
+    state: &State,
+    perspective: PlayerId,
+    table: &VocabTable,
+    db: &CardDb,
+    out: &mut SparseObs,
+) {
+    match flags {
+        0 => encode_sparse_flags::<0>(state, perspective, table, db, out),
+        SABOTAGE_SKIP_AMULET => {
+            encode_sparse_flags::<SABOTAGE_SKIP_AMULET>(state, perspective, table, db, out)
+        }
+        SABOTAGE_EMPTY_OCCUPIED => {
+            encode_sparse_flags::<SABOTAGE_EMPTY_OCCUPIED>(state, perspective, table, db, out)
+        }
+        SABOTAGE_NO_REBUILD => {
+            encode_sparse_flags::<SABOTAGE_NO_REBUILD>(state, perspective, table, db, out)
+        }
+        other => panic!("unknown encode sabotage {other}"),
+    }
+}
+
+pub(crate) fn encode_sparse_flags<const FLAGS: u8>(
     state: &State,
     perspective: PlayerId,
     table: &VocabTable,
@@ -984,43 +1002,42 @@ pub fn encode_sparse(
         }
     }
     let hand = &state.player(me).hand;
+    let n_hand = hand.len().min(HAND_LIMIT);
     for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
         out.put(99 + i, c.cost as f32);
-        out.put(108 + i, c.spellboost_count as f32);
-        out.put(117 + i, c.skybound as f32);
-        out.put(126 + i, f32::from(c.flags.was_fused));
-        out.put(135 + i, f32::from(c.cant_be_played()));
-        out.put(144 + i, f32::from(!c.once_used.is_empty()));
-        out.id(IDS_OWN_HAND + i, c.card.0);
     }
-    if sabotage(SABOTAGE_EMPTY_OCCUPIED) {
-        for i in hand.len()..HAND_LIMIT {
+    if FLAGS & SABOTAGE_EMPTY_OCCUPIED != 0 {
+        for i in n_hand..HAND_LIMIT {
             out.put(99 + i, 1.0);
-            out.id(IDS_OWN_HAND + i, 1);
         }
     }
-    for (off, id_off, who, soon) in [
-        (153usize, IDS_OWN_BOARD, me, LEN_V2),
-        (253, IDS_OPP_BOARD, opp, LEN_V2 + FIELD_SIZE),
-    ] {
+    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
+        out.put(108 + i, c.spellboost_count as f32);
+    }
+    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
+        out.put(117 + i, c.skybound as f32);
+    }
+    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
+        out.put(126 + i, f32::from(c.flags.was_fused));
+    }
+    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
+        out.put(135 + i, f32::from(c.cant_be_played()));
+    }
+    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
+        out.put(144 + i, f32::from(!c.once_used.is_empty()));
+    }
+    for (feat_off, who) in [(153usize, me), (253, opp)] {
         for (slot, c) in state.player(who).field.iter().enumerate() {
             let Some(c) = c.as_ref() else {
-                if sabotage(SABOTAGE_EMPTY_OCCUPIED) {
-                    out.put(off + slot * BOARD_WIDTH, 1.0);
-                    out.id(id_off + slot, 1);
+                if FLAGS & SABOTAGE_EMPTY_OCCUPIED != 0 {
+                    out.put(feat_off + slot * BOARD_WIDTH, 1.0);
                 }
                 continue;
             };
-            out.id(id_off + slot, c.card.0);
             let mut f = [0.0f32; BOARD_WIDTH];
             write_board_slot(&mut f, c, is_bound(state, c));
             for (i, v) in f.iter().enumerate() {
-                out.put(off + slot * BOARD_WIDTH + i, *v);
-            }
-            if !sabotage(SABOTAGE_SKIP_AMULET) && c.kind == CardKind::Amulet {
-                if let Some(k) = c.countdown {
-                    out.put(soon + slot, 1.0 / (k.max(1) as f32));
-                }
+                out.put(feat_off + slot * BOARD_WIDTH + i, *v);
             }
         }
     }
@@ -1055,9 +1072,10 @@ pub fn encode_sparse(
         }
     }
     out.hist(353 + HIST_WIDTH, &h, n);
-    for (k, v) in zone_bonuses(&state.player(me).deck, db)
+    let _ = db;
+    for (k, v) in zone_bonuses(&state.player(me).deck)
         .iter()
-        .chain(zone_bonuses(&state.player(me).hand, db).iter())
+        .chain(zone_bonuses(&state.player(me).hand).iter())
         .enumerate()
     {
         out.put(LEN_V1 + k, *v);
@@ -1075,6 +1093,18 @@ pub fn encode_sparse(
         f32::from(q.can_use_bonus_early(state.active == opp)),
     );
     out.put(LEN_V1 + 21, f32::from(q.can_use_bonus_late()));
+    if FLAGS & SABOTAGE_SKIP_AMULET == 0 {
+        for (off, who) in [(LEN_V2, me), (LEN_V2 + FIELD_SIZE, opp)] {
+            for (slot, c) in state.player(who).field.iter().enumerate() {
+                let Some(c) = c.as_ref() else { continue };
+                if c.kind == CardKind::Amulet {
+                    if let Some(k) = c.countdown {
+                        out.put(off + slot, 1.0 / (k.max(1) as f32));
+                    }
+                }
+            }
+        }
+    }
     let off_enter = LEN_V2 + 2 * FIELD_SIZE;
     for (k, who) in [me, opp].into_iter().enumerate() {
         for (card, v) in state.player(who).enter_counts.iter() {
@@ -1101,14 +1131,40 @@ pub fn encode_sparse(
         }
     }
     out.hist(off_cem + HIST_WIDTH, &h, n);
+
+    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
+        out.id(IDS_OWN_HAND + i, c.card.0);
+    }
+    if FLAGS & SABOTAGE_EMPTY_OCCUPIED != 0 {
+        for i in n_hand..HAND_LIMIT {
+            out.id(IDS_OWN_HAND + i, 1);
+        }
+    }
+    for (id_off, who) in [(IDS_OPP_BOARD, opp), (IDS_OWN_BOARD, me)] {
+        for (slot, c) in state.player(who).field.iter().enumerate() {
+            match c.as_ref() {
+                Some(c) => out.id(id_off + slot, c.card.0),
+                None if FLAGS & SABOTAGE_EMPTY_OCCUPIED != 0 => out.id(id_off + slot, 1),
+                None => {}
+            }
+        }
+    }
     for (off, p) in [(IDS_OWN_CRESTS, state.player(me)), (IDS_OPP_CRESTS, q)] {
         for (i, c) in p.crests.iter().take(CREST_CAP).enumerate() {
             out.id(off + i, crest_card_id(&c.id));
         }
-        if sabotage(SABOTAGE_EMPTY_OCCUPIED) {
+        if FLAGS & SABOTAGE_EMPTY_OCCUPIED != 0 {
             for i in p.crests.len().min(CREST_CAP)..CREST_CAP {
                 out.id(off + i, 1);
             }
         }
     }
+    debug_assert!(
+        out.feats.windows(2).all(|w| w[0].0 < w[1].0),
+        "sparse feats not index-ordered"
+    );
+    debug_assert!(
+        out.ids.windows(2).all(|w| w[0].0 < w[1].0),
+        "sparse ids not index-ordered"
+    );
 }

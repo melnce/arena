@@ -12,8 +12,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::encode::{
-    race_features, EncodingVersion, Observation, HIST_WIDTH, IDS_LEN_V3, IDS_OPP_POOL,
-    IDS_OWN_DECK, RACE_LEN, RACE_NAMES,
+    encode_sparse_flags, race_features, EncodingVersion, Observation, HIST_WIDTH, IDS_LEN_V3,
+    IDS_OPP_POOL, IDS_OWN_DECK, RACE_LEN, RACE_NAMES, SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD,
+    SABOTAGE_SKIP_AMULET,
 };
 
 /// One input zone: a run of id slots, optionally weighted by a histogram.
@@ -96,7 +97,6 @@ struct EvalScratch {
     table: crate::encode::VocabTable,
     obs: crate::encode::SparseObs,
     items: Vec<(u32, f32)>,
-    occupied: Vec<u16>,
     /// Per net: its vocabulary index for every id slot (histogram slots fixed, the others set per position).
     maps: Vec<(u64, Vec<u16>)>,
 }
@@ -110,7 +110,6 @@ thread_local! {
                 ids: Vec::new(),
             },
             items: Vec::new(),
-            occupied: Vec::new(),
             maps: Vec::new(),
         })
     };
@@ -695,6 +694,43 @@ impl ValueNet {
         db: &crate::db::CardDb,
         clip: f32,
     ) -> Option<f32> {
+        self.value_state_flags::<0>(state, me, vocab, db, clip)
+    }
+
+    /// Test-only [`value_state`] with encode sabotage flags. Compiles to a distinct instance per flag.
+    #[doc(hidden)]
+    pub fn value_state_sabotage(
+        &self,
+        state: &crate::state::State,
+        me: crate::ids::PlayerId,
+        vocab: &[crate::card::CardId],
+        db: &crate::db::CardDb,
+        clip: f32,
+        flags: u8,
+    ) -> Option<f32> {
+        match flags {
+            0 => self.value_state_flags::<0>(state, me, vocab, db, clip),
+            SABOTAGE_SKIP_AMULET => {
+                self.value_state_flags::<SABOTAGE_SKIP_AMULET>(state, me, vocab, db, clip)
+            }
+            SABOTAGE_EMPTY_OCCUPIED => {
+                self.value_state_flags::<SABOTAGE_EMPTY_OCCUPIED>(state, me, vocab, db, clip)
+            }
+            SABOTAGE_NO_REBUILD => {
+                self.value_state_flags::<SABOTAGE_NO_REBUILD>(state, me, vocab, db, clip)
+            }
+            other => panic!("unknown encode sabotage {other}"),
+        }
+    }
+
+    fn value_state_flags<const FLAGS: u8>(
+        &self,
+        state: &crate::state::State,
+        me: crate::ids::PlayerId,
+        vocab: &[crate::card::CardId],
+        db: &crate::db::CardDb,
+        clip: f32,
+    ) -> Option<f32> {
         let f = self.fast.as_ref()?;
         if self.race.is_some()
             || self.encoding != EncodingVersion::V3
@@ -711,7 +747,7 @@ impl ValueNet {
         };
         let pre = SCRATCH.with(|s| {
             let s = &mut *s.borrow_mut();
-            if s.table.bind(vocab) {
+            if s.table.bind_flags::<FLAGS>(vocab) {
                 s.maps.clear();
             }
             let none = self.id_index(0) as u16;
@@ -729,19 +765,15 @@ impl ValueNet {
                 }
             };
             let idx = &mut s.maps[m].1;
-            crate::encode::encode_sparse(state, me, &s.table, db, &mut s.obs);
+            encode_sparse_flags::<FLAGS>(state, me, &s.table, db, &mut s.obs);
             let items = &mut s.items;
             items.clear();
-            s.occupied.clear();
             let mut pre = f.lin0[which];
             for &(pos, id) in &s.obs.ids {
                 let k = self.id_index(id);
                 idx[pos as usize] = k as u16;
-                s.occupied.push(pos);
             }
-            s.occupied.sort_unstable();
-            s.obs.feats.sort_unstable_by_key(|&(i, _)| i);
-            for &pos in &s.occupied {
+            for &(pos, _) in &s.obs.ids {
                 let z = f.id_zone[pos as usize];
                 if z != 255 {
                     let k = idx[pos as usize] as usize;
@@ -764,7 +796,7 @@ impl ValueNet {
                     items.push((c as u32, v));
                 }
             }
-            for &pos in &s.occupied {
+            for &(pos, _) in &s.obs.ids {
                 idx[pos as usize] = none;
             }
             let mut h_stack = [0.0f32; RESIDUAL_HIDDEN_STACK];
