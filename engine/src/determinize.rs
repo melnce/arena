@@ -21,6 +21,9 @@ const HREAD_SEED_XOR: u64 = 0xC2B2_AE3D_27D4_EB4F;
 
 /// Distinct from the root shuffle stream for weighted-hand uniforms.
 const HAND_XOR: u64 = 0x85EB_CA77_C2B2_AE35;
+/// Distinct from [`HAND_XOR`] so block `perm` and per-world jitter never
+/// share a seed when the block index equals the world index (worlds 0, 1, …).
+const HAND_JITTER_XOR: u64 = 0xC4CE_B9FE_1A85_EC53;
 const MIX_GOLDEN: u64 = 0x9E37_79B9_7F4A_7C15;
 
 /// Hand-reading deal weights (`hread=on` defaults).
@@ -183,6 +186,7 @@ pub fn determinize_block_hand(
             open_stats,
             block,
             hread,
+            hand,
         ),
     }
 }
@@ -197,6 +201,7 @@ fn determinize_open_impl(
     open_stats: Option<&mut OpenStats>,
     block: bool,
     hread: Option<HreadDeal>,
+    hand: Option<HandDeal<'_>>,
 ) -> State {
     let mut out = state.clone();
     out.rng.reseed(root_seed);
@@ -209,6 +214,7 @@ fn determinize_open_impl(
         world,
         block,
         hread,
+        hand,
     );
     if let Some(s) = open_stats {
         *s = stats;
@@ -239,19 +245,20 @@ fn determinize_open_opponent(
     world: u32,
     block: bool,
     hread: Option<HreadDeal>,
+    hand: Option<HandDeal<'_>>,
 ) -> OpenStats {
     let opp = perspective.opponent();
     out.player_mut(opp).hidden_cemetery_restores.clear();
     let (_, additions) = out.player(opp).derive_public_knowledge();
     let mut add_left = counts(&additions);
 
-    let hand = std::mem::take(&mut out.player_mut(opp).hand);
+    let opp_hand = std::mem::take(&mut out.player_mut(opp).hand);
     let deck = std::mem::take(&mut out.player_mut(opp).deck);
 
     let mut fixed = Vec::new();
     let mut unknown_hand = Vec::new();
     let mut hosts = 0u32;
-    for inst in hand {
+    for inst in opp_hand {
         if inst.flags.was_fused {
             fixed.push(inst);
             hosts += 1;
@@ -322,7 +329,11 @@ fn determinize_open_opponent(
     canon_sort(&mut pool);
 
     let effective_block = block && hread.is_none();
+    let mulligan = matches!(out.phase, Phase::Mulligan { .. });
+    let take = h.min(pool.len());
+    let weighted = hand.is_some() && hread.is_none() && !mulligan && take > 0 && take < pool.len();
     let mut block_deal_ran = false;
+    let mut hidden_drawn = 0u32;
     if let Some(hd) = hread {
         if h > 0 {
             pool = hread_deal_pool(&pool, h, &slot_hand_since, &turn_ends, root_seed, hd);
@@ -338,6 +349,52 @@ fn determinize_open_opponent(
             let mut rng = Xoshiro256ss::from_seed(root_seed);
             shuffle(&mut pool, &mut rng);
         }
+    } else if weighted {
+        let hd = hand.expect("weighted");
+        let pp_src = if hd.opts.use_own_pp {
+            out.player(perspective).pp_max
+        } else {
+            out.player(opp).pp_max
+        };
+        let col = pp_column(pp_src);
+        let log_w: Vec<f64> = pool
+            .iter()
+            .map(|inst| {
+                let mut lw = hd.table.log_weight(inst.card, inst.base_cost, col);
+                if hd.opts.invert {
+                    lw = -lw;
+                }
+                lw
+            })
+            .collect();
+        let picked = sample_weighted_combo(
+            &log_w,
+            take,
+            root_seed,
+            deal_seed,
+            world,
+            effective_block,
+            hd.opts.perm_per_world,
+        );
+        let mut rest = Vec::with_capacity(pool.len() - take);
+        let mut dealt_n = 0usize;
+        for (inst, keep) in pool.into_iter().zip(picked) {
+            if keep {
+                if r_ids.contains(&inst.id) {
+                    hidden_drawn += 1;
+                }
+                let mut dealt = inst;
+                if dealt_n < slot_hand_since.len() {
+                    dealt.hand_since = slot_hand_since[dealt_n];
+                }
+                fixed.push(dealt);
+                dealt_n += 1;
+            } else {
+                rest.push(inst);
+            }
+        }
+        pool = rest;
+        block_deal_ran = true;
     } else if effective_block {
         let mut rng = Xoshiro256ss::from_seed(deal_seed);
         shuffle(&mut pool, &mut rng);
@@ -351,16 +408,17 @@ fn determinize_open_opponent(
         shuffle(&mut pool, &mut rng);
     }
 
-    let mut hidden_drawn = 0u32;
-    for (s, inst) in pool.drain(..h.min(pool.len())).enumerate() {
-        if r_ids.contains(&inst.id) {
-            hidden_drawn += 1;
+    if !weighted {
+        for (s, inst) in pool.drain(..h.min(pool.len())).enumerate() {
+            if r_ids.contains(&inst.id) {
+                hidden_drawn += 1;
+            }
+            let mut dealt = inst;
+            if s < slot_hand_since.len() {
+                dealt.hand_since = slot_hand_since[s];
+            }
+            fixed.push(dealt);
         }
-        let mut dealt = inst;
-        if s < slot_hand_since.len() {
-            dealt.hand_since = slot_hand_since[s];
-        }
-        fixed.push(dealt);
     }
     out.player_mut(opp).hand = fixed.into();
 
@@ -804,8 +862,12 @@ fn sample_weighted_combo(
             let mut perm_rng =
                 Xoshiro256ss::from_seed(mix4(deal_seed, HAND_XOR, i as u64, u64::from(perm_key)));
             let perm = perm8(&mut perm_rng);
-            let mut jitter_rng =
-                Xoshiro256ss::from_seed(mix4(deal_seed, HAND_XOR, i as u64, u64::from(world)));
+            let mut jitter_rng = Xoshiro256ss::from_seed(mix4(
+                deal_seed,
+                HAND_JITTER_XOR,
+                i as u64,
+                u64::from(world),
+            ));
             let jitter = unit01(&mut jitter_rng);
             (f64::from(perm[q]) + jitter) / 8.0
         } else {

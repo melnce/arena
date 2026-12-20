@@ -17,6 +17,27 @@ const { Game } = require(path.join(pkgDir, "arena_wasm.js"));
 
 const STRONG =
   "h0:nodes=4000,horizon=3,k=8,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=8,hbk=16,alloc=world,threads=8";
+const SERVED_STRONG =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v73,mull=leaf,mulls=256";
+const SERVED_MAX =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=3,onext=0,deal=block,net=h0-value-v73,mull=leaf,mulls=256,endpts=h0-endpts-v1,hres=1600,bestof=2";
+function cheapHand(spec) {
+  return spec
+    .replace("nodes=64000", "nodes=400")
+    .replace("threads=8", "threads=1")
+    .replace("tkill=10000", "tkill=0")
+    .replace("tkroll=8", "tkroll=0")
+    .replace("hbcheck=2000", "hbcheck=0")
+    .replace("hbk=16", "hbk=0")
+    .replace("okill=15", "okill=0")
+    .replace("lostrank=4000", "lostrank=0")
+    .replace(",bestof=2", "")
+    .replace(",hres=1600", "")
+    .replace(",endpts=h0-endpts-v1", "")
+    + ",hand=h0-hand-v1";
+}
+const HAND_STRONG = cheapHand(SERVED_STRONG);
+const HAND_MAX = cheapHand(SERVED_MAX);
 const PLAY = "h0:nodes=300";
 
 function loadDeck(stem) {
@@ -115,6 +136,19 @@ for (const { label, game, seed } of cases) {
   assert.deepEqual(direct, job.action, `${label} botAction vs job path`);
   if (valued.value !== null) {
     assert.equal(job.value, valued.value, `${label} value`);
+  }
+}
+
+for (const spec of [HAND_STRONG, HAND_MAX]) {
+  for (const { label, game, seed } of cases) {
+    const direct = JSON.parse(game.botAction(spec, seed));
+    const valued = JSON.parse(game.botActionValue(spec, seed));
+    assert.deepEqual(direct, valued.action, `${label} ${spec} botAction vs botActionValue`);
+    const job = runJobSeparateGames(game, spec, seed);
+    assert.deepEqual(direct, job.action, `${label} ${spec} botAction vs job path`);
+    if (valued.value !== null) {
+      assert.equal(job.value, valued.value, `${label} ${spec} value`);
+    }
   }
 }
 

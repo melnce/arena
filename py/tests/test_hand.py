@@ -11,7 +11,7 @@ from tests.conftest import load_deck
 
 pytest.importorskip("arena")
 
-HAND = "h0:info=draws,hand=h0-hand-v1,nodes=40,k=2,value=v0,olethal=0"
+HAND = "h0:hand=h0-hand-v1,nodes=40,k=2,value=v0,olethal=0"
 
 
 def _meta(root: Path, stem: str) -> dict[str, int]:
@@ -23,16 +23,16 @@ def _skip_mull(game) -> None:
         game.apply(game.legal()[0])
 
 
-def test_hand_refused_with_default_open(db, root: Path) -> None:
+def test_hand_parses_with_default_open(db, root: Path) -> None:
     import arena
 
     da = _meta(root, "meta-rune-test-subject")
     g = arena.Game(db, 1, da, da, first="a")
     _skip_mull(g)
-    with pytest.raises(ValueError, match="info=open"):
-        g.determinize("h0:hand=h0-hand-v1", 1)
+    det = g.determinize("h0:hand=h0-hand-v1", 1)
+    assert det.turn == g.turn
     with pytest.raises(ValueError, match="hread"):
-        g.determinize("h0:hread=on,info=draws,hand=h0-hand-v1", 1)
+        g.determinize("h0:hread=on,hand=h0-hand-v1", 1)
 
 
 def test_hand_determinize_and_explain(db, root: Path) -> None:

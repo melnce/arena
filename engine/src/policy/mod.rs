@@ -254,7 +254,10 @@ impl AnyPolicy {
     /// `h0-endpts-v1`; optional table `mix.cut` / `mix.own` / `mix.own_net`),
     /// `replypts=<name|path>` (same table format for the
     /// modelled opponent's finished turn, default off, only with a network
-    /// value; mix `value` must be 0 in all five phases and `own` must be 0).
+    /// value; mix `value` must be 0 in all five phases and `own` must be 0),
+    /// `hand=<name|path>` (weighted opponent-hand deal; default off = uniform
+    /// as today; built-in name `h0-hand-v1`; refused with `hread=on`; no
+    /// effect under `info=all`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
     /// number.
@@ -1191,9 +1194,6 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     if let Some(path) = hand_val {
         if h.hread.is_some() {
             return Err("hand= cannot be combined with hread".to_string());
-        }
-        if h.info == Info::Open {
-            return Err("hand= cannot be combined with info=open".to_string());
         }
         h.hand = Some(crate::hand::load_hand(&path)?);
         h.hand_path = Some(path);
