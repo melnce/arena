@@ -29,7 +29,7 @@ use super::{
     all_cands_lost, consensus_lethal, finite, kill_det_on_roots, kill_roll_on_roots, line_key,
     one_ply, own_fuse_partners, root_agg, root_agg_spread, search_own, search_world,
     tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade, try_lost_rerank,
-    try_take_kill, useful_action, Alloc, Deal, Info, SearchStats, WorldSearchResult, H0,
+    try_take_kill, useful_action, Alloc, Deal, Info, PairCut, SearchStats, WorldSearchResult, H0,
 };
 
 /// Run one full [`H0::choose`] (in-process).
@@ -733,6 +733,7 @@ pub(super) fn run_h0_decision_mode(
                         None
                     };
                     let root_key = line_key(root);
+                    let mut pair = PairCut::fresh();
                     for (j, a) in subset.iter().enumerate() {
                         if nodes >= h.node_cap {
                             let skipped = (subset.len() - j) as u64
@@ -790,10 +791,14 @@ pub(super) fn run_h0_decision_mode(
                         if let Some(t) = tracker.as_mut() {
                             t.push(a.clone());
                         }
+                        if !eval.ocut_no_reset {
+                            pair = PairCut::fresh();
+                        }
                         let v = if s.winner == Some(me) {
                             if let Some(t) = tracker.as_mut() {
                                 t.set_leaf(eval.wv, PvEnd::Terminal, &s);
                             }
+                            pair.note_exact(eval.wv);
                             eval.wv
                         } else {
                             let line = vec![root_key, line_key(&s)];
@@ -816,6 +821,7 @@ pub(super) fn run_h0_decision_mode(
                                 odepth,
                                 obeam,
                                 &mut dec_stats,
+                                &mut pair,
                                 if h.info == Info::All {
                                     root_table.as_mut()
                                 } else {
