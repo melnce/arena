@@ -41,8 +41,10 @@ import {
   prewarmBotWorker,
   resetBotWorkerGameState,
   resetBestofDriver,
+  resetPlansDriver,
   bestofThinkingProgress,
   lastBestofTrace,
+  lastPlansTrace,
   lastBestofTiming,
   lastBestofCounters,
   setSabotageSwapPlanSeeds,
@@ -369,6 +371,7 @@ function exposeArena(): void {
     servedMax: () => __SERVED_MAX__,
     servedStrong: () => __SERVED_STRONG__,
     lastBestofTrace: () => lastBestofTrace(),
+    lastPlansTrace: () => lastPlansTrace(),
     lastBestofTiming: () => lastBestofTiming(),
     lastBestofCounters: () => lastBestofCounters(),
     setSabotageSwapPlanSeeds,
@@ -460,6 +463,7 @@ function applyHistory(fn: (s: Session) => boolean): void {
   spotlightEpoch += 1;
   if (!fn(session)) return;
   resetBestofDriver();
+  resetPlansDriver();
   clearBotSpotlight();
   clearFloaters();
   resetZoneCache();

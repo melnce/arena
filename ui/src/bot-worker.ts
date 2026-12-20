@@ -60,6 +60,7 @@ export type JobTarget = {
   skip?: number;
   policy?: string;
   botSeed?: string;
+  carriedPlan?: string;
 };
 
 export type PoolJobRequest =
@@ -75,6 +76,14 @@ export type PoolJobRequest =
       budget: number;
     } & JobTarget)
   | ({ type: "h0JobFinish"; id: number; outcomes: string } & JobTarget)
+  | ({ type: "h0JobProvideTasks"; id: number; values: string; abort?: boolean } & JobTarget)
+  | ({
+      type: "plansLookWorld";
+      id: number;
+      planJson: string;
+      planSeed: string;
+      world: number;
+    } & JobTarget)
   | { type: "enterPlan"; id: number; spec: string; planSeed: string; planSlot?: number }
   | { type: "applyPlanAction"; id: number; actionJson: string; planSlot?: number }
   | { type: "clearPlan"; id: number; planSlot?: number }
@@ -105,6 +114,8 @@ export type PoolJobReply =
       id: number;
       action: NeutralAction;
       engineAction?: unknown;
+      rest?: unknown[];
+      value?: number | null;
       ms: number;
     }
   | { type: "planOk"; id: number }
@@ -339,12 +350,22 @@ function decidedFromStep(
     step: string;
     action?: NeutralAction;
     engine_action?: unknown;
+    rest?: unknown[];
+    value?: number | null;
   };
   if (step.step === "done") {
     if (!step.action) {
       return { type: "error", id, message: `${where} done without action: ${stepJson}` };
     }
-    return { type: "decided", id, action: step.action, engineAction: step.engine_action, ms };
+    return {
+      type: "decided",
+      id,
+      action: step.action,
+      engineAction: step.engine_action,
+      rest: step.rest,
+      value: step.value,
+      ms,
+    };
   }
   return { type: "step", id, stepJson };
 }
@@ -407,7 +428,13 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
     }
     if (req.type === "h0JobStart") {
       const t0 = performance.now();
-      const stepJson = game.h0JobStart(jobPolicy(req), jobStartSeed(req), jobWhich(req), jobSkip(req));
+      const stepJson = game.h0JobStart(
+        jobPolicy(req),
+        jobStartSeed(req),
+        jobWhich(req),
+        jobSkip(req),
+        req.carriedPlan,
+      );
       return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobStart");
     }
     if (req.type === "h0KillDet") {
@@ -442,16 +469,22 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
     if (req.type === "h0JobFinish") {
       const t0 = performance.now();
       const stepJson = game.h0JobFinish(req.outcomes, jobWhich(req));
-      const ms = performance.now() - t0;
-      const step = JSON.parse(stepJson) as {
-        step: string;
-        action?: NeutralAction;
-        engine_action?: unknown;
-      };
-      if (step.step !== "done" || !step.action) {
-        return { type: "error", id: req.id, message: `h0JobFinish: ${stepJson}` };
-      }
-      return { type: "decided", id: req.id, action: step.action, engineAction: step.engine_action, ms };
+      return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobFinish");
+    }
+    if (req.type === "h0JobProvideTasks") {
+      const t0 = performance.now();
+      const stepJson = game.h0JobProvideTasks(req.values, req.abort ?? false, jobWhich(req));
+      return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobProvideTasks");
+    }
+    if (req.type === "plansLookWorld") {
+      const value = game.plansLookWorld(
+        jobPolicy(req),
+        req.planJson,
+        req.planSeed,
+        req.world,
+        jobWhich(req),
+      );
+      return { type: "planJudgeWorld", id: req.id, value };
     }
     return { type: "error", id: (req as { id: number }).id, message: "unknown pool job" };
   } catch (err) {
@@ -525,6 +558,8 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "h0JobKillRoll" ||
         msg.type === "h0JobWorld" ||
         msg.type === "h0JobFinish" ||
+        msg.type === "h0JobProvideTasks" ||
+        msg.type === "plansLookWorld" ||
         msg.type === "enterPlan" ||
         msg.type === "applyPlanAction" ||
         msg.type === "clearPlan" ||

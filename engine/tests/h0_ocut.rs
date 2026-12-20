@@ -546,6 +546,7 @@ fn drive_job(spec: &str, db: &CardDb, st: &arena_engine::State, seed: u64) -> De
                 }
             }
             JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
             JobStep::Worlds { budgets } => {
                 let mut outs = Vec::with_capacity(budgets.len());
                 for (r, budget) in budgets.iter().enumerate() {

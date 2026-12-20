@@ -932,6 +932,15 @@ pub struct SearchStats {
     /// End-state judge calls (`opponent_value` per judge world).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub bestof_judge_calls: u64,
+    /// Own-turn searches that built plan candidates (`plans>0`).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plans_searches: u64,
+    /// Plan looks that compared candidates in fresh worlds.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plans_looks: u64,
+    /// Planned actions replayed without re-search.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub plans_followed: u64,
     /// Root candidates dropped by `xrules=thestae1`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_thestae1: u64,
@@ -1044,6 +1053,9 @@ impl SearchStats {
         self.bestof_kept_not_zero += other.bestof_kept_not_zero;
         self.bestof_first_actions_differ += other.bestof_first_actions_differ;
         self.bestof_judge_calls += other.bestof_judge_calls;
+        self.plans_searches += other.plans_searches;
+        self.plans_looks += other.plans_looks;
+        self.plans_followed += other.plans_followed;
         self.xrules_thestae1 += other.xrules_thestae1;
         self.xrules_pp4 += other.xrules_pp4;
         self.xrules_keep1 += other.xrules_keep1;
@@ -1318,6 +1330,30 @@ pub struct H0 {
     pub bestofre: u32,
     /// In-flight turn plan (`bestof>1` only; not in `spec()`).
     pub(crate) bestof_runtime: job::bestof::BestofRuntime,
+    /// Distinct plans compared after one search (`0` = off).
+    pub plans: u32,
+    /// Fresh worlds for the plan look. Default 24.
+    pub planw: u32,
+    /// First-move value window behind the search choice. Default 12.
+    pub planin: f32,
+    /// Judge `oopen` override. `None` = the spec's `oopen`.
+    pub planoopen: Option<u32>,
+    /// Judge `hres` override. `None` = the spec's `hres`.
+    pub planhres: Option<u32>,
+    /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
+    pub(crate) plans_runtime: job::plans::PlansRuntime,
+    /// Lost-rerank decided this call: skip the look and drop the plan.
+    pub(crate) plans_block_look: bool,
+    /// Test sabotage: follow even when the view key differs. Not in `spec()`.
+    pub plans_sabotage_ignore_view_key: bool,
+    /// Test sabotage: look worlds equal the search worlds. Not in `spec()`.
+    pub plans_sabotage_search_worlds: bool,
+    /// Test sabotage: mix the plan index into look seeds. Not in `spec()`.
+    pub plans_sabotage_mix_plan: bool,
+    /// Test sabotage: an illegal plan action ends the turn. Not in `spec()`.
+    pub plans_sabotage_illegal_ends: bool,
+    /// Test sabotage: every look world uses world 0's hand. Not in `spec()`.
+    pub plans_sabotage_same_hand: bool,
 }
 
 impl Default for H0 {
@@ -1409,6 +1445,18 @@ impl Default for H0 {
             bestofk: 16,
             bestofre: 2,
             bestof_runtime: job::bestof::BestofRuntime::default(),
+            plans: 0,
+            planw: 24,
+            planin: 12.0,
+            planoopen: None,
+            planhres: None,
+            plans_runtime: job::plans::PlansRuntime::default(),
+            plans_block_look: false,
+            plans_sabotage_ignore_view_key: false,
+            plans_sabotage_search_worlds: false,
+            plans_sabotage_mix_plan: false,
+            plans_sabotage_illegal_ends: false,
+            plans_sabotage_same_hand: false,
         }
     }
 }
@@ -1601,11 +1649,26 @@ impl H0 {
         self.explain.take()
     }
 
+    /// Seed drawn for the last `plans` look (`0` when unused).
+    pub fn last_plan_seed(&self) -> u64 {
+        self.plans_runtime.last_plan_seed()
+    }
+
+    /// Search pairs kept for the last `plans` look.
+    pub fn last_plan_pairs(&self) -> &[job::plans::PlanPair] {
+        self.plans_runtime.last_pairs()
+    }
+
+    /// First move the search would have played, before the look.
+    pub fn last_search_action(&self) -> Option<&crate::action::Action> {
+        self.plans_runtime.last_search_action.as_ref()
+    }
+
     pub(crate) fn take_pending_mull_explain(&mut self) -> Option<MullExplainRecord> {
         self.pending_mull_explain.take()
     }
 
-    fn alloc_label(&self) -> &'static str {
+    pub(crate) fn alloc_label(&self) -> &'static str {
         match self.alloc {
             Alloc::Root => "root",
             Alloc::Fair => "fair",
@@ -1617,7 +1680,12 @@ impl H0 {
         self.wseed == Wseed::Turn || self.wbase.is_some()
     }
 
-    fn stamp_explain_deal(&self, rec: &mut ExplainRecord, deal_seed: Option<u64>, state: &State) {
+    pub(crate) fn stamp_explain_deal(
+        &self,
+        rec: &mut ExplainRecord,
+        deal_seed: Option<u64>,
+        state: &State,
+    ) {
         rec.deal = match self.deal {
             Deal::Indep => "indep".to_string(),
             Deal::Block => "block".to_string(),
@@ -2352,6 +2420,7 @@ fn try_apply(
 }
 
 struct WorldSearchResult {
+    r: usize,
     acc: Vec<f32>,
     n: Vec<u32>,
     worst: Vec<f32>,
@@ -2361,6 +2430,7 @@ struct WorldSearchResult {
     attempted: u64,
     skipped_worlds: u64,
     explain: Vec<Vec<WorldRecord>>,
+    plan_pvs: Vec<Option<Vec<Action>>>,
 }
 
 fn fair_world_pair_cap(remaining: u32, pairs_left: usize, nodes_so_far: u32, hard_cap: u32) -> u32 {
@@ -2393,6 +2463,7 @@ fn search_world(
     horizon: u32,
     hres: u32,
     recording: bool,
+    keep_plans: bool,
 ) -> WorldSearchResult {
     let _prof = ZoneGuard::enter(Zone::OwnSearch);
     let n_cand = subset.len();
@@ -2405,6 +2476,7 @@ fn search_world(
     } else {
         Vec::new()
     };
+    let mut plan_pvs: Vec<Option<Vec<Action>>> = vec![None; n_cand];
     let mut world_nodes = 0u32;
     let mut stats = SearchStats::default();
     let mut attempted = 0u64;
@@ -2441,8 +2513,9 @@ fn search_world(
         if !eval.ocut_no_reset {
             pair = PairCut::fresh();
         }
-        let mut tracker = if recording {
-            Some(PvTracker::new(cap))
+        let mut tracker = if recording || keep_plans {
+            let t = PvTracker::new(cap);
+            Some(if keep_plans { t.keep_all() } else { t })
         } else {
             None
         };
@@ -2500,6 +2573,9 @@ fn search_world(
             t.note_nodes(world_nodes);
         }
         let fv = finite(v, eval.wv);
+        if keep_plans {
+            plan_pvs[j] = tracker.as_ref().and_then(|t| t.plan_actions());
+        }
         if recording {
             let tracker = tracker.unwrap_or_else(|| PvTracker::new(cap));
             explain[j].push(tracker.into_world(
@@ -2522,6 +2598,7 @@ fn search_world(
         n[j] += 1;
     }
     WorldSearchResult {
+        r,
         acc,
         n,
         worst,
@@ -2531,6 +2608,7 @@ fn search_world(
         attempted,
         skipped_worlds,
         explain,
+        plan_pvs,
     }
 }
 

@@ -146,6 +146,7 @@ declare global {
         }>;
         kept: number | null;
       } | null;
+      lastPlansTrace(): { via: string; action: unknown } | null;
       benchDecideAtPosition(
         body: {
           seed: string;

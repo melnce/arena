@@ -369,6 +369,7 @@ fn drive_job(
                 }
             }
             JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
             JobStep::Worlds { budgets } => {
                 let mut outs = Vec::with_capacity(budgets.len());
                 for (r, &budget) in budgets.iter().enumerate() {

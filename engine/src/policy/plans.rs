@@ -1,0 +1,1367 @@
+//! One search per own turn; distinct plans compared in freshly dealt worlds (`plans>`0).
+#![allow(clippy::too_many_arguments)]
+
+use super::super::{root_agg_spread, Deal, SearchStats, WorldSearchResult, H0};
+use super::bestof::{bot_plan_view_key, mix_seed, own_turn_bot_decision};
+use crate::action::{acting_player, to_neutral, Action};
+use crate::apply::{apply, legal_actions};
+use crate::db::CardDb;
+use crate::determinize::determinize_block_hand;
+use crate::ids::PlayerId;
+use crate::policy::explain::{ChoosePath, ExplainRecord, PlanCandExplain, PlansExplain};
+use crate::rng::Xoshiro256ss;
+use crate::state::{Phase, State};
+use crate::trace::NeutralAction;
+
+#[allow(dead_code)]
+pub const DEFAULT_PLANW: u32 = 24;
+#[allow(dead_code)]
+pub const DEFAULT_PLANIN: f32 = 12.0;
+const LOOK_BATCH: u32 = 4;
+const FINISH_CAP: u32 = 20;
+const EXTREME: f32 = 70.0;
+const CARRIED_SLACK: f32 = 1.0;
+const PRUNE_K: f32 = 1.5;
+
+#[derive(Clone, Debug)]
+pub struct PlanStep {
+    pub view_key: u64,
+    pub action: Action,
+}
+
+#[derive(Clone, Debug)]
+struct ActivePlan {
+    judged_value: f32,
+    steps: Vec<PlanStep>,
+    step_ix: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct PlansRuntime {
+    turn: u32,
+    active: PlayerId,
+    me: PlayerId,
+    plan: Option<ActivePlan>,
+    carried: Option<Vec<Action>>,
+    last_explain: Option<PlansExplain>,
+    last_pairs: Vec<PlanPair>,
+    last_plan_seed: u64,
+    pub last_search_action: Option<Action>,
+}
+
+impl Default for PlansRuntime {
+    fn default() -> Self {
+        Self {
+            turn: 0,
+            active: PlayerId::A,
+            me: PlayerId::A,
+            plan: None,
+            carried: None,
+            last_explain: None,
+            last_pairs: Vec::new(),
+            last_plan_seed: 0,
+            last_search_action: None,
+        }
+    }
+}
+
+impl PlansRuntime {
+    fn sync_turn(&mut self, state: &State, me: PlayerId) {
+        if self.turn != state.turn
+            || self.active != state.active
+            || self.me != me
+            || state.winner.is_some()
+            || matches!(state.phase, Phase::Terminal)
+        {
+            self.plan = None;
+            self.carried = None;
+            self.last_explain = None;
+            self.last_pairs.clear();
+            self.last_plan_seed = 0;
+            self.last_search_action = None;
+            self.turn = state.turn;
+            self.active = state.active;
+            self.me = me;
+        }
+    }
+
+    pub fn drop_plan(&mut self) {
+        self.plan = None;
+        self.carried = None;
+    }
+
+    pub fn last_pairs(&self) -> &[PlanPair] {
+        &self.last_pairs
+    }
+
+    pub fn last_plan_seed(&self) -> u64 {
+        self.last_plan_seed
+    }
+
+    pub fn last_explain(&self) -> Option<&PlansExplain> {
+        self.last_explain.as_ref()
+    }
+
+    pub fn remaining_steps(&self) -> Vec<(u64, Action)> {
+        match &self.plan {
+            Some(p) if p.step_ix < p.steps.len() => p.steps[p.step_ix..]
+                .iter()
+                .map(|s| (s.view_key, s.action.clone()))
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct PlanPair {
+    pub j: usize,
+    pub r: u32,
+    pub root_agg: f32,
+    pub actions: Vec<Action>,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct Cand {
+    score: f32,
+    j: usize,
+    r: u32,
+    worlds: u32,
+    actions: Vec<Action>,
+    carried: bool,
+}
+
+/// Bot's own actions of a line up to and including `EndTurn`; `None` if the line
+/// never ends the turn.
+pub fn own_part(actions: &[Action]) -> Option<Vec<Action>> {
+    let mut out = Vec::new();
+    for a in actions {
+        out.push(a.clone());
+        if matches!(a, Action::EndTurn) {
+            return Some(out);
+        }
+    }
+    None
+}
+
+fn action_key(a: &Action) -> String {
+    format!("{a:?}")
+}
+
+fn plan_multiset_key(actions: &[Action]) -> String {
+    let mut keys: Vec<String> = actions.iter().map(action_key).collect();
+    keys.sort();
+    keys.join("\n")
+}
+
+fn mean_f32(xs: &[f32]) -> f32 {
+    if xs.is_empty() {
+        return 0.0;
+    }
+    let mut s = 0.0f32;
+    for &x in xs {
+        s += x;
+    }
+    s / xs.len() as f32
+}
+
+fn sample_sd(xs: &[f32]) -> f32 {
+    let n = xs.len();
+    if n < 2 {
+        return 0.0;
+    }
+    let m = mean_f32(xs);
+    let mut v = 0.0f32;
+    for &x in xs {
+        let d = x - m;
+        v += d * d;
+    }
+    (v / (n as f32 - 1.0)).sqrt()
+}
+
+fn is_mainish(phase: &Phase) -> bool {
+    matches!(phase, Phase::Main | Phase::Combat)
+}
+
+/// Apply a plan to a dealt world. Returns `(view_key, action)` for every action
+/// that was really applied (including forced first-legal substitutions and the
+/// end-of-turn cleanup).
+pub fn apply_plan(
+    db: &CardDb,
+    pos: &mut State,
+    plan: &[Action],
+    me: PlayerId,
+    illegal_ends: bool,
+) -> Vec<(u64, Action)> {
+    let turn = pos.turn;
+    let mut applied = Vec::new();
+    for m in plan {
+        if pos.winner.is_some() || matches!(pos.phase, Phase::Terminal) {
+            return applied;
+        }
+        if acting_player(pos) != me || pos.turn != turn {
+            return applied;
+        }
+        let legal = legal_actions(db, pos);
+        if legal.is_empty() {
+            return applied;
+        }
+        if let Some(ix) = legal.iter().position(|a| a == m) {
+            let key = bot_plan_view_key(pos, me);
+            let a = legal[ix].clone();
+            if apply(db, pos, a.clone()).is_err() {
+                return applied;
+            }
+            applied.push((key, a));
+            continue;
+        }
+        if illegal_ends {
+            if let Some(et) = legal.iter().find(|a| matches!(a, Action::EndTurn)).cloned() {
+                let key = bot_plan_view_key(pos, me);
+                if apply(db, pos, et.clone()).is_ok() {
+                    applied.push((key, et));
+                }
+            }
+            return applied;
+        }
+        let has_end = legal.iter().any(|a| matches!(a, Action::EndTurn));
+        if !is_mainish(&pos.phase) && !has_end {
+            let key = bot_plan_view_key(pos, me);
+            let a = legal[0].clone();
+            if apply(db, pos, a.clone()).is_err() {
+                return applied;
+            }
+            applied.push((key, a));
+        }
+    }
+    let mut n = 0u32;
+    while !pos.winner.is_some()
+        && !matches!(pos.phase, Phase::Terminal)
+        && acting_player(pos) == me
+        && pos.turn == turn
+        && n < FINISH_CAP
+    {
+        let legal = legal_actions(db, pos);
+        if legal.is_empty() {
+            break;
+        }
+        let a = legal
+            .iter()
+            .find(|x| matches!(x, Action::EndTurn))
+            .cloned()
+            .unwrap_or_else(|| legal[0].clone());
+        let key = bot_plan_view_key(pos, me);
+        if apply(db, pos, a.clone()).is_err() {
+            break;
+        }
+        applied.push((key, a));
+        n += 1;
+    }
+    applied
+}
+
+fn look_root_seed(plan_seed: u64, world: u32, mix_plan: Option<u32>) -> u64 {
+    let w = mix_seed(plan_seed, u64::from(world).wrapping_add(1));
+    match mix_plan {
+        Some(p) => mix_seed(w, u64::from(p)),
+        None => w,
+    }
+}
+
+fn look_deal_seed(plan_seed: u64) -> u64 {
+    mix_seed(plan_seed, 0x2000)
+}
+
+/// Deal one look world from the decision position, the same way the search deals.
+pub fn deal_plan_world(
+    h: &H0,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    world: u32,
+    mix_plan: Option<u32>,
+    same_hand: bool,
+    search_root: Option<u64>,
+    search_deal: Option<u64>,
+) -> State {
+    let w = if same_hand { 0 } else { world };
+    let (root, deal, wnum) = if let Some(sr) = search_root {
+        (sr, search_deal.unwrap_or(0), w)
+    } else {
+        (
+            look_root_seed(plan_seed, w, mix_plan),
+            look_deal_seed(plan_seed),
+            w,
+        )
+    };
+    let block = h.deal == Deal::Block && h.hread.is_none();
+    determinize_block_hand(
+        state,
+        me,
+        root,
+        deal,
+        wnum,
+        h.info,
+        None,
+        block,
+        h.hread_deal(),
+        h.hand_deal(),
+    )
+}
+
+fn judge_origin_base(h: &H0, db: &CardDb, origin: &State, me: PlayerId) -> f64 {
+    if !h.endpts_judge {
+        return 0.0;
+    }
+    match h.endpts.as_ref() {
+        Some(t) => t.points_opts(db, origin, me, h.endpts_opts),
+        None => 0.0,
+    }
+}
+
+fn judge_h0(h: &H0) -> H0 {
+    let mut c = h.clone();
+    c.bestof = 1;
+    c.plans = 0;
+    c.bestof_runtime = Default::default();
+    c.plans_runtime = PlansRuntime::default();
+    if let Some(o) = h.planoopen {
+        c.oopen = o;
+    }
+    if let Some(r) = h.planhres {
+        c.hres = r;
+    }
+    c.reset_turn_world_cache();
+    c.stats = SearchStats::default();
+    c.last_value = None;
+    c.last_path = None;
+    c
+}
+
+/// Terminal ±`wv` / 0, else `opponent_value_with_base` of the applied end.
+pub fn plan_end_value(h: &H0, db: &CardDb, end: &State, me: PlayerId, origin: &State) -> f32 {
+    if let Some(w) = end.winner {
+        return if w == me { h.wv } else { -h.wv };
+    }
+    if matches!(end.phase, Phase::Terminal) {
+        return 0.0;
+    }
+    let mut jh = judge_h0(h);
+    let base = judge_origin_base(&jh, db, origin, me);
+    jh.opponent_value_with_base(db, end, me, base)
+}
+
+fn value_one_world(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+    mix_plan: Option<u32>,
+    search_root: Option<u64>,
+    search_deal: Option<u64>,
+) -> f32 {
+    let mut pos = deal_plan_world(
+        h,
+        origin,
+        me,
+        plan_seed,
+        world,
+        mix_plan,
+        h.plans_sabotage_same_hand,
+        search_root,
+        search_deal,
+    );
+    apply_plan(db, &mut pos, plan, me, h.plans_sabotage_illegal_ends);
+    plan_end_value(h, db, &pos, me, origin)
+}
+
+fn prune_live(values: &[Vec<f32>], live: &[usize]) -> Vec<usize> {
+    if live.len() <= 1 {
+        return live.to_vec();
+    }
+    let means: Vec<(usize, f32)> = live.iter().map(|&q| (q, mean_f32(&values[q]))).collect();
+    let top = means
+        .iter()
+        .max_by(|a, b| {
+            a.1.partial_cmp(&b.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(b.0.cmp(&a.0))
+        })
+        .map(|x| x.0)
+        .unwrap_or(live[0]);
+    let n = values[top].len() as f32;
+    if n < 1.0 {
+        return live.to_vec();
+    }
+    let mut keep = Vec::new();
+    for &q in live {
+        if q == top {
+            keep.push(q);
+            continue;
+        }
+        let d: Vec<f32> = values[top]
+            .iter()
+            .zip(values[q].iter())
+            .map(|(x, y)| x - y)
+            .collect();
+        let md = mean_f32(&d);
+        let sd = sample_sd(&d);
+        let lim = PRUNE_K * (sd + 1.0) / n.sqrt();
+        if md <= lim {
+            keep.push(q);
+        }
+    }
+    keep
+}
+
+fn build_candidates(
+    pairs: &[PlanPair],
+    subset: &[Action],
+    search_j: Option<usize>,
+    search_v: f32,
+    planin: f32,
+    plans_cap: usize,
+    carried: Option<&[Action]>,
+    legal: &[Action],
+) -> Vec<Cand> {
+    let Some(sj) = search_j else {
+        return Vec::new();
+    };
+    if search_v.abs() >= EXTREME {
+        return Vec::new();
+    }
+    let mut by_j: Vec<Vec<&PlanPair>> = vec![Vec::new(); subset.len()];
+    let mut agg = vec![f32::NEG_INFINITY; subset.len()];
+    for p in pairs {
+        if p.j >= subset.len() {
+            continue;
+        }
+        by_j[p.j].push(p);
+        agg[p.j] = p.root_agg;
+    }
+    let mut order: Vec<usize> = (0..subset.len()).filter(|&j| !by_j[j].is_empty()).collect();
+    order.sort_by(|&a, &b| {
+        agg[b]
+            .partial_cmp(&agg[a])
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+    let mut seen = std::collections::HashSet::new();
+    let mut found = Vec::new();
+    for j in order {
+        if agg[j] < search_v - planin {
+            break;
+        }
+        if j != sj && agg[j] < search_v - planin {
+            continue;
+        }
+        let mut worlds = by_j[j].clone();
+        worlds.sort_by_key(|p| p.r);
+        let mut cnt: std::collections::BTreeMap<String, (u32, usize, u32, Vec<Action>)> =
+            std::collections::BTreeMap::new();
+        for p in worlds {
+            let Some(q) = own_part(&p.actions) else {
+                continue;
+            };
+            if q.first() != subset.get(j) {
+                continue;
+            }
+            let k = plan_multiset_key(&q);
+            cnt.entry(k).or_insert_with(|| (0, p.j, p.r, q)).0 += 1;
+        }
+        for (k, (c, jj, r, q)) in cnt {
+            let first = q.first().map(action_key).unwrap_or_default();
+            let seen_key = format!("{first}\n{k}");
+            if seen.contains(&seen_key) {
+                continue;
+            }
+            seen.insert(seen_key);
+            found.push(Cand {
+                score: agg[j] + 0.1 * c as f32,
+                j: jj,
+                r,
+                worlds: c,
+                actions: q,
+                carried: false,
+            });
+        }
+    }
+    found.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.j.cmp(&b.j))
+            .then(a.r.cmp(&b.r))
+    });
+    found.truncate(plans_cap);
+    if let Some(plan) = carried {
+        if let Some(first) = plan.first() {
+            if legal.iter().any(|a| a == first) {
+                found.push(Cand {
+                    score: 0.0,
+                    j: usize::MAX,
+                    r: u32::MAX,
+                    worlds: 0,
+                    actions: plan.to_vec(),
+                    carried: true,
+                });
+            }
+        }
+    }
+    found
+}
+
+fn steps_from_apply(applied: &[(u64, Action)]) -> Vec<PlanStep> {
+    applied
+        .iter()
+        .map(|(k, a)| PlanStep {
+            view_key: *k,
+            action: a.clone(),
+        })
+        .collect()
+}
+
+fn legal_index(legal: &[Action], a: &Action) -> Option<usize> {
+    legal.iter().position(|x| x == a)
+}
+
+fn cand_explain(
+    state: &State,
+    cands: &[Cand],
+    means: &[Option<(f32, u32)>],
+    _chosen: usize,
+) -> Vec<PlanCandExplain> {
+    cands
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let (mean, count) = means.get(i).copied().flatten().unwrap_or((0.0, 0));
+            PlanCandExplain {
+                action: c.actions.first().map(|a| to_neutral(state, a)).unwrap_or(
+                    NeutralAction::EndTurn {
+                        player: String::new(),
+                    },
+                ),
+                n_actions: c.actions.len() as u32,
+                worlds: c.worlds,
+                mean: if count == 0 { None } else { Some(mean) },
+                count,
+            }
+        })
+        .collect()
+}
+
+fn look_and_choose(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    cands: &[Cand],
+    plan_seed: u64,
+    search_roots: Option<&[u64]>,
+    search_deal: Option<u64>,
+) -> (usize, Vec<f32>, Vec<u32>) {
+    let n = cands.len();
+    let mut values: Vec<Vec<f32>> = vec![Vec::new(); n];
+    let mut live: Vec<usize> = (0..n).collect();
+    let planw = h.planw.max(1);
+    let mix_plan_flag = h.plans_sabotage_mix_plan;
+    let use_search = h.plans_sabotage_search_worlds;
+    let mut w = 0u32;
+    while w < planw {
+        let batch_end = (w + LOOK_BATCH).min(planw);
+        let worlds: Vec<u32> = (w..batch_end).collect();
+        let n_worlds = worlds.len();
+        let n_tasks = live.len() * n_worlds;
+        let mut results = vec![0.0f32; n_tasks];
+        let task_of = |li: usize, wi: usize| li * n_worlds + wi;
+        let run_task = |li: usize, wi: usize| {
+            let q = live[li];
+            let world = worlds[wi];
+            let mix = if mix_plan_flag { Some(q as u32) } else { None };
+            let sroot = if use_search {
+                search_roots.and_then(|s| s.get(world as usize).copied())
+            } else {
+                None
+            };
+            value_one_world(
+                h,
+                db,
+                state,
+                me,
+                &cands[q].actions,
+                plan_seed,
+                world,
+                mix,
+                sroot,
+                if use_search { search_deal } else { None },
+            )
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if h.threads > 1 && n_tasks > 1 {
+                use std::sync::atomic::{AtomicUsize, Ordering};
+                let slots: Vec<std::sync::Mutex<Option<f32>>> =
+                    (0..n_tasks).map(|_| std::sync::Mutex::new(None)).collect();
+                let next = AtomicUsize::new(0);
+                let workers = (h.threads as usize).min(n_tasks).max(1);
+                std::thread::scope(|s| {
+                    for _ in 0..workers {
+                        s.spawn(|| loop {
+                            let t = next.fetch_add(1, Ordering::Relaxed);
+                            if t >= n_tasks {
+                                break;
+                            }
+                            let li = t / n_worlds;
+                            let wi = t % n_worlds;
+                            let v = run_task(li, wi);
+                            *slots[t].lock().unwrap() = Some(v);
+                        });
+                    }
+                });
+                for (t, slot) in slots.into_iter().enumerate() {
+                    results[t] = slot.lock().unwrap().take().expect("task");
+                }
+            } else {
+                for li in 0..live.len() {
+                    for wi in 0..n_worlds {
+                        results[task_of(li, wi)] = run_task(li, wi);
+                    }
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            for li in 0..live.len() {
+                for wi in 0..n_worlds {
+                    results[task_of(li, wi)] = run_task(li, wi);
+                }
+            }
+        }
+        for li in 0..live.len() {
+            let q = live[li];
+            for wi in 0..n_worlds {
+                values[q].push(results[task_of(li, wi)]);
+            }
+        }
+        w = batch_end;
+        if w < planw && w.is_multiple_of(LOOK_BATCH) {
+            live = prune_live(&values, &live);
+            if live.len() <= 1 {
+                break;
+            }
+        }
+    }
+    let means: Vec<(usize, f32)> = live.iter().map(|&q| (q, mean_f32(&values[q]))).collect();
+    let best = means
+        .iter()
+        .max_by(|a, b| {
+            a.1.partial_cmp(&b.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(b.0.cmp(&a.0))
+        })
+        .map(|x| x.0)
+        .unwrap_or(0);
+    let best_m = mean_f32(&values[best]);
+    let mut chosen = best;
+    if let Some((own, _)) = cands.iter().enumerate().find(|(_, c)| c.carried) {
+        if live.contains(&own) {
+            let om = mean_f32(&values[own]);
+            if om >= best_m - CARRIED_SLACK {
+                chosen = own;
+            }
+        }
+    }
+    let _ = means;
+    let counts: Vec<u32> = values.iter().map(|v| v.len() as u32).collect();
+    let ms: Vec<f32> = values.iter().map(|v| mean_f32(v)).collect();
+    (chosen, ms, counts)
+}
+
+fn install_from_world0(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    judged: f32,
+    search_root0: Option<u64>,
+    search_deal: Option<u64>,
+) -> Vec<PlanStep> {
+    let mix = if h.plans_sabotage_mix_plan {
+        Some(0)
+    } else {
+        None
+    };
+    let mut w0 = deal_plan_world(
+        h,
+        state,
+        me,
+        plan_seed,
+        0,
+        mix,
+        h.plans_sabotage_same_hand,
+        if h.plans_sabotage_search_worlds {
+            search_root0
+        } else {
+            None
+        },
+        if h.plans_sabotage_search_worlds {
+            search_deal
+        } else {
+            None
+        },
+    );
+    let applied = apply_plan(db, &mut w0, plan, me, h.plans_sabotage_illegal_ends);
+    let _ = judged;
+    steps_from_apply(&applied)
+}
+
+/// Follow a stored plan, or return `None` and leave a carried plan for the look.
+pub(super) fn try_plans_follow(
+    h: &mut H0,
+    _db: &CardDb,
+    state: &State,
+    legal: &[Action],
+    recording: bool,
+) -> Option<usize> {
+    if h.plans == 0 {
+        return None;
+    }
+    let me = acting_player(state);
+    h.plans_runtime.sync_turn(state, me);
+    if !own_turn_bot_decision(state, me) {
+        return None;
+    }
+    if legal.len() <= 1 || matches!(state.phase, Phase::Mulligan { .. }) {
+        return None;
+    }
+    let live_key = bot_plan_view_key(state, me);
+    let ignore = h.plans_sabotage_ignore_view_key;
+    if let Some(plan) = h.plans_runtime.plan.as_mut() {
+        while plan.step_ix < plan.steps.len() {
+            if ignore || plan.steps[plan.step_ix].view_key == live_key {
+                break;
+            }
+            plan.step_ix += 1;
+        }
+        if plan.step_ix < plan.steps.len()
+            && (ignore || plan.steps[plan.step_ix].view_key == live_key)
+        {
+            let step = &plan.steps[plan.step_ix];
+            let is_end = matches!(step.action, Action::EndTurn);
+            let other = legal.iter().any(|a| !matches!(a, Action::EndTurn));
+            if is_end && other {
+                let rest: Vec<Action> = plan.steps[plan.step_ix..]
+                    .iter()
+                    .map(|s| s.action.clone())
+                    .collect();
+                h.plans_runtime.carried = Some(rest);
+                h.plans_runtime.plan = None;
+                return None;
+            }
+            if let Some(ix) = legal_index(legal, &step.action) {
+                h.stats.plans_followed += 1;
+                h.last_value = Some(plan.judged_value);
+                h.last_path = Some(ChoosePath::Search);
+                plan.step_ix += 1;
+                if recording {
+                    let mut rec =
+                        ExplainRecord::new(ChoosePath::Search, 0, h.node_cap, h.alloc_label());
+                    rec.chosen_index = ix;
+                    rec.tie_set = vec![ix];
+                    h.stamp_explain_deal(&mut rec, None, state);
+                    let mut pe = h
+                        .plans_runtime
+                        .last_explain
+                        .clone()
+                        .unwrap_or(PlansExplain {
+                            followed: true,
+                            candidates: Vec::new(),
+                            chosen: 0,
+                            look_changed: false,
+                        });
+                    pe.followed = true;
+                    rec.plans = Some(pe);
+                    h.explain = Some(rec);
+                }
+                return Some(ix);
+            }
+            let rest: Vec<Action> = plan.steps[plan.step_ix..]
+                .iter()
+                .map(|s| s.action.clone())
+                .collect();
+            h.plans_runtime.carried = Some(rest);
+            h.plans_runtime.plan = None;
+            return None;
+        }
+        let rest: Vec<Action> = plan.steps[plan.step_ix..]
+            .iter()
+            .map(|s| s.action.clone())
+            .collect();
+        if !rest.is_empty() {
+            h.plans_runtime.carried = Some(rest);
+        }
+        h.plans_runtime.plan = None;
+        return None;
+    }
+    None
+}
+
+pub(super) fn drop_plans_on_shortcut(h: &mut H0) {
+    if h.plans > 0 {
+        h.plans_runtime.drop_plan();
+    }
+}
+
+/// After a Search-path decision: compare plans in fresh worlds, or play the search move.
+pub(super) fn after_search(
+    h: &mut H0,
+    db: &CardDb,
+    state: &State,
+    legal: &[Action],
+    rng: &mut Xoshiro256ss,
+    me: PlayerId,
+    search_pick: usize,
+    pairs: &[PlanPair],
+    subset: &[Action],
+    cand: &[usize],
+    search_roots: &[u64],
+    search_deal: Option<u64>,
+) -> usize {
+    if h.plans == 0 {
+        return search_pick;
+    }
+    if !own_turn_bot_decision(state, me)
+        || h.plans_block_look
+        || !matches!(h.last_path, Some(ChoosePath::Search))
+    {
+        h.plans_runtime.drop_plan();
+        return search_pick;
+    }
+    let plan_seed = rng.next_u64();
+    h.plans_runtime.last_plan_seed = plan_seed;
+    h.plans_runtime.last_pairs = pairs.to_vec();
+    h.plans_runtime.last_search_action = legal.get(search_pick).cloned();
+    h.stats.plans_searches += 1;
+    let search_v = h.last_value.unwrap_or(0.0);
+    let search_j = cand.iter().position(|&i| i == search_pick);
+    let carried = h.plans_runtime.carried.take();
+    let cands = build_candidates(
+        pairs,
+        subset,
+        search_j,
+        search_v,
+        h.planin,
+        h.plans.max(1) as usize,
+        carried.as_deref(),
+        legal,
+    );
+    if cands.is_empty() {
+        h.plans_runtime.plan = None;
+        h.plans_runtime.last_explain = Some(PlansExplain {
+            followed: false,
+            candidates: Vec::new(),
+            chosen: 0,
+            look_changed: false,
+        });
+        return search_pick;
+    }
+    if cands.len() == 1 {
+        let chosen = 0usize;
+        let first = &cands[0].actions[0];
+        let ix = legal_index(legal, first).unwrap_or(search_pick);
+        let steps = install_from_world0(
+            h,
+            db,
+            state,
+            me,
+            &cands[0].actions,
+            plan_seed,
+            search_v,
+            search_roots.first().copied(),
+            search_deal,
+        );
+        let judged = search_v;
+        if steps.len() > 1 {
+            h.plans_runtime.plan = Some(ActivePlan {
+                judged_value: judged,
+                steps,
+                step_ix: 1,
+            });
+        } else {
+            h.plans_runtime.plan = None;
+        }
+        let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
+        let pe = PlansExplain {
+            followed: false,
+            candidates: cand_explain(state, &cands, &[Some((judged, 0))], chosen),
+            chosen,
+            look_changed,
+        };
+        h.plans_runtime.last_explain = Some(pe);
+        h.last_value = Some(judged);
+        return ix;
+    }
+    h.stats.plans_looks += 1;
+    let (chosen, means, counts) = look_and_choose(
+        h,
+        db,
+        state,
+        me,
+        &cands,
+        plan_seed,
+        Some(search_roots),
+        search_deal,
+    );
+    let judged = means.get(chosen).copied().unwrap_or(search_v);
+    let first = &cands[chosen].actions[0];
+    let ix = legal_index(legal, first).unwrap_or(search_pick);
+    let steps = install_from_world0(
+        h,
+        db,
+        state,
+        me,
+        &cands[chosen].actions,
+        plan_seed,
+        judged,
+        search_roots.first().copied(),
+        search_deal,
+    );
+    if steps.len() > 1 {
+        h.plans_runtime.plan = Some(ActivePlan {
+            judged_value: judged,
+            steps,
+            step_ix: 1,
+        });
+    } else {
+        h.plans_runtime.plan = None;
+    }
+    let mean_opts: Vec<Option<(f32, u32)>> = means
+        .iter()
+        .zip(counts.iter())
+        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
+        .collect();
+    let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
+    let pe = PlansExplain {
+        followed: false,
+        candidates: cand_explain(state, &cands, &mean_opts, chosen),
+        chosen,
+        look_changed,
+    };
+    h.plans_runtime.last_explain = Some(pe);
+    h.last_value = Some(judged);
+    ix
+}
+
+pub(super) fn collect_plan_pairs(
+    world_results: &[WorldSearchResult],
+    acc: &[f32],
+    n: &[u32],
+    worst: &[f32],
+    best: &[f32],
+    h: &H0,
+) -> Vec<PlanPair> {
+    let mut agg = vec![0.0f32; acc.len()];
+    for j in 0..acc.len() {
+        if n[j] == 0 {
+            continue;
+        }
+        agg[j] = root_agg_spread(acc[j], n[j], worst[j], best[j], h.pess, h.spreadpess, h.wv);
+    }
+    let mut pairs = Vec::new();
+    for wr in world_results {
+        for (j, pv) in wr.plan_pvs.iter().enumerate() {
+            let Some(actions) = pv else {
+                continue;
+            };
+            if n.get(j).copied().unwrap_or(0) == 0 {
+                continue;
+            }
+            pairs.push(PlanPair {
+                j,
+                r: wr.r as u32,
+                root_agg: agg[j],
+                actions: actions.clone(),
+            });
+        }
+    }
+    pairs
+}
+
+/// Look session for job/wasm workers: batches of `(plan, world)` → `f32`.
+#[derive(Clone, Debug)]
+pub(super) struct JobLook {
+    cands: Vec<Cand>,
+    plan_seed: u64,
+    search_pick: usize,
+    search_v: f32,
+    live: Vec<usize>,
+    values: Vec<Vec<f32>>,
+    next_world: u32,
+    planw: u32,
+    current: Vec<(u32, u32)>,
+    pub stage: u32,
+}
+
+pub(super) enum LookAdvance {
+    Tasks { stage: u32, tasks: Vec<(u32, u32)> },
+    Choose,
+}
+
+impl JobLook {
+    fn from_cands(
+        cands: Vec<Cand>,
+        plan_seed: u64,
+        search_pick: usize,
+        search_v: f32,
+        planw: u32,
+    ) -> Self {
+        let n = cands.len();
+        Self {
+            cands,
+            plan_seed,
+            search_pick,
+            search_v,
+            live: (0..n).collect(),
+            values: vec![Vec::new(); n],
+            next_world: 0,
+            planw: planw.max(1),
+            current: Vec::new(),
+            stage: 0,
+        }
+    }
+
+    pub fn plan_seed(&self) -> u64 {
+        self.plan_seed
+    }
+
+    pub fn plan_actions(&self) -> Vec<Vec<Action>> {
+        self.cands.iter().map(|c| c.actions.clone()).collect()
+    }
+
+    pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
+        let end = (self.next_world + LOOK_BATCH).min(self.planw);
+        let mut tasks = Vec::new();
+        for w in self.next_world..end {
+            for &q in &self.live {
+                tasks.push((q as u32, w));
+            }
+        }
+        self.current = tasks.clone();
+        tasks
+    }
+
+    pub fn provide(&mut self, values: &[f32], abort: bool) -> Result<LookAdvance, String> {
+        if values.len() != self.current.len() {
+            return Err(format!(
+                "expected {} look values, got {}",
+                self.current.len(),
+                values.len()
+            ));
+        }
+        for (i, &(q, _)) in self.current.iter().enumerate() {
+            self.values[q as usize].push(values[i]);
+        }
+        let batch_end = self
+            .current
+            .iter()
+            .map(|(_, w)| *w + 1)
+            .max()
+            .unwrap_or(self.next_world);
+        self.next_world = batch_end;
+        self.current.clear();
+        if !abort && self.next_world < self.planw && self.next_world.is_multiple_of(LOOK_BATCH) {
+            self.live = prune_live(&self.values, &self.live);
+            if self.live.len() <= 1 {
+                return Ok(LookAdvance::Choose);
+            }
+        }
+        if abort || self.next_world >= self.planw || self.live.len() <= 1 {
+            return Ok(LookAdvance::Choose);
+        }
+        let tasks = self.next_tasks();
+        Ok(LookAdvance::Tasks {
+            stage: self.stage,
+            tasks,
+        })
+    }
+
+    pub fn choose(&self) -> usize {
+        let means: Vec<(usize, f32)> = self
+            .live
+            .iter()
+            .filter(|&&q| !self.values[q].is_empty())
+            .map(|&q| (q, mean_f32(&self.values[q])))
+            .collect();
+        let best = means
+            .iter()
+            .max_by(|a, b| {
+                a.1.partial_cmp(&b.1)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then(b.0.cmp(&a.0))
+            })
+            .map(|x| x.0)
+            .unwrap_or(0);
+        let best_m = mean_f32(&self.values[best]);
+        let mut chosen = best;
+        if let Some((own, _)) = self.cands.iter().enumerate().find(|(_, c)| c.carried) {
+            if self.live.contains(&own) && !self.values[own].is_empty() {
+                let om = mean_f32(&self.values[own]);
+                if om >= best_m - CARRIED_SLACK {
+                    chosen = own;
+                }
+            }
+        }
+        chosen
+    }
+
+    pub fn means_counts(&self) -> (Vec<f32>, Vec<u32>) {
+        let counts: Vec<u32> = self.values.iter().map(|v| v.len() as u32).collect();
+        let ms: Vec<f32> = self.values.iter().map(|v| mean_f32(v)).collect();
+        (ms, counts)
+    }
+}
+
+/// One look world: deal, apply the plan, score the end (`plans` judge).
+pub fn plans_look_world(
+    spec: &str,
+    db: &CardDb,
+    origin: &State,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+) -> Result<f32, String> {
+    let h = match crate::policy::AnyPolicy::parse_spec(spec) {
+        Ok(crate::policy::AnyPolicy::H0(h)) => h,
+        Ok(_) => return Err("plans look requires an h0 spec".into()),
+        Err(e) => return Err(e),
+    };
+    let me = acting_player(origin);
+    Ok(value_one_world(
+        &h, db, origin, me, plan, plan_seed, world, None, None, None,
+    ))
+}
+
+/// Whole-turn `plans` host for the browser / job protocol.
+#[derive(Clone, Debug, Default)]
+pub struct PlansHost {
+    runtime: PlansRuntime,
+    plans: u32,
+}
+
+#[derive(Debug, Clone)]
+pub enum PlansHostOutcome {
+    Off,
+    Follow { index: usize },
+    Search { carried: Option<Vec<Action>> },
+}
+
+impl PlansHost {
+    pub fn from_spec(spec: &str) -> Result<Self, String> {
+        let h = match crate::policy::AnyPolicy::parse_spec(spec) {
+            Ok(crate::policy::AnyPolicy::H0(h)) => h,
+            Ok(_) => return Err("PlansHost requires an h0 spec".into()),
+            Err(e) => return Err(e),
+        };
+        Ok(Self {
+            runtime: PlansRuntime::default(),
+            plans: h.plans,
+        })
+    }
+
+    pub fn reset(&mut self) {
+        self.runtime = PlansRuntime::default();
+    }
+
+    pub fn plans(&self) -> u32 {
+        self.plans
+    }
+
+    pub fn begin_decision(
+        &mut self,
+        h: &mut H0,
+        db: &CardDb,
+        state: &State,
+        legal: &[Action],
+        recording: bool,
+    ) -> PlansHostOutcome {
+        if self.plans == 0 {
+            return PlansHostOutcome::Off;
+        }
+        h.plans_runtime = self.runtime.clone();
+        if let Some(ix) = try_plans_follow(h, db, state, legal, recording) {
+            self.runtime = h.plans_runtime.clone();
+            return PlansHostOutcome::Follow { index: ix };
+        }
+        self.runtime = h.plans_runtime.clone();
+        PlansHostOutcome::Search {
+            carried: self.runtime.carried.clone(),
+        }
+    }
+
+    pub fn install_from(&mut self, h: &H0) {
+        self.runtime = h.plans_runtime.clone();
+    }
+
+    pub fn has_plan(&self) -> bool {
+        self.runtime.plan.is_some()
+    }
+
+    /// Remaining steps from a finished job (`view_key`, action), as the browser
+    /// protocol sends them. Empty `steps` drops the plan (shortcut / no keep).
+    pub fn install_remaining(&mut self, steps: Vec<(u64, Action)>, judged: f32) {
+        self.runtime.carried = None;
+        if steps.is_empty() {
+            self.runtime.plan = None;
+            return;
+        }
+        self.runtime.plan = Some(ActivePlan {
+            judged_value: judged,
+            steps: steps
+                .into_iter()
+                .map(|(view_key, action)| PlanStep { view_key, action })
+                .collect(),
+            step_ix: 0,
+        });
+    }
+}
+
+pub(super) fn begin_job_look(
+    h: &mut H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    pairs: &[PlanPair],
+    subset: &[Action],
+    cand: &[usize],
+    legal: &[Action],
+    search_pick: usize,
+    plan_seed: u64,
+    carried: Option<Vec<Action>>,
+    search_roots: &[u64],
+    search_deal: Option<u64>,
+) -> Result<JobLook, usize> {
+    h.plans_runtime.last_plan_seed = plan_seed;
+    h.plans_runtime.last_pairs = pairs.to_vec();
+    h.plans_runtime.last_search_action = legal.get(search_pick).cloned();
+    h.stats.plans_searches += 1;
+    let search_v = h.last_value.unwrap_or(0.0);
+    let search_j = cand.iter().position(|&i| i == search_pick);
+    let cands = build_candidates(
+        pairs,
+        subset,
+        search_j,
+        search_v,
+        h.planin,
+        h.plans.max(1) as usize,
+        carried.as_deref(),
+        legal,
+    );
+    if cands.is_empty() {
+        h.plans_runtime.plan = None;
+        h.plans_runtime.last_explain = Some(PlansExplain {
+            followed: false,
+            candidates: Vec::new(),
+            chosen: 0,
+            look_changed: false,
+        });
+        return Err(search_pick);
+    }
+    if cands.len() == 1 {
+        let first = &cands[0].actions[0];
+        let ix = legal_index(legal, first).unwrap_or(search_pick);
+        let steps = install_from_world0(
+            h,
+            db,
+            state,
+            me,
+            &cands[0].actions,
+            plan_seed,
+            search_v,
+            search_roots.first().copied(),
+            search_deal,
+        );
+        if steps.len() > 1 {
+            h.plans_runtime.plan = Some(ActivePlan {
+                judged_value: search_v,
+                steps,
+                step_ix: 1,
+            });
+        } else {
+            h.plans_runtime.plan = None;
+        }
+        let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
+        h.plans_runtime.last_explain = Some(PlansExplain {
+            followed: false,
+            candidates: cand_explain(state, &cands, &[Some((search_v, 0))], 0),
+            chosen: 0,
+            look_changed,
+        });
+        h.last_value = Some(search_v);
+        return Err(ix);
+    }
+    h.stats.plans_looks += 1;
+    Ok(JobLook::from_cands(
+        cands,
+        plan_seed,
+        search_pick,
+        search_v,
+        h.planw,
+    ))
+}
+
+pub(super) fn finish_job_look(
+    h: &mut H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    legal: &[Action],
+    look: &JobLook,
+    search_roots: &[u64],
+    search_deal: Option<u64>,
+) -> usize {
+    let chosen = look.choose();
+    let (means, counts) = look.means_counts();
+    let judged = means.get(chosen).copied().unwrap_or(look.search_v);
+    let first = &look.cands[chosen].actions[0];
+    let ix = legal_index(legal, first).unwrap_or(look.search_pick);
+    let steps = install_from_world0(
+        h,
+        db,
+        state,
+        me,
+        &look.cands[chosen].actions,
+        look.plan_seed,
+        judged,
+        search_roots.first().copied(),
+        search_deal,
+    );
+    if steps.len() > 1 {
+        h.plans_runtime.plan = Some(ActivePlan {
+            judged_value: judged,
+            steps,
+            step_ix: 1,
+        });
+    } else {
+        h.plans_runtime.plan = None;
+    }
+    let mean_opts: Vec<Option<(f32, u32)>> = means
+        .iter()
+        .zip(counts.iter())
+        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
+        .collect();
+    let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
+    h.plans_runtime.last_explain = Some(PlansExplain {
+        followed: false,
+        candidates: cand_explain(state, &look.cands, &mean_opts, chosen),
+        chosen,
+        look_changed,
+    });
+    h.last_value = Some(judged);
+    ix
+}

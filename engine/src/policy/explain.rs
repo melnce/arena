@@ -256,6 +256,28 @@ pub struct ExplainRecord {
     /// Present when `endpts=` is on: phase, decision `base`, and the bot's list name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub endpts: Option<EndptsExplain>,
+    /// `plans>`0: follow / look summary for this decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plans: Option<PlansExplain>,
+}
+
+/// One compared plan in the `plans` look.
+#[derive(Clone, Debug, Serialize)]
+pub struct PlanCandExplain {
+    pub action: crate::trace::NeutralAction,
+    pub n_actions: u32,
+    pub worlds: u32,
+    pub mean: Option<f32>,
+    pub count: u32,
+}
+
+/// Per-decision `plans` explain payload.
+#[derive(Clone, Debug, Serialize)]
+pub struct PlansExplain {
+    pub followed: bool,
+    pub candidates: Vec<PlanCandExplain>,
+    pub chosen: usize,
+    pub look_changed: bool,
 }
 
 /// Top-level `endpts=` explain payload.
@@ -300,6 +322,7 @@ impl ExplainRecord {
             hand: None,
             mull: None,
             endpts: None,
+            plans: None,
         }
     }
 }
@@ -322,6 +345,7 @@ pub(crate) struct PvTracker {
     cap: u32,
     hit_cap: bool,
     horizon_nodes: u32,
+    keep_all: bool,
 }
 
 impl PvTracker {
@@ -333,7 +357,17 @@ impl PvTracker {
             cap,
             hit_cap: false,
             horizon_nodes: 0,
+            keep_all: false,
         }
+    }
+
+    pub(crate) fn keep_all(mut self) -> Self {
+        self.keep_all = true;
+        self
+    }
+
+    pub(crate) fn plan_actions(&self) -> Option<Vec<Action>> {
+        self.last.as_ref().map(|l| l.actions.clone())
     }
 
     pub(crate) fn set_endpts(&mut self, d: f64, s: Option<f64>) {
@@ -355,7 +389,7 @@ impl PvTracker {
 
     pub(crate) fn push(&mut self, a: Action) {
         self.path_len += 1;
-        if self.path.len() < 12 {
+        if self.keep_all || self.path.len() < 12 {
             self.path.push(a);
         }
     }

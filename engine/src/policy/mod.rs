@@ -36,7 +36,7 @@ pub use endpts::{
 };
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
-    MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
+    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
 pub use h0::bot_turn_still_active;
@@ -48,9 +48,13 @@ pub use h0::job::bestof::{
     rollout_search_base, rollout_spec, strip_bestof_keys, BestofCounters, BestofHost,
     BestofOutcome, ROLLOUT_SEED_BUMP,
 };
+pub use h0::job::plans::{
+    apply_plan, deal_plan_world, own_part, plan_end_value, plans_look_world, PlanPair, PlansHost,
+    PlansHostOutcome,
+};
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
-    KillDetOutcome, KillRollOutcome, WorldOutcome,
+    KillDetOutcome, KillRollOutcome, PlanTask, WorldOutcome,
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
@@ -524,6 +528,21 @@ fn h0_spec(h: &H0) -> String {
     if h.bestofre != def.bestofre {
         parts.push(format!("bestofre={}", h.bestofre));
     }
+    if h.plans != def.plans {
+        parts.push(format!("plans={}", h.plans));
+    }
+    if h.planw != def.planw {
+        parts.push(format!("planw={}", h.planw));
+    }
+    if h.planin != def.planin {
+        parts.push(format!("planin={}", h.planin));
+    }
+    if let Some(v) = h.planoopen {
+        parts.push(format!("planoopen={v}"));
+    }
+    if let Some(v) = h.planhres {
+        parts.push(format!("planhres={v}"));
+    }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
         MullMode::Random => parts.push("mull=random".to_string()),
@@ -622,6 +641,11 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.bestof == b.bestof
         && a.bestofk == b.bestofk
         && a.bestofre == b.bestofre
+        && a.plans == b.plans
+        && a.planw == b.planw
+        && a.planin == b.planin
+        && a.planoopen == b.planoopen
+        && a.planhres == b.planhres
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -964,6 +988,32 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 let v: u32 = parse_num(val)?;
                 h.bestofre = v;
             }
+            "plans" => {
+                let v: u32 = parse_num(val)?;
+                h.plans = v;
+            }
+            "planw" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planw out of range '{val}'"));
+                }
+                h.planw = v;
+            }
+            "planin" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("planin out of range '{val}'"));
+                }
+                h.planin = v;
+            }
+            "planoopen" => {
+                let v: u32 = parse_num(val)?;
+                h.planoopen = Some(v);
+            }
+            "planhres" => {
+                let v: u32 = parse_num(val)?;
+                h.planhres = Some(v);
+            }
             "mull" => match val {
                 "builtin" => {
                     h.mull = MullMode::Table;
@@ -1103,6 +1153,20 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     if h.bestof > 1 && h.hread.is_some() {
         return Err("bestof>1 with hread enabled".to_string());
+    }
+    if h.plans > 0 && h.bestof > 1 {
+        return Err(format!(
+            "plans>0 cannot be combined with bestof>1 (got plans={}, bestof={})",
+            h.plans, h.bestof
+        ));
+    }
+    if h.plans > 0 && h.alloc != Alloc::World {
+        let alloc = match h.alloc {
+            Alloc::Root => "root",
+            Alloc::Fair => "fair",
+            Alloc::World => "world",
+        };
+        return Err(format!("plans>0 requires alloc=world (got alloc={alloc})"));
     }
     if let Some(path) = hand_val {
         if h.hread.is_some() {
