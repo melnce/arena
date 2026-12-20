@@ -25,17 +25,28 @@ import {
   type BestofJobTarget,
   type BestofPool,
 } from "./bestof-driver.ts";
+import {
+  decidePlans,
+  decidePlansOnGame,
+  lastPlansTrace,
+  resetPlansDriver,
+  specPlans,
+} from "./plans-driver.ts";
+import { maxTurnGuardFired } from "./max-turn-guard.ts";
 
 export {
   bestofThinkingProgress,
   lastBestofCounters,
   lastBestofTiming,
   lastBestofTrace,
+  lastPlansTrace,
   resetBestofDriver,
+  resetPlansDriver,
   setSabotageSwapPlanSeeds,
   setForceSerialBestof,
   setTestGuardAfterPlanSteps,
   specBestofk,
+  specPlans,
 };
 import {
   applyAction,
@@ -239,6 +250,7 @@ export function resetBotWorkerGameState(): void {
   consecutiveWorkerDecisionFailures = 0;
   failOnceArmed = botWorkerQueryFlag() === "failonce";
   resetBestofDriver();
+  resetPlansDriver();
 }
 
 export function botWorkerState(): {
@@ -327,6 +339,7 @@ export function terminateBotWorker(): void {
   pendingId = null;
   thinking = false;
   poolBusy = 0;
+  resetPlansDriver();
   notifyThinkingChange();
 }
 
@@ -463,6 +476,7 @@ function targetFields(target?: JobTarget): JobTarget {
     skip: target?.skip,
     policy: target?.policy,
     botSeed: target?.botSeed,
+    carriedPlan: target?.carriedPlan,
   };
 }
 
@@ -614,6 +628,7 @@ async function jobUntilWorlds(
     result: {
       action: start.action,
       engineAction: start.engineAction,
+      ...restValue(start),
       ms: performance.now() - startT0,
       serialMs: performance.now() - startT0,
       worldsMs: 0,
@@ -676,6 +691,107 @@ async function runSharedWorlds(
   return { outcomes, times, busyMs, wallMs: performance.now() - t0 };
 }
 
+type LookStep = {
+  step: string;
+  action?: import("./types.ts").NeutralAction;
+  engine_action?: unknown;
+  rest?: unknown[];
+  value?: number | null;
+  stage?: number;
+  plan_seed?: number | string;
+  plans?: unknown[][];
+  tasks?: Array<{ stage: number; plan: number; world: number }>;
+};
+
+function restValue(reply: {
+  rest?: unknown[];
+  value?: number | null;
+}): Pick<BestofJobResult, "rest" | "value"> {
+  return { rest: reply.rest, value: reply.value };
+}
+
+async function drainLookTasks(
+  pool: Worker[],
+  home: number,
+  W: number,
+  allocId: () => number,
+  fields: JobTarget,
+  first: LookStep,
+  startT0: number,
+  serialMs: number,
+  worldsMs: number,
+  worldTimes: number[],
+  busyMs: number,
+): Promise<BestofJobResult> {
+  let step = first;
+  const menu = fields.policy ?? "";
+  while (step.step === "tasks" && step.tasks && step.plans) {
+    const plans = step.plans;
+    const planSeed = String(step.plan_seed ?? "0");
+    const tasks = step.tasks;
+    const values: number[] = new Array(tasks.length);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.max(1, W) }, async () => {
+        while (true) {
+          const i = next++;
+          if (i >= tasks.length) break;
+          const t = tasks[i]!;
+          const planJson = JSON.stringify(plans[t.plan] ?? []);
+          const msgId = allocId();
+          const reply = await poolJob(
+            pool,
+            i % Math.max(1, W),
+            msgId,
+            {
+              type: "plansLookWorld",
+              id: msgId,
+              planJson,
+              planSeed,
+              world: t.world,
+              ...fields,
+            },
+            (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
+          );
+          if (reply.type !== "planJudgeWorld") throw new Error("plans look world failed");
+          values[i] = reply.value;
+        }
+      }),
+    );
+    const abort = maxTurnGuardFired(menu);
+    const provideId = allocId();
+    const provided = await poolJob(
+      pool,
+      home,
+      provideId,
+      {
+        type: "h0JobProvideTasks",
+        id: provideId,
+        values: JSON.stringify(values),
+        abort,
+        ...fields,
+      },
+      stepMatch,
+    );
+    if (provided.type === "decided") {
+      return {
+        action: provided.action,
+        engineAction: provided.engineAction,
+        ...restValue(provided),
+        ms: performance.now() - startT0,
+        serialMs,
+        worldsMs,
+        worldTimes,
+        busyMs,
+        workers: W,
+      };
+    }
+    if (provided.type !== "step") throw new Error("provide_tasks failed");
+    step = JSON.parse(provided.stepJson) as LookStep;
+  }
+  throw new Error(`unexpected look step ${JSON.stringify(step)}`);
+}
+
 async function finishJob(
   pool: Worker[],
   home: number,
@@ -696,23 +812,40 @@ async function finishJob(
     home,
     finishId,
     { type: "h0JobFinish", id: finishId, outcomes: JSON.stringify(outcomes), ...fields },
-    (data) => {
-      if (data.type === "decided" || data.type === "error") return data;
-      return null;
-    },
+    stepMatch,
   );
-  if (start.type !== "decided") throw new Error("pool decide failed");
   void pendingKillRoll;
-  return {
-    action: start.action,
-    engineAction: start.engineAction,
-    ms: performance.now() - startT0,
-    serialMs,
-    worldsMs,
-    worldTimes,
-    busyMs,
-    workers: W,
-  };
+  if (start.type === "decided") {
+    return {
+      action: start.action,
+      engineAction: start.engineAction,
+      ...restValue(start),
+      ms: performance.now() - startT0,
+      serialMs,
+      worldsMs,
+      worldTimes,
+      busyMs,
+      workers: W,
+    };
+  }
+  if (start.type !== "step") throw new Error("pool decide failed");
+  const parsed = JSON.parse(start.stepJson) as LookStep;
+  if (parsed.step === "tasks") {
+    return drainLookTasks(
+      pool,
+      home,
+      W,
+      allocId,
+      fields,
+      parsed,
+      startT0,
+      serialMs,
+      worldsMs,
+      worldTimes,
+      busyMs,
+    );
+  }
+  throw new Error(`unexpected job finish ${start.stepJson}`);
 }
 
 async function drivePreparedH0Job(
@@ -1132,6 +1265,13 @@ export async function botStepMainFallback(
     return [];
   }
   try {
+    const acting = s.game.acting() as PlayerId;
+    const menu = botPolicyFor(s, acting);
+    if (specPlans(menu) > 0) {
+      const action = decidePlansOnGame(s.game, menu, seed.toString(), acting);
+      lastMeta = opts?.metaOnSuccess ?? { backend: "main" };
+      return applyAction(s, action, { human: false });
+    }
     const events = botStepWithSeed(s, seed);
     lastMeta = opts?.metaOnSuccess ?? { backend: "main" };
     return events;
@@ -1166,7 +1306,7 @@ async function workerDecideOnce(
     failOnceArmed = false;
     throw forcedWorkerFailure();
   }
-  if (W <= 1 && specBestof(policy) <= 1) {
+  if (W <= 1 && specBestof(policy) <= 1 && specPlans(policy) <= 0) {
     return runSingleWorkerDecide(body, policy, botSeed, requestId, false, spinMs);
   }
   return runPoolDecide(body, policy, botSeed, spinMs, W);
@@ -1223,7 +1363,7 @@ async function decideInWorker(
       const id = nextRequestId++;
       try {
         const decided =
-          specBestof(policy) > 1
+          specBestof(policy) > 1 || specPlans(policy) > 0
             ? await runPoolDecide(body, policy, botSeed, spinMs, 1)
             : await runSingleWorkerDecide(body, policy, botSeed, id, alwaysFail, spinMs);
         return {
@@ -1301,6 +1441,58 @@ function stripBestofKeysHeld(spec: string): string {
   return stripBestofKeys(spec);
 }
 
+async function decidePlansWithRetry(
+  s: Session,
+  body: BenchDecideBody,
+  menu: string,
+  seed: string,
+): Promise<WorkerDecideResult> {
+  const W = Math.max(1, configuredBotCores());
+  const attempt = async (retry: boolean, cores: number): Promise<WorkerDecideResult> => {
+    ensureWorkerPool(cores);
+    poolBusy = cores;
+    try {
+      await preparePoolForDecide(workers, cores, body, menu, seed, true);
+      const api = makeBestofPool(workers, cores, true);
+      const t0 = performance.now();
+      const action = await decidePlans({
+        policy: menu,
+        seed,
+        game: s.game,
+        side: s.game.acting(),
+        pool: api,
+      });
+      return {
+        action,
+        ms: performance.now() - t0,
+        backend: retry ? "worker-retry" : "worker",
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      permanentError = message;
+      terminateBotWorker();
+      throw err;
+    } finally {
+      poolBusy = 0;
+    }
+  };
+  try {
+    return await attempt(false, W);
+  } catch {
+    try {
+      return await attempt(true, W);
+    } catch {
+      terminateBotWorker();
+      try {
+        return await attempt(true, 1);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        throw new Error(message);
+      }
+    }
+  }
+}
+
 export async function botStepWorker(
   s: Session,
   opts?: { isCurrent?: () => boolean },
@@ -1373,7 +1565,9 @@ export async function botStepWorker(
         const decided =
           specBestof(menu) > 1
             ? await decideBestofWithRetry(s, body, menu, seed.toString())
-            : await decideInWorker(body, policy, seed.toString(), spinMs);
+            : specPlans(menu) > 0
+              ? await decidePlansWithRetry(s, body, menu, seed.toString())
+              : await decideInWorker(body, policy, seed.toString(), spinMs);
         if (dropStale()) {
           onStale();
           return;
@@ -1424,6 +1618,42 @@ export async function benchDecideAtPosition(
   cores: number,
   opts?: { forcePool?: boolean },
 ): Promise<{ actionJson: string; ms: number }> {
+  if (specPlans(policy) > 0 && specBestof(policy) <= 1) {
+    resetPlansDriver();
+    const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+    try {
+      for (const step of body.actions) {
+        if ("reseed" in step && (step as { reseed?: unknown }).reseed != null) {
+          game.reseed((step as { reseed: string | number }).reseed);
+        } else {
+          const raw = JSON.parse(JSON.stringify(step)) as Record<string, unknown>;
+          delete raw.value;
+          delete raw.bot_value;
+          game.apply(JSON.stringify(raw));
+        }
+      }
+      const W = Math.max(1, cores);
+      ensureBenchWorkerPool(W);
+      await preparePoolForDecide(benchWorkers, W, body, policy, botSeed, false);
+      const api = makeBestofPool(benchWorkers, W, false);
+      const t0 = performance.now();
+      const action = await decidePlans({
+        policy,
+        seed: botSeed,
+        game,
+        side: game.acting(),
+        pool: api,
+      });
+      const ms = performance.now() - t0;
+      const allocId = () => benchNextRequestId++;
+      await Promise.all(
+        Array.from({ length: W }, (_, i) => releaseWorker(benchWorkers, i, allocId())),
+      );
+      return { actionJson: JSON.stringify(action), ms };
+    } finally {
+      game.free();
+    }
+  }
   if (specBestof(policy) > 1) {
     resetBestofDriver();
     const game = new Game(body.seed, body.deckA, body.deckB, body.first);
@@ -1498,6 +1728,61 @@ export async function benchPlayBotTurn(
   cores: number,
   botSide: string,
 ): Promise<{ ms: number; decisions: BenchTurnDecision[] }> {
+  if (specPlans(policy) > 0 && specBestof(policy) <= 1) {
+    resetPlansDriver();
+    const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+    const W = Math.max(1, cores);
+    const actions: BenchDecideBody["actions"] = [...body.actions];
+    let seed = BigInt(botSeed);
+    const decisions: BenchTurnDecision[] = [];
+    const tAll = performance.now();
+    try {
+      for (const step of actions) {
+        if ("reseed" in step && (step as { reseed?: unknown }).reseed != null) {
+          game.reseed((step as { reseed: string | number }).reseed);
+        } else {
+          const raw = JSON.parse(JSON.stringify(step)) as Record<string, unknown>;
+          delete raw.value;
+          delete raw.bot_value;
+          game.apply(JSON.stringify(raw));
+        }
+      }
+      ensureBenchWorkerPool(W);
+      for (let guard = 0; guard < 40; guard++) {
+        if (!game.botTurnStillActive(botSide)) break;
+        const turnBody: BenchDecideBody = { ...body, actions, hash: game.hash() };
+        await preparePoolForDecide(benchWorkers, W, turnBody, policy, seed.toString(), false);
+        const api = makeBestofPool(benchWorkers, W, false);
+        const t0 = performance.now();
+        const action = await decidePlans({
+          policy,
+          seed: seed.toString(),
+          game,
+          side: game.acting(),
+          pool: api,
+        });
+        const trace = lastPlansTrace();
+        decisions.push({
+          action,
+          ms: performance.now() - t0,
+          via: trace?.via ?? "",
+          kept: null,
+          counters: null,
+          planValues: [],
+        });
+        game.apply(JSON.stringify(action));
+        actions.push(action);
+        seed += 1n;
+      }
+      const allocId = () => benchNextRequestId++;
+      await Promise.all(
+        Array.from({ length: W }, (_, i) => releaseWorker(benchWorkers, i, allocId())),
+      );
+      return { ms: performance.now() - tAll, decisions };
+    } finally {
+      game.free();
+    }
+  }
   resetBestofDriver();
   const game = new Game(body.seed, body.deckA, body.deckB, body.first);
   const W = Math.max(1, cores);

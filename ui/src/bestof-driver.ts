@@ -15,11 +15,14 @@ export type BestofJobTarget = {
   skip?: number;
   policy?: string;
   botSeed?: string;
+  carriedPlan?: string;
 };
 
 export type BestofJobResult = {
   action: NeutralAction;
   engineAction?: unknown;
+  rest?: unknown[];
+  value?: number | null;
   ms: number;
   serialMs?: number;
   worldsMs?: number;

@@ -21,6 +21,13 @@ function isMaxMenuPolicy(policy: string): boolean {
   return policy === __SERVED_MAX__;
 }
 
+/** True when the Max wall-time guard has already fired this turn. */
+export function maxTurnGuardFired(menuPolicy: string): boolean {
+  if (!isMaxMenuPolicy(menuPolicy)) return false;
+  if (botTurnWallStart === null) return false;
+  return clock() - botTurnWallStart > MAX_TURN_GUARD_MS;
+}
+
 /** Policy passed to the engine for this decision (Max may downgrade to Full strength). */
 export function decisionPolicyForMenu(menuPolicy: string, phase: string): string {
   if (!isMaxMenuPolicy(menuPolicy)) return menuPolicy;

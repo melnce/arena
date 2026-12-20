@@ -9,6 +9,7 @@ mod bestof;
 mod bundle;
 mod inner;
 mod job;
+mod plans;
 mod ser;
 
 use crate::inner::GameInner;
