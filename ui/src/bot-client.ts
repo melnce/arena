@@ -739,12 +739,13 @@ async function drainLookTasks(
           const t = tasks[i]!;
           const planJson = JSON.stringify(plans[t.plan] ?? []);
           const msgId = allocId();
+          const lookType = t.stage === 2 || step.stage === 2 ? "roundsLookWorld" : "plansLookWorld";
           const reply = await poolJob(
             pool,
             i % Math.max(1, W),
             msgId,
             {
-              type: "plansLookWorld",
+              type: lookType,
               id: msgId,
               planJson,
               planSeed,

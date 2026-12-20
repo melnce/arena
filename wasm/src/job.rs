@@ -440,6 +440,32 @@ impl Game {
         .map_err(JsValue::from)
     }
 
+    #[wasm_bindgen(js_name = roundsLookWorld)]
+    pub fn rounds_look_world(
+        &self,
+        policy: String,
+        plan_json: String,
+        plan_seed: JsValue,
+        world: u32,
+        which: Option<String>,
+    ) -> Result<f32, JsValue> {
+        use arena_engine::{decode_engine_action, rounds_look_world};
+        let seed = crate::seed_from_js(&plan_seed)?;
+        let plan = which_plan(&which);
+        let slot = which_slot(&which);
+        let raw: Vec<serde_json::Value> =
+            serde_json::from_str(&plan_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let actions: Result<Vec<_>, _> = raw
+            .iter()
+            .map(|v| decode_engine_action(&v.to_string()))
+            .collect();
+        let actions = actions.map_err(JsValue::from)?;
+        with_target_state(&self.inner, plan, slot, |st| {
+            rounds_look_world(&policy, card_db(), st, &actions, seed, world)
+        })
+        .map_err(JsValue::from)
+    }
+
     #[wasm_bindgen(js_name = botActionValue)]
     pub fn bot_action_value(&self, policy: String, seed: JsValue) -> Result<String, JsValue> {
         refuse_bestof(&policy, "botActionValue").map_err(JsValue::from)?;

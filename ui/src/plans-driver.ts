@@ -95,6 +95,7 @@ export function drivePlansJobOnGame(
       value?: number | null;
       plans?: unknown[][];
       plan_seed?: number | string;
+      stage?: number;
       tasks?: Array<{ stage: number; plan: number; world: number }>;
     };
     if (step.step === "done") {
@@ -132,7 +133,11 @@ export function drivePlansJobOnGame(
     if (step.step === "tasks" && step.tasks && step.plans) {
       const values = step.tasks.map((t) => {
         const planJson = JSON.stringify(step.plans![t.plan] ?? []);
-        return game.plansLookWorld(spec, planJson, String(step.plan_seed ?? "0"), t.world);
+        const seed = String(step.plan_seed ?? "0");
+        if ((t.stage ?? step.stage) === 2) {
+          return game.roundsLookWorld(spec, planJson, seed, t.world);
+        }
+        return game.plansLookWorld(spec, planJson, seed, t.world);
       });
       stepJson = game.h0JobProvideTasks(JSON.stringify(values), abort);
       continue;
