@@ -17,8 +17,8 @@ use serde_json::Value;
 mod common;
 use common::*;
 
-const SERVED_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
-const SERVED_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+const SERVED_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const SERVED_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
 
 // `alloc=root` so each pair can spend the 8e6 cap. `horizon=0` so a
 // finished turn is always a modelled reply: with `horizon=3`, ocut=1
@@ -75,6 +75,13 @@ fn strip_bestof(spec: &str) -> String {
         .filter(|p| {
             !p.starts_with("bestof=") && !p.starts_with("bestofk=") && !p.starts_with("bestofre=")
         })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn strip_ocut(spec: &str) -> String {
+    spec.split(',')
+        .filter(|p| !p.starts_with("ocut="))
         .collect::<Vec<_>>()
         .join(",")
 }
@@ -710,7 +717,13 @@ fn ocut_off_equals_served_strong() {
     let db = load_recorded_db();
     let cases = recorded_cases(&db, 60);
     assert_sixty(&cases);
-    let spec = with_threads1(SERVED_STRONG);
+    // Served strong now includes `ocut=1`. Identity-off is the rest of that spec
+    // without the key versus an explicit `ocut=0`.
+    assert!(
+        SERVED_STRONG.contains("oopen=1,ocut=1,onext=0"),
+        "served pin must keep ocut=1 after oopen"
+    );
+    let spec = strip_ocut(&with_threads1(SERVED_STRONG));
     let spec0 = format!("{spec},ocut=0");
     let t0 = Instant::now();
     for case in &cases {
