@@ -49,21 +49,10 @@ thread_local! {
             ids: Vec::new(),
         })
     };
-    static ORDER_MEMO: RefCell<crate::fxhash::FxMap<u64, f32>> = RefCell::new(Default::default());
 }
 
-/// Drop per-decision encode scratch and order-net memo. Call at each search.
-pub(super) fn reset_eval_scratch() {
-    ORDER_MEMO.with(|m| m.borrow_mut().clear());
-}
-
-fn order_memo_key(state: &State, me: PlayerId, order_net: &ValueNet, clip: f32) -> u64 {
-    let mut k = search_key_id(state);
-    k ^= u64::from(clip.to_bits()).rotate_left(13);
-    k ^= order_net as *const ValueNet as u64;
-    k ^= (me as u64) << 56;
-    k
-}
+/// Drop per-decision encode scratch. Call at each search.
+pub(super) fn reset_eval_scratch() {}
 
 fn with_encoded_obs<R>(
     state: &State,
@@ -568,6 +557,11 @@ impl Evaluator<'_> {
         let probe_key = || search_key_id(state) ^ ((me as u64) << 56);
         prof::dup_probe(DupKind::LeafValue, probe_key);
         prof::dup_probe(DupKind::LeafEncode, probe_key);
+        if encoding == net.encoding {
+            if let Some(v) = net.value_state(state, me, self.vocab, self.db, self.clip.max(0.0)) {
+                return v;
+            }
+        }
         with_encoded_obs(state, me, self.vocab, encoding, Some(self.db), |obs| {
             let _z = ZoneGuard::enter(Zone::LeafForward);
             if self.clip > 0.0 {
@@ -667,11 +661,10 @@ impl Evaluator<'_> {
     }
 
     fn order_leaf(self, state: &State, me: PlayerId, order_net: &ValueNet) -> f32 {
-        let key = order_memo_key(state, me, order_net, self.clip);
-        if let Some(v) = ORDER_MEMO.with(|m| m.borrow().get(&key).copied()) {
+        if let Some(v) = order_net.value_state(state, me, self.vocab, self.db, self.clip.max(0.0)) {
             return v;
         }
-        let v = with_encoded_obs(
+        with_encoded_obs(
             state,
             me,
             self.vocab,
@@ -685,9 +678,7 @@ impl Evaluator<'_> {
                     order_net.value(obs)
                 }
             },
-        );
-        ORDER_MEMO.with(|m| m.borrow_mut().insert(key, v));
-        v
+        )
     }
 
     /// Order net value plus `bppv` prior (unclipped). Without `order=`, matches [`value`].

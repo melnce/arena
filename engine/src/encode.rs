@@ -1,5 +1,6 @@
 //! Perspective-masked observation. Perfect information stays in `State`.
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use crate::action_id::ActionId;
@@ -801,5 +802,313 @@ pub fn choice_option_len(state: &State) -> usize {
     match &state.phase {
         Phase::Choice { node, .. } => choice_option_count(node),
         _ => 0,
+    }
+}
+
+thread_local! {
+    static SABOTAGE: Cell<u8> = const { Cell::new(0) };
+}
+
+/// Leave amulet countdown features out of the sparse list.
+pub const SABOTAGE_SKIP_AMULET: u8 = 1;
+/// Treat empty hand / board / crest slots as occupied (id 0).
+pub const SABOTAGE_EMPTY_OCCUPIED: u8 = 2;
+/// Never rebuild the vocabulary table after the first bind.
+pub const SABOTAGE_NO_REBUILD: u8 = 4;
+
+/// Test sabotage for the sparse encoder / vocabulary table. `0` is honest.
+#[doc(hidden)]
+pub fn set_encode_sabotage(flags: u8) {
+    SABOTAGE.with(|s| s.set(flags));
+}
+
+fn sabotage(bit: u8) -> bool {
+    SABOTAGE.with(|s| s.get() & bit != 0)
+}
+
+/// Card id to vocabulary index, one probe in the usual case. Rebuilt when the vocabulary changes.
+pub struct VocabTable {
+    vocab: Vec<CardId>,
+    keys: Vec<u32>,
+    vals: Vec<u8>,
+}
+
+impl VocabTable {
+    pub const fn new() -> Self {
+        Self {
+            vocab: Vec::new(),
+            keys: Vec::new(),
+            vals: Vec::new(),
+        }
+    }
+    #[inline]
+    fn slot(id: u32) -> usize {
+        (id.wrapping_mul(0x9E37_79B1) >> 23) as usize
+    }
+    /// True when the table was rebuilt.
+    pub fn bind(&mut self, vocab: &[CardId]) -> bool {
+        let vocab = &vocab[..vocab.len().min(HIST_WIDTH)];
+        if sabotage(SABOTAGE_NO_REBUILD) && !self.keys.is_empty() {
+            return false;
+        }
+        if self.vocab == vocab && !self.keys.is_empty() {
+            return false;
+        }
+        self.vocab = vocab.to_vec();
+        self.keys.clear();
+        self.keys.resize(512, u32::MAX);
+        self.vals.resize(512, 0);
+        for (i, id) in vocab.iter().enumerate() {
+            let mut k = Self::slot(id.0);
+            while self.keys[k] != u32::MAX {
+                k = (k + 1) & 511;
+            }
+            self.keys[k] = id.0;
+            self.vals[k] = i as u8;
+        }
+        true
+    }
+    #[inline]
+    fn get(&self, id: CardId) -> Option<usize> {
+        if self.keys.len() < 512 {
+            return None;
+        }
+        let mut k = Self::slot(id.0);
+        loop {
+            let q = self.keys[k & 511];
+            if q == id.0 {
+                return Some(self.vals[k] as usize);
+            }
+            if q == u32::MAX {
+                return None;
+            }
+            k = (k + 1) & 511;
+        }
+    }
+    pub fn vocab(&self) -> &[CardId] {
+        &self.vocab
+    }
+}
+
+impl Default for VocabTable {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The non-zero features of [`encode_with_vocab`] at version 3 and the occupied id slots outside the histograms.
+pub struct SparseObs {
+    pub feats: Vec<(u16, f32)>,
+    /// `(id offset, card id)` for hand, boards and crests.
+    pub ids: Vec<(u16, u32)>,
+}
+
+impl SparseObs {
+    pub fn new() -> Self {
+        Self {
+            feats: Vec::new(),
+            ids: Vec::new(),
+        }
+    }
+    #[inline]
+    fn put(&mut self, i: usize, v: f32) {
+        if v != 0.0 {
+            self.feats.push((i as u16, v));
+        }
+    }
+    #[inline]
+    fn id(&mut self, i: usize, v: u32) {
+        if v != 0 || sabotage(SABOTAGE_EMPTY_OCCUPIED) {
+            self.ids.push((i as u16, v));
+        }
+    }
+    #[inline]
+    fn hist(&mut self, off: usize, h: &[i16; HIST_WIDTH], n: usize) {
+        for (i, &v) in h[..n].iter().enumerate() {
+            if v != 0 {
+                self.feats.push(((off + i) as u16, f32::from(v)));
+            }
+        }
+    }
+}
+
+impl Default for SparseObs {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// [`encode_with_vocab`] at version 3, zeros left out.
+pub fn encode_sparse(
+    state: &State,
+    perspective: PlayerId,
+    table: &VocabTable,
+    db: &CardDb,
+    out: &mut SparseObs,
+) {
+    out.feats.clear();
+    out.ids.clear();
+    let me = perspective;
+    let opp = perspective.opponent();
+    let n = table.vocab.len();
+    let phase = match &state.phase {
+        Phase::Mulligan { .. } => 0,
+        Phase::Main | Phase::Combat => 1,
+        Phase::Choice { .. } => 2,
+        Phase::End => 3,
+        Phase::Terminal => 4,
+    };
+    out.put(phase, 1.0);
+    out.put(5, state.turn as f32);
+    out.put(6, f32::from(crate::action::acting_player(state) == me));
+    out.put(
+        7,
+        match state.winner {
+            Some(w) if w == me => 1.0,
+            Some(_) => -1.0,
+            None => 0.0,
+        },
+    );
+    out.put(8, f32::from(state.first == me));
+    if let Phase::Choice { node, .. } = &state.phase {
+        for i in 0..choice_option_count(node).min(ActionId::CHOOSE_N) {
+            out.put(9 + i, 1.0);
+        }
+    }
+    let mut scalars = [0.0f32; 29];
+    for (off, p) in [(41usize, state.player(me)), (70, state.player(opp))] {
+        scalars.fill(0.0);
+        write_scalars(&mut scalars, 0, p);
+        for (i, v) in scalars.iter().enumerate() {
+            out.put(off + i, *v);
+        }
+    }
+    let hand = &state.player(me).hand;
+    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
+        out.put(99 + i, c.cost as f32);
+        out.put(108 + i, c.spellboost_count as f32);
+        out.put(117 + i, c.skybound as f32);
+        out.put(126 + i, f32::from(c.flags.was_fused));
+        out.put(135 + i, f32::from(c.cant_be_played()));
+        out.put(144 + i, f32::from(!c.once_used.is_empty()));
+        out.id(IDS_OWN_HAND + i, c.card.0);
+    }
+    if sabotage(SABOTAGE_EMPTY_OCCUPIED) {
+        for i in hand.len()..HAND_LIMIT {
+            out.put(99 + i, 1.0);
+            out.id(IDS_OWN_HAND + i, 1);
+        }
+    }
+    for (off, id_off, who, soon) in [
+        (153usize, IDS_OWN_BOARD, me, LEN_V2),
+        (253, IDS_OPP_BOARD, opp, LEN_V2 + FIELD_SIZE),
+    ] {
+        for (slot, c) in state.player(who).field.iter().enumerate() {
+            let Some(c) = c.as_ref() else {
+                if sabotage(SABOTAGE_EMPTY_OCCUPIED) {
+                    out.put(off + slot * BOARD_WIDTH, 1.0);
+                    out.id(id_off + slot, 1);
+                }
+                continue;
+            };
+            out.id(id_off + slot, c.card.0);
+            let mut f = [0.0f32; BOARD_WIDTH];
+            write_board_slot(&mut f, c, is_bound(state, c));
+            for (i, v) in f.iter().enumerate() {
+                out.put(off + slot * BOARD_WIDTH + i, *v);
+            }
+            if !sabotage(SABOTAGE_SKIP_AMULET) && c.kind == CardKind::Amulet {
+                if let Some(k) = c.countdown {
+                    out.put(soon + slot, 1.0 / (k.max(1) as f32));
+                }
+            }
+        }
+    }
+    let mut h = [0i16; HIST_WIDTH];
+    for c in state.player(me).deck.iter() {
+        if let Some(i) = table.get(c.card) {
+            h[i] += 1;
+        }
+    }
+    out.hist(353, &h, n);
+    let q = state.player(opp);
+    h.fill(0);
+    for id in q.starting_deck.iter().chain(q.public_hand_additions.iter()) {
+        if let Some(i) = table.get(*id) {
+            h[i] += 1;
+        }
+    }
+    for id in q.public_removals.iter() {
+        if let Some(i) = table.get(*id) {
+            h[i] -= 1;
+        }
+    }
+    for v in h.iter_mut() {
+        *v = (*v).max(0);
+    }
+    for (k, inst) in q.hidden_removals.iter().enumerate() {
+        if q.hidden_removals[..k].contains(inst) {
+            continue;
+        }
+        if let Some(i) = q.hidden_removal_cards.get(k).and_then(|id| table.get(*id)) {
+            h[i] += 1;
+        }
+    }
+    out.hist(353 + HIST_WIDTH, &h, n);
+    for (k, v) in zone_bonuses(&state.player(me).deck, db)
+        .iter()
+        .chain(zone_bonuses(&state.player(me).hand, db).iter())
+        .enumerate()
+    {
+        out.put(LEN_V1 + k, *v);
+    }
+    out.put(
+        LEN_V1 + 18,
+        f32::from(state.player(me).can_use_bonus_early(state.active == me)),
+    );
+    out.put(
+        LEN_V1 + 19,
+        f32::from(state.player(me).can_use_bonus_late()),
+    );
+    out.put(
+        LEN_V1 + 20,
+        f32::from(q.can_use_bonus_early(state.active == opp)),
+    );
+    out.put(LEN_V1 + 21, f32::from(q.can_use_bonus_late()));
+    let off_enter = LEN_V2 + 2 * FIELD_SIZE;
+    for (k, who) in [me, opp].into_iter().enumerate() {
+        for (card, v) in state.player(who).enter_counts.iter() {
+            if let Some(i) = table.get(*card) {
+                out.put(off_enter + k * HIST_WIDTH + i, *v as f32);
+            }
+        }
+    }
+    let off_cem = off_enter + 2 * HIST_WIDTH;
+    h.fill(0);
+    for c in state.player(me).cemetery.iter() {
+        if let Some(i) = table.get(c.card) {
+            h[i] += 1;
+        }
+    }
+    out.hist(off_cem, &h, n);
+    h.fill(0);
+    for c in q.cemetery.iter() {
+        if q.hidden_removals.contains(&c.id) || q.hidden_cemetery_restores.contains(&c.id) {
+            continue;
+        }
+        if let Some(i) = table.get(c.card) {
+            h[i] += 1;
+        }
+    }
+    out.hist(off_cem + HIST_WIDTH, &h, n);
+    for (off, p) in [(IDS_OWN_CRESTS, state.player(me)), (IDS_OPP_CRESTS, q)] {
+        for (i, c) in p.crests.iter().take(CREST_CAP).enumerate() {
+            out.id(off + i, crest_card_id(&c.id));
+        }
+        if sabotage(SABOTAGE_EMPTY_OCCUPIED) {
+            for i in p.crests.len().min(CREST_CAP)..CREST_CAP {
+                out.id(off + i, 1);
+            }
+        }
     }
 }

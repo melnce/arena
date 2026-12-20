@@ -77,6 +77,24 @@ pub use mulligan::{
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
+
+/// Sparse first-layer sum. AVX / simd128 / scalar; same bits.
+#[doc(hidden)]
+pub fn accumulate_hidden(h: &mut [f32], items: &[(u32, f32)], cols: &[f32]) {
+    arena_simd::accumulate(h, items, cols);
+}
+
+/// Scalar reference for identity tests.
+#[doc(hidden)]
+pub fn accumulate_hidden_scalar(h: &mut [f32], items: &[(u32, f32)], cols: &[f32]) {
+    arena_simd::accumulate_scalar(h, items, cols);
+}
+
+/// AVX path when the chip has it.
+#[doc(hidden)]
+pub fn accumulate_hidden_avx(h: &mut [f32], items: &[(u32, f32)], cols: &[f32]) -> bool {
+    arena_simd::accumulate_avx_if_available(h, items, cols)
+}
 #[cfg(feature = "h0-prof")]
 pub use prof::{
     merge_decisions, reset_decision, take_decision, DecisionProf, DupKind, DupRow, Zone, ZoneRow,

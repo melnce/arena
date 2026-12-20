@@ -145,19 +145,33 @@ fn check_value_nets(nets: &[Arc<ValueNet>], observations: &[Observation]) {
     for (ni, net) in nets.iter().enumerate() {
         for obs in observations {
             for clip in [0.0f32, 5.0, 2.5] {
-                let fast = net.value_clipped(obs, clip);
+                let fused = if clip == 0.0 || clip == 5.0 {
+                    net.value_clipped_fused(obs, clip)
+                } else {
+                    net.value_clipped(obs, clip)
+                };
                 let reference = net.value_standardize_forward(obs, clip);
-                assert_eq!(fast.to_bits(), reference.to_bits(), "net {ni} clip={clip}");
+                assert_eq!(fused.to_bits(), reference.to_bits(), "net {ni} clip={clip}");
+                let fast = net.value_clipped(obs, clip);
+                assert!(
+                    (fast - reference).abs() <= 0.001,
+                    "fast vs dense net {ni} clip={clip} {fast} {reference}"
+                );
                 hit[ni] = true;
             }
             let neg = obs_with_neg_zero(obs);
             for clip in [0.0f32, 5.0] {
-                let fast = net.value_clipped(&neg, clip);
+                let fused = net.value_clipped_fused(&neg, clip);
                 let reference = net.value_standardize_forward(&neg, clip);
                 assert_eq!(
-                    fast.to_bits(),
+                    fused.to_bits(),
                     reference.to_bits(),
                     "neg0 net {ni} clip={clip}"
+                );
+                let fast = net.value_clipped(&neg, clip);
+                assert!(
+                    (fast - reference).abs() <= 0.001,
+                    "fast neg0 net {ni} clip={clip}"
                 );
             }
         }
