@@ -62,45 +62,47 @@ async function bootLive(page: import("@playwright/test").Page, cores: number) {
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
-test("rounds browser timing table (1/4/8 workers)", async ({ page }) => {
+test("rounds browser timing: narrow/wide 1+8w, Max 8w", async ({ page }) => {
   test.skip(!gated, "set ROUNDS_BENCH=1");
-  test.setTimeout(28_800_000);
+  test.setTimeout(14_400_000);
   const { strong, max } = readServeSpecs();
-  const spec3 = strong
+  const narrow = strong
     .replace("endpts=h0-endpts-v1", "endpts=h0-endpts-v2")
-    .concat(",hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600");
-  const spec4 = `${spec3},rounds=2,roundw=64,roundbot=h0-quick-v1`;
-  let spec5 = spec4
-    .replace(/oopen=\d+/, "oopen=3")
+    .concat(
+      ",hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundbot=h0-quick-v1",
+    );
+  let wide = narrow
+    .replace(/nodes=\d+/, "nodes=1024000")
     .replace(/plans=\d+/, "plans=24")
     .replace(/planw=\d+/, "planw=32")
     .replace(/roundw=\d+/, "roundw=128");
-  if (!/hres=/.test(spec5)) {
-    spec5 = spec5.replace("deal=block", "deal=block,hres=1600");
-  } else {
-    spec5 = spec5.replace(/hres=\d+/, "hres=1600");
-  }
-  const rows: Array<[string, string]> = [
-    ["1 served strong", strong],
-    ["2 served Max", max],
-    ["3 strong+plans+endpts-v2", spec3],
-    ["4 +rounds=2,roundw=64", spec4],
-    ["5 oopen=3,hres=1600,plans=24,planw=32,roundw=128", spec5],
+  if (!/beam=/.test(wide)) wide = wide.replace("deal=block", "deal=block,beam=12");
+  else wide = wide.replace(/beam=\d+/, "beam=12");
+  if (!/depth=/.test(wide)) wide = wide.replace("deal=block", "deal=block,depth=10");
+  else wide = wide.replace(/depth=\d+/, "depth=10");
+  const rows: Array<{ name: string; policy: string; cores: number[] }> = [
+    { name: "narrow", policy: narrow, cores: [1, 8] },
+    { name: "wide", policy: wide, cores: [1, 8] },
+    { name: "live Max", policy: max, cores: [8] },
   ];
   const sample = loadTurns()
     .map((t) => ({ t, cap: loadCap(t) }))
     .filter((x): x is { t: Turn; cap: NonNullable<ReturnType<typeof loadCap>> } => x.cap != null)
-    .slice(0, 12);
-  expect(sample.length, "need loaded max-speed-turns captures").toBeGreaterThanOrEqual(12);
+    .slice(0, 8);
+  expect(sample.length, "need 8 max-speed-turns captures").toBeGreaterThanOrEqual(8);
   fs.mkdirSync("/tmp/rounds-bench", { recursive: true });
   fs.writeFileSync(LOG, "");
   const lines: string[] = [];
-  lines.push(`rounds browser timing (${sample.length} whole own turns): mean / longest s/turn`);
-  for (const [name, policy] of rows) {
+  lines.push(`rounds browser timing (${sample.length} whole own turns): s/turn mean/longest; share search/look/rounds`);
+  for (const row of rows) {
     const cells: string[] = [];
-    for (const cores of [1, 4, 8]) {
+    for (const cores of row.cores) {
       await bootLive(page, cores);
       const secs: number[] = [];
+      let searchMs = 0;
+      let lookMs = 0;
+      let roundsMs = 0;
+      let wallMs = 0;
       for (const { t, cap } of sample) {
         const pos = {
           seed: String(cap.seed),
@@ -115,41 +117,59 @@ test("rounds browser timing table (1/4/8 workers)", async ({ page }) => {
           async ({ body: b, policy: pol, seed, cores: n, side }) => {
             const t0 = performance.now();
             const played = await window.__arena!.benchPlayBotTurn(b, pol, seed, n, side);
-            return { ms: performance.now() - t0, n: played.decisions.length };
+            const parts = played.decisions.reduce(
+              (a, d) => ({
+                search: a.search + (d.searchMs ?? 0),
+                look: a.look + (d.lookMs ?? 0),
+                rounds: a.rounds + (d.roundsMs ?? 0),
+              }),
+              { search: 0, look: 0, rounds: 0 },
+            );
+            return { ms: performance.now() - t0, n: played.decisions.length, parts };
           },
           {
             body,
-            policy,
+            policy: row.policy,
             seed: pos.botSeed,
             cores,
             side: t.bot,
           },
         );
-        expect(out.n, `${name} ${t.path} t${t.turn} decisions`).toBeGreaterThan(0);
+        expect(out.n, `${row.name} ${t.path} t${t.turn} decisions`).toBeGreaterThan(0);
         const s = out.ms / 1000;
         secs.push(s);
+        wallMs += out.ms;
+        searchMs += out.parts.search;
+        lookMs += out.parts.look;
+        roundsMs += out.parts.rounds;
         fs.appendFileSync(
           LOG,
           JSON.stringify({
-            spec: name,
+            spec: row.name,
             cores,
             path: t.path,
             turn: t.turn,
             n_steps: t.n_steps,
             decisions: out.n,
             s,
+            searchMs: out.parts.search,
+            lookMs: out.parts.look,
+            roundsMs: out.parts.rounds,
           }) + "\n",
         );
-        console.log(`${name} ${cores}w t${t.turn} ${out.n}ply ${s.toFixed(3)}s`);
+        console.log(
+          `${row.name} ${cores}w t${t.turn} ${out.n}ply ${s.toFixed(3)}s search=${(out.parts.search / 1000).toFixed(2)} look=${(out.parts.look / 1000).toFixed(2)} rounds=${(out.parts.rounds / 1000).toFixed(2)}`,
+        );
       }
       const mean = secs.reduce((a, b) => a + b, 0) / secs.length;
       const longest = Math.max(...secs);
-      cells.push(`${mean.toFixed(3)} / ${longest.toFixed(3)}`);
-      const cell = `${name.padEnd(48)}  ${cores}w ${cells[cells.length - 1]}`;
-      console.log(cell);
-      fs.writeFileSync(TABLE, lines.concat([`${name}  ${cells.join("  ")}`]).join("\n") + "\n");
+      const den = Math.max(1, wallMs);
+      const cell = `${mean.toFixed(3)} / ${longest.toFixed(3)}  search=${((100 * searchMs) / den).toFixed(0)}% look=${((100 * lookMs) / den).toFixed(0)}% rounds=${((100 * roundsMs) / den).toFixed(0)}%`;
+      cells.push(`${cores}w ${cell}`);
+      console.log(`${row.name.padEnd(12)}  ${cores}w ${cell}`);
+      fs.writeFileSync(TABLE, lines.concat([`${row.name}  ${cells.join("  ")}`]).join("\n") + "\n");
     }
-    const line = `${name.padEnd(48)}  1w ${cells[0]}  4w ${cells[1]}  8w ${cells[2]}`;
+    const line = `${row.name.padEnd(12)}  ${cells.join("  ")}`;
     lines.push(line);
     fs.writeFileSync(TABLE, lines.join("\n") + "\n");
     console.log(line);
