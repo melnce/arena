@@ -999,11 +999,9 @@ fn ref_rounds(
             break;
         }
     }
-    let n = live
-        .first()
-        .map(|&q| cont[q].len() as f32)
-        .unwrap_or(0.0);
-    let c = share * n / (n + n0);
+    if live.is_empty() {
+        return None;
+    }
     let mut scores = vec![None; n_cands];
     let mut means = vec![None; n_cands];
     let mut counts = vec![0u32; n_cands];
@@ -1013,13 +1011,13 @@ fn ref_rounds(
         }
         counts[q] = cont[q].len() as u32;
         means[q] = Some(mean_f32(&cont[q]));
-        scores[q] = Some((1.0 - c) * look.means[q] + c * means[q].unwrap());
+        let cq = share * counts[q] as f32 / (counts[q] as f32 + n0);
+        scores[q] = Some((1.0 - cq) * look.means[q] + cq * means[q].unwrap());
     }
-    let scored: Vec<usize> = (0..n_cands).filter(|&q| scores[q].is_some()).collect();
-    if scored.is_empty() {
+    if live.iter().any(|&q| scores[q].is_none()) {
         return None;
     }
-    let best = scored
+    let best = live
         .iter()
         .copied()
         .max_by(|&a, &b| {
@@ -1029,13 +1027,15 @@ fn ref_rounds(
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then(b.cmp(&a))
         })
-        .unwrap_or(scored[0]);
+        .unwrap_or(live[0]);
     let best_s = scores[best].unwrap_or(0.0);
     let mut chosen = best;
     if let Some((own, _)) = cands.iter().enumerate().find(|(_, c)| c.carried) {
-        if let Some(os) = scores[own] {
-            if os >= best_s - 2.0 {
-                chosen = own;
+        if live.contains(&own) {
+            if let Some(os) = scores[own] {
+                if os >= best_s - 2.0 {
+                    chosen = own;
+                }
             }
         }
     }

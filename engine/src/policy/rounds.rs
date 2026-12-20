@@ -510,21 +510,118 @@ pub(crate) fn after_look(
             break;
         }
     }
-    let n = live
-        .first()
-        .map(|&q| cont[q].len() as f32)
-        .unwrap_or(0.0);
-    let c = share_c(share, n, n0);
+    let carried = cands.iter().position(|c| c.carried);
+    let Some(fin) = finalize_live(&look.means, &cont, &live, carried, share, n0) else {
+        return None;
+    };
+    Some(RoundsResult {
+        chosen: fin.chosen,
+        score: fin.score,
+        explain: RoundsExplain {
+            share: fin.share,
+            look_changed: fin.chosen != look.chosen,
+            continuations: n_cont,
+            searches: n_search,
+        },
+        means: fin.means,
+        counts: fin.counts,
+        scores: fin.scores,
+    })
+}
+
+/// Score every plan that has continuations with `c` of its own `n`.
+/// Choose only among `live` (still in after the last drop). The carried plan
+/// keeps its margin of 2 only if it is still in.
+fn finalize_live(
+    look_means: &[f32],
+    cont: &[Vec<f32>],
+    live: &[usize],
+    carried: Option<usize>,
+    share: f32,
+    n0: f32,
+) -> Option<Finalize> {
+    if live.is_empty() {
+        return None;
+    }
+    let n_cands = look_means.len().max(cont.len());
     let mut scores = vec![None; n_cands];
     let mut means = vec![None; n_cands];
     let mut counts = vec![0u32; n_cands];
     for q in 0..n_cands {
-        if cont[q].is_empty() {
+        let xs = cont.get(q).map(|v| v.as_slice()).unwrap_or(&[]);
+        if xs.is_empty() {
             continue;
         }
-        counts[q] = cont[q].len() as u32;
-        means[q] = Some(mean_f32(&cont[q]));
-        scores[q] = Some(score_of(c, look.means[q], means[q].unwrap()));
+        counts[q] = xs.len() as u32;
+        means[q] = Some(mean_f32(xs));
+        let cq = share_c(share, counts[q] as f32, n0);
+        let l = look_means.get(q).copied().unwrap_or(0.0);
+        scores[q] = Some(score_of(cq, l, means[q].unwrap()));
+    }
+    if live.iter().any(|&q| scores.get(q).copied().flatten().is_none()) {
+        return None;
+    }
+    let best = best_by_score(&scores, live);
+    let best_s = scores[best].unwrap_or(0.0);
+    let mut chosen = best;
+    if let Some(own) = carried {
+        if live.contains(&own) {
+            if let Some(os) = scores[own] {
+                if os >= best_s - CARRIED_SLACK {
+                    chosen = own;
+                }
+            }
+        }
+    }
+    let n = cont
+        .get(live[0])
+        .map(|v| v.len() as f32)
+        .unwrap_or(0.0);
+    Some(Finalize {
+        chosen,
+        score: scores[chosen].unwrap_or(look_means.get(chosen).copied().unwrap_or(0.0)),
+        share: share_c(share, n, n0),
+        means,
+        counts,
+        scores,
+    })
+}
+
+struct Finalize {
+    chosen: usize,
+    score: f32,
+    share: f32,
+    means: Vec<Option<f32>>,
+    counts: Vec<u32>,
+    scores: Vec<Option<f32>>,
+}
+
+/// Old (buggy) choice: every plan with any continuation, all scored with the
+/// survivors' `c`. Used only to prove a dropped plan can steal the pick.
+#[cfg(test)]
+fn stale_shared_c_choice(
+    look_means: &[f32],
+    cont: &[Vec<f32>],
+    live: &[usize],
+    carried: Option<usize>,
+    share: f32,
+    n0: f32,
+) -> Option<usize> {
+    let n = live
+        .first()
+        .and_then(|&q| cont.get(q))
+        .map(|v| v.len() as f32)
+        .unwrap_or(0.0);
+    let c = share_c(share, n, n0);
+    let n_cands = look_means.len().max(cont.len());
+    let mut scores = vec![None; n_cands];
+    for q in 0..n_cands {
+        let xs = cont.get(q).map(|v| v.as_slice()).unwrap_or(&[]);
+        if xs.is_empty() {
+            continue;
+        }
+        let l = look_means.get(q).copied().unwrap_or(0.0);
+        scores[q] = Some(score_of(c, l, mean_f32(xs)));
     }
     let scored: Vec<usize> = (0..n_cands).filter(|&q| scores[q].is_some()).collect();
     if scored.is_empty() {
@@ -533,24 +630,56 @@ pub(crate) fn after_look(
     let best = best_by_score(&scores, &scored);
     let best_s = scores[best].unwrap_or(0.0);
     let mut chosen = best;
-    if let Some((own, _)) = cands.iter().enumerate().find(|(_, c)| c.carried) {
+    if let Some(own) = carried {
         if let Some(os) = scores[own] {
             if os >= best_s - CARRIED_SLACK {
                 chosen = own;
             }
         }
     }
-    Some(RoundsResult {
-        chosen,
-        score: scores[chosen].unwrap_or(look.means[chosen]),
-        explain: RoundsExplain {
-            share: c,
-            look_changed: chosen != look.chosen,
-            continuations: n_cont,
-            searches: n_search,
-        },
-        means,
-        counts,
-        scores,
-    })
+    Some(chosen)
+}
+
+#[cfg(test)]
+mod finalize_tests {
+    use super::*;
+
+    #[test]
+    fn dropped_plan_stale_score_cannot_win() {
+        // Live plan 0: 16 worlds, mean 10. Dropped plan 1: 8 lucky worlds, mean 80.
+        // Scored with the survivors' c, 1 beats 0. Choice must still be 0.
+        let look = vec![0.0f32, 0.0];
+        let cont = vec![vec![10.0; 16], vec![80.0; 8]];
+        let live = vec![0usize];
+        let share = 0.7;
+        let n0 = 8.0;
+        let stale = stale_shared_c_choice(&look, &cont, &live, None, share, n0);
+        assert_eq!(stale, Some(1), "old choice must pick the dropped plan");
+        let fin = finalize_live(&look, &cont, &live, None, share, n0).expect("live");
+        assert_eq!(fin.chosen, 0, "dropped plan must not be chosen");
+        assert!(
+            fin.scores[1].unwrap() > fin.scores[0].unwrap(),
+            "dropped plan's own-n score is still above the winner; choice ignores it"
+        );
+    }
+
+    #[test]
+    fn dropped_carried_does_not_keep_margin() {
+        // Live 0 scores 10. Carried 1 dropped after 8 worlds, own-n score 9.5
+        // (within 2 of 10). Slack must not apply.
+        let look = vec![10.0f32, 10.0];
+        let cont = vec![vec![10.0; 16], vec![8.5; 8]];
+        let live = vec![0usize];
+        let share = 0.65;
+        let n0 = 8.0;
+        let stale = stale_shared_c_choice(&look, &cont, &live, Some(1), share, n0);
+        let fin = finalize_live(&look, &cont, &live, Some(1), share, n0).expect("live");
+        assert_eq!(fin.chosen, 0);
+        assert!(
+            (fin.scores[0].unwrap() - fin.scores[1].unwrap()).abs() < 2.0
+                || stale == Some(1),
+            "carried would steal with slack if still considered"
+        );
+        assert_eq!(stale, Some(1), "old choice keeps carried slack on a dropped plan");
+    }
 }
