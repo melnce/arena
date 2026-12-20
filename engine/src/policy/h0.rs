@@ -500,12 +500,12 @@ impl Evaluator<'_> {
 /// leaf, lost re-rank) this stays at minus infinity, so nothing cuts.
 ///
 /// The transposition table stays per-world (shared across first moves of
-/// that world). Only exact values are stored; `stops` lets an own node
+/// that world). Only exact values are stored; `cuts` lets an own node
 /// tell a cut under a sibling from a cut under itself.
 pub(super) struct PairCut {
     best: f32,
-    /// Stopped replies in this pair (own-node / fuse-choice TT).
-    stops: u32,
+    /// Replies cut so far under this pair (a node whose count did not move is exact).
+    cuts: u32,
     /// The `opponent_reply` that just returned was itself cut.
     last_cut: bool,
 }
@@ -514,7 +514,7 @@ impl PairCut {
     pub(super) fn fresh() -> Self {
         Self {
             best: f32::NEG_INFINITY,
-            stops: 0,
+            cuts: 0,
             last_cut: false,
         }
     }
@@ -526,7 +526,7 @@ impl PairCut {
     }
 
     fn cut_reply(&mut self) {
-        self.stops = self.stops.saturating_add(1);
+        self.cuts += 1;
         self.last_cut = true;
     }
 }
@@ -1789,7 +1789,7 @@ fn tt_put(
     }
 }
 
-/// Store an own / fuse-choice node only when the result is exact: no stop
+/// Store an own / fuse-choice node only when the result is exact: no cut
 /// since this node was entered, or the result is strictly above the pair
 /// `best` from entry (that line was played out in full).
 #[allow(clippy::too_many_arguments)]
@@ -1800,11 +1800,10 @@ fn tt_put_own(
     v: f32,
     stats: &mut SearchStats,
     pair: &mut PairCut,
-    started: f32,
-    started_stops: u32,
+    started: (f32, u32),
     store_bounds: bool,
 ) {
-    let exact = pair.stops == started_stops || v > started;
+    let exact = pair.cuts == started.1 || v > started.0;
     if exact || store_bounds {
         tt_put(tt, state, depth, true, v, stats);
     }
@@ -3662,8 +3661,7 @@ fn search_own_fuse_choice(
         pair.note_exact(v);
         return v;
     }
-    let started = pair.best;
-    let started_stops = pair.stops;
+    let started = (pair.best, pair.cuts);
     let completions = fuse_completions(db, state, me);
     if completions.is_empty() {
         return fuse_overshoot_score(
@@ -3745,7 +3743,6 @@ fn search_own_fuse_choice(
             stats,
             pair,
             started,
-            started_stops,
             eval.ocut_store_bounds,
         );
         return v;
@@ -3761,7 +3758,6 @@ fn search_own_fuse_choice(
         stats,
         pair,
         started,
-        started_stops,
         eval.ocut_store_bounds,
     );
     best
@@ -3932,8 +3928,7 @@ fn search_own(
         pair.note_exact(v);
         return v;
     }
-    let started = pair.best;
-    let started_stops = pair.stops;
+    let started = (pair.best, pair.cuts);
     let legal = legal_actions(db, state);
     if legal.is_empty() {
         let v = eval.value(state, me);
@@ -3995,7 +3990,6 @@ fn search_own(
                     stats,
                     pair,
                     started,
-                    started_stops,
                     eval.ocut_store_bounds,
                 );
                 return INF;
@@ -4019,7 +4013,6 @@ fn search_own(
                 stats,
                 pair,
                 started,
-                started_stops,
                 eval.ocut_store_bounds,
             );
             return INF;
@@ -4082,7 +4075,6 @@ fn search_own(
         stats,
         pair,
         started,
-        started_stops,
         eval.ocut_store_bounds,
     );
     best
@@ -5111,19 +5103,20 @@ fn opponent_reply(
         if let Some(t) = track.as_deref_mut() {
             t.restore_last(best_pv);
         }
-        return reply_exact(
-            pair,
-            mix_out(
-                eval,
-                state,
-                me,
-                delta,
-                parts.as_ref(),
-                best,
-                &mut track,
-                stats,
-            ),
+        let out = mix_out(
+            eval,
+            state,
+            me,
+            delta,
+            parts.as_ref(),
+            best,
+            &mut track,
+            stats,
         );
+        if eval.ocut {
+            pair.note_exact(out);
+        }
+        return out;
     }
     let mut truncated = false;
     let v = search_opp(
