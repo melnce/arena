@@ -398,6 +398,11 @@ impl Evaluator<'_> {
         net: &ValueNet,
         encoding: EncodingVersion,
     ) -> f32 {
+        if encoding == net.encoding {
+            if let Some(v) = net.value_state(state, me, self.vocab, self.db, self.clip.max(0.0)) {
+                return v;
+            }
+        }
         let obs = encode_with_vocab(state, me, self.vocab, encoding, Some(self.db));
         if self.clip > 0.0 {
             net.value_clipped(&obs, self.clip)
@@ -495,6 +500,9 @@ impl Evaluator<'_> {
     }
 
     fn order_leaf(self, state: &State, me: PlayerId, order_net: &ValueNet) -> f32 {
+        if let Some(v) = order_net.value_state(state, me, self.vocab, self.db, self.clip.max(0.0)) {
+            return v;
+        }
         let obs = encode_with_vocab(state, me, self.vocab, order_net.encoding, Some(self.db));
         if self.clip > 0.0 {
             order_net.value_clipped(&obs, self.clip)

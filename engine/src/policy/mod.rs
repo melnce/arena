@@ -57,7 +57,9 @@ pub use mulligan::{
     deck_fingerprint_counts, deck_fingerprint_player, mulligan_seat, DeckMulligan, MulliganTable,
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
-pub use net::{NetArch, ValueNet};
+pub use net::{
+    accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar, NetArch, ValueNet,
+};
 pub use record::{Recorder, Sample};
 pub use xrules::{
     action_plays_calge, action_plays_depths, action_plays_maker, action_plays_printed_one,

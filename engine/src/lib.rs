@@ -1,6 +1,6 @@
 //! Headless match engine. Card JSON under `cards/` is data; this crate
 //! interprets it. Must stay free of `web-sys`, `js-sys`, and `wasm-bindgen`.
-#![forbid(unsafe_code)]
+#![allow(unsafe_code)]
 
 pub mod action;
 pub mod action_id;
@@ -40,8 +40,9 @@ pub use determinize::{
     HreadDeal, HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S, HREAD_M_DEFAULT,
 };
 pub use encode::{
-    encode, encode_version, encode_with_vocab, race_features, vocab, EncodingVersion, Observation,
-    BOARD_WIDTH, RACE_LEN, RACE_NAMES,
+    encode, encode_sparse, encode_version, encode_with_vocab, race_features, set_encode_sabotage,
+    vocab, EncodingVersion, Observation, SparseObs, VocabTable, BOARD_WIDTH, RACE_LEN, RACE_NAMES,
+    SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD, SABOTAGE_SKIP_AMULET,
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
 pub use hand::{
@@ -54,19 +55,20 @@ pub use info::{
 };
 pub use lethal::{
     confirm_det_lethal_line, confirm_lethal_line_rerolled, forced_lethal, forced_lethal_accepting,
-    forced_lethal_det, lethal_action_kind, roll_confirm_seed, LethalActionKind, LethalVerdict,
+    forced_lethal_det, lethal_action_kind, roll_confirm_seed, set_lethal_use_snapshot_hash,
+    LethalActionKind, LethalVerdict,
 };
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
 pub use policy::{
-    action_plays_calge, action_plays_depths, action_plays_maker, action_plays_printed_one,
-    action_plays_thestae, board_kills, builtin_endpts, builtin_mullcards, builtin_mulligan,
-    builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name, builtin_order_v59,
-    builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73,
-    builtin_value_v106,
-    by_name, calge1_affordable, calge1_applies, cevo_applies, combo3_applies, corder2_applies,
-    corder_applies, danger, deck_fingerprint_counts, deck_fingerprint_player, depths_applies,
-    depthsgo_applies, endpts_phase, endpts_report, faith, filter_cand_xrules,
+    accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar, action_plays_calge,
+    action_plays_depths, action_plays_maker, action_plays_printed_one, action_plays_thestae,
+    board_kills, builtin_endpts, builtin_mullcards, builtin_mulligan, builtin_net,
+    builtin_net_by_name, builtin_order, builtin_order_by_name, builtin_order_v59,
+    builtin_value_v106, builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69,
+    builtin_value_v73, by_name, calge1_affordable, calge1_applies, cevo_applies, combo3_applies,
+    corder2_applies, corder_applies, danger, deck_fingerprint_counts, deck_fingerprint_player,
+    depths_applies, depthsgo_applies, endpts_phase, endpts_report, faith, filter_cand_xrules,
     filter_cand_xrules_drops, fingerprint_starting, fuse_is_noop, keep1_applies, kill_det,
     kill_roll, load_endpts, load_mullcards, load_replypts, mix_combine, mulligan_seat, names,
     numbers as endpts_numbers, opp_board_attack, own_face_attack, own_turn as endpts_own_turn,
@@ -77,10 +79,9 @@ pub use policy::{
     NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample, SkippedAmount, ValueNet,
     ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops, ADVENT, BEWITCHING,
     BUILTIN_ENDPTS_NAME, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
-    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
-    BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V106_NAME,
-    CALGE, CRYSTALSPAWN,
-    DEPTHS, H0, NUMBER_NAMES, SHYMM, SHYMM_CREST, THESTAE, THESTAE_CREST,
+    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME,
+    BUILTIN_VALUE_V65_NAME, BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME,
+    CALGE, CRYSTALSPAWN, DEPTHS, H0, NUMBER_NAMES, SHYMM, SHYMM_CREST, THESTAE, THESTAE_CREST,
 };
 pub use policy::{
     apply_plan, bot_plan_view_eq, bot_plan_view_key, continuation_value, deal_plan_world,
@@ -89,7 +90,7 @@ pub use policy::{
 };
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
-pub use snapshot::{hash, snapshot, snapshot_json};
+pub use snapshot::{hash, public_id, snapshot, snapshot_json};
 pub use state::{
     CardInstance, ChoiceNode, GameConfig, OpeningHands, PendingKind, Phase, PlayForm, PlayerState,
     State, TargetOpt, TurnEnd,
