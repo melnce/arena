@@ -772,15 +772,19 @@ pub(super) fn try_plans_follow(
     let live_key = bot_plan_view_key(state, me);
     let ignore = h.plans_sabotage_ignore_view_key;
     if let Some(plan) = h.plans_runtime.plan.as_mut() {
-        while plan.step_ix < plan.steps.len() {
-            if ignore || plan.steps[plan.step_ix].view_key == live_key {
+        let from = plan.step_ix;
+        let mut ix = from;
+        while ix < plan.steps.len() {
+            if ignore || plan.steps[ix].view_key == live_key {
                 break;
             }
-            plan.step_ix += 1;
+            ix += 1;
         }
-        if plan.step_ix < plan.steps.len()
-            && (ignore || plan.steps[plan.step_ix].view_key == live_key)
-        {
+        if h.plans_sabotage_eat_unmatched {
+            plan.step_ix = ix;
+        }
+        if ix < plan.steps.len() && (ignore || plan.steps[ix].view_key == live_key) {
+            plan.step_ix = ix;
             let step = &plan.steps[plan.step_ix];
             let is_end = matches!(step.action, Action::EndTurn);
             let other = legal.iter().any(|a| !matches!(a, Action::EndTurn));
@@ -793,7 +797,7 @@ pub(super) fn try_plans_follow(
                 h.plans_runtime.plan = None;
                 return None;
             }
-            if let Some(ix) = legal_index(legal, &step.action) {
+            if let Some(legal_ix) = legal_index(legal, &step.action) {
                 h.stats.plans_followed += 1;
                 h.last_value = Some(plan.judged_value);
                 h.last_path = Some(ChoosePath::Search);
@@ -801,8 +805,8 @@ pub(super) fn try_plans_follow(
                 if recording {
                     let mut rec =
                         ExplainRecord::new(ChoosePath::Search, 0, h.node_cap, h.alloc_label());
-                    rec.chosen_index = ix;
-                    rec.tie_set = vec![ix];
+                    rec.chosen_index = legal_ix;
+                    rec.tie_set = vec![legal_ix];
                     h.stamp_explain_deal(&mut rec, None, state);
                     let mut pe = h
                         .plans_runtime
@@ -819,7 +823,7 @@ pub(super) fn try_plans_follow(
                     rec.plans = Some(pe);
                     h.explain = Some(rec);
                 }
-                return Some(ix);
+                return Some(legal_ix);
             }
             let rest: Vec<Action> = plan.steps[plan.step_ix..]
                 .iter()
@@ -829,7 +833,12 @@ pub(super) fn try_plans_follow(
             h.plans_runtime.plan = None;
             return None;
         }
-        let rest: Vec<Action> = plan.steps[plan.step_ix..]
+        let carry_from = if h.plans_sabotage_eat_unmatched {
+            plan.step_ix
+        } else {
+            from
+        };
+        let rest: Vec<Action> = plan.steps[carry_from..]
             .iter()
             .map(|s| s.action.clone())
             .collect();

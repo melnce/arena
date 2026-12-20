@@ -1277,6 +1277,9 @@ pub struct H0 {
     pub plans_sabotage_illegal_ends: bool,
     /// Test sabotage: every look world uses world 0's hand. Not in `spec()`.
     pub plans_sabotage_same_hand: bool,
+    /// Test sabotage: scan for a matching view key by advancing `step_ix`, so a
+    /// miss empties the remaining plan instead of carrying it. Not in `spec()`.
+    pub plans_sabotage_eat_unmatched: bool,
 }
 
 impl Default for H0 {
@@ -1405,6 +1408,7 @@ impl Default for H0 {
             plans_sabotage_mix_plan: false,
             plans_sabotage_illegal_ends: false,
             plans_sabotage_same_hand: false,
+            plans_sabotage_eat_unmatched: false,
         }
     }
 }

@@ -484,6 +484,7 @@ struct RefCand {
     r: u32,
     worlds: u32,
     actions: Vec<arena_engine::Action>,
+    carried: bool,
 }
 
 fn ref_candidates(
@@ -493,6 +494,8 @@ fn ref_candidates(
     search_v: f32,
     planin: f32,
     plans_cap: usize,
+    carried: Option<&[arena_engine::Action]>,
+    legal: &[arena_engine::Action],
 ) -> Vec<RefCand> {
     if search_v.abs() >= 70.0 {
         return Vec::new();
@@ -546,6 +549,7 @@ fn ref_candidates(
                 r,
                 worlds: c,
                 actions: q,
+                carried: false,
             });
         }
     }
@@ -558,6 +562,20 @@ fn ref_candidates(
     });
     found.truncate(plans_cap);
     let _ = search_j;
+    if let Some(plan) = carried {
+        if let Some(first) = plan.first() {
+            if legal.iter().any(|a| a == first) {
+                found.push(RefCand {
+                    score: 0.0,
+                    j: usize::MAX,
+                    r: u32::MAX,
+                    worlds: 0,
+                    actions: plan.to_vec(),
+                    carried: true,
+                });
+            }
+        }
+    }
     found
 }
 
@@ -635,35 +653,39 @@ fn ref_look(
         })
         .map(|x| x.0)
         .unwrap_or(0);
+    let best_m = mean_f32(&values[best]);
+    let mut chosen = best;
+    if let Some((own, _)) = cands.iter().enumerate().find(|(_, c)| c.carried) {
+        if live.contains(&own) {
+            let om = mean_f32(&values[own]);
+            if om >= best_m - 1.0 {
+                chosen = own;
+            }
+        }
+    }
     let counts: Vec<u32> = values.iter().map(|v| v.len() as u32).collect();
     let ms: Vec<f32> = values.iter().map(|v| mean_f32(v)).collect();
-    (best, ms, counts)
+    (chosen, ms, counts)
 }
 
-fn compare_to_ref(
-    spec: &str,
+fn compare_search_step(
+    spec_label: &str,
+    h: &H0,
     db: &CardDb,
-    case: &Case,
-    sabotage: impl FnOnce(&mut H0),
-) -> Option<(bool, String)> {
-    let legal = legal_actions(db, &case.state);
-    let mut h = parse_h0(spec);
-    h.threads = 1;
-    sabotage(&mut h);
-    h.arm_explain();
-    let mut rng = policy_rng(case.seed);
-    let idx = h.choose(db, &case.state, &legal, &mut rng);
-    let rec = h.take_explain().expect("explain");
-    let Some(pe) = rec.plans.as_ref() else {
-        return None;
-    };
-    if pe.followed || rec.path != arena_engine::ChoosePath::Search {
-        return None;
-    }
+    state: &State,
+    legal: &[arena_engine::Action],
+    rec: &arena_engine::ExplainRecord,
+    idx: usize,
+    carried: Option<&[arena_engine::Action]>,
+) -> Result<Vec<arena_engine::Action>, String> {
+    let pe = rec
+        .plans
+        .as_ref()
+        .ok_or_else(|| format!("missing plans explain at {spec_label}"))?;
     let pairs = h.last_plan_pairs().to_vec();
     let plan_seed = h.last_plan_seed();
     if pairs.is_empty() && pe.candidates.is_empty() {
-        return Some((true, "no-cand".into()));
+        return Ok(Vec::new());
     }
     let subset: Vec<_> = rec
         .candidates
@@ -692,30 +714,24 @@ fn compare_to_ref(
         search_v,
         h.planin,
         h.plans.max(1) as usize,
+        carried,
+        legal,
     );
     if cands.len() != pe.candidates.len() {
-        return Some((
-            false,
-            format!(
-                "cand len {} vs {} at {}",
-                cands.len(),
-                pe.candidates.len(),
-                case.label
-            ),
+        return Err(format!(
+            "cand len {} vs {} at {spec_label}",
+            cands.len(),
+            pe.candidates.len()
         ));
     }
     for (i, (rc, pc)) in cands.iter().zip(pe.candidates.iter()).enumerate() {
         if rc.worlds != pc.worlds || rc.actions.len() as u32 != pc.n_actions {
-            return Some((
-                false,
-                format!(
-                    "cand {i} worlds/n {}/{} vs {}/{} at {}",
-                    rc.worlds,
-                    rc.actions.len(),
-                    pc.worlds,
-                    pc.n_actions,
-                    case.label
-                ),
+            return Err(format!(
+                "cand {i} worlds/n {}/{} vs {}/{} at {spec_label}",
+                rc.worlds,
+                rc.actions.len(),
+                pc.worlds,
+                pc.n_actions
             ));
         }
     }
@@ -723,45 +739,113 @@ fn compare_to_ref(
         let ok = idx
             == legal
                 .iter()
-                .position(|a| Some(a) == cands.get(0).and_then(|c| c.actions.first()))
+                .position(|a| Some(a) == cands.first().and_then(|c| c.actions.first()))
                 .unwrap_or(idx);
-        return Some((ok, format!("one-cand {}", case.label)));
+        if !ok {
+            return Err(format!("one-cand move at {spec_label}"));
+        }
+        return Ok(cands.first().map(|c| c.actions.clone()).unwrap_or_default());
     }
-    let me = acting_player(&case.state);
-    let (chosen, means, counts) = ref_look(&h, db, &case.state, me, &cands, plan_seed);
+    let me = acting_player(state);
+    let (chosen, means, counts) = ref_look(h, db, state, me, &cands, plan_seed);
     if chosen != pe.chosen {
-        return Some((
-            false,
-            format!("chosen {chosen} vs {} at {}", pe.chosen, case.label),
-        ));
+        return Err(format!("chosen {chosen} vs {} at {spec_label}", pe.chosen));
     }
     for i in 0..cands.len() {
         if counts[i] != pe.candidates[i].count {
-            return Some((
-                false,
-                format!(
-                    "count[{i}] {} vs {} at {}",
-                    counts[i], pe.candidates[i].count, case.label
-                ),
+            return Err(format!(
+                "count[{i}] {} vs {} at {spec_label}",
+                counts[i], pe.candidates[i].count
             ));
         }
         match pe.candidates[i].mean {
             Some(m) => {
                 if counts[i] > 0 && means[i].to_bits() != m.to_bits() {
-                    return Some((
-                        false,
-                        format!("mean[{i}] {} vs {m} at {}", means[i], case.label),
-                    ));
+                    return Err(format!("mean[{i}] {} vs {m} at {spec_label}", means[i]));
                 }
             }
             None => {
                 if counts[i] > 0 {
-                    return Some((false, format!("mean[{i}] missing at {}", case.label)));
+                    return Err(format!("mean[{i}] missing at {spec_label}"));
                 }
             }
         }
     }
-    Some((true, case.label.clone()))
+    Ok(cands
+        .get(pe.chosen)
+        .map(|c| c.actions.clone())
+        .unwrap_or_default())
+}
+
+fn compare_to_ref(
+    spec: &str,
+    db: &CardDb,
+    case: &Case,
+    sabotage: impl FnOnce(&mut H0),
+) -> Option<(bool, String)> {
+    let mut st = case.state.clone();
+    let mut h = parse_h0(spec);
+    h.threads = 1;
+    sabotage(&mut h);
+    let me = acting_player(&st);
+    if matches!(st.phase, Phase::Mulligan { .. }) {
+        return None;
+    }
+    let turn = st.turn;
+    let mut carried: Option<Vec<arena_engine::Action>> = None;
+    let mut compared = 0u32;
+    let mut n = 0u32;
+    while acting_player(&st) == me
+        && st.turn == turn
+        && st.winner.is_none()
+        && !matches!(st.phase, Phase::Terminal)
+        && n < 24
+    {
+        let legal = legal_actions(db, &st);
+        if legal.is_empty() {
+            break;
+        }
+        h.arm_explain();
+        let mut rng = policy_rng(case.seed.wrapping_add(u64::from(n)));
+        let idx = h.choose(db, &st, &legal, &mut rng);
+        let rec = h.take_explain().expect("explain");
+        let followed = rec.plans.as_ref().is_some_and(|p| p.followed);
+        if rec.path == arena_engine::ChoosePath::Search && !followed {
+            let label = format!("{}#{n}", case.label);
+            match compare_search_step(&label, &h, db, &st, &legal, &rec, idx, carried.as_deref()) {
+                Ok(line) => {
+                    compared += 1;
+                    carried = if line.len() > 1 {
+                        Some(line[1..].to_vec())
+                    } else {
+                        None
+                    };
+                }
+                Err(msg) => return Some((false, msg)),
+            }
+        } else if followed {
+            if let Some(rest) = carried.as_mut() {
+                if let Some(played) = legal.get(idx) {
+                    if let Some(i) = rest.iter().position(|a| a == played) {
+                        rest.drain(..=i);
+                    }
+                }
+                if rest.is_empty() {
+                    carried = None;
+                }
+            }
+        } else {
+            carried = None;
+        }
+        if apply(db, &mut st, legal[idx].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    if compared == 0 {
+        return None;
+    }
+    Some((true, format!("{} x{compared}", case.label)))
 }
 
 #[test]
@@ -958,6 +1042,122 @@ fn follow_one_search_per_quiet_turn() {
     }
     assert!(redraw >= 1, "draw / view-key change must search again");
     assert!(mismatch >= 1, "need a view-key mismatch case");
+}
+
+#[test]
+fn carried_plan_survives_draw() {
+    let db = load_recorded_db();
+    let spec = cheap_plans();
+    let mut found = false;
+    for seed in 1u64..200 {
+        let orig = follow_setup(&db, seed.wrapping_mul(41) + 9);
+        let legal = legal_actions(&db, &orig);
+        if legal.len() < 2 {
+            continue;
+        }
+        let mut h = parse_h0(&spec);
+        h.arm_explain();
+        let mut rng = policy_rng(9200 + seed);
+        let idx = h.choose(&db, &orig, &legal, &mut rng);
+        if h.stats.plans_searches == 0 {
+            continue;
+        }
+        let rec = h.take_explain().expect("explain");
+        let Some(pe) = rec.plans.as_ref() else {
+            continue;
+        };
+        let n_rest = pe
+            .candidates
+            .get(pe.chosen)
+            .map(|c| c.n_actions.saturating_sub(1))
+            .unwrap_or(0);
+        if n_rest == 0 {
+            continue;
+        }
+        let mut after = orig.clone();
+        if apply(&db, &mut after, legal[idx].clone()).is_err() {
+            continue;
+        }
+        if acting_player(&after) != PlayerId::A || matches!(after.phase, Phase::Terminal) {
+            continue;
+        }
+        let legal2 = legal_actions(&db, &after);
+        if legal2.len() < 2 {
+            continue;
+        }
+        let followed0 = h.stats.plans_followed;
+        let mut rng = policy_rng(9300 + seed);
+        let _ = h.choose(&db, &after, &legal2, &mut rng);
+        if h.stats.plans_followed <= followed0 {
+            continue;
+        }
+
+        let mut drawn = after.clone();
+        put_hand(&db, &mut drawn, PlayerId::A, "88001110");
+        if bot_plan_view_key(&after, PlayerId::A) == bot_plan_view_key(&drawn, PlayerId::A) {
+            continue;
+        }
+        let legal_d = legal_actions(&db, &drawn);
+        if legal_d.len() < 2 {
+            continue;
+        }
+
+        let mut honest = parse_h0(&spec);
+        honest.arm_explain();
+        let mut rng = policy_rng(9200 + seed);
+        let idx = honest.choose(&db, &orig, &legal, &mut rng);
+        let mut after_h = orig.clone();
+        if apply(&db, &mut after_h, legal[idx].clone()).is_err() {
+            continue;
+        }
+        honest.arm_explain();
+        let mut rng = policy_rng(9300 + seed);
+        let _ = honest.choose(&db, &drawn, &legal_d, &mut rng);
+        let rec = honest.take_explain().expect("explain");
+        let Some(pe) = rec.plans.as_ref() else {
+            continue;
+        };
+        if pe.followed {
+            continue;
+        }
+        let carried = pe.candidates.iter().find(|c| c.worlds == 0);
+        let Some(carried) = carried else {
+            continue;
+        };
+        assert!(
+            carried.mean.is_some() && carried.count > 0,
+            "carried plan must be judged in the look (mean+count), seed={seed}"
+        );
+        assert!(
+            carried.n_actions >= 1,
+            "carried rest must be non-empty, seed={seed}"
+        );
+
+        let mut bad = parse_h0(&spec);
+        bad.plans_sabotage_eat_unmatched = true;
+        bad.arm_explain();
+        let mut rng = policy_rng(9200 + seed);
+        let idx = bad.choose(&db, &orig, &legal, &mut rng);
+        let mut after_b = orig.clone();
+        if apply(&db, &mut after_b, legal[idx].clone()).is_err() {
+            continue;
+        }
+        bad.arm_explain();
+        let mut rng = policy_rng(9300 + seed);
+        let _ = bad.choose(&db, &drawn, &legal_d, &mut rng);
+        let rec_bad = bad.take_explain().expect("explain");
+        let pe_bad = rec_bad.plans.as_ref().expect("plans explain");
+        assert!(
+            pe_bad.candidates.iter().all(|c| c.worlds > 0),
+            "eat-unmatched sabotage must drop the carried plan so this test can fail it, seed={seed}"
+        );
+        found = true;
+        break;
+    }
+    assert!(
+        found,
+        "need a mid-turn draw whose next search keeps the rest of the plan as a carried candidate"
+    );
 }
 
 fn sabotage_breaks_ref(flag: impl Fn(&mut H0) + Copy) -> bool {
