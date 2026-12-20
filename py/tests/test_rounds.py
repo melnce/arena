@@ -17,6 +17,10 @@ def test_parse_rounds_keys(root):
     )
     bot = arena.Bot(spec)
     assert bot is not None
+    named = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,roundbot=h0-quick-v1"
+    )
+    assert named is not None
 
 
 def test_rounds_zero_omits_stage(db, root):

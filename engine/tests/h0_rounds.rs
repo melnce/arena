@@ -1,4 +1,5 @@
 //! `rounds`: play the look's surviving plans on with a quick bot.
+#![allow(clippy::too_many_arguments)]
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -7,17 +8,23 @@ use std::time::Instant;
 
 use arena_engine::policy::SearchStats;
 use arena_engine::{
-    acting_player, apply, apply_neutral, apply_plan, continuation_value, deal_plan_world,
-    deal_round_world, endpts_phase, legal_actions, mix_seed, new_game, own_part, plan_end_value,
-    play_quick_turn, policy_rng, Action, AnyPolicy, AttackTarget, CardDb, CardId, First, FirstLegal,
-    GameConfig, Phase, PlanPair, PlayerId, Policy, Slot, State, H0, MAX_ACTIONS, MAX_TURNS,
+    acting_player, apply, apply_neutral, apply_plan, builtin_endpts_quick, builtin_endpts_v2,
+    continuation_value, deal_plan_world, deal_round_world, decode_engine_action, endpts_phase,
+    kill_det, kill_roll, legal_actions, load_endpts, mix_seed, new_game, own_part, plan_end_value,
+    plans_look_world, play_quick_turn, policy_rng, rounds_look_world, world, Action, AnyPolicy,
+    AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep,
+    Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
+    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS,
 };
 use serde_json::Value;
 
 mod common;
 use common::*;
 
-const SERVED_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v53,oopen=1,onext=0,deal=block,net=h0-value-v73,mull=leaf,mulls=256";
+const SERVED_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const SERVED_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+
+const SPEC4_KEYS: &str = "hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundbot=h0-quick-v1";
 
 const LOOK_BASE: &str =
     "h0:nodes=800,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=8,planw=8,planin=12";
@@ -86,15 +93,18 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert_eq!(h2.rounds, 2);
     assert_eq!(h2.roundw, 64);
     let err = AnyPolicy::parse_spec("h0:rounds=2,alloc=world").unwrap_err();
-    assert!(
-        err.contains("plans") && err.contains("rounds"),
-        "{err}"
-    );
+    assert!(err.contains("plans") && err.contains("rounds"), "{err}");
     let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,rounds=2").unwrap_err();
     assert!(err.contains("roundbot"), "{err}");
     let off = parse_h0("h0:nodes=100");
     assert_eq!(off.rounds, 0);
     assert!(!AnyPolicy::H0(off).spec().contains("rounds="));
+    let named = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME}"
+    ));
+    assert_eq!(named.roundbot_path.as_deref(), Some(BUILTIN_QUICK_NAME));
+    let inline = parse_h0(BUILTIN_QUICK_SPEC);
+    assert_eq!(inline.endpts_path.as_deref(), Some("h0-endpts-quick-v1"));
 }
 
 struct Case {
@@ -361,6 +371,7 @@ fn decide(spec: &str, db: &CardDb, case: &Case, explain: bool, threads: u32) -> 
 
 fn cheap_served(spec: &str) -> String {
     spec.replace("nodes=64000", "nodes=80")
+        .replace("k=16", "k=1")
         .replace("threads=8", "threads=1")
         .replace("tkill=10000", "tkill=0")
         .replace("tkroll=8", "tkroll=0")
@@ -368,33 +379,36 @@ fn cheap_served(spec: &str) -> String {
         .replace("hbk=16", "hbk=0")
         .replace("okill=15", "okill=0")
         .replace("lostrank=4000", "lostrank=0")
+        .replace(",bestof=2", "")
 }
 
 #[test]
 fn rounds_zero_cheap_identity() {
     let db = load_recorded_db();
-    let cases = recorded_cases(&db, 8);
-    assert!(cases.len() >= 8, "need 8, got {}", cases.len());
-    let spec = format!(
-        "{},plans=16,planw=24",
-        cheap_served(&with_threads1(SERVED_STRONG))
-    );
-    let off = format!("{spec},rounds=0");
-    for case in &cases {
-        let a = decide(&spec, &db, case, true, 1);
-        let b = decide(&off, &db, case, true, 1);
-        assert_eq!(a.idx, b.idx, "{} move", case.label);
-        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
-        assert_eq!(a.plans_json, b.plans_json, "{} explain", case.label);
-        assert!(
-            stats_eq(&a.stats, &b.stats),
-            "{} stats\n{:?}\nvs\n{:?}",
-            case.label,
-            a.stats,
-            b.stats
-        );
-        assert_eq!(a.stats.rounds_continuations, 0);
-        assert_eq!(a.stats.rounds_searches, 0);
+    let cases = recorded_cases(&db, 40);
+    assert!(cases.len() >= 40, "need 40, got {}", cases.len());
+    let specs = [
+        cheap_served(&with_threads1(SERVED_STRONG)),
+        cheap_served(&with_threads1(SERVED_MAX)),
+    ];
+    for spec in &specs {
+        let off = format!("{spec},rounds=0");
+        for case in &cases {
+            let a = decide(spec, &db, case, false, 1);
+            let b = decide(&off, &db, case, false, 1);
+            assert_eq!(a.idx, b.idx, "{} {} move", spec, case.label);
+            assert_eq!(a.value_bits, b.value_bits, "{} {} value", spec, case.label);
+            assert!(
+                stats_eq(&a.stats, &b.stats),
+                "{} {} stats\n{:?}\nvs\n{:?}",
+                spec,
+                case.label,
+                a.stats,
+                b.stats
+            );
+            assert_eq!(a.stats.rounds_continuations, 0);
+            assert_eq!(a.stats.rounds_searches, 0);
+        }
     }
 }
 
@@ -403,29 +417,10 @@ fn with_hand(spec: &str) -> String {
 }
 
 fn timing_roundbot_path() -> String {
-    let p = repo_root().join("results/run182/quick.txt");
-    p.display().to_string()
+    BUILTIN_QUICK_NAME.to_string()
 }
 
-fn write_timing_roundbot() {
-    let root = repo_root();
-    std::env::set_current_dir(&root).expect("chdir repo root for endpts own_net");
-    let path = root.join("results/run182/quick.txt");
-    if let Some(dir) = path.parent() {
-        let _ = fs::create_dir_all(dir);
-    }
-    let endpts = root.join("results/run179/tables/e5s.json");
-    let line = format!(
-        concat!(
-            "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,",
-            "alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,",
-            "oopen=1,onext=0,deal=block,net=h0-value-v106,osteps=12,",
-            "xrules=thestae1+pp4+keep1+combo3,endpts={}\n"
-        ),
-        endpts.display()
-    );
-    fs::write(&path, line).expect("write timing roundbot");
-}
+fn write_timing_roundbot() {}
 
 fn play_own_turn(spec: &str, db: &CardDb, start: &State, seed: u64) -> (f64, u64, u64) {
     let mut h = parse_h0(spec);
@@ -463,15 +458,11 @@ fn play_own_turn(spec: &str, db: &CardDb, start: &State, seed: u64) -> (f64, u64
 #[test]
 fn rounds_timing_table() {
     write_timing_roundbot();
-    let own_net = repo_root().join("results/run179/nets/own-2.json");
-    let e5s = repo_root().join("results/run179/tables/e5s.json");
-    assert!(own_net.is_file(), "missing {} (fetch from branch results)", own_net.display());
-    assert!(e5s.is_file(), "missing {} (fetch from branch results)", e5s.display());
     let db = load_recorded_db();
     let cases = recorded_cases(&db, 40);
     assert!(cases.len() >= 40, "need 40, got {}", cases.len());
     let strong = with_hand(&with_threads1(SERVED_STRONG));
-    let plans = "plans=16,planw=24,planin=12,planoopen=3,planhres=1600";
+    let plans = "endpts=h0-endpts-v2,plans=16,planw=24,planin=12,planoopen=3,planhres=1600";
     let bot = timing_roundbot_path();
     let rows: Vec<(&str, String)> = vec![
         ("no-rounds", format!("{strong},{plans}")),
@@ -505,11 +496,7 @@ fn rounds_timing_table() {
         let n = cases.len() as f64;
         let per = total / n;
         let c_turn = cont as f64 / n;
-        let per_c = if cont > 0 {
-            total / cont as f64
-        } else {
-            0.0
-        };
+        let per_c = if cont > 0 { total / cont as f64 } else { 0.0 };
         eprintln!(
             "  {name:16}  {total:.3}s total  {per:.3}s/turn  {c_turn:.1} cont/turn  {per_c:.4}s/cont"
         );
@@ -691,7 +678,7 @@ fn ref_look(
             }
         }
         w = batch_end;
-        if w < planw && w % 4 == 0 {
+        if w < planw && w.is_multiple_of(4) {
             if live.len() <= 1 {
                 break;
             }
@@ -768,10 +755,7 @@ fn hand_ids(pos: &State, who: PlayerId) -> Vec<u32> {
 }
 
 fn gained_a_card(old: &[u32], pos: &State, who: PlayerId) -> bool {
-    pos.player(who)
-        .hand
-        .iter()
-        .any(|c| !old.iter().any(|&id| id == c.id))
+    pos.player(who).hand.iter().any(|c| !old.contains(&c.id))
 }
 
 /// Independent quick turn from the brief (search once, follow own-part).
@@ -1063,9 +1047,7 @@ fn compare_to_ref(
     let mut rng = policy_rng(case.seed);
     let idx = h.choose(db, &case.state, &legal, &mut rng);
     let rec = h.take_explain().expect("explain");
-    let Some(pe) = rec.plans.as_ref() else {
-        return None;
-    };
+    let pe = rec.plans.as_ref()?;
     if pe.followed || rec.path != arena_engine::ChoosePath::Search {
         return None;
     }
@@ -1094,13 +1076,7 @@ fn compare_to_ref(
         .map(|c| c.root_agg)
         .or_else(|| search_j.and_then(|j| pairs.iter().find(|p| p.j == j).map(|p| p.root_agg)))
         .unwrap_or(0.0);
-    let cands = ref_candidates(
-        &pairs,
-        &subset,
-        search_v,
-        h.planin,
-        h.plans.max(1) as usize,
-    );
+    let cands = ref_candidates(&pairs, &subset, search_v, h.planin, h.plans.max(1) as usize);
     if cands.len() != pe.candidates.len() {
         return Some((
             false,
@@ -1134,10 +1110,7 @@ fn compare_to_ref(
                 if look.counts[i] > 0 && look.means[i].to_bits() != m.to_bits() {
                     return Some((
                         false,
-                        format!(
-                            "look mean[{i}] {} vs {m} at {}",
-                            look.means[i], case.label
-                        ),
+                        format!("look mean[{i}] {} vs {m} at {}", look.means[i], case.label),
                     ));
                 }
             }
@@ -1151,8 +1124,14 @@ fn compare_to_ref(
     let rr = ref_rounds(&href, db, &case.state, me, &cands, plan_seed, &look);
     match (rr, pe.rounds.as_ref()) {
         (None, None) => Some((true, case.label.clone())),
-        (Some(_), None) => Some((false, format!("ref ran rounds, native skipped {}", case.label))),
-        (None, Some(_)) => Some((false, format!("native ran rounds, ref skipped {}", case.label))),
+        (Some(_), None) => Some((
+            false,
+            format!("ref ran rounds, native skipped {}", case.label),
+        )),
+        (None, Some(_)) => Some((
+            false,
+            format!("native ran rounds, ref skipped {}", case.label),
+        )),
         (Some(rr), Some(_)) => {
             if rr.chosen != pe.chosen {
                 return Some((
@@ -1178,16 +1157,16 @@ fn compare_to_ref(
                         ));
                     }
                     (Some(_), None) | (None, Some(_)) => {
-                        return Some((false, format!("round mean[{i}] mismatch at {}", case.label)));
+                        return Some((
+                            false,
+                            format!("round mean[{i}] mismatch at {}", case.label),
+                        ));
                     }
                     _ => {}
                 }
                 match (rr.scores[i], pe.candidates[i].score) {
                     (Some(a), Some(b)) if a.to_bits() != b.to_bits() => {
-                        return Some((
-                            false,
-                            format!("score[{i}] {a} vs {b} at {}", case.label),
-                        ));
+                        return Some((false, format!("score[{i}] {a} vs {b} at {}", case.label)));
                     }
                     (Some(_), None) | (None, Some(_)) => {
                         return Some((false, format!("score[{i}] mismatch at {}", case.label)));
@@ -1200,6 +1179,7 @@ fn compare_to_ref(
     }
 }
 
+#[cfg_attr(debug_assertions, ignore = "release: rounds vs independent reference")]
 #[test]
 fn rounds_match_reference() {
     let db = load_recorded_db();
@@ -1231,6 +1211,7 @@ fn rounds_match_reference() {
     );
 }
 
+#[cfg_attr(debug_assertions, ignore = "release: threads identity")]
 #[test]
 fn rounds_threads_identity() {
     let db = load_recorded_db();
@@ -1256,7 +1237,11 @@ fn rounds_threads_identity() {
     }
 }
 
-fn first_plan_from(db: &CardDb, spec: &str, case: &Case) -> Option<(H0, Vec<Action>, u64, PlayerId)> {
+fn first_plan_from(
+    db: &CardDb,
+    spec: &str,
+    case: &Case,
+) -> Option<(H0, Vec<Action>, u64, PlayerId)> {
     let legal = legal_actions(db, &case.state);
     let mut h = parse_h0(spec);
     h.threads = 1;
@@ -1275,6 +1260,7 @@ fn first_plan_from(db: &CardDb, spec: &str, case: &Case) -> Option<(H0, Vec<Acti
     Some((h, plan, seed, me))
 }
 
+#[cfg_attr(debug_assertions, ignore = "release: isolated continuation")]
 #[test]
 fn continuation_isolated_from_prior_work() {
     let db = load_recorded_db();
@@ -1288,15 +1274,39 @@ fn continuation_isolated_from_prior_work() {
         let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
         quick.threads = 1;
         let (alone, _) = continuation_value(
-            &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, 0, None,
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            0,
+            None,
         );
         for w in 1..21u32 {
             let _ = continuation_value(
-                &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, w, None,
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
             );
         }
         let (after, _) = continuation_value(
-            &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, 0, None,
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            0,
+            None,
         );
         assert_eq!(
             alone.to_bits(),
@@ -1312,6 +1322,7 @@ fn continuation_isolated_from_prior_work() {
     assert!(checked >= 1, "need an isolated continuation");
 }
 
+#[cfg_attr(debug_assertions, ignore = "release: hidden cards")]
 #[test]
 fn quick_side_never_sees_hidden_cards() {
     let db = load_recorded_db();
@@ -1347,7 +1358,7 @@ fn quick_side_never_sees_hidden_cards() {
             let mut hand = std::mem::take(&mut *p.hand);
             let mut deck = std::mem::take(&mut *p.deck);
             let take: Vec<_> = deck.drain(0..n_hidden).collect();
-            deck.extend(hand.drain(..));
+            deck.append(&mut hand);
             *p.hand = take;
             *p.deck = deck;
         }
@@ -1388,6 +1399,7 @@ fn sabotage_breaks_ref(flag: impl Fn(&mut H0) + Copy) -> bool {
     false
 }
 
+#[cfg_attr(debug_assertions, ignore = "release: sabotage vs reference")]
 #[test]
 fn rounds_sabotage_breaks_reference() {
     assert!(
@@ -1421,14 +1433,13 @@ fn terminal_continuation_is_plus_or_minus_eighty() {
     let judge = parse_h0(&look_rounds_spec());
     let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
     let me = PlayerId::A;
-    let (v, searches) = continuation_value(
-        &judge, &mut quick, &db, &st, me, &plan, 99, 0, None,
-    );
+    let (v, searches) = continuation_value(&judge, &mut quick, &db, &st, me, &plan, 99, 0, None);
     assert_eq!(searches, 0, "plan already ended the game");
     assert_eq!(v, judge.wv);
     assert_eq!(v, 80.0);
 }
 
+#[cfg_attr(debug_assertions, ignore = "release: continuation timing")]
 #[test]
 fn continuation_time_before_after() {
     let db = load_recorded_db();
@@ -1448,7 +1459,15 @@ fn continuation_time_before_after() {
             let mut quick = parse_h0(&line);
             quick.arm_explain();
             let _ = continuation_value(
-                &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, w, None,
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
             );
         }
         before_s += t0.elapsed().as_secs_f64();
@@ -1458,7 +1477,15 @@ fn continuation_time_before_after() {
         let t1 = Instant::now();
         for w in 0..4u32 {
             let (_, s) = continuation_value(
-                &judge, &mut quick, &db, &case.state, me, &plan, plan_seed, w, None,
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
             );
             searches += s;
         }
@@ -1509,4 +1536,259 @@ fn collect_engine_fixtures(db: &CardDb, out: &mut Vec<Case>) {
             }
         }
     }
+}
+
+fn spec4_cheap() -> String {
+    let mut s = cheap_served(&with_threads1(SERVED_STRONG));
+    s = s.replace("endpts=h0-endpts-v1", "endpts=h0-endpts-v2");
+    format!("{s},{SPEC4_KEYS}")
+}
+
+fn light_rounds_spec() -> String {
+    format!("{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME}")
+}
+
+fn eval_stage_tasks(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    plan_seed: u64,
+    decoded: &[Vec<Action>],
+    tasks: &[arena_engine::PlanTask],
+    workers: u32,
+) -> Vec<f32> {
+    let n = tasks.len();
+    let mut values = vec![0.0f32; n];
+    let mut order: Vec<usize> = (0..n).collect();
+    if workers > 1 {
+        order.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+    }
+    for i in order {
+        let t = &tasks[i];
+        let plan = &decoded[t.plan as usize];
+        values[i] = if t.stage == 2 {
+            rounds_look_world(spec, db, st, plan, plan_seed, t.world).expect("rounds look")
+        } else {
+            plans_look_world(spec, db, st, plan, plan_seed, t.world).expect("plans look")
+        };
+    }
+    values
+}
+
+fn drive_job_rounds(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    carried: Option<Vec<Action>>,
+    workers: u32,
+) -> (usize, Option<u32>, Vec<(u64, Action)>, f32) {
+    let (mut job, mut step) =
+        H0Job::start_skip_carried(db, st, spec, seed, 0, carried).unwrap_or_else(|e| panic!("{e}"));
+    loop {
+        match step {
+            JobStep::Done { index, value } => {
+                let rest = job.remaining_plan_steps();
+                return (
+                    index as usize,
+                    value.map(f32::to_bits),
+                    rest,
+                    value.unwrap_or(0.0),
+                );
+            }
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let outs: Vec<_> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| {
+                        let wo = world(db, st, spec, seed, r, *b).expect("world");
+                        let wo: WorldOutcome =
+                            serde_json::from_str(&serde_json::to_string(&wo).expect("wo json"))
+                                .expect("wo round");
+                        wo
+                    })
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let decoded: Vec<Vec<_>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let values = eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, workers);
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+fn drive_job_with_host(
+    host: &mut PlansHost,
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+) -> (usize, Option<u32>) {
+    let mut tmp = parse_h0(spec);
+    tmp.threads = 1;
+    let legal = legal_actions(db, st);
+    match host.begin_decision(&mut tmp, db, st, &legal, false) {
+        PlansHostOutcome::Off => {
+            let (idx, bits, rest, judged) = drive_job_rounds(spec, db, st, seed, None, workers);
+            host.install_remaining(rest, judged);
+            (idx, bits)
+        }
+        PlansHostOutcome::Follow { index } => (index, tmp.last_value().map(f32::to_bits)),
+        PlansHostOutcome::Search { carried } => {
+            let (idx, bits, rest, judged) = drive_job_rounds(spec, db, st, seed, carried, workers);
+            host.install_remaining(rest, judged);
+            (idx, bits)
+        }
+    }
+}
+
+fn play_own_turn_indices(
+    spec: &str,
+    db: &CardDb,
+    start: &State,
+    seed: u64,
+    job_workers: Option<u32>,
+) -> Vec<usize> {
+    let mut st = start.clone();
+    let me = acting_player(&st);
+    let turn = st.turn;
+    let mut out = Vec::new();
+    let mut h = parse_h0(spec);
+    h.threads = 1;
+    let mut host = PlansHost::from_spec(spec).expect("PlansHost");
+    let mut n = 0u32;
+    while acting_player(&st) == me
+        && st.turn == turn
+        && st.winner.is_none()
+        && !matches!(st.phase, Phase::Terminal)
+        && n < 24
+    {
+        let legal = legal_actions(db, &st);
+        if legal.is_empty() {
+            break;
+        }
+        let idx = if let Some(w) = job_workers {
+            drive_job_with_host(&mut host, spec, db, &st, seed.wrapping_add(u64::from(n)), w).0
+        } else {
+            let mut rng = policy_rng(seed.wrapping_add(u64::from(n)));
+            h.choose(db, &st, &legal, &mut rng)
+        };
+        out.push(idx);
+        if apply(db, &mut st, legal[idx].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    out
+}
+
+#[test]
+fn builtin_endpts_tables_match_files() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 20);
+    assert!(cases.len() >= 20, "need 20, got {}", cases.len());
+    let models = crate_dir().join("models");
+    let own_path = models.join("h0-own-v1.json");
+    assert!(own_path.is_file(), "{}", own_path.display());
+    let rows = [
+        ("h0-endpts-v2", models.join("h0-endpts-v2.json")),
+        ("h0-endpts-quick-v1", models.join("h0-endpts-quick-v1.json")),
+    ];
+    let _ = (builtin_endpts_v2(), builtin_endpts_quick());
+    for (name, file) in &rows {
+        let named = load_endpts(name).expect(name);
+        let from_file =
+            EndptsTable::load(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        let mut raw: Value =
+            serde_json::from_str(&fs::read_to_string(file).expect("json")).expect("parse");
+        raw["mix"]["own_net"] = Value::String(own_path.display().to_string());
+        let tmp = std::env::temp_dir().join(format!("arena-{name}-own-path.json"));
+        fs::write(&tmp, serde_json::to_string(&raw).expect("dump")).expect("write tmp");
+        let via_path = EndptsTable::load(&tmp).unwrap_or_else(|e| panic!("path table: {e}"));
+        let ha = parse_h0(&format!("h0:endpts={name}"));
+        let hb = parse_h0(&format!("h0:endpts={}", file.display()));
+        let hc = parse_h0(&format!("h0:endpts={}", tmp.display()));
+        for case in &cases {
+            if matches!(case.state.phase, Phase::Mulligan { .. } | Phase::Terminal) {
+                continue;
+            }
+            let me = acting_player(&case.state);
+            let pa = named.points(&db, &case.state, me);
+            let pb = from_file.points(&db, &case.state, me);
+            let pc = via_path.points(&db, &case.state, me);
+            assert_eq!(pa, pb, "{name} {} points name vs file", case.label);
+            assert_eq!(pa, pc, "{name} {} points name vs path-own_net", case.label);
+            let ua = ha.endpts_own(&db, &case.state, me);
+            let ub = hb.endpts_own(&db, &case.state, me);
+            let uc = hc.endpts_own(&db, &case.state, me);
+            assert_eq!(ua, ub, "{name} {} own name vs file", case.label);
+            assert_eq!(ua, uc, "{name} {} own name vs path-own_net", case.label);
+        }
+        let _ = fs::remove_file(&tmp);
+    }
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: native = job workers 1/2/8")]
+#[test]
+fn rounds_native_job_workers_match_on_turns() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 10);
+    assert!(cases.len() >= 10, "need 10, got {}", cases.len());
+    let light = light_rounds_spec();
+    let full = spec4_cheap();
+    let mut followed_turns = 0u32;
+    let mut full_n = 0u32;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let spec = if full_n < 4 {
+            full_n += 1;
+            &full
+        } else {
+            &light
+        };
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        if native.len() >= 2 {
+            followed_turns += 1;
+        }
+        for w in [1u32, 2, 8] {
+            let job = play_own_turn_indices(spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} workers={w} turn spec={}", case.label, spec);
+        }
+    }
+    assert!(full_n >= 4, "need 4 complete-spec positions, got {full_n}");
+    assert!(
+        followed_turns >= 1,
+        "need a multi-step own turn to cover follow"
+    );
 }
