@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import {
   CUSTOM_SPEC_MENU_VALUE,
+  FORMER_SERVED_CHEAT,
+  FORMER_SERVED_MAX,
+  FORMER_SERVED_STRONG,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
   STORED_SERVED_MAX,
@@ -65,6 +68,9 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: "h0", fallback: fallbackDesktop, want: "h0" },
     { stored: STRONG_H0, fallback: fallbackTablet, want: STRONG_H0 },
     { stored: servedStrong, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: SUNDAY_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: SUNDAY_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: "h0:nodes=999999999", fallback: fallbackDesktop, want: fallbackDesktop },
@@ -73,7 +79,7 @@ test.describe("resolveStoredBotPolicy", () => {
   ];
 
   for (const { stored, fallback, want } of cases) {
-    test(`stored=${stored ?? "null"} → ${want === servedStrong ? "servedStrong" : want === servedCheat ? "servedCheat" : want}`, () => {
+    test(`stored=${stored ?? "null"} → ${want === servedStrong ? "servedStrong" : want === servedMax ? "servedMax" : want === servedCheat ? "servedCheat" : want}`, () => {
       expect(
         resolveStoredBotPolicy(stored, allowed, servedStrong, servedMax, servedCheat, fallback),
       ).toBe(want);
@@ -119,6 +125,14 @@ test.describe("desktop: former served spec", () => {
     await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
     const label = await page.locator("#vsBotPolicy option:checked").textContent();
     expect(label?.startsWith("Full strength, sees your hand")).toBe(true);
+  });
+
+  test("former served Max → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
   });
 });
 
