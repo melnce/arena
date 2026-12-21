@@ -454,7 +454,7 @@ fn play_own_turn(spec: &str, db: &CardDb, start: &State, seed: u64) -> (f64, u64
     )
 }
 
-#[cfg_attr(debug_assertions, ignore = "release: 40-turn timing table")]
+#[ignore = "40-turn served timing table; cargo test --release --test h0_rounds -- --ignored --exact rounds_timing_table"]
 #[test]
 fn rounds_timing_table() {
     write_timing_roundbot();
