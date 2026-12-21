@@ -56,6 +56,28 @@ import {
   terminateBotWorker,
 } from "./bot-client.ts";
 import {
+  abortReview,
+  clearReviewCache,
+  describeLogActions,
+  isReviewRunning,
+  reviewPositionLog,
+  reviewSpec,
+  reviewUiSnapshot,
+  setReviewCoresForTest,
+  setReviewSpecForTest,
+  startReview,
+  TEST_REVIEW_SPEC,
+} from "./review-session.ts";
+import { deckJson } from "./review-driver.ts";
+import {
+  bindReviewOverlay,
+  closeReviewPanel,
+  isReviewPanelOpen,
+  openReviewPanel,
+  paintReviewState,
+} from "./review-overlay.ts";
+import { lineTextFromSnaps, type LineSnap } from "./review-line.ts";
+import {
   applyAction,
   botPolicyFor,
   botStep,
@@ -110,6 +132,7 @@ import { readShareParams, writeShareParams } from "./share.ts";
 import type {
   EngineEvent,
   First,
+  LogStep,
   Mode,
   NeutralAction,
   PlayerId,
@@ -220,6 +243,7 @@ const hooks: RenderHooks = {
   onNewGame: () => openSettingsForNewGame(),
   onRematchSame: () => void rematch(true),
   onRematchNew: () => void rematch(false),
+  onReviewTurns: undefined,
   onUndo: () => applyHistory(undo),
   pending: null,
   setPending: (p) => {
@@ -343,6 +367,30 @@ function exposeArena(): void {
       paint();
       void maybeBots();
     },
+    setReviewSpec: (spec: string | null) => setReviewSpecForTest(spec),
+    setReviewCores: (n: number | null) => setReviewCoresForTest(n),
+    reviewSpec: () => reviewSpec(),
+    testReviewSpec: () => TEST_REVIEW_SPEC,
+    startReview: () => void openTurnsReview(),
+    closeReview: () => stopReviewWork(),
+    reviewOpen: () => isReviewPanelOpen(),
+    reviewActive: () => isReviewRunning(),
+    reviewState: () => reviewUiSnapshot(),
+    lineText: (actions: NeutralAction[], snaps: LineSnap[]) => lineTextFromSnaps(actions, snaps),
+    describeLogActions: (log: {
+      seed: string;
+      deckA: Record<string, number>;
+      deckB: Record<string, number>;
+      first: string;
+      actions: LogStep[];
+    }) =>
+      describeLogActions(
+        log.seed,
+        deckJson(log.deckA),
+        deckJson(log.deckB),
+        log.first,
+        log.actions,
+      ),
     setSessionBotPolicy: (spec: string) => {
       if (!session || session.cfg.mode !== "vs-bot") return;
       const human = session.cfg.humanSide;
@@ -441,6 +489,10 @@ function exposeArena(): void {
 function paint(): void {
   if (!session) return;
   hooks.pending = pending;
+  hooks.onReviewTurns =
+    session.cfg.mode === "vs-bot" && session.game.phase() === "terminal"
+      ? () => void openTurnsReview()
+      : undefined;
   const counter = byId("turnCounter");
   if (counter) counter.dataset.botSeq = String(session.botSeq);
   document.body.dataset.watch = watchPlaying ? "1" : "0";
@@ -838,6 +890,7 @@ function startSession(cfg: SessionConfig): void {
   spotlightEpoch += 1;
   botLoopSession = null;
   reportedGameFor = null;
+  stopReviewWork({ clear: true });
   resetBotWorkerGameState();
   resetMaxTurnGuard();
   localBotGameError = null;
@@ -894,7 +947,59 @@ function randomSeed(): bigint {
   return (BigInt(buf[0]) << 32n) | BigInt(buf[1]);
 }
 
+function reviewOverlayHooks(): {
+  onClose: () => void;
+  onOpenTurn: (startAt: number) => void;
+  onRematchSame: () => void;
+  onNewGame: () => void;
+} {
+  return {
+    onClose: () => stopReviewWork(),
+    onOpenTurn: (startAt) => openReviewTurn(startAt),
+    onRematchSame: () => void rematch(true),
+    onNewGame: () => openSettingsForNewGame(),
+  };
+}
+
+function stopReviewWork(opts?: { clear?: boolean }): void {
+  closeReviewPanel();
+  if (opts?.clear) clearReviewCache();
+  else abortReview();
+}
+
+async function openTurnsReview(): Promise<void> {
+  if (!session || session.cfg.mode !== "vs-bot") return;
+  bindReviewOverlay(reviewOverlayHooks());
+  openReviewPanel();
+  const cached = reviewUiSnapshot();
+  if (cached) paintReviewState(cached);
+  try {
+    await startReview(session, paintReviewState);
+  } catch (err) {
+    toast(String(err));
+  }
+}
+
+function openReviewTurn(startAt: number): void {
+  const stored = reviewPositionLog();
+  stopReviewWork();
+  if (!stored) return;
+  loadLogSafely({
+    v: 1,
+    kind: "replay-log",
+    seed: stored.seed,
+    deckA: stored.deckA,
+    deckB: stored.deckB,
+    deckAId: stored.deckAId,
+    deckBId: stored.deckBId,
+    first: stored.first as First,
+    actions: stored.actions,
+    at: startAt,
+  });
+}
+
 function openSettingsForNewGame(): void {
+  stopReviewWork({ clear: true });
   closeHistory();
   const drawer = byId("settingsDrawer");
   const scrim = byId("settingsScrim");
@@ -1919,6 +2024,7 @@ async function boot(): Promise<void> {
   initWatch();
   initBenchUi();
   initCapturesSettingsUi();
+  bindReviewOverlay(reviewOverlayHooks());
   bindTooltips();
   bindPointer({
     play: (p, i) => hooks.onPlay(p, i),

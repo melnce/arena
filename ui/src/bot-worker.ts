@@ -93,6 +93,8 @@ export type PoolJobRequest =
       world: number;
     } & JobTarget)
   | { type: "enterPlan"; id: number; spec: string; planSeed: string; planSlot?: number }
+  | { type: "copyPlanFromLive"; id: number; planSlot?: number }
+  | { type: "planHash"; id: number; planSlot?: number }
   | { type: "applyPlanAction"; id: number; actionJson: string; planSlot?: number }
   | { type: "clearPlan"; id: number; planSlot?: number }
   | { type: "planContinues"; id: number; actions: number; planSlot?: number }
@@ -132,6 +134,7 @@ export type PoolJobReply =
   | { type: "planJudgeTerminal"; id: number; value: number | null }
   | { type: "planJudgeWorld"; id: number; value: number }
   | { type: "planViewKey"; id: number; viewKey: string }
+  | { type: "planHash"; id: number; hash: string }
   | { type: "released"; id: number }
   | { type: "error"; id: number; message: string };
 
@@ -378,6 +381,13 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
       game.enterPlan(req.spec, req.planSeed, req.planSlot);
       return { type: "planOk", id: req.id };
     }
+    if (req.type === "copyPlanFromLive") {
+      game.copyPlanFromLive(req.planSlot);
+      return { type: "planOk", id: req.id };
+    }
+    if (req.type === "planHash") {
+      return { type: "planHash", id: req.id, hash: game.planHash(req.planSlot) };
+    }
     if (req.type === "applyPlanAction") {
       game.applyPlanEngineAction(req.actionJson, req.planSlot);
       return { type: "planOk", id: req.id };
@@ -568,6 +578,8 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "plansLookWorld" ||
         msg.type === "roundsLookWorld" ||
         msg.type === "enterPlan" ||
+        msg.type === "copyPlanFromLive" ||
+        msg.type === "planHash" ||
         msg.type === "applyPlanAction" ||
         msg.type === "clearPlan" ||
         msg.type === "planContinues" ||
