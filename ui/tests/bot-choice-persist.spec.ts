@@ -6,6 +6,7 @@ import {
   CUSTOM_SPEC_MENU_VALUE,
   FORMER_SERVED_CHEAT,
   FORMER_SERVED_MAX,
+  FORMER_SERVED_MAX_BESTOF,
   FORMER_SERVED_STRONG,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
@@ -70,6 +71,7 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: servedStrong, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_BESTOF, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: SUNDAY_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: SUNDAY_CHEAT, fallback: fallbackDesktop, want: servedCheat },
@@ -131,6 +133,14 @@ test.describe("desktop: former served spec", () => {
     await page.addInitScript((spec) => {
       localStorage.setItem("svwb.botPolicy", spec);
     }, FORMER_SERVED_MAX);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Max (bestof) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_BESTOF);
     await boot(page);
     await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
   });

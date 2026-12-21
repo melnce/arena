@@ -3,14 +3,14 @@
 use arena_engine::{
     apply, builtin_endpts, legal_actions, new_game, policy_rng, AnyPolicy, CardId, First,
     GameConfig, H0Job, JobStep, KillDetOutcome, KillRollOutcome, Phase, Policy, WorldOutcome,
-    BUILTIN_ENDPTS_NAME, H0,
+    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_V2_NAME, H0,
 };
 
 mod common;
 use common::*;
 
 const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
-const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
 
 fn patch_h0_spec(spec: &str, patches: &[(&str, &str)]) -> String {
     let spec = spec.trim();
@@ -48,6 +48,8 @@ fn cheap(spec: &str) -> String {
             ("hbcheck", "0"),
             ("hbk", "0"),
             ("lostrank", "0"),
+            ("plans", "0"),
+            ("rounds", "0"),
         ],
     )
 }
@@ -190,9 +192,11 @@ fn served_strong_endpts_has_mix_and_matches_path() {
 #[test]
 fn served_max_endpts_job_matches_choose() {
     let parsed = parse_h0(DEFAULT_MAX);
-    assert_eq!(parsed.bestof, 2);
-    assert_eq!(parsed.oopen, 3);
-    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_NAME));
+    assert_eq!(parsed.bestof, 1);
+    assert_eq!(parsed.plans, 24);
+    assert_eq!(parsed.rounds, 2);
+    assert_eq!(parsed.oopen, 1);
+    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V2_NAME));
     assert!(
         parsed
             .endpts
@@ -202,12 +206,13 @@ fn served_max_endpts_job_matches_choose() {
         "built-in table must have a mixture"
     );
 
-    // `H0Job` refuses `bestof>1`; cheapen like the WASM protocol but drop bestof
-    // so worker and single-thread choose agree on one decision with the table.
-    let spec = patch_h0_spec(&cheap(DEFAULT_MAX), &[("bestof", "1"), ("oopen", "3")]);
+    // Job path is search-only; cheapen and turn plans/rounds off so worker and
+    // single-thread choose agree on one decision with the table.
+    let spec = patch_h0_spec(&cheap(DEFAULT_MAX), &[("plans", "0"), ("rounds", "0")]);
     let h = parse_h0(&spec);
-    assert_eq!(h.oopen, 3);
-    assert_eq!(h.bestof, 1);
+    assert_eq!(h.oopen, 1);
+    assert_eq!(h.plans, 0);
+    assert_eq!(h.rounds, 0);
     assert!(h.endpts.as_ref().unwrap().has_mix());
 
     let db = load_db();

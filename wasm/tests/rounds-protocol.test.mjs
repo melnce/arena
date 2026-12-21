@@ -144,6 +144,23 @@ function playTurn(game, spec, seed, reverseTasks) {
 assert.equal(specPlans(LIGHT), 8);
 assert.equal(specPlans("h0:nodes=80"), 0);
 
+{
+  const serve = fs.readFileSync(path.join(repo, "py/serve.py"), "utf8");
+  const maxM = serve.match(/^DEFAULT_MAX = "(.*)"$/m);
+  assert.ok(maxM, "DEFAULT_MAX missing from py/serve.py");
+  const servedMax = maxM[1];
+  assert.equal(specPlans(servedMax), 24, "served Max must parse plans=24");
+  assert.match(servedMax, /rounds=2/);
+  assert.match(servedMax, /endpts=h0-endpts-v2/);
+  assert.match(servedMax, /hand=h0-hand-v1/);
+  assert.match(servedMax, /roundbot=h0-quick-v1/);
+  assert.equal(servedMax.includes(".json"), false);
+  assert.equal(servedMax.includes(".txt"), false);
+  const servedHost = PlansHost.fromSpec(servedMax);
+  assert.equal(servedHost.plans(), 24);
+  servedHost.free();
+}
+
 const wasmPath = path.join(pkgDir, "arena_wasm_bg.wasm");
 const wasmBytes = fs.statSync(wasmPath).size;
 console.log(`wasm size: ${wasmBytes} bytes (${(wasmBytes / 1024).toFixed(1)} KiB)`);

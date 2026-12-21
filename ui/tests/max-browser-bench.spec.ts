@@ -8,8 +8,8 @@ const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const serveText = fs.readFileSync(servePath, "utf8");
 const maxM = serveText.match(/^DEFAULT_MAX = "(.*)"$/m);
 if (!maxM) throw new Error("serve policies missing");
-const MAX = maxM[1].replace(/,bestof=\d+/, "");
-const CANDIDATE = `${MAX},bestof=2`;
+const MAX = maxM[1];
+const CANDIDATE = MAX.includes("plans=") ? MAX : `${MAX.replace(/,bestof=\d+/, "")},bestof=2`;
 
 type BenchJson = {
   pool: { medianMs: number; maxMs: number; totalSec: number };

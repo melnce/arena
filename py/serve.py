@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 DEFAULT_STRONG = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3"
-DEFAULT_MAX = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3"
+DEFAULT_MAX = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1"
 DEFAULT_CHEAT = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v106"
 DEFAULT_GAMES_DIR = "results/games"
 DEFAULT_ORIGINS = (
@@ -75,12 +75,34 @@ def is_h0_variant(policy: str) -> bool:
     return policy == "h0" or policy.startswith("h0:")
 
 
-_BESTOF_STRIP_KEYS = frozenset({"bestof", "bestofk", "bestofre"})
+_PLAN_FOLLOW_STRIP_KEYS = frozenset(
+    {
+        "bestof",
+        "bestofk",
+        "bestofre",
+        "plans",
+        "planw",
+        "planin",
+        "planoopen",
+        "planhres",
+        "rounds",
+        "roundw",
+        "roundp",
+        "roundin",
+        "roundshare",
+        "roundn0",
+        "roundbot",
+    }
+)
 _bestof_stripped_logged = False
 
 
 def strip_bestof_keys(spec: str) -> str:
-    """Drop bestof / bestofk / bestofre. Fresh-per-request policies cannot follow a plan."""
+    """Drop plan-follow keys. Fresh-per-request policies cannot follow a plan.
+
+    Strips `bestof*` (today's Max until this change) and `plans*` / `rounds*`
+    (the served Max now). Search keys stay, including `nodes` / `beam` / `depth`.
+    """
     spec = spec.strip()
     if spec == "h0" or not spec.startswith("h0:"):
         return spec
@@ -90,7 +112,7 @@ def strip_bestof_keys(spec: str) -> str:
         if not part:
             continue
         key = part.split("=", 1)[0]
-        if key in _BESTOF_STRIP_KEYS:
+        if key in _PLAN_FOLLOW_STRIP_KEYS:
             continue
         kept.append(part)
     return "h0" if not kept else "h0:" + ",".join(kept)
@@ -102,7 +124,8 @@ def maybe_log_bestof_stripped(original: str, stripped: str) -> None:
         return
     _bestof_stripped_logged = True
     print(
-        f"bestof stripped (serve.py fresh policy cannot follow a plan); using {stripped}",
+        "bestof/plans/rounds stripped (serve.py fresh policy cannot follow a plan); "
+        f"using {stripped}",
         flush=True,
     )
 

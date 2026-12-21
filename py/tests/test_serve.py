@@ -37,7 +37,7 @@ def _load_serve():
 serve = _load_serve()
 
 DEFAULT_STRONG = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3"
-DEFAULT_MAX = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3"
+DEFAULT_MAX = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1"
 DEFAULT_CHEAT = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v106"
 CHEAT_SPEC = "h0:nodes=200,info=all"
 
@@ -87,7 +87,7 @@ def test_effective_policy(requested: str, expected: str) -> None:
 
 
 def test_strip_bestof_keys_before_bot_action_value() -> None:
-    """Fresh-per-request serve.py cannot follow a bestof plan."""
+    """Fresh-per-request serve.py cannot follow a bestof / plans / rounds plan."""
     src = (Path(__file__).resolve().parents[1] / "serve.py").read_text(encoding="utf-8")
     assert "run_policy = strip_bestof_keys(policy)" in src
     assert "maybe_log_bestof_stripped(policy, run_policy)" in src
@@ -95,16 +95,37 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
         serve.strip_bestof_keys("h0:nodes=100,bestof=2,bestofk=8,bestofre=0,k=4")
         == "h0:nodes=100,k=4"
     )
+    assert (
+        serve.strip_bestof_keys(
+            "h0:nodes=100,plans=8,planw=4,planin=12,planoopen=3,planhres=1600,"
+            "rounds=2,roundw=8,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,"
+            "roundn0=8,roundbot=h0-quick-v1,k=4"
+        )
+        == "h0:nodes=100,k=4"
+    )
     assert serve.strip_bestof_keys("h0:nodes=100") == "h0:nodes=100"
     assert serve.strip_bestof_keys("h0") == "h0"
     assert serve.strip_bestof_keys("random") == "random"
-    assert "bestof" not in serve.strip_bestof_keys(DEFAULT_MAX)
-    assert serve.strip_bestof_keys(DEFAULT_MAX) == (
-        "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
+    stripped = serve.strip_bestof_keys(DEFAULT_MAX)
+    assert "bestof" not in stripped
+    assert "plans=" not in stripped
+    assert "rounds=" not in stripped
+    assert "roundbot=" not in stripped
+    assert stripped == (
+        "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
         "okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,"
-        "oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,"
-        "mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,xrules=thestae1+pp4+keep1+combo3"
+        "oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,"
+        "mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,"
+        "xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,"
+        "beam=12,depth=10,nodes=1024000"
     )
+
+
+def test_default_max_parses_builtins_only() -> None:
+    import arena
+
+    bot = arena.Bot(DEFAULT_MAX)
+    assert bot is not None
 
 
 END_TURN_A = {"end_turn": {"player": "a"}}

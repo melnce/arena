@@ -5,6 +5,35 @@ import { expect, type Page } from "@playwright/test";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+const PLAN_FOLLOW_KEYS = new Set([
+  "bestof",
+  "bestofk",
+  "bestofre",
+  "plans",
+  "planw",
+  "planin",
+  "planoopen",
+  "planhres",
+  "rounds",
+  "roundw",
+  "roundp",
+  "roundin",
+  "roundshare",
+  "roundn0",
+  "roundbot",
+]);
+
+/** Drop bestof / plans / rounds keys. Local serve.py uses the same set. */
+export function stripPlanFollowKeys(spec: string): string {
+  if (spec === "h0" || !spec.startsWith("h0:")) return spec;
+  const kept = spec
+    .slice(3)
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p && !PLAN_FOLLOW_KEYS.has(p.split("=")[0] ?? ""));
+  return kept.length ? `h0:${kept.join(",")}` : "h0";
+}
+
 export function readServeSpecs(): { max: string; maxNoBestof: string; strong: string } {
   const text = fs.readFileSync(path.join(repo, "py/serve.py"), "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
@@ -13,7 +42,7 @@ export function readServeSpecs(): { max: string; maxNoBestof: string; strong: st
   const max = maxM[1];
   return {
     max,
-    maxNoBestof: max.replace(/,bestof=\d+/, ""),
+    maxNoBestof: stripPlanFollowKeys(max),
     strong: strongM[1],
   };
 }
