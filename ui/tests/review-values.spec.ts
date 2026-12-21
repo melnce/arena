@@ -5,6 +5,7 @@ import {
   mostExpensiveTurns,
   nextRoundsBatch,
   playerBeatBot,
+  playerPaidCost,
   summaryLine,
   turnCost,
   winChance,
@@ -35,10 +36,42 @@ test("summary names the three largest costs in original order", () => {
     { turn: 9, cost: 0.04 },
     { turn: 3, cost: -0.03 },
   ];
+  expect(playerPaidCost(0.12)).toBe(true);
+  expect(playerPaidCost(0.005)).toBe(false);
+  expect(playerPaidCost(-0.03)).toBe(false);
   const top = mostExpensiveTurns(rows, 3);
   expect(top.map((r) => r.turn)).toEqual([8, 6, 9]);
   expect(summaryLine(rows)).toBe("Your three most expensive turns: 8, 6, 9 (-12 %, -7 %, -4 %)");
   expect(nextRoundsBatch(0, 64)).toBe(8);
   expect(nextRoundsBatch(8, 64)).toBe(8);
   expect(nextRoundsBatch(60, 64)).toBe(4);
+});
+
+test("summary and marks skip even and better-than-bot turns", () => {
+  expect(summaryLine([])).toBe("Every turn within 2 % of the bot's line.");
+  expect(
+    summaryLine([
+      { turn: 2, cost: 0.01 },
+      { turn: 4, cost: -0.05 },
+      { turn: 7, cost: 0 },
+    ]),
+  ).toBe("Every turn within 2 % of the bot's line.");
+  expect(mostExpensiveTurns([{ turn: 4, cost: -0.05 }, { turn: 2, cost: 0.01 }])).toEqual([]);
+
+  const one = [
+    { turn: 1, cost: 0.005 },
+    { turn: 8, cost: 0.12 },
+    { turn: 3, cost: -0.03 },
+  ];
+  expect(mostExpensiveTurns(one).map((r) => r.turn)).toEqual([8]);
+  expect(summaryLine(one)).toBe("Your most expensive turn: 8 (-12 %)");
+
+  const two = [
+    { turn: 8, cost: 0.12 },
+    { turn: 5, cost: 0.019 },
+    { turn: 6, cost: 0.07 },
+    { turn: 3, cost: -0.04 },
+  ];
+  expect(mostExpensiveTurns(two).map((r) => r.turn)).toEqual([8, 6]);
+  expect(summaryLine(two)).toBe("Your two most expensive turns: 8, 6 (-12 %, -7 %)");
 });

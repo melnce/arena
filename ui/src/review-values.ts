@@ -76,22 +76,30 @@ export function playerBeatBot(cost: number): boolean {
 
 export type RankedTurn = { turn: number; cost: number };
 
-/** Up to three largest costs (worst for the player), original order of those turns. */
+/** True when the displayed cost is a player loss of at least 2 % (`-N %`). */
+export function playerPaidCost(cost: number): boolean {
+  return formatCostPct(cost).startsWith("-");
+}
+
+const COUNT_WORD = ["", "", "two", "three"] as const;
+
+/** Up to `n` largest player-paid costs, original order of those turns. */
 export function mostExpensiveTurns(rows: RankedTurn[], n = 3): RankedTurn[] {
   const ranked = rows
     .map((r, i) => ({ ...r, i }))
+    .filter((r) => playerPaidCost(r.cost))
     .sort((a, b) => b.cost - a.cost || a.turn - b.turn || a.i - b.i);
   return ranked.slice(0, n).sort((a, b) => a.i - b.i);
 }
 
 export function summaryLine(rows: RankedTurn[]): string {
   const top = mostExpensiveTurns(rows, 3);
-  if (top.length === 0) return "";
+  if (top.length === 0) return "Every turn within 2 % of the bot's line.";
   const turns = top.map((r) => String(r.turn)).join(", ");
   const costs = top.map((r) => formatCostPct(r.cost)).join(", ");
-  const noun = top.length === 1 ? "turn" : "turns";
-  const most = top.length === 1 ? "most expensive" : "three most expensive";
-  return `Your ${most} ${noun}: ${turns} (${costs})`;
+  if (top.length === 1) return `Your most expensive turn: ${turns} (${costs})`;
+  const most = COUNT_WORD[top.length] ?? String(top.length);
+  return `Your ${most} most expensive turns: ${turns} (${costs})`;
 }
 
 export function nextRoundsBatch(have: number, roundw: number): number {
