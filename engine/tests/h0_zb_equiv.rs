@@ -61,6 +61,7 @@ fn assert_player_memo_zones(p: &arena_engine::PlayerState) {
     check!(p.leader_mods);
     check!(p.crests);
     check!(p.hand);
+    check!(p.field);
     check!(p.deck);
     check!(p.cemetery);
     check!(p.banished);
