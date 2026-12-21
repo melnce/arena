@@ -263,6 +263,7 @@ export async function startReview(
         });
       } catch (err) {
         if (generation !== gen) return;
+        if (err instanceof Error && err.message === "review aborted") return;
         throw err;
       }
       if (generation !== gen) return;

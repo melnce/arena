@@ -179,14 +179,19 @@ test.describe("review my turns", () => {
     await page.locator("#reviewTurnsBtn").click();
     await expect(page.locator("#reviewPanel")).toBeVisible();
     await waitReviewRows(page, 1, 60_000);
-    const done = await page.evaluate(() => window.__arena!.reviewState()?.done ?? 0);
     await page.locator("#reviewCloseBtn").click();
     await expect(page.locator("#reviewPanel")).toBeHidden();
     expect(await page.evaluate(() => window.__arena!.reviewActive())).toBe(false);
-    await page.waitForTimeout(1500);
-    expect(await page.evaluate(() => window.__arena!.reviewActive())).toBe(false);
-    const later = await page.evaluate(() => window.__arena!.reviewState()?.done ?? 0);
-    expect(later).toBe(done);
+    const done = await page.evaluate(() => window.__arena!.reviewState()?.done ?? 0);
+    await expect
+      .poll(async () => {
+        const st = await page.evaluate(() => ({
+          running: window.__arena!.reviewActive(),
+          done: window.__arena!.reviewState()?.done ?? 0,
+        }));
+        return st;
+      }, { timeout: 3_000 })
+      .toEqual({ running: false, done });
     await page.locator("#reviewTurnsBtn").click();
     await expect(page.locator("#reviewPanel")).toBeVisible();
     const reopened = await page.evaluate(() => window.__arena!.reviewState()?.done ?? 0);

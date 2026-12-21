@@ -30,6 +30,10 @@ export { REVIEW_SPEC, parseReviewLook, END_TURN_PLAN_JSON, REVIEW_VALUE_SALT };
 
 const BOT_TURN_CAP = 40;
 
+function throwIfAborted(abort?: () => boolean): void {
+  if (abort?.()) throw new Error("review aborted");
+}
+
 export type ReviewLookWorld = (
   kind: "plans" | "rounds",
   origin: WasmGame,
@@ -314,7 +318,9 @@ export async function valueEndPair(
   look?: ReviewLookWorld,
   botWhich?: string,
   hisWhich?: string,
+  abort?: () => boolean,
 ): Promise<PairValue> {
+  throwIfAborted(abort);
   const keys = parseReviewLook(spec);
   const botTerm = terminalScore(botEnd, human, keys.wv);
   const hisTerm = terminalScore(hisEnd, human, keys.wv);
@@ -338,6 +344,7 @@ export async function valueEndPair(
   const lookBot: number[] = [];
   const lookHis: number[] = [];
   if (botTerm == null || hisTerm == null) {
+    throwIfAborted(abort);
     const worlds = Array.from({ length: keys.planw }, (_, w) => w);
     const [botVals, hisVals] = await Promise.all([
       botTerm == null
@@ -357,6 +364,7 @@ export async function valueEndPair(
   const rHis: number[] = [];
   let n = 0;
   while (n < keys.roundw) {
+    throwIfAborted(abort);
     const batch = nextRoundsBatch(n, keys.roundw);
     if (batch <= 0) break;
     const batchWorlds = Array.from({ length: batch }, (_, i) => n + i);
@@ -554,20 +562,7 @@ export async function reviewOneTurn(
     } else {
       botActions = playBotTurnOnGame(root, spec, botSeed, log.human);
     }
-    if (opts?.abort?.()) {
-      return {
-        turn: span.turn,
-        startAt: span.startAt,
-        same: false,
-        cost: 0,
-        scoreBot: 0,
-        scoreHis: 0,
-        botActions,
-        hisActions: span.actions,
-        endedInTurn: span.endedInTurn,
-        ms: 0,
-      };
-    }
+    throwIfAborted(opts?.abort);
     const botLine = withoutTrailingEndTurn(botActions);
     // `root` is the bot's end (end_turn not applied).
     const pair = await valueEndPair(
@@ -580,7 +575,9 @@ export async function reviewOneTurn(
       look,
       look && opts?.pool?.lookWorld ? "bot" : undefined,
       look && opts?.pool?.lookWorld ? "his" : undefined,
+      opts?.abort,
     );
+    throwIfAborted(opts?.abort);
     const ms =
       (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
     return {
