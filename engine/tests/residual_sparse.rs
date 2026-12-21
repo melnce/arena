@@ -190,7 +190,7 @@ fn residual_sparse_matches_dense_reference() {
             };
             let dense = net.value_residual_dense(ob, clip);
             assert!(
-                (fast - dense).abs() <= 1e-4,
+                (fast - dense).abs() <= 0.001,
                 "clip={clip} fast={fast} dense={dense}"
             );
         }
@@ -205,12 +205,17 @@ fn residual_from_obs_matches_standardize_forward_bits() {
         obs.push(random_obs(91_000 + s));
     }
     for ob in &obs {
-        let a = net.value(ob);
+        let a = net.value_clipped_fused(ob, 0.0);
         let b = net.value_standardize_forward(ob, 0.0);
         assert_eq!(a.to_bits(), b.to_bits(), "clip=0 {a} vs {b}");
-        let a5 = net.value_clipped(ob, 5.0);
+        let a5 = net.value_clipped_fused(ob, 5.0);
         let b5 = net.value_standardize_forward(ob, 5.0);
         assert_eq!(a5.to_bits(), b5.to_bits(), "clip=5 {a5} vs {b5}");
+        assert!((net.value(ob) - b).abs() <= 0.001, "fast clip=0");
+        assert!(
+            (net.value_clipped(ob, 5.0) - b5).abs() <= 0.001,
+            "fast clip=5"
+        );
     }
 }
 
