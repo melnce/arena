@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { FORMER_SERVED_MAX_BESTOF } from "../src/policy-labels.ts";
 import { bodyFromLog, readServeSpecs } from "./pool-determinism-helpers.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -83,8 +84,16 @@ test("rounds browser timing: narrow/wide 1+8w, Max 8w", async ({ page }) => {
   const rows: Array<{ name: string; policy: string; cores: number[] }> = [
     { name: "narrow", policy: narrow, cores: [1, 8] },
     { name: "wide", policy: wide, cores: [1, 8] },
+    { name: "today Max", policy: FORMER_SERVED_MAX_BESTOF, cores: [8] },
     { name: "live Max", policy: max, cores: [8] },
-  ];
+  ].filter((row) => {
+    const want = process.env.ROUNDS_BENCH_SPECS;
+    if (!want) return true;
+    return want
+      .split(",")
+      .map((s) => s.trim())
+      .includes(row.name);
+  });
   const sample = loadTurns()
     .map((t) => ({ t, cap: loadCap(t) }))
     .filter((x): x is { t: Turn; cap: NonNullable<ReturnType<typeof loadCap>> } => x.cap != null)

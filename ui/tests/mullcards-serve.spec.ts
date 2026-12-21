@@ -66,7 +66,8 @@ test("served Full / Max specs include mullcards; cheat does not", async ({ page 
   expect(strong).toBe(PC.strong);
   expect(max).toBe(PC.max);
   expect(strong).toContain("mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1");
-  expect(max).toContain("mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1");
+  expect(max).toContain("mulls=256,mullcards=h0-mullcards-v1");
+  expect(max).toContain("endpts=h0-endpts-v2");
   expect(PC.cheat).not.toContain("mull");
   const mulliganPolicy = await page.evaluate(
     ([policy, phase]) => window.__arena!.decisionPolicyForMenu(policy, phase),
