@@ -40,7 +40,7 @@ export type ReviewLookWorld = (
 ) => number | Promise<number>;
 
 export type ReviewPool = Pick<BestofPool, "job" | "applyPlanAction"> & {
-  copyPlanFromLive(planSlot?: number): Promise<void>;
+  copyPlanFromLive?(planSlot?: number): Promise<void>;
   planHash?(planSlot?: number): Promise<string>;
   lookWorld?(
     kind: "plans" | "rounds",
@@ -395,12 +395,45 @@ export async function valueEndPair(
   };
 }
 
+function canon(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(canon);
+  const obj = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(obj).sort()) out[k] = canon(obj[k]);
+  return out;
+}
+
+function chooseOptionMatch(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  const leader = (x: unknown) =>
+    x === "leader" || (typeof x === "object" && x != null && "leader" in x);
+  if (leader(a) || leader(b)) return leader(a) && leader(b);
+  if (typeof a !== "object" || typeof b !== "object" || a == null || b == null) return false;
+  const ao = a as Record<string, unknown>;
+  const bo = b as Record<string, unknown>;
+  if ("slot" in ao || "slot" in bo) {
+    if (Number(ao.slot) !== Number(bo.slot)) return false;
+    if (ao.player != null && bo.player != null) return ao.player === bo.player;
+    return true;
+  }
+  if ("mode" in ao || "mode" in bo) return Number(ao.mode) === Number(bo.mode);
+  if ("card" in ao || "card" in bo) return ao.card === bo.card;
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+}
+
+function actionsMatch(a: NeutralAction, b: NeutralAction): boolean {
+  if ("choose" in a && "choose" in b) {
+    return a.choose.player === b.choose.player && chooseOptionMatch(a.choose.option, b.choose.option);
+  }
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+}
+
 function legalIndex(game: WasmGame, act: NeutralAction): number {
   const legal = JSON.parse(game.legal()) as NeutralAction[];
-  const key = JSON.stringify(act);
-  const i = legal.findIndex((a) => JSON.stringify(a) === key);
+  const i = legal.findIndex((a) => actionsMatch(a, act));
   if (i >= 0) return i;
-  throw new Error(`review: action not legal ${key}`);
+  throw new Error(`review: action not legal ${JSON.stringify(act)}`);
 }
 
 export async function playBotTurnWithPool(
@@ -412,6 +445,7 @@ export async function playBotTurnWithPool(
   planSlot = 0,
   abort?: () => boolean,
 ): Promise<NeutralAction[]> {
+  if (!pool.copyPlanFromLive) throw new Error("review pool missing copyPlanFromLive");
   await pool.copyPlanFromLive(planSlot);
   const acts: NeutralAction[] = [];
   const hostSide = `review:${side}`;
@@ -444,6 +478,7 @@ async function applyActionsToPlanSlot(
   planSlot: number,
   abort?: () => boolean,
 ): Promise<void> {
+  if (!pool.copyPlanFromLive) throw new Error("review pool missing copyPlanFromLive");
   await pool.copyPlanFromLive(planSlot);
   const g = atStart.clone();
   try {
