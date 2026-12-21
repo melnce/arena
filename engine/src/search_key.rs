@@ -566,6 +566,22 @@ impl CanonicalBytes for Vec<CardInstance> {
     }
 }
 
+impl CanonicalBytes for [Option<CardInstance>; crate::state::FIELD_SIZE] {
+    fn canonical_bytes(&self) -> Vec<u8> {
+        let mut w = Writer::with_capacity(8 + 180 * crate::state::FIELD_SIZE);
+        for slot in self {
+            match slot {
+                Some(c) => {
+                    w.u8(1);
+                    hash_inst(&mut w, c);
+                }
+                None => w.u8(0),
+            }
+        }
+        w.buf
+    }
+}
+
 impl CanonicalBytes for Vec<CardId> {
     fn canonical_bytes(&self) -> Vec<u8> {
         let mut w = Writer::with_capacity(4 + 4 * self.len());

@@ -327,7 +327,7 @@ pub struct PlayerState {
     pub leader_mods: Memo<Vec<LeaderMod>>,
     pub crests: Memo<Vec<CrestInstance>>,
     pub hand: Memo<Vec<CardInstance>>,
-    pub field: [Option<CardInstance>; FIELD_SIZE],
+    pub field: Memo<[Option<CardInstance>; FIELD_SIZE]>,
     pub deck: Memo<Vec<CardInstance>>,
     pub cemetery: Memo<Vec<CardInstance>>,
     pub banished: Memo<Vec<CardInstance>>,
