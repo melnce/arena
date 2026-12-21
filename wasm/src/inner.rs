@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, HashMap};
 
 use arena_engine::{
     acting_player, apply, apply_neutral, board_info, bot_plan_view_key, bot_turn_still_active,
-    by_name, decode_engine_action, encode_engine_action, follow_index, hand_info, hash,
-    judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions, legal_actions_neutral,
-    mode_choice_info, names, new_game, own_turn_bot_decision, parse_h0_policy, plan_base_from_spec,
-    player_info, policy_rng, refuse_bestof, rollout_continues, snapshot_json, to_neutral, CardDb,
-    CardId, First, GameConfig, H0Job, NeutralAction, PlayerId, Policy, State,
+    by_name, decode_engine_action, encode_engine_action, endpts_phase, follow_index, hand_info,
+    hash, judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions,
+    legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision, parse_h0_policy,
+    plan_base_from_spec, player_info, policy_rng, refuse_bestof, rollout_continues, snapshot_json,
+    to_neutral, CardDb, CardId, First, GameConfig, H0Job, NeutralAction, PlayerId, Policy, State,
 };
 
 use crate::bundle::card_db;
@@ -310,6 +310,29 @@ impl GameInner {
             job: None,
         };
         Ok(())
+    }
+
+    pub fn plan_hash(&self, slot: Option<u32>) -> Result<String, String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, _me, _origin| hash(st).to_string())
+    }
+
+    pub fn plan_bot_turn_still_active(
+        &self,
+        player: &str,
+        slot: Option<u32>,
+    ) -> Result<bool, String> {
+        let me = parse_player(player)?;
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, _me, _origin| bot_turn_still_active(st, me))
+    }
+
+    pub fn endpts_phase_for(&self, player: Option<&str>) -> Result<u8, String> {
+        let me = match player {
+            Some(p) => parse_player(p)?,
+            None => acting_player(&self.state),
+        };
+        Ok(endpts_phase(&self.state, me))
     }
 
     pub fn apply_engine_action(&mut self, json: &str) -> Result<String, String> {

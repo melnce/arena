@@ -131,6 +131,14 @@ impl Game {
         self.inner.mode_choice_info().map_err(JsValue::from)
     }
 
+    /// `endpts_phase` (0..4) for `player` (`"a"` / `"b"`), or the acting seat.
+    #[wasm_bindgen(js_name = endptsPhase)]
+    pub fn endpts_phase(&self, player: Option<String>) -> Result<u8, JsValue> {
+        self.inner
+            .endpts_phase_for(player.as_deref())
+            .map_err(JsValue::from)
+    }
+
     /// Replace the live RNG. Canonical `hash` is unchanged.
     pub fn reseed(&mut self, seed: JsValue) -> Result<(), JsValue> {
         let seed = seed_from_js(&seed)?;
