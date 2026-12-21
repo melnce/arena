@@ -41,8 +41,9 @@ pub use determinize::{
     HreadDeal, HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S, HREAD_M_DEFAULT,
 };
 pub use encode::{
-    encode, encode_into, encode_version, encode_with_vocab, race_features, vocab, EncodingVersion,
-    Observation, BOARD_WIDTH, RACE_LEN, RACE_NAMES,
+    encode, encode_into, encode_sparse, encode_sparse_sabotage, encode_version, encode_with_vocab,
+    race_features, vocab, EncodingVersion, Observation, SparseObs, VocabTable, BOARD_WIDTH,
+    RACE_LEN, RACE_NAMES, SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD, SABOTAGE_SKIP_AMULET,
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
 pub use hand::{
@@ -55,10 +56,13 @@ pub use info::{
 };
 pub use lethal::{
     confirm_det_lethal_line, confirm_lethal_line_rerolled, forced_lethal, forced_lethal_accepting,
-    forced_lethal_det, lethal_action_kind, roll_confirm_seed, LethalActionKind, LethalVerdict,
+    forced_lethal_det, lethal_action_kind, roll_confirm_seed, set_lethal_use_snapshot_hash,
+    LethalActionKind, LethalVerdict,
 };
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
+#[doc(hidden)]
+pub use policy::{accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar};
 pub use policy::{
     action_plays_printed_one, action_plays_thestae, builtin_endpts, builtin_endpts_quick,
     builtin_endpts_v2, builtin_mullcards, builtin_mulligan, builtin_net, builtin_net_by_name,
@@ -98,7 +102,7 @@ pub use policy::{
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
-pub use snapshot::{hash, snapshot, snapshot_json};
+pub use snapshot::{hash, public_id, snapshot, snapshot_json};
 pub use state::{
     CardInstance, ChoiceNode, GameConfig, OpeningHands, PendingKind, Phase, PlayForm, PlayerState,
     State, TargetOpt, TurnEnd,

@@ -171,6 +171,34 @@ pub fn version() -> String {
     crate::bundle::version().to_string()
 }
 
+/// simd128 vs scalar of `accumulate` (hidden 7/8/32/64/65, lists of 0/1/300).
+#[wasm_bindgen(js_name = accumulateSimdMatchesScalar)]
+pub fn accumulate_simd_matches_scalar() -> bool {
+    use arena_engine::{accumulate_hidden, accumulate_hidden_scalar};
+    for hidden in [7usize, 8, 32, 64, 65] {
+        for n in [0usize, 1, 300] {
+            let cols: Vec<f32> = (0..n.max(1) * hidden)
+                .map(|i| ((i as i32 % 17) - 8) as f32 * 0.125)
+                .collect();
+            let items: Vec<(u32, f32)> = (0..n)
+                .map(|i| ((i % n.max(1)) as u32, ((i as i32 % 9) - 4) as f32 * 0.25))
+                .collect();
+            let mut scalar = vec![0.5f32; hidden];
+            accumulate_hidden_scalar(&mut scalar, &items, &cols);
+            let mut dispatch = vec![0.5f32; hidden];
+            accumulate_hidden(&mut dispatch, &items, &cols);
+            if scalar
+                .iter()
+                .zip(dispatch.iter())
+                .any(|(a, b)| a.to_bits() != b.to_bits())
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 pub(crate) fn seed_from_js(seed: &JsValue) -> Result<u64, JsValue> {
     if let Some(n) = seed.as_f64() {
         if n.is_finite() && n >= 0.0 {

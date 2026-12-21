@@ -277,6 +277,160 @@ pub fn hash(state: &State) -> u64 {
     w.0
 }
 
+/// Folded 128-bit multiply: one step per 8 bytes.
+struct IdHash(u64);
+
+impl IdHash {
+    #[inline]
+    fn put(&mut self, x: u64) {
+        let m =
+            u128::from(self.0 ^ x ^ 0x9E37_79B9_7F4A_7C15) * u128::from(0xD6E8_FEB8_6659_FD93u64);
+        self.0 = (m as u64) ^ ((m >> 64) as u64) ^ x.rotate_left(32);
+    }
+    #[inline]
+    fn two(&mut self, a: i32, b: i32) {
+        self.put(u64::from(a as u32) | (u64::from(b as u32) << 32));
+    }
+    fn text(&mut self, s: &str) {
+        self.put(s.len() as u64);
+        for c in s.as_bytes().chunks(8) {
+            let mut b = [0u8; 8];
+            b[..c.len()].copy_from_slice(c);
+            self.put(u64::from_le_bytes(b));
+        }
+    }
+}
+
+#[inline]
+fn card_mix(card: u32) -> u64 {
+    let mut z = u64::from(card).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x5851_F42D_4C95_7F2D;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// Order-free: a pile counts as a multiset of cards.
+#[inline]
+fn pile_id(cards: &[crate::state::CardInstance]) -> u64 {
+    cards.iter().fold(cards.len() as u64, |a, c| {
+        a.wrapping_add(card_mix(c.card.0))
+    })
+}
+
+fn vars_id(h: &mut IdHash, v: &BTreeMap<VarKey, i32>) {
+    for (k, n) in v {
+        if *n != 0 {
+            h.two(*k as i32 + 1, *n);
+        }
+    }
+    h.put(u64::MAX);
+}
+
+fn field_id(h: &mut IdHash, c: &crate::state::CardInstance) {
+    let t = &c.traits;
+    let mut bits = 0u64;
+    for (i, b) in [
+        t.ambush,
+        t.aura,
+        t.bane,
+        t.barrier,
+        t.cant_attack_followers,
+        t.cant_attack_leader,
+        t.cant_be_played,
+        t.drain,
+        t.ignores_ward,
+        t.intimidate,
+        t.rush,
+        t.storm,
+        t.ward,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        bits |= u64::from(b == Some(true)) << i;
+    }
+    bits |= u64::from(t.cant_be_destroyed_by_abilities == Some(true) && !c.is_earth_sigil()) << 13;
+    bits |= u64::from(can_attack_now(c)) << 14;
+    bits |= u64::from(c.evolved) << 15;
+    bits |= u64::from(c.super_evolved) << 16;
+    bits |= u64::from(c.countdown.is_some()) << 17;
+    h.put(u64::from(c.card.0) | (bits << 32));
+    h.two(c.attack, c.defense);
+    h.two(c.max_defense, c.flags.attacks_left);
+    h.two(
+        c.countdown.unwrap_or(0),
+        if c.is_clue() && c.clue_count > 0 {
+            c.clue_count
+        } else {
+            0
+        },
+    );
+    vars_id(h, &c.vars);
+    if !c.granted.is_empty() {
+        if let Some(tags) = granted_tags(c) {
+            for t in &tags {
+                h.text(t);
+            }
+        }
+    }
+    h.put(u64::MAX - 1);
+}
+
+fn player_id(h: &mut IdHash, p: &PlayerState, track_engage_history: bool) {
+    h.put(pile_id(&p.banished));
+    h.put(pile_id(&p.cemetery));
+    h.put(pile_id(&p.deck));
+    h.two(p.combo, p.earth);
+    h.two(p.ep, p.evolves_used);
+    h.two(p.faith, p.leader_defense);
+    h.two(p.leader_max, p.pp);
+    h.two(i32::from(p.bonus_pp.active), p.pp_max);
+    h.two(p.rally, p.sep);
+    h.two(p.shadows, p.crests.len() as i32);
+    if track_engage_history {
+        h.two(
+            i32::from(p.engaged_amulet_this_turn),
+            i32::from(p.engaged_clue_amulet_this_turn),
+        );
+    }
+    for c in p.crests.iter() {
+        h.two(c.countdown.unwrap_or(0), i32::from(c.countdown.is_some()));
+        h.text(&c.id);
+    }
+    for slot in p.field.iter() {
+        match slot {
+            Some(c) => field_id(h, c),
+            None => h.put(7),
+        }
+    }
+    h.put(p.hand.len() as u64);
+    for c in p.hand.iter() {
+        h.two(c.card.0 as i32, c.cost);
+        h.two(c.skybound, 0);
+        vars_id(h, &c.vars);
+    }
+}
+
+/// Equality key of the snapshot: equal exactly when [`hash`] is equal (up to 64-bit collisions), without building
+/// the snapshot or its JSON. Identity only, never a seed.
+pub fn public_id(state: &State) -> u64 {
+    let mut h = IdHash(0x1234_5678_9ABC_DEF1);
+    let phase = match &state.phase {
+        Phase::Mulligan { .. } => 1u64,
+        Phase::Main | Phase::Combat => 2,
+        Phase::Choice { .. } => 3,
+        Phase::End => 4,
+        Phase::Terminal => 5,
+    };
+    let winner = state.winner.map_or(0u64, |w| 1 + w as u64);
+    h.put(state.active as u64 | (phase << 8) | (winner << 16) | (u64::from(state.turn) << 32));
+    h.put(u64::from(state.track_engage_history));
+    for p in &state.players {
+        player_id(&mut h, p, state.track_engage_history);
+    }
+    h.0
+}
+
 /// The old route, kept to check [`hash`] against: `serde_json::Value`, sorted, serialized, then FNV-1a.
 pub fn hash_via_value(state: &State) -> u64 {
     let json = snapshot_json(state);

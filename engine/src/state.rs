@@ -110,6 +110,10 @@ pub struct InstStatic {
     pub tribes: Vec<Tribe>,
     /// Card prints `Fuse:` — for `filter.hasFuse` (Socialite `11072110`).
     pub has_fuse: bool,
+    /// Printed cost / attack / defence from the card db; zone bonuses read these instead of `CardDb::card`.
+    pub printed_cost: i32,
+    pub printed_attack: i32,
+    pub printed_defense: i32,
 }
 
 /// A `grantTraits` that expires at a turn boundary.
@@ -147,6 +151,9 @@ impl CardInstance {
                 printed_tags: card.printed_trigger_tags(),
                 tribes: card.tribes().to_vec(),
                 has_fuse: card.fuse().is_some(),
+                printed_cost: card.cost(),
+                printed_attack: card.attack(),
+                printed_defense: card.defense(),
             }),
             flags: InstanceFlags {
                 ambush_active: ambush,
