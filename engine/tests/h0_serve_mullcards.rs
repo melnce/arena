@@ -45,16 +45,32 @@ fn drop_key(spec: &str, key: &str) -> String {
     format!("h0:{}", parts.join(","))
 }
 
+fn drop_follow_keys(spec: &str) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("");
+            !key.starts_with("plan")
+                && !key.starts_with("round")
+                && !key.starts_with("bestof")
+                && !p.is_empty()
+        })
+        .collect();
+    format!("h0:{}", parts.join(","))
+}
+
 fn cheap(spec: &str) -> String {
+    // Mulligan identity only needs the opening mask. Full/Max now carry
+    // plans/rounds/hand; those would search instead of scoring the leaf mull.
     patch_h0_spec(
-        spec,
+        &drop_key(&drop_follow_keys(spec), "hand"),
         &[
             ("nodes", "64"),
             ("k", "2"),
             ("threads", "1"),
-            ("bestof", "1"),
-            ("plans", "0"),
-            ("rounds", "0"),
             ("tkill", "0"),
             ("tkroll", "0"),
             ("hbcheck", "0"),

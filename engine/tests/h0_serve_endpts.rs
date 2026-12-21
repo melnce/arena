@@ -36,9 +36,29 @@ fn patch_h0_spec(spec: &str, patches: &[(&str, &str)]) -> String {
     format!("h0:{}", parts.join(","))
 }
 
+fn drop_follow_and_hand(spec: &str) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("");
+            !key.starts_with("plan")
+                && !key.starts_with("round")
+                && !key.starts_with("bestof")
+                && key != "hand"
+                && !p.is_empty()
+        })
+        .collect();
+    format!("h0:{}", parts.join(","))
+}
+
 fn cheap(spec: &str) -> String {
+    // Decisions only need the endpts table. Full strength now carries
+    // plans/rounds/hand; those keys make a search, not an endpts check.
     patch_h0_spec(
-        spec,
+        &drop_follow_and_hand(spec),
         &[
             ("nodes", "400"),
             ("k", "1"),
@@ -48,8 +68,6 @@ fn cheap(spec: &str) -> String {
             ("hbcheck", "0"),
             ("hbk", "0"),
             ("lostrank", "0"),
-            ("plans", "0"),
-            ("rounds", "0"),
         ],
     )
 }
