@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { stripPlanFollowKeys } from "../src/policy-labels.ts";
 import { openSettings, turnState } from "./helpers.ts";
 
 const SPIN = "localbot=0&botworkerspin=12000";
@@ -40,7 +41,7 @@ async function startVsBot(
   await page.locator("#humanSideSelect").selectOption(opts.human ?? "a");
   await page.locator("#blueDeckSelect").selectOption("basic-forest");
   await page.locator("#redDeckSelect").selectOption("basic-rune");
-  const policy = opts.botPolicy ?? readServeStrong();
+  const policy = opts.botPolicy ?? stripPlanFollowKeys(readServeStrong());
   await page.locator("#vsBotPolicy").selectOption(policy);
   const human = opts.human ?? "a";
   const other = human === "b" ? "#policyASelect" : "#policyBSelect";
@@ -185,7 +186,7 @@ test("main-thread fallback shows busy overlay and blocks end turn", async ({ pag
     seed: "9040",
     first: "b",
     human: "a",
-    botPolicy: readServeStrong(),
+    botPolicy: stripPlanFollowKeys(readServeStrong()),
     skipBoot: true,
   });
   await confirmMulligans(page);

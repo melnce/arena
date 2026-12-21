@@ -20,7 +20,6 @@ import {
   setTestGuardAfterPlanSteps,
   specBestof,
   specBestofk,
-  stripBestofKeys,
   type BestofJobResult,
   type BestofJobTarget,
   type BestofPool,
@@ -33,6 +32,7 @@ import {
   specPlans,
 } from "./plans-driver.ts";
 import { maxTurnGuardFired } from "./max-turn-guard.ts";
+import { stripPlanFollowKeys } from "./policy-labels.ts";
 
 export {
   bestofThinkingProgress,
@@ -1399,7 +1399,7 @@ async function decideBestofWithRetry(
   seed: string,
 ): Promise<WorkerDecideResult> {
   const W = Math.max(1, configuredBotCores());
-  const searchFallback = __SERVED_STRONG__;
+  const searchFallback = stripPlanFollowKeys(__SERVED_STRONG__);
   const attempt = async (retry: boolean, cores: number): Promise<WorkerDecideResult> => {
     ensureWorkerPool(cores);
     poolBusy = cores;
@@ -1448,7 +1448,7 @@ async function decideBestofWithRetry(
 }
 
 function stripBestofKeysHeld(spec: string): string {
-  return stripBestofKeys(spec);
+  return stripPlanFollowKeys(spec);
 }
 
 async function decidePlansWithRetry(

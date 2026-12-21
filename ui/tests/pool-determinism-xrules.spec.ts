@@ -56,7 +56,7 @@ test.describe("served Full / Max + xrules=thestae1 pool vs native", () => {
   test.setTimeout(10_800_000);
 
   for (const [label, policy] of [
-    ["Full strength", specs.strong],
+    ["Full strength without plans", specs.strongNoPlans],
     ["Max without bestof", specs.maxNoBestof],
   ] as const) {
     test(`${label}: one-copy + captures identical at pool 1/4/8 and native`, async ({

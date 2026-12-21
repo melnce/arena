@@ -92,6 +92,7 @@ import {
   CUSTOM_SPEC_MENU_VALUE,
   POLICY_CHEAT_H0,
   POLICY_STRONG_H0,
+  FULL_STRENGTH_TIME_HINT,
   policyOptionLabel,
   resolveStoredBotPolicy,
   servedFullStrengthTitle,
@@ -1353,7 +1354,12 @@ function populatePolicies(): void {
       if (n === "h0") {
         appendPolicyOption(sel, STRONG_H0, label(STRONG_H0), STRONG_H0_TITLE);
         appendPolicyOption(sel, CHEAT_H0, label(CHEAT_H0), CHEAT_H0_TITLE);
-        appendPolicyOption(sel, __SERVED_STRONG__, label(__SERVED_STRONG__), servedFullStrengthTitle(__SERVED_STRONG__));
+        appendPolicyOption(
+          sel,
+          __SERVED_STRONG__,
+          label(__SERVED_STRONG__),
+          `${FULL_STRENGTH_TIME_HINT} ${servedFullStrengthTitle(__SERVED_STRONG__)}`,
+        );
         appendPolicyOption(
           sel,
           __SERVED_MAX__,

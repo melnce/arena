@@ -1,0 +1,141 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+import { boot, bodyFromLog, readServeSpecs, type ReplayLog } from "./pool-determinism-helpers.ts";
+
+const FIXTURE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "fixtures/pool-determinism-captures.json",
+);
+
+type CapturePos = ReplayLog & {
+  id: string;
+  botSeed: string;
+  humanSide?: "a" | "b";
+};
+
+const { positions } = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as { positions: CapturePos[] };
+const { strong: SERVED_STRONG } = readServeSpecs();
+
+function patchSpec(spec: string, patches: Record<string, string>): string {
+  const parts = spec
+    .slice(3)
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (const [k, v] of Object.entries(patches)) {
+    const i = parts.findIndex((p) => p.split("=")[0] === k);
+    if (i >= 0) parts[i] = `${k}=${v}`;
+    else parts.push(`${k}=${v}`);
+  }
+  return `h0:${parts.join(",")}`;
+}
+
+/** Served Full strength keys (built-ins, plans, rounds) at a CI-safe node budget. */
+function cheapServedStrong(spec: string): string {
+  return patchSpec(spec, {
+    nodes: "80",
+    k: "2",
+    threads: "1",
+    tkill: "0",
+    tkroll: "0",
+    hbcheck: "0",
+    hbk: "0",
+    okill: "0",
+    lostrank: "0",
+    plans: "8",
+    planw: "4",
+    roundw: "8",
+  });
+}
+
+async function nativePlayBotTurn(
+  page: import("@playwright/test").Page,
+  pos: CapturePos,
+  policy: string,
+  botSide: string,
+): Promise<unknown[]> {
+  await boot(page, "localbot=0&botworker=0");
+  await page.evaluate((replay) => {
+    window.__arena!.loadLog({
+      v: 1,
+      kind: "replay-log",
+      seed: String(replay.seed),
+      deckA: replay.deckA,
+      deckB: replay.deckB,
+      first: replay.first,
+      actions: replay.actions,
+    });
+  }, pos);
+  return page.evaluate(
+    ({ policy: pol, seed, side }) => {
+      const actions: unknown[] = [];
+      let s = BigInt(seed);
+      const startTurn = document.getElementById("turnCounter")?.getAttribute("data-turn");
+      for (let i = 0; i < 40; i++) {
+        const tc = document.getElementById("turnCounter");
+        const phase = tc?.getAttribute("data-phase") ?? "";
+        const acting = tc?.getAttribute("data-acting") ?? "";
+        const turn = tc?.getAttribute("data-turn");
+        if (phase === "terminal" || acting !== side || turn !== startTurn) break;
+        const act = JSON.parse(window.__arena!.botAction(pol, s.toString())) as unknown;
+        window.__arena!.apply(act);
+        actions.push(act);
+        s += 1n;
+      }
+      return actions;
+    },
+    { policy, seed: pos.botSeed, side: botSide },
+  );
+}
+
+test("served Full strength parses in the browser (built-ins, plans, rounds)", async ({ page }) => {
+  await boot(page, "localbot=0");
+  const served = await page.evaluate(() => window.__arena!.servedStrong());
+  expect(served).toBe(SERVED_STRONG);
+  expect(served).toContain("plans=16");
+  expect(served).toContain("planw=24");
+  expect(served).toContain("rounds=2");
+  expect(served).toContain("roundw=64");
+  expect(served).toContain("endpts=h0-endpts-v2");
+  expect(served).toContain("hand=h0-hand-v1");
+  expect(served).toContain("roundbot=h0-quick-v1");
+  expect(served.includes(".json")).toBe(false);
+});
+
+test("one own turn: cheapened served Full, native vs plan driver 1w/8w", async ({ page }) => {
+  test.setTimeout(300_000);
+  const pos = positions[0];
+  expect(pos).toBeTruthy();
+  const spec = cheapServedStrong(SERVED_STRONG);
+  expect(spec).toContain("endpts=h0-endpts-v2");
+  expect(spec).toContain("hand=h0-hand-v1");
+  expect(spec).toContain("roundbot=h0-quick-v1");
+  expect(spec).toContain("plans=8");
+  expect(spec).toContain("rounds=2");
+  const side = pos.humanSide === "a" ? "b" : "a";
+  const native = await nativePlayBotTurn(page, pos, spec, side);
+  expect(native.length, "need a complete own turn").toBeGreaterThan(0);
+
+  const byCores: unknown[][] = [];
+  for (const cores of [1, 8]) {
+    await boot(page, `localbot=0&botcores=${cores}`);
+    const body = await bodyFromLog(page, pos);
+    const out = await page.evaluate(
+      async ({ body: b, policy, seed, cores: n, botSide }) => {
+        return window.__arena!.benchPlayBotTurn(b, policy, seed, n, botSide);
+      },
+      {
+        body,
+        policy: spec,
+        seed: pos.botSeed,
+        cores,
+        botSide: side,
+      },
+    );
+    byCores.push(out.decisions.map((d) => d.action));
+  }
+  expect(byCores[0], "1 worker vs native").toEqual(native);
+  expect(byCores[1], "8 workers vs native").toEqual(native);
+});
