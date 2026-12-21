@@ -1,5 +1,7 @@
 //! `apply` / `legal_actions` / `new_game`. Every rule cites its source.
 
+use std::cell::RefCell;
+
 use crate::action::{from_neutral, to_neutral, Action};
 use crate::card::{
     Ability, AbilityZone, Amount, Card, CardId, CardKind, CardSource, ChooseBy, ChooseOption,
@@ -33,6 +35,11 @@ use crate::trace::{NeutralAction, Pick, PickChose, PickWhat};
 /// "for each". `true` = once per Fuse action that includes ≥1 amulet.
 /// `false` = once per amulet partner fused in the action (pre-ruling alternate).
 pub const FUSE_AMULET_TRIGGERS_ONCE_PER_ACTION: bool = true;
+
+thread_local! {
+    static LEGAL_SCRATCH: RefCell<Vec<Action>> = const { RefCell::new(Vec::new()) };
+    static EVENT_SCRATCH: RefCell<Vec<Event>> = const { RefCell::new(Vec::new()) };
+}
 
 // =========================================================================
 // Construction
@@ -353,12 +360,20 @@ fn discard_is_hidden(db: &CardDb, card: CardId) -> bool {
 
 /// Deterministic, stable order, never mutates, empty iff terminal.
 pub fn legal_actions(db: &CardDb, state: &State) -> Vec<Action> {
+    LEGAL_SCRATCH.with(|slot| {
+        let mut buf = slot.borrow_mut();
+        buf.clear();
+        fill_legal(db, state, &mut buf);
+        buf.clone()
+    })
+}
+
+fn fill_legal(db: &CardDb, state: &State, out: &mut Vec<Action>) {
     if state.winner.is_some() || matches!(state.phase, Phase::Terminal) {
-        return Vec::new();
+        return;
     }
     match &state.phase {
         Phase::Mulligan { .. } => {
-            let mut out = Vec::with_capacity(16);
             for mask in 0..16u8 {
                 let mut swap = [false; 4];
                 for (i, bit) in swap.iter_mut().enumerate() {
@@ -366,17 +381,16 @@ pub fn legal_actions(db: &CardDb, state: &State) -> Vec<Action> {
                 }
                 out.push(Action::MulliganConfirm { swap });
             }
-            out
         }
-        Phase::Choice { .. } => legal_choice(state),
-        Phase::Main | Phase::Combat => legal_main(db, state),
-        Phase::End | Phase::Terminal => Vec::new(),
+        Phase::Choice { .. } => fill_legal_choice(state, out),
+        Phase::Main | Phase::Combat => fill_legal_main(db, state, out),
+        Phase::End | Phase::Terminal => {}
     }
 }
 
-fn legal_choice(state: &State) -> Vec<Action> {
+fn fill_legal_choice(state: &State, out: &mut Vec<Action>) {
     let Phase::Choice { node, .. } = &state.phase else {
-        return Vec::new();
+        return;
     };
     let raw: Vec<Action> = match node {
         ChoiceNode::Targets { options, .. } | ChoiceNode::MultiPick { options, .. } => {
@@ -410,7 +424,6 @@ fn legal_choice(state: &State) -> Vec<Action> {
     // one id to the lowest position (docs/trace-format.md). Without this,
     // a policy can pick a later copy, emit `{card: id}`, and replay takes
     // the first copy — self-consistency then diverges on hand order.
-    let mut out = Vec::new();
     let mut seen = Vec::new();
     for a in raw {
         let n = to_neutral(state, &a);
@@ -419,14 +432,12 @@ fn legal_choice(state: &State) -> Vec<Action> {
             out.push(a);
         }
     }
-    out
 }
 
-fn legal_main(db: &CardDb, state: &State) -> Vec<Action> {
+fn fill_legal_main(db: &CardDb, state: &State, out: &mut Vec<Action>) {
     let me = state.active;
     let p = state.player(me);
     let static_in_play = board_has_static_suppressor(db, state);
-    let mut out = Vec::with_capacity(32);
     for (i, inst) in p.hand.iter().enumerate() {
         if playable(db, state, me, i, inst, static_in_play) {
             out.push(Action::Play { hand: i as u8 });
@@ -469,7 +480,6 @@ fn legal_main(db: &CardDb, state: &State) -> Vec<Action> {
         }
     }
     out.push(Action::EndTurn);
-    out
 }
 
 /// Second-player Bonus PP is a **toggle** (old engine `canToggleSecondPlayerBonusPp`).
@@ -1038,7 +1048,11 @@ pub fn apply(db: &CardDb, state: &mut State, action: Action) -> Result<Vec<Event
             return Err(Illegal::NotLegal);
         }
     }
-    apply_after_check(db, state, action)
+    with_event_scratch(|events| {
+        apply_after_check(db, state, action, events)?;
+        let cap = events.capacity().max(16);
+        Ok(std::mem::replace(events, Vec::with_capacity(cap)))
+    })
 }
 
 /// [`apply`] for an action the caller took from `legal_actions(db, state)` of this very state: the same result,
@@ -1055,41 +1069,51 @@ pub fn apply_known_legal(
         legal_actions(db, state).contains(&action),
         "apply_known_legal: {action:?} is not legal here"
     );
-    apply_after_check(db, state, action)
+    with_event_scratch(|events| {
+        apply_after_check(db, state, action, events)?;
+        // Search discards events; keep the buffer in TLS.
+        Ok(Vec::new())
+    })
+}
+
+fn with_event_scratch<R>(f: impl FnOnce(&mut Vec<Event>) -> R) -> R {
+    EVENT_SCRATCH.with(|slot| {
+        let mut events = slot.borrow_mut();
+        events.clear();
+        f(&mut events)
+    })
 }
 
 fn apply_after_check(
     db: &CardDb,
     state: &mut State,
     action: Action,
-) -> Result<Vec<Event>, Illegal> {
+    events: &mut Vec<Event>,
+) -> Result<(), Illegal> {
     state.picks.clear();
     state.bindings.clear();
-    let mut events = Vec::new();
     match action {
-        Action::MulliganConfirm { swap } => apply_mulligan(db, state, swap, &mut events)?,
-        Action::Play { hand } => apply_play(db, state, hand, &mut events)?,
-        Action::Attack { attacker, target } => {
-            apply_attack(db, state, attacker, target, &mut events)?
-        }
+        Action::MulliganConfirm { swap } => apply_mulligan(db, state, swap, events)?,
+        Action::Play { hand } => apply_play(db, state, hand, events)?,
+        Action::Attack { attacker, target } => apply_attack(db, state, attacker, target, events)?,
         Action::Evolve { slot, super_evolve } => {
             let who = state.active;
-            apply_evolve_action(db, state, who, slot, super_evolve, false, &mut events)?;
+            apply_evolve_action(db, state, who, slot, super_evolve, false, events)?;
         }
-        Action::Engage { slot } => apply_engage(db, state, slot, &mut events)?,
-        Action::Fuse { host } => apply_fuse_start(db, state, host, &mut events)?,
-        Action::BonusPp => apply_bonus(state, &mut events)?,
-        Action::Choose(i) => apply_choose(db, state, i, &mut events)?,
-        Action::Confirm => apply_confirm(db, state, &mut events)?,
-        Action::EndTurn => apply_end_turn(db, state, &mut events)?,
+        Action::Engage { slot } => apply_engage(db, state, slot, events)?,
+        Action::Fuse { host } => apply_fuse_start(db, state, host, events)?,
+        Action::BonusPp => apply_bonus(state, events)?,
+        Action::Choose(i) => apply_choose(db, state, i, events)?,
+        Action::Confirm => apply_confirm(db, state, events)?,
+        Action::EndTurn => apply_end_turn(db, state, events)?,
     }
-    drain_until_quiet(db, state, &mut events)?;
+    drain_until_quiet(db, state, events)?;
     // Bindings are per-resolution. Choice is the only pause mid-list;
     // Mulligan / Main / Combat / End / Terminal have finished the action.
     if !matches!(state.phase, Phase::Choice { .. }) {
         state.bindings.clear();
     }
-    Ok(events)
+    Ok(())
 }
 
 /// Apply a recorded `NeutralAction`, including an old-engine completed fuse
