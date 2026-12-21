@@ -1,19 +1,8 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { stripPlanFollowKeys } from "../src/policy-labels.ts";
+import { POLICY_STRONG_H0 } from "../src/policy-labels.ts";
 import { openSettings, turnState } from "./helpers.ts";
 
 const SPIN = "localbot=0&botworkerspin=12000";
-
-function readServeStrong(): string {
-  const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
-  const text = fs.readFileSync(servePath, "utf8");
-  const m = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
-  if (!m) throw new Error("DEFAULT_STRONG missing");
-  return m[1];
-}
 
 async function boot(page: Page, query = "") {
   await page.goto(`/${query ? `?${query}` : ""}`);
@@ -41,7 +30,7 @@ async function startVsBot(
   await page.locator("#humanSideSelect").selectOption(opts.human ?? "a");
   await page.locator("#blueDeckSelect").selectOption("basic-forest");
   await page.locator("#redDeckSelect").selectOption("basic-rune");
-  const policy = opts.botPolicy ?? stripPlanFollowKeys(readServeStrong());
+  const policy = opts.botPolicy ?? POLICY_STRONG_H0;
   await page.locator("#vsBotPolicy").selectOption(policy);
   const human = opts.human ?? "a";
   const other = human === "b" ? "#policyASelect" : "#policyBSelect";
@@ -186,7 +175,7 @@ test("main-thread fallback shows busy overlay and blocks end turn", async ({ pag
     seed: "9040",
     first: "b",
     human: "a",
-    botPolicy: stripPlanFollowKeys(readServeStrong()),
+    botPolicy: POLICY_STRONG_H0,
     skipBoot: true,
   });
   await confirmMulligans(page);
