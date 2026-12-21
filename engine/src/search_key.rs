@@ -10,11 +10,9 @@ use crate::state::{
     PlayPickState, PlayPickStep, PlayerState, QueuedTrigger, SourceRef, State, TargetOpt,
     TempTraitGrant, WorkFrame,
 };
-use crate::trace::fnv1a64;
 
-/// Canonical bytes of every field that can change the future, excluding `State.rng`.
-fn canonical_bytes(state: &State) -> Vec<u8> {
-    let mut w = Writer::new();
+/// Stream the same canonical bytes as the old concatenated walk, excluding `State.rng`.
+fn write_canonical(w: &mut Writer, state: &State) {
     w.u8(state.active as u8);
     w.u8(state.first as u8);
     w.u32(state.turn);
@@ -25,7 +23,7 @@ fn canonical_bytes(state: &State) -> Vec<u8> {
         }
         None => w.u8(0),
     }
-    hash_phase(&mut w, &state.phase);
+    hash_phase(w, &state.phase);
     w.u64(state.step_counter);
     w.u32(state.next_instance);
     w.u32(state.crest_order);
@@ -34,7 +32,7 @@ fn canonical_bytes(state: &State) -> Vec<u8> {
         w.u32(state.crest_step2_lost.len() as u32);
         for (who, c) in &state.crest_step2_lost {
             w.u8(*who as u8);
-            hash_crest(&mut w, c);
+            hash_crest(w, c);
         }
     }
     w.bool(state.suppress_last_words);
@@ -50,7 +48,7 @@ fn canonical_bytes(state: &State) -> Vec<u8> {
             w.u8(1);
             w.u32(rx.len() as u32);
             for q in rx {
-                hash_queued(&mut w, state, q);
+                hash_queued(w, state, q);
             }
         }
         None => w.u8(0),
@@ -58,18 +56,18 @@ fn canonical_bytes(state: &State) -> Vec<u8> {
     match &state.play_picks {
         Some(picks) => {
             w.u8(1);
-            hash_play_picks(&mut w, picks);
+            hash_play_picks(w, picks);
         }
         None => w.u8(0),
     }
     match &state.pending_play_choices {
         Some(p) => {
             w.u8(1);
-            hash_pending_play_choices(&mut w, state, p);
+            hash_pending_play_choices(w, state, p);
         }
         None => w.u8(0),
     }
-    hash_opt_target(&mut w, state.event_subject.as_ref());
+    hash_opt_target(w, state.event_subject.as_ref());
     w.u32(state.invoked_ids.len() as u32);
     for id in &state.invoked_ids {
         w.card(*id);
@@ -91,8 +89,8 @@ fn canonical_bytes(state: &State) -> Vec<u8> {
     w.bool(state.attack_target_is_leader);
     w.bool(state.bind_append);
     w.bool(state.attacking_follower);
-    hash_opt_target(&mut w, state.combat_opposing.as_ref());
-    hash_opt_target(&mut w, state.combat_attacker.as_ref());
+    hash_opt_target(w, state.combat_opposing.as_ref());
+    hash_opt_target(w, state.combat_attacker.as_ref());
     match state.combat_defender_id {
         Some(n) => {
             w.u8(1);
@@ -101,7 +99,7 @@ fn canonical_bytes(state: &State) -> Vec<u8> {
         None => w.u8(0),
     }
     for p in &state.players {
-        hash_player(&mut w, p, state.track_engage_history);
+        hash_player(w, p, state.track_engage_history);
     }
     w.u32(state.picks.len() as u32);
     for pick in &state.picks {
@@ -109,32 +107,35 @@ fn canonical_bytes(state: &State) -> Vec<u8> {
     }
     w.u32(state.pending_work.len() as u32);
     for frame in &state.pending_work {
-        hash_work(&mut w, state, frame);
+        hash_work(w, state, frame);
     }
     w.u32(state.queue.len() as u32);
     for q in &state.queue {
-        hash_queued(&mut w, state, q);
+        hash_queued(w, state, q);
     }
     w.u32(state.bindings.len() as u32);
     for (k, refs) in &state.bindings {
         w.str(k);
         w.u32(refs.len() as u32);
         for r in refs {
-            hash_bound(&mut w, r);
+            hash_bound(w, r);
         }
     }
-    w.buf
 }
 
 /// FNV-1a 64 of every field that can change the future, excluding `State.rng`.
 pub fn search_key(state: &State) -> u64 {
-    fnv1a64(&canonical_bytes(state))
+    let mut w = Writer::fnv();
+    write_canonical(&mut w, state);
+    w.fnv
 }
 
 /// xxh3 64 of the same canonical walk as [`search_key`]. Identity only
 /// (line repetition and transposition); not a seed.
 pub fn search_key_id(state: &State) -> u64 {
-    xxhash_rust::xxh3::xxh3_64(&canonical_bytes(state))
+    let mut w = Writer::xxh();
+    write_canonical(&mut w, state);
+    w.xxh.expect("xxh writer").digest()
 }
 
 /// Key for forced_lethal's cycle check and transposition set: the public snapshot hash at a quiescent state,
@@ -147,7 +148,7 @@ pub(crate) fn lethal_key_with(state: &State, public: u64) -> u64 {
     if is_lethal_quiescent(state) {
         return public;
     }
-    let mut w = Writer::new();
+    let mut w = Writer::fnv();
     w.u64(public);
     w.u8(state.active as u8);
     w.u8(state.first as u8);
@@ -239,7 +240,7 @@ pub(crate) fn lethal_key_with(state: &State, public: u64) -> u64 {
             hash_bound(&mut w, r);
         }
     }
-    fnv1a64(&w.buf)
+    w.fnv
 }
 
 fn is_lethal_quiescent(state: &State) -> bool {
@@ -293,63 +294,137 @@ fn hash_phase_lethal(w: &mut Writer, phase: &Phase) {
 }
 
 struct Writer {
+    /// Zone-memo builder only. Empty while hashing a whole state.
     buf: Vec<u8>,
+    fnv: u64,
+    xxh: Option<xxhash_rust::xxh3::Xxh3>,
+    hashing: bool,
+    want_fnv: bool,
+    /// Length-prefixed json/debug payload while hashing.
+    scratch: Vec<u8>,
 }
 
 impl Writer {
-    fn new() -> Self {
+    const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const FNV_PRIME: u64 = 0x0100_0000_01b3;
+
+    fn fnv() -> Self {
         Self {
-            buf: Vec::with_capacity(4096),
+            buf: Vec::new(),
+            fnv: Self::FNV_OFFSET,
+            xxh: None,
+            hashing: true,
+            want_fnv: true,
+            scratch: Vec::new(),
         }
     }
+
+    fn xxh() -> Self {
+        Self {
+            buf: Vec::new(),
+            fnv: Self::FNV_OFFSET,
+            xxh: Some(xxhash_rust::xxh3::Xxh3::new()),
+            hashing: true,
+            want_fnv: false,
+            scratch: Vec::new(),
+        }
+    }
+
+    fn write(&mut self, b: &[u8]) {
+        if self.hashing {
+            if self.want_fnv {
+                let mut h = self.fnv;
+                for &x in b {
+                    h ^= x as u64;
+                    h = h.wrapping_mul(Self::FNV_PRIME);
+                }
+                self.fnv = h;
+            }
+            if let Some(xxh) = self.xxh.as_mut() {
+                xxh.update(b);
+            }
+        } else {
+            self.buf.extend_from_slice(b);
+        }
+    }
+
     fn u8(&mut self, v: u8) {
-        self.buf.push(v);
+        self.write(&[v]);
     }
     fn bool(&mut self, v: bool) {
-        self.buf.push(u8::from(v));
+        self.write(&[u8::from(v)]);
     }
     fn u32(&mut self, v: u32) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.write(&v.to_le_bytes());
     }
     fn i32(&mut self, v: i32) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.write(&v.to_le_bytes());
     }
     fn u64(&mut self, v: u64) {
-        self.buf.extend_from_slice(&v.to_le_bytes());
+        self.write(&v.to_le_bytes());
     }
     fn str(&mut self, s: &str) {
         self.u32(s.len() as u32);
-        self.buf.extend_from_slice(s.as_bytes());
+        self.write(s.as_bytes());
     }
     fn card(&mut self, id: CardId) {
         self.u32(id.0);
     }
     /// The same bytes as `self.bytes(&serde_json::to_vec(v).unwrap_or_default())`, without the temporary `Vec`.
     fn json<T: serde::Serialize + ?Sized>(&mut self, v: &T) {
-        let at = self.buf.len();
-        self.buf.extend_from_slice(&[0; 4]);
-        if serde_json::to_writer(&mut self.buf, v).is_err() {
-            self.buf.truncate(at + 4);
+        if !self.hashing {
+            let at = self.buf.len();
+            self.buf.extend_from_slice(&[0; 4]);
+            if serde_json::to_writer(&mut self.buf, v).is_err() {
+                self.buf.truncate(at + 4);
+            }
+            let n = (self.buf.len() - at - 4) as u32;
+            self.buf[at..at + 4].copy_from_slice(&n.to_le_bytes());
+            return;
         }
-        let n = (self.buf.len() - at - 4) as u32;
-        self.buf[at..at + 4].copy_from_slice(&n.to_le_bytes());
+        self.scratch.clear();
+        if serde_json::to_writer(&mut self.scratch, v).is_err() {
+            self.scratch.clear();
+        }
+        let n = self.scratch.len() as u32;
+        let payload = std::mem::take(&mut self.scratch);
+        self.u32(n);
+        self.write(&payload);
+        self.scratch = payload;
+        self.scratch.clear();
     }
     fn raw(&mut self, b: &[u8]) {
-        self.buf.extend_from_slice(b);
+        self.write(b);
     }
     fn with_capacity(n: usize) -> Self {
         Self {
             buf: Vec::with_capacity(n),
+            fnv: Self::FNV_OFFSET,
+            xxh: None,
+            hashing: false,
+            want_fnv: false,
+            scratch: Vec::new(),
         }
     }
     /// The same bytes as `self.bytes(format!("{v:?}").as_bytes())`, without the temporary `String`.
     fn debug<T: std::fmt::Debug + ?Sized>(&mut self, v: &T) {
         use std::io::Write as _;
-        let at = self.buf.len();
-        self.buf.extend_from_slice(&[0; 4]);
-        write!(self.buf, "{v:?}").expect("write to Vec");
-        let n = (self.buf.len() - at - 4) as u32;
-        self.buf[at..at + 4].copy_from_slice(&n.to_le_bytes());
+        if !self.hashing {
+            let at = self.buf.len();
+            self.buf.extend_from_slice(&[0; 4]);
+            write!(self.buf, "{v:?}").expect("write to Vec");
+            let n = (self.buf.len() - at - 4) as u32;
+            self.buf[at..at + 4].copy_from_slice(&n.to_le_bytes());
+            return;
+        }
+        self.scratch.clear();
+        write!(self.scratch, "{v:?}").expect("write to Vec");
+        let n = self.scratch.len() as u32;
+        let payload = std::mem::take(&mut self.scratch);
+        self.u32(n);
+        self.write(&payload);
+        self.scratch = payload;
+        self.scratch.clear();
     }
 }
 
@@ -521,15 +596,7 @@ fn hash_player(w: &mut Writer, p: &PlayerState, track_engage_history: bool) {
     w.raw(p.leader_mods.canonical());
     w.raw(p.crests.canonical());
     w.raw(p.hand.canonical());
-    for slot in &p.field {
-        match slot {
-            Some(c) => {
-                w.u8(1);
-                hash_inst(w, c);
-            }
-            None => w.u8(0),
-        }
-    }
+    w.raw(p.field.canonical());
     w.raw(p.deck.canonical());
     w.raw(p.cemetery.canonical());
     w.raw(p.banished.canonical());
