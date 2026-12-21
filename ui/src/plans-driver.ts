@@ -70,6 +70,8 @@ export type DecidePlansOpts = {
   game: Game;
   side: string;
   pool: Pick<BestofPool, "job">;
+  /** Search the worker plan slot (review clone) instead of live heldGame. */
+  planSlot?: number;
 };
 
 function installRest(host: PlansHost, result: BestofJobResult): void {
@@ -158,8 +160,12 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
     lastTrace = { via: "follow", action: outcome.action };
     return outcome.action;
   }
+  const planTarget =
+    opts.planSlot != null
+      ? { which: "plan" as const, planSlot: opts.planSlot }
+      : {};
   if (outcome.kind === "off") {
-    const r = await opts.pool.job({ policy: opts.policy, botSeed: opts.seed });
+    const r = await opts.pool.job({ policy: opts.policy, botSeed: opts.seed, ...planTarget });
     lastTrace = {
       via: "off",
       action: r.action,
@@ -176,6 +182,7 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
     policy: opts.policy,
     botSeed: opts.seed,
     carriedPlan: carried,
+    ...planTarget,
   });
   installRest(host, r);
   lastTrace = {

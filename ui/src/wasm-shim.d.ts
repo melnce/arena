@@ -86,6 +86,9 @@ declare module "../pkg/arena_wasm.js" {
       planSlot?: number,
     ): number;
     copyPlanFromLive(planSlot?: number): void;
+    planHash(planSlot?: number): string;
+    planBotTurnStillActive(player: string, planSlot?: number): boolean;
+    endptsPhase(player?: string): number;
     handInfo(player: string): string;
     boardInfo(player: string): string;
     playerInfo(player: string): string;
@@ -119,6 +122,7 @@ declare module "../pkg/arena_wasm.js" {
   export function bundleInfo(): string;
   export function version(): string;
   export function botPolicies(): string;
+  export function mixSeed(a: number | bigint | string, b: number | bigint | string): string;
   export function planSeedFromDecisionSeed(seed: number | bigint | string): string;
   export function rolloutDecisionSeed(
     planSeed: number | bigint | string,

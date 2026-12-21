@@ -343,6 +343,27 @@ export function terminateBotWorker(): void {
   notifyThinkingChange();
 }
 
+/** Kill only the bench pool so a rematch's game workers stay put. */
+export function terminateBenchWorkers(): void {
+  for (const w of benchWorkers) {
+    w?.terminate();
+  }
+  resetPoolSlotReadies(benchWorkers);
+  benchWorkers = [];
+}
+
+/** Prepare bench workers at a replayed position for post-game review. */
+export async function makeReviewBenchPool(
+  body: BenchDecideBody,
+  spec: string,
+  cores: number,
+): Promise<BestofPool> {
+  const W = Math.max(1, cores);
+  ensureBenchWorkerPool(W);
+  await preparePoolForDecide(benchWorkers, W, body, spec, "0", false);
+  return makeBestofPool(benchWorkers, W, false);
+}
+
 export function policyUsesWorker(policy: string): boolean {
   return policy === "h0" || policy.startsWith("h0:");
 }
@@ -1020,6 +1041,7 @@ function planReplyOk(data: WorkerOutbound): PoolJobReply | null {
     data.type === "planJudgeTerminal" ||
     data.type === "planJudgeWorld" ||
     data.type === "planViewKey" ||
+    data.type === "planHash" ||
     data.type === "error"
   ) {
     return data;
@@ -1144,6 +1166,57 @@ function makeBestofPool(pool: Worker[], W: number, gamePool: boolean): BestofPoo
       );
       if (reply.type !== "planViewKey") throw new Error("planViewKey failed");
       return reply.viewKey;
+    },
+    async copyPlanFromLive(planSlot) {
+      await Promise.all(
+        Array.from({ length: W }, (_, i) => {
+          const id = allocId();
+          return poolJob(
+            pool,
+            i,
+            id,
+            { type: "copyPlanFromLive", id, planSlot },
+            planReplyOk,
+          );
+        }),
+      );
+    },
+    async planHash(planSlot) {
+      const id = allocId();
+      const reply = await poolJob(
+        pool,
+        0,
+        id,
+        { type: "planHash", id, planSlot },
+        planReplyOk,
+      );
+      if (reply.type !== "planHash") throw new Error("planHash failed");
+      return reply.hash;
+    },
+    async lookWorld(kind, spec, planJson, planSeed, world, planSlot) {
+      const home = Math.max(0, world) % Math.max(1, W);
+      const id = allocId();
+      const fields = {
+        which: planSlot != null ? ("plan" as const) : undefined,
+        planSlot,
+        policy: spec,
+      };
+      const reply = await poolJob(
+        pool,
+        home,
+        id,
+        {
+          type: kind === "rounds" ? "roundsLookWorld" : "plansLookWorld",
+          id,
+          planJson,
+          planSeed,
+          world,
+          ...fields,
+        },
+        (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
+      );
+      if (reply.type !== "planJudgeWorld") throw new Error("look world failed");
+      return reply.value;
     },
   };
 }

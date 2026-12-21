@@ -51,6 +51,16 @@ export type BestofPool = {
   ): Promise<number>;
   planJudgeReduce?(values: number[]): Promise<number>;
   planViewKey(planSlot?: number): Promise<string>;
+  copyPlanFromLive?(planSlot?: number): Promise<void>;
+  planHash?(planSlot?: number): Promise<string>;
+  lookWorld?(
+    kind: "plans" | "rounds",
+    spec: string,
+    planJson: string,
+    planSeed: string,
+    world: number,
+    planSlot?: number,
+  ): Promise<number>;
 };
 
 /** Test-only: swap plan 0/1 seeds. Must stay `false` in production (Part C sabotage). */
