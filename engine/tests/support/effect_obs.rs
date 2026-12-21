@@ -503,7 +503,7 @@ pub fn effect_observed_strict(
             }
         }
         Effect::Damage { select, .. } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if matches!(p.side, Side::Enemy | Side::Any) {
                     if p.zone == Zone::Leader && after.enemy_leader_hp < before.enemy_leader_hp {
                         return Ok(());
@@ -534,7 +534,7 @@ pub fn effect_observed_strict(
                     return Ok(());
                 }
             }
-            if matches!(select, Selector::Pool(p) if p.zone == Zone::Leader && matches!(p.side, Side::Ally | Side::Any))
+            if matches!(&**select, Selector::Pool(p) if p.zone == Zone::Leader && matches!(p.side, Side::Ally | Side::Any))
                 && after.ally_leader_hp < before.ally_leader_hp
             {
                 return Ok(());
@@ -542,7 +542,7 @@ pub fn effect_observed_strict(
             Err("damage: no observable HP/field change".into())
         }
         Effect::Destroy { select, .. } | Effect::Banish { select, .. } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Field {
                     if matches!(p.side, Side::Enemy | Side::Any)
                         && after.enemy_field.len() < before.enemy_field.len()
@@ -556,7 +556,7 @@ pub fn effect_observed_strict(
                     }
                 }
             }
-            if matches!(select, Selector::Bound { .. })
+            if matches!(&**select, Selector::Bound { .. })
                 && (after.enemy_field.len() < before.enemy_field.len()
                     || after.ally_field.len() < before.ally_field.len())
             {
@@ -565,7 +565,7 @@ pub fn effect_observed_strict(
             Err("destroy/banish: field unchanged".into())
         }
         Effect::Restore { select, .. } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.side == Side::Ally
                     && p.zone == Zone::Leader
                     && after.ally_leader_hp > before.ally_leader_hp
@@ -602,13 +602,13 @@ pub fn effect_observed_strict(
             if attack.is_some() && da.is_none() || defense.is_some() && dd.is_none() {
                 return Err("buff: non-Int amount (list option in harness)".into());
             }
-            if matches!(select, Selector::Bound { .. }) {
+            if matches!(&**select, Selector::Bound { .. }) {
                 if buff_bound_ally_ok(db, before, after, da, dd) {
                     return Ok(());
                 }
                 return Err("buff bound: wrong direction".into());
             }
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Field && matches!(p.side, Side::Enemy | Side::Any) {
                     if buff_pool_enemy_ok(before, after, da, dd) {
                         return Ok(());
@@ -633,7 +633,7 @@ pub fn effect_observed_strict(
         }
         Effect::GrantTraits { select, .. } => {
             let changed_inst = |b: &FieldInstSnap, a: &FieldInstSnap| a.trait_sig != b.trait_sig;
-            if let Selector::Bound { .. } = select {
+            if let Selector::Bound { .. } = &**select {
                 for f in new_ally_field(before, after) {
                     if let Ok(base) = db.card(f.card) {
                         let base_sig = base
@@ -655,7 +655,7 @@ pub fn effect_observed_strict(
                     }
                 }
             }
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Field && matches!(p.side, Side::Ally | Side::Any) {
                     for (id, b) in &before.ally_field {
                         if let Some(a) = after.ally_field.get(id) {
@@ -705,13 +705,14 @@ pub fn effect_observed_strict(
                 return Err("cost: zero delta".into());
             }
             let want_increase = d > 0;
-            if matches!(select, Selector::Bound { .. }) || matches!(select, Selector::Ref(_)) {
+            if matches!(&**select, Selector::Bound { .. }) || matches!(&**select, Selector::Ref(_))
+            {
                 if hand_cost_changed(db, before, after, want_increase) {
                     return Ok(());
                 }
                 return Err("cost: bound/ref hand wrong direction".into());
             }
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Hand {
                     let ok = if matches!(p.pick, PoolPick::All) {
                         hand_all_cost_delta(db, before, after, d)
@@ -738,7 +739,7 @@ pub fn effect_observed_strict(
                     a.evolved && !b.evolved
                 }
             };
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Field && matches!(p.side, Side::Ally | Side::Any) {
                     for (id, b) in &before.ally_field {
                         if let Some(a) = after.ally_field.get(id) {
@@ -808,7 +809,7 @@ pub fn effect_observed_strict(
             }
         }
         Effect::RemoveCrests { select, .. } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Crests
                     && after.ally_crest_ids.len() < before.ally_crest_ids.len()
                 {

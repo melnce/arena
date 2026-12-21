@@ -3,10 +3,11 @@
 use crate::action::{from_neutral, to_neutral, Action};
 use crate::card::{
     Ability, AbilityZone, Amount, Card, CardId, CardKind, CardSource, ChooseBy, ChooseOption,
-    ChoosePick, Condition, CounterHow, CounterKey, CrestPlayer, DeckPosition, Effect, EpAction,
-    EventName, FieldHasKind, Filter, FilterKind, FuseResult, MaxDefenseChange, Mode, NamedCounter,
-    OptionsFrom, OrderBy, PayResource, PoolPick, PoolSelector, PpAction, RefPick, ReplicateKey,
-    Selector, SelectorKind, StatWhich, Traits, TriggerTag, TurnOwner, Until, VarKey, Whose, Zone,
+    ChoosePick, Condition, CounterHow, CounterKey, CrestPlayer, DeckPosition, Effect, Effects,
+    EpAction, EventName, FieldHasKind, Filter, FilterKind, FuseResult, MaxDefenseChange, Mode,
+    NamedCounter, OptionsFrom, OrderBy, PayResource, PoolPick, PoolSelector, PpAction, RefPick,
+    ReplicateKey, Selector, SelectorKind, StatWhich, Traits, TriggerTag, TurnOwner, Until, VarKey,
+    Whose, Zone,
 };
 use crate::db::CardDb;
 use crate::error::{Illegal, LoadError, Unsupported};
@@ -675,16 +676,15 @@ fn playable(
     spell_playable(db, state, me, hand_i, card, &effects)
 }
 
-fn play_form<'c>(
+fn play_form(
     db: &CardDb,
     state: &State,
     me: PlayerId,
-    card: &'c Card,
+    card: &Card,
     inst: &CardInstance,
     pp: i32,
     static_in_play: bool,
-) -> Option<(i32, CardKind, std::borrow::Cow<'c, [Effect]>)> {
-    use std::borrow::Cow;
+) -> Option<(i32, CardKind, Effects)> {
     let effective = inst.cost;
     let (suppress_enhance, suppress_fanfare) = if static_in_play {
         (
@@ -707,7 +707,7 @@ fn play_form<'c>(
     };
     let accel = card.modes().iter().find_map(|m| match m {
         Mode::Accelerate { cost, effects, .. } if pp < effective && pp >= *cost => {
-            Some((*cost, Cow::Borrowed(&effects[..])))
+            Some((*cost, effects.clone()))
         }
         _ => None,
     });
@@ -721,10 +721,10 @@ fn play_form<'c>(
         if pp < paid {
             return None;
         }
-        let mut fx: Cow<'c, [Effect]> = if suppress_fanfare {
-            Cow::Borrowed(&[])
+        let mut fx = if suppress_fanfare {
+            Effects::empty()
         } else {
-            fanfare_effects_cow(card)
+            fanfare_effects_shared(card)
         };
         for m in enhance {
             if let Mode::Enhance {
@@ -734,9 +734,9 @@ fn play_form<'c>(
             } = m
             {
                 if *replaces_base == Some(true) {
-                    fx = Cow::Borrowed(&effects[..]);
+                    fx = effects.clone();
                 } else {
-                    fx.to_mut().extend(effects.iter().cloned());
+                    fx = fx.append(effects);
                 }
             }
         }
@@ -750,13 +750,13 @@ fn play_form<'c>(
         _ => None,
     });
     if let Some(cost) = crystal {
-        return Some((cost, CardKind::Amulet, Cow::Borrowed(&[])));
+        return Some((cost, CardKind::Amulet, Effects::empty()));
     }
     if pp >= effective {
         let fx = if suppress_fanfare {
-            Cow::Borrowed(&[][..])
+            Effects::empty()
         } else {
-            fanfare_effects_cow(card)
+            fanfare_effects_shared(card)
         };
         Some((effective, card.kind(), fx))
     } else {
@@ -774,7 +774,7 @@ pub fn play_form_effects_reference(
     inst: &CardInstance,
     pp: i32,
     static_in_play: bool,
-) -> Option<(i32, CardKind, Vec<Effect>)> {
+) -> Option<(i32, CardKind, Effects)> {
     let effective = inst.cost;
     let (suppress_enhance, suppress_fanfare) = if static_in_play {
         (
@@ -812,7 +812,7 @@ pub fn play_form_effects_reference(
         let mut fx = if suppress_fanfare {
             Vec::new()
         } else {
-            fanfare_effects(card)
+            fanfare_effects(card).to_vec()
         };
         for m in enhance {
             if let Mode::Enhance {
@@ -822,13 +822,13 @@ pub fn play_form_effects_reference(
             } = m
             {
                 if *replaces_base == Some(true) {
-                    fx = effects.clone();
+                    fx = effects.to_vec();
                 } else {
                     fx.extend(effects.iter().cloned());
                 }
             }
         }
-        return Some((paid, card.kind(), fx));
+        return Some((paid, card.kind(), Effects::from(fx)));
     }
     if let Some((cost, fx)) = accel {
         return Some((cost, CardKind::Spell, fx));
@@ -838,11 +838,11 @@ pub fn play_form_effects_reference(
         _ => None,
     });
     if let Some(cost) = crystal {
-        return Some((cost, CardKind::Amulet, Vec::new()));
+        return Some((cost, CardKind::Amulet, Effects::empty()));
     }
     if pp >= effective {
         let fx = if suppress_fanfare {
-            Vec::new()
+            Effects::empty()
         } else {
             fanfare_effects(card)
         };
@@ -862,21 +862,21 @@ pub fn play_form_for_equiv(
     inst: &CardInstance,
     pp: i32,
     static_in_play: bool,
-) -> Option<(i32, CardKind, Vec<Effect>)> {
+) -> Option<(i32, CardKind, Effects)> {
     let (paid, kind, fx) = play_form(db, state, me, card, inst, pp, static_in_play)?;
-    Some((paid, kind, fx.into_owned()))
+    Some((paid, kind, fx))
 }
 
 /// [`fanfare_effects`] without copying when the card has at most one Fanfare ability (the same effects, in order).
-fn fanfare_effects_cow(card: &Card) -> std::borrow::Cow<'_, [Effect]> {
+fn fanfare_effects_shared(card: &Card) -> Effects {
     let mut fanfares = card
         .abilities()
         .iter()
         .filter(|a| matches!(a, Ability::Fanfare { .. }));
     match (fanfares.next(), fanfares.next()) {
-        (None, _) => std::borrow::Cow::Borrowed(&[]),
-        (Some(a), None) => std::borrow::Cow::Borrowed(a.effects()),
-        _ => std::borrow::Cow::Owned(fanfare_effects(card)),
+        (None, _) => Effects::empty(),
+        (Some(a), None) => a.effects_shared(),
+        _ => fanfare_effects(card),
     }
 }
 
@@ -905,7 +905,7 @@ fn apply_crystallize_form(card: &Card, inst: &mut CardInstance, paid: i32) {
     }
 }
 
-fn fanfare_effects(card: &Card) -> Vec<Effect> {
+fn fanfare_effects(card: &Card) -> Effects {
     card.abilities()
         .iter()
         .filter(|a| matches!(a, Ability::Fanfare { .. }))
@@ -1234,7 +1234,6 @@ fn apply_play(
         board_has_static_suppressor(db, state),
     )
     .ok_or(Illegal::NotLegal)?;
-    let effects: Vec<Effect> = effects.into_owned();
     state.player_mut(me).spend_pp(paid);
     let mut inst = state.player_mut(me).hand.remove(hand as usize);
     state.note_public_removal(me, inst.card);
@@ -1340,7 +1339,7 @@ fn enter_from_play(
     state: &mut State,
     me: PlayerId,
     mut inst: CardInstance,
-    fanfare: Vec<Effect>,
+    fanfare: Effects,
     events: &mut Vec<Event>,
 ) -> Result<(), Illegal> {
     inst.flags.summoning_sick = true;
@@ -1410,8 +1409,8 @@ fn gated_fanfare(
     me: PlayerId,
     src: SourceRef,
     card_id: CardId,
-    fanfare: Vec<Effect>,
-) -> Vec<Effect> {
+    fanfare: Effects,
+) -> Effects {
     let Ok(card) = db.card(card_id) else {
         return fanfare;
     };
@@ -1571,8 +1570,8 @@ fn spellboost_instance(
         .iter()
         .find(|c| c.id == hid)
         .is_some_and(|h| static_suppresses_tag(db, state, h, me, TriggerTag::Spellboost));
-    let fx: Vec<Effect> = if suppressed {
-        Vec::new()
+    let fx: Effects = if suppressed {
+        Effects::empty()
     } else {
         card.abilities()
             .iter()
@@ -1800,7 +1799,7 @@ fn apply_evolve_action(
                 }
             }
         }
-        fx
+        Effects::from(fx)
     };
     // Skybound Art gauge = current turn number + evolves/boosts stored on the
     // instance (rulebook). Evolves while a copy is in hand increment that
@@ -2270,7 +2269,7 @@ fn commit_fuse(
             }
             fx.extend(a.effects().iter().cloned());
         }
-        push_effects(state, me, src, fx);
+        push_effects(state, me, src, Effects::from(fx));
     }
     // Fuse reactions fire after the host's own `on: fused` abilities.
     let host_inst = state
@@ -2314,10 +2313,9 @@ fn resume_modes(
     }) = state.pending_work.pop()
     {
         restore_event_subject(state, subject.clone(), subject_id);
-        if let Some(Effect::Choose { .. }) = effects.get(index).cloned() {
+        if matches!(effects.get(index), Some(Effect::Choose { .. })) {
             if let Some(opts) = resolve_choose_options(db, state, source, &effects[index]) {
-                let mut rest = effects;
-                rest.remove(index);
+                let rest = effects.without(index);
                 push_work(state, controller, source, rest, index, subject.clone(), e40);
                 // LIFO: push later-listed last so they resolve in listed order.
                 for &idx in idxs.iter().rev() {
@@ -2362,13 +2360,13 @@ fn resume_target(
     {
         restore_event_subject(state, subject.clone(), subject_id);
         if index < effects.len() {
-            let e = effects[index].clone();
-            apply_effect_with_targets(db, state, controller, source, &e, &[opt], events)?;
+            let e = &effects[index];
+            apply_effect_with_targets(db, state, controller, source, e, &[opt], events)?;
             let left = pending.remaining.saturating_sub(1);
             if left > 0 {
                 state.bind_append = true;
                 if let Some(ChoiceNode::Targets { mut options, .. }) =
-                    effect_choice_node(db, state, controller, source, &e)
+                    effect_choice_node(db, state, controller, source, e)
                 {
                     if let Some(name) = e.as_bind() {
                         if let Some(refs) = state.bindings.get(name) {
@@ -2614,7 +2612,7 @@ fn expire_crest_step2(
     if let Ok(def) = db.crest(&c.id) {
         for a in def.abilities() {
             if matches!(a, Ability::LastWords { .. }) {
-                push_effects(state, who, src, a.effects().to_vec());
+                push_effects(state, who, src, a.effects_shared());
             }
         }
     }
@@ -2645,7 +2643,7 @@ fn expire_crest(
         };
         for a in def.abilities() {
             if matches!(a, Ability::LastWords { .. }) {
-                push_effects(state, who, src, a.effects().to_vec());
+                push_effects(state, who, src, a.effects_shared());
             }
         }
     }
@@ -2879,7 +2877,7 @@ fn enqueue(
         controller,
         source,
         tag: a.tag(),
-        effects: a.effects().to_vec(),
+        effects: a.effects_shared(),
         subject: state.event_subject.clone(),
         subject_id: state.event_inst_id,
     });
@@ -3999,15 +3997,15 @@ fn play_body_effects(
     card_id: CardId,
     _card: &Card,
     inst: &CardInstance,
-    effects: &[Effect],
-) -> (SourceRef, Vec<Effect>) {
+    effects: &Effects,
+) -> (SourceRef, Effects) {
     if kind == CardKind::Spell {
         (
             SourceRef::Spell {
                 player: me,
                 card: inst.card,
             },
-            effects.to_vec(),
+            effects.clone(),
         )
     } else {
         let src = SourceRef::Field {
@@ -4016,7 +4014,7 @@ fn play_body_effects(
         };
         (
             src,
-            gated_fanfare(db, state, me, src, card_id, effects.to_vec()),
+            gated_fanfare(db, state, me, src, card_id, effects.clone()),
         )
     }
 }
@@ -4219,7 +4217,7 @@ fn effect_accepts_play_capture(e: &Effect) -> bool {
         | Effect::SpellboostHand {
             select: Some(select),
             ..
-        } => matches!(select, Selector::Pool(p) if p.pick == PoolPick::Choose),
+        } => matches!(&**select, Selector::Pool(p) if p.pick == PoolPick::Choose),
         Effect::AddToHand { card, .. } | Effect::Summon { card, .. } => {
             card_source_choose_pool(card).is_some()
         }
@@ -4395,7 +4393,7 @@ fn apply_play_capture(
     source: SourceRef,
     e: &Effect,
     cap: PlayCapture,
-    effects: Vec<Effect>,
+    effects: Effects,
     index: usize,
     e40: bool,
     events: &mut Vec<Event>,
@@ -4418,8 +4416,7 @@ fn apply_play_capture(
         PlayCapture::Modes(idxs) => {
             if let Effect::Choose { .. } = e {
                 if let Some(opts) = resolve_choose_options(db, state, source, e) {
-                    let mut rest = effects;
-                    rest.remove(index);
+                    let rest = effects.without(index);
                     push_work(
                         state,
                         controller,
@@ -4624,7 +4621,7 @@ fn push_work(
     state: &mut State,
     controller: PlayerId,
     source: SourceRef,
-    effects: Vec<Effect>,
+    effects: Effects,
     index: usize,
     subject: Option<TargetOpt>,
     e40: bool,
@@ -4640,7 +4637,7 @@ fn push_work(
     });
 }
 
-fn push_effects(state: &mut State, controller: PlayerId, source: SourceRef, effects: Vec<Effect>) {
+fn push_effects(state: &mut State, controller: PlayerId, source: SourceRef, effects: Effects) {
     if effects.is_empty() {
         return;
     }
@@ -4653,7 +4650,7 @@ fn resolve_effect_list(
     state: &mut State,
     controller: PlayerId,
     source: SourceRef,
-    effects: Vec<Effect>,
+    effects: Effects,
     index: usize,
     e40: bool,
     events: &mut Vec<Event>,
@@ -4661,7 +4658,7 @@ fn resolve_effect_list(
     if index >= effects.len() {
         return Ok(());
     }
-    let e = effects[index].clone();
+    let e = &effects[index];
     if let Some(cond) = e.when_cond() {
         if !eval_cond(db, state, controller, Some(source), cond) {
             if index + 1 < effects.len() {
@@ -4669,7 +4666,7 @@ fn resolve_effect_list(
                     state,
                     controller,
                     source,
-                    effects,
+                    effects.clone(),
                     index + 1,
                     state.event_subject.clone(),
                     e40,
@@ -4685,11 +4682,20 @@ fn resolve_effect_list(
         .as_ref()
         .is_some_and(|p| p.cursor < p.captures.len())
     {
-        let uses_capture = effect_accepts_play_capture(&e);
+        let uses_capture = effect_accepts_play_capture(e);
         if uses_capture {
             if let Some(cap) = take_play_capture(state) {
                 apply_play_capture(
-                    db, state, controller, source, &e, cap, effects, index, e40, events,
+                    db,
+                    state,
+                    controller,
+                    source,
+                    e,
+                    cap,
+                    effects.clone(),
+                    index,
+                    e40,
+                    events,
                 )?;
                 return Ok(());
             }
@@ -4698,12 +4704,12 @@ fn resolve_effect_list(
     // pause if this effect needs a player choose — do not drain the
     // reactive queue first (owner 2026-09-10); it waits until the list
     // completes (`docs/engine-internals.md`).
-    if let Some(node) = effect_choice_node(db, state, controller, source, &e) {
+    if let Some(node) = effect_choice_node(db, state, controller, source, e) {
         push_work(
             state,
             controller,
             source,
-            effects,
+            effects.clone(),
             index,
             state.event_subject.clone(),
             e40,
@@ -4726,13 +4732,13 @@ fn resolve_effect_list(
             state,
             controller,
             source,
-            effects,
+            effects.clone(),
             index + 1,
             state.event_subject.clone(),
             e40,
         );
     }
-    apply_effect(db, state, controller, source, &e, events)?;
+    apply_effect(db, state, controller, source, e, events)?;
     Ok(())
 }
 
@@ -4813,7 +4819,7 @@ fn effect_choice_node(
             select: Some(select),
             ..
         } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.pick == PoolPick::Choose {
                     let opts = pool_target_opts(db, state, controller, source, p);
                     if opts.is_empty() {
@@ -5487,7 +5493,7 @@ fn apply_effect(
         }
         Effect::Countdown { select, delta, .. } => {
             let d = eval_amount(db, state, controller, Some(source), delta);
-            if matches!(select, Selector::Pool(p) if p.zone == Zone::Crests) {
+            if matches!(&**select, Selector::Pool(p) if p.zone == Zone::Crests) {
                 apply_crest_countdown(db, state, controller, source, select, d, events)?;
             } else {
                 let ts = resolve_select(db, state, controller, source, select);
@@ -5641,7 +5647,7 @@ fn apply_effect(
         Effect::GrantAbility {
             select, ability, ..
         } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Crests {
                     for who in side_resolve::players_for_side(p.side, controller) {
                         for c in &mut state.player_mut(who).crests {
@@ -6443,10 +6449,9 @@ fn raise_banished_from_field(db: &CardDb, state: &mut State, who: PlayerId, inst
 
 fn effect_is_banish_self(e: &Effect) -> bool {
     match e {
-        Effect::Banish {
-            select: Selector::Ref(r),
-            ..
-        } if r.pick == RefPick::Self_ => true,
+        Effect::Banish { select, .. } => {
+            matches!(select.as_ref(), Selector::Ref(r) if r.pick == RefPick::Self_)
+        }
         Effect::Seq { effects, .. } | Effect::Pay { effects, .. } => {
             effects.iter().any(effect_is_banish_self)
         }
@@ -6483,7 +6488,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                                     controller: who,
                                     source: src,
                                     tag: TriggerTag::LastWords,
-                                    effects: a.effects().to_vec(),
+                                    effects: a.effects_shared(),
                                     subject: None,
                                     subject_id: None,
                                 });
@@ -6501,7 +6506,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                             controller: who,
                             source: src,
                             tag: TriggerTag::LastWords,
-                            effects: a.effects().to_vec(),
+                            effects: a.effects_shared(),
                             subject: None,
                             subject_id: None,
                         });
@@ -6523,7 +6528,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                         controller: who,
                         source: src,
                         tag: TriggerTag::LastWords,
-                        effects: a.effects().to_vec(),
+                        effects: a.effects_shared(),
                         subject: None,
                         subject_id: None,
                     });
@@ -6541,7 +6546,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                 controller: who,
                 source: src,
                 tag: TriggerTag::LastWords,
-                effects: a.effects().to_vec(),
+                effects: a.effects_shared(),
                 subject: None,
                 subject_id: None,
             });
@@ -6799,7 +6804,7 @@ fn discard_opt(
                                 card: inst.card,
                             },
                             tag: TriggerTag::Discarded,
-                            effects: a.effects().to_vec(),
+                            effects: a.effects_shared(),
                             subject: None,
                             subject_id: None,
                         });
@@ -7774,7 +7779,7 @@ fn queue_crest_last_words(db: &CardDb, state: &mut State, who: PlayerId, crest: 
                 controller: who,
                 source: src,
                 tag: TriggerTag::LastWords,
-                effects: a.effects().to_vec(),
+                effects: a.effects_shared(),
                 subject: None,
                 subject_id: None,
             });
@@ -8131,7 +8136,7 @@ fn replicate(
         ReplicateKey::FollowerStrike => TriggerTag::FollowerStrike,
         ReplicateKey::Clash => TriggerTag::Clash,
     };
-    let fx: Vec<Effect> = card
+    let fx: Effects = card
         .abilities()
         .iter()
         .filter(|a| a.tag() == tag)
