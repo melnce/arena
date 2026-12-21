@@ -84,6 +84,13 @@ export type PoolJobRequest =
       planSeed: string;
       world: number;
     } & JobTarget)
+  | ({
+      type: "roundsLookWorld";
+      id: number;
+      planJson: string;
+      planSeed: string;
+      world: number;
+    } & JobTarget)
   | { type: "enterPlan"; id: number; spec: string; planSeed: string; planSlot?: number }
   | { type: "applyPlanAction"; id: number; actionJson: string; planSlot?: number }
   | { type: "clearPlan"; id: number; planSlot?: number }
@@ -476,14 +483,23 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
       const stepJson = game.h0JobProvideTasks(req.values, req.abort ?? false, jobWhich(req));
       return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobProvideTasks");
     }
-    if (req.type === "plansLookWorld") {
-      const value = game.plansLookWorld(
-        jobPolicy(req),
-        req.planJson,
-        req.planSeed,
-        req.world,
-        jobWhich(req),
-      );
+    if (req.type === "plansLookWorld" || req.type === "roundsLookWorld") {
+      const value =
+        req.type === "roundsLookWorld"
+          ? game.roundsLookWorld(
+              jobPolicy(req),
+              req.planJson,
+              req.planSeed,
+              req.world,
+              jobWhich(req),
+            )
+          : game.plansLookWorld(
+              jobPolicy(req),
+              req.planJson,
+              req.planSeed,
+              req.world,
+              jobWhich(req),
+            );
       return { type: "planJudgeWorld", id: req.id, value };
     }
     return { type: "error", id: (req as { id: number }).id, message: "unknown pool job" };
@@ -560,6 +576,7 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "h0JobFinish" ||
         msg.type === "h0JobProvideTasks" ||
         msg.type === "plansLookWorld" ||
+        msg.type === "roundsLookWorld" ||
         msg.type === "enterPlan" ||
         msg.type === "applyPlanAction" ||
         msg.type === "clearPlan" ||

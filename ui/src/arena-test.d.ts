@@ -189,6 +189,9 @@ declare global {
             planning_closed: boolean;
           } | null;
           planValues: Array<{ plan: number; value: number; complete: boolean }>;
+          searchMs: number;
+          lookMs: number;
+          roundsMs: number;
         }>;
       }>;
     };

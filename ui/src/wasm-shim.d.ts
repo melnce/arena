@@ -61,6 +61,13 @@ declare module "../pkg/arena_wasm.js" {
       world: number,
       which?: string,
     ): number;
+    roundsLookWorld(
+      policy: string,
+      planJson: string,
+      planSeed: number | bigint | string,
+      world: number,
+      which?: string,
+    ): number;
     enterPlan(spec: string, planSeed: number | bigint | string, planSlot?: number): void;
     clearPlan(planSlot?: number): void;
     applyPlanEngineAction(action: string, planSlot?: number): void;

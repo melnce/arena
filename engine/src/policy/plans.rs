@@ -3,6 +3,7 @@
 
 use super::super::{root_agg_spread, Deal, SearchStats, WorldSearchResult, H0};
 use super::bestof::{bot_plan_view_key, mix_seed, own_turn_bot_decision};
+use super::rounds;
 use crate::action::{acting_player, to_neutral, Action};
 use crate::apply::{apply, legal_actions};
 use crate::db::CardDb;
@@ -12,16 +13,18 @@ use crate::policy::explain::{ChoosePath, ExplainRecord, PlanCandExplain, PlansEx
 use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
+use std::cell::RefCell;
 
 #[allow(dead_code)]
 pub const DEFAULT_PLANW: u32 = 24;
 #[allow(dead_code)]
 pub const DEFAULT_PLANIN: f32 = 12.0;
 const LOOK_BATCH: u32 = 4;
+const MERGE_WORLDS: u32 = 4;
 const FINISH_CAP: u32 = 20;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 1.0;
-const PRUNE_K: f32 = 1.5;
+pub(crate) const PRUNE_K: f32 = 1.5;
 
 #[derive(Clone, Debug)]
 pub struct PlanStep {
@@ -122,13 +125,21 @@ pub struct PlanPair {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Cand {
+pub(crate) struct Cand {
     score: f32,
     j: usize,
     r: u32,
     worlds: u32,
-    actions: Vec<Action>,
-    carried: bool,
+    pub(crate) actions: Vec<Action>,
+    pub(crate) carried: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LookResult {
+    pub chosen: usize,
+    pub means: Vec<f32>,
+    pub counts: Vec<u32>,
+    pub live: Vec<usize>,
 }
 
 /// Bot's own actions of a line up to and including `EndTurn`; `None` if the line
@@ -378,7 +389,7 @@ fn value_one_world(
     plan_end_value(h, db, &pos, me, origin)
 }
 
-fn prune_live(values: &[Vec<f32>], live: &[usize]) -> Vec<usize> {
+fn prune_live(values: &[Vec<f32>], live: &[usize], extra: f32) -> Vec<usize> {
     if live.len() <= 1 {
         return live.to_vec();
     }
@@ -409,7 +420,7 @@ fn prune_live(values: &[Vec<f32>], live: &[usize]) -> Vec<usize> {
             .collect();
         let md = mean_f32(&d);
         let sd = sample_sd(&d);
-        let lim = PRUNE_K * (sd + 1.0) / n.sqrt();
+        let lim = extra + PRUNE_K * (sd + 1.0) / n.sqrt();
         if md <= lim {
             keep.push(q);
         }
@@ -514,6 +525,68 @@ fn build_candidates(
     found
 }
 
+/// Collapse candidates that end in the same position in look worlds 0..=3.
+/// The first of each group stays. If the carried plan is in the group, that
+/// survivor is marked carried and keeps the carried plan's own steps.
+fn merge_equivalent_plans(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    cands: Vec<Cand>,
+) -> (Vec<Cand>, u32) {
+    if cands.len() < 2 {
+        return (cands, 0);
+    }
+    let worlds: Vec<State> = (0..MERGE_WORLDS)
+        .map(|w| deal_plan_world(h, origin, me, plan_seed, w, None, false, None, None))
+        .collect();
+    let keys: Vec<[u64; MERGE_WORLDS as usize]> = cands
+        .iter()
+        .map(|c| {
+            let mut hs = [0u64; MERGE_WORLDS as usize];
+            for (w, src) in worlds.iter().enumerate() {
+                let mut pos = src.clone();
+                apply_plan(db, &mut pos, &c.actions, me, h.plans_sabotage_illegal_ends);
+                hs[w] = crate::snapshot::hash(&pos);
+            }
+            hs
+        })
+        .collect();
+    let n = cands.len();
+    let mut used = vec![false; n];
+    let mut keep = Vec::new();
+    let mut merged = 0u32;
+    for i in 0..n {
+        if used[i] {
+            continue;
+        }
+        let mut survivor = cands[i].clone();
+        for j in i + 1..n {
+            if used[j] || keys[j] != keys[i] {
+                continue;
+            }
+            used[j] = true;
+            merged += 1;
+            if cands[j].carried {
+                survivor.carried = true;
+                survivor.actions = cands[j].actions.clone();
+            }
+        }
+        // worlds=0 is how explain (and tests) mark the carried plan. Merge
+        // keeps the first of the group, which is usually a search candidate
+        // with a positive world count; without this the carried rest would
+        // still be chosen and judged, but would no longer show as carried.
+        if survivor.carried {
+            survivor.worlds = 0;
+        }
+        used[i] = true;
+        keep.push(survivor);
+    }
+    (keep, merged)
+}
+
 fn steps_from_apply(applied: &[(u64, Action)]) -> Vec<PlanStep> {
     applied
         .iter()
@@ -549,6 +622,9 @@ fn cand_explain(
                 worlds: c.worlds,
                 mean: if count == 0 { None } else { Some(mean) },
                 count,
+                round_mean: None,
+                round_count: 0,
+                score: None,
             }
         })
         .collect()
@@ -563,7 +639,7 @@ fn look_and_choose(
     plan_seed: u64,
     search_roots: Option<&[u64]>,
     search_deal: Option<u64>,
-) -> (usize, Vec<f32>, Vec<u32>) {
+) -> LookResult {
     let n = cands.len();
     let mut values: Vec<Vec<f32>> = vec![Vec::new(); n];
     let mut live: Vec<usize> = (0..n).collect();
@@ -649,7 +725,8 @@ fn look_and_choose(
         }
         w = batch_end;
         if w < planw && w.is_multiple_of(LOOK_BATCH) {
-            live = prune_live(&values, &live);
+            let extra = if h.rounds > 0 { h.roundin } else { 0.0 };
+            live = prune_live(&values, &live, extra);
             if live.len() <= 1 {
                 break;
             }
@@ -678,7 +755,12 @@ fn look_and_choose(
     let _ = means;
     let counts: Vec<u32> = values.iter().map(|v| v.len() as u32).collect();
     let ms: Vec<f32> = values.iter().map(|v| mean_f32(v)).collect();
-    (chosen, ms, counts)
+    LookResult {
+        chosen,
+        means: ms,
+        counts,
+        live,
+    }
 }
 
 fn install_from_world0(
@@ -788,6 +870,8 @@ pub(super) fn try_plans_follow(
                             candidates: Vec::new(),
                             chosen: 0,
                             look_changed: false,
+                            merged: 0,
+                            rounds: None,
                         });
                     pe.followed = true;
                     rec.plans = Some(pe);
@@ -860,7 +944,7 @@ pub(super) fn after_search(
     let search_v = h.last_value.unwrap_or(0.0);
     let search_j = cand.iter().position(|&i| i == search_pick);
     let carried = h.plans_runtime.carried.take();
-    let cands = build_candidates(
+    let built = build_candidates(
         pairs,
         subset,
         search_j,
@@ -870,6 +954,7 @@ pub(super) fn after_search(
         carried.as_deref(),
         legal,
     );
+    let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
         h.plans_runtime.plan = None;
         h.plans_runtime.last_explain = Some(PlansExplain {
@@ -877,6 +962,8 @@ pub(super) fn after_search(
             candidates: Vec::new(),
             chosen: 0,
             look_changed: false,
+            merged,
+            rounds: None,
         });
         return search_pick;
     }
@@ -911,13 +998,15 @@ pub(super) fn after_search(
             candidates: cand_explain(state, &cands, &[Some((judged, 0))], chosen),
             chosen,
             look_changed,
+            merged,
+            rounds: None,
         };
         h.plans_runtime.last_explain = Some(pe);
         h.last_value = Some(judged);
         return ix;
     }
     h.stats.plans_looks += 1;
-    let (chosen, means, counts) = look_and_choose(
+    let look = look_and_choose(
         h,
         db,
         state,
@@ -927,7 +1016,40 @@ pub(super) fn after_search(
         Some(search_roots),
         search_deal,
     );
-    let judged = means.get(chosen).copied().unwrap_or(search_v);
+    let mut chosen = look.chosen;
+    let mut judged = look.means.get(chosen).copied().unwrap_or(search_v);
+    let mean_opts: Vec<Option<(f32, u32)>> = look
+        .means
+        .iter()
+        .zip(look.counts.iter())
+        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
+        .collect();
+    let look_ix = legal_index(legal, &cands[chosen].actions[0]).unwrap_or(search_pick);
+    let mut pe = PlansExplain {
+        followed: false,
+        candidates: cand_explain(state, &cands, &mean_opts, chosen),
+        chosen,
+        look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
+        merged,
+        rounds: None,
+    };
+    if h.rounds > 0 {
+        if let Some(rr) = rounds::after_look(h, db, state, me, &cands, plan_seed, &look) {
+            chosen = rr.chosen;
+            judged = rr.score;
+            pe.chosen = chosen;
+            pe.rounds = Some(rr.explain);
+            for (i, c) in pe.candidates.iter_mut().enumerate() {
+                c.round_mean = rr.means.get(i).copied().flatten();
+                c.round_count = rr.counts.get(i).copied().unwrap_or(0);
+                c.score = rr.scores.get(i).copied().flatten();
+            }
+            h.stats.rounds_continuations +=
+                u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
+            h.stats.rounds_searches +=
+                u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
+        }
+    }
     let first = &cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(search_pick);
     let steps = install_from_world0(
@@ -950,18 +1072,6 @@ pub(super) fn after_search(
     } else {
         h.plans_runtime.plan = None;
     }
-    let mean_opts: Vec<Option<(f32, u32)>> = means
-        .iter()
-        .zip(counts.iter())
-        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
-        .collect();
-    let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
-    let pe = PlansExplain {
-        followed: false,
-        candidates: cand_explain(state, &cands, &mean_opts, chosen),
-        chosen,
-        look_changed,
-    };
     h.plans_runtime.last_explain = Some(pe);
     h.last_value = Some(judged);
     ix
@@ -1015,9 +1125,11 @@ pub(super) struct JobLook {
     planw: u32,
     current: Vec<(u32, u32)>,
     pub stage: u32,
+    prune_extra: f32,
+    merged: u32,
 }
 
-pub(super) enum LookAdvance {
+pub(crate) enum LookAdvance {
     Tasks { stage: u32, tasks: Vec<(u32, u32)> },
     Choose,
 }
@@ -1029,6 +1141,8 @@ impl JobLook {
         search_pick: usize,
         search_v: f32,
         planw: u32,
+        prune_extra: f32,
+        merged: u32,
     ) -> Self {
         let n = cands.len();
         Self {
@@ -1042,6 +1156,8 @@ impl JobLook {
             planw: planw.max(1),
             current: Vec::new(),
             stage: 0,
+            prune_extra,
+            merged,
         }
     }
 
@@ -1051,6 +1167,20 @@ impl JobLook {
 
     pub fn plan_actions(&self) -> Vec<Vec<Action>> {
         self.cands.iter().map(|c| c.actions.clone()).collect()
+    }
+
+    pub fn cands(&self) -> &[Cand] {
+        &self.cands
+    }
+
+    pub fn look_result(&self) -> LookResult {
+        let (means, counts) = self.means_counts();
+        LookResult {
+            chosen: self.choose(),
+            means,
+            counts,
+            live: self.live.clone(),
+        }
     }
 
     pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
@@ -1085,7 +1215,7 @@ impl JobLook {
         self.next_world = batch_end;
         self.current.clear();
         if !abort && self.next_world < self.planw && self.next_world.is_multiple_of(LOOK_BATCH) {
-            self.live = prune_live(&self.values, &self.live);
+            self.live = prune_live(&self.values, &self.live, self.prune_extra);
             if self.live.len() <= 1 {
                 return Ok(LookAdvance::Choose);
             }
@@ -1136,6 +1266,29 @@ impl JobLook {
     }
 }
 
+thread_local! {
+    static CACHED_SPEC: RefCell<Option<(String, H0)>> = const { RefCell::new(None) };
+}
+
+/// Last-used h0 spec, parsed once per distinct string on this thread.
+pub fn cached_h0(spec: &str) -> Result<H0, String> {
+    CACHED_SPEC.with(|slot| {
+        let mut g = slot.borrow_mut();
+        if let Some((s, h)) = g.as_ref() {
+            if s == spec {
+                return Ok(h.clone());
+            }
+        }
+        let h = match crate::policy::AnyPolicy::parse_spec(spec) {
+            Ok(crate::policy::AnyPolicy::H0(h)) => h,
+            Ok(_) => return Err("requires an h0 spec".into()),
+            Err(e) => return Err(e),
+        };
+        *g = Some((spec.to_string(), h.clone()));
+        Ok(h)
+    })
+}
+
 /// One look world: deal, apply the plan, score the end (`plans` judge).
 pub fn plans_look_world(
     spec: &str,
@@ -1145,11 +1298,7 @@ pub fn plans_look_world(
     plan_seed: u64,
     world: u32,
 ) -> Result<f32, String> {
-    let h = match crate::policy::AnyPolicy::parse_spec(spec) {
-        Ok(crate::policy::AnyPolicy::H0(h)) => h,
-        Ok(_) => return Err("plans look requires an h0 spec".into()),
-        Err(e) => return Err(e),
-    };
+    let h = cached_h0(spec)?;
     let me = acting_player(origin);
     Ok(value_one_world(
         &h, db, origin, me, plan, plan_seed, world, None, None, None,
@@ -1261,7 +1410,7 @@ pub(super) fn begin_job_look(
     h.stats.plans_searches += 1;
     let search_v = h.last_value.unwrap_or(0.0);
     let search_j = cand.iter().position(|&i| i == search_pick);
-    let cands = build_candidates(
+    let built = build_candidates(
         pairs,
         subset,
         search_j,
@@ -1271,6 +1420,7 @@ pub(super) fn begin_job_look(
         carried.as_deref(),
         legal,
     );
+    let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
         h.plans_runtime.plan = None;
         h.plans_runtime.last_explain = Some(PlansExplain {
@@ -1278,6 +1428,8 @@ pub(super) fn begin_job_look(
             candidates: Vec::new(),
             chosen: 0,
             look_changed: false,
+            merged,
+            rounds: None,
         });
         return Err(search_pick);
     }
@@ -1310,6 +1462,8 @@ pub(super) fn begin_job_look(
             candidates: cand_explain(state, &cands, &[Some((search_v, 0))], 0),
             chosen: 0,
             look_changed,
+            merged,
+            rounds: None,
         });
         h.last_value = Some(search_v);
         return Err(ix);
@@ -1321,6 +1475,8 @@ pub(super) fn begin_job_look(
         search_pick,
         search_v,
         h.planw,
+        if h.rounds > 0 { h.roundin } else { 0.0 },
+        merged,
     ))
 }
 
@@ -1333,10 +1489,39 @@ pub(super) fn finish_job_look(
     look: &JobLook,
     search_roots: &[u64],
     search_deal: Option<u64>,
+    rounds: Option<rounds::RoundsResult>,
 ) -> usize {
-    let chosen = look.choose();
+    let mut chosen = look.choose();
     let (means, counts) = look.means_counts();
-    let judged = means.get(chosen).copied().unwrap_or(look.search_v);
+    let mut judged = means.get(chosen).copied().unwrap_or(look.search_v);
+    let mean_opts: Vec<Option<(f32, u32)>> = means
+        .iter()
+        .zip(counts.iter())
+        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
+        .collect();
+    let look_ix = legal_index(legal, &look.cands[chosen].actions[0]).unwrap_or(look.search_pick);
+    let mut pe = PlansExplain {
+        followed: false,
+        candidates: cand_explain(state, &look.cands, &mean_opts, chosen),
+        chosen,
+        look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
+        merged: look.merged,
+        rounds: None,
+    };
+    if let Some(rr) = rounds {
+        chosen = rr.chosen;
+        judged = rr.score;
+        pe.chosen = chosen;
+        pe.rounds = Some(rr.explain);
+        for (i, c) in pe.candidates.iter_mut().enumerate() {
+            c.round_mean = rr.means.get(i).copied().flatten();
+            c.round_count = rr.counts.get(i).copied().unwrap_or(0);
+            c.score = rr.scores.get(i).copied().flatten();
+        }
+        h.stats.rounds_continuations +=
+            u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
+        h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
+    }
     let first = &look.cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(look.search_pick);
     let steps = install_from_world0(
@@ -1359,18 +1544,9 @@ pub(super) fn finish_job_look(
     } else {
         h.plans_runtime.plan = None;
     }
-    let mean_opts: Vec<Option<(f32, u32)>> = means
-        .iter()
-        .zip(counts.iter())
-        .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
-        .collect();
     let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
-    h.plans_runtime.last_explain = Some(PlansExplain {
-        followed: false,
-        candidates: cand_explain(state, &look.cands, &mean_opts, chosen),
-        chosen,
-        look_changed,
-    });
+    pe.look_changed = look_changed;
+    h.plans_runtime.last_explain = Some(pe);
     h.last_value = Some(judged);
     ix
 }
