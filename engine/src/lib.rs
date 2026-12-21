@@ -34,7 +34,7 @@ pub use action_id::{legal_ids, legal_mask, ActionId};
 #[doc(hidden)]
 pub use apply::apply_known_legal;
 pub use apply::{apply, apply_neutral, legal_actions, new_game, zone_count};
-pub use card::{Card, CardId, CardKind, CardOrCrest};
+pub use card::{Card, CardId, CardKind, CardOrCrest, Effects};
 pub use db::{AsRecorded, CardDb};
 pub use determinize::{
     determinize, determinize_block, determinize_block_hand, weighted_hand_inclusion_probs,

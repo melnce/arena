@@ -87,7 +87,7 @@ fn granted_is_instance_tags_minus_printed() {
     let printed_lw = put_field(&db, &mut st, me, "88001200");
     let grant = arena_engine::card::Ability::LastWords {
         printed: "granted".into(),
-        effects: vec![],
+        effects: arena_engine::card::Effects::empty(),
         zone: None,
         once_per_turn: None,
         when: None,

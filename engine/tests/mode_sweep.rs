@@ -425,14 +425,14 @@ fn walk_effects_for_option(
             if *seen == want_choose {
                 if let Some(opts) = options {
                     if let Some(opt) = opts.get(want_option as usize) {
-                        out.clone_from(&opt.effects);
+                        *out = opt.effects.to_vec();
                         return;
                     }
                 }
                 if let Some(from) = options_from {
                     if let Some(opts) = resolve_options_from(card, from) {
                         if let Some(opt) = opts.get(want_option as usize) {
-                            out.clone_from(&opt.effects);
+                            *out = opt.effects.to_vec();
                             return;
                         }
                     }
@@ -594,7 +594,7 @@ fn check_side_coverage(
         | Effect::Banish { select, .. }
         | Effect::RemoveCrests { select, .. } = &e
         {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 // Random/Dsplit ops may legitimately skip a side; side coverage is
                 // only enforced for `all`/deterministic pool picks.
                 if matches!(p.pick, PoolPick::Random) {

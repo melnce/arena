@@ -327,7 +327,7 @@ pub struct PlayerState {
     pub leader_mods: Memo<Vec<LeaderMod>>,
     pub crests: Memo<Vec<CrestInstance>>,
     pub hand: Memo<Vec<CardInstance>>,
-    pub field: [Option<CardInstance>; FIELD_SIZE],
+    pub field: Memo<[Option<CardInstance>; FIELD_SIZE]>,
     pub deck: Memo<Vec<CardInstance>>,
     pub cemetery: Memo<Vec<CardInstance>>,
     pub banished: Memo<Vec<CardInstance>>,
@@ -832,7 +832,7 @@ pub enum WorkFrame {
     Effects {
         controller: PlayerId,
         source: SourceRef,
-        effects: Vec<crate::card::Effect>,
+        effects: crate::card::Effects,
         index: usize,
         subject: Option<TargetOpt>,
         /// Instance id of `subject` when it was a field slot, so `pick: entering`
@@ -927,7 +927,7 @@ pub struct QueuedTrigger {
     pub controller: PlayerId,
     pub source: SourceRef,
     pub tag: TriggerTag,
-    pub effects: Vec<crate::card::Effect>,
+    pub effects: crate::card::Effects,
     /// Entering/attacking subject captured at enqueue so sequential enters
     /// (Adahime fanfare summons, Macmillan's 3 Zombies) each keep `pick: entering`.
     pub subject: Option<TargetOpt>,
