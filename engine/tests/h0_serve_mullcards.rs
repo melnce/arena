@@ -8,7 +8,7 @@ use arena_engine::{
 mod common;
 use common::*;
 
-const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
 const DEFAULT_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
 
 fn patch_h0_spec(spec: &str, patches: &[(&str, &str)]) -> String {
@@ -45,16 +45,32 @@ fn drop_key(spec: &str, key: &str) -> String {
     format!("h0:{}", parts.join(","))
 }
 
+fn drop_follow_keys(spec: &str) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("");
+            !key.starts_with("plan")
+                && !key.starts_with("round")
+                && !key.starts_with("bestof")
+                && !p.is_empty()
+        })
+        .collect();
+    format!("h0:{}", parts.join(","))
+}
+
 fn cheap(spec: &str) -> String {
+    // Mulligan identity only needs the opening mask. Full/Max now carry
+    // plans/rounds/hand; those would search instead of scoring the leaf mull.
     patch_h0_spec(
-        spec,
+        &drop_key(&drop_follow_keys(spec), "hand"),
         &[
             ("nodes", "64"),
             ("k", "2"),
             ("threads", "1"),
-            ("bestof", "1"),
-            ("plans", "0"),
-            ("rounds", "0"),
             ("tkill", "0"),
             ("tkroll", "0"),
             ("hbcheck", "0"),

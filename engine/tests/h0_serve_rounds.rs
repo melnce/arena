@@ -1,7 +1,9 @@
-//! Served Max `plans` / `rounds`: built-ins only, no files.
+//! Served Full / Max `plans` / `rounds`: built-ins only, no files.
 
 use arena_engine::{AnyPolicy, BUILTIN_ENDPTS_V2_NAME, BUILTIN_HAND_NAME, BUILTIN_QUICK_NAME, H0};
 
+/// `py/serve.py` `DEFAULT_STRONG`.
+const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
 /// `py/serve.py` `DEFAULT_MAX`.
 const DEFAULT_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
 
@@ -10,6 +12,33 @@ fn parse_h0(spec: &str) -> H0 {
         AnyPolicy::H0(h) => h,
         other => panic!("{spec} parsed as {other:?}"),
     }
+}
+
+#[test]
+fn served_strong_parses_builtins_only() {
+    let h = parse_h0(DEFAULT_STRONG);
+    assert_eq!(h.plans, 16);
+    assert_eq!(h.planw, 24);
+    assert_eq!(h.rounds, 2);
+    assert_eq!(h.roundw, 64);
+    assert_eq!(h.roundp, 8);
+    assert_eq!(h.oopen, 1);
+    assert_eq!(h.node_cap, 64_000);
+    assert_eq!(h.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V2_NAME));
+    assert_eq!(h.hand_path.as_deref(), Some(BUILTIN_HAND_NAME));
+    assert_eq!(h.roundbot_path.as_deref(), Some(BUILTIN_QUICK_NAME));
+    assert!(
+        h.endpts.is_some(),
+        "endpts table must load from the built-in"
+    );
+    assert!(h.hand.is_some(), "hand table must load from the built-in");
+    let printed = AnyPolicy::H0(h).spec();
+    assert!(
+        !printed.contains('/') || printed.contains("roundshare="),
+        "printed spec must not be a filesystem path: {printed}"
+    );
+    assert!(!printed.contains(".json"), "{printed}");
+    assert!(!printed.contains(".txt"), "{printed}");
 }
 
 #[test]

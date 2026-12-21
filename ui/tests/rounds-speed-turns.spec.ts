@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { FORMER_SERVED_MAX_BESTOF } from "../src/policy-labels.ts";
+import { FORMER_SERVED_MAX_BESTOF, FORMER_SERVED_STRONG_OCUT } from "../src/policy-labels.ts";
 import { bodyFromLog, readServeSpecs } from "./pool-determinism-helpers.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -67,11 +67,7 @@ test("rounds browser timing: narrow/wide 1+8w, Max 8w", async ({ page }) => {
   test.skip(!gated, "set ROUNDS_BENCH=1");
   test.setTimeout(14_400_000);
   const { strong, max } = readServeSpecs();
-  const narrow = strong
-    .replace("endpts=h0-endpts-v1", "endpts=h0-endpts-v2")
-    .concat(
-      ",hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundbot=h0-quick-v1",
-    );
+  const narrow = strong;
   let wide = narrow
     .replace(/nodes=\d+/, "nodes=1024000")
     .replace(/plans=\d+/, "plans=24")
@@ -86,6 +82,8 @@ test("rounds browser timing: narrow/wide 1+8w, Max 8w", async ({ page }) => {
     { name: "wide", policy: wide, cores: [1, 8] },
     { name: "today Max", policy: FORMER_SERVED_MAX_BESTOF, cores: [8] },
     { name: "live Max", policy: max, cores: [8] },
+    { name: "today Full", policy: FORMER_SERVED_STRONG_OCUT, cores: [8] },
+    { name: "live Full", policy: strong, cores: [8] },
   ].filter((row) => {
     const want = process.env.ROUNDS_BENCH_SPECS;
     if (!want) return true;

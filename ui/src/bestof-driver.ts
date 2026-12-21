@@ -8,6 +8,7 @@ import {
 } from "../pkg/arena_wasm.js";
 import type { NeutralAction } from "./types.ts";
 import { decisionPolicyForMenu } from "./max-turn-guard.ts";
+import { stripPlanFollowKeys } from "./policy-labels.ts";
 
 export type BestofJobTarget = {
   which?: "live" | "plan";
@@ -197,18 +198,7 @@ export function specBestof(spec: string): number {
 }
 
 export function stripBestofKeys(spec: string): string {
-  const s = spec.trim();
-  if (s === "h0" || !s.startsWith("h0:")) return s;
-  const kept = s
-    .slice(3)
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-    .filter((p) => {
-      const key = p.split("=")[0];
-      return key !== "bestof" && key !== "bestofk" && key !== "bestofre";
-    });
-  return kept.length === 0 ? "h0" : `h0:${kept.join(",")}`;
+  return stripPlanFollowKeys(spec);
 }
 
 export function stripBestofForFallback(spec: string, why: string): string {

@@ -146,6 +146,21 @@ assert.equal(specPlans("h0:nodes=80"), 0);
 
 {
   const serve = fs.readFileSync(path.join(repo, "py/serve.py"), "utf8");
+  const strongM = serve.match(/^DEFAULT_STRONG = "(.*)"$/m);
+  assert.ok(strongM, "DEFAULT_STRONG missing from py/serve.py");
+  const servedStrong = strongM[1];
+  assert.equal(specPlans(servedStrong), 16, "served Full must parse plans=16");
+  assert.match(servedStrong, /rounds=2/);
+  assert.match(servedStrong, /roundw=64/);
+  assert.match(servedStrong, /endpts=h0-endpts-v2/);
+  assert.match(servedStrong, /hand=h0-hand-v1/);
+  assert.match(servedStrong, /roundbot=h0-quick-v1/);
+  assert.equal(servedStrong.includes(".json"), false);
+  assert.equal(servedStrong.includes(".txt"), false);
+  const servedStrongHost = PlansHost.fromSpec(servedStrong);
+  assert.equal(servedStrongHost.plans(), 16);
+  servedStrongHost.free();
+
   const maxM = serve.match(/^DEFAULT_MAX = "(.*)"$/m);
   assert.ok(maxM, "DEFAULT_MAX missing from py/serve.py");
   const servedMax = maxM[1];

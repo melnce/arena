@@ -65,7 +65,11 @@ test("served Full / Max specs include mullcards; cheat does not", async ({ page 
   const max = await page.evaluate(() => window.__arena!.servedMax());
   expect(strong).toBe(PC.strong);
   expect(max).toBe(PC.max);
-  expect(strong).toContain("mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1");
+  expect(strong).toContain("mulls=256,mullcards=h0-mullcards-v1");
+  expect(strong).toContain("endpts=h0-endpts-v2");
+  expect(strong).toContain("hand=h0-hand-v1");
+  expect(strong).toContain("plans=16");
+  expect(strong).toContain("rounds=2");
   expect(max).toContain("mulls=256,mullcards=h0-mullcards-v1");
   expect(max).toContain("endpts=h0-endpts-v2");
   expect(PC.cheat).not.toContain("mull");
@@ -102,7 +106,8 @@ test("browser bench: one mulligan with served string vs without mullcards", asyn
   await boot(page, "localbot=0&botcores=1");
   const body = await openingMulliganBody(page);
   expect(STRONG_OFF).not.toContain("mullcards");
-  expect(PC.strong).toContain("mullcards=h0-mullcards-v1,endpts=h0-endpts-v1");
+  expect(PC.strong).toContain("mullcards=h0-mullcards-v1");
+  expect(PC.strong).toContain("endpts=h0-endpts-v2");
 
   async function timeSpec(spec: string): Promise<number> {
     return page.evaluate(

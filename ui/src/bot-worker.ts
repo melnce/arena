@@ -2,6 +2,7 @@
 import init, { Game, planJudgeReduce, version } from "../pkg/arena_wasm.js";
 import type { LogStep, NeutralAction } from "./types.ts";
 import { isReseedStep } from "./types.ts";
+import { stripPlanFollowKeys } from "./policy-labels.ts";
 
 let wasmReady: Promise<void> | null = null;
 
@@ -247,18 +248,7 @@ function reachPosition(
 }
 
 function stripBestofKeys(spec: string): string {
-  const s = spec.trim();
-  if (s === "h0" || !s.startsWith("h0:")) return s;
-  const kept = s
-    .slice(3)
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-    .filter((p) => {
-      const key = p.split("=")[0];
-      return key !== "bestof" && key !== "bestofk" && key !== "bestofre";
-    });
-  return kept.length === 0 ? "h0" : `h0:${kept.join(",")}`;
+  return stripPlanFollowKeys(spec);
 }
 
 function busySpin(ms: number): void {

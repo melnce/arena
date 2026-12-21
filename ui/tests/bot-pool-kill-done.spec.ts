@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { FORMER_SERVED_STRONG_OCUT } from "../src/policy-labels.ts";
 
 type KillDoneFixture = {
   v: number;
@@ -17,15 +18,7 @@ type KillDoneFixture = {
   expectedAction: Record<string, unknown>;
 };
 
-function readServeStrong(): string {
-  const servePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../py/serve.py");
-  const text = fs.readFileSync(servePath, "utf8");
-  const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
-  if (!strongM) throw new Error("missing DEFAULT_STRONG in py/serve.py");
-  return strongM[1];
-}
-
-const STRONG = readServeStrong();
+const STRONG = FORMER_SERVED_STRONG_OCUT;
 
 function loadFixture(name: string): KillDoneFixture {
   const p = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures", name);

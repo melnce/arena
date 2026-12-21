@@ -8,6 +8,7 @@ import {
   FORMER_SERVED_MAX,
   FORMER_SERVED_MAX_BESTOF,
   FORMER_SERVED_STRONG,
+  FORMER_SERVED_STRONG_OCUT,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
   STORED_SERVED_MAX,
@@ -70,6 +71,7 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: STRONG_H0, fallback: fallbackTablet, want: STRONG_H0 },
     { stored: servedStrong, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_OCUT, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_BESTOF, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_CHEAT, fallback: fallbackDesktop, want: servedCheat },
@@ -127,6 +129,16 @@ test.describe("desktop: former served spec", () => {
     await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
     const label = await page.locator("#vsBotPolicy option:checked").textContent();
     expect(label?.startsWith("Full strength, sees your hand")).toBe(true);
+  });
+
+  test("former served Full strength (ocut search) → current DEFAULT_STRONG", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_OCUT);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label?.startsWith("Full strength")).toBe(true);
   });
 
   test("former served Max → current DEFAULT_MAX", async ({ page }) => {

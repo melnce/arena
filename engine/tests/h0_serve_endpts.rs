@@ -1,15 +1,15 @@
-//! Served `endpts=h0-endpts-v1`: built-in table with a mixture; name equals path.
+//! Served `endpts=h0-endpts-v2`: built-in table with a mixture; name equals path.
 
 use arena_engine::{
-    apply, builtin_endpts, legal_actions, new_game, policy_rng, AnyPolicy, CardId, First,
+    apply, builtin_endpts_v2, legal_actions, new_game, policy_rng, AnyPolicy, CardId, First,
     GameConfig, H0Job, JobStep, KillDetOutcome, KillRollOutcome, Phase, Policy, WorldOutcome,
-    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_V2_NAME, H0,
+    BUILTIN_ENDPTS_V2_NAME, H0,
 };
 
 mod common;
 use common::*;
 
-const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
 const DEFAULT_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
 
 fn patch_h0_spec(spec: &str, patches: &[(&str, &str)]) -> String {
@@ -36,9 +36,29 @@ fn patch_h0_spec(spec: &str, patches: &[(&str, &str)]) -> String {
     format!("h0:{}", parts.join(","))
 }
 
+fn drop_follow_and_hand(spec: &str) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("");
+            !key.starts_with("plan")
+                && !key.starts_with("round")
+                && !key.starts_with("bestof")
+                && key != "hand"
+                && !p.is_empty()
+        })
+        .collect();
+    format!("h0:{}", parts.join(","))
+}
+
 fn cheap(spec: &str) -> String {
+    // Decisions only need the endpts table. Full strength now carries
+    // plans/rounds/hand; those keys make a search, not an endpts check.
     patch_h0_spec(
-        spec,
+        &drop_follow_and_hand(spec),
         &[
             ("nodes", "400"),
             ("k", "1"),
@@ -48,8 +68,6 @@ fn cheap(spec: &str) -> String {
             ("hbcheck", "0"),
             ("hbk", "0"),
             ("lostrank", "0"),
-            ("plans", "0"),
-            ("rounds", "0"),
         ],
     )
 }
@@ -124,18 +142,20 @@ fn drive_job(spec: &str, db: &arena_engine::CardDb, st: &arena_engine::State, se
 #[test]
 fn served_strong_endpts_has_mix_and_matches_path() {
     let parsed = parse_h0(DEFAULT_STRONG);
-    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_NAME));
+    assert_eq!(parsed.plans, 16);
+    assert_eq!(parsed.rounds, 2);
+    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V2_NAME));
     let table = parsed.endpts.as_ref().expect("served strong has endpts");
     assert!(table.has_mix(), "built-in table must have a mixture");
-    assert!(builtin_endpts().has_mix());
+    assert!(builtin_endpts_v2().has_mix());
 
     let named = cheap(DEFAULT_STRONG);
     let path = repo_root()
-        .join("engine/models/h0-endpts-v1.json")
+        .join("engine/models/h0-endpts-v2.json")
         .display()
         .to_string();
     let via_path = patch_h0_spec(&named, &[("endpts", &path)]);
-    assert!(via_path.contains("endpts=") && !via_path.contains("endpts=h0-endpts-v1"));
+    assert!(via_path.contains("endpts=") && !via_path.contains("endpts=h0-endpts-v2"));
 
     let db = load_db();
     let stems = meta_stems();

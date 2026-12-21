@@ -13,11 +13,11 @@ const captures: CapturePos[] = (
   JSON.parse(fs.readFileSync(FIX, "utf8")) as { positions: CapturePos[] }
 ).positions;
 const specs = readServeSpecs();
-const CHEAP = specs.strong
-  .replace(/nodes=\d+/, "nodes=4000")
-  .replace(/k=\d+/, "k=4")
-  .replace(/threads=\d+/, "threads=1")
-  + (specs.strong.includes("bestof=") ? "" : ",bestof=2");
+const CHEAP =
+  specs.strongNoPlans
+    .replace(/nodes=\d+/, "nodes=4000")
+    .replace(/k=\d+/, "k=4")
+    .replace(/threads=\d+/, "threads=1") + ",bestof=2";
 
 async function decide(
   page: import("@playwright/test").Page,
