@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+// PlansHost + job Tasks (look stage 0 and rounds stage 2) vs botAction / worker-order.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, "../..");
+const pkgDir = path.resolve(
+  process.env.ARENA_WASM_PKG || path.join(here, "../pkg-node"),
+);
+
+const require = createRequire(import.meta.url);
+const { Game, PlansHost, specPlans } = require(path.join(pkgDir, "arena_wasm.js"));
+
+const LIGHT =
+  "h0:nodes=400,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=8,planw=4,planin=12,rounds=2,roundw=8,roundp=8,roundin=12,roundbot=h0-quick-v1";
+const SPEC4 =
+  "h0:nodes=80,horizon=3,k=2,tkill=0,tkroll=0,hbcheck=0,fuseguard=1,okill=0,hbk=0,alloc=world,threads=1,lostrank=0,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v2,xrules=thestae1+pp4+keep1+combo3,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundbot=h0-quick-v1";
+const PLAY = "h0:nodes=80";
+const TODAY = "h0:nodes=80,k=1,alloc=world,threads=1,plans=4,planw=4";
+const ROUNDS_MEM = `${TODAY},rounds=2,roundw=8,roundbot=h0-quick-v1`;
+
+function loadDeck(stem) {
+  return fs.readFileSync(path.join(repo, "oracle/decks", `${stem}.json`), "utf8");
+}
+
+function replayToTurn(game, targetTurn, seed) {
+  let g = game;
+  let turn = g.turn();
+  let n = 0;
+  while (turn < targetTurn && g.winner() === null && n < 500) {
+    const legal = JSON.parse(g.legal());
+    if (!legal.length) break;
+    const act = JSON.parse(g.botAction(PLAY, seed + n));
+    g = g.clone();
+    g.apply(JSON.stringify(act));
+    turn = g.turn();
+    n += 1;
+  }
+  return g;
+}
+
+function collectPositions() {
+  const decks = ["basic-forest", "basic-rune", "basic-portal"];
+  const out = [];
+  for (let i = 0; i < decks.length; i++) {
+    const deck = loadDeck(decks[i]);
+    for (const targetTurn of [4, 5, 6, 7]) {
+      const seed = 20261220 + i * 97 + targetTurn * 13;
+      const g0 = new Game(seed, deck, deck, "a");
+      const g = replayToTurn(g0, targetTurn, seed);
+      if (g.winner() !== null) continue;
+      const legal = JSON.parse(g.legal());
+      if (legal.length < 2) continue;
+      out.push({ label: `${decks[i]}@t${targetTurn}`, game: g, seed: seed + 999 });
+      if (out.length >= 10) return out;
+    }
+  }
+  return out;
+}
+
+function evalTasks(game, spec, step, reverse) {
+  const tasks = [...step.tasks];
+  const idx = tasks.map((_, i) => i);
+  if (reverse) idx.reverse();
+  const values = new Array(tasks.length);
+  for (const i of idx) {
+    const t = tasks[i];
+    const planJson = JSON.stringify(step.plans[t.plan] ?? []);
+    const seed = String(step.plan_seed ?? "0");
+    values[i] =
+      (t.stage ?? step.stage) === 2
+        ? game.roundsLookWorld(spec, planJson, seed, t.world)
+        : game.plansLookWorld(spec, planJson, seed, t.world);
+  }
+  return values;
+}
+
+function runJob(base, spec, seed, carried, reverseTasks) {
+  const coordinator = base.clone();
+  let step = JSON.parse(
+    coordinator.h0JobStart(spec, seed, undefined, undefined, carried),
+  );
+  while (step.step !== "done") {
+    if (step.step === "kill") {
+      const det = JSON.parse(base.clone().h0KillDet(spec, seed));
+      step = JSON.parse(coordinator.h0JobKillDet(JSON.stringify(det)));
+      if (step.step === "await_roll" && step.roll) {
+        const roll = JSON.parse(base.clone().h0KillRoll(spec, seed));
+        step = JSON.parse(coordinator.h0JobKillRoll(JSON.stringify(roll)));
+      }
+    } else if (step.step === "await_roll") {
+      const roll = JSON.parse(base.clone().h0KillRoll(spec, seed));
+      step = JSON.parse(coordinator.h0JobKillRoll(JSON.stringify(roll)));
+    } else if (step.step === "worlds") {
+      const worlds = [];
+      for (let r = 0; r < step.budgets.length; r++) {
+        worlds.push(JSON.parse(base.clone().h0JobWorld(spec, seed, r, step.budgets[r])));
+      }
+      step = JSON.parse(coordinator.h0JobFinish(JSON.stringify(worlds)));
+    } else if (step.step === "tasks") {
+      const values = evalTasks(base.clone(), spec, step, reverseTasks);
+      step = JSON.parse(coordinator.h0JobProvideTasks(JSON.stringify(values), false));
+    } else {
+      throw new Error(`unexpected step ${JSON.stringify(step)}`);
+    }
+  }
+  return step;
+}
+
+function decideWithHost(host, game, spec, seed, reverseTasks) {
+  const outcome = JSON.parse(host.beginDecision(game));
+  if (outcome.kind === "follow") return { via: "follow", step: { action: outcome.action } };
+  const carried = outcome.carried && outcome.carried.length ? JSON.stringify(outcome.carried) : undefined;
+  const step = runJob(game, spec, seed, carried, reverseTasks);
+  host.install(JSON.stringify(step.rest ?? []), step.value ?? undefined);
+  return { via: "search", step };
+}
+
+function playTurn(game, spec, seed, reverseTasks) {
+  const host = PlansHost.fromSpec(spec);
+  const g = game.clone();
+  const side = g.acting();
+  const turn = g.turn();
+  const acts = [];
+  const vias = [];
+  let n = 0;
+  while (g.winner() === null && g.acting() === side && g.turn() === turn && n < 24) {
+    const legal = JSON.parse(g.legal());
+    if (!legal.length) break;
+    const { via, step } = decideWithHost(host, g, spec, seed + n, reverseTasks);
+    acts.push(step.action);
+    vias.push(via);
+    g.apply(JSON.stringify(step.action));
+    n += 1;
+  }
+  host.free();
+  return { acts, vias };
+}
+
+assert.equal(specPlans(LIGHT), 8);
+assert.equal(specPlans("h0:nodes=80"), 0);
+
+const wasmPath = path.join(pkgDir, "arena_wasm_bg.wasm");
+const wasmBytes = fs.statSync(wasmPath).size;
+console.log(`wasm size: ${wasmBytes} bytes (${(wasmBytes / 1024).toFixed(1)} KiB)`);
+
+const cases = collectPositions();
+assert.ok(cases.length >= 10, `need 10 positions, got ${cases.length}`);
+
+let followed = 0;
+let fullN = 0;
+for (let i = 0; i < cases.length; i++) {
+  const { label, game, seed } = cases[i];
+  const spec = fullN < 4 ? SPEC4 : LIGHT;
+  if (fullN < 4) fullN += 1;
+  const direct = JSON.parse(game.botAction(spec, seed));
+  const job = runJob(game, spec, seed, undefined, false);
+  assert.deepEqual(direct, job.action, `${label} botAction vs job first ply`);
+  const a = playTurn(game, spec, seed, false);
+  const b = playTurn(game, spec, seed, true);
+  assert.deepEqual(a.acts, b.acts, `${label} worker-order 1 vs reverse`);
+  if (a.vias.includes("follow")) followed += 1;
+}
+assert.ok(fullN >= 4, `need 4 complete-spec positions, got ${fullN}`);
+assert.ok(followed >= 1, `need a followed step, got ${followed}`);
+
+{
+  const mem = (spec) => {
+    const g = cases[0].game.clone();
+    const host = PlansHost.fromSpec(spec);
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < 50; i++) {
+      const seed = String(9000 + i);
+      const out = JSON.parse(host.beginDecision(g));
+      const carried =
+        out.kind === "search" && out.carried && out.carried.length
+          ? JSON.stringify(out.carried)
+          : undefined;
+      if (out.kind === "follow") continue;
+      const step = runJob(g, spec, seed, carried, false);
+      host.install(JSON.stringify(step.rest ?? []), step.value ?? undefined);
+    }
+    host.free();
+    g.free();
+    return process.memoryUsage().heapUsed - before;
+  };
+  const todayDelta = Math.max(1, mem(TODAY));
+  const roundsDelta = Math.max(0, mem(ROUNDS_MEM));
+  console.log(`heap delta 50 decisions: today=${todayDelta} rounds=${roundsDelta}`);
+  assert.ok(
+    roundsDelta <= todayDelta * 1.2 + 16 * 1024 * 1024,
+    `rounds heap ${roundsDelta} vs today ${todayDelta}`,
+  );
+}
+
+console.log(`rounds protocol wasm: ${cases.length} positions, follow turns=${followed} ok`);

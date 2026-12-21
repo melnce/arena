@@ -396,7 +396,7 @@ pub fn builtin_value_v106() -> Arc<ValueNet> {
         .clone()
 }
 
-/// Resolve a built-in value leaf by committed name (`builtin`, `h0-linear-v4`, `h0-value-v64`, `h0-value-v65`, `h0-value-v66`, `h0-value-v69`, `h0-value-v73`, `h0-value-v75`, `h0-value-v77`, `h0-value-v83`, `h0-value-v87`, `h0-value-v89`, `h0-value-v92`, `h0-value-v97`, `h0-value-v106`).
+/// Resolve a built-in value leaf by committed name (`builtin`, `h0-linear-v4`, `h0-value-v64`, `h0-value-v65`, `h0-value-v66`, `h0-value-v69`, `h0-value-v73`, `h0-value-v75`, `h0-value-v77`, `h0-value-v83`, `h0-value-v87`, `h0-value-v89`, `h0-value-v92`, `h0-value-v97`, `h0-value-v106`, `h0-own-v1`).
 pub fn builtin_net_by_name(name: &str) -> Option<Arc<ValueNet>> {
     match name {
         "builtin" | BUILTIN_NET_NAME => Some(builtin_net()),
@@ -413,8 +413,26 @@ pub fn builtin_net_by_name(name: &str) -> Option<Arc<ValueNet>> {
         BUILTIN_VALUE_V92_NAME => Some(builtin_value_v92()),
         BUILTIN_VALUE_V97_NAME => Some(builtin_value_v97()),
         BUILTIN_VALUE_V106_NAME => Some(builtin_value_v106()),
+        BUILTIN_OWN_V1_NAME => Some(builtin_own_v1()),
         _ => None,
     }
+}
+
+const BUILTIN_OWN_V1_JSON: &str = include_str!("../../models/h0-own-v1.json");
+/// Committed name of the own-side endpts leaf (`engine/models/h0-own-v1.json`).
+/// Replace that file to ship new weights under the same name.
+pub const BUILTIN_OWN_V1_NAME: &str = "h0-own-v1";
+static BUILTIN_OWN_V1: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-own-v1` residual leaf, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_own_v1() -> Arc<ValueNet> {
+    BUILTIN_OWN_V1
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V1_JSON)
+                .expect("built-in h0-own-v1 parses")
+        })
+        .clone()
 }
 
 const BUILTIN_ORDER_JSON: &str = include_str!("../../models/h0-order-v53.json");
@@ -932,6 +950,12 @@ pub struct SearchStats {
     /// Planned actions replayed without re-search.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub plans_followed: u64,
+    /// Plan×world continuations scored (`rounds>`0).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub rounds_continuations: u64,
+    /// Quick-bot searches inside those continuations.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub rounds_searches: u64,
     /// Root candidates dropped by `xrules=thestae1`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_thestae1: u64,
@@ -1047,6 +1071,8 @@ impl SearchStats {
         self.plans_searches += other.plans_searches;
         self.plans_looks += other.plans_looks;
         self.plans_followed += other.plans_followed;
+        self.rounds_continuations += other.rounds_continuations;
+        self.rounds_searches += other.rounds_searches;
         self.xrules_thestae1 += other.xrules_thestae1;
         self.xrules_pp4 += other.xrules_pp4;
         self.xrules_keep1 += other.xrules_keep1;
@@ -1334,6 +1360,32 @@ pub struct H0 {
     pub planoopen: Option<u32>,
     /// Judge `hres` override. `None` = the spec's `hres`.
     pub planhres: Option<u32>,
+    /// Quick-bot rounds after the plan look (`0` = off).
+    pub rounds: u32,
+    /// Worlds at most for the rounds stage. Default 64.
+    pub roundw: u32,
+    /// Plans played on at most. Default 8.
+    pub roundp: u32,
+    /// Look-mean window behind the best, and extra look-prune slack. Default 12.
+    pub roundin: f32,
+    /// Per-phase blend shares (`endpts_phase`). Default `0.65/0.85/0.45/0.75/0.7`.
+    pub roundshare: [f32; 5],
+    /// Blend prior count. Default 8.
+    pub roundn0: f32,
+    /// Spec path / name printed by `spec()` (`roundbot=`).
+    pub roundbot_path: Option<String>,
+    /// Parsed quick bot (`rounds>`0). Not in `spec()`.
+    pub(crate) roundbot: Option<Box<H0>>,
+    /// Keep the chosen world's PV without a full explain record. Not in `spec()`.
+    pub capture_line: bool,
+    /// Chosen candidate's search line when [`capture_line`] ran.
+    pub last_line: Option<Vec<Action>>,
+    /// Test sabotage: mix the plan index into rounds seeds. Not in `spec()`.
+    pub rounds_sabotage_mix_plan: bool,
+    /// Test sabotage: reuse the look's worlds. Not in `spec()`.
+    pub rounds_sabotage_look_worlds: bool,
+    /// Test sabotage: continuation value from the last search instead of the net.
+    pub rounds_sabotage_search_value: bool,
     /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
     pub(crate) plans_runtime: job::plans::PlansRuntime,
     /// Lost-rerank decided this call: skip the look and drop the plan.
@@ -1448,6 +1500,19 @@ impl Default for H0 {
             planin: 12.0,
             planoopen: None,
             planhres: None,
+            rounds: 0,
+            roundw: job::rounds::DEFAULT_ROUNDW,
+            roundp: job::rounds::DEFAULT_ROUNDP,
+            roundin: job::rounds::DEFAULT_ROUNDIN,
+            roundshare: job::rounds::DEFAULT_ROUNDSHARE,
+            roundn0: job::rounds::DEFAULT_ROUNDN0,
+            roundbot_path: None,
+            roundbot: None,
+            capture_line: false,
+            last_line: None,
+            rounds_sabotage_mix_plan: false,
+            rounds_sabotage_look_worlds: false,
+            rounds_sabotage_search_value: false,
             plans_runtime: job::plans::PlansRuntime::default(),
             plans_block_look: false,
             plans_sabotage_ignore_view_key: false,
@@ -1661,6 +1726,11 @@ impl H0 {
     /// First move the search would have played, before the look.
     pub fn last_search_action(&self) -> Option<&crate::action::Action> {
         self.plans_runtime.last_search_action.as_ref()
+    }
+
+    /// Search line captured when [`Self::capture_line`] is set.
+    pub fn last_captured_line(&self) -> Option<&[crate::action::Action]> {
+        self.last_line.as_deref()
     }
 
     pub(crate) fn take_pending_mull_explain(&mut self) -> Option<MullExplainRecord> {

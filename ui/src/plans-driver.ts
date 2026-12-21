@@ -20,6 +20,10 @@ const hosts = new Map<string, PlansHost>();
 export type PlansDecisionTrace = {
   via: "follow" | "search" | "off";
   action: NeutralAction;
+  serialMs?: number;
+  worldsMs?: number;
+  lookMs?: number;
+  roundsMs?: number;
 };
 
 let lastTrace: PlansDecisionTrace | null = null;
@@ -95,6 +99,7 @@ export function drivePlansJobOnGame(
       value?: number | null;
       plans?: unknown[][];
       plan_seed?: number | string;
+      stage?: number;
       tasks?: Array<{ stage: number; plan: number; world: number }>;
     };
     if (step.step === "done") {
@@ -132,7 +137,11 @@ export function drivePlansJobOnGame(
     if (step.step === "tasks" && step.tasks && step.plans) {
       const values = step.tasks.map((t) => {
         const planJson = JSON.stringify(step.plans![t.plan] ?? []);
-        return game.plansLookWorld(spec, planJson, String(step.plan_seed ?? "0"), t.world);
+        const seed = String(step.plan_seed ?? "0");
+        if ((t.stage ?? step.stage) === 2) {
+          return game.roundsLookWorld(spec, planJson, seed, t.world);
+        }
+        return game.plansLookWorld(spec, planJson, seed, t.world);
       });
       stepJson = game.h0JobProvideTasks(JSON.stringify(values), abort);
       continue;
@@ -151,7 +160,14 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
   }
   if (outcome.kind === "off") {
     const r = await opts.pool.job({ policy: opts.policy, botSeed: opts.seed });
-    lastTrace = { via: "off", action: r.action };
+    lastTrace = {
+      via: "off",
+      action: r.action,
+      serialMs: r.serialMs,
+      worldsMs: r.worldsMs,
+      lookMs: r.lookMs,
+      roundsMs: r.roundsMs,
+    };
     return r.action;
   }
   const carried =
@@ -162,7 +178,14 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
     carriedPlan: carried,
   });
   installRest(host, r);
-  lastTrace = { via: "search", action: r.action };
+  lastTrace = {
+    via: "search",
+    action: r.action,
+    serialMs: r.serialMs,
+    worldsMs: r.worldsMs,
+    lookMs: r.lookMs,
+    roundsMs: r.roundsMs,
+  };
   return r.action;
 }
 

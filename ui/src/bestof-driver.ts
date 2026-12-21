@@ -28,6 +28,8 @@ export type BestofJobResult = {
   worldsMs?: number;
   worldTimes?: number[];
   busyMs?: number;
+  lookMs?: number;
+  roundsMs?: number;
   workers?: number;
 };
 
