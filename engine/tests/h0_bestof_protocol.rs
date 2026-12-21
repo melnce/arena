@@ -26,7 +26,9 @@ use common::{load_deck_file, load_recorded_db, repo_root};
 /// `py/serve.py` `DEFAULT_STRONG`.
 const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
 /// `py/serve.py` `DEFAULT_MAX`.
-const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
+/// Max as served with `bestof=2` (until plans/rounds). Ignored bestof protocol uses this.
+const BESTOF_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
 
 fn parse_h0(spec: &str) -> H0 {
     match AnyPolicy::parse_spec(spec).unwrap_or_else(|e| panic!("{spec}: {e}")) {
@@ -72,7 +74,7 @@ fn cheap_spec() -> String {
 }
 
 fn candidate_max_spec() -> String {
-    patch_h0_spec(DEFAULT_MAX, &[("threads", "1")])
+    patch_h0_spec(BESTOF_MAX, &[("threads", "1")])
 }
 
 fn deck_from_json(v: &Value) -> Vec<arena_engine::CardId> {
@@ -776,16 +778,20 @@ fn protocol_helpers_roundtrip() {
     assert_eq!(plan_seed_from_decision_seed(seed), rng.next_u64());
 
     assert!(
-        DEFAULT_MAX.contains("bestof=2"),
-        "served DEFAULT_MAX must include bestof=2"
+        DEFAULT_MAX.contains("plans=24"),
+        "served DEFAULT_MAX must include plans=24"
     );
     assert!(
-        !DEFAULT_MAX.contains("bestofk="),
-        "served DEFAULT_MAX uses default bestofk"
+        DEFAULT_MAX.contains("rounds=2"),
+        "served DEFAULT_MAX must include rounds=2"
     );
     assert!(
-        !DEFAULT_MAX.contains("bestofre="),
-        "served DEFAULT_MAX uses default bestofre"
+        DEFAULT_MAX.contains("roundbot=h0-quick-v1"),
+        "served DEFAULT_MAX uses the built-in quick bot"
+    );
+    assert!(
+        !DEFAULT_MAX.contains("bestof="),
+        "served DEFAULT_MAX no longer uses bestof"
     );
 
     let stripped = strip_bestof_keys("h0:nodes=100,bestof=2,bestofk=8,bestofre=0,k=4");
@@ -1446,18 +1452,18 @@ fn time_max_vs_candidate_turns() {
     );
     let skip = std::env::var("H0_BESTOF_TIME_SKIP").unwrap_or_default();
     let skip: std::collections::HashSet<&str> = skip.split(',').filter(|s| !s.is_empty()).collect();
-    let today = patch_h0_spec(&strip_bestof_keys(DEFAULT_MAX), &[("threads", "4")]);
-    let cand = patch_h0_spec(DEFAULT_MAX, &[("threads", "4")]);
+    let today = patch_h0_spec(&strip_bestof_keys(BESTOF_MAX), &[("threads", "4")]);
+    let cand = patch_h0_spec(BESTOF_MAX, &[("threads", "4")]);
     let a = patch_h0_spec(
-        DEFAULT_MAX,
+        BESTOF_MAX,
         &[("threads", "4"), ("bestof", "2"), ("bestofre", "0")],
     );
     let b = patch_h0_spec(
-        DEFAULT_MAX,
+        BESTOF_MAX,
         &[("threads", "4"), ("bestof", "2"), ("bestofre", "1")],
     );
     let c = patch_h0_spec(
-        DEFAULT_MAX,
+        BESTOF_MAX,
         &[
             ("threads", "4"),
             ("k", "8"),
@@ -1509,7 +1515,7 @@ fn step0_view_key_matches_plan_base_on_known_failing_turns() {
         );
         return;
     }
-    let spec = patch_h0_spec(DEFAULT_MAX, &[("threads", "1")]);
+    let spec = patch_h0_spec(BESTOF_MAX, &[("threads", "1")]);
     for (gid, turn) in [
         ("12851261533648277891-104cf827", 8u32),
         ("14373333400693579238-0febb02c", 8),

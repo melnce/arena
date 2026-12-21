@@ -1358,7 +1358,7 @@ function populatePolicies(): void {
           sel,
           __SERVED_MAX__,
           label(__SERVED_MAX__),
-          `Slower than Full strength; may use up to about five minutes of wall time per turn. ${servedFullStrengthTitle(__SERVED_MAX__)}`,
+          `Slower than Full strength; may use up to about two minutes of wall time per turn. ${servedFullStrengthTitle(__SERVED_MAX__)}`,
         );
         appendPolicyOption(
           sel,

@@ -73,7 +73,10 @@ function botSeedAtPly(cap: { seed: string; actions: unknown[] }, bot: string, pl
 }
 
 function cheapMax(max: string): string {
-  return max.replace(/nodes=\d+/, "nodes=8000").replace(/hres=\d+/, "hres=200");
+  return max
+    .replace(/nodes=\d+/, "nodes=8000")
+    .replace(/hres=\d+/, "hres=200")
+    .replace(/planhres=\d+/, "planhres=200");
 }
 
 function f32eq(a: number, b: number): boolean {
@@ -210,10 +213,10 @@ test("max-speed gate: complete cheap turns serial vs concurrent", async ({ page 
   const specs = readServeSpecs();
   const cheap = cheapMax(specs.max);
   expect(cheap).toContain("nodes=8000");
-  expect(cheap).toContain("hres=200");
   expect(cheap).toContain("k=16");
-  expect(cheap).toContain("oopen=3");
-  expect(cheap).toContain("bestof=2");
+  expect(cheap).toContain("oopen=1");
+  expect(cheap).toContain("plans=24");
+  expect(cheap).toContain("rounds=2");
   expect(cheap).toContain("xrules=thestae1+pp4+keep1+combo3");
   const { forest, other } = loadTurns();
   expect(forest.length).toBeGreaterThanOrEqual(20);
