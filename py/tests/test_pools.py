@@ -45,6 +45,11 @@ SYNTHETIC = [
     "rune-pool",
     "sword-pool",
 ]
+PRO = [
+    "pro-forest-lind",
+    "pro-portal-lind",
+    "pro-sword-maya",
+]
 
 
 def _decks_dir() -> Path:
@@ -65,7 +70,7 @@ def _on_disk_stems() -> list[str]:
 
 def test_pools_json_every_stem_has_a_file() -> None:
     pools = _pools()
-    assert set(pools) >= {"meta", "real", "synthetic", "all"}
+    assert set(pools) >= {"meta", "real", "synthetic", "pro", "all"}
     decks_dir = _decks_dir()
     for name, stems in pools.items():
         assert stems, f"pool {name} is empty"
@@ -78,9 +83,12 @@ def test_pools_json_named_sets() -> None:
     pools = _pools()
     assert pools["real"] == REAL
     assert pools["synthetic"] == SYNTHETIC
+    assert pools["pro"] == PRO
+    assert len(pools["all"]) == 32
     assert set(pools["all"]) == set(pools["meta"]) | set(REAL) | set(SYNTHETIC)
-    assert set(pools["all"]) == set(_on_disk_stems())
+    assert set(pools["all"]) | set(pools["pro"]) == set(_on_disk_stems())
     assert all(s.startswith("meta-") for s in pools["meta"])
+    assert all(s.startswith("pro-") for s in pools["pro"])
 
 
 def test_pool_resolution_default_is_meta() -> None:
@@ -99,9 +107,12 @@ def test_pool_resolution_named() -> None:
     name, decks = matchup.resolve_selected_decks(_decks_dir(), "synthetic", None)
     assert name == "synthetic"
     assert list(decks) == SYNTHETIC
+    name, decks = matchup.resolve_selected_decks(_decks_dir(), "pro", None)
+    assert name == "pro"
+    assert list(decks) == PRO
     name, decks = matchup.resolve_selected_decks(_decks_dir(), "all", None)
     assert name == "all"
-    assert set(decks) == set(_on_disk_stems())
+    assert set(decks) == set(_pools()["all"])
 
 
 def test_pool_unknown() -> None:
@@ -200,3 +211,39 @@ def test_meta_decks_sum_40_and_resolve_under_cards() -> None:
 def test_existing_sixteen_still_on_disk() -> None:
     for stem in REAL + SYNTHETIC:
         assert (_decks_dir() / f"{stem}.json").is_file()
+
+
+def test_pro_decks_sum_40_and_resolve_under_cards() -> None:
+    files = {
+        p.stem
+        for p in (_REPO / "cards").rglob("*.json")
+        if "official" not in p.parts
+    }
+    decks_dir = _decks_dir()
+    for stem in PRO:
+        path = decks_dir / f"{stem}.json"
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        assert isinstance(raw, dict), path.name
+        total = 0
+        for cid, n in raw.items():
+            assert cid in files, f"{path.name}: {cid} has no file under cards/"
+            total += int(n)
+        assert total == 40, f"{path.name} sums to {total}"
+
+
+def test_pro_decks_load_ready_in_engine(db) -> None:
+    import arena
+
+    from tests.conftest import load_deck
+
+    decks_dir = _decks_dir()
+    loaded = [load_deck(decks_dir / f"{stem}.json") for stem in PRO]
+    assert len(loaded) == 3
+    for deck in loaded:
+        arena.deck_fingerprint(deck)
+    g = arena.Game(db, 42, loaded[0], loaded[1], first="a")
+    full = g.full()
+    for side in ("a", "b"):
+        p = full["players"][side]
+        n = len(p["deck"]) + len(p["hand"])
+        assert n == 40, f"side {side}: {n} cards in deck+hand"

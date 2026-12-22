@@ -1,5 +1,29 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { ART, artShot, openSettings } from "./helpers.ts";
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+function loadDeckStem(stem: string): Record<string, number> {
+  const raw = JSON.parse(
+    fs.readFileSync(path.join(repo, "oracle/decks", `${stem}.json`), "utf8"),
+  ) as Record<string, number>;
+  return raw;
+}
+
+function expandDeck(raw: Record<string, number>): string[] {
+  const ids: string[] = [];
+  for (const [id, n] of Object.entries(raw)) {
+    for (let i = 0; i < n; i++) ids.push(id);
+  }
+  ids.sort();
+  return ids;
+}
+
+const PRO_FOREST = expandDeck(loadDeckStem("pro-forest-lind"));
+const PRO_PORTAL = expandDeck(loadDeckStem("pro-portal-lind"));
 
 const FOREST_ONLY = ["10011110", "10011120", "10011130", "10011210", "10012110", "10012120", "10012310"];
 const RUNE_ONLY = ["10031110", "10031210", "10031310", "10031320", "10032110", "10032120", "10032310"];
@@ -123,4 +147,47 @@ test("vs-bot coin: session human side matches post-start labels (no re-roll)", a
     expectDeck(cards.b, RUNE_ONLY, FOREST_ONLY);
   }
   expect(seen.size).toBeGreaterThan(0);
+});
+
+function sortedMultiset(ids: string[]): string[] {
+  return [...ids].sort();
+}
+
+async function startVsBotWithDecks(
+  page: Page,
+  deckA: string,
+  deckB: string,
+  seed: string,
+) {
+  await openSettings(page);
+  await page.locator("#modeSelect").selectOption("vs-bot");
+  await page.locator("#humanSideSelect").selectOption("a");
+  await page.locator("#blueDeckSelect").selectOption(deckA);
+  await page.locator("#redDeckSelect").selectOption(deckB);
+  await page.locator("#seedInput").fill(seed);
+  await page.locator("#firstSelect").selectOption("a");
+  await page.locator("#startGameBtn").click();
+  await expect(page.locator("#turnCounter")).toHaveAttribute("data-phase", /mulligan|main/, {
+    timeout: 15_000,
+  });
+}
+
+test("vs-bot: pro tournament decks load 40 cards per side", async ({ page }) => {
+  test.setTimeout(90_000);
+  await boot(page);
+  await startVsBotWithDecks(page, "pro-forest-lind", "pro-portal-lind", "99001");
+  const cards = await playerCardIds(page);
+  expect(sortedMultiset(cards.a)).toEqual(PRO_FOREST);
+  expect(sortedMultiset(cards.b)).toEqual(PRO_PORTAL);
+});
+
+test("deck menu lists pro tournament stems", async ({ page }) => {
+  test.setTimeout(60_000);
+  await boot(page);
+  await openSettings(page);
+  for (const stem of ["pro-forest-lind", "pro-portal-lind", "pro-sword-maya"]) {
+    await expect(page.locator(`#blueDeckSelect option[value="${stem}"]`)).toHaveCount(1);
+    await expect(page.locator(`#redDeckSelect option[value="${stem}"]`)).toHaveCount(1);
+  }
+  await artShot(page.locator(".deck-picker-row"), `${ART}/pro_deck_menu.png`);
 });

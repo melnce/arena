@@ -98,6 +98,11 @@ REAL_STEMS = [
     "royal-nattui",
     "rune-mach15",
 ]
+PRO_STEMS = [
+    "pro-forest-lind",
+    "pro-portal-lind",
+    "pro-sword-maya",
+]
 SYNTHETIC_STEMS = [
     "abyss-pool",
     "basic-forest",
@@ -616,6 +621,7 @@ def run(repo: Path) -> int:
         "meta": meta_stems,
         "real": list(REAL_STEMS),
         "synthetic": list(SYNTHETIC_STEMS),
+        "pro": list(PRO_STEMS),
         "all": sorted(set(meta_stems) | set(REAL_STEMS) | set(SYNTHETIC_STEMS)),
     }
     action = write_json(decks_dir / "POOLS.json", pools)
