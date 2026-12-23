@@ -80,6 +80,18 @@ async function startVsBot(page: Page, human: "a" | "b" | "coin", seed: string) {
   });
 }
 
+test("deck menu lists real decks and omits POOLS / meta-pool sidecars", async ({ page }) => {
+  await boot(page);
+  await openSettings(page);
+  const ids = await page.locator("#blueDeckSelect option").evaluateAll((opts) =>
+    opts.map((o) => (o as HTMLOptionElement).value),
+  );
+  expect(ids).not.toContain("POOLS");
+  expect(ids).not.toContain("meta-pool");
+  expect(ids).toContain("abyss-pool");
+  expect(ids).toContain("pro-forest-lind");
+});
+
 test("vs-bot: blue/red deck mapping stays fixed; labels follow human side", async ({ page }) => {
   test.setTimeout(90_000);
   await boot(page);

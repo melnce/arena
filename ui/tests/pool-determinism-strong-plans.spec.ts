@@ -98,9 +98,9 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("planw=24");
   expect(served).toContain("rounds=2");
   expect(served).toContain("roundw=64");
-  expect(served).toContain("endpts=h0-endpts-v2");
+  expect(served).toContain("endpts=h0-endpts-v3");
   expect(served).toContain("hand=h0-hand-v1");
-  expect(served).toContain("roundbot=h0-quick-v1");
+  expect(served).toContain("roundbot=h0-quick-v2");
   expect(served.includes(".json")).toBe(false);
 });
 
@@ -109,9 +109,9 @@ test("one own turn: cheapened served Full, native vs plan driver 1w/8w", async (
   const pos = positions[0];
   expect(pos).toBeTruthy();
   const spec = cheapServedStrong(SERVED_STRONG);
-  expect(spec).toContain("endpts=h0-endpts-v2");
+  expect(spec).toContain("endpts=h0-endpts-v3");
   expect(spec).toContain("hand=h0-hand-v1");
-  expect(spec).toContain("roundbot=h0-quick-v1");
+  expect(spec).toContain("roundbot=h0-quick-v2");
   expect(spec).toContain("plans=8");
   expect(spec).toContain("rounds=2");
   const side = pos.humanSide === "a" ? "b" : "a";

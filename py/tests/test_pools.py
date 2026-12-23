@@ -231,6 +231,25 @@ def test_pro_decks_sum_40_and_resolve_under_cards() -> None:
         assert total == 40, f"{path.name} sums to {total}"
 
 
+def test_gen_ui_catalog_skips_sidecar_stems() -> None:
+    """Deck menu copies oracle JSON except sidecars `py/meta_decks.py` knows."""
+    src = (_REPO / "tools" / "gen-ui-catalog.mjs").read_text(encoding="utf-8")
+    assert "SIDECAR_STEMS" in src
+    for stem in SIDECARS:
+        assert f'"{stem}"' in src
+    decks_dir = _decks_dir()
+    stems = [
+        p.stem
+        for p in sorted(decks_dir.glob("*.json"))
+        if p.stem not in SIDECARS
+    ]
+    assert "POOLS" not in stems
+    assert "meta-pool" not in stems
+    assert "abyss-pool" in stems
+    assert "pro-forest-lind" in stems
+    assert set(stems) == set(_on_disk_stems())
+
+
 def test_pro_decks_load_ready_in_engine(db) -> None:
     import arena
 

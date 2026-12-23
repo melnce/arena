@@ -36,9 +36,12 @@ fs.mkdirSync(outPublic, { recursive: true });
 fs.writeFileSync(outCatalog, JSON.stringify(images));
 
 fs.mkdirSync(outDecks, { recursive: true });
+// Sidecars next to decks (`py/meta_decks.py` SIDECAR_STEMS): not playable lists.
+const SIDECAR_STEMS = new Set(["POOLS", "meta-pool"]);
 const files = fs
   .readdirSync(decksSrc)
   .filter((f) => f.endsWith(".json"))
+  .filter((f) => !SIDECAR_STEMS.has(f.replace(/\.json$/i, "")))
   .sort();
 const entries = [];
 for (const file of files) {

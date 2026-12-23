@@ -39,6 +39,16 @@ const BUILTIN_QUICK_JSON: &str = include_str!("../../models/h0-endpts-quick-v1.j
 pub const BUILTIN_ENDPTS_QUICK_NAME: &str = "h0-endpts-quick-v1";
 static BUILTIN_QUICK: OnceLock<Arc<EndptsTable>> = OnceLock::new();
 
+const BUILTIN_V3_JSON: &str = include_str!("../../models/h0-endpts-v3.json");
+/// Committed name of the big-search endpts table (`engine/models/h0-endpts-v3.json`).
+pub const BUILTIN_ENDPTS_V3_NAME: &str = "h0-endpts-v3";
+static BUILTIN_V3: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+const BUILTIN_QUICK_V2_JSON: &str = include_str!("../../models/h0-endpts-quick-v2.json");
+/// Committed name of the quick-bot endpts table (`engine/models/h0-endpts-quick-v2.json`).
+pub const BUILTIN_ENDPTS_QUICK_V2_NAME: &str = "h0-endpts-quick-v2";
+static BUILTIN_QUICK_V2: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
 /// The 49 number names, in the order of [`endpts_reference.NUMBERS`].
 pub const NUMBER_NAMES: [&str; 49] = [
     "life",
@@ -514,12 +524,40 @@ pub fn builtin_endpts_quick() -> Arc<EndptsTable> {
         .clone()
 }
 
+/// The built-in `h0-endpts-v3` table, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_endpts_v3() -> Arc<EndptsTable> {
+    BUILTIN_V3
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_V3_NAME, BUILTIN_V3_JSON)
+                    .expect("built-in endpts v3 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-quick-v2` table, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_endpts_quick_v2() -> Arc<EndptsTable> {
+    BUILTIN_QUICK_V2
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_QUICK_V2_JSON)
+                    .expect("built-in quick endpts v2 table parses"),
+            )
+        })
+        .clone()
+}
+
 /// Resolve `endpts=` : a built-in name is matched before a path.
 pub fn load_endpts(name_or_path: &str) -> Result<Arc<EndptsTable>, String> {
     match name_or_path {
         BUILTIN_ENDPTS_NAME => Ok(builtin_endpts()),
         BUILTIN_ENDPTS_V2_NAME => Ok(builtin_endpts_v2()),
+        BUILTIN_ENDPTS_V3_NAME => Ok(builtin_endpts_v3()),
         BUILTIN_ENDPTS_QUICK_NAME => Ok(builtin_endpts_quick()),
+        BUILTIN_ENDPTS_QUICK_V2_NAME => Ok(builtin_endpts_quick_v2()),
         _ => EndptsTable::load(name_or_path),
     }
 }
