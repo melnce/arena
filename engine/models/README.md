@@ -551,7 +551,46 @@ box's leaf since sweep 100, never served; +2.9 Elo against `h0-value-v97` in swe
 sha256 `35ec3dcaa81596e804f735eb55cb7ad924582b0e668e5b3d43ade85509235089`
 
 Reach it with `net=h0-value-v106` (embedded like `h0-linear-v4`). `py/serve.py`'s defaults and the browser's
-Full-strength bot score their lines with it since brief ZE.
+Full-strength bot scored their lines with it from brief ZE to brief X19 ([`h0-value-v107`](#h0-value-v107) since).
+
+# `h0-value-v107`
+
+The `h0-value-v107` value model (the leaf) — `arch: residual` on encoding 3, the same architecture as
+[`h0-value-v106`](#h0-value-v106). Copied byte-for-byte from `results/endpts/h0-value-v107.json`.
+
+## Provenance
+
+96 600 quick games of 2026-12-22 with the lists of the RAGE JCS 2026 Season 3 finals. Only the rows of
+the cards 10401120, 10474110, 10571110, 10572110, 10702110, 10803110, 10971120 differ from
+`h0-value-v106`. Every position without those seven cards keeps its value bit for bit, so the 16
+meta lists play against each other exactly as with `h0-value-v106`. `pro-sword-maya` showed no gain
+and stays as it is.
+
+## Yardstick
+
+On the owner's PC the trained bot beat today's Full strength 0.521 over 2 640 deals with
+`pro-forest-lind` and `pro-portal-lind` (z 3.2).
+
+sha256 `0c048567263fb466840253b88fbc62ede85acf4e9e76f68a636b8b5147adbd4b`
+
+Reach it with `net=h0-value-v107`. `py/serve.py`'s defaults and the browser's Full-strength bot score
+their lines with it since brief X19.
+
+# `h0-own-v2`
+
+The `h0-own-v2` own-side endpts leaf (`net=` / `mix.own_net=`). Same residual architecture as
+`h0-own-v1`. Copied byte-for-byte from `results/endpts/h0-own-v2.json`.
+
+## Provenance
+
+96 600 quick games of 2026-12-22 with the lists of the RAGE JCS 2026 Season 3 finals. Only the rows of
+the cards 10401120, 10474110, 10571110, 10572110, 10702110, 10803110, 10971120 differ from
+`h0-own-v1`. Positions without those seven cards keep the own-side value bit for bit.
+
+sha256 `c5bbb9ec2c2e274531ee726b70b39f7df5432a7af356a7024281d664957dba2b`
+
+Reach it with `net=h0-own-v2` (embedded like `h0-own-v1`). `h0-endpts-v3` and `h0-endpts-quick-v2`
+name `own_net=h0-own-v2`.
 
 # `h0-order-v53`
 
@@ -679,8 +718,20 @@ test with paired deals is running.
 sha256 `73225a19ccec49e3a6b2e2dc3002028add82d92480ba6a959846fe4c778418e1`
 
 Reach it with `mull=leaf,mullcards=h0-mullcards-v1` (embedded like `mulligan-v3`). Served on
-`DEFAULT_STRONG` and `DEFAULT_MAX` since brief X6 (the box test: +1.3 points of win rate, 2 830
-paired deals).
+`DEFAULT_STRONG` and `DEFAULT_MAX` from brief X6 to brief X19 ([`h0-mullcards-v2`](#h0-mullcards-v2)
+since; the box test: +1.3 points of win rate, 2 830 paired deals).
+
+# `h0-mullcards-v2`
+
+Card-level opening-mulligan weights (engine format version 1, `kind` `mullcards`). `h0-mullcards-v1`
+plus two lists: `pro-forest-lind` and `pro-portal-lind`. Copied byte-for-byte from
+`results/endpts/h0-mullcards-v2.json`. Mulligan scores of the 16 meta lists are identical to v1;
+v2 scores `pro-forest-lind` hands while v1 returns `None`.
+
+sha256 `cf47bc8c41086d5cdc47124935ed168a8d9f75f9eea60b6d709a78096b6883da`
+
+Reach it with `mull=leaf,mullcards=h0-mullcards-v2`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX`
+since brief X19.
 
 ## Rule
 
@@ -713,7 +764,28 @@ bench strength the same idea scored 0.60 in 632 games.
 sha256 `b8f996919a10eb68b46e3849aa52a32826a206eca5d3f358360991f9e77a71d0`
 
 Reach it with `endpts=h0-endpts-v1` (embedded like `h0-mullcards-v1`). Served on
-`DEFAULT_STRONG` and `DEFAULT_MAX`.
+`DEFAULT_STRONG` and `DEFAULT_MAX` until `h0-endpts-v2`.
+
+# `h0-endpts-v3`
+
+Measured points for the position at the end of the bot's own turn (engine format version 1, `kind`
+`endpts`). `h0-endpts-v2` plus the points of `meta-forest-combo` for `pro-forest-lind`. Copied
+byte-for-byte from `results/endpts/h0-endpts-v3.json`. `mix.own_net` is `h0-own-v2`. Positions of the
+16 meta lists keep the v2 points bit for bit.
+
+sha256 `0e468b5e4581178bf88651704cc06040dc3b462cab54d1f544b36390c37e9b11`
+
+Reach it with `endpts=h0-endpts-v3`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X19.
+
+# `h0-endpts-quick-v2`
+
+Quick-bot endpts table (engine format version 1, `kind` `endpts`). The `h0-quick-v2` counterpart of
+[`h0-endpts-v3`](#h0-endpts-v3): same own-list extension, `mix.own_net` = `h0-own-v2`. Copied
+byte-for-byte from `results/endpts/h0-endpts-quick-v2.json`.
+
+sha256 `ce277b25fce8682ef87cac42abe91d918fbe312026fd70bf0c7807342a28cd7d`
+
+Reach it with `endpts=h0-endpts-quick-v2`. Named by the built-in `h0-quick-v2` bot since brief X19.
 
 ## Rule
 

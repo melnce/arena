@@ -188,13 +188,17 @@ pub fn builtin_net() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V64_JSON: &str = include_str!("../../models/h0-value-v64.json");
 /// Committed name of the served-bot residual value leaf (`engine/models/h0-value-v64.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V64_NAME: &str = "h0-value-v64";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V64: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v64` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v64() -> Arc<ValueNet> {
     BUILTIN_VALUE_V64
         .get_or_init(|| {
@@ -204,13 +208,17 @@ pub fn builtin_value_v64() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V65_JSON: &str = include_str!("../../models/h0-value-v65.json");
 /// Committed name of the served-bot residual value leaf (`engine/models/h0-value-v65.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V65_NAME: &str = "h0-value-v65";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V65: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v65` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v65() -> Arc<ValueNet> {
     BUILTIN_VALUE_V65
         .get_or_init(|| {
@@ -220,13 +228,17 @@ pub fn builtin_value_v65() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V66_JSON: &str = include_str!("../../models/h0-value-v66.json");
 /// Committed name of the served-bot residual value leaf (`engine/models/h0-value-v66.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V66_NAME: &str = "h0-value-v66";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V66: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v66` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v66() -> Arc<ValueNet> {
     BUILTIN_VALUE_V66
         .get_or_init(|| {
@@ -236,13 +248,17 @@ pub fn builtin_value_v66() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V69_JSON: &str = include_str!("../../models/h0-value-v69.json");
 /// Committed name of the served-bot residual value leaf (`engine/models/h0-value-v69.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V69_NAME: &str = "h0-value-v69";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V69: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v69` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v69() -> Arc<ValueNet> {
     BUILTIN_VALUE_V69
         .get_or_init(|| {
@@ -252,13 +268,17 @@ pub fn builtin_value_v69() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V73_JSON: &str = include_str!("../../models/h0-value-v73.json");
 /// Committed name of the served-bot residual value leaf from brief YP to brief YQ (`engine/models/h0-value-v73.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V73_NAME: &str = "h0-value-v73";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V73: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v73` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v73() -> Arc<ValueNet> {
     BUILTIN_VALUE_V73
         .get_or_init(|| {
@@ -268,13 +288,17 @@ pub fn builtin_value_v73() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V75_JSON: &str = include_str!("../../models/h0-value-v75.json");
 /// Committed name of the served-bot residual value leaf from brief YQ to brief YR (`engine/models/h0-value-v75.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V75_NAME: &str = "h0-value-v75";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V75: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v75` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v75() -> Arc<ValueNet> {
     BUILTIN_VALUE_V75
         .get_or_init(|| {
@@ -284,13 +308,17 @@ pub fn builtin_value_v75() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V77_JSON: &str = include_str!("../../models/h0-value-v77.json");
 /// Committed name of the served-bot residual value leaf from brief YR to brief YS (`engine/models/h0-value-v77.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V77_NAME: &str = "h0-value-v77";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V77: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v77` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v77() -> Arc<ValueNet> {
     BUILTIN_VALUE_V77
         .get_or_init(|| {
@@ -300,13 +328,17 @@ pub fn builtin_value_v77() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V83_JSON: &str = include_str!("../../models/h0-value-v83.json");
 /// Committed name of the served-bot residual value leaf from brief YS to brief YU (`engine/models/h0-value-v83.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V83_NAME: &str = "h0-value-v83";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V83: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v83` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v83() -> Arc<ValueNet> {
     BUILTIN_VALUE_V83
         .get_or_init(|| {
@@ -316,13 +348,17 @@ pub fn builtin_value_v83() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V87_JSON: &str = include_str!("../../models/h0-value-v87.json");
 /// Committed name of the served-bot residual value leaf from brief YU to brief YY (`engine/models/h0-value-v87.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V87_NAME: &str = "h0-value-v87";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V87: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v87` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v87() -> Arc<ValueNet> {
     BUILTIN_VALUE_V87
         .get_or_init(|| {
@@ -332,13 +368,17 @@ pub fn builtin_value_v87() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V89_JSON: &str = include_str!("../../models/h0-value-v89.json");
 /// Committed name of the served-bot residual value leaf from brief YY to brief ZC (`engine/models/h0-value-v89.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V89_NAME: &str = "h0-value-v89";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V89: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v89` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v89() -> Arc<ValueNet> {
     BUILTIN_VALUE_V89
         .get_or_init(|| {
@@ -348,13 +388,17 @@ pub fn builtin_value_v89() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V92_JSON: &str = include_str!("../../models/h0-value-v92.json");
 /// Committed name of the served-bot residual value leaf from brief ZC to brief ZD (`engine/models/h0-value-v92.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V92_NAME: &str = "h0-value-v92";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V92: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v92` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v92() -> Arc<ValueNet> {
     BUILTIN_VALUE_V92
         .get_or_init(|| {
@@ -364,13 +408,17 @@ pub fn builtin_value_v92() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V97_JSON: &str = include_str!("../../models/h0-value-v97.json");
 /// Committed name of the served-bot residual value leaf from brief ZD to brief ZE (`engine/models/h0-value-v97.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V97_NAME: &str = "h0-value-v97";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V97: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v97` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v97() -> Arc<ValueNet> {
     BUILTIN_VALUE_V97
         .get_or_init(|| {
@@ -396,24 +444,54 @@ pub fn builtin_value_v106() -> Arc<ValueNet> {
         .clone()
 }
 
-/// Resolve a built-in value leaf by committed name (`builtin`, `h0-linear-v4`, `h0-value-v64`, `h0-value-v65`, `h0-value-v66`, `h0-value-v69`, `h0-value-v73`, `h0-value-v75`, `h0-value-v77`, `h0-value-v83`, `h0-value-v87`, `h0-value-v89`, `h0-value-v92`, `h0-value-v97`, `h0-value-v106`, `h0-own-v1`).
+const BUILTIN_VALUE_V107_JSON: &str = include_str!("../../models/h0-value-v107.json");
+/// Committed name of the served-bot residual value leaf since brief X19 (`engine/models/h0-value-v107.json`).
+pub const BUILTIN_VALUE_V107_NAME: &str = "h0-value-v107";
+static BUILTIN_VALUE_V107: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-value-v107` residual leaf, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_value_v107() -> Arc<ValueNet> {
+    BUILTIN_VALUE_V107
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_VALUE_V107_NAME, BUILTIN_VALUE_V107_JSON)
+                .expect("built-in h0-value-v107 parses")
+        })
+        .clone()
+}
+
+/// Resolve a built-in value leaf by committed name (`builtin`, `h0-linear-v4`, `h0-value-v64`…`h0-value-v97` (native only), `h0-value-v106`, `h0-value-v107`, `h0-own-v1`, `h0-own-v2`).
 pub fn builtin_net_by_name(name: &str) -> Option<Arc<ValueNet>> {
     match name {
         "builtin" | BUILTIN_NET_NAME => Some(builtin_net()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V64_NAME => Some(builtin_value_v64()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V65_NAME => Some(builtin_value_v65()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V66_NAME => Some(builtin_value_v66()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V69_NAME => Some(builtin_value_v69()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V73_NAME => Some(builtin_value_v73()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V75_NAME => Some(builtin_value_v75()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V77_NAME => Some(builtin_value_v77()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V83_NAME => Some(builtin_value_v83()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V87_NAME => Some(builtin_value_v87()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V89_NAME => Some(builtin_value_v89()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V92_NAME => Some(builtin_value_v92()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V97_NAME => Some(builtin_value_v97()),
         BUILTIN_VALUE_V106_NAME => Some(builtin_value_v106()),
+        BUILTIN_VALUE_V107_NAME => Some(builtin_value_v107()),
         BUILTIN_OWN_V1_NAME => Some(builtin_own_v1()),
+        BUILTIN_OWN_V2_NAME => Some(builtin_own_v2()),
         _ => None,
     }
 }
@@ -431,6 +509,22 @@ pub fn builtin_own_v1() -> Arc<ValueNet> {
         .get_or_init(|| {
             ValueNet::from_json_named(BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V1_JSON)
                 .expect("built-in h0-own-v1 parses")
+        })
+        .clone()
+}
+
+const BUILTIN_OWN_V2_JSON: &str = include_str!("../../models/h0-own-v2.json");
+/// Committed name of the own-side endpts leaf (`engine/models/h0-own-v2.json`).
+pub const BUILTIN_OWN_V2_NAME: &str = "h0-own-v2";
+static BUILTIN_OWN_V2: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-own-v2` residual leaf, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_own_v2() -> Arc<ValueNet> {
+    BUILTIN_OWN_V2
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_OWN_V2_NAME, BUILTIN_OWN_V2_JSON)
+                .expect("built-in h0-own-v2 parses")
         })
         .clone()
 }

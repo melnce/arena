@@ -5,10 +5,13 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   CUSTOM_SPEC_MENU_VALUE,
   FORMER_SERVED_CHEAT,
+  FORMER_SERVED_CHEAT_OCUT,
   FORMER_SERVED_MAX,
   FORMER_SERVED_MAX_BESTOF,
+  FORMER_SERVED_MAX_ROUNDS,
   FORMER_SERVED_STRONG,
   FORMER_SERVED_STRONG_OCUT,
+  FORMER_SERVED_STRONG_ROUNDS,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
   STORED_SERVED_MAX,
@@ -72,9 +75,12 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: servedStrong, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG_OCUT, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_ROUNDS, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_BESTOF, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_ROUNDS, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_CHEAT, fallback: fallbackDesktop, want: servedCheat },
+    { stored: FORMER_SERVED_CHEAT_OCUT, fallback: fallbackDesktop, want: servedCheat },
     { stored: SUNDAY_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: SUNDAY_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: "h0:nodes=999999999", fallback: fallbackDesktop, want: fallbackDesktop },
@@ -155,6 +161,34 @@ test.describe("desktop: former served spec", () => {
     }, FORMER_SERVED_MAX_BESTOF);
     await boot(page);
     await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (plans/rounds) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_ROUNDS);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label?.startsWith("Full strength")).toBe(true);
+  });
+
+  test("former served Max (plans/rounds) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_ROUNDS);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served cheat (ocut) → current DEFAULT_CHEAT", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_CHEAT_OCUT);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
   });
 });
 

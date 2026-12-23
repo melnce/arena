@@ -16,6 +16,11 @@ const BUILTIN_JSON: &str = include_str!("../../models/h0-mullcards-v1.json");
 pub const BUILTIN_MULLCARDS_NAME: &str = "h0-mullcards-v1";
 static BUILTIN: OnceLock<Arc<MullCardsTable>> = OnceLock::new();
 
+const BUILTIN_V2_JSON: &str = include_str!("../../models/h0-mullcards-v2.json");
+/// Committed name of the v2 mullcards table (`engine/models/h0-mullcards-v2.json`).
+pub const BUILTIN_MULLCARDS_V2_NAME: &str = "h0-mullcards-v2";
+static BUILTIN_V2: OnceLock<Arc<MullCardsTable>> = OnceLock::new();
+
 /// Which additive terms to include. Production uses [`MullCardsTerms::ALL`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MullCardsTerms {
@@ -133,12 +138,25 @@ pub fn builtin_mullcards() -> Arc<MullCardsTable> {
         .clone()
 }
 
-/// Resolve `mullcards=` : the built-in name is matched before a path.
+/// The built-in `h0-mullcards-v2` table, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_mullcards_v2() -> Arc<MullCardsTable> {
+    BUILTIN_V2
+        .get_or_init(|| {
+            Arc::new(
+                MullCardsTable::from_json_named(BUILTIN_MULLCARDS_V2_NAME, BUILTIN_V2_JSON)
+                    .expect("built-in mullcards v2 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// Resolve `mullcards=` : a built-in name is matched before a path.
 pub fn load_mullcards(name_or_path: &str) -> Result<Arc<MullCardsTable>, String> {
-    if name_or_path == BUILTIN_MULLCARDS_NAME {
-        Ok(builtin_mullcards())
-    } else {
-        MullCardsTable::load(name_or_path)
+    match name_or_path {
+        BUILTIN_MULLCARDS_NAME => Ok(builtin_mullcards()),
+        BUILTIN_MULLCARDS_V2_NAME => Ok(builtin_mullcards_v2()),
+        _ => MullCardsTable::load(name_or_path),
     }
 }
 
