@@ -16,6 +16,7 @@ use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
 use std::cell::RefCell;
+use std::collections::HashMap;
 
 #[allow(dead_code)]
 pub const DEFAULT_PLANW: u32 = 24;
@@ -316,12 +317,36 @@ pub fn own_word(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f64 {
 
 thread_local! {
     static ADAPT_QUICK: RefCell<Option<(String, H0)>> = const { RefCell::new(None) };
+    static ADAPT_CACHE: RefCell<HashMap<(u64, u64), State>> = RefCell::new(HashMap::new());
+}
+
+const ADAPT_CACHE_CAP: usize = 256;
+
+fn play_adapt_b(h: &H0, db: &CardDb, pos: &mut State, seed: u64) -> bool {
+    let key = (seed, crate::snapshot::hash(pos));
+    if let Some(cached) = ADAPT_CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        *pos = cached;
+        return true;
+    }
+    let played = with_adapt_quick(h, |q| {
+        rounds::reset_quick(q);
+        rounds::play_quick_turn(db, pos, q, seed);
+    });
+    if played.is_none() {
+        return false;
+    }
+    ADAPT_CACHE.with(|c| {
+        let mut m = c.borrow_mut();
+        if m.len() >= ADAPT_CACHE_CAP {
+            m.clear();
+        }
+        m.insert(key, pos.clone());
+    });
+    true
 }
 
 fn with_adapt_quick<R>(h: &H0, f: impl FnOnce(&mut H0) -> R) -> Option<R> {
-    let Some(q0) = h.roundbot.as_deref() else {
-        return None;
-    };
+    let q0 = h.roundbot.as_deref()?;
     let key = h.roundbot_path.clone().unwrap_or_default();
     ADAPT_QUICK.with(|slot| {
         let mut g = slot.borrow_mut();
@@ -420,11 +445,7 @@ pub fn apply_plan_adapt(
     };
     let mut other = pos.clone();
     apply_plan(db, pos, rest, me, false);
-    let played = with_adapt_quick(h, |q| {
-        rounds::reset_quick(q);
-        rounds::play_quick_turn(db, &mut other, q, seed);
-    });
-    if played.is_none() {
+    if !play_adapt_b(h, db, &mut other, seed) {
         return false;
     }
     let wa = own_word(h, db, pos, me);

@@ -2461,36 +2461,38 @@ fn planadapt_same_prefix_same_b() {
             continue;
         };
         let prefix_len = plan.len() - rest.len();
-        let mut plan_b = plan[..prefix_len].to_vec();
-        plan_b.push(Action::EndTurn);
-        if plan_b == plan {
-            plan_b.extend_from_slice(rest);
-            if rest.last().is_some_and(|a| !matches!(a, Action::EndTurn)) {
-                plan_b.push(Action::EndTurn);
-            } else {
-                continue;
-            }
+        let mut plan_alt = plan[..prefix_len].to_vec();
+        if rest.is_empty() {
+            plan_alt.push(Action::EndTurn);
         }
-        let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
-        let mut a_end = split.clone();
-        let mut b_end = split;
-        let mut qa = parse_h0(BUILTIN_QUICK_SPEC);
-        let mut qb = parse_h0(BUILTIN_QUICK_SPEC);
-        qa.threads = 1;
-        qb.threads = 1;
-        play_quick_turn(&db, &mut a_end, &mut qa, seed);
-        play_quick_turn(&db, &mut b_end, &mut qb, seed);
-        assert_eq!(
-            hash(&a_end),
-            hash(&b_end),
-            "{} world {w} (b) hash",
+        assert_ne!(
+            plan_alt, plan,
+            "{} world {w} rest was not distinct",
             case.label
         );
-        let mut pa = dealt.clone();
-        let mut pb = dealt;
-        apply_plan_adapt(&judge, &db, &mut pa, &plan, me, seed);
-        apply_plan_adapt(&judge, &db, &mut pb, &plan_b, me, seed);
-        // (b) itself matches; the chosen end may differ if (a) wins for one plan.
+        let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
+        let mut split_alt = dealt.clone();
+        let some_alt = planadapt_split(&db, &mut split_alt, &plan_alt, me, false);
+        assert!(
+            some_alt.is_some(),
+            "{} world {w} alt did not split",
+            case.label
+        );
+        assert_eq!(
+            hash(&split),
+            hash(&split_alt),
+            "{} world {w} post-draw",
+            case.label
+        );
+        let mut b1 = split.clone();
+        let mut b2 = split_alt;
+        let mut q1 = parse_h0(BUILTIN_QUICK_SPEC);
+        let mut q2 = parse_h0(BUILTIN_QUICK_SPEC);
+        q1.threads = 1;
+        q2.threads = 1;
+        play_quick_turn(&db, &mut b1, &mut q1, seed);
+        play_quick_turn(&db, &mut b2, &mut q2, seed);
+        assert_eq!(hash(&b1), hash(&b2), "{} world {w} (b) hash", case.label);
         found = true;
         break;
     }
@@ -2568,79 +2570,98 @@ fn planadapt_threads_job_pool_agree() {
 #[test]
 fn planadapt_sabotage() {
     let db = load_recorded_db();
-    let cases = recorded_cases(&db, 24);
+    let cases = recorded_cases(&db, 40);
     let spec = planadapt_light();
-    let Some((case, mut judge, plan, plan_seed, me)) = find_drawing_plan(&db, &spec, &cases) else {
-        panic!("need a drawing plan");
-    };
     let mut worse_broke = false;
     let mut mix_broke = false;
     let mut skip_broke = false;
-    for w in 0..8u32 {
-        let dealt = deal_plan_world(
-            &judge,
-            &case.state,
-            me,
-            plan_seed,
-            w,
-            None,
-            false,
-            None,
-            None,
-        );
-        let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
-        let mut honest = dealt.clone();
-        apply_plan_adapt(&judge, &db, &mut honest, &plan, me, seed);
-        judge.planadapt_sabotage_worse = true;
-        let mut worse = dealt.clone();
-        apply_plan_adapt(&judge, &db, &mut worse, &plan, me, seed);
-        judge.planadapt_sabotage_worse = false;
-        if hash(&worse) != hash(&honest) {
-            worse_broke = true;
+    let mut splits = 0u32;
+    let mut searches = 0u32;
+    for case in &cases {
+        let legal = legal_actions(&db, &case.state);
+        if legal.len() < 2 || matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
         }
-        let mixed = mix_seed(seed, 1);
-        let mut other = dealt.clone();
-        apply_plan_adapt(&judge, &db, &mut other, &plan, me, mixed);
-        if hash(&other) != hash(&honest) {
-            mix_broke = true;
+        let mut h = parse_h0(&spec);
+        h.threads = 1;
+        let mut rng = policy_rng(case.seed);
+        let _ = h.choose(&db, &case.state, &legal, &mut rng);
+        let me = acting_player(&case.state);
+        let plan_seed = h.last_plan_seed();
+        if plan_seed == 0 {
+            continue;
         }
-        let mut quick = parse_h0(BUILTIN_QUICK_SPEC);
-        quick.threads = 1;
-        let (honest_c, _, hon_end) = continuation_value_end(
-            &judge,
-            &mut quick,
-            &db,
-            &case.state,
-            me,
-            &plan,
-            plan_seed,
-            w,
-            None,
-        );
-        judge.planadapt_sabotage_skip_rounds = true;
-        let (skip_c, _, skip_end) = continuation_value_end(
-            &judge,
-            &mut quick,
-            &db,
-            &case.state,
-            me,
-            &plan,
-            plan_seed,
-            w,
-            None,
-        );
-        judge.planadapt_sabotage_skip_rounds = false;
-        if honest_c.to_bits() != skip_c.to_bits() || hash(&hon_end) != hash(&skip_end) {
-            skip_broke = true;
-        }
-        if worse_broke && mix_broke && skip_broke {
-            break;
+        for plan in own_plans_from(&h) {
+            for w in 0..8u32 {
+                let dealt =
+                    deal_plan_world(&h, &case.state, me, plan_seed, w, None, false, None, None);
+                let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
+                let mut split = dealt.clone();
+                if planadapt_split(&db, &mut split, &plan, me, false).is_none() {
+                    continue;
+                }
+                splits += 1;
+                let mut honest = dealt.clone();
+                apply_plan_adapt(&h, &db, &mut honest, &plan, me, seed);
+                h.planadapt_sabotage_worse = true;
+                let mut worse = dealt.clone();
+                apply_plan_adapt(&h, &db, &mut worse, &plan, me, seed);
+                h.planadapt_sabotage_worse = false;
+                if hash(&worse) != hash(&honest) {
+                    worse_broke = true;
+                }
+                let mixed = mix_seed(seed, 3);
+                let mut b_hon = split.clone();
+                let mut b_mix = split;
+                let mut qh = parse_h0(BUILTIN_QUICK_SPEC);
+                let mut qm = parse_h0(BUILTIN_QUICK_SPEC);
+                qh.threads = 1;
+                qm.threads = 1;
+                let (s_h, play_h) = play_quick_turn(&db, &mut b_hon, &mut qh, seed);
+                let (s_m, play_m) = play_quick_turn(&db, &mut b_mix, &mut qm, mixed);
+                searches += s_h + s_m;
+                if play_h != play_m || hash(&b_hon) != hash(&b_mix) {
+                    mix_broke = true;
+                }
+                let mut quick = parse_h0(BUILTIN_QUICK_SPEC);
+                quick.threads = 1;
+                let (honest_c, _, hon_end) = continuation_value_end(
+                    &h,
+                    &mut quick,
+                    &db,
+                    &case.state,
+                    me,
+                    &plan,
+                    plan_seed,
+                    w,
+                    None,
+                );
+                h.planadapt_sabotage_skip_rounds = true;
+                let (skip_c, _, skip_end) = continuation_value_end(
+                    &h,
+                    &mut quick,
+                    &db,
+                    &case.state,
+                    me,
+                    &plan,
+                    plan_seed,
+                    w,
+                    None,
+                );
+                h.planadapt_sabotage_skip_rounds = false;
+                if honest_c.to_bits() != skip_c.to_bits() || hash(&hon_end) != hash(&skip_end) {
+                    skip_broke = true;
+                }
+                if worse_broke && mix_broke && skip_broke {
+                    return;
+                }
+            }
         }
     }
     assert!(worse_broke, "taking the worse end must fail");
     assert!(
         mix_broke,
-        "the seed depending on the plan's number must fail"
+        "the seed depending on the plan's number must fail (splits={splits} searches={searches})"
     );
     assert!(skip_broke, "ignoring the key in the rounds must fail");
 }
