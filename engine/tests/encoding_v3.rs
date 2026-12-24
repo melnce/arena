@@ -2,8 +2,9 @@
 
 use arena_engine::determinize::{determinize_with, Info};
 use arena_engine::{
-    apply, encode_version, encode_with_vocab, legal_actions, new_game, policy_rng, vocab, CardId,
-    EncodingVersion, First, GameConfig, Observation, Phase, PlayerId, Policy, ValueNet,
+    apply, encode_sparse, encode_version, encode_with_vocab, legal_actions, new_game, policy_rng,
+    vocab, CardId, EncodingVersion, First, GameConfig, Observation, Phase, PlayerId, Policy,
+    SparseObs, ValueNet, VocabTable,
 };
 
 mod common;
@@ -227,6 +228,113 @@ fn v3_block_values_on_constructed_states() {
     assert_eq!(obs.features[offset_v3("opp_entered_hist") + idx], 1.0);
     assert_eq!(obs.features[offset_v3("own_cemetery_hist") + idx], 1.0);
     assert_eq!(obs.features[offset_v3("opp_cemetery_hist") + idx], 1.0);
+}
+
+const CLUE_AMULET: &str = "90001210";
+const COUNTDOWN_AMULET: &str = "90031210";
+
+fn assert_sparse_matches_dense(db: &arena_engine::CardDb, st: &arena_engine::State) {
+    let vcb = vocab(st);
+    let mut table = VocabTable::new();
+    table.bind(&vcb);
+    let mut sparse = SparseObs::new();
+    for me in [PlayerId::A, PlayerId::B] {
+        encode_sparse(st, me, &table, db, &mut sparse);
+        let dense = encode_with_vocab(st, me, &vcb, EncodingVersion::V3, Some(db));
+        let mut seen = std::collections::BTreeSet::new();
+        for &(i, v) in &sparse.feats {
+            seen.insert(i);
+            let d = dense.features[i as usize];
+            assert_eq!(d.to_bits(), v.to_bits(), "feat {i} me={me:?}");
+        }
+        for (i, &v) in dense.features.iter().enumerate() {
+            if v != 0.0 {
+                assert!(
+                    seen.contains(&(i as u16)),
+                    "dense nonzero {i} missing me={me:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn v3_amulet_soon_clue_count_and_countdown() {
+    let db = load_db();
+    let mut st = started_decks(&db, 13, &[CLUE_AMULET, COUNTDOWN_AMULET], &[CLUE_AMULET]);
+    let me = PlayerId::A;
+    let opp = me.opponent();
+    let own_clue_1 = put_field(&db, &mut st, me, CLUE_AMULET);
+    let own_clue_3 = put_field(&db, &mut st, me, CLUE_AMULET);
+    let own_cd = put_field(&db, &mut st, me, COUNTDOWN_AMULET);
+    let own_plain = put_field(&db, &mut st, me, COUNTDOWN_AMULET);
+    st.player_mut(me).field[own_clue_1 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 1;
+    st.player_mut(me).field[own_clue_3 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 3;
+    st.player_mut(me).field[own_cd as usize]
+        .as_mut()
+        .unwrap()
+        .countdown = Some(2);
+    st.player_mut(me).field[own_plain as usize]
+        .as_mut()
+        .unwrap()
+        .countdown = None;
+    let opp_clue_1 = put_field(&db, &mut st, opp, CLUE_AMULET);
+    let opp_clue_3 = put_field(&db, &mut st, opp, CLUE_AMULET);
+    st.player_mut(opp).field[opp_clue_1 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 1;
+    st.player_mut(opp).field[opp_clue_3 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 3;
+
+    let own_soon = offset_v3("own_amulet_soon");
+    let opp_soon = offset_v3("opp_amulet_soon");
+    let obs_a = encode_version(&st, me, EncodingVersion::V3, Some(&db));
+    assert_eq!(obs_a.features[own_soon + own_clue_1 as usize], 0.5);
+    assert_eq!(obs_a.features[own_soon + own_clue_3 as usize], 1.5);
+    assert_eq!(obs_a.features[own_soon + own_cd as usize], 0.5);
+    assert_eq!(obs_a.features[own_soon + own_plain as usize], 0.0);
+    assert_eq!(obs_a.features[opp_soon + opp_clue_1 as usize], 0.5);
+    assert_eq!(obs_a.features[opp_soon + opp_clue_3 as usize], 1.5);
+
+    let obs_b = encode_version(&st, opp, EncodingVersion::V3, Some(&db));
+    assert_eq!(obs_b.features[own_soon + opp_clue_1 as usize], 0.5);
+    assert_eq!(obs_b.features[own_soon + opp_clue_3 as usize], 1.5);
+    assert_eq!(obs_b.features[opp_soon + own_clue_1 as usize], 0.5);
+    assert_eq!(obs_b.features[opp_soon + own_clue_3 as usize], 1.5);
+    assert_eq!(obs_b.features[opp_soon + own_cd as usize], 0.5);
+    assert_eq!(obs_b.features[opp_soon + own_plain as usize], 0.0);
+
+    let v1_a = encode_version(&st, me, EncodingVersion::V1, None);
+    let v2_a = encode_version(&st, me, EncodingVersion::V2, Some(&db));
+    st.player_mut(me).field[own_clue_3 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 1;
+    let v1_b = encode_version(&st, me, EncodingVersion::V1, None);
+    let v2_b = encode_version(&st, me, EncodingVersion::V2, Some(&db));
+    assert_eq!(
+        v1_a.features, v1_b.features,
+        "encoding 1 ignores Clue count"
+    );
+    assert_eq!(
+        v2_a.features, v2_b.features,
+        "encoding 2 ignores Clue count"
+    );
+    st.player_mut(me).field[own_clue_3 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 3;
+
+    assert_sparse_matches_dense(&db, &st);
 }
 
 #[test]

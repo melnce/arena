@@ -684,15 +684,25 @@ fn pool_hist(p: &PlayerState, vocab: &[CardId]) -> [f32; HIST_WIDTH] {
     h
 }
 
+/// Per-slot encoding-3 `amulet_soon` value.
+///
+/// Countdown amulets keep `1 / max(n, 1)`. A Clue amulet with no countdown
+/// holds `clue_count / 2`. Everything else is 0, so a network that does not
+/// know the card still multiplies the same (zero) row.
+fn amulet_soon_value(c: &CardInstance) -> f32 {
+    if c.kind != CardKind::Amulet {
+        return 0.0;
+    }
+    match c.countdown {
+        Some(n) => 1.0 / (n.max(1) as f32),
+        None if c.is_clue() => (c.clue_count as f32) / 2.0,
+        None => 0.0,
+    }
+}
+
 fn write_amulet_soon(feat: &mut [f32], off: usize, field: &[Option<CardInstance>; FIELD_SIZE]) {
     for slot in 0..FIELD_SIZE {
-        feat[off + slot] = match field[slot].as_ref() {
-            Some(c) if c.kind == CardKind::Amulet => match c.countdown {
-                Some(n) => 1.0 / (n.max(1) as f32),
-                None => 0.0,
-            },
-            _ => 0.0,
-        };
+        feat[off + slot] = field[slot].as_ref().map(amulet_soon_value).unwrap_or(0.0);
     }
 }
 
@@ -1097,11 +1107,7 @@ pub(crate) fn encode_sparse_flags<const FLAGS: u8>(
         for (off, who) in [(LEN_V2, me), (LEN_V2 + FIELD_SIZE, opp)] {
             for (slot, c) in state.player(who).field.iter().enumerate() {
                 let Some(c) = c.as_ref() else { continue };
-                if c.kind == CardKind::Amulet {
-                    if let Some(k) = c.countdown {
-                        out.put(off + slot, 1.0 / (k.max(1) as f32));
-                    }
-                }
+                out.put(off + slot, amulet_soon_value(c));
             }
         }
     }

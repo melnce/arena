@@ -397,7 +397,7 @@ ids `0..219` are byte-identical to version 2. Six blocks are appended:
 
 | Name | Offset | Width | Value |
 |---|---:|---:|---|
-| `own_amulet_soon` | 567 | 5 | per own field slot: `1 / max(n, 1)` when the card has `countdown: Some(n)`, else `0` |
+| `own_amulet_soon` | 567 | 5 | per own field slot: `1 / max(n, 1)` when the card has `countdown: Some(n)`; `clue_count / 2` when it is a Clue amulet with no countdown; else `0` |
 | `opp_amulet_soon` | 572 | 5 | same for the opponent's field |
 | `own_entered_hist` | 577 | 96 | perspective player's `enter_counts[vocab[i]]` |
 | `opp_entered_hist` | 673 | 96 | opponent's `enter_counts` |
