@@ -426,7 +426,7 @@ function chooseOptionMatch(a: unknown, b: unknown): boolean {
     return true;
   }
   if ("mode" in ao || "mode" in bo) return Number(ao.mode) === Number(bo.mode);
-  if ("card" in ao || "card" in bo) return ao.card === bo.card;
+  if ("card" in ao || "card" in bo) return ao.card === bo.card && ao.hand_pos === bo.hand_pos;
   return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 }
 

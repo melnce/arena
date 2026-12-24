@@ -21,7 +21,8 @@ export type NeutralAction =
   | { end_turn: { player: PlayerId } };
 
 export type ChooseOption =
-  | { card: string }
+  /** `hand_pos` only for a copy in hand that differs from the leftmost copy of the card (E54). */
+  | { card: string; hand_pos?: number }
   | { slot: number; player?: PlayerId }
   | "leader"
   | { mode: number };
@@ -86,7 +87,8 @@ export type CardInstance = {
   super_evolved: boolean;
   traits: string[];
   printed_tags: string[];
-  granted: unknown;
+  /** Abilities other cards gave it (Reaper's Due, Crest: Rezeal). */
+  granted: Array<{ on?: string; printed?: string }> | null;
   flags: {
     was_fused: boolean;
     fused_kinds: string[];

@@ -2034,6 +2034,12 @@ async function boot(): Promise<void> {
     fuse: (p, i) => hooks.onFuse(p, i),
     mulliganToggle: (i) => hooks.onMulliganToggle(i),
     choose: (a) => hooks.onChooseOpt(a),
+    nameChoice: (i) =>
+      session
+        ? (JSON.parse(
+            session.game.engineActionToNeutral(JSON.stringify({ t: "Choose", i })),
+          ) as NeutralAction)
+        : null,
     getLegal: () => (session ? legalActions(session) : []),
     getPhase: () => session?.game.phase() ?? "",
     getActing: () => (session ? (session.game.acting() as PlayerId) : null),
