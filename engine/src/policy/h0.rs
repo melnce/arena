@@ -1516,6 +1516,8 @@ pub struct H0 {
     pub roundbot_path: Option<String>,
     /// Parsed quick bot (`rounds>`0). Not in `spec()`.
     pub(crate) roundbot: Option<Box<H0>>,
+    /// `planadapt=1`: after a plan draws, finish the turn with the new cards when that is better.
+    pub planadapt: bool,
     /// Keep the chosen world's PV without a full explain record. Not in `spec()`.
     pub capture_line: bool,
     /// Chosen candidate's search line when [`capture_line`] ran.
@@ -1532,6 +1534,12 @@ pub struct H0 {
     pub rounds_sabotage_own_sign: bool,
     /// Test sabotage: apply the `roundown` mix to won/lost/drawn games too.
     pub rounds_sabotage_mix_won: bool,
+    /// Test sabotage: take the worse of the two `planadapt` ends. Not in `spec()`.
+    pub planadapt_sabotage_worse: bool,
+    /// Test sabotage: mix the plan index into the `planadapt` quick-bot seed. Not in `spec()`.
+    pub planadapt_sabotage_mix_plan: bool,
+    /// Test sabotage: leave `planadapt` off in the rounds stage. Not in `spec()`.
+    pub planadapt_sabotage_skip_rounds: bool,
     /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
     pub(crate) plans_runtime: job::plans::PlansRuntime,
     /// Lost-rerank decided this call: skip the look and drop the plan.
@@ -1655,6 +1663,7 @@ impl Default for H0 {
             roundown: 0.0,
             roundbot_path: None,
             roundbot: None,
+            planadapt: false,
             capture_line: false,
             last_line: None,
             rounds_sabotage_mix_plan: false,
@@ -1663,6 +1672,9 @@ impl Default for H0 {
             rounds_sabotage_own_view: false,
             rounds_sabotage_own_sign: false,
             rounds_sabotage_mix_won: false,
+            planadapt_sabotage_worse: false,
+            planadapt_sabotage_mix_plan: false,
+            planadapt_sabotage_skip_rounds: false,
             plans_runtime: job::plans::PlansRuntime::default(),
             plans_block_look: false,
             plans_sabotage_ignore_view_key: false,

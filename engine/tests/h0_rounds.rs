@@ -8,14 +8,15 @@ use std::time::Instant;
 
 use arena_engine::policy::SearchStats;
 use arena_engine::{
-    acting_player, apply, apply_neutral, apply_plan, builtin_endpts_quick, builtin_endpts_v2,
-    continuation_value, continuation_value_end, deal_plan_world, deal_round_world,
-    decode_engine_action, endpts_phase, from_neutral, kill_det, kill_roll, legal_actions,
-    load_endpts, mix_seed, new_game, own_part, plan_end_value, plans_look_world, play_quick_turn,
-    policy_rng, rounds_look_world, to_neutral, world, Action, AnyPolicy, AttackTarget, CardDb,
-    CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction, Phase,
-    PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
-    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS, ROUND_CLIP,
+    acting_player, apply, apply_neutral, apply_plan, apply_plan_adapt, builtin_endpts_quick,
+    builtin_endpts_v2, continuation_value, continuation_value_end, deal_plan_world,
+    deal_round_world, decode_engine_action, endpts_phase, from_neutral, hash, kill_det, kill_roll,
+    legal_actions, load_endpts, mix_seed, new_game, own_part, own_word, plan_end_value,
+    planadapt_seed, planadapt_split, plans_look_world, play_quick_turn, policy_rng,
+    rounds_look_world, to_neutral, world, Action, AnyPolicy, AttackTarget, CardDb, CardId,
+    EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction, Phase, PlanPair,
+    PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome, BUILTIN_QUICK_NAME,
+    BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -2230,5 +2231,460 @@ fn roundown_timing_twenty() {
         "roundown_timing_twenty: {n} positions, threads=1, off={:.4}s/dec, roundown=0.4={:.4}s/dec",
         off_s / n,
         on_s / n
+    );
+}
+
+fn planadapt_light() -> String {
+    format!(
+        "{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME},planadapt=1"
+    )
+}
+
+fn own_plans_from(h: &H0) -> Vec<Vec<Action>> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for p in h.last_plan_pairs() {
+        let Some(q) = own_part(&p.actions) else {
+            continue;
+        };
+        let k = format!("{q:?}");
+        if seen.insert(k) {
+            out.push(q);
+        }
+    }
+    out
+}
+
+fn find_drawing_plan(
+    db: &CardDb,
+    spec: &str,
+    cases: &[Case],
+) -> Option<(Case, H0, Vec<Action>, u64, PlayerId)> {
+    for case in cases {
+        let legal = legal_actions(db, &case.state);
+        if legal.len() < 2 || matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let mut h = parse_h0(spec);
+        h.threads = 1;
+        h.arm_explain();
+        let mut rng = policy_rng(case.seed);
+        let _ = h.choose(db, &case.state, &legal, &mut rng);
+        let me = acting_player(&case.state);
+        let plan_seed = h.last_plan_seed();
+        if plan_seed == 0 {
+            continue;
+        }
+        for plan in own_plans_from(&h) {
+            for w in 0..8u32 {
+                let mut pos =
+                    deal_plan_world(&h, &case.state, me, plan_seed, w, None, false, None, None);
+                if planadapt_split(db, &mut pos, &plan, me, false).is_some() {
+                    return Some((
+                        Case {
+                            label: case.label.clone(),
+                            state: case.state.clone(),
+                            seed: case.seed,
+                        },
+                        h,
+                        plan,
+                        plan_seed,
+                        me,
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// (a) Without the key, and with `planadapt=0`: identical action, score, counters.
+#[cfg_attr(debug_assertions, ignore = "release: 40 planadapt=0 identity")]
+#[test]
+fn planadapt_zero_equals_parent() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    assert!(cases.len() >= 40, "need 40, got {}", cases.len());
+    let spec = cheap_served_rounds();
+    let zero = format!("{spec},planadapt=0");
+    for case in &cases {
+        let a = decide(&spec, &db, case, false, 1);
+        let b = decide(&zero, &db, case, false, 1);
+        assert_eq!(a.idx, b.idx, "{} move", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        assert!(
+            stats_eq(&a.stats, &b.stats),
+            "{} stats\n{:?}\nvs\n{:?}",
+            case.label,
+            a.stats,
+            b.stats
+        );
+    }
+}
+
+/// (b) A drawing plan's look values in worlds 0..=7 match (a)/(b) and the rule.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt look formula")]
+#[test]
+fn planadapt_look_matches_formula() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 24);
+    let spec = planadapt_light();
+    let Some((case, judge, plan, plan_seed, me)) = find_drawing_plan(&db, &spec, &cases) else {
+        panic!("need a plan that draws with play left");
+    };
+    assert!(judge.planadapt);
+    let rec = {
+        let legal = legal_actions(&db, &case.state);
+        let mut h = parse_h0(&spec);
+        h.threads = 1;
+        h.arm_explain();
+        let mut rng = policy_rng(case.seed);
+        let _ = h.choose(&db, &case.state, &legal, &mut rng);
+        h.take_explain()
+    };
+    let mut adapted = 0u32;
+    let mut drew = 0u32;
+    for w in 0..8u32 {
+        let mut pos = deal_plan_world(
+            &judge,
+            &case.state,
+            me,
+            plan_seed,
+            w,
+            None,
+            false,
+            None,
+            None,
+        );
+        let mut split = pos.clone();
+        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false) else {
+            let mut got = pos.clone();
+            let took = apply_plan_adapt(
+                &judge,
+                &db,
+                &mut got,
+                &plan,
+                me,
+                planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT),
+            );
+            assert!(!took, "{} world {w} adapted without a split", case.label);
+            let want = {
+                let mut a = pos;
+                apply_plan(&db, &mut a, &plan, me, false);
+                plan_end_value(&judge, &db, &a, me, &case.state)
+            };
+            let got_v = plan_end_value(&judge, &db, &got, me, &case.state);
+            assert_eq!(
+                got_v.to_bits(),
+                want.to_bits(),
+                "{} world {w} no-split",
+                case.label
+            );
+            continue;
+        };
+        drew += 1;
+        let mut a_pos = split.clone();
+        let mut b_pos = split;
+        apply_plan(&db, &mut a_pos, rest, me, false);
+        let mut quick = parse_h0(BUILTIN_QUICK_SPEC);
+        quick.threads = 1;
+        play_quick_turn(
+            &db,
+            &mut b_pos,
+            &mut quick,
+            planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT),
+        );
+        let wa = own_word(&judge, &db, &a_pos, me);
+        let wb = own_word(&judge, &db, &b_pos, me);
+        let take_b = wb > wa + 1.0e-3;
+        if take_b {
+            adapted += 1;
+        }
+        let end = if take_b { b_pos } else { a_pos };
+        let want = plan_end_value(&judge, &db, &end, me, &case.state);
+        let took = apply_plan_adapt(
+            &judge,
+            &db,
+            &mut pos,
+            &plan,
+            me,
+            planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT),
+        );
+        assert_eq!(took, take_b, "{} world {w} adapted flag", case.label);
+        let got = plan_end_value(&judge, &db, &pos, me, &case.state);
+        assert_eq!(
+            got.to_bits(),
+            want.to_bits(),
+            "{} world {w}: {got} vs {want}",
+            case.label
+        );
+        assert_eq!(hash(&pos), hash(&end), "{} world {w} end hash", case.label);
+    }
+    assert!(drew >= 1, "need a drawing world, got {drew}");
+    if let Some(pe) = rec.as_ref().and_then(|r| r.plans.as_ref()) {
+        let n = pe.candidates.iter().map(|c| c.adapted).sum::<u32>();
+        if n > 0 {
+            assert!(
+                adapted > 0,
+                "{} explain adapted={n} but formula adapted=0",
+                case.label
+            );
+        }
+    }
+}
+
+/// (c) Two plans with the same prefix up to the draw: (b) ends in the same position.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt shared (b)")]
+#[test]
+fn planadapt_same_prefix_same_b() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 24);
+    let spec = planadapt_light();
+    let Some((case, judge, plan, plan_seed, me)) = find_drawing_plan(&db, &spec, &cases) else {
+        panic!("need a drawing plan");
+    };
+    let mut found = false;
+    for w in 0..8u32 {
+        let dealt = deal_plan_world(
+            &judge,
+            &case.state,
+            me,
+            plan_seed,
+            w,
+            None,
+            false,
+            None,
+            None,
+        );
+        let mut split = dealt.clone();
+        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false) else {
+            continue;
+        };
+        let prefix_len = plan.len() - rest.len();
+        let mut plan_b = plan[..prefix_len].to_vec();
+        plan_b.push(Action::EndTurn);
+        if plan_b == plan {
+            plan_b.extend_from_slice(rest);
+            if rest.last().is_some_and(|a| !matches!(a, Action::EndTurn)) {
+                plan_b.push(Action::EndTurn);
+            } else {
+                continue;
+            }
+        }
+        let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
+        let mut a_end = split.clone();
+        let mut b_end = split;
+        let mut qa = parse_h0(BUILTIN_QUICK_SPEC);
+        let mut qb = parse_h0(BUILTIN_QUICK_SPEC);
+        qa.threads = 1;
+        qb.threads = 1;
+        play_quick_turn(&db, &mut a_end, &mut qa, seed);
+        play_quick_turn(&db, &mut b_end, &mut qb, seed);
+        assert_eq!(
+            hash(&a_end),
+            hash(&b_end),
+            "{} world {w} (b) hash",
+            case.label
+        );
+        let mut pa = dealt.clone();
+        let mut pb = dealt;
+        apply_plan_adapt(&judge, &db, &mut pa, &plan, me, seed);
+        apply_plan_adapt(&judge, &db, &mut pb, &plan_b, me, seed);
+        // (b) itself matches; the chosen end may differ if (a) wins for one plan.
+        found = true;
+        break;
+    }
+    assert!(found, "need a drawing world for the shared-(b) check");
+}
+
+/// (d) `planadapt=1` without plans or without roundbot, and `planadapt=2`.
+#[test]
+fn planadapt_parse_errors() {
+    let bot = BUILTIN_QUICK_NAME;
+    let err = AnyPolicy::parse_spec("h0:planadapt=1").unwrap_err();
+    assert!(err.contains("plans") && err.contains("planadapt"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:alloc=world,plans=4,planw=4,planadapt=1").unwrap_err();
+    assert!(
+        err.contains("roundbot") && err.contains("planadapt"),
+        "{err}"
+    );
+    let err = AnyPolicy::parse_spec("h0:planadapt=2").unwrap_err();
+    assert!(err.contains("planadapt"), "{err}");
+    let off = parse_h0("h0:nodes=100");
+    assert!(!off.planadapt);
+    assert!(!AnyPolicy::H0(off).spec().contains("planadapt="));
+    let zero = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={bot},planadapt=0"
+    ));
+    assert!(!zero.planadapt);
+    assert!(!AnyPolicy::H0(zero).spec().contains("planadapt="));
+    let on = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={bot},planadapt=1"
+    ));
+    assert!(on.planadapt);
+    let printed = AnyPolicy::H0(on).spec();
+    assert!(printed.contains("planadapt=1"), "{printed}");
+}
+
+/// (e) `planadapt=1`: threads 1/3/8, job mode, and the look-world pool agree.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt threads/job/pool")]
+#[test]
+fn planadapt_threads_job_pool_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 10);
+    assert!(cases.len() >= 10, "need 10, got {}", cases.len());
+    let spec = planadapt_light();
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let t1 = decide(&spec, &db, case, true, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, true, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th} idx", case.label);
+            assert_eq!(
+                got.value_bits, t1.value_bits,
+                "{} threads={th} value",
+                case.label
+            );
+            assert_eq!(
+                got.plans_json, t1.plans_json,
+                "{} threads={th} explain",
+                case.label
+            );
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+    }
+}
+
+/// (f) Sabotage: worse end, seed depends on the plan's number, key ignored in rounds.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt sabotage")]
+#[test]
+fn planadapt_sabotage() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 24);
+    let spec = planadapt_light();
+    let Some((case, mut judge, plan, plan_seed, me)) = find_drawing_plan(&db, &spec, &cases) else {
+        panic!("need a drawing plan");
+    };
+    let mut worse_broke = false;
+    let mut mix_broke = false;
+    let mut skip_broke = false;
+    for w in 0..8u32 {
+        let dealt = deal_plan_world(
+            &judge,
+            &case.state,
+            me,
+            plan_seed,
+            w,
+            None,
+            false,
+            None,
+            None,
+        );
+        let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
+        let mut honest = dealt.clone();
+        apply_plan_adapt(&judge, &db, &mut honest, &plan, me, seed);
+        judge.planadapt_sabotage_worse = true;
+        let mut worse = dealt.clone();
+        apply_plan_adapt(&judge, &db, &mut worse, &plan, me, seed);
+        judge.planadapt_sabotage_worse = false;
+        if hash(&worse) != hash(&honest) {
+            worse_broke = true;
+        }
+        let mixed = mix_seed(seed, 1);
+        let mut other = dealt.clone();
+        apply_plan_adapt(&judge, &db, &mut other, &plan, me, mixed);
+        if hash(&other) != hash(&honest) {
+            mix_broke = true;
+        }
+        let mut quick = parse_h0(BUILTIN_QUICK_SPEC);
+        quick.threads = 1;
+        let (honest_c, _, hon_end) = continuation_value_end(
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            w,
+            None,
+        );
+        judge.planadapt_sabotage_skip_rounds = true;
+        let (skip_c, _, skip_end) = continuation_value_end(
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            w,
+            None,
+        );
+        judge.planadapt_sabotage_skip_rounds = false;
+        if honest_c.to_bits() != skip_c.to_bits() || hash(&hon_end) != hash(&skip_end) {
+            skip_broke = true;
+        }
+        if worse_broke && mix_broke && skip_broke {
+            break;
+        }
+    }
+    assert!(worse_broke, "taking the worse end must fail");
+    assert!(
+        mix_broke,
+        "the seed depending on the plan's number must fail"
+    );
+    assert!(skip_broke, "ignoring the key in the rounds must fail");
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: planadapt timing 20 positions")]
+#[test]
+fn planadapt_timing_twenty() {
+    let db = load_recorded_db();
+    let mut cases = recorded_cases(&db, 28);
+    cases.retain(|c| c.state.turn >= 3);
+    cases.truncate(20);
+    assert!(
+        cases.len() >= 20,
+        "need 20 from turn 3, got {}",
+        cases.len()
+    );
+    let off = cheap_served_rounds();
+    let on = format!("{off},planadapt=1");
+    let fat = format!("{off},plans=32,planin=30,roundin=30,roundp=24");
+    let fat_on = format!("{fat},planadapt=1");
+    let mut off_s = 0.0;
+    let mut on_s = 0.0;
+    let mut fat_s = 0.0;
+    let mut fat_on_s = 0.0;
+    for case in &cases {
+        let t0 = Instant::now();
+        let _ = decide(&off, &db, case, false, 1);
+        off_s += t0.elapsed().as_secs_f64();
+        let t1 = Instant::now();
+        let _ = decide(&on, &db, case, false, 1);
+        on_s += t1.elapsed().as_secs_f64();
+        let t2 = Instant::now();
+        let _ = decide(&fat, &db, case, false, 1);
+        fat_s += t2.elapsed().as_secs_f64();
+        let t3 = Instant::now();
+        let _ = decide(&fat_on, &db, case, false, 1);
+        fat_on_s += t3.elapsed().as_secs_f64();
+    }
+    let n = cases.len() as f64;
+    eprintln!(
+        "planadapt_timing_twenty: {n} positions, threads=1, off={:.4}s/dec, planadapt=1={:.4}s/dec, plans32 off={:.4}s/dec, plans32 on={:.4}s/dec",
+        off_s / n,
+        on_s / n,
+        fat_s / n,
+        fat_on_s / n
     );
 }

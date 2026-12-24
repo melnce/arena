@@ -142,6 +142,7 @@ pub(crate) struct LookResult {
     pub means: Vec<f32>,
     pub counts: Vec<u32>,
     pub live: Vec<usize>,
+    pub adapted: Vec<u32>,
 }
 
 /// Bot's own actions of a line up to and including `EndTurn`; `None` if the line
@@ -273,6 +274,174 @@ pub fn apply_plan(
     applied
 }
 
+/// Look-stage salt for the `planadapt` quick-bot seed (plan seed + world, not the plan).
+pub const PLANADAPT_LOOK_SALT: u64 = 0x5000;
+/// Rounds-stage salt for the `planadapt` quick-bot seed.
+pub const PLANADAPT_ROUND_SALT: u64 = 0x6000;
+const PLANADAPT_MARGIN: f64 = 1.0e-3;
+
+/// Seed of the `planadapt` quick bot: plan seed, stage, world. Not the plan.
+pub fn planadapt_seed(plan_seed: u64, world: u32, salt: u64) -> u64 {
+    mix_seed(plan_seed, salt.wrapping_add(u64::from(world)))
+}
+
+pub(crate) fn planadapt_seed_of(
+    h: &H0,
+    plan_seed: u64,
+    world: u32,
+    salt: u64,
+    plan_ix: Option<u32>,
+) -> u64 {
+    let mut s = planadapt_seed(plan_seed, world, salt);
+    if h.planadapt_sabotage_mix_plan {
+        if let Some(p) = plan_ix {
+            s = mix_seed(s, u64::from(p));
+        }
+    }
+    s
+}
+
+/// Own side's word on a finished turn (both networks, no search); decides between two ends.
+pub fn own_word(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f64 {
+    if let Some(w) = pos.winner {
+        return if w == me { 1.0e6 } else { -1.0e6 };
+    }
+    let t = |x: f64| (x / 60.0).clamp(-0.9995, 0.9995).atanh();
+    let v = f64::from(rounds::clip_net(h, db, pos, me));
+    match h.endpts_own(db, pos, me) {
+        Some(u) => 0.41 * t(u) + 0.58 * t(v),
+        None => t(v),
+    }
+}
+
+thread_local! {
+    static ADAPT_QUICK: RefCell<Option<(String, H0)>> = const { RefCell::new(None) };
+}
+
+fn with_adapt_quick<R>(h: &H0, f: impl FnOnce(&mut H0) -> R) -> Option<R> {
+    let Some(q0) = h.roundbot.as_deref() else {
+        return None;
+    };
+    let key = h.roundbot_path.clone().unwrap_or_default();
+    ADAPT_QUICK.with(|slot| {
+        let mut g = slot.borrow_mut();
+        if g.as_ref().map(|(k, _)| k.as_str()) != Some(key.as_str()) {
+            let mut q = q0.clone();
+            q.capture_line = true;
+            q.threads = 1;
+            *g = Some((key, q));
+        }
+        let q = &mut g.as_mut().expect("adapt quick").1;
+        Some(f(q))
+    })
+}
+
+/// Play `plan` on `pos` like [`apply_plan`] until the first own draw that leaves
+/// the turn open with a legal action other than `EndTurn`. On a split, `pos` is
+/// the post-draw position and the return is the remaining actions. `None` means
+/// the whole list (and the usual end-of-turn cleanup) was applied.
+pub fn planadapt_split<'a>(
+    db: &CardDb,
+    pos: &mut State,
+    plan: &'a [Action],
+    me: PlayerId,
+    illegal_ends: bool,
+) -> Option<&'a [Action]> {
+    let turn = pos.turn;
+    let deck0 = pos.player(me).deck.len();
+    for (n, m) in plan.iter().enumerate() {
+        if pos.winner.is_some() || matches!(pos.phase, Phase::Terminal) {
+            return None;
+        }
+        if acting_player(pos) != me || pos.turn != turn {
+            return None;
+        }
+        let legal = legal_actions(db, pos);
+        if legal.is_empty() {
+            return None;
+        }
+        if let Some(ix) = legal.iter().position(|a| a == m) {
+            let a = legal[ix].clone();
+            if apply(db, pos, a).is_err() {
+                return None;
+            }
+        } else if illegal_ends {
+            if let Some(et) = legal.iter().find(|a| matches!(a, Action::EndTurn)).cloned() {
+                let _ = apply(db, pos, et);
+            }
+            return None;
+        } else {
+            let has_end = legal.iter().any(|a| matches!(a, Action::EndTurn));
+            if !is_mainish(&pos.phase) && !has_end {
+                let a = legal[0].clone();
+                if apply(db, pos, a).is_err() {
+                    return None;
+                }
+            } else {
+                continue;
+            }
+        }
+        let on = pos.winner.is_none()
+            && !matches!(pos.phase, Phase::Terminal)
+            && acting_player(pos) == me
+            && pos.turn == turn;
+        if on && pos.player(me).deck.len() < deck0 {
+            let more = legal_actions(db, pos)
+                .iter()
+                .any(|a| !matches!(a, Action::EndTurn));
+            if more {
+                return Some(&plan[n + 1..]);
+            }
+        }
+    }
+    apply_plan(db, pos, &[], me, false);
+    None
+}
+
+/// `planadapt`: apply a plan to a dealt world. After the first own action that
+/// takes a card from the own deck while the turn goes on, the rest is tried two
+/// ways: the plan's list, and the quick bot from the cards it now holds. The own
+/// side's word on the two finished turns decides. Returns whether the quick bot
+/// end was taken.
+pub fn apply_plan_adapt(
+    h: &H0,
+    db: &CardDb,
+    pos: &mut State,
+    plan: &[Action],
+    me: PlayerId,
+    seed: u64,
+) -> bool {
+    if !h.planadapt || h.roundbot.is_none() {
+        apply_plan(db, pos, plan, me, h.plans_sabotage_illegal_ends);
+        return false;
+    }
+    let Some(rest) = planadapt_split(db, pos, plan, me, h.plans_sabotage_illegal_ends) else {
+        return false;
+    };
+    let mut other = pos.clone();
+    apply_plan(db, pos, rest, me, false);
+    let played = with_adapt_quick(h, |q| {
+        rounds::reset_quick(q);
+        rounds::play_quick_turn(db, &mut other, q, seed);
+    });
+    if played.is_none() {
+        return false;
+    }
+    let wa = own_word(h, db, pos, me);
+    let wb = own_word(h, db, &other, me);
+    let take_b = if h.planadapt_sabotage_worse {
+        wb < wa - PLANADAPT_MARGIN
+    } else {
+        wb > wa + PLANADAPT_MARGIN
+    };
+    if take_b {
+        *pos = other;
+        true
+    } else {
+        false
+    }
+}
+
 fn look_root_seed(plan_seed: u64, world: u32, mix_plan: Option<u32>) -> u64 {
     let w = mix_seed(plan_seed, u64::from(world).wrapping_add(1));
     match mix_plan {
@@ -375,7 +544,8 @@ fn value_one_world(
     mix_plan: Option<u32>,
     search_root: Option<u64>,
     search_deal: Option<u64>,
-) -> f32 {
+    plan_ix: Option<u32>,
+) -> (f32, bool) {
     let mut pos = deal_plan_world(
         h,
         origin,
@@ -387,8 +557,9 @@ fn value_one_world(
         search_root,
         search_deal,
     );
-    apply_plan(db, &mut pos, plan, me, h.plans_sabotage_illegal_ends);
-    plan_end_value(h, db, &pos, me, origin)
+    let seed = planadapt_seed_of(h, plan_seed, world, PLANADAPT_LOOK_SALT, plan_ix);
+    let adapted = apply_plan_adapt(h, db, &mut pos, plan, me, seed);
+    (plan_end_value(h, db, &pos, me, origin), adapted)
 }
 
 fn prune_live(values: &[Vec<f32>], live: &[usize], extra: f32) -> Vec<usize> {
@@ -609,6 +780,7 @@ fn cand_explain(
     state: &State,
     cands: &[Cand],
     means: &[Option<(f32, u32)>],
+    adapted: &[u32],
     _chosen: usize,
 ) -> Vec<PlanCandExplain> {
     cands
@@ -637,6 +809,7 @@ fn cand_explain(
                 round_count: 0,
                 score: None,
                 actions,
+                adapted: adapted.get(i).copied().unwrap_or(0),
             }
         })
         .collect()
@@ -669,6 +842,7 @@ fn look_and_choose(
 ) -> LookResult {
     let n = cands.len();
     let mut values: Vec<Vec<f32>> = vec![Vec::new(); n];
+    let mut adapted: Vec<u32> = vec![0; n];
     let mut live: Vec<usize> = (0..n).collect();
     let planw = h.planw.max(1);
     let mix_plan_flag = h.plans_sabotage_mix_plan;
@@ -679,7 +853,7 @@ fn look_and_choose(
         let worlds: Vec<u32> = (w..batch_end).collect();
         let n_worlds = worlds.len();
         let n_tasks = live.len() * n_worlds;
-        let mut results = vec![0.0f32; n_tasks];
+        let mut results = vec![(0.0f32, false); n_tasks];
         let task_of = |li: usize, wi: usize| li * n_worlds + wi;
         let run_task = |li: usize, wi: usize| {
             let q = live[li];
@@ -701,13 +875,14 @@ fn look_and_choose(
                 mix,
                 sroot,
                 if use_search { search_deal } else { None },
+                Some(q as u32),
             )
         };
         #[cfg(not(target_arch = "wasm32"))]
         {
             if h.threads > 1 && n_tasks > 1 {
                 use std::sync::atomic::{AtomicUsize, Ordering};
-                let slots: Vec<std::sync::Mutex<Option<f32>>> =
+                let slots: Vec<std::sync::Mutex<Option<(f32, bool)>>> =
                     (0..n_tasks).map(|_| std::sync::Mutex::new(None)).collect();
                 let next = AtomicUsize::new(0);
                 let workers = (h.threads as usize).min(n_tasks).max(1);
@@ -747,7 +922,11 @@ fn look_and_choose(
         for li in 0..live.len() {
             let q = live[li];
             for wi in 0..n_worlds {
-                values[q].push(results[task_of(li, wi)]);
+                let (v, took) = results[task_of(li, wi)];
+                values[q].push(v);
+                if took {
+                    adapted[q] += 1;
+                }
             }
         }
         w = batch_end;
@@ -787,6 +966,7 @@ fn look_and_choose(
         means: ms,
         counts,
         live,
+        adapted,
     }
 }
 
@@ -1029,6 +1209,7 @@ pub(super) fn after_search(
                 state,
                 &cands,
                 &[Some((judged, 0))],
+                &[],
                 chosen,
             ),
             chosen,
@@ -1063,7 +1244,15 @@ pub(super) fn after_search(
     let world0 = look_world0(false, h, state, me, plan_seed);
     let mut pe = PlansExplain {
         followed: false,
-        candidates: cand_explain(Some(db), world0.as_ref(), state, &cands, &mean_opts, chosen),
+        candidates: cand_explain(
+            Some(db),
+            world0.as_ref(),
+            state,
+            &cands,
+            &mean_opts,
+            &look.adapted,
+            chosen,
+        ),
         chosen,
         look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
         merged,
@@ -1217,6 +1406,7 @@ impl JobLook {
             means,
             counts,
             live: self.live.clone(),
+            adapted: vec![0; self.cands.len()],
         }
     }
 
@@ -1326,6 +1516,33 @@ pub fn cached_h0(spec: &str) -> Result<H0, String> {
     })
 }
 
+fn count_look_adapted(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    cands: &[Cand],
+    plan_seed: u64,
+    counts: &[u32],
+) -> Vec<u32> {
+    if !h.planadapt {
+        return vec![0; cands.len()];
+    }
+    let mut out = vec![0u32; cands.len()];
+    for (q, c) in cands.iter().enumerate() {
+        let n = counts.get(q).copied().unwrap_or(0);
+        for w in 0..n {
+            let (_, took) = value_one_world(
+                h, db, origin, me, &c.actions, plan_seed, w, None, None, None, None,
+            );
+            if took {
+                out[q] += 1;
+            }
+        }
+    }
+    out
+}
+
 /// One look world: deal, apply the plan, score the end (`plans` judge).
 pub fn plans_look_world(
     spec: &str,
@@ -1338,8 +1555,9 @@ pub fn plans_look_world(
     let h = cached_h0(spec)?;
     let me = acting_player(origin);
     Ok(value_one_world(
-        &h, db, origin, me, plan, plan_seed, world, None, None, None,
-    ))
+        &h, db, origin, me, plan, plan_seed, world, None, None, None, None,
+    )
+    .0)
 }
 
 /// Whole-turn `plans` host for the browser / job protocol.
@@ -1503,6 +1721,7 @@ pub(super) fn begin_job_look(
                 state,
                 &cands,
                 &[Some((search_v, 0))],
+                &[],
                 0,
             ),
             chosen: 0,
@@ -1546,6 +1765,7 @@ pub(super) fn finish_job_look(
         .collect();
     let look_ix = legal_index(legal, &look.cands[chosen].actions[0]).unwrap_or(look.search_pick);
     let world0 = look_world0(false, h, state, me, look.plan_seed);
+    let adapted = count_look_adapted(h, db, state, me, &look.cands, look.plan_seed, &counts);
     let mut pe = PlansExplain {
         followed: false,
         candidates: cand_explain(
@@ -1554,6 +1774,7 @@ pub(super) fn finish_job_look(
             state,
             &look.cands,
             &mean_opts,
+            &adapted,
             chosen,
         ),
         chosen,

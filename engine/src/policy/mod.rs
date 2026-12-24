@@ -59,8 +59,9 @@ pub use h0::job::bestof::{
     BestofCounters, BestofHost, BestofOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
 };
 pub use h0::job::plans::{
-    apply_plan, cached_h0, deal_plan_world, own_part, plan_end_value, plans_look_world, PlanPair,
-    PlansHost, PlansHostOutcome,
+    apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, own_word, plan_end_value,
+    planadapt_seed, planadapt_split, plans_look_world, PlanPair, PlansHost, PlansHostOutcome,
+    PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
 pub use h0::job::rounds::{
     continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
@@ -604,6 +605,9 @@ fn h0_spec(h: &H0) -> String {
     if h.roundown != def.roundown {
         parts.push(format!("roundown={}", h.roundown));
     }
+    if h.planadapt {
+        parts.push("planadapt=1".to_string());
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
     }
@@ -717,6 +721,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundshare == b.roundshare
         && a.roundn0 == b.roundn0
         && a.roundown == b.roundown
+        && a.planadapt == b.planadapt
         && a.roundbot_path == b.roundbot_path
         && weights_eq(&a.weights, &b.weights)
 }
@@ -1128,6 +1133,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundown = v;
             }
+            "planadapt" => {
+                h.planadapt = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planadapt out of range '{other}'")),
+                };
+            }
             "roundbot" => {
                 if val.is_empty() {
                     return Err("missing key 'roundbot'".to_string());
@@ -1301,6 +1313,14 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "rounds>0 needs roundbot= (got rounds={})",
             h.rounds
         ));
+    }
+    if h.planadapt {
+        if h.plans == 0 {
+            return Err("planadapt needs plans>0 (got planadapt=1, plans=0)".to_string());
+        }
+        if h.roundbot.is_none() {
+            return Err("planadapt needs roundbot= (got planadapt=1)".to_string());
+        }
     }
     if h.roundown != 0.0 {
         if h.rounds == 0 {

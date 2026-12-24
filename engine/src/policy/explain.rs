@@ -288,6 +288,9 @@ pub struct PlanCandExplain {
     /// Plan actions through `EndTurn` in look world 0, same form as `worlds[].pv`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<NeutralAction>,
+    /// Look worlds in which the rest of the plan was replaced by the quick bot.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub adapted: u32,
 }
 
 /// `rounds>`0 stage summary.

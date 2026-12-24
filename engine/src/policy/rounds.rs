@@ -4,7 +4,8 @@
 use super::super::{Deal, SearchStats, H0};
 use super::bestof::mix_seed;
 use super::plans::{
-    apply_plan, cached_h0, deal_plan_world, own_part, Cand, LookAdvance, LookResult, PlansRuntime,
+    apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, planadapt_seed_of, Cand,
+    LookAdvance, LookResult, PlansRuntime, PLANADAPT_ROUND_SALT,
 };
 use crate::action::{acting_player, Action};
 use crate::apply::{apply_known_legal, legal_actions};
@@ -70,7 +71,7 @@ fn end_value(h: &H0, pos: &State, me: PlayerId) -> Option<f32> {
     None
 }
 
-fn clip_net(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
+pub(crate) fn clip_net(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
     h.evaluate(db, pos, me).clamp(-ROUND_CLIP, ROUND_CLIP)
 }
 
@@ -271,9 +272,31 @@ pub fn continuation_value_end(
     world: u32,
     mix_plan: Option<u32>,
 ) -> (f32, u32, State) {
+    continuation_value_end_adapt(
+        judge, quick, db, origin, me, plan, plan_seed, world, mix_plan, mix_plan,
+    )
+}
+
+fn continuation_value_end_adapt(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+    mix_plan: Option<u32>,
+    adapt_ix: Option<u32>,
+) -> (f32, u32, State) {
     reset_quick(quick);
     let mut pos = deal_round_world(judge, origin, me, plan_seed, world, mix_plan);
-    apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
+    if judge.planadapt && !judge.planadapt_sabotage_skip_rounds {
+        let seed = planadapt_seed_of(judge, plan_seed, world, PLANADAPT_ROUND_SALT, adapt_ix);
+        apply_plan_adapt(judge, db, &mut pos, plan, me, seed);
+    } else {
+        apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
+    }
     if let Some(v) = maybe_end_value(judge, &pos, me) {
         return (v, 0, pos);
     }
@@ -393,7 +416,7 @@ fn run_batch(
         let q = live[li];
         let world = worlds[wi];
         let mix = if mix_plan_flag { Some(q as u32) } else { None };
-        continuation_value(
+        let (v, searches, _) = continuation_value_end_adapt(
             h,
             bot,
             db,
@@ -403,7 +426,9 @@ fn run_batch(
             plan_seed,
             world,
             mix,
-        )
+            Some(q as u32),
+        );
+        (v, searches)
     };
     let mut results = Vec::with_capacity(n_tasks);
     results.resize_with(n_tasks, || TaskOut {

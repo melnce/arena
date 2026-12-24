@@ -40,6 +40,17 @@ def test_parse_rounds_keys(root):
         "roundbot=h0-quick-v1,endpts=h0-endpts-v3,roundown=0.4"
     )
     assert own is not None
+    with pytest.raises(Exception, match="plans"):
+        arena.Bot("h0:planadapt=1")
+    with pytest.raises(Exception, match="roundbot"):
+        arena.Bot("h0:alloc=world,plans=8,planw=8,planadapt=1")
+    with pytest.raises(Exception, match="planadapt"):
+        arena.Bot("h0:planadapt=2")
+    adapted = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,planadapt=1"
+    )
+    assert adapted is not None
 
 
 def test_rounds_zero_omits_stage(db, root):

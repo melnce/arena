@@ -87,16 +87,17 @@ pub use policy::{
     H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
 };
 pub use policy::{
-    apply_plan, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, continuation_value,
-    continuation_value_end, deal_plan_world, deal_round_world, decode_engine_action,
-    encode_engine_action, follow_index, judge_deal_seed, judge_end_value_at, judge_plan_end,
-    judge_plan_reduce, judge_plan_terminal, judge_plan_world, judge_world_seed, mix_seed, own_part,
-    own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base, plan_end_value,
-    plan_seed_from_decision_seed, plans_look_world, play_quick_turn, refuse_bestof,
-    rollout_continues, rollout_decision_seed, rollout_search_base, rollout_spec, rounds_look_world,
-    strip_bestof_keys, BestofCounters, BestofHost, BestofOutcome, PlanCandExplain, PlanPair,
-    PlanTask, PlansExplain, PlansHost, PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT,
-    ROLLOUT_SEED_BUMP, ROUND_CLIP,
+    apply_plan, apply_plan_adapt, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active,
+    continuation_value, continuation_value_end, deal_plan_world, deal_round_world,
+    decode_engine_action, encode_engine_action, follow_index, judge_deal_seed, judge_end_value_at,
+    judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world, judge_world_seed,
+    mix_seed, own_part, own_turn_bot_decision, own_word, parse_h0_policy, plan_base_from_spec,
+    plan_deal_base, plan_end_value, plan_seed_from_decision_seed, planadapt_seed, planadapt_split,
+    plans_look_world, play_quick_turn, refuse_bestof, rollout_continues, rollout_decision_seed,
+    rollout_search_base, rollout_spec, rounds_look_world, strip_bestof_keys, BestofCounters,
+    BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain, PlansHost,
+    PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT, PLANADAPT_LOOK_SALT,
+    PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{

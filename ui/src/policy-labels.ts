@@ -128,6 +128,7 @@ const PLAN_FOLLOW_KEYS = new Set([
   "roundshare",
   "roundn0",
   "roundown",
+  "planadapt",
   "roundbot",
 ]);
 
