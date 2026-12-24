@@ -83,6 +83,24 @@ def test_parse_rounds_keys(root):
     assert "planbonus=" not in off_spec
     assert "planvar=" not in off_spec
     assert "planbot=" not in off_spec
+    with pytest.raises(Exception, match="rounds"):
+        arena.Bot("h0:roundk=2.2")
+    with pytest.raises(Exception, match="roundk"):
+        arena.Bot("h0:roundk=0.4")
+    with pytest.raises(Exception, match="roundk"):
+        arena.Bot("h0:roundk=6.1")
+    k16 = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,roundk=1.6"
+    )
+    assert "roundk=" not in k16.spec()
+    k22 = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,roundk=2.2"
+    )
+    printed_k = k22.spec()
+    assert "roundk=2.2" in printed_k
+    assert arena.Bot(printed_k).spec() == printed_k
     with pytest.raises(Exception, match="roundbot"):
         arena.Bot("h0:roundline=1")
     with pytest.raises(Exception, match="roundline"):

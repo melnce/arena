@@ -87,6 +87,7 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert_eq!(h.roundin, 12.0);
     assert_eq!(h.roundshare, [0.65, 0.85, 0.45, 0.75, 0.7]);
     assert_eq!(h.roundn0, 8.0);
+    assert_eq!(h.roundk, 1.6);
     assert_eq!(h.roundbot_path.as_deref(), Some(bot.as_str()));
     let round = AnyPolicy::H0(h).spec();
     assert!(round.contains("roundbot="), "{round}");
@@ -111,6 +112,26 @@ fn keys_parse_print_roundtrip_and_refuse() {
     let off_spec = AnyPolicy::H0(off).spec();
     assert!(!off_spec.contains("rounds="));
     assert!(!off_spec.contains("roundown="));
+    assert!(!off_spec.contains("roundk="));
+    let err = AnyPolicy::parse_spec("h0:roundk=2.2").unwrap_err();
+    assert!(err.contains("rounds") && err.contains("roundk"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundk=0.4").unwrap_err();
+    assert!(err.contains("roundk"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundk=6.1").unwrap_err();
+    assert!(err.contains("roundk"), "{err}");
+    let k16 = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},roundk=1.6"
+    ));
+    assert_eq!(k16.roundk, 1.6);
+    assert!(!AnyPolicy::H0(k16).spec().contains("roundk="));
+    let k22 = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},roundk=2.2"
+    ));
+    assert_eq!(k22.roundk, 2.2);
+    let printed_k = AnyPolicy::H0(k22).spec();
+    assert!(printed_k.contains("roundk=2.2"), "{printed_k}");
+    let again_k = parse_h0(&printed_k);
+    assert_eq!(again_k.roundk, 2.2);
     let named = parse_h0(&format!(
         "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME}"
     ));
@@ -1607,6 +1628,15 @@ fn light_rounds_spec() -> String {
     format!("{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME}")
 }
 
+fn roundk_light(k: Option<f32>) -> String {
+    let base =
+        format!("{LOOK_BASE},rounds=2,roundw=16,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME}");
+    match k {
+        Some(v) => format!("{base},roundk={v}"),
+        None => base,
+    }
+}
+
 fn eval_stage_tasks(
     spec: &str,
     db: &CardDb,
@@ -1625,7 +1655,7 @@ fn eval_stage_tasks(
     for i in order {
         let t = &tasks[i];
         let plan = &decoded[t.plan as usize];
-        values[i] = if t.stage >= 2 && t.stage % 2 == 0 {
+        values[i] = if t.stage >= 2 && t.stage.is_multiple_of(2) {
             rounds_look_world(spec, db, st, plan, plan_seed, t.world).expect("rounds look")
         } else {
             plans_look_world(spec, db, st, plan, plan_seed, t.world).expect("plans look")
@@ -1850,6 +1880,105 @@ fn rounds_native_job_workers_match_on_turns() {
         followed_turns >= 1,
         "need a multi-step own turn to cover follow"
     );
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: absent roundk = roundk=1.6")]
+#[test]
+fn roundk_absent_matches_explicit_default_on_recorded() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let omitted = roundk_light(None);
+    let explicit = roundk_light(Some(1.6));
+    let ho = parse_h0(&omitted);
+    let hx = parse_h0(&explicit);
+    assert_eq!(ho.roundk, 1.6);
+    assert_eq!(hx.roundk, 1.6);
+    assert!(!AnyPolicy::H0(ho.clone()).spec().contains("roundk="));
+    assert!(!AnyPolicy::H0(hx.clone()).spec().contains("roundk="));
+    assert_eq!(AnyPolicy::H0(ho), AnyPolicy::H0(hx));
+    let mut n = 0usize;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let a = decide(&omitted, &db, case, false, 1);
+        let b = decide(&explicit, &db, case, false, 1);
+        assert_eq!(a.idx, b.idx, "{} move", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        assert!(
+            stats_eq(&a.stats, &b.stats),
+            "{} stats\n{:?}\nvs\n{:?}",
+            case.label,
+            a.stats,
+            b.stats
+        );
+        if n >= 4 {
+            break;
+        }
+    }
+    assert!(n >= 4, "need 4 non-mulligan positions, got {n}");
+}
+
+#[cfg_attr(
+    debug_assertions,
+    ignore = "release: larger roundk never fewer continuations"
+)]
+#[test]
+fn larger_roundk_never_fewer_continuations_on_recorded() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let tight = roundk_light(Some(1.6));
+    let loose = roundk_light(Some(2.2));
+    let mut n = 0usize;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let a = decide(&tight, &db, case, false, 1);
+        let b = decide(&loose, &db, case, false, 1);
+        assert!(
+            b.stats.rounds_continuations >= a.stats.rounds_continuations,
+            "{} k=2.2 cont {} < k=1.6 {}",
+            case.label,
+            b.stats.rounds_continuations,
+            a.stats.rounds_continuations
+        );
+        if n >= 4 {
+            break;
+        }
+    }
+    assert!(n >= 4, "need 4 non-mulligan positions, got {n}");
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: native = job roundk=2.2")]
+#[test]
+fn roundk_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let spec = roundk_light(Some(2.2));
+    let h = parse_h0(&spec);
+    assert_eq!(h.roundk, 2.2);
+    assert_eq!(h.node_cap, 800);
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
 }
 
 /// `py/serve.py` `DEFAULT_STRONG` (v108 / endpts-v4 / hand-v2 / more plans).
@@ -2862,6 +2991,90 @@ fn served_hint_timing_eight() {
         assert!(
             secs.len() >= 4,
             "{name}: need 4 timed turns, got {}",
+            secs.len()
+        );
+        let mean = secs.iter().sum::<f64>() / secs.len() as f64;
+        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        eprintln!(
+            "{name} 8w n={} mean={mean:.3}s longest={longest:.3}s",
+            secs.len()
+        );
+    }
+}
+
+/// Candidate settings on the same `max-speed-turns` forest slice.
+#[test]
+#[ignore = "8-worker X28c candidate turn times"]
+fn served_roundk_candidate_times() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    assert!(
+        forest.len() >= 8,
+        "need 8 max-speed-turns, got {}",
+        forest.len()
+    );
+    let common = "planfirst=1,planbonus=1,planbot=h0-quick-v4,roundbot=h0-quick-v4";
+    let n1 = format!("{SERVED_STRONG_NOW},{common},planvar=1,roundline=1");
+    let n1b = format!("{n1},roundk=2.2");
+    let n1a = format!("{n1},planadapt=1");
+    let n1s = format!("{n1},beam=12,nodes=1024000");
+    let n0 = format!("{SERVED_STRONG_NOW},planfirst=1,planbonus=1,planbot=h0-quick-v4,planvar=1");
+    let x2 = format!(
+        "{SERVED_STRONG_NOW},{common},planvar=2,roundline=1,beam=12,nodes=1024000,roundw=512"
+    );
+    let x2b = format!("{SERVED_STRONG_NOW},{common},planvar=2,roundline=1,beam=12,nodes=1024000,roundw=384,roundk=2.2");
+    let x2c = format!("{SERVED_STRONG_NOW},{common},planvar=2,roundline=1,roundw=512");
+    let rows: [(&str, &str); 10] = [
+        ("Full", SERVED_STRONG_NOW),
+        ("Max", SERVED_MAX_NOW),
+        ("N1", n1.as_str()),
+        ("N1b", n1b.as_str()),
+        ("N1a", n1a.as_str()),
+        ("N1s", n1s.as_str()),
+        ("N0", n0.as_str()),
+        ("X2", x2.as_str()),
+        ("X2b", x2b.as_str()),
+        ("X2c", x2c.as_str()),
+    ];
+    for (name, spec) in rows {
+        let h = parse_h0(spec);
+        assert_eq!(h.threads, 8, "{name} threads");
+        if name == "N1b" || name == "X2b" {
+            assert_eq!(h.roundk, 2.2, "{name} roundk");
+        } else {
+            assert_eq!(h.roundk, 1.6, "{name} roundk default");
+        }
+    }
+    let take_n = std::env::var("ARENA_TIMING_N")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(8)
+        .min(forest.len());
+    eprintln!("served_roundk_candidate_times: forest[:{take_n}] threads=8");
+    for (name, spec) in rows {
+        let mut secs = Vec::new();
+        for t in forest.iter().take(take_n) {
+            let path = root.join(t["path"].as_str().expect("path"));
+            let cap = load_json(&path);
+            let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+            let turn = t["turn"].as_u64().unwrap_or(0);
+            let Some(st) = replay_capture(&db, &cap, ply) else {
+                eprintln!("{name} t{turn} skip replay");
+                continue;
+            };
+            if legal_actions(&db, &st).is_empty() {
+                continue;
+            }
+            let seed = policy_seed(&cap, ply);
+            let wall = play_own_turn_wall(spec, &db, &st, seed);
+            eprintln!("{name} t{turn} ply={ply} {wall:.3}s");
+            secs.push(wall);
+        }
+        assert!(
+            secs.len() >= take_n.clamp(1, 4),
+            "{name}: need timed turns, got {}",
             secs.len()
         );
         let mean = secs.iter().sum::<f64>() / secs.len() as f64;

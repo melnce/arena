@@ -24,11 +24,11 @@ pub const DEFAULT_ROUNDP: u32 = 8;
 pub const DEFAULT_ROUNDIN: f32 = 12.0;
 pub const DEFAULT_ROUNDSHARE: [f32; 5] = [0.65, 0.85, 0.45, 0.75, 0.7];
 pub const DEFAULT_ROUNDN0: f32 = 8.0;
+pub const DEFAULT_ROUNDK: f32 = 1.6;
 const FIRST_BATCH: u32 = 8;
 const NEXT_BATCH: u32 = 4;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 2.0;
-const DROP_K: f32 = 1.6;
 pub const ROUND_CLIP: f32 = 80.0;
 const QUICK_ACTION_CAP: u32 = 100;
 
@@ -617,6 +617,7 @@ pub(crate) fn after_look_held(
             n_cands,
             share,
             n0,
+            h.roundk,
             held,
             h.planvar_sabotage_drop_held,
         );
@@ -724,6 +725,7 @@ fn drop_live(
     n_cands: usize,
     share: f32,
     n0: f32,
+    drop_k: f32,
     held: &[usize],
     sabotage_drop_held: bool,
 ) -> Vec<usize> {
@@ -756,7 +758,7 @@ fn drop_live(
             .map(|(x, y)| x - y)
             .collect();
         let sd = sample_sd(&d);
-        let lim = DROP_K * c * (sd + 5.0) / n.sqrt();
+        let lim = drop_k * c * (sd + 5.0) / n.sqrt();
         let gap = scores[top].unwrap_or(0.0) - scores[q].unwrap_or(0.0);
         if gap <= lim {
             keep.push(q);
@@ -826,6 +828,7 @@ pub(super) struct JobRounds {
     held: Vec<usize>,
     stage: u32,
     sabotage_drop_held: bool,
+    drop_k: f32,
 }
 
 impl JobRounds {
@@ -876,6 +879,7 @@ impl JobRounds {
             held: Vec::new(),
             stage: ROUNDS_STAGE,
             sabotage_drop_held: h.planvar_sabotage_drop_held,
+            drop_k: h.roundk,
         })
     }
 
@@ -958,6 +962,7 @@ impl JobRounds {
                 self.cands.len(),
                 self.share,
                 self.n0,
+                self.drop_k,
                 &self.held,
                 self.sabotage_drop_held,
             );
@@ -1121,15 +1126,38 @@ mod finalize_tests {
         let cont = vec![vec![10.0; 16], vec![-40.0; 16], vec![9.0; 16]];
         let live = vec![0usize, 1, 2];
         let held = [1usize];
-        let kept = drop_live(&look, &live, &cont, 3, 0.7, 8.0, &held, false);
+        let kept = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &held, false);
         assert!(kept.contains(&0), "{kept:?}");
         assert!(kept.contains(&1), "held plan 1 must stay: {kept:?}");
         assert_eq!(cont[1].len(), 16, "held plan must not lose worlds");
-        let sabotaged = drop_live(&look, &live, &cont, 3, 0.7, 8.0, &held, true);
+        let sabotaged = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &held, true);
         assert!(
             !sabotaged.contains(&1),
             "sabotage flag must drop the held plan so this test can catch a miss: {sabotaged:?}"
         );
         assert!(sabotaged.contains(&0), "{sabotaged:?}");
+    }
+
+    #[test]
+    fn larger_roundk_never_drops_more() {
+        let look = dummy_look(vec![10.0, 0.0, 9.0]);
+        let cont = vec![vec![10.0; 16], vec![-40.0; 16], vec![9.0; 16]];
+        let live = vec![0usize, 1, 2];
+        let tight = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &[], false);
+        let loose = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 2.2, &[], false);
+        assert!(tight.contains(&0), "{tight:?}");
+        assert!(!tight.contains(&1), "far line still drops: {tight:?}");
+        assert!(
+            !tight.contains(&2),
+            "close line drops at 1.6 so this case is live: {tight:?}"
+        );
+        assert!(loose.contains(&2), "close line stays at 2.2: {loose:?}");
+        for &q in &tight {
+            assert!(
+                loose.contains(&q),
+                "{q} kept at 1.6 must stay at 2.2: {loose:?}"
+            );
+        }
+        assert!(loose.len() >= tight.len());
     }
 }

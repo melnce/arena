@@ -1511,6 +1511,8 @@ pub struct H0 {
     pub roundshare: [f32; 5],
     /// Blend prior count. Default 8.
     pub roundn0: f32,
+    /// Drop-rule multiplier in the rounds. Default 1.6.
+    pub roundk: f32,
     /// Mix the opponent-view own-side net into the last-round leaf (`0` = off).
     pub roundown: f32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
@@ -1685,6 +1687,7 @@ impl Default for H0 {
             roundin: job::rounds::DEFAULT_ROUNDIN,
             roundshare: job::rounds::DEFAULT_ROUNDSHARE,
             roundn0: job::rounds::DEFAULT_ROUNDN0,
+            roundk: job::rounds::DEFAULT_ROUNDK,
             roundown: 0.0,
             roundbot_path: None,
             roundbot: None,

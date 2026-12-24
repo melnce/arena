@@ -606,6 +606,9 @@ fn h0_spec(h: &H0) -> String {
     if h.roundn0 != def.roundn0 {
         parts.push(format!("roundn0={}", h.roundn0));
     }
+    if h.roundk != def.roundk {
+        parts.push(format!("roundk={}", h.roundk));
+    }
     if h.roundown != def.roundown {
         parts.push(format!("roundown={}", h.roundown));
     }
@@ -748,6 +751,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundin == b.roundin
         && a.roundshare == b.roundshare
         && a.roundn0 == b.roundn0
+        && a.roundk == b.roundk
         && a.roundown == b.roundown
         && a.planadapt == b.planadapt
         && a.planfirst == b.planfirst
@@ -1162,6 +1166,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundn0 = v;
             }
+            "roundk" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.5..=6.0).contains(&v) {
+                    return Err(format!("roundk out of range '{val}'"));
+                }
+                h.roundk = v;
+            }
             "roundown" => {
                 let v: f32 = parse_num(val)?;
                 if !v.is_finite() || !(0.0..=1.0).contains(&v) {
@@ -1474,6 +1485,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             Some(q) => q.keep_line = true,
             None => return Err("roundline needs roundbot= (got roundline=1)".to_string()),
         }
+    }
+    if h.roundk != h0::job::rounds::DEFAULT_ROUNDK && h.rounds == 0 {
+        return Err(format!(
+            "roundk needs rounds>0 (got roundk={}, rounds=0)",
+            h.roundk
+        ));
     }
     if h.roundown != 0.0 {
         if h.rounds == 0 {
