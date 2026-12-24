@@ -520,8 +520,8 @@ impl Traits {
         );
         or_bool(&mut self.cant_be_played, other.cant_be_played);
         if let Some(n) = other.attacks_per_turn {
-            // "Can attack N times" grants stack as extra attacks (Verdilia +
-            // Armes official Q&A: 2 + 2 printed extras → 3 attacks).
+            // `n - 1` more attacks. `grant_traits_to` turns the printed "Can attack N times per
+            // turn" into what it adds here.
             let extra = (n - 1).max(0);
             let cur = self.attacks_per_turn.unwrap_or(1);
             self.attacks_per_turn = Some(cur + extra);
@@ -586,6 +586,33 @@ impl Traits {
         if other.damage_cap.is_some() {
             self.damage_cap = None;
         }
+    }
+
+    /// Clear every keyword here that `other` has as well.
+    pub fn without_keywords_of(mut self, other: &Traits) -> Traits {
+        fn drop(dst: &mut Option<bool>, src: Option<bool>) {
+            if src == Some(true) {
+                *dst = None;
+            }
+        }
+        drop(&mut self.ward, other.ward);
+        drop(&mut self.bane, other.bane);
+        drop(&mut self.rush, other.rush);
+        drop(&mut self.storm, other.storm);
+        drop(&mut self.ambush, other.ambush);
+        drop(&mut self.aura, other.aura);
+        drop(&mut self.intimidate, other.intimidate);
+        drop(&mut self.drain, other.drain);
+        drop(&mut self.barrier, other.barrier);
+        drop(&mut self.ignores_ward, other.ignores_ward);
+        drop(&mut self.cant_attack_followers, other.cant_attack_followers);
+        drop(&mut self.cant_attack_leader, other.cant_attack_leader);
+        drop(
+            &mut self.cant_be_destroyed_by_abilities,
+            other.cant_be_destroyed_by_abilities,
+        );
+        drop(&mut self.cant_be_played, other.cant_be_played);
+        self
     }
 
     /// Sorted trait tags for CanonicalState.
@@ -1751,6 +1778,10 @@ pub enum Effect {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         when: Option<Box<Condition>>,
         ability: ReplicateKey,
+        /// "activate its Fanfare ability" (Omegotep `10604110`): the ability itself, so an
+        /// "abilities don't activate" applies. "Replicate the effects of ..." is not the ability.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        activate: Option<bool>,
     },
     Invoke {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2236,6 +2267,9 @@ pub enum Ability {
         once_per_turn: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         when: Option<Condition>,
+        /// "Whenever *another* …": the bearer itself does not count.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        other: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         replaces: Option<Replaces>,
     },

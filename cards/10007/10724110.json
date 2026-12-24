@@ -46,6 +46,7 @@
     {
       "on": "when",
       "event": "ally_follower_enter",
+      "other": true,
       "printed": "During your turn, whenever another allied follower enters the field, give it Rush.",
       "when": {
         "turnOwner": "self"

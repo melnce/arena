@@ -49,9 +49,10 @@ impl CrestOrder {
 }
 
 /// Turn-boundary death order for a `Game`.
-/// `"rulebook"` (default) settles 0-defense followers after the wave and
-/// before the turn passes; `"as_recorded"` restores the pre-fix order
-/// (turn passes, then deaths). `crest_order="as_recorded"` implies this too.
+/// `"rulebook"` (default) settles 0-defense followers before the turn passes;
+/// `"as_recorded"` restores the pre-fix order (turn passes, then deaths) and
+/// every other rule from before the review of 2026-12-24 (E48 to E53).
+/// `crest_order="as_recorded"` implies this too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BoundaryDeaths {
     Rulebook,
@@ -104,6 +105,7 @@ impl PyCardDb {
                     let mut db = (*self.inner).clone();
                     db.as_recorded.crest_countdown_before_start_triggers = true;
                     db.as_recorded.turn_passes_before_boundary_deaths = true;
+                    db.as_recorded.rules_before_2026_12_24 = true;
                     Arc::new(db)
                 })
                 .clone(),
@@ -112,6 +114,7 @@ impl PyCardDb {
                 .get_or_init(|| {
                     let mut db = (*self.inner).clone();
                     db.as_recorded.turn_passes_before_boundary_deaths = true;
+                    db.as_recorded.rules_before_2026_12_24 = true;
                     Arc::new(db)
                 })
                 .clone(),

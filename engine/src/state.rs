@@ -10,6 +10,9 @@ use crate::rng::GameRng;
 use crate::shared::{Memo, Shared};
 
 pub const HAND_LIMIT: usize = 9;
+/// Evolution points and super-evolution points each player starts with; also the most they can
+/// recover to (official glossary EP / SEP: "You start the match with 2 points.").
+pub const EVOLUTION_POINTS: i32 = 2;
 pub const FIELD_SIZE: usize = 5;
 pub const DECK_SIZE: usize = 40;
 pub const LEADER_MAX: i32 = 20;
@@ -230,7 +233,7 @@ impl CardInstance {
         self.granted.push(ability);
     }
 
-    pub fn remove_granted_abilities(&mut self, on: Option<&[TriggerTag]>) {
+    pub fn remove_granted_abilities(&mut self, on: Option<&[TriggerTag]>, keywords: bool) {
         match on {
             Some(tags) => {
                 self.granted.retain(|a| !tags.contains(&a.tag()));
@@ -239,8 +242,17 @@ impl CardInstance {
                 }
             }
             None => {
+                // "Remove all abilities" takes the keywords as well (rulebook "Ability
+                // buffs/debuffs"): Ward, Bane, Storm, damage caps, "can't be destroyed".
+                // Stat changes and the evolved state stay.
                 self.granted.clear();
                 self.statics.printed_tags.clear();
+                if keywords {
+                    self.traits = Traits::default();
+                    self.temp_traits.clear();
+                    self.flags.ambush_active = false;
+                    self.flags.attacks_left = self.flags.attacks_left.min(1);
+                }
             }
         }
         self.granted_whens = self
@@ -381,8 +393,8 @@ impl PlayerState {
             pp: 0,
             pp_max: 0,
             bonus_pp: BonusPp::default(),
-            ep: 2,
-            sep: 2,
+            ep: EVOLUTION_POINTS,
+            sep: EVOLUTION_POINTS,
             evolves_used: 0,
             evolved_this_turn: false,
             shadows: 0,
@@ -858,6 +870,9 @@ pub enum Aftermath {
         defender_id: Option<u32>,
         knockback: bool,
     },
+    /// Between the Strike / Clash wave and combat damage: the knockback for a target that wave
+    /// destroyed. Always directly above its `AfterCombat` frame.
+    AfterStrikes,
     AfterEvolve {
         player: PlayerId,
         slot: u8,
@@ -876,6 +891,10 @@ pub enum Aftermath {
         player: PlayerId,
         played_id: u32,
         items: Vec<QueuedTrigger>,
+    },
+    /// Turn start: the Countdowns of the active player's crests or amulets advance.
+    Countdown {
+        crests: bool,
     },
     ContinueTurnStart {
         step: u8,
