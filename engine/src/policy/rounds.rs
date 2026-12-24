@@ -879,12 +879,7 @@ impl JobRounds {
         })
     }
 
-    pub fn seed_held(
-        &mut self,
-        held: &[usize],
-        existing: Option<&[Vec<f32>]>,
-        stage: u32,
-    ) {
+    pub fn seed_held(&mut self, held: &[usize], existing: Option<&[Vec<f32>]>, stage: u32) {
         self.stage = stage;
         self.held = held.to_vec();
         if let Some(e) = existing {

@@ -2610,11 +2610,7 @@ fn mean_job(xs: &[f32]) -> f32 {
     xs.iter().sum::<f32>() / xs.len() as f32
 }
 
-fn score_job(
-    i: usize,
-    look: &plans::LookResult,
-    rounds: &Option<rounds::RoundsResult>,
-) -> f32 {
+fn score_job(i: usize, look: &plans::LookResult, rounds: &Option<rounds::RoundsResult>) -> f32 {
     if let Some(rr) = rounds {
         if let Some(Some(s)) = rr.scores.get(i) {
             return *s;

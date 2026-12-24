@@ -1732,17 +1732,7 @@ fn run_planvar(
         return;
     }
     for gen in 1..=h.planvar.min(4) {
-        let incoming = planvar_news(
-            h,
-            db,
-            state,
-            me,
-            plan_seed,
-            cands,
-            look,
-            rounds,
-            gen as u8,
-        );
+        let incoming = planvar_news(h, db, state, me, plan_seed, cands, look, rounds, gen as u8);
         if incoming.is_empty() {
             break;
         }
@@ -2254,7 +2244,8 @@ impl JobLook {
         for &i in ranked {
             let ix = self.cands.len();
             self.cands.push(news[i].clone());
-            self.values.push(news_values.get(i).cloned().unwrap_or_default());
+            self.values
+                .push(news_values.get(i).cloned().unwrap_or_default());
             self.live.push(ix);
             out.push(ix);
         }

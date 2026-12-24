@@ -712,7 +712,8 @@ fn drive_job_lines(spec: &str, db: &CardDb, st: &State, seed: u64, workers: u32)
                         rounds_look_world(spec, db, st, plan, plan_seed, t.world)
                             .expect("rounds look")
                     } else {
-                        plans_look_world(spec, db, st, plan, plan_seed, t.world).expect("plans look")
+                        plans_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("plans look")
                     };
                 }
                 step = job
