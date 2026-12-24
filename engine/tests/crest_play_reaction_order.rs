@@ -338,12 +338,13 @@ fn as_recorded_crest_order_replays_like_main() {
     const META_AFTER_56: u64 = 0xb467669a5313ed41;
     const META_AFTER_57: u64 = 0x47f212bec0b96d5f;
     let actions = game0["actions"].as_array().expect("actions");
-    let db_switch = with_play_reactions_as_recorded(load_db());
+    let db_switch = with_boundary_deaths_as_recorded(with_play_reactions_as_recorded(load_db()));
     let st = replay_meta_game(&db_switch, game0, actions.len()).expect("meta game 0 with switch");
     assert_eq!(hash(&st), META_FINAL, "meta_games.json game 0 final");
-    let st = replay_meta_game(&load_db(), game0, 56).expect("meta game 0 ply 56");
+    let rec = with_boundary_deaths_as_recorded(load_db());
+    let st = replay_meta_game(&rec, game0, 56).expect("meta game 0 ply 56");
     assert_eq!(hash(&st), META_AFTER_56, "meta game 0 after action 56");
-    let st = replay_meta_game(&load_db(), game0, 57).expect("meta game 0 after action 57");
+    let st = replay_meta_game(&rec, game0, 57).expect("meta game 0 after action 57");
     assert_eq!(hash(&st), META_AFTER_57, "meta game 0 after action 57");
 }
 
