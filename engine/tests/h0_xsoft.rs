@@ -64,6 +64,7 @@ fn drive_job(db: &CardDb, st: &arena_engine::State, spec: &str, seed: u64) -> us
                 }
                 step = job.finish(db, &outs).expect("finish");
             }
+            JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
         }
     }
 }

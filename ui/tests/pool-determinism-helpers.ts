@@ -2,19 +2,29 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
+import { stripPlanFollowKeys } from "../src/policy-labels.ts";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-export function readServeSpecs(): { max: string; maxNoBestof: string; strong: string } {
+export { stripPlanFollowKeys };
+
+export function readServeSpecs(): {
+  max: string;
+  maxNoBestof: string;
+  strong: string;
+  strongNoPlans: string;
+} {
   const text = fs.readFileSync(path.join(repo, "py/serve.py"), "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
   const maxM = text.match(/^DEFAULT_MAX = "(.*)"$/m);
   if (!strongM || !maxM) throw new Error("serve policies missing");
   const max = maxM[1];
+  const strong = strongM[1];
   return {
     max,
-    maxNoBestof: max.replace(/,bestof=\d+/, ""),
-    strong: strongM[1],
+    maxNoBestof: stripPlanFollowKeys(max),
+    strong,
+    strongNoPlans: stripPlanFollowKeys(strong),
   };
 }
 
@@ -24,6 +34,8 @@ export type ReplayLog = {
   deckB: Record<string, number>;
   first: string;
   actions: unknown[];
+  /** E47 recording switch — load with `"as_recorded"` for pre-fix captures. */
+  boundaryDeaths?: "rulebook" | "as_recorded";
 };
 
 export async function boot(page: Page, query: string) {
@@ -47,6 +59,7 @@ export async function bodyFromLog(page: Page, log: ReplayLog) {
       deckB: replay.deckB,
       first: replay.first,
       actions: replay.actions,
+      boundaryDeaths: replay.boundaryDeaths,
     });
     const hash = window.__arena!.hash();
     if (!hash) throw new Error("loadLog left no session hash");
@@ -57,6 +70,7 @@ export async function bodyFromLog(page: Page, log: ReplayLog) {
       first: replay.first,
       actions: window.__arena!.actions(),
       hash,
+      boundaryDeaths: replay.boundaryDeaths,
     };
   }, log);
 }
@@ -78,6 +92,7 @@ export async function nativeAction(
         deckB: replay.deckB,
         first: replay.first,
         actions: replay.actions,
+        boundaryDeaths: replay.boundaryDeaths,
       });
       return JSON.parse(window.__arena!.botAction(pol, seed));
     },
@@ -94,6 +109,11 @@ export async function poolAction(
 ): Promise<{ action: unknown; ms: number; trace: unknown }> {
   await boot(page, `localbot=0&botcores=${cores}`);
   const body = await bodyFromLog(page, log);
+  if (log.boundaryDeaths && body.boundaryDeaths !== log.boundaryDeaths) {
+    throw new Error(
+      `poolAction dropped boundaryDeaths (log=${log.boundaryDeaths} body=${body.boundaryDeaths})`,
+    );
+  }
   return page.evaluate(
     async ({ body: b, policy: pol, botSeed: seed, cores: n }) => {
       const out = await window.__arena!.benchDecideAtPosition(b, pol, seed, n, { forcePool: true });

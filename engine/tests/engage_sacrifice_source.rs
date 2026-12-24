@@ -344,7 +344,8 @@ fn as_recorded_overlay_replays_like_main() {
         (52usize, 0xcdd772513492b496_u64, 16usize),
         (104usize, 0xfd49bf3f01b49fd4_u64, 16usize),
     ] {
-        let with_overlay = with_earrings_engage_as_recorded(load_db());
+        let with_overlay =
+            with_earrings_engage_as_recorded(with_boundary_deaths_as_recorded(load_db()));
         let st = replay_to_ply(&with_overlay, &cap, ply).expect("review overlay");
         assert_eq!(hash(&st), want_hash, "ply {ply}");
 

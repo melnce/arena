@@ -7,6 +7,7 @@ import {
   assertPngExclusiveRing,
   assertPngLeftEdge,
   assertPromptClearsCards,
+  assignDecks,
   openSettings,
   waitCardSizeStable,
 } from "./helpers.ts";
@@ -42,8 +43,7 @@ async function startGame(
   await page.locator("#modeSelect").selectOption(opts.mode ?? "hotseat");
   if (opts.seed) await page.locator("#seedInput").fill(opts.seed);
   if (opts.first) await page.locator("#firstSelect").selectOption(opts.first);
-  if (opts.deckA) await page.locator("#blueDeckSelect").selectOption(opts.deckA);
-  if (opts.deckB) await page.locator("#redDeckSelect").selectOption(opts.deckB);
+  await assignDecks(page, opts.deckA, opts.deckB);
   await page.locator("#startGameBtn").click();
   await expect(page.locator("#turnCounter")).toHaveAttribute("data-phase", /mulligan|main/, {
     timeout: 15_000,

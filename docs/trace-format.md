@@ -64,7 +64,7 @@ Closed. Discriminator is the single key.
 | engage | `{ "engage": { "player", "slot": 0 } }` |
 | fuse | `{ "fuse": { "player", "host_pos": 0, "partner_pos": [1, 2] } }` |
 | bonus_pp | `{ "bonus_pp": { "player" } }` |
-| choose | `{ "choose": { "player", "option": { "card": "<id>" } \| { "slot": 0 } \| { "slot": 0, "player": "a"\|"b" } \| "leader" \| { "mode": 0 } } }` |
+| choose | `{ "choose": { "player", "option": { "card": "<id>" } \| { "card": "<id>", "hand_pos": 3 } \| { "slot": 0 } \| { "slot": 0, "player": "a"\|"b" } \| "leader" \| { "mode": 0 } } }` |
 | confirm | `{ "confirm": { "player" } }` |
 | end_turn | `{ "end_turn": { "player" } }` |
 
@@ -216,8 +216,9 @@ Pinned 2026-09-10 from the first differential run. Both emitters follow these; a
 - **Actor.** The `player` of every action is the player who performs it: `end_turn.player` is the player whose turn ends, `mulligan.player` the player deciding, `choose`/`confirm` the player who owns the pending choice.
 - **`play.hand_pos` / `play.card`**, `fuse.host_pos` / `partner_pos` and `choose.option.card` are resolved against the state **before** the action is applied. `play` carries no form: whether the card resolves as Enhance, printed, Accelerate or Crystallize is the engine's decision from the PP available (Enhance when affordable; the printed form when affordable; otherwise the highest payable alternate form).
 - **`legal` is a set** — identical NeutralActions appear once.
-- **A card chosen from hand, deck or cemetery** is `choose {card: "<id>"}`; copies of one id collapse to one option; the engine picks any copy.
+- **A card chosen from hand, deck or cemetery** is `choose {card: "<id>"}`; equal copies of one id collapse to one option; the engine picks any copy.
 - **When a `choose {card}` names an id with several copies in the zone, the copy at the lowest position is taken.**
+- **A copy in hand that differs from the leftmost copy of its card** (cost, stats, Spellboosts, abilities) is an option of its own: `choose {card: "<id>", hand_pos: n}`, `n` being the position of the first such copy before the action (E54). Older traces have only `{card}`; it still means the leftmost copy.
 - **`evolves_used` counts every allied follower evolution this match — EP, SEP or effect.**
 - **`leader_defense` is clamped at 0.**
 - **A crest entry carries `countdown` only when it has one.**

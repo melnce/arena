@@ -7,7 +7,7 @@
   "rarity": "legendary",
   "token": false,
   "cost": 3,
-  "text": "Fanfare: Summon a Majestic Megalorca.\n\nEvolve: Select a card in your hand and discard it. Gain Crest: Yube, Crestpetal.",
+  "text": "Fanfare: Summon a Majestic Megalorca.\n\nEvolve: Select a card in your hand and discard it. Gain 1 max play point. Gain Crest: Yube, Crestpetal.",
   "attack": 1,
   "defense": 2,
   "abilities": [
@@ -27,7 +27,7 @@
     },
     {
       "on": "evolve",
-      "printed": "Evolve: Select a card in your hand and discard it. Gain Crest: Yube, Crestpetal.",
+      "printed": "Evolve: Select a card in your hand and discard it. Gain 1 max play point. Gain Crest: Yube, Crestpetal.",
       "effects": [
         {
           "printed": "Select a card in your hand and discard it.",
@@ -38,6 +38,12 @@
             "kind": "card",
             "pick": "choose"
           }
+        },
+        {
+          "printed": "Gain 1 max play point.",
+          "op": "pp",
+          "action": "gainMax",
+          "amount": 1
         },
         {
           "printed": "Gain Crest: Yube, Crestpetal.",

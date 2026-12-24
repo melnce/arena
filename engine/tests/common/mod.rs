@@ -157,14 +157,54 @@ pub fn load_db() -> CardDb {
 /// Also loads the Earrings Engage as-recorded overlay (see
 /// `fixtures/as-recorded/earrings-engage-noop/`).
 pub fn load_recorded_db() -> CardDb {
-    with_crest_turn_start_as_recorded(with_play_reactions_as_recorded(
-        with_kukishiro_crest_as_recorded(with_earrings_engage_as_recorded({
-            let mut db = load_db();
-            db.load_replace_dir(repo_root().join("oracle/cards-as-recorded"))
-                .expect("recorded overlay");
-            db
-        })),
+    with_boundary_deaths_as_recorded(with_crest_turn_start_as_recorded(
+        with_play_reactions_as_recorded(with_kukishiro_crest_as_recorded(
+            with_earrings_engage_as_recorded({
+                let mut db = load_db();
+                db.load_replace_dir(repo_root().join("oracle/cards-as-recorded"))
+                    .expect("recorded overlay");
+                db
+            }),
+        )),
     ))
+}
+
+/// 2026-09-29 overlay ids — traces recorded *before* that patch. Do not load
+/// them onto fixtures recorded afterwards (`set10_identity`).
+const PRE_20260929_RECORDED: &[&str] = &[
+    "10423110", "10633310", "10921110", "10922110", "10972310", "10973310", "10974110",
+];
+
+/// Overlay `oracle/cards-as-recorded/` except the 2026-09-29 pre-patch files.
+/// Use for goldens recorded after 09-29 that still play a 2026-11-26 card
+/// (Wolfraud in forest-pool, Rampaging Commander, …).
+pub fn overlay_recorded_after_20260929(db: &mut CardDb) {
+    let root = repo_root().join("oracle/cards-as-recorded");
+    overlay_recorded_dir_skipping(db, &root, PRE_20260929_RECORDED);
+}
+
+fn overlay_recorded_dir_skipping(db: &mut CardDb, dir: &Path, skip: &[&str]) {
+    if !dir.exists() {
+        return;
+    }
+    let rd = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+    for ent in rd {
+        let ent = ent.unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+        let path = ent.path();
+        if path.is_dir() {
+            overlay_recorded_dir_skipping(db, &path, skip);
+            continue;
+        }
+        if path.extension().and_then(|s| s.to_str()) != Some("json") {
+            continue;
+        }
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        if skip.contains(&stem) {
+            continue;
+        }
+        db.load_replace_file(&path)
+            .unwrap_or_else(|e| panic!("overlay {}: {e}", path.display()));
+    }
 }
 
 /// Recording-time play order before PR #172: every play reaction flushed before
@@ -187,6 +227,26 @@ pub fn with_crest_turn_start_as_recorded(db: CardDb) -> CardDb {
     db
 }
 
+/// Recordings before E47: a follower killed by end-of-turn / start-of-turn
+/// damage or −X/−X stayed on the field until after the turn passed. Used
+/// with [`load_recorded_db`] — never new games.
+pub fn with_boundary_deaths_as_recorded(db: CardDb) -> CardDb {
+    let mut db = with_rules_before_2026_12_24(db);
+    db.as_recorded.turn_passes_before_boundary_deaths = true;
+    db
+}
+
+/// Recordings before the rules review of 2026-12-24 (E48 to E54), with Mari's old filter. Every
+/// recording older than E47 is older than the review, so [`with_boundary_deaths_as_recorded`]
+/// includes it. Never new games.
+pub fn with_rules_before_2026_12_24(db: CardDb) -> CardDb {
+    let mut db = db;
+    db.as_recorded.rules_before_2026_12_24 = true;
+    db.load_replace_dir(fixtures_dir().join("as-recorded/mari-evolved-filter"))
+        .expect("mari as-recorded");
+    db
+}
+
 /// Recording-time Kukishiro crest used `randomFrom` (deck pull). Chained by
 /// [`load_recorded_db`] after the Earrings Engage overlay.
 pub fn with_kukishiro_crest_as_recorded(db: CardDb) -> CardDb {
@@ -203,6 +263,12 @@ pub fn with_earrings_engage_as_recorded(db: CardDb) -> CardDb {
     db.load_replace_dir(fixtures_dir().join("as-recorded/earrings-engage-noop"))
         .expect("earrings engage as-recorded");
     db
+}
+
+/// The bot's fingerprints pin the search, not the rules: they were made under the rules from before
+/// the review of 2026-12-24 and stay on them.
+pub fn load_pinned_rules_db() -> CardDb {
+    with_rules_before_2026_12_24(load_db())
 }
 
 pub fn cid(s: &str) -> CardId {
@@ -653,4 +719,60 @@ pub fn play_keeping_hand(db: &CardDb, st: &mut State, who: PlayerId, id: &str, p
     give_pp(st, who, pp, pp.max(1));
     play_id(db, st, who, id);
     drain_choice(db, st);
+}
+
+/// Same grouping as the engine look: plans that hash equal in worlds 0..=3 collapse
+/// to the first; a carried member keeps its steps and the carried flag.
+pub fn merge_equivalent_action_plans(
+    h: &arena_engine::H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    plans: &[(Vec<arena_engine::Action>, bool)],
+) -> (Vec<(Vec<arena_engine::Action>, bool)>, u32) {
+    if plans.len() < 2 {
+        return (plans.to_vec(), 0);
+    }
+    let worlds: Vec<State> = (0..4)
+        .map(|w| {
+            arena_engine::deal_plan_world(h, origin, me, plan_seed, w, None, false, None, None)
+        })
+        .collect();
+    let keys: Vec<[u64; 4]> = plans
+        .iter()
+        .map(|(actions, _)| {
+            let mut hs = [0u64; 4];
+            for (w, src) in worlds.iter().enumerate() {
+                let mut pos = src.clone();
+                arena_engine::apply_plan(db, &mut pos, actions, me, false);
+                hs[w] = arena_engine::hash(&pos);
+            }
+            hs
+        })
+        .collect();
+    let n = plans.len();
+    let mut used = vec![false; n];
+    let mut keep = Vec::new();
+    let mut merged = 0u32;
+    for i in 0..n {
+        if used[i] {
+            continue;
+        }
+        let mut survivor = plans[i].clone();
+        for j in i + 1..n {
+            if used[j] || keys[j] != keys[i] {
+                continue;
+            }
+            used[j] = true;
+            merged += 1;
+            if plans[j].1 {
+                survivor.1 = true;
+                survivor.0 = plans[j].0.clone();
+            }
+        }
+        used[i] = true;
+        keep.push(survivor);
+    }
+    (keep, merged)
 }

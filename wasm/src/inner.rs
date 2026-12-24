@@ -2,14 +2,16 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::OnceLock;
 
 use arena_engine::{
     acting_player, apply, apply_neutral, board_info, bot_plan_view_key, bot_turn_still_active,
-    by_name, decode_engine_action, encode_engine_action, follow_index, hand_info, hash,
-    judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions, legal_actions_neutral,
-    mode_choice_info, names, new_game, own_turn_bot_decision, plan_base_from_spec, player_info,
-    policy_rng, refuse_bestof, rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First,
-    GameConfig, H0Job, NeutralAction, PlayerId, Policy, State,
+    by_name, decode_engine_action, encode_engine_action, endpts_phase, follow_index, hand_info,
+    hash, judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions,
+    legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision,
+    parse_h0_policy, plan_base_from_spec, player_info, policy_rng, refuse_bestof,
+    rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First, GameConfig, H0Job,
+    NeutralAction, PlayerId, Policy, State,
 };
 
 use crate::bundle::card_db;
@@ -18,14 +20,21 @@ use crate::ser::{events_json, full_json, phase_str};
 /// Concurrent `bestof` plans (browser driver). Slot 0 is today's single plan.
 pub const PLAN_SLOT_COUNT: usize = 4;
 
+/// One plan copy. `origin` is the live position at `enterPlan` /
+/// `copyPlanFromLive` (seen by `me`); it stays fixed while plan actions
+/// apply. Every worker receives those broadcasts, so a slot a worker did
+/// not enter itself does not arise and the TypeScript messages need not
+/// carry the origin.
 #[derive(Default)]
 struct PlanSlot {
     state: Option<State>,
+    origin: Option<State>,
     me: Option<PlayerId>,
     job: Option<H0Job>,
 }
 
 pub struct GameInner {
+    db: &'static CardDb,
     state: State,
     /// Determinized whole-turn plan copies, keyed by plan index.
     plans: RefCell<[PlanSlot; PLAN_SLOT_COUNT]>,
@@ -38,6 +47,7 @@ pub struct GameInner {
 impl Clone for GameInner {
     fn clone(&self) -> Self {
         Self {
+            db: self.db,
             state: self.state.clone(),
             plans: RefCell::new(std::array::from_fn(|_| PlanSlot::default())),
             policies: RefCell::new(HashMap::new()),
@@ -48,11 +58,22 @@ impl Clone for GameInner {
 
 impl GameInner {
     pub fn new(seed: u64, deck_a: &str, deck_b: &str, first: &str) -> Result<Self, String> {
+        Self::with_opts(seed, deck_a, deck_b, first, None)
+    }
+
+    pub fn with_opts(
+        seed: u64,
+        deck_a: &str,
+        deck_b: &str,
+        first: &str,
+        boundary_deaths: Option<&str>,
+    ) -> Result<Self, String> {
         let first = parse_first(first)?;
         let deck_a = parse_deck(deck_a)?;
         let deck_b = parse_deck(deck_b)?;
+        let db = db_for_boundary_deaths(parse_boundary_deaths(boundary_deaths)?);
         let state = new_game(
-            db(),
+            db,
             GameConfig {
                 seed,
                 deck_a,
@@ -63,6 +84,7 @@ impl GameInner {
         )
         .map_err(|e| e.to_string())?;
         Ok(Self {
+            db,
             state,
             plans: RefCell::new(std::array::from_fn(|_| PlanSlot::default())),
             policies: RefCell::new(HashMap::new()),
@@ -70,15 +92,27 @@ impl GameInner {
         })
     }
 
+    pub fn boundary_deaths(&self) -> &'static str {
+        if self.db.as_recorded.turn_passes_before_boundary_deaths {
+            "as_recorded"
+        } else {
+            "rulebook"
+        }
+    }
+
+    pub(crate) fn db(&self) -> &'static CardDb {
+        self.db
+    }
+
     pub fn legal(&self) -> Result<String, String> {
-        let acts = legal_actions_neutral(db(), &self.state);
+        let acts = legal_actions_neutral(self.db, &self.state);
         serde_json::to_string(&acts).map_err(|e| e.to_string())
     }
 
     pub fn apply(&mut self, action: &str) -> Result<String, String> {
         let parsed: NeutralAction = serde_json::from_str(action)
             .map_err(|e| format!("parse NeutralAction: {e}; legal_len={}", self.legal_len()))?;
-        match apply_neutral(db(), &mut self.state, &parsed) {
+        match apply_neutral(self.db, &mut self.state, &parsed) {
             Ok(events) => events_json(&events),
             Err(err) => Err(format!(
                 "illegal: {}; action={}; legal_len={}",
@@ -158,6 +192,7 @@ impl GameInner {
         let mut plans = self.plans.borrow_mut();
         plans[slot] = PlanSlot {
             state: Some(base),
+            origin: Some(self.state.clone()),
             me: Some(me),
             job: None,
         };
@@ -178,14 +213,14 @@ impl GameInner {
             .state
             .as_mut()
             .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
-        apply(db(), st, action).map_err(|e| e.to_string())?;
+        apply(self.db, st, action).map_err(|e| e.to_string())?;
         Ok(())
     }
 
     fn with_plan<R>(
         &self,
         slot: usize,
-        f: impl FnOnce(&State, PlayerId) -> R,
+        f: impl FnOnce(&State, PlayerId, &State) -> R,
     ) -> Result<R, String> {
         let g = self.plans.borrow();
         let p = g
@@ -195,15 +230,19 @@ impl GameInner {
             .state
             .as_ref()
             .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
+        let origin = p
+            .origin
+            .as_ref()
+            .ok_or_else(|| "no plan origin; call enterPlan first".to_string())?;
         let me =
             p.me.ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
-        Ok(f(st, me))
+        Ok(f(st, me, origin))
     }
 
     pub fn view_key(&self, plan: bool, slot: Option<u32>) -> Result<u64, String> {
         if plan {
             let slot = Self::resolve_plan_slot(slot)?;
-            self.with_plan(slot, bot_plan_view_key)
+            self.with_plan(slot, |st, me, _origin| bot_plan_view_key(st, me))
         } else {
             let me = acting_player(&self.state);
             Ok(bot_plan_view_key(&self.state, me))
@@ -223,7 +262,7 @@ impl GameInner {
     pub fn follow_index(&self, view_key: u64, action_json: &str) -> Result<Option<usize>, String> {
         let action = decode_engine_action(action_json)?;
         let me = acting_player(&self.state);
-        let legal = legal_actions(db(), &self.state);
+        let legal = legal_actions(self.db, &self.state);
         Ok(follow_index(&self.state, me, &legal, view_key, &action))
     }
 
@@ -240,13 +279,13 @@ impl GameInner {
                 .state
                 .as_ref()
                 .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
-            let legal = legal_actions(db(), st);
+            let legal = legal_actions(self.db, st);
             if index >= legal.len() {
                 return Err(format!("index {index} past legal_len={}", legal.len()));
             }
             encode_engine_action(&legal[index])
         } else {
-            let legal = legal_actions(db(), &self.state);
+            let legal = legal_actions(self.db, &self.state);
             if index >= legal.len() {
                 return Err(format!("index {index} past legal_len={}", legal.len()));
             }
@@ -256,12 +295,16 @@ impl GameInner {
 
     pub fn plan_rollout_continues(&self, actions: u32, slot: Option<u32>) -> Result<bool, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| rollout_continues(db(), st, me, actions))
+        self.with_plan(slot, |st, me, _origin| {
+            rollout_continues(self.db, st, me, actions)
+        })
     }
 
     pub fn plan_judge(&self, spec: &str, plan_seed: u64, slot: Option<u32>) -> Result<f32, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| judge_plan_end(spec, db(), st, me, plan_seed))?
+        self.with_plan(slot, |st, me, origin| {
+            judge_plan_end(spec, self.db, st, me, plan_seed, origin)
+        })?
     }
 
     pub fn plan_judge_terminal(
@@ -270,7 +313,7 @@ impl GameInner {
         slot: Option<u32>,
     ) -> Result<Option<f32>, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| judge_plan_terminal(spec, st, me))?
+        self.with_plan(slot, |st, me, _origin| judge_plan_terminal(spec, st, me))?
     }
 
     pub fn plan_judge_world(
@@ -281,8 +324,8 @@ impl GameInner {
         slot: Option<u32>,
     ) -> Result<f32, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| {
-            judge_plan_world(spec, db(), st, me, plan_seed, world)
+        self.with_plan(slot, |st, me, origin| {
+            judge_plan_world(spec, self.db, st, me, plan_seed, world, origin)
         })?
     }
 
@@ -290,15 +333,39 @@ impl GameInner {
         let slot = Self::resolve_plan_slot(slot)?;
         self.plans.borrow_mut()[slot] = PlanSlot {
             state: Some(self.state.clone()),
+            origin: Some(self.state.clone()),
             me: Some(acting_player(&self.state)),
             job: None,
         };
         Ok(())
     }
 
+    pub fn plan_hash(&self, slot: Option<u32>) -> Result<String, String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, _me, _origin| hash(st).to_string())
+    }
+
+    pub fn plan_bot_turn_still_active(
+        &self,
+        player: &str,
+        slot: Option<u32>,
+    ) -> Result<bool, String> {
+        let me = parse_player(player)?;
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, _me, _origin| bot_turn_still_active(st, me))
+    }
+
+    pub fn endpts_phase_for(&self, player: Option<&str>) -> Result<u8, String> {
+        let me = match player {
+            Some(p) => parse_player(p)?,
+            None => acting_player(&self.state),
+        };
+        Ok(endpts_phase(&self.state, me))
+    }
+
     pub fn apply_engine_action(&mut self, json: &str) -> Result<String, String> {
         let action = decode_engine_action(json)?;
-        match apply(db(), &mut self.state, action) {
+        match apply(self.db, &mut self.state, action) {
             Ok(events) => events_json(&events),
             Err(err) => Err(format!(
                 "illegal engine action: {}; action={}; legal_len={}",
@@ -322,21 +389,21 @@ impl GameInner {
 
     pub fn hand_info(&self, player: &str) -> Result<String, String> {
         let who = parse_player(player)?;
-        serde_json::to_string(&hand_info(db(), &self.state, who)).map_err(|e| e.to_string())
+        serde_json::to_string(&hand_info(self.db, &self.state, who)).map_err(|e| e.to_string())
     }
 
     pub fn board_info(&self, player: &str) -> Result<String, String> {
         let who = parse_player(player)?;
-        serde_json::to_string(&board_info(db(), &self.state, who)).map_err(|e| e.to_string())
+        serde_json::to_string(&board_info(self.db, &self.state, who)).map_err(|e| e.to_string())
     }
 
     pub fn player_info(&self, player: &str) -> Result<String, String> {
         let who = parse_player(player)?;
-        serde_json::to_string(&player_info(db(), &self.state, who)).map_err(|e| e.to_string())
+        serde_json::to_string(&player_info(self.db, &self.state, who)).map_err(|e| e.to_string())
     }
 
     pub fn mode_choice_info(&self) -> Result<String, String> {
-        match mode_choice_info(db(), &self.state) {
+        match mode_choice_info(self.db, &self.state) {
             Some(info) => serde_json::to_string(&info).map_err(|e| e.to_string()),
             None => Ok("null".into()),
         }
@@ -344,6 +411,18 @@ impl GameInner {
 
     pub fn reseed(&mut self, seed: u64) {
         self.state.reseed(seed);
+    }
+
+    /// Native `H0::choose` plan values (`make_plan` judge with this live origin).
+    pub fn native_bestof_plan_values(&self, spec: &str, seed: u64) -> Result<Vec<f32>, String> {
+        let mut h = parse_h0_policy(spec)?;
+        let legal = legal_actions(self.db, &self.state);
+        if legal.is_empty() {
+            return Err("no legal actions".into());
+        }
+        let mut rng = policy_rng(seed);
+        let _ = Policy::choose(&mut h, self.db, &self.state, &legal, &mut rng);
+        Ok(h.bestof_plan_values().to_vec())
     }
 
     /// Test helper: grant a printed `cant_attack_leader` lock on a field follower.
@@ -362,7 +441,7 @@ impl GameInner {
     }
 
     fn legal_len(&self) -> usize {
-        legal_actions_neutral(db(), &self.state).len()
+        legal_actions_neutral(self.db, &self.state).len()
     }
 }
 
@@ -384,7 +463,7 @@ pub fn bot_policies_json() -> String {
 
 fn pick_bot_action(game: &GameInner, policy: &str, seed: u64) -> Result<NeutralAction, String> {
     refuse_bestof(policy, "botAction")?;
-    let legal = legal_actions(db(), &game.state);
+    let legal = legal_actions(game.db, &game.state);
     if legal.is_empty() {
         return Err("no legal actions".into());
     }
@@ -396,7 +475,7 @@ fn pick_bot_action(game: &GameInner, policy: &str, seed: u64) -> Result<NeutralA
     }
     let p = policies.get_mut(policy).expect("policy inserted");
     let mut rng = policy_rng(seed);
-    let idx = p.choose(db(), &game.state, &legal, &mut rng);
+    let idx = p.choose(game.db, &game.state, &legal, &mut rng);
     if idx >= legal.len() {
         return Err(format!(
             "policy {policy} chose {idx} past legal_len={}",
@@ -406,8 +485,27 @@ fn pick_bot_action(game: &GameInner, policy: &str, seed: u64) -> Result<NeutralA
     Ok(to_neutral(&game.state, &legal[idx]))
 }
 
-fn db() -> &'static CardDb {
-    card_db()
+fn parse_boundary_deaths(s: Option<&str>) -> Result<bool, String> {
+    match s {
+        None | Some("") | Some("rulebook") => Ok(false),
+        Some("as_recorded") => Ok(true),
+        Some(other) => Err(format!(
+            "boundary_deaths must be \"rulebook\" or \"as_recorded\" (got {other:?})"
+        )),
+    }
+}
+
+fn db_for_boundary_deaths(as_recorded: bool) -> &'static CardDb {
+    if !as_recorded {
+        return card_db();
+    }
+    static REC: OnceLock<CardDb> = OnceLock::new();
+    REC.get_or_init(|| {
+        let mut db = card_db().clone();
+        db.as_recorded.turn_passes_before_boundary_deaths = true;
+        db.as_recorded.rules_before_2026_12_24 = true;
+        db
+    })
 }
 
 fn parse_first(s: &str) -> Result<First, String> {

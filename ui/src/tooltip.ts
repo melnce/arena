@@ -73,6 +73,8 @@ function formatSetLine(set: number | null | undefined): string {
 
 function extraLines(opts: TooltipPaint, text: string): string {
   let extra = "";
+  extra += grantedBlock(opts.inst);
+  extra += lostLine(opts);
   extra += fusedBlock(opts.inst);
   extra += rallyLine(opts, text);
   extra += skyboundLine(opts, text);
@@ -89,6 +91,38 @@ function extraLines(opts: TooltipPaint, text: string): string {
       `<div class="tooltip-leader-blocked">${escapeHtml(opts.cannotAttackReason)}</div>`;
   }
   return extra;
+}
+
+/** Abilities other cards gave it: they are not in the printed text above. */
+function grantedBlock(inst?: CardInstance | null): string {
+  const lines = (inst?.granted ?? []).map((a) => a.printed ?? "").filter(Boolean);
+  if (!lines.length) return "";
+  return `<div class="tooltip-granted"><div class="tooltip-granted-label">Given to this card</div>${lines
+    .map((line) => formatDescriptionLine(line))
+    .join("")}</div>`;
+}
+
+const ABILITY_NAMES: Record<string, string> = {
+  lastWords: "Last Words",
+  evolve: "Evolve",
+  superEvolve: "Super-Evolve",
+  strike: "Strike",
+  clash: "Clash",
+  engage: "Engage",
+  startOfTurn: "start-of-turn ability",
+  endOfTurn: "end-of-turn ability",
+  when: "ongoing ability",
+  static: "ongoing ability",
+};
+
+/** Printed abilities it has lost: Elmott, or the copy that a Netherworld Lieutenant leaves behind. */
+function lostLine(opts: TooltipPaint): string {
+  const inst = opts.inst;
+  if (!inst || inst.kind !== "follower") return "";
+  const lost = (lookupText(opts.cardId).tags ?? []).filter((t) => !inst.printed_tags.includes(t));
+  const names = [...new Set(lost.map((t) => ABILITY_NAMES[t]).filter(Boolean))];
+  if (!names.length) return "";
+  return `<div class="tooltip-lost">No longer has: ${escapeHtml(names.join(", "))}</div>`;
 }
 
 function fusedBlock(inst?: CardInstance | null): string {

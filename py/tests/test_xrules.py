@@ -139,7 +139,7 @@ def test_xrules_marks_unknown_name_raises(db, root: Path) -> None:
 
 
 def test_served_specs_include_forest_combo_xrules() -> None:
-    assert serve.DEFAULT_STRONG.endswith(",xrules=thestae1+pp4+keep1+combo3")
-    assert serve.DEFAULT_MAX.endswith(",xrules=thestae1+pp4+keep1+combo3")
+    assert ",xrules=thestae1+pp4+keep1+combo3," in serve.DEFAULT_STRONG
+    assert ",xrules=thestae1+pp4+keep1+combo3," in serve.DEFAULT_MAX
     assert serve.DEFAULT_STRONG.count("xrules=") == 1
     assert serve.DEFAULT_MAX.count("xrules=") == 1

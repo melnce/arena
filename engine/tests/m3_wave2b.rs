@@ -663,9 +663,10 @@ fn cutthroat_crest_once_per_your_turn() {
     assert_eq!(evolved, 2, "oncePerTurn resets on the next of your turns");
 }
 
-/// Lunar Bunny evolving before the played spell resolves (E39).
+/// The spell resolves first (E45) and its -2/-2 destroys Lunar Bunny at once (E48), so Bunny's "when
+/// you play a card, evolve" finds no source (E40).
 #[test]
-fn lunar_bunny_evolves_before_spell_body() {
+fn lunar_bunny_dies_to_the_spell_before_it_can_evolve() {
     let db = load_db();
     let mut st = started(&db, 118);
     let me = PlayerId::A;
@@ -673,15 +674,7 @@ fn lunar_bunny_evolves_before_spell_body() {
     give_pp(&mut st, me, 5, 5);
     st.player_mut(me).hand.clear();
     play_id(&db, &mut st, me, "10453310");
-    let bunny = st
-        .player(me)
-        .field
-        .iter()
-        .flatten()
-        .find(|c| c.card.as_str() == "10572120")
-        .expect("Bunny survives −2/−2 only if it evolved first");
-    assert!(bunny.evolved);
-    assert_eq!(bunny.defense, 1);
+    assert!(!field_has(&st, me, "10572120"));
 }
 
 /// Kratos's copy without Last Words.

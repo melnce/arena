@@ -9,7 +9,8 @@ use std::time::Instant;
 
 use arena_engine::{
     acting_player, apply, apply_neutral, bot_plan_view_key, bot_turn_still_active,
-    decode_engine_action, encode_engine_action, judge_plan_end, kill_det_skip, kill_roll_skip,
+    decode_engine_action, encode_engine_action, judge_end_value_at, judge_plan_end,
+    judge_plan_reduce, judge_plan_terminal, judge_plan_world, kill_det_skip, kill_roll_skip,
     legal_actions, new_game, own_turn_bot_decision, plan_base_from_spec,
     plan_seed_from_decision_seed, policy_rng, refuse_bestof, rollout_continues,
     rollout_decision_seed, rollout_spec, strip_bestof_keys, world_skip, Action, AnyPolicy,
@@ -20,12 +21,14 @@ use arena_engine::{
 use serde_json::Value;
 
 mod common;
-use common::{load_recorded_db, repo_root};
+use common::{load_deck_file, load_recorded_db, repo_root};
 
 /// `py/serve.py` `DEFAULT_STRONG`.
-const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
 /// `py/serve.py` `DEFAULT_MAX`.
-const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+const DEFAULT_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v107,mull=leaf,mulls=256,mullcards=h0-mullcards-v2,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v3,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v2";
+/// Max as served with `bestof=2` (until plans/rounds). Ignored bestof protocol uses this.
+const BESTOF_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
 
 fn parse_h0(spec: &str) -> H0 {
     match AnyPolicy::parse_spec(spec).unwrap_or_else(|e| panic!("{spec}: {e}")) {
@@ -71,7 +74,7 @@ fn cheap_spec() -> String {
 }
 
 fn candidate_max_spec() -> String {
-    patch_h0_spec(DEFAULT_MAX, &[("threads", "1")])
+    patch_h0_spec(BESTOF_MAX, &[("threads", "1")])
 }
 
 fn deck_from_json(v: &Value) -> Vec<arena_engine::CardId> {
@@ -368,6 +371,7 @@ fn drive_job(
                 }
             }
             JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
             JobStep::Worlds { budgets } => {
                 let mut outs = Vec::with_capacity(budgets.len());
                 for (r, &budget) in budgets.iter().enumerate() {
@@ -407,7 +411,7 @@ fn build_candidates(
             }
             actions += 1;
         }
-        let v = judge_plan_end(spec, db, &pos, me, plan_seed).expect("judge_plan_end");
+        let v = judge_plan_end(spec, db, &pos, me, plan_seed, state).expect("judge_plan_end");
         cands.push((steps, v));
     }
     cands
@@ -774,16 +778,20 @@ fn protocol_helpers_roundtrip() {
     assert_eq!(plan_seed_from_decision_seed(seed), rng.next_u64());
 
     assert!(
-        DEFAULT_MAX.contains("bestof=2"),
-        "served DEFAULT_MAX must include bestof=2"
+        DEFAULT_MAX.contains("plans=24"),
+        "served DEFAULT_MAX must include plans=24"
     );
     assert!(
-        !DEFAULT_MAX.contains("bestofk="),
-        "served DEFAULT_MAX uses default bestofk"
+        DEFAULT_MAX.contains("rounds=2"),
+        "served DEFAULT_MAX must include rounds=2"
     );
     assert!(
-        !DEFAULT_MAX.contains("bestofre="),
-        "served DEFAULT_MAX uses default bestofre"
+        DEFAULT_MAX.contains("roundbot=h0-quick-v2"),
+        "served DEFAULT_MAX uses the built-in quick bot"
+    );
+    assert!(
+        !DEFAULT_MAX.contains("bestof="),
+        "served DEFAULT_MAX no longer uses bestof"
     );
 
     let stripped = strip_bestof_keys("h0:nodes=100,bestof=2,bestofk=8,bestofre=0,k=4");
@@ -820,6 +828,385 @@ fn protocol_helpers_roundtrip() {
     assert_eq!(
         decode_engine_action(&end_json).expect("decode EndTurn"),
         end
+    );
+}
+
+/// First-legal plan end from `plan_base_from_spec`, same construction as the search.
+const MIXED_ORIGIN_SPEC: &str =
+    "h0:nodes=80,k=1,bestof=2,bestofk=8,tt=0,threads=1,deal=block,net=h0-value-v106,endpts=h0-endpts-v1";
+
+/// Lists the mixed-origin search walks, in order. Opponent is `STEMS[(i + 3) % 8]`.
+const MIXED_ORIGIN_STEMS: &[&str] = &[
+    "meta-abyss-aggro",
+    "meta-portal-cutthroat",
+    "meta-sword-rally",
+    "meta-haven-evo",
+    "meta-forest-combo",
+    "meta-rune-spell",
+    "meta-dragon-aggro",
+    "meta-haven-amulet",
+];
+
+/// First 12 mixed lost/not-lost plan ends from a release search of 8 lists × 96
+/// seeds (2026-12-20, sixteen distinct judge hands). `decision` is the 1-based
+/// Main own-turn index (`turn >= 6`) on that seed. Remake: `cargo test --release
+/// -p arena-engine --test h0_bestof_protocol search_judge_plan_mixed_lost_worlds
+/// -- --ignored --nocapture`
+const MIXED_ORIGIN_PINS: &[MixedOriginPin] = &[
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 2,
+        decision: 9,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 2,
+        decision: 23,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 36,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 37,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 38,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 39,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 46,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 49,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 52,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 53,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 54,
+    },
+    MixedOriginPin {
+        a: "meta-abyss-aggro",
+        b: "meta-haven-evo",
+        seed: 4,
+        decision: 55,
+    },
+];
+
+struct MixedOriginPin {
+    a: &'static str,
+    b: &'static str,
+    seed: u64,
+    decision: u32,
+}
+
+struct MixedOriginCtx<'a> {
+    db: &'a CardDb,
+    spec: &'a str,
+    k: u32,
+    lost_bits: u32,
+}
+
+impl MixedOriginPin {
+    fn remake(&self) -> String {
+        format!(
+            "{} vs {} seed={} decision={} no longer has mixed lost and not-lost worlds. \
+             Remake MIXED_ORIGIN_PINS: cargo test --release -p arena-engine \
+             --test h0_bestof_protocol search_judge_plan_mixed_lost_worlds -- --ignored --nocapture",
+            self.a, self.b, self.seed, self.decision
+        )
+    }
+}
+
+impl MixedOriginCtx<'_> {
+    fn from_spec<'a>(db: &'a CardDb, spec: &'a str) -> MixedOriginCtx<'a> {
+        let probe = parse_h0(spec);
+        assert!(
+            probe.endpts.is_some(),
+            "built-in endpts table must load for {spec}"
+        );
+        MixedOriginCtx {
+            db,
+            spec,
+            k: probe.bestofk,
+            lost_bits: (-probe.wv).to_bits(),
+        }
+    }
+
+    /// First-legal plan end at `origin`, or `None` if the deal/plan cannot be
+    /// built or the end is already a terminal.
+    fn plan_end(
+        &self,
+        origin: &arena_engine::State,
+        me: PlayerId,
+        plan_seed: u64,
+    ) -> Option<arena_engine::State> {
+        let base = plan_base_from_spec(self.spec, origin, me, plan_seed).ok()?;
+        let mut pos = base;
+        let mut actions = 0u32;
+        while rollout_continues(self.db, &pos, me, actions) {
+            let legal = legal_actions(self.db, &pos);
+            if legal.is_empty() {
+                break;
+            }
+            if apply(self.db, &mut pos, legal[0].clone()).is_err() {
+                break;
+            }
+            actions += 1;
+        }
+        if judge_plan_terminal(self.spec, &pos, me).unwrap().is_some() {
+            return None;
+        }
+        Some(pos)
+    }
+
+    fn worlds(
+        &self,
+        origin: &arena_engine::State,
+        pos: &arena_engine::State,
+        me: PlayerId,
+        plan_seed: u64,
+    ) -> (Vec<f32>, bool, bool) {
+        let mut worlds = Vec::with_capacity(self.k as usize);
+        let mut saw_lost = false;
+        let mut saw_not_lost = false;
+        for w in 0..self.k {
+            let v = judge_plan_world(self.spec, self.db, pos, me, plan_seed, w, origin)
+                .expect("judge_plan_world");
+            if v.to_bits() == self.lost_bits {
+                saw_lost = true;
+            } else {
+                saw_not_lost = true;
+            }
+            worlds.push(v);
+        }
+        (worlds, saw_lost, saw_not_lost)
+    }
+
+    fn assert_pin(&self, origin: &arena_engine::State, pin: &MixedOriginPin) {
+        let me = origin.active;
+        let plan_seed = pin.seed.wrapping_add(u64::from(origin.turn) << 32);
+        let pos = self
+            .plan_end(origin, me, plan_seed)
+            .unwrap_or_else(|| panic!("{}", pin.remake()));
+        let (worlds, saw_lost, saw_not_lost) = self.worlds(origin, &pos, me, plan_seed);
+        assert!(saw_lost && saw_not_lost, "{}", pin.remake());
+        let sequential = judge_plan_end(self.spec, self.db, &pos, me, plan_seed, origin)
+            .expect("judge_plan_end");
+        let reduced = judge_plan_reduce(&worlds);
+        let mut native_h = parse_h0(self.spec);
+        native_h.bestof = 1;
+        let native = judge_end_value_at(&mut native_h, self.db, &pos, me, plan_seed, origin);
+        assert_eq!(
+            sequential.to_bits(),
+            native.to_bits(),
+            "{} vs {} seed={} turn={}: judge_plan_end={sequential} native={native} worlds={worlds:?}",
+            pin.a,
+            pin.b,
+            pin.seed,
+            origin.turn
+        );
+        assert_eq!(
+            reduced.to_bits(),
+            native.to_bits(),
+            "{} vs {} seed={} turn={}: reduce={reduced} native={native} worlds={worlds:?}",
+            pin.a,
+            pin.b,
+            pin.seed,
+            origin.turn
+        );
+    }
+
+    fn replay_game(&self, a: &str, b: &str, seed: u64, pins: &[&MixedOriginPin]) {
+        let da = load_deck_file(repo_root().join(format!("oracle/decks/{a}.json")));
+        let dbk = load_deck_file(repo_root().join(format!("oracle/decks/{b}.json")));
+        let mut state = new_game(
+            self.db,
+            GameConfig {
+                seed,
+                deck_a: da,
+                deck_b: dbk,
+                first: First::A,
+                opening_hands: None,
+            },
+        )
+        .unwrap_or_else(|e| panic!("{a} vs {b} seed={seed}: new_game: {e}"));
+        let mut rng = policy_rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
+        let mut wanted: BTreeMap<u32, &MixedOriginPin> =
+            pins.iter().map(|p| (p.decision, *p)).collect();
+        let mut decision = 0u32;
+        while state.winner.is_none() && !matches!(state.phase, Phase::Terminal) {
+            if wanted.is_empty() {
+                break;
+            }
+            if state.turn > 14 {
+                break;
+            }
+            if matches!(state.phase, Phase::Main)
+                && state.turn >= 6
+                && own_turn_bot_decision(&state, state.active)
+            {
+                decision += 1;
+                if let Some(pin) = wanted.remove(&decision) {
+                    self.assert_pin(&state, pin);
+                }
+            }
+            let legal = legal_actions(self.db, &state);
+            if legal.is_empty() {
+                break;
+            }
+            let idx = rng.gen_range(legal.len() as u32) as usize;
+            if apply(self.db, &mut state, legal[idx].clone()).is_err() {
+                break;
+            }
+        }
+        assert!(
+            wanted.is_empty(),
+            "{a} vs {b} seed={seed}: never reached decisions {:?}. Remake MIXED_ORIGIN_PINS: \
+             cargo test --release -p arena-engine --test h0_bestof_protocol \
+             search_judge_plan_mixed_lost_worlds -- --ignored --nocapture",
+            wanted.keys().copied().collect::<Vec<_>>()
+        );
+    }
+}
+
+/// Plan ends with mixed lost / non-lost judge worlds: `judge_plan_end` and
+/// the mean of `judge_plan_world` match native `judge_end_value_at` to the bit.
+/// Replays only the pinned games; remake the table with
+/// `search_judge_plan_mixed_lost_worlds`.
+#[test]
+fn judge_plan_mixed_lost_worlds_match_native() {
+    if cfg!(debug_assertions) {
+        eprintln!("skip mixed origin judge in debug (run --release)");
+        return;
+    }
+    let db = load_recorded_db();
+    let ctx = MixedOriginCtx::from_spec(&db, MIXED_ORIGIN_SPEC);
+    let mut groups: BTreeMap<(&str, &str, u64), Vec<&MixedOriginPin>> = BTreeMap::new();
+    for pin in MIXED_ORIGIN_PINS {
+        groups
+            .entry((pin.a, pin.b, pin.seed))
+            .or_default()
+            .push(pin);
+    }
+    for ((a, b, seed), pins) in groups {
+        ctx.replay_game(a, b, seed, &pins);
+    }
+}
+
+/// Walk 8 lists × 96 seeds and print mixed lost/not-lost plan ends. Used to
+/// remake `MIXED_ORIGIN_PINS`.
+#[test]
+#[ignore = "search mixed lost/not-lost plan ends; remake MIXED_ORIGIN_PINS"]
+fn search_judge_plan_mixed_lost_worlds() {
+    let db = load_recorded_db();
+    let ctx = MixedOriginCtx::from_spec(&db, MIXED_ORIGIN_SPEC);
+    let mut matched = 0usize;
+    'search: for (list_i, stem) in MIXED_ORIGIN_STEMS.iter().enumerate() {
+        let da = load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")));
+        let dbk = load_deck_file(repo_root().join(format!(
+            "oracle/decks/{}.json",
+            MIXED_ORIGIN_STEMS[(list_i + 3) % MIXED_ORIGIN_STEMS.len()]
+        )));
+        for seed in 1u64..=96 {
+            let Ok(mut state) = new_game(
+                ctx.db,
+                GameConfig {
+                    seed,
+                    deck_a: da.clone(),
+                    deck_b: dbk.clone(),
+                    first: First::A,
+                    opening_hands: None,
+                },
+            ) else {
+                continue;
+            };
+            let mut rng = policy_rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
+            let mut decision = 0u32;
+            while state.winner.is_none() && !matches!(state.phase, Phase::Terminal) {
+                if state.turn > 14 {
+                    break;
+                }
+                if matches!(state.phase, Phase::Main)
+                    && state.turn >= 6
+                    && own_turn_bot_decision(&state, state.active)
+                {
+                    decision += 1;
+                    let me = state.active;
+                    let plan_seed = seed.wrapping_add(u64::from(state.turn) << 32);
+                    if let Some(pos) = ctx.plan_end(&state, me, plan_seed) {
+                        let (_, saw_lost, saw_not_lost) = ctx.worlds(&state, &pos, me, plan_seed);
+                        if saw_lost && saw_not_lost {
+                            eprintln!(
+                                "MIXED_MATCH n={} a={stem} b={} seed={seed} turn={} me={} dec={decision}",
+                                matched + 1,
+                                MIXED_ORIGIN_STEMS[(list_i + 3) % MIXED_ORIGIN_STEMS.len()],
+                                state.turn,
+                                if me == PlayerId::A { "a" } else { "b" },
+                            );
+                            let pin = MixedOriginPin {
+                                a: stem,
+                                b: MIXED_ORIGIN_STEMS[(list_i + 3) % MIXED_ORIGIN_STEMS.len()],
+                                seed,
+                                decision,
+                            };
+                            ctx.assert_pin(&state, &pin);
+                            matched += 1;
+                            if matched >= MIXED_ORIGIN_PINS.len() {
+                                break 'search;
+                            }
+                        }
+                    }
+                }
+                let legal = legal_actions(ctx.db, &state);
+                if legal.is_empty() {
+                    break;
+                }
+                let idx = rng.gen_range(legal.len() as u32) as usize;
+                if apply(ctx.db, &mut state, legal[idx].clone()).is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    assert!(
+        matched >= MIXED_ORIGIN_PINS.len(),
+        "need {} mixed lost/non-lost plan ends, got {matched}. Search printed MIXED_MATCH lines above.",
+        MIXED_ORIGIN_PINS.len()
     );
 }
 
@@ -1065,18 +1452,18 @@ fn time_max_vs_candidate_turns() {
     );
     let skip = std::env::var("H0_BESTOF_TIME_SKIP").unwrap_or_default();
     let skip: std::collections::HashSet<&str> = skip.split(',').filter(|s| !s.is_empty()).collect();
-    let today = patch_h0_spec(&strip_bestof_keys(DEFAULT_MAX), &[("threads", "4")]);
-    let cand = patch_h0_spec(DEFAULT_MAX, &[("threads", "4")]);
+    let today = patch_h0_spec(&strip_bestof_keys(BESTOF_MAX), &[("threads", "4")]);
+    let cand = patch_h0_spec(BESTOF_MAX, &[("threads", "4")]);
     let a = patch_h0_spec(
-        DEFAULT_MAX,
+        BESTOF_MAX,
         &[("threads", "4"), ("bestof", "2"), ("bestofre", "0")],
     );
     let b = patch_h0_spec(
-        DEFAULT_MAX,
+        BESTOF_MAX,
         &[("threads", "4"), ("bestof", "2"), ("bestofre", "1")],
     );
     let c = patch_h0_spec(
-        DEFAULT_MAX,
+        BESTOF_MAX,
         &[
             ("threads", "4"),
             ("k", "8"),
@@ -1128,7 +1515,7 @@ fn step0_view_key_matches_plan_base_on_known_failing_turns() {
         );
         return;
     }
-    let spec = patch_h0_spec(DEFAULT_MAX, &[("threads", "1")]);
+    let spec = patch_h0_spec(BESTOF_MAX, &[("threads", "1")]);
     for (gid, turn) in [
         ("12851261533648277891-104cf827", 8u32),
         ("14373333400693579238-0febb02c", 8),

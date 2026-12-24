@@ -520,8 +520,8 @@ impl Traits {
         );
         or_bool(&mut self.cant_be_played, other.cant_be_played);
         if let Some(n) = other.attacks_per_turn {
-            // "Can attack N times" grants stack as extra attacks (Verdilia +
-            // Armes official Q&A: 2 + 2 printed extras → 3 attacks).
+            // `n - 1` more attacks. `grant_traits_to` turns the printed "Can attack N times per
+            // turn" into what it adds here.
             let extra = (n - 1).max(0);
             let cur = self.attacks_per_turn.unwrap_or(1);
             self.attacks_per_turn = Some(cur + extra);
@@ -586,6 +586,33 @@ impl Traits {
         if other.damage_cap.is_some() {
             self.damage_cap = None;
         }
+    }
+
+    /// Clear every keyword here that `other` has as well.
+    pub fn without_keywords_of(mut self, other: &Traits) -> Traits {
+        fn drop(dst: &mut Option<bool>, src: Option<bool>) {
+            if src == Some(true) {
+                *dst = None;
+            }
+        }
+        drop(&mut self.ward, other.ward);
+        drop(&mut self.bane, other.bane);
+        drop(&mut self.rush, other.rush);
+        drop(&mut self.storm, other.storm);
+        drop(&mut self.ambush, other.ambush);
+        drop(&mut self.aura, other.aura);
+        drop(&mut self.intimidate, other.intimidate);
+        drop(&mut self.drain, other.drain);
+        drop(&mut self.barrier, other.barrier);
+        drop(&mut self.ignores_ward, other.ignores_ward);
+        drop(&mut self.cant_attack_followers, other.cant_attack_followers);
+        drop(&mut self.cant_attack_leader, other.cant_attack_leader);
+        drop(
+            &mut self.cant_be_destroyed_by_abilities,
+            other.cant_be_destroyed_by_abilities,
+        );
+        drop(&mut self.cant_be_played, other.cant_be_played);
+        self
     }
 
     /// Sorted trait tags for CanonicalState.
@@ -1234,12 +1261,114 @@ impl ChoosePickDe {
     }
 }
 
+/// Shared immutable effect list. Clone is an Arc bump; empty is interned.
+/// Debug matches a `[Effect]` slice so `search_key` Aftermath / play-pick
+/// hashes that walk `fmt::Debug` stay bit-identical with the old `Vec`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Effects(std::sync::Arc<[Effect]>);
+
+impl std::fmt::Debug for Effects {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(self.as_slice(), f)
+    }
+}
+
+impl Effects {
+    pub fn empty() -> Self {
+        static EMPTY: std::sync::OnceLock<std::sync::Arc<[Effect]>> = std::sync::OnceLock::new();
+        Effects(EMPTY.get_or_init(|| std::sync::Arc::from([])).clone())
+    }
+
+    pub fn from_vec(v: Vec<Effect>) -> Self {
+        if v.is_empty() {
+            Self::empty()
+        } else {
+            Effects(std::sync::Arc::from(v))
+        }
+    }
+
+    pub fn as_slice(&self) -> &[Effect] {
+        &self.0
+    }
+
+    pub fn to_vec(&self) -> Vec<Effect> {
+        self.as_slice().to_vec()
+    }
+
+    /// New list with `index` removed (choose-rest of a shared list).
+    pub fn without(&self, index: usize) -> Self {
+        let mut v = self.to_vec();
+        if index < v.len() {
+            v.remove(index);
+        }
+        Self::from_vec(v)
+    }
+
+    /// Concatenate two lists. Cheap if either is empty.
+    pub fn append(&self, other: &Effects) -> Self {
+        if other.is_empty() {
+            return self.clone();
+        }
+        if self.is_empty() {
+            return other.clone();
+        }
+        let mut v = self.to_vec();
+        v.extend(other.iter().cloned());
+        Self::from_vec(v)
+    }
+}
+
+impl Default for Effects {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+impl std::ops::Deref for Effects {
+    type Target = [Effect];
+    fn deref(&self) -> &[Effect] {
+        &self.0
+    }
+}
+
+impl From<Vec<Effect>> for Effects {
+    fn from(v: Vec<Effect>) -> Self {
+        Self::from_vec(v)
+    }
+}
+
+impl FromIterator<Effect> for Effects {
+    fn from_iter<I: IntoIterator<Item = Effect>>(iter: I) -> Self {
+        Self::from_vec(Vec::from_iter(iter))
+    }
+}
+
+impl<'a> IntoIterator for &'a Effects {
+    type Item = &'a Effect;
+    type IntoIter = std::slice::Iter<'a, Effect>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
+
+impl Serialize for Effects {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Effects {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Vec::<Effect>::deserialize(d).map(Self::from_vec)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ChooseOption {
     pub printed: String,
-    pub effects: Vec<Effect>,
+    pub effects: Effects,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1247,7 +1376,7 @@ pub struct ChooseOption {
 #[serde(deny_unknown_fields)]
 pub struct SequenceStep {
     pub printed: String,
-    pub effects: Vec<Effect>,
+    pub effects: Effects,
 }
 
 /// Forced `leaderModifier.maxDefense` construction — `{set: N}`, `{delta: N}`,
@@ -1279,8 +1408,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         amount: Amount,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         split: Option<bool>,
@@ -1291,8 +1420,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         amount: Amount,
     },
     Buff {
@@ -1301,8 +1430,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         attack: Option<Amount>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1319,8 +1448,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         attack: Amount,
         defense: Amount,
     },
@@ -1332,8 +1461,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
     },
     /// Selection with no effect on the chosen card (Cassius `10473110`).
     Select {
@@ -1342,8 +1471,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
     },
     Destroy {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1351,8 +1480,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
     },
     Banish {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1360,8 +1489,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
     },
     #[serde(rename = "returnToHand")]
     ReturnToHand {
@@ -1370,8 +1499,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
     },
     #[serde(rename = "returnToDeck")]
     ReturnToDeck {
@@ -1380,8 +1509,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         position: DeckPosition,
     },
     Summon {
@@ -1390,7 +1519,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         card: CardSource,
         count: Amount,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1402,7 +1531,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         #[serde(rename = "maxCost")]
         max_cost: Amount,
     },
@@ -1413,7 +1542,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         card: CardSource,
         count: Amount,
     },
@@ -1423,7 +1552,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         count: Amount,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         filter: Option<Filter>,
@@ -1442,8 +1571,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
     },
     #[serde(rename = "addToDeck")]
     AddToDeck {
@@ -1452,7 +1581,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         card: CardSource,
         count: Amount,
         position: DeckPosition,
@@ -1463,8 +1592,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         #[serde(rename = "super")]
         super_evolve: bool,
     },
@@ -1475,8 +1604,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         traits: Traits,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         until: Option<Until>,
@@ -1488,8 +1617,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         traits: Traits,
     },
     #[serde(rename = "grantAbility")]
@@ -1499,8 +1628,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         ability: Box<Ability>,
     },
     #[serde(rename = "removeAbilities")]
@@ -1510,8 +1639,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         on: Option<Vec<TriggerTag>>,
     },
@@ -1521,8 +1650,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         delta: Option<Amount>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1537,7 +1666,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         action: PpAction,
         amount: Amount,
     },
@@ -1547,7 +1676,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         action: EpAction,
         #[serde(rename = "super")]
         super_ep: bool,
@@ -1559,7 +1688,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         gain: CrestGainId,
         player: CrestPlayer,
     },
@@ -1570,8 +1699,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         /// When true, crests are banished (no Last Words). Default destroy.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         banish: bool,
@@ -1582,8 +1711,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         delta: Amount,
     },
     Counter {
@@ -1592,7 +1721,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         key: CounterKey,
         how: CounterHow,
         amount: Amount,
@@ -1603,10 +1732,10 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         resource: PayResource,
         amount: Amount,
-        effects: Vec<Effect>,
+        effects: Effects,
     },
     Transform {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1614,8 +1743,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         into: CardSource,
     },
     #[serde(rename = "leaderModifier")]
@@ -1625,8 +1754,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        select: Selector,
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[serde(rename = "maxDefense")]
         max_defense: Option<MaxDefenseChange>,
@@ -1647,8 +1776,12 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         ability: ReplicateKey,
+        /// "activate its Fanfare ability" (Omegotep `10604110`): the ability itself, so an
+        /// "abilities don't activate" applies. "Replicate the effects of ..." is not the ability.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        activate: Option<bool>,
     },
     Invoke {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1656,7 +1789,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
     },
     #[serde(rename = "spellboostHand")]
     SpellboostHand {
@@ -1665,10 +1798,10 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         times: Amount,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        select: Option<Selector>,
+        select: Option<Box<Selector>>,
     },
     #[serde(rename = "randomSplit")]
     RandomSplit {
@@ -1677,10 +1810,10 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         keys: Vec<VarKey>,
         times: Amount,
-        effects: Vec<Effect>,
+        effects: Effects,
     },
     Seq {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1688,8 +1821,8 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        effects: Vec<Effect>,
+        when: Option<Box<Condition>>,
+        effects: Effects,
     },
     If {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1697,11 +1830,11 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
-        cond: Condition,
-        then: Vec<Effect>,
+        when: Option<Box<Condition>>,
+        cond: Box<Condition>,
+        then: Effects,
         #[serde(default, rename = "else", skip_serializing_if = "Option::is_none")]
-        else_effects: Option<Vec<Effect>>,
+        else_effects: Option<Effects>,
     },
     Choose {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1709,7 +1842,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         pick: ChoosePickDe,
         by: ChooseBy,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1724,9 +1857,9 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         times: Amount,
-        effects: Vec<Effect>,
+        effects: Effects,
     },
     Sequence {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1734,7 +1867,7 @@ pub enum Effect {
         #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
         as_bind: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        when: Option<Condition>,
+        when: Option<Box<Condition>>,
         steps: Vec<SequenceStep>,
     },
 }
@@ -1826,7 +1959,7 @@ impl Effect {
             | Effect::If { when, .. }
             | Effect::Choose { when, .. }
             | Effect::Repeat { when, .. }
-            | Effect::Sequence { when, .. } => when.as_ref(),
+            | Effect::Sequence { when, .. } => when.as_deref(),
         }
     }
 
@@ -1883,7 +2016,7 @@ impl Effect {
 pub enum Ability {
     Fanfare {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1897,7 +2030,7 @@ pub enum Ability {
     #[serde(rename = "lastWords")]
     LastWords {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1910,7 +2043,7 @@ pub enum Ability {
     },
     Evolve {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1923,7 +2056,7 @@ pub enum Ability {
     },
     SuperEvolve {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1936,7 +2069,7 @@ pub enum Ability {
     },
     AnyEvolve {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1949,7 +2082,7 @@ pub enum Ability {
     },
     AnySuperEvolve {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1962,7 +2095,7 @@ pub enum Ability {
     },
     Strike {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1975,7 +2108,7 @@ pub enum Ability {
     },
     FollowerStrike {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1988,7 +2121,7 @@ pub enum Ability {
     },
     Clash {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2001,7 +2134,7 @@ pub enum Ability {
     },
     Enter {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2014,7 +2147,7 @@ pub enum Ability {
     },
     Leave {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2027,7 +2160,7 @@ pub enum Ability {
     },
     Discarded {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2040,7 +2173,7 @@ pub enum Ability {
     },
     Invoked {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2053,7 +2186,7 @@ pub enum Ability {
     },
     Fused {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2066,7 +2199,7 @@ pub enum Ability {
     },
     Spellboost {
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2082,7 +2215,7 @@ pub enum Ability {
         #[serde(default)]
         sacrifice: bool,
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2096,7 +2229,7 @@ pub enum Ability {
     StartOfTurn {
         whose: Whose,
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2110,7 +2243,7 @@ pub enum Ability {
     EndOfTurn {
         whose: Whose,
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         zone: Option<AbilityZone>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2124,7 +2257,7 @@ pub enum Ability {
     When {
         event: EventName,
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         filter: Option<Filter>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2134,6 +2267,9 @@ pub enum Ability {
         once_per_turn: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         when: Option<Condition>,
+        /// "Whenever *another* …": the bearer itself does not count.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        other: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         replaces: Option<Replaces>,
     },
@@ -2208,7 +2344,33 @@ impl Ability {
             | Ability::Engage { effects, .. }
             | Ability::StartOfTurn { effects, .. }
             | Ability::EndOfTurn { effects, .. }
-            | Ability::When { effects, .. } => effects,
+            | Ability::When { effects, .. } => effects.as_slice(),
+        }
+    }
+
+    /// Shared list (Arc clone). Empty for [`Ability::Static`].
+    pub fn effects_shared(&self) -> Effects {
+        match self {
+            Ability::Static { .. } => Effects::empty(),
+            Ability::Fanfare { effects, .. }
+            | Ability::LastWords { effects, .. }
+            | Ability::Evolve { effects, .. }
+            | Ability::SuperEvolve { effects, .. }
+            | Ability::AnyEvolve { effects, .. }
+            | Ability::AnySuperEvolve { effects, .. }
+            | Ability::Strike { effects, .. }
+            | Ability::FollowerStrike { effects, .. }
+            | Ability::Clash { effects, .. }
+            | Ability::Enter { effects, .. }
+            | Ability::Leave { effects, .. }
+            | Ability::Discarded { effects, .. }
+            | Ability::Invoked { effects, .. }
+            | Ability::Fused { effects, .. }
+            | Ability::Spellboost { effects, .. }
+            | Ability::Engage { effects, .. }
+            | Ability::StartOfTurn { effects, .. }
+            | Ability::EndOfTurn { effects, .. }
+            | Ability::When { effects, .. } => effects.clone(),
         }
     }
 
@@ -2314,7 +2476,7 @@ pub enum Mode {
     Enhance {
         cost: i32,
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[serde(rename = "replacesBase")]
         replaces_base: Option<bool>,
@@ -2322,7 +2484,7 @@ pub enum Mode {
     Accelerate {
         cost: i32,
         printed: String,
-        effects: Vec<Effect>,
+        effects: Effects,
     },
     Crystallize {
         cost: i32,

@@ -10,6 +10,9 @@ use crate::rng::GameRng;
 use crate::shared::{Memo, Shared};
 
 pub const HAND_LIMIT: usize = 9;
+/// Evolution points and super-evolution points each player starts with; also the most they can
+/// recover to (official glossary EP / SEP: "You start the match with 2 points.").
+pub const EVOLUTION_POINTS: i32 = 2;
 pub const FIELD_SIZE: usize = 5;
 pub const DECK_SIZE: usize = 40;
 pub const LEADER_MAX: i32 = 20;
@@ -110,6 +113,10 @@ pub struct InstStatic {
     pub tribes: Vec<Tribe>,
     /// Card prints `Fuse:` — for `filter.hasFuse` (Socialite `11072110`).
     pub has_fuse: bool,
+    /// Printed cost / attack / defence from the card db; zone bonuses read these instead of `CardDb::card`.
+    pub printed_cost: i32,
+    pub printed_attack: i32,
+    pub printed_defense: i32,
 }
 
 /// A `grantTraits` that expires at a turn boundary.
@@ -147,6 +154,9 @@ impl CardInstance {
                 printed_tags: card.printed_trigger_tags(),
                 tribes: card.tribes().to_vec(),
                 has_fuse: card.fuse().is_some(),
+                printed_cost: card.cost(),
+                printed_attack: card.attack(),
+                printed_defense: card.defense(),
             }),
             flags: InstanceFlags {
                 ambush_active: ambush,
@@ -223,7 +233,7 @@ impl CardInstance {
         self.granted.push(ability);
     }
 
-    pub fn remove_granted_abilities(&mut self, on: Option<&[TriggerTag]>) {
+    pub fn remove_granted_abilities(&mut self, on: Option<&[TriggerTag]>, keywords: bool) {
         match on {
             Some(tags) => {
                 self.granted.retain(|a| !tags.contains(&a.tag()));
@@ -232,8 +242,17 @@ impl CardInstance {
                 }
             }
             None => {
+                // "Remove all abilities" takes the keywords as well (rulebook "Ability
+                // buffs/debuffs"): Ward, Bane, Storm, damage caps, "can't be destroyed".
+                // Stat changes and the evolved state stay.
                 self.granted.clear();
                 self.statics.printed_tags.clear();
+                if keywords {
+                    self.traits = Traits::default();
+                    self.temp_traits.clear();
+                    self.flags.ambush_active = false;
+                    self.flags.attacks_left = self.flags.attacks_left.min(1);
+                }
             }
         }
         self.granted_whens = self
@@ -320,7 +339,7 @@ pub struct PlayerState {
     pub leader_mods: Memo<Vec<LeaderMod>>,
     pub crests: Memo<Vec<CrestInstance>>,
     pub hand: Memo<Vec<CardInstance>>,
-    pub field: [Option<CardInstance>; FIELD_SIZE],
+    pub field: Memo<[Option<CardInstance>; FIELD_SIZE]>,
     pub deck: Memo<Vec<CardInstance>>,
     pub cemetery: Memo<Vec<CardInstance>>,
     pub banished: Memo<Vec<CardInstance>>,
@@ -374,8 +393,8 @@ impl PlayerState {
             pp: 0,
             pp_max: 0,
             bonus_pp: BonusPp::default(),
-            ep: 2,
-            sep: 2,
+            ep: EVOLUTION_POINTS,
+            sep: EVOLUTION_POINTS,
             evolves_used: 0,
             evolved_this_turn: false,
             shadows: 0,
@@ -825,7 +844,7 @@ pub enum WorkFrame {
     Effects {
         controller: PlayerId,
         source: SourceRef,
-        effects: Vec<crate::card::Effect>,
+        effects: crate::card::Effects,
         index: usize,
         subject: Option<TargetOpt>,
         /// Instance id of `subject` when it was a field slot, so `pick: entering`
@@ -851,6 +870,9 @@ pub enum Aftermath {
         defender_id: Option<u32>,
         knockback: bool,
     },
+    /// Between the Strike / Clash wave and combat damage: the knockback for a target that wave
+    /// destroyed. Always directly above its `AfterCombat` frame.
+    AfterStrikes,
     AfterEvolve {
         player: PlayerId,
         slot: u8,
@@ -869,6 +891,10 @@ pub enum Aftermath {
         player: PlayerId,
         played_id: u32,
         items: Vec<QueuedTrigger>,
+    },
+    /// Turn start: the Countdowns of the active player's crests or amulets advance.
+    Countdown {
+        crests: bool,
     },
     ContinueTurnStart {
         step: u8,
@@ -920,7 +946,7 @@ pub struct QueuedTrigger {
     pub controller: PlayerId,
     pub source: SourceRef,
     pub tag: TriggerTag,
-    pub effects: Vec<crate::card::Effect>,
+    pub effects: crate::card::Effects,
     /// Entering/attacking subject captured at enqueue so sequential enters
     /// (Adahime fanfare summons, Macmillan's 3 Zombies) each keep `pick: entering`.
     pub subject: Option<TargetOpt>,

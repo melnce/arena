@@ -12,6 +12,7 @@ pub mod encode;
 pub mod error;
 pub mod event;
 pub mod fxhash;
+pub mod hand;
 pub mod ids;
 pub mod info;
 pub mod lethal;
@@ -33,17 +34,21 @@ pub use action_id::{legal_ids, legal_mask, ActionId};
 #[doc(hidden)]
 pub use apply::apply_known_legal;
 pub use apply::{apply, apply_neutral, legal_actions, new_game, zone_count};
-pub use card::{Card, CardId, CardKind, CardOrCrest};
+pub use card::{Card, CardId, CardKind, CardOrCrest, Effects};
 pub use db::{AsRecorded, CardDb};
 pub use determinize::{
-    determinize, determinize_block, HreadDeal, HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S,
-    HREAD_M_DEFAULT,
+    determinize, determinize_block, determinize_block_hand, weighted_hand_inclusion_probs,
+    HreadDeal, HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S, HREAD_M_DEFAULT,
 };
 pub use encode::{
-    encode, encode_into, encode_version, encode_with_vocab, race_features, vocab, EncodingVersion,
-    Observation, BOARD_WIDTH, RACE_LEN, RACE_NAMES,
+    encode, encode_into, encode_sparse, encode_sparse_sabotage, encode_version, encode_with_vocab,
+    race_features, vocab, EncodingVersion, Observation, SparseObs, VocabTable, BOARD_WIDTH,
+    RACE_LEN, RACE_NAMES, SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD, SABOTAGE_SKIP_AMULET,
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
+pub use hand::{
+    builtin_hand, load_hand, pp_column, HandDeal, HandOpts, HandTable, BUILTIN_HAND_NAME,
+};
 pub use ids::{AttackTarget, First, PlayerId, Slot};
 pub use info::{
     board_info, hand_info, mode_choice_info, player_info, BoardCardInfo, GateInfo, HandCardInfo,
@@ -51,42 +56,61 @@ pub use info::{
 };
 pub use lethal::{
     confirm_det_lethal_line, confirm_lethal_line_rerolled, forced_lethal, forced_lethal_accepting,
-    forced_lethal_det, lethal_action_kind, roll_confirm_seed, LethalActionKind, LethalVerdict,
+    forced_lethal_det, lethal_action_kind, roll_confirm_seed, set_lethal_use_snapshot_hash,
+    LethalActionKind, LethalVerdict,
 };
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
+#[doc(hidden)]
+pub use policy::{accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar};
 pub use policy::{
-    action_plays_printed_one, action_plays_thestae, builtin_mulligan, builtin_net,
-    builtin_net_by_name, builtin_order, builtin_order_by_name, builtin_order_v59,
-    builtin_value_v106, builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69,
-    builtin_value_v73, builtin_value_v75, builtin_value_v77, builtin_value_v83, builtin_value_v87,
-    builtin_value_v89, builtin_value_v92, builtin_value_v97, by_name, combo3_applies,
-    deck_fingerprint_counts, deck_fingerprint_player, filter_cand_xrules, filter_cand_xrules_drops,
-    fuse_is_noop, keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip,
-    mark_action_xrules, mark_cand_xrules, mulligan_seat, names, pp4_applies, thestae1_applies,
-    world, world_skip, xsoft_resolve, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath,
-    DeckMulligan, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome, KillRollOutcome,
+    action_plays_printed_one, action_plays_thestae, builtin_endpts, builtin_endpts_quick,
+    builtin_endpts_quick_v2, builtin_endpts_v2, builtin_endpts_v3, builtin_mullcards,
+    builtin_mullcards_v2, builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order,
+    builtin_order_by_name, builtin_order_v59, builtin_own_v1, builtin_own_v2, builtin_quick,
+    builtin_quick_v2, builtin_value_v106, builtin_value_v107, by_name, combo3_applies,
+    deck_fingerprint_counts, deck_fingerprint_player, endpts_phase, endpts_report,
+    filter_cand_xrules, filter_cand_xrules_drops, fingerprint_starting, fuse_is_noop,
+    keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts, load_mullcards,
+    mark_action_xrules, mark_cand_xrules, mix_combine, mulligan_seat, names,
+    numbers as endpts_numbers, own_turn as endpts_own_turn, phase_from_t, pp4_applies, score_hand,
+    thestae1_applies, world, world_skip, xsoft_resolve, AnyPolicy, CandidateRecord, CardNeeds,
+    ChoosePath, DeckMulligan, EndptsOpts, EndptsReport, EndptsTable, ExplainRecord, FirstLegal,
+    H0Job, JobStep, KillDetOutcome, KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms,
     MullMode, MulliganTable, NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample,
     SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops,
-    XRulesMark, XSoftExplain, XSoftResolve, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
-    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME,
-    BUILTIN_VALUE_V65_NAME, BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME,
-    BUILTIN_VALUE_V75_NAME, BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME,
-    BUILTIN_VALUE_V89_NAME, BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME, H0, THESTAE,
-    THESTAE_CREST,
+    XRulesMark, XSoftExplain, XSoftResolve, BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME,
+    BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V3_NAME,
+    BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V2_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
+    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V2_NAME,
+    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC,
+    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V107_NAME, H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
 };
 pub use policy::{
-    bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, decode_engine_action,
-    encode_engine_action, follow_index, judge_plan_end, judge_plan_reduce, judge_plan_terminal,
-    judge_plan_world, mix_seed, own_turn_bot_decision, parse_h0_policy, plan_base_from_spec,
-    plan_seed_from_decision_seed, refuse_bestof, rollout_continues, rollout_decision_seed,
-    rollout_spec, strip_bestof_keys, BestofCounters, BestofHost, BestofOutcome, ROLLOUT_SEED_BUMP,
+    apply_plan, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, continuation_value,
+    deal_plan_world, deal_round_world, decode_engine_action, encode_engine_action, follow_index,
+    judge_deal_seed, judge_end_value_at, judge_plan_end, judge_plan_reduce, judge_plan_terminal,
+    judge_plan_world, judge_world_seed, mix_seed, own_part, own_turn_bot_decision, parse_h0_policy,
+    plan_base_from_spec, plan_deal_base, plan_end_value, plan_seed_from_decision_seed,
+    plans_look_world, play_quick_turn, refuse_bestof, rollout_continues, rollout_decision_seed,
+    rollout_search_base, rollout_spec, rounds_look_world, strip_bestof_keys, BestofCounters,
+    BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain, PlansHost,
+    PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use policy::{
+    builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73,
+    builtin_value_v75, builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89,
+    builtin_value_v92, builtin_value_v97, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
+    BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
+    BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
-pub use snapshot::{hash, snapshot, snapshot_json};
+pub use snapshot::{hash, public_id, snapshot, snapshot_json};
 pub use state::{
     CardInstance, ChoiceNode, GameConfig, OpeningHands, PendingKind, Phase, PlayForm, PlayerState,
     State, TargetOpt, TurnEnd,

@@ -84,6 +84,8 @@ pub enum PvEnd {
     OppSolver,
     OppSearch,
     Tt,
+    /// Mix `value[p] == 0`: scored from static + points, no modelled reply.
+    Static,
 }
 
 /// Leaf snapshot at the end of a principal-variation line.
@@ -105,6 +107,11 @@ pub(crate) struct Line {
     pub phase: String,
     pub turn: u32,
     pub active: String,
+    /// `points(line end) − base` when this line went through `opponent_reply`.
+    /// Absent on a transposition-table hit.
+    pub points: Option<f64>,
+    /// Opponent-side static leaf when the table has `mix`; absent on a TT hit.
+    pub r#static: Option<f64>,
 }
 
 /// One world determinization's search result for a root candidate.
@@ -123,6 +130,12 @@ pub struct WorldRecord {
     pub pv_len: u32,
     pub end: Option<PvEnd>,
     pub leaf: Option<PvLeaf>,
+    /// `points(line end) − base` when `endpts=` is on; omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub points: Option<f64>,
+    /// Opponent-side static leaf `s` when the table has `mix`; omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#static: Option<f64>,
 }
 
 /// One world's symmetric held-back branch (`plain`, `removal`, `v = min`).
@@ -197,6 +210,11 @@ pub struct MullExplainRecord {
     pub margin: f32,
     pub values: Vec<f32>,
     pub table_index: usize,
+    /// Card-model scores per legal mask when `mullcards=` is on and the
+    /// player's list is in the table; omitted otherwise. `values` stays the
+    /// leaf means without these scores.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cards: Option<Vec<f32>>,
 }
 
 /// Full explain record for one `choose` call.
@@ -229,12 +247,21 @@ pub struct ExplainRecord {
     pub deal_seed: Option<u64>,
     /// Hand-reading deal weights when `hread` is on; absent otherwise.
     pub hread: Option<HreadExplain>,
+    /// Weighted-hand model name when `hand=` is on; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hand: Option<String>,
     /// Leaf mulligan scoring when `mull=leaf`; absent for other modes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mull: Option<MullExplainRecord>,
     /// Soft-rule pick (`xsoft=<margin>`) when the search argmax ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xsoft: Option<XSoftExplain>,
+    /// Present when `endpts=` is on: phase, decision `base`, and the bot's list name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub endpts: Option<EndptsExplain>,
+    /// `plans>`0: follow / look summary for this decision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plans: Option<PlansExplain>,
 }
 
 /// Soft-rule decision recorded when `xsoft` is on and candidates were scored.
@@ -248,6 +275,62 @@ pub struct XSoftExplain {
     pub gap: Option<f32>,
     pub r#override: bool,
     pub all_marked: bool,
+}
+
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
+/// One compared plan in the `plans` look.
+#[derive(Clone, Debug, Serialize)]
+pub struct PlanCandExplain {
+    pub action: crate::trace::NeutralAction,
+    pub n_actions: u32,
+    pub worlds: u32,
+    pub mean: Option<f32>,
+    pub count: u32,
+    /// Continuation mean when `rounds>`0 valued this plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_mean: Option<f32>,
+    /// Worlds scored by the rounds stage.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub round_count: u32,
+    /// Blended look/continuation score when `rounds>`0 valued this plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub score: Option<f32>,
+}
+
+/// `rounds>`0 stage summary.
+#[derive(Clone, Debug, Serialize)]
+pub struct RoundsExplain {
+    pub share: f32,
+    /// This stage changed the look's choice.
+    pub look_changed: bool,
+    pub continuations: u32,
+    pub searches: u32,
+}
+
+/// Per-decision `plans` explain payload.
+#[derive(Clone, Debug, Serialize)]
+pub struct PlansExplain {
+    pub followed: bool,
+    pub candidates: Vec<PlanCandExplain>,
+    pub chosen: usize,
+    pub look_changed: bool,
+    /// Candidates dropped because they ended in the same position as an earlier plan
+    /// in look worlds 0..=3.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub merged: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rounds: Option<RoundsExplain>,
+}
+
+/// Top-level `endpts=` explain payload.
+#[derive(Debug, Clone, Serialize)]
+pub struct EndptsExplain {
+    pub phase: u8,
+    pub base: f64,
+    pub list: String,
 }
 
 /// Hand-reading explain fields (`hread` spec key).
@@ -281,8 +364,11 @@ impl ExplainRecord {
             deal: "indep".to_string(),
             deal_seed: None,
             hread: None,
+            hand: None,
             mull: None,
             xsoft: None,
+            endpts: None,
+            plans: None,
         }
     }
 }
@@ -305,6 +391,7 @@ pub(crate) struct PvTracker {
     cap: u32,
     hit_cap: bool,
     horizon_nodes: u32,
+    keep_all: bool,
 }
 
 impl PvTracker {
@@ -316,6 +403,29 @@ impl PvTracker {
             cap,
             hit_cap: false,
             horizon_nodes: 0,
+            keep_all: false,
+        }
+    }
+
+    pub(crate) fn keep_all(mut self) -> Self {
+        self.keep_all = true;
+        self
+    }
+
+    pub(crate) fn plan_actions(&self) -> Option<Vec<Action>> {
+        self.last.as_ref().map(|l| l.actions.clone())
+    }
+
+    pub(crate) fn set_endpts(&mut self, d: f64, s: Option<f64>) {
+        if let Some(line) = self.last.as_mut() {
+            line.points = Some(d);
+            line.r#static = s;
+        }
+    }
+
+    pub(crate) fn retarget_last(&mut self, v: f32) {
+        if let Some(line) = self.last.as_mut() {
+            line.value = v;
         }
     }
 
@@ -325,7 +435,7 @@ impl PvTracker {
 
     pub(crate) fn push(&mut self, a: Action) {
         self.path_len += 1;
-        if self.path.len() < 12 {
+        if self.keep_all || self.path.len() < 12 {
             self.path.push(a);
         }
     }
@@ -372,6 +482,8 @@ impl PvTracker {
             phase: phase_str(&state.phase),
             turn: state.turn,
             active: player_str(state.active),
+            points: None,
+            r#static: None,
         }
     }
 
@@ -389,6 +501,8 @@ impl PvTracker {
             pv_len: 0,
             end: None,
             leaf: None,
+            points: None,
+            r#static: None,
         }
     }
 
@@ -407,7 +521,7 @@ impl PvTracker {
             return Self::skipped_world(r, self.cap);
         }
         let line = self.last;
-        let (pv, pv_len, end, leaf) = if let Some(line) = line {
+        let (pv, pv_len, end, leaf, points, static_s) = if let Some(line) = line {
             let pv = actions_to_neutral(db, root, &line.actions);
             let leaf = PvLeaf {
                 value: line.value,
@@ -415,9 +529,16 @@ impl PvTracker {
                 turn: line.turn,
                 active: line.active,
             };
-            (pv, line.len as u32, Some(line.end), Some(leaf))
+            (
+                pv,
+                line.len as u32,
+                Some(line.end),
+                Some(leaf),
+                line.points,
+                line.r#static,
+            )
         } else {
-            (Vec::new(), 0, None, None)
+            (Vec::new(), 0, None, None, None, None)
         };
         WorldRecord {
             r,
@@ -432,6 +553,8 @@ impl PvTracker {
             pv_len,
             end,
             leaf,
+            points,
+            r#static: static_s,
         }
     }
 }

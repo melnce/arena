@@ -64,7 +64,26 @@
 //! key with the [`lethal_key`] at proof time; a hit with a different
 //! in-flight key makes pass 1 inexact. Pass 2 memoises on the in-flight key.
 
+use std::cell::Cell;
 use std::collections::HashMap;
+
+thread_local! {
+    static USE_SNAPSHOT_HASH: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Test hook: key the kill search with [`hash`] instead of [`public_id`].
+#[doc(hidden)]
+pub fn set_lethal_use_snapshot_hash(on: bool) {
+    USE_SNAPSHOT_HASH.with(|c| c.set(on));
+}
+
+fn public_key(state: &State) -> u64 {
+    if USE_SNAPSHOT_HASH.with(|c| c.get()) {
+        hash(state)
+    } else {
+        public_id(state)
+    }
+}
 
 use crate::action::{acting_player, Action};
 use crate::apply::{apply, legal_actions};
@@ -72,7 +91,7 @@ use crate::db::CardDb;
 use crate::ids::{AttackTarget, PlayerId};
 use crate::rng::GameRng;
 use crate::search_key::lethal_key_with;
-use crate::snapshot::hash;
+use crate::snapshot::{hash, public_id};
 use crate::state::{Phase, State};
 
 /// A real within-turn kill is far shorter than this. Hitting the cap is
@@ -181,7 +200,7 @@ where
     let use_tt = accept.is_none();
     let mut accept_holder = accept;
     let mut inexact = false;
-    let public = hash(state);
+    let public = public_key(state);
     let mut tt: HashMap<(u64, u64), u64> = HashMap::new();
     let mut path_keys: Vec<(u64, u64)> = vec![position_key(state, public, false)];
     let mut path_lethal: Vec<(u64, u64)> =
@@ -429,7 +448,7 @@ where
     if ply >= MAX_PLY {
         return Outcome::Unknown;
     }
-    debug_assert_eq!(public, hash(state));
+    debug_assert_eq!(public, public_key(state));
     let lethal = lethal_key_with(state, public);
     let key = position_key(state, public, use_lethal_key);
     if use_tt {
@@ -472,7 +491,7 @@ where
             continue;
         }
         let consumed = rng_consumed(&rng_before, &s.rng);
-        let child_public = hash(&s);
+        let child_public = public_key(&s);
         let child_lethal = lethal_key_with(&s, child_public);
         let child_key = position_key(&s, child_public, use_lethal_key);
         let child_lethal_key = (child_lethal, s.rng.fingerprint());

@@ -803,11 +803,11 @@ fn reanimate_pick_weighted_by_destroyed_instances() {
 // ----- E38 -----
 
 #[test]
-fn e38_own_enter_sorts_with_older_ally_enter() {
-    // Game 2 i=55: Aizeden already on the field; play Analyzing Artifact.
-    // Oldest-first: Aizeden's destroy (random_target) before the Artifact's
-    // own "When this card enters the field, draw a card". Fanfare stays
-    // before all of them (Analyzing has none). E38 pending owner.
+fn e38_own_enter_comes_before_an_older_ally_enter() {
+    // Aizeden already on the field; play Analyzing Artifact. The entering
+    // card's own "When this card enters the field, draw a card" comes before
+    // Aizeden's "Whenever an allied Artifact follower enters the field"
+    // (official FAQ, Crest: Yuel & Societte). Fanfare stays before both.
     let db = load_db();
     let mut st = started(&db, 38);
     let me = PlayerId::A;
@@ -825,11 +825,11 @@ fn e38_own_enter_sorts_with_older_ally_enter() {
         .collect();
     assert!(
         kinds.len() >= 2,
-        "expected destroy pick then draw, got {:?}",
+        "expected draw then destroy pick, got {:?}",
         st.picks
     );
-    assert_eq!(kinds[0], PickWhat::RandomTarget, "older Aizeden first");
-    assert_eq!(kinds[1], PickWhat::Draw, "entrant own enter last");
+    assert_eq!(kinds[0], PickWhat::Draw, "the entrant's own enter first");
+    assert_eq!(kinds[1], PickWhat::RandomTarget, "then Aizeden");
     assert!(
         !field_has(&st, opp, "10771110"),
         "Aizeden destroyed the enemy follower"

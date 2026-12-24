@@ -1,28 +1,32 @@
 //! `apply` / `legal_actions` / `new_game`. Every rule cites its source.
 
+use std::cell::RefCell;
+
 use crate::action::{from_neutral, to_neutral, Action};
 use crate::card::{
     Ability, AbilityZone, Amount, Card, CardId, CardKind, CardSource, ChooseBy, ChooseOption,
-    ChoosePick, Condition, CounterHow, CounterKey, CrestPlayer, DeckPosition, Effect, EpAction,
-    EventName, FieldHasKind, Filter, FilterKind, FuseResult, MaxDefenseChange, Mode, NamedCounter,
-    OptionsFrom, OrderBy, PayResource, PoolPick, PoolSelector, PpAction, RefPick, ReplicateKey,
-    Selector, SelectorKind, StatWhich, Traits, TriggerTag, TurnOwner, Until, VarKey, Whose, Zone,
+    ChoosePick, Condition, CounterHow, CounterKey, CrestPlayer, DeckPosition, Effect, Effects,
+    EpAction, EventName, FieldHasKind, Filter, FilterKind, FuseResult, MaxDefenseChange, Mode,
+    NamedCounter, OptionsFrom, OrderBy, PayResource, PoolPick, PoolSelector, PpAction, RefPick,
+    ReplicateKey, Selector, SelectorKind, StatWhich, Traits, TriggerTag, TurnOwner, Until, VarKey,
+    Whose, Zone,
 };
 use crate::db::CardDb;
 use crate::error::{Illegal, LoadError, Unsupported};
 use crate::event::{Event, EventTarget, ZoneLabel};
 use crate::ids::{AttackTarget, First, PlayerId, Slot};
 use crate::rng::GameRng;
+use crate::search_key::same_content;
 use crate::side_resolve;
 use crate::state::{
     Aftermath, BoundRef, CardInstance, ChoiceNode, CrestInstance, DestroyedRecord, GameConfig,
     LeaderMod, PendingChoice, PendingKind, PendingPlayChoices, Phase, PlayCapture,
     PlayCapturedTarget, PlayForm, PlayPickState, PlayPickStep, PlayerState, QueuedTrigger,
     SourceRef, State, TargetOpt, TempTraitGrant, TurnEnd, WorkFrame, CREST_CAP, DECK_SIZE,
-    FIELD_SIZE, HAND_LIMIT, PP_CAP,
+    EVOLUTION_POINTS, FIELD_SIZE, HAND_LIMIT, PP_CAP,
 };
 use crate::support;
-use crate::trace::{NeutralAction, Pick, PickChose, PickWhat};
+use crate::trace::{ChooseOptionJson, NeutralAction, Pick, PickChose, PickWhat};
 
 // Hand overflow: owner-rulings.md — Hand overflow destroys without Last Words — 2026-08-10
 
@@ -32,6 +36,11 @@ use crate::trace::{NeutralAction, Pick, PickChose, PickWhat};
 /// "for each". `true` = once per Fuse action that includes ≥1 amulet.
 /// `false` = once per amulet partner fused in the action (pre-ruling alternate).
 pub const FUSE_AMULET_TRIGGERS_ONCE_PER_ACTION: bool = true;
+
+thread_local! {
+    static LEGAL_SCRATCH: RefCell<Vec<Action>> = const { RefCell::new(Vec::new()) };
+    static EVENT_SCRATCH: RefCell<Vec<Event>> = const { RefCell::new(Vec::new()) };
+}
 
 // =========================================================================
 // Construction
@@ -352,12 +361,20 @@ fn discard_is_hidden(db: &CardDb, card: CardId) -> bool {
 
 /// Deterministic, stable order, never mutates, empty iff terminal.
 pub fn legal_actions(db: &CardDb, state: &State) -> Vec<Action> {
+    LEGAL_SCRATCH.with(|slot| {
+        let mut buf = slot.borrow_mut();
+        buf.clear();
+        fill_legal(db, state, &mut buf);
+        buf.clone()
+    })
+}
+
+fn fill_legal(db: &CardDb, state: &State, out: &mut Vec<Action>) {
     if state.winner.is_some() || matches!(state.phase, Phase::Terminal) {
-        return Vec::new();
+        return;
     }
     match &state.phase {
         Phase::Mulligan { .. } => {
-            let mut out = Vec::with_capacity(16);
             for mask in 0..16u8 {
                 let mut swap = [false; 4];
                 for (i, bit) in swap.iter_mut().enumerate() {
@@ -365,17 +382,16 @@ pub fn legal_actions(db: &CardDb, state: &State) -> Vec<Action> {
                 }
                 out.push(Action::MulliganConfirm { swap });
             }
-            out
         }
-        Phase::Choice { .. } => legal_choice(state),
-        Phase::Main | Phase::Combat => legal_main(db, state),
-        Phase::End | Phase::Terminal => Vec::new(),
+        Phase::Choice { .. } => fill_legal_choice(db, state, out),
+        Phase::Main | Phase::Combat => fill_legal_main(db, state, out),
+        Phase::End | Phase::Terminal => {}
     }
 }
 
-fn legal_choice(state: &State) -> Vec<Action> {
+fn fill_legal_choice(db: &CardDb, state: &State, out: &mut Vec<Action>) {
     let Phase::Choice { node, .. } = &state.phase else {
-        return Vec::new();
+        return;
     };
     let raw: Vec<Action> = match node {
         ChoiceNode::Targets { options, .. } | ChoiceNode::MultiPick { options, .. } => {
@@ -405,27 +421,30 @@ fn legal_choice(state: &State) -> Vec<Action> {
             v
         }
     };
-    // Trace convention: `legal` is a set; `choose {card}` collapses copies of
-    // one id to the lowest position (docs/trace-format.md). Without this,
-    // a policy can pick a later copy, emit `{card: id}`, and replay takes
-    // the first copy — self-consistency then diverges on hand order.
-    let mut out = Vec::new();
+    // Trace convention: `legal` is a set; equal copies of one card collapse to
+    // the lowest position (docs/trace-format.md). Without this, a policy can
+    // pick a later copy, emit `{card: id}`, and replay takes the first copy —
+    // self-consistency then diverges on hand order. Copies that differ are
+    // offered one by one (E54); before, only the lowest could be chosen.
     let mut seen = Vec::new();
     for a in raw {
-        let n = to_neutral(state, &a);
+        let mut n = to_neutral(state, &a);
+        if let NeutralAction::Choose { option, .. } = &mut n {
+            if let (true, ChooseOptionJson::HandCard { card, .. }) = (old_rules(db), &*option) {
+                *option = ChooseOptionJson::Card { card: card.clone() };
+            }
+        }
         if !seen.contains(&n) {
             seen.push(n);
             out.push(a);
         }
     }
-    out
 }
 
-fn legal_main(db: &CardDb, state: &State) -> Vec<Action> {
+fn fill_legal_main(db: &CardDb, state: &State, out: &mut Vec<Action>) {
     let me = state.active;
     let p = state.player(me);
     let static_in_play = board_has_static_suppressor(db, state);
-    let mut out = Vec::with_capacity(32);
     for (i, inst) in p.hand.iter().enumerate() {
         if playable(db, state, me, i, inst, static_in_play) {
             out.push(Action::Play { hand: i as u8 });
@@ -468,7 +487,6 @@ fn legal_main(db: &CardDb, state: &State) -> Vec<Action> {
         }
     }
     out.push(Action::EndTurn);
-    out
 }
 
 /// Second-player Bonus PP is a **toggle** (old engine `canToggleSecondPlayerBonusPp`).
@@ -525,16 +543,33 @@ fn can_engage(db: &CardDb, _state: &State, _me: PlayerId, _slot: u8, inst: &Card
     let Ok(card) = db.card(inst.card) else {
         return false;
     };
-    card.abilities()
-        .iter()
-        .any(|a| matches!(a, Ability::Engage { .. }))
-        && engage_cost(card)
-            .map(|c| _state.player(_me).usable_pp() >= c)
-            .unwrap_or(false)
+    engage_cost(db, card, inst).is_some_and(|c| _state.player(_me).usable_pp() >= c)
 }
 
-fn engage_cost(card: &Card) -> Option<i32> {
-    card.abilities().iter().find_map(|a| match a {
+/// Recording switch: every rule as it was before the review of 2026-12-24 (E48 to E54).
+fn old_rules(db: &CardDb) -> bool {
+    db.as_recorded.rules_before_2026_12_24
+}
+
+/// The abilities the card carries in its current form: a crystallized follower has the
+/// abilities of its Crystallize mode, not the printed follower text (Miraculous Al-mi'raj
+/// `10962120`: "Engage (1): Advance this amulet's count by 1").
+fn form_abilities<'a>(db: &CardDb, card: &'a Card, inst: &CardInstance) -> &'a [Ability] {
+    if !old_rules(db) && inst.kind == CardKind::Amulet && card.kind() == CardKind::Follower {
+        return card
+            .modes()
+            .iter()
+            .find_map(|m| match m {
+                Mode::Crystallize { abilities, .. } => Some(abilities.as_deref().unwrap_or(&[])),
+                _ => None,
+            })
+            .unwrap_or(&[]);
+    }
+    card.abilities()
+}
+
+fn engage_cost(db: &CardDb, card: &Card, inst: &CardInstance) -> Option<i32> {
+    form_abilities(db, card, inst).iter().find_map(|a| match a {
         Ability::Engage { cost, .. } => Some(*cost),
         _ => None,
     })
@@ -675,16 +710,15 @@ fn playable(
     spell_playable(db, state, me, hand_i, card, &effects)
 }
 
-fn play_form<'c>(
+fn play_form(
     db: &CardDb,
     state: &State,
     me: PlayerId,
-    card: &'c Card,
+    card: &Card,
     inst: &CardInstance,
     pp: i32,
     static_in_play: bool,
-) -> Option<(i32, CardKind, std::borrow::Cow<'c, [Effect]>)> {
-    use std::borrow::Cow;
+) -> Option<(i32, CardKind, Effects)> {
     let effective = inst.cost;
     let (suppress_enhance, suppress_fanfare) = if static_in_play {
         (
@@ -707,7 +741,7 @@ fn play_form<'c>(
     };
     let accel = card.modes().iter().find_map(|m| match m {
         Mode::Accelerate { cost, effects, .. } if pp < effective && pp >= *cost => {
-            Some((*cost, Cow::Borrowed(&effects[..])))
+            Some((*cost, effects.clone()))
         }
         _ => None,
     });
@@ -721,10 +755,10 @@ fn play_form<'c>(
         if pp < paid {
             return None;
         }
-        let mut fx: Cow<'c, [Effect]> = if suppress_fanfare {
-            Cow::Borrowed(&[])
+        let mut fx = if suppress_fanfare {
+            Effects::empty()
         } else {
-            fanfare_effects_cow(card)
+            fanfare_effects_shared(card)
         };
         for m in enhance {
             if let Mode::Enhance {
@@ -734,9 +768,9 @@ fn play_form<'c>(
             } = m
             {
                 if *replaces_base == Some(true) {
-                    fx = Cow::Borrowed(&effects[..]);
+                    fx = effects.clone();
                 } else {
-                    fx.to_mut().extend(effects.iter().cloned());
+                    fx = fx.append(effects);
                 }
             }
         }
@@ -750,13 +784,13 @@ fn play_form<'c>(
         _ => None,
     });
     if let Some(cost) = crystal {
-        return Some((cost, CardKind::Amulet, Cow::Borrowed(&[])));
+        return Some((cost, CardKind::Amulet, Effects::empty()));
     }
     if pp >= effective {
         let fx = if suppress_fanfare {
-            Cow::Borrowed(&[][..])
+            Effects::empty()
         } else {
-            fanfare_effects_cow(card)
+            fanfare_effects_shared(card)
         };
         Some((effective, card.kind(), fx))
     } else {
@@ -774,7 +808,7 @@ pub fn play_form_effects_reference(
     inst: &CardInstance,
     pp: i32,
     static_in_play: bool,
-) -> Option<(i32, CardKind, Vec<Effect>)> {
+) -> Option<(i32, CardKind, Effects)> {
     let effective = inst.cost;
     let (suppress_enhance, suppress_fanfare) = if static_in_play {
         (
@@ -812,7 +846,7 @@ pub fn play_form_effects_reference(
         let mut fx = if suppress_fanfare {
             Vec::new()
         } else {
-            fanfare_effects(card)
+            fanfare_effects(card).to_vec()
         };
         for m in enhance {
             if let Mode::Enhance {
@@ -822,13 +856,13 @@ pub fn play_form_effects_reference(
             } = m
             {
                 if *replaces_base == Some(true) {
-                    fx = effects.clone();
+                    fx = effects.to_vec();
                 } else {
                     fx.extend(effects.iter().cloned());
                 }
             }
         }
-        return Some((paid, card.kind(), fx));
+        return Some((paid, card.kind(), Effects::from(fx)));
     }
     if let Some((cost, fx)) = accel {
         return Some((cost, CardKind::Spell, fx));
@@ -838,11 +872,11 @@ pub fn play_form_effects_reference(
         _ => None,
     });
     if let Some(cost) = crystal {
-        return Some((cost, CardKind::Amulet, Vec::new()));
+        return Some((cost, CardKind::Amulet, Effects::empty()));
     }
     if pp >= effective {
         let fx = if suppress_fanfare {
-            Vec::new()
+            Effects::empty()
         } else {
             fanfare_effects(card)
         };
@@ -862,21 +896,21 @@ pub fn play_form_for_equiv(
     inst: &CardInstance,
     pp: i32,
     static_in_play: bool,
-) -> Option<(i32, CardKind, Vec<Effect>)> {
+) -> Option<(i32, CardKind, Effects)> {
     let (paid, kind, fx) = play_form(db, state, me, card, inst, pp, static_in_play)?;
-    Some((paid, kind, fx.into_owned()))
+    Some((paid, kind, fx))
 }
 
 /// [`fanfare_effects`] without copying when the card has at most one Fanfare ability (the same effects, in order).
-fn fanfare_effects_cow(card: &Card) -> std::borrow::Cow<'_, [Effect]> {
+fn fanfare_effects_shared(card: &Card) -> Effects {
     let mut fanfares = card
         .abilities()
         .iter()
         .filter(|a| matches!(a, Ability::Fanfare { .. }));
     match (fanfares.next(), fanfares.next()) {
-        (None, _) => std::borrow::Cow::Borrowed(&[]),
-        (Some(a), None) => std::borrow::Cow::Borrowed(a.effects()),
-        _ => std::borrow::Cow::Owned(fanfare_effects(card)),
+        (None, _) => Effects::empty(),
+        (Some(a), None) => a.effects_shared(),
+        _ => fanfare_effects(card),
     }
 }
 
@@ -905,7 +939,23 @@ fn apply_crystallize_form(card: &Card, inst: &mut CardInstance, paid: i32) {
     }
 }
 
-fn fanfare_effects(card: &Card) -> Vec<Effect> {
+/// The amulet form of a follower with Crystallize ("treated as an amulet card with only its
+/// Crystallize ability", official FAQ). Other cards stay as they are.
+fn crystallize(db: &CardDb, inst: &mut CardInstance) {
+    let Ok(card) = db.card(inst.card) else { return };
+    if card.kind() != CardKind::Follower || old_rules(db) {
+        return;
+    }
+    let cost = card.modes().iter().find_map(|m| match m {
+        Mode::Crystallize { cost, .. } => Some(*cost),
+        _ => None,
+    });
+    if let Some(cost) = cost {
+        apply_crystallize_form(card, inst, cost);
+    }
+}
+
+fn fanfare_effects(card: &Card) -> Effects {
     card.abilities()
         .iter()
         .filter(|a| matches!(a, Ability::Fanfare { .. }))
@@ -991,6 +1041,14 @@ fn choose_ok_one(
         | Effect::RemoveTraits { select, .. }
         | Effect::Countdown { select, .. }
         | Effect::Transform { select, .. } => choose_select_ok(db, state, me, hand_i, select),
+        // Recording switch: these did not ask for a target.
+        Effect::GrantAbility { select, .. }
+        | Effect::RemoveAbilities { select, .. }
+        | Effect::Cost { select, .. }
+        | Effect::SpellboostHand {
+            select: Some(select),
+            ..
+        } => old_rules(db) || choose_select_ok(db, state, me, hand_i, select),
         Effect::AddToHand { card, .. } => {
             if let Some(p) = card_source_choose_pool(card) {
                 choose_select_ok(db, state, me, hand_i, &Selector::Pool(p.clone()))
@@ -1038,7 +1096,11 @@ pub fn apply(db: &CardDb, state: &mut State, action: Action) -> Result<Vec<Event
             return Err(Illegal::NotLegal);
         }
     }
-    apply_after_check(db, state, action)
+    with_event_scratch(|events| {
+        apply_after_check(db, state, action, events)?;
+        let cap = events.capacity().max(16);
+        Ok(std::mem::replace(events, Vec::with_capacity(cap)))
+    })
 }
 
 /// [`apply`] for an action the caller took from `legal_actions(db, state)` of this very state: the same result,
@@ -1055,41 +1117,53 @@ pub fn apply_known_legal(
         legal_actions(db, state).contains(&action),
         "apply_known_legal: {action:?} is not legal here"
     );
-    apply_after_check(db, state, action)
+    with_event_scratch(|events| {
+        apply_after_check(db, state, action, events)?;
+        // Search discards events; keep the buffer in TLS.
+        Ok(Vec::new())
+    })
+}
+
+fn with_event_scratch<R>(f: impl FnOnce(&mut Vec<Event>) -> R) -> R {
+    EVENT_SCRATCH.with(|slot| {
+        let mut events = slot.borrow_mut();
+        events.clear();
+        f(&mut events)
+    })
 }
 
 fn apply_after_check(
     db: &CardDb,
     state: &mut State,
     action: Action,
-) -> Result<Vec<Event>, Illegal> {
+    events: &mut Vec<Event>,
+) -> Result<(), Illegal> {
     state.picks.clear();
     state.bindings.clear();
-    let mut events = Vec::new();
+    let waiting = state.queue.len();
     match action {
-        Action::MulliganConfirm { swap } => apply_mulligan(db, state, swap, &mut events)?,
-        Action::Play { hand } => apply_play(db, state, hand, &mut events)?,
-        Action::Attack { attacker, target } => {
-            apply_attack(db, state, attacker, target, &mut events)?
-        }
+        Action::MulliganConfirm { swap } => apply_mulligan(db, state, swap, events)?,
+        Action::Play { hand } => apply_play(db, state, hand, events)?,
+        Action::Attack { attacker, target } => apply_attack(db, state, attacker, target, events)?,
         Action::Evolve { slot, super_evolve } => {
             let who = state.active;
-            apply_evolve_action(db, state, who, slot, super_evolve, false, &mut events)?;
+            apply_evolve_action(db, state, who, slot, super_evolve, false, events)?;
         }
-        Action::Engage { slot } => apply_engage(db, state, slot, &mut events)?,
-        Action::Fuse { host } => apply_fuse_start(db, state, host, &mut events)?,
-        Action::BonusPp => apply_bonus(state, &mut events)?,
-        Action::Choose(i) => apply_choose(db, state, i, &mut events)?,
-        Action::Confirm => apply_confirm(db, state, &mut events)?,
-        Action::EndTurn => apply_end_turn(db, state, &mut events)?,
+        Action::Engage { slot } => apply_engage(db, state, slot, events)?,
+        Action::Fuse { host } => apply_fuse_start(db, state, host, events)?,
+        Action::BonusPp => apply_bonus(state, events)?,
+        Action::Choose(i) => apply_choose(db, state, i, events)?,
+        Action::Confirm => apply_confirm(db, state, events)?,
+        Action::EndTurn => apply_end_turn(db, state, events)?,
     }
-    drain_until_quiet(db, state, &mut events)?;
+    join_queue(db, state, waiting);
+    drain_until_quiet(db, state, events)?;
     // Bindings are per-resolution. Choice is the only pause mid-list;
     // Mulligan / Main / Combat / End / Terminal have finished the action.
     if !matches!(state.phase, Phase::Choice { .. }) {
         state.bindings.clear();
     }
-    Ok(events)
+    Ok(())
 }
 
 /// Apply a recorded `NeutralAction`, including an old-engine completed fuse
@@ -1234,7 +1308,6 @@ fn apply_play(
         board_has_static_suppressor(db, state),
     )
     .ok_or(Illegal::NotLegal)?;
-    let effects: Vec<Effect> = effects.into_owned();
     state.player_mut(me).spend_pp(paid);
     let mut inst = state.player_mut(me).hand.remove(hand as usize);
     state.note_public_removal(me, inst.card);
@@ -1340,7 +1413,7 @@ fn enter_from_play(
     state: &mut State,
     me: PlayerId,
     mut inst: CardInstance,
-    fanfare: Vec<Effect>,
+    fanfare: Effects,
     events: &mut Vec<Event>,
 ) -> Result<(), Illegal> {
     inst.flags.summoning_sick = true;
@@ -1393,10 +1466,8 @@ fn enter_from_play(
             raise_follower_enter(db, state, me, &entered);
         }
     }
-    // E45: play reactions release after the whole body in `apply_play`. E34:
-    // other cards' enter reactions stay on
-    // the queue until the play completes. E38: the entrant's own `on:enter` is
-    // one of those reactions (board age, oldest first), not a jump ahead of them.
+    // The whole body first (E34, E45), then the entrant's own `on:enter` (E38),
+    // the play reactions (`apply_play`) and the enter reactions queued here.
     let gated = gated_fanfare(db, state, me, src, card_id, fanfare);
     push_effects(state, me, src, gated);
     queue_enter_reactions(db, state, me, card_id, id, true);
@@ -1410,8 +1481,8 @@ fn gated_fanfare(
     me: PlayerId,
     src: SourceRef,
     card_id: CardId,
-    fanfare: Vec<Effect>,
-) -> Vec<Effect> {
+    fanfare: Effects,
+) -> Effects {
     let Ok(card) = db.card(card_id) else {
         return fanfare;
     };
@@ -1529,10 +1600,21 @@ fn banish_from_field(
             card: taken.card,
             from: ZoneLabel::Field,
         });
+        forget_sigils_of(db, state, who, &taken);
         state.player_mut(who).banished.push(taken);
         state.player_mut(who).compact_field();
     }
     Ok(())
+}
+
+/// Official glossary (Earth Sigil): the sigils are on the amulet. When it leaves the field without
+/// merging into a new one (`merge_earth`), they are gone (Alabaster Bahamut "Banish all amulets",
+/// Bug Alert).
+fn forget_sigils_of(db: &CardDb, state: &mut State, who: PlayerId, left: &CardInstance) {
+    if left.is_earth_sigil() && !old_rules(db) {
+        state.player_mut(who).earth = 0;
+        state.player_mut(who).earth_slot = None;
+    }
 }
 
 fn spellboost_hand(
@@ -1571,8 +1653,8 @@ fn spellboost_instance(
         .iter()
         .find(|c| c.id == hid)
         .is_some_and(|h| static_suppresses_tag(db, state, h, me, TriggerTag::Spellboost));
-    let fx: Vec<Effect> = if suppressed {
-        Vec::new()
+    let fx: Effects = if suppressed {
+        Effects::empty()
     } else {
         card.abilities()
             .iter()
@@ -1596,7 +1678,7 @@ fn apply_attack(
     state: &mut State,
     attacker: Slot,
     target: AttackTarget,
-    _events: &mut [Event],
+    events: &mut [Event],
 ) -> Result<(), Illegal> {
     let me = state.active;
     let Some(att) = state.field_inst(me, attacker.0).cloned() else {
@@ -1669,6 +1751,15 @@ fn apply_attack(
             defender_id,
             knockback: att.super_evolved,
         }));
+    if !old_rules(db) && !state.queue.is_empty() {
+        // Rulebook "Combat Timing Specifics": the whole Strike / Clash wave, then the knockback
+        // for a target it killed, then the Last Words it raised, then combat damage.
+        state
+            .pending_work
+            .push(WorkFrame::Aftermath(Aftermath::AfterStrikes));
+        join_queue(db, state, 0);
+        drain_queue(db, state, events)?;
+    }
     Ok(())
 }
 
@@ -1757,8 +1848,17 @@ fn apply_evolve_action(
     let src = SourceRef::Field { player: who, id };
     let fx = {
         let live = state.field_inst(who, slot.0);
+        // Official FAQ: "Super-Evolve:" needs super-evolution points, as "Evolve:" needs either
+        // kind of points, and a follower that has lost all abilities has none of them.
+        // Recording switch: an ability that super-evolved the follower set off "Super-Evolve:",
+        // and lost abilities still worked here.
+        let old = old_rules(db);
+        let by_points = !granted || old;
         let when_ok = |a: &Ability| {
             if let Some(inst) = live {
+                if !old && !inst.statics.printed_tags.contains(a.snapshot_tag()) {
+                    return false;
+                }
                 if static_suppresses_tag(db, state, inst, who, a.tag()) {
                     return false;
                 }
@@ -1769,7 +1869,7 @@ fn apply_evolve_action(
         };
         let replace = card.abilities().iter().any(|a| a.replaces_evolve());
         let mut fx = Vec::new();
-        if supered && replace {
+        if supered && replace && by_points {
             for a in card.abilities() {
                 if matches!(a, Ability::SuperEvolve { .. }) && when_ok(a) {
                     fx.extend(a.effects().iter().cloned());
@@ -1790,17 +1890,18 @@ fn apply_evolve_action(
             }
             if supered {
                 for a in card.abilities() {
-                    if matches!(
-                        a,
-                        Ability::SuperEvolve { .. } | Ability::AnySuperEvolve { .. }
-                    ) && when_ok(a)
-                    {
+                    let printed = match a {
+                        Ability::SuperEvolve { .. } => by_points,
+                        Ability::AnySuperEvolve { .. } => true,
+                        _ => false,
+                    };
+                    if printed && when_ok(a) {
                         fx.extend(a.effects().iter().cloned());
                     }
                 }
             }
         }
-        fx
+        Effects::from(fx)
     };
     // Skybound Art gauge = current turn number + evolves/boosts stored on the
     // instance (rulebook). Evolves while a copy is in hand increment that
@@ -1816,7 +1917,26 @@ fn apply_evolve_action(
     // when-triggers and flush them on top — Faith/crests and other cards'
     // `when ally_evolve` drain before the Evolve: list starts. Reactions
     // raised *during* that list still wait (A2 / play-sequence E34).
-    push_effects(state, who, src, fx);
+    let inside_an_ability = granted && !old_rules(db);
+    if inside_an_ability {
+        // Evolved by an ability: "when this follower evolves" waits for that ability to finish,
+        // like every other reaction to it.
+        if !fx.is_empty() {
+            state.queue.push(QueuedTrigger {
+                category: if who == state.active { 4 } else { 6 },
+                entry: slot.0 as u32,
+                printed_order: 0,
+                controller: who,
+                source: src,
+                tag: TriggerTag::AnyEvolve,
+                effects: fx,
+                subject: None,
+                subject_id: None,
+            });
+        }
+    } else {
+        push_effects(state, who, src, fx);
+    }
     if let Some(evolved) = state.field_inst(who, slot.0).cloned() {
         raise_when(db, state, who, EventName::AllyEvolve, Some(&evolved), who);
         if supered {
@@ -1830,6 +1950,10 @@ fn apply_evolve_action(
             );
         }
     }
+    if inside_an_ability {
+        return Ok(());
+    }
+    join_queue(db, state, 0);
     drain_queue(db, state, events)?;
     Ok(())
 }
@@ -1845,8 +1969,7 @@ fn apply_engage(
         return Err(Illegal::NotLegal);
     };
     let card = db.card(inst.card).map_err(|_| Illegal::NotLegal)?;
-    let (cost, sacrifice, fx) = card
-        .abilities()
+    let (cost, sacrifice, fx) = form_abilities(db, card, &inst)
         .iter()
         .find_map(|a| match a {
             Ability::Engage {
@@ -1948,7 +2071,7 @@ fn apply_choose(
             options,
             mut picked,
         } => {
-            let idx = lowest_unpicked_fuse_index(state, player, &options, &picked, i as usize);
+            let idx = lowest_unpicked_fuse_index(db, state, player, &options, &picked, i as usize);
             let Some(&pos) = options.get(idx) else {
                 return Err(Illegal::NotLegal);
             };
@@ -2006,9 +2129,9 @@ fn apply_choose(
         }
         ChoiceNode::Targets { options, pending } => {
             // `choose {card}`: by content, lowest-position copy (E30). A
-            // later duplicate index is the same card; snap to the first so
+            // later equal copy is the same card; snap to the first so
             // arena-trace → arena-replay keeps hand order.
-            let idx = lowest_hand_copy_index(state, &options, i as usize);
+            let idx = lowest_hand_copy_index(db, state, &options, i as usize);
             let opt = options.get(idx).cloned().ok_or(Illegal::NotLegal)?;
             if pending.kind == PendingKind::PlaySelect {
                 let cap = capture_play_target(state, opt.clone());
@@ -2066,40 +2189,36 @@ fn apply_choose(
     Ok(())
 }
 
-/// `{card: id}` identify by content, lowest-position copy (E30). A live
-/// Choose(n) that points at a later copy of the same card is snapped to
-/// that copy so `arena-replay` of the recorded `{card}` agrees with apply.
-fn lowest_hand_copy_index(state: &State, options: &[TargetOpt], i: usize) -> usize {
-    let Some(TargetOpt::Hand { player, pos }) = options.get(i) else {
-        return i;
+/// Is the card at `pos` a copy that `choose` treats as the same one? Equal in everything but the
+/// id (E54); under the recording switch every card with the same card id.
+fn same_copy(db: &CardDb, state: &State, player: PlayerId, pos: u8, wanted: u8) -> bool {
+    let hand = &state.player(player).hand;
+    let (Some(a), Some(b)) = (hand.get(pos as usize), hand.get(wanted as usize)) else {
+        return false;
     };
-    let Some(card) = state
-        .player(*player)
-        .hand
-        .get(*pos as usize)
-        .map(|c| c.card)
-    else {
+    a.card == b.card && (old_rules(db) || same_content(a, b))
+}
+
+/// Equal copies share one name (`{card}`, or `{card, hand_pos}`), and that name means the first of
+/// them. A live Choose(n) that points at a later one is snapped to it, so `arena-replay` of the
+/// recorded choice agrees with apply (E30, E54).
+fn lowest_hand_copy_index(db: &CardDb, state: &State, options: &[TargetOpt], i: usize) -> usize {
+    let Some(TargetOpt::Hand { player, pos }) = options.get(i) else {
         return i;
     };
     options
         .iter()
-        .position(|o| match o {
-            TargetOpt::Hand {
-                player: p,
-                pos: pos2,
-            } if *p == *player => state
-                .player(*player)
-                .hand
-                .get(*pos2 as usize)
-                .is_some_and(|c| c.card == card),
-            _ => false,
+        .position(|o| {
+            matches!(o, TargetOpt::Hand { player: p, pos: at }
+                if p == player && same_copy(db, state, *player, *at, *pos))
         })
         .unwrap_or(i)
 }
 
-/// Fuse partners: a second `{card}` of the same id takes the next unpicked
+/// Fuse partners: a second choice of the same card takes the next unpicked
 /// copy so two Missiles (or two Ticos) can be fused together.
 fn lowest_unpicked_fuse_index(
+    db: &CardDb,
     state: &State,
     player: PlayerId,
     options: &[u8],
@@ -2109,19 +2228,9 @@ fn lowest_unpicked_fuse_index(
     let Some(&pos) = options.get(i) else {
         return i;
     };
-    let Some(card) = state.player(player).hand.get(pos as usize).map(|c| c.card) else {
-        return i;
-    };
     options
         .iter()
-        .position(|&p| {
-            !picked.contains(&p)
-                && state
-                    .player(player)
-                    .hand
-                    .get(p as usize)
-                    .is_some_and(|c| c.card == card)
-        })
+        .position(|p| !picked.contains(p) && same_copy(db, state, player, *p, pos))
         .unwrap_or(i)
 }
 
@@ -2270,7 +2379,7 @@ fn commit_fuse(
             }
             fx.extend(a.effects().iter().cloned());
         }
-        push_effects(state, me, src, fx);
+        push_effects(state, me, src, Effects::from(fx));
     }
     // Fuse reactions fire after the host's own `on: fused` abilities.
     let host_inst = state
@@ -2314,10 +2423,9 @@ fn resume_modes(
     }) = state.pending_work.pop()
     {
         restore_event_subject(state, subject.clone(), subject_id);
-        if let Some(Effect::Choose { .. }) = effects.get(index).cloned() {
+        if matches!(effects.get(index), Some(Effect::Choose { .. })) {
             if let Some(opts) = resolve_choose_options(db, state, source, &effects[index]) {
-                let mut rest = effects;
-                rest.remove(index);
+                let rest = effects.without(index);
                 push_work(state, controller, source, rest, index, subject.clone(), e40);
                 // LIFO: push later-listed last so they resolve in listed order.
                 for &idx in idxs.iter().rev() {
@@ -2362,13 +2470,13 @@ fn resume_target(
     {
         restore_event_subject(state, subject.clone(), subject_id);
         if index < effects.len() {
-            let e = effects[index].clone();
-            apply_effect_with_targets(db, state, controller, source, &e, &[opt], events)?;
+            let e = &effects[index];
+            apply_effect_with_targets(db, state, controller, source, e, &[opt], events)?;
             let left = pending.remaining.saturating_sub(1);
             if left > 0 {
                 state.bind_append = true;
                 if let Some(ChoiceNode::Targets { mut options, .. }) =
-                    effect_choice_node(db, state, controller, source, &e)
+                    effect_choice_node(db, state, controller, source, e)
                 {
                     if let Some(name) = e.as_bind() {
                         if let Some(refs) = state.bindings.get(name) {
@@ -2437,7 +2545,7 @@ fn apply_end_turn(db: &CardDb, state: &mut State, events: &mut Vec<Event>) -> Re
     }
     events.push(Event::TurnEnd { player: me });
     // two-phase end sequence — rulebook Start-of-Turn and End-of-Turn Sequences
-    queue_turn_boundary(db, state, me, false, events);
+    queue_turn_boundary(db, state, me, false);
     state
         .pending_work
         .push(WorkFrame::Aftermath(Aftermath::ContinueTurnEnd { step: 7 }));
@@ -2497,22 +2605,37 @@ fn start_turn_full(
     events: &mut Vec<Event>,
 ) -> Result<(), Illegal> {
     begin_turn(state, who, events)?;
-    queue_turn_boundary(db, state, who, true, events);
-    state
-        .pending_work
-        .push(WorkFrame::Aftermath(Aftermath::ContinueTurnStart {
-            step: 8,
-        }));
+    let draw = WorkFrame::Aftermath(Aftermath::ContinueTurnStart { step: 8 });
+    if old_rules(db) {
+        queue_turn_start_as_recorded(db, state, who, events);
+        state.pending_work.push(draw);
+        return Ok(());
+    }
+    state.pending_work.push(draw);
+    // One wave: crests, their Countdowns, field cards, the Countdowns of amulets, the opponent's
+    // cards, Invokes. Last Words of crests and amulets whose Countdown ends wait for it, then
+    // resolve together with everything else the wave raised, before the draw (official FAQ:
+    // Sandalphon + Serene Sanctuary and Slaus + Serene Sanctuary; Japanese spec, turn start).
+    queue_turn_boundary(db, state, who, true);
+    join_queue(db, state, 0);
+    let mut wave = std::mem::take(&mut state.queue);
+    let own_field = wave.partition_point(|t| t.category <= 3);
+    let mut field = wave.split_off(own_field);
+    let rest = field.split_off(field.partition_point(|t| t.category <= 4));
+    let saved = std::mem::take(&mut state.bindings);
+    let work = &mut state.pending_work;
+    work.push(WorkFrame::Aftermath(Aftermath::RestoreBindings(saved)));
+    push_triggers(db, state, rest);
+    let work = &mut state.pending_work;
+    work.push(WorkFrame::Aftermath(Aftermath::Countdown { crests: false }));
+    push_triggers(db, state, field);
+    let work = &mut state.pending_work;
+    work.push(WorkFrame::Aftermath(Aftermath::Countdown { crests: true }));
+    push_triggers(db, state, wave);
     Ok(())
 }
 
-fn queue_turn_boundary(
-    db: &CardDb,
-    state: &mut State,
-    whose_turn: PlayerId,
-    start: bool,
-    events: &mut Vec<Event>,
-) {
+fn queue_turn_boundary(db: &CardDb, state: &mut State, whose_turn: PlayerId, start: bool) {
     // One Invoke copy per card id per boundary window (official glossary).
     if start {
         state.invoked_ids.clear();
@@ -2521,27 +2644,36 @@ fn queue_turn_boundary(
     // crests before board; owner-scoped — ruling 2026-08-31
     let own = whose_turn;
     let opp = whose_turn.opponent();
-    if start {
-        // Rulebook step 2: queue crest start-of-turn, then advance Countdown.
-        // Recording switch: countdown before queue (Slaus fired twice).
-        // Amulets unchanged: tick_amulets still before the board's SoT enqueue.
-        if db.as_recorded.crest_countdown_before_start_triggers {
-            tick_crests(db, state, own, false, events);
-            enqueue_boundary(db, state, own, true, Whose::Own, 3, start);
-        } else {
-            enqueue_boundary(db, state, own, true, Whose::Own, 3, start);
-            tick_crests(db, state, own, true, events);
-        }
-        tick_amulets(db, state, own);
-        enqueue_boundary(db, state, own, false, Whose::Own, 4, start);
-        enqueue_boundary(db, state, opp, true, Whose::Opponent, 5, start);
-        enqueue_boundary(db, state, opp, false, Whose::Opponent, 6, start);
+    enqueue_boundary(db, state, own, true, Whose::Own, 3, start);
+    enqueue_boundary(db, state, own, false, Whose::Own, 4, start);
+    enqueue_boundary(db, state, opp, true, Whose::Opponent, 5, start);
+    enqueue_boundary(db, state, opp, false, Whose::Opponent, 6, start);
+}
+
+/// Recording switch: Countdowns advanced while the abilities were being queued, amulet Last Words
+/// resolved among them by board slot and crest Last Words only after the turn's draw. With
+/// `crest_countdown_before_start_triggers`, crest Countdowns even advanced before crest
+/// start-of-turn triggers were queued (Slaus fired twice).
+fn queue_turn_start_as_recorded(
+    db: &CardDb,
+    state: &mut State,
+    own: PlayerId,
+    events: &mut Vec<Event>,
+) {
+    state.invoked_ids.clear();
+    state.crest_step2_lost.clear();
+    let opp = own.opponent();
+    if db.as_recorded.crest_countdown_before_start_triggers {
+        tick_crests(db, state, own, false, events);
+        enqueue_boundary(db, state, own, true, Whose::Own, 3, true);
     } else {
-        enqueue_boundary(db, state, own, true, Whose::Own, 3, start);
-        enqueue_boundary(db, state, own, false, Whose::Own, 4, start);
-        enqueue_boundary(db, state, opp, true, Whose::Opponent, 5, start);
-        enqueue_boundary(db, state, opp, false, Whose::Opponent, 6, start);
+        enqueue_boundary(db, state, own, true, Whose::Own, 3, true);
+        tick_crests(db, state, own, true, events);
     }
+    tick_amulets(db, state, own);
+    enqueue_boundary(db, state, own, false, Whose::Own, 4, true);
+    enqueue_boundary(db, state, opp, true, Whose::Opponent, 5, true);
+    enqueue_boundary(db, state, opp, false, Whose::Opponent, 6, true);
 }
 
 /// Advance crest Countdowns. When `retain_for_step2`, crests that hit 0 **and**
@@ -2607,6 +2739,17 @@ fn expire_crest_step2(
         player: who,
         id: c.id.clone(),
     });
+    crest_ran_out(db, state, who, &c);
+    state.crest_step2_lost.push((who, c));
+    Ok(())
+}
+
+/// Last Words of a crest whose Countdown reached 0 wait in the queue like every other Last Words.
+fn crest_ran_out(db: &CardDb, state: &mut State, who: PlayerId, c: &CrestInstance) {
+    if !old_rules(db) {
+        queue_crest_last_words(db, state, who, c);
+        return;
+    }
     let src = SourceRef::Crest {
         player: who,
         granted_order: c.granted_order,
@@ -2614,12 +2757,10 @@ fn expire_crest_step2(
     if let Ok(def) = db.crest(&c.id) {
         for a in def.abilities() {
             if matches!(a, Ability::LastWords { .. }) {
-                push_effects(state, who, src, a.effects().to_vec());
+                push_effects(state, who, src, a.effects_shared());
             }
         }
     }
-    state.crest_step2_lost.push((who, c));
-    Ok(())
 }
 
 fn expire_crest(
@@ -2638,17 +2779,7 @@ fn expire_crest(
         player: who,
         id: c.id.clone(),
     });
-    if let Ok(def) = db.crest(&c.id) {
-        let src = SourceRef::Crest {
-            player: who,
-            granted_order: c.granted_order,
-        };
-        for a in def.abilities() {
-            if matches!(a, Ability::LastWords { .. }) {
-                push_effects(state, who, src, a.effects().to_vec());
-            }
-        }
-    }
+    crest_ran_out(db, state, who, &c);
     Ok(())
 }
 
@@ -2716,137 +2847,163 @@ fn enqueue_boundary(
     cat: u8,
     start: bool,
 ) {
-    // RF: look up abilities by index (no Ability clones). Wave-1: also scan
-    // hand/deck with AbilityZone so zone:hand endOfTurn fires, and evaluate
-    // `when` at enqueue (Garodeth leaderDefenseLte).
+    // Every ability that triggers at this boundary is collected before any of them resolves.
+    // Recording switch: always the printed abilities, never a granted one.
+    let old = old_rules(db);
+    let mut found: Vec<QueuedTrigger> = Vec::new();
     if crests {
-        let mut pending: Vec<(u32, u8, usize, String)> = Vec::new();
-        for (i, c) in state.player(who).crests.iter().enumerate() {
+        for c in &state.player(who).crests {
             let Ok(def) = db.crest(&c.id) else { continue };
-            for (ord, a) in def.abilities().iter().enumerate() {
+            let source = SourceRef::Crest {
+                player: who,
+                granted_order: c.granted_order,
+            };
+            let granted = if old { &[][..] } else { &c.granted[..] };
+            for (ord, a) in def.abilities().iter().chain(granted).enumerate() {
                 if ability_boundary(a, whose, start, AbilityZone::Field) {
-                    pending.push((c.granted_order, ord as u8, i, c.id.clone()));
+                    let at = (cat, c.granted_order, ord as u8);
+                    found.extend(boundary_trigger(db, state, who, source, a, at));
                 }
             }
         }
-        for (entry, printed, _index, id) in pending {
-            let Ok(def) = db.crest(&id) else { continue };
-            let Some(a) = def.abilities().get(printed as usize) else {
-                continue;
-            };
-            let source = SourceRef::Crest {
-                player: who,
-                granted_order: entry,
-            };
-            if !boundary_when_ok(db, state, who, source, a) {
-                continue;
-            }
-            if source_tag_suppressed(db, state, source, a.tag()) {
-                continue;
-            }
-            enqueue(state, cat, entry, printed, who, source, a);
-        }
+        state.queue.extend(found);
         return;
     }
 
-    let mut field: Vec<(u32, u8, CardId, SourceRef)> = Vec::new();
     for (si, s) in state.player(who).field.iter().enumerate() {
         let Some(inst) = s else { continue };
         let Ok(card) = db.card(inst.card) else {
             continue;
         };
-        for (ord, a) in card.abilities().iter().enumerate() {
-            if ability_boundary(a, whose, start, AbilityZone::Field) {
-                field.push((
-                    si as u32,
-                    ord as u8,
-                    inst.card,
-                    SourceRef::Field {
-                        player: who,
-                        id: inst.id,
-                    },
-                ));
+        let source = SourceRef::Field {
+            player: who,
+            id: inst.id,
+        };
+        let printed = form_abilities(db, card, inst);
+        let granted = if old { &[][..] } else { &inst.granted[..] };
+        for (ord, a) in printed.iter().chain(granted).enumerate() {
+            if ability_boundary(a, whose, start, AbilityZone::Field)
+                && (old || is_live(printed, inst, ord, a))
+            {
+                let at = (cat, si as u32, ord as u8);
+                found.extend(boundary_trigger(db, state, who, source, a, at));
             }
         }
     }
-    enqueue_boundary_lookups(db, state, who, cat, field);
-
-    if db.zone_has_boundary(AbilityZone::Hand, start) {
-        let mut hand: Vec<(u32, u8, CardId, SourceRef)> = Vec::new();
-        for (hi, h) in state.player(who).hand.iter().enumerate() {
-            let Ok(card) = db.card(h.card) else { continue };
-            for (ord, a) in card.abilities().iter().enumerate() {
-                if ability_boundary(a, whose, start, AbilityZone::Hand) {
-                    hand.push((
-                        hi as u32,
-                        ord as u8,
-                        h.card,
-                        SourceRef::Hand {
-                            player: who,
-                            id: h.id,
-                        },
-                    ));
+    let p = state.player(who);
+    // Rulebook "Trigger resolution order by source": cards in hand first (1, 2), Invokes last (7, 8;
+    // official Q&As Sandalphon + Crest: Titania and Azvaldt + Zerael).
+    let (in_hand, in_deck) = match (old, whose) {
+        (true, _) => (cat, cat),
+        (false, Whose::Own) => (1, 7),
+        (false, Whose::Opponent) => (2, 8),
+    };
+    for (zone, cards, cat) in [
+        (AbilityZone::Hand, &p.hand, in_hand),
+        (AbilityZone::Deck, &p.deck, in_deck),
+    ] {
+        if !db.zone_has_boundary(zone, start) {
+            continue;
+        }
+        for (i, inst) in cards.iter().enumerate() {
+            let Ok(card) = db.card(inst.card) else {
+                continue;
+            };
+            let source = SourceRef::Hand {
+                player: who,
+                id: inst.id,
+            };
+            let printed = card.abilities();
+            let granted = if old { &[][..] } else { &inst.granted[..] };
+            for (ord, a) in printed.iter().chain(granted).enumerate() {
+                if ability_boundary(a, whose, start, zone)
+                    && (old || is_live(printed, inst, ord, a))
+                {
+                    let at = (cat, i as u32, ord as u8);
+                    found.extend(boundary_trigger(db, state, who, source, a, at));
                 }
             }
         }
-        enqueue_boundary_lookups(db, state, who, cat, hand);
     }
-
-    if db.zone_has_boundary(AbilityZone::Deck, start) {
-        let mut deck: Vec<(u32, u8, CardId, SourceRef)> = Vec::new();
-        for (di, d) in state.player(who).deck.iter().enumerate() {
-            let Ok(card) = db.card(d.card) else { continue };
-            for (ord, a) in card.abilities().iter().enumerate() {
-                if ability_boundary(a, whose, start, AbilityZone::Deck) {
-                    deck.push((
-                        di as u32,
-                        ord as u8,
-                        d.card,
-                        SourceRef::Hand {
-                            player: who,
-                            id: d.id,
-                        },
-                    ));
-                }
-            }
-        }
-        enqueue_boundary_lookups(db, state, who, cat, deck);
-    }
+    state.queue.extend(found);
 }
 
-fn boundary_when_ok(
+/// `ord` counts the printed abilities first, then the granted ones. A printed ability is gone after
+/// "remove all abilities".
+fn is_live(printed: &[Ability], inst: &CardInstance, ord: usize, a: &Ability) -> bool {
+    ord >= printed.len() || inst.statics.printed_tags.contains(a.snapshot_tag())
+}
+
+/// One turn-boundary ability as a queue item, or `None` if its condition does not hold now.
+fn boundary_trigger(
     db: &CardDb,
     state: &State,
     who: PlayerId,
     source: SourceRef,
     a: &Ability,
-) -> bool {
-    match a.when_cond() {
-        Some(cond) => eval_cond(db, state, who, Some(source), cond),
-        None => true,
+    (category, entry, printed_order): (u8, u32, u8),
+) -> Option<QueuedTrigger> {
+    if a.when_cond()
+        .is_some_and(|cond| !eval_cond(db, state, who, Some(source), cond))
+        || source_tag_suppressed(db, state, source, a.tag())
+    {
+        return None;
     }
+    Some(QueuedTrigger {
+        category,
+        entry,
+        printed_order,
+        controller: who,
+        source,
+        tag: a.tag(),
+        effects: checked_now(db, state, who, source, a.effects_shared())?,
+        subject: state.event_subject.clone(),
+        subject_id: state.event_inst_id,
+    })
 }
 
-fn enqueue_boundary_lookups(
+/// "At the end of your turn, if ..." is checked once, when the turn ends (rulebook "State-based
+/// condition checking", official FAQ). An `if` that opens the list is that check, so its branch
+/// is chosen here. An `if` after another op ("draw a card. Then, if ...") is read when its turn
+/// comes.
+fn checked_now(
     db: &CardDb,
-    state: &mut State,
+    state: &State,
     who: PlayerId,
-    cat: u8,
-    pending: Vec<(u32, u8, CardId, SourceRef)>,
-) {
-    for (entry, printed, card_id, source) in pending {
-        let Ok(card) = db.card(card_id) else { continue };
-        let Some(a) = card.abilities().get(printed as usize) else {
-            continue;
-        };
-        if !boundary_when_ok(db, state, who, source, a) {
-            continue;
-        }
-        if source_tag_suppressed(db, state, source, a.tag()) {
-            continue;
-        }
-        enqueue(state, cat, entry, printed, who, source, a);
+    source: SourceRef,
+    effects: Effects,
+) -> Option<Effects> {
+    if old_rules(db) || !matches!(effects.first(), Some(Effect::If { .. })) {
+        return Some(effects);
     }
+    let mut out = Vec::new();
+    let mut rest = effects.as_slice();
+    while let [Effect::If {
+        cond,
+        then,
+        else_effects,
+        when,
+        ..
+    }, tail @ ..] = rest
+    {
+        rest = tail;
+        if when
+            .as_ref()
+            .is_some_and(|w| !eval_cond(db, state, who, Some(source), w))
+        {
+            continue;
+        }
+        let branch = if eval_cond(db, state, who, Some(source), cond) {
+            Some(then.clone())
+        } else {
+            else_effects.clone()
+        };
+        if let Some(branch) = branch.and_then(|b| checked_now(db, state, who, source, b)) {
+            out.extend(branch.to_vec());
+        }
+    }
+    out.extend(rest.iter().cloned());
+    (!out.is_empty()).then(|| Effects::from_vec(out))
 }
 
 fn ability_boundary(a: &Ability, whose: Whose, start: bool, zone: AbilityZone) -> bool {
@@ -2879,7 +3036,7 @@ fn enqueue(
         controller,
         source,
         tag: a.tag(),
-        effects: a.effects().to_vec(),
+        effects: a.effects_shared(),
         subject: state.event_subject.clone(),
         subject_id: state.event_inst_id,
     });
@@ -2952,7 +3109,10 @@ fn queue_enter_reactions(
     inst_id: u32,
     _from_play: bool,
 ) {
-    enqueue_card_triggers(db, state, me, inst_id, TriggerTag::Enter, 4);
+    // The entering card's own ability comes before every reaction to it (official FAQ Yuel &
+    // Societte; Japanese spec, step 1). Recording switch: E38, sorted by board age.
+    let cat = if old_rules(db) { 4 } else { 0 };
+    enqueue_card_triggers(db, state, me, inst_id, TriggerTag::Enter, cat);
 }
 
 fn raise_follower_enter(db: &CardDb, state: &mut State, owner: PlayerId, entered: &CardInstance) {
@@ -3507,7 +3667,10 @@ fn collect_when_from_list(
 ) {
     for (ord, a) in abilities.iter().enumerate() {
         let Ability::When {
-            event: ev, filter, ..
+            event: ev,
+            filter,
+            other,
+            ..
         } = a
         else {
             continue;
@@ -3520,9 +3683,12 @@ fn collect_when_from_list(
         if *ev != scan.event {
             continue;
         }
-        // "Whenever another allied follower enters" — the observer is not
-        // "another" relative to its own enter (Adahime / Gildaria).
-        if scan.event == EventName::AllyFollowerEnter {
+        // "Whenever another allied follower enters" (Adahime, Gildaria) leaves the bearer out. The
+        // same text without "another" includes it: a reanimated Beastmaster Bones is Departed and
+        // gives itself Storm. Recording switch: the bearer was always left out.
+        if scan.event == EventName::AllyFollowerEnter
+            && (*other == Some(true) || old_rules(scan.db))
+        {
             if let (Some(subj), SourceRef::Field { id, .. }) = (scan.subject, loc.source) {
                 if subj.id == id {
                     continue;
@@ -3570,6 +3736,7 @@ fn drain_until_quiet(
     state: &mut State,
     events: &mut Vec<Event>,
 ) -> Result<(), Illegal> {
+    let old_order = old_rules(db);
     loop {
         if state.winner.is_some() {
             state.phase = Phase::Terminal;
@@ -3579,22 +3746,37 @@ fn drain_until_quiet(
             return Ok(());
         }
         state.bump_step()?;
-        // Queue first when the next frame is a later op of an in-flight list
-        // (E28: ally_draw after `draw count: N` before the next op). Nested
-        // bodies and freshly flushed trigger waves sit as index-0 frames;
-        // leave the queue behind those so a later-raised Last Words cannot
-        // jump a trigger already in the wave (E32 / Grimnir) and so other
-        // cards' enter reactions wait for Fanfare, including a Fanfare
-        // choice (E34 / A2). Play reactions release after the whole body (E45);
-        // recording switch E39 flushes ahead.
+        // A follower at 0 defense leaves right after the op that killed it. Its Last Words and the
+        // reactions to its death join the back of the queue.
+        // Recording switches: deaths settled only when nothing else was pending, or (boundary
+        // deaths) at the two turn-boundary steps as well.
+        if !old_order
+            || (!db.as_recorded.turn_passes_before_boundary_deaths
+                && matches!(
+                    state.pending_work.last(),
+                    Some(WorkFrame::Aftermath(
+                        Aftermath::ContinueTurnEnd { .. } | Aftermath::ContinueTurnStart { .. }
+                    ))
+                ))
+        {
+            let waiting = state.queue.len();
+            settle_deaths(db, state, events)?;
+            join_queue(db, state, waiting);
+        }
+        // An ability runs to its end before anything it triggered resolves (rulebook "No stack, but
+        // an event queue" and "Effects resolve"; Japanese spec: Soul Predation on Lilim destroys,
+        // draws 2, and only then come the Last Words). Triggers of one wave also finish first
+        // (E32 / Grimnir).
+        // Recording switch E28: the queue drained between two ops of a list.
         if !state.queue.is_empty()
-            && !next_frame_is_choice_continuation(db, state)
-            && next_frame_allows_queue_drain(state)
+            && !(old_order && next_frame_is_choice_continuation(db, state))
+            && next_frame_allows_queue_drain(state, old_order)
         {
             drain_queue(db, state, events)?;
             continue;
         }
         if let Some(frame) = state.pending_work.pop() {
+            let waiting = state.queue.len();
             match frame {
                 WorkFrame::Effects {
                     controller,
@@ -3617,9 +3799,12 @@ fn drain_until_quiet(
                     run_aftermath(db, state, a, events)?;
                 }
             }
+            join_queue(db, state, waiting);
             continue;
         }
-        settle_deaths(db, state, events)?;
+        if old_order {
+            settle_deaths(db, state, events)?;
+        }
         if state.pending_work.is_empty() && state.queue.is_empty() {
             commit_play_rally(state);
             clear_play_pick_state(state);
@@ -3635,6 +3820,18 @@ fn drain_until_quiet(
     }
 }
 
+/// New triggers join the back of the queue in the order their events happen. Those of one event
+/// (one op, one action, one round of deaths) are sorted by the 8 categories, then by board age and
+/// printed order.
+fn join_queue(db: &CardDb, state: &mut State, waiting: usize) {
+    if old_rules(db) {
+        return;
+    }
+    if let Some(new) = state.queue.get_mut(waiting..) {
+        new.sort_by_key(|t| (t.category, t.entry, t.printed_order));
+    }
+}
+
 fn run_aftermath(
     db: &CardDb,
     state: &mut State,
@@ -3642,6 +3839,7 @@ fn run_aftermath(
     events: &mut Vec<Event>,
 ) -> Result<(), Illegal> {
     match a {
+        Aftermath::AfterStrikes => after_strikes(state, events),
         Aftermath::AfterCombat {
             attacker_player,
             attacker_id,
@@ -3666,8 +3864,8 @@ fn run_aftermath(
         }
         Aftermath::ContinueTurnEnd { step: 7 } => {
             // until EOT wears off — rulebook end step 7
-            expire_eot(state, state.active);
-            expire_eot(state, state.active.opponent());
+            expire_eot(db, state, state.active);
+            expire_eot(db, state, state.active.opponent());
             expire_until(state, Until::EndOfTurn, state.active);
             commit_bonus_pp(state.player_mut(state.active));
             let next = state.active.opponent();
@@ -3688,6 +3886,10 @@ fn run_aftermath(
                 }
             }
         }
+        Aftermath::Countdown { crests: true } => {
+            tick_crests(db, state, state.active, true, events);
+        }
+        Aftermath::Countdown { crests: false } => tick_amulets(db, state, state.active),
         Aftermath::DrainQueue => drain_queue(db, state, events)?,
         Aftermath::FlushPlayLastWords => flush_play_last_words(db, state, events)?,
         Aftermath::ReleasePlayReactions {
@@ -3699,6 +3901,20 @@ fn run_aftermath(
                 .find_field(player, played_id)
                 .map(|slot| TargetOpt::Slot { player, slot });
             let subject_id = Some(played_id);
+            // They were triggered by the play, so they come before anything the body raised, but
+            // after the played card's own "when this card enters the field".
+            let mut raised_by_body = Vec::new();
+            if !old_rules(db) {
+                raised_by_body = std::mem::take(&mut state.queue);
+                let own = SourceRef::Field {
+                    player,
+                    id: played_id,
+                };
+                state.queue = raised_by_body
+                    .extract_if(.., |t| t.tag == TriggerTag::Enter && t.source == own)
+                    .collect();
+            }
+            let waiting = state.queue.len();
             for t in items {
                 state.queue.push(QueuedTrigger {
                     category: t.category,
@@ -3712,6 +3928,8 @@ fn run_aftermath(
                     subject_id,
                 });
             }
+            join_queue(db, state, waiting);
+            state.queue.extend(raised_by_body);
             drain_queue(db, state, events)?;
         }
         Aftermath::RestoreBindings(map) => {
@@ -3722,7 +3940,7 @@ fn run_aftermath(
     Ok(())
 }
 
-fn expire_eot(state: &mut State, who: PlayerId) {
+fn expire_eot(db: &CardDb, state: &mut State, who: PlayerId) {
     for slot in state.player_mut(who).field.iter_mut().flatten() {
         slot.attack -= slot.flags.eot_attack;
         slot.max_defense -= slot.flags.eot_defense;
@@ -3733,9 +3951,12 @@ fn expire_eot(state: &mut State, who: PlayerId) {
             slot.cost = c;
         }
     }
-    for h in &mut state.player_mut(who).hand {
-        if let Some(c) = h.flags.eot_cost.take() {
-            h.cost = c;
+    let p = state.player_mut(who);
+    // A card that went back into the deck this turn loses its temporary cost there as well.
+    let in_deck = if old_rules(db) { 0 } else { p.deck.len() };
+    for c in p.hand.iter_mut().chain(p.deck.iter_mut().take(in_deck)) {
+        if let Some(cost) = c.flags.eot_cost.take() {
+            c.cost = cost;
         }
     }
 }
@@ -3770,11 +3991,15 @@ fn expire_temp_traits(inst: &mut CardInstance, until: Until, whose_turn_ended: P
         };
         if drop {
             let g = inst.temp_traits.remove(i);
-            inst.traits.merge_remove(&g.traits);
-            if g.traits.ambush == Some(true) {
+            let mut ended = g.traits;
+            for other in &inst.temp_traits {
+                ended = ended.without_keywords_of(&other.traits);
+            }
+            inst.traits.merge_remove(&ended);
+            if ended.ambush == Some(true) {
                 inst.flags.ambush_active = inst.traits.ambush == Some(true);
             }
-            if g.traits.attacks_per_turn.is_some() {
+            if ended.attacks_per_turn.is_some() {
                 inst.flags.attacks_left = inst.flags.attacks_left.min(1);
             }
         } else {
@@ -3803,7 +4028,7 @@ fn next_frame_is_choice_continuation(db: &CardDb, state: &State) -> bool {
     effect_choice_node(db, state, *controller, *source, &effects[*index]).is_some()
 }
 
-fn next_frame_allows_queue_drain(state: &State) -> bool {
+fn next_frame_allows_queue_drain(state: &State, old_order: bool) -> bool {
     // A flushed trigger wave sits above RestoreBindings. Newly raised items
     // (Last Words of a follower destroyed by queued item (1)) wait until
     // (2) and (3) — already on pending_work — finish (E32 / Grimnir).
@@ -3812,10 +4037,12 @@ fn next_frame_allows_queue_drain(state: &State) -> bool {
     }
     match state.pending_work.last() {
         None => true,
-        Some(WorkFrame::Effects { index, .. }) => *index > 0,
+        Some(WorkFrame::Effects { index, .. }) => *index > 0 && old_order,
         Some(WorkFrame::Aftermath(Aftermath::RestoreBindings(_))) => false,
         Some(WorkFrame::Aftermath(Aftermath::FlushPlayLastWords)) => false,
         Some(WorkFrame::Aftermath(Aftermath::ReleasePlayReactions { .. })) => false,
+        // The knockback comes before the Last Words a Strike or Clash raised.
+        Some(WorkFrame::Aftermath(Aftermath::AfterStrikes)) => false,
         Some(WorkFrame::Aftermath(Aftermath::AfterCombat { .. })) => true,
         Some(WorkFrame::Aftermath(_)) => true,
     }
@@ -3999,15 +4226,15 @@ fn play_body_effects(
     card_id: CardId,
     _card: &Card,
     inst: &CardInstance,
-    effects: &[Effect],
-) -> (SourceRef, Vec<Effect>) {
+    effects: &Effects,
+) -> (SourceRef, Effects) {
     if kind == CardKind::Spell {
         (
             SourceRef::Spell {
                 player: me,
                 card: inst.card,
             },
-            effects.to_vec(),
+            effects.clone(),
         )
     } else {
         let src = SourceRef::Field {
@@ -4016,7 +4243,7 @@ fn play_body_effects(
         };
         (
             src,
-            gated_fanfare(db, state, me, src, card_id, effects.to_vec()),
+            gated_fanfare(db, state, me, src, card_id, effects.clone()),
         )
     }
 }
@@ -4219,7 +4446,7 @@ fn effect_accepts_play_capture(e: &Effect) -> bool {
         | Effect::SpellboostHand {
             select: Some(select),
             ..
-        } => matches!(select, Selector::Pool(p) if p.pick == PoolPick::Choose),
+        } => matches!(&**select, Selector::Pool(p) if p.pick == PoolPick::Choose),
         Effect::AddToHand { card, .. } | Effect::Summon { card, .. } => {
             card_source_choose_pool(card).is_some()
         }
@@ -4395,7 +4622,7 @@ fn apply_play_capture(
     source: SourceRef,
     e: &Effect,
     cap: PlayCapture,
-    effects: Vec<Effect>,
+    effects: Effects,
     index: usize,
     e40: bool,
     events: &mut Vec<Event>,
@@ -4418,8 +4645,7 @@ fn apply_play_capture(
         PlayCapture::Modes(idxs) => {
             if let Effect::Choose { .. } = e {
                 if let Some(opts) = resolve_choose_options(db, state, source, e) {
-                    let mut rest = effects;
-                    rest.remove(index);
+                    let rest = effects.without(index);
                     push_work(
                         state,
                         controller,
@@ -4476,7 +4702,7 @@ fn finish_play_reactions(
 ) {
     let flush_ahead = db.as_recorded.play_reactions_before_body;
     if flush_ahead {
-        flush_play_reactions_ahead(state, play_rx);
+        flush_play_reactions_ahead(db, state, play_rx);
         return;
     }
     if play_rx.is_empty() {
@@ -4491,7 +4717,7 @@ fn finish_play_reactions(
     state.pending_work.insert(at, frame);
 }
 
-fn flush_play_reactions_ahead(state: &mut State, mut play_rx: Vec<QueuedTrigger>) {
+fn flush_play_reactions_ahead(db: &CardDb, state: &mut State, mut play_rx: Vec<QueuedTrigger>) {
     if play_rx.is_empty() {
         return;
     }
@@ -4512,13 +4738,13 @@ fn flush_play_reactions_ahead(state: &mut State, mut play_rx: Vec<QueuedTrigger>
             t.effects,
             0,
             t.subject,
-            e40_applies(t.tag),
+            e40_applies(db, t.tag),
         );
     }
 }
 
 fn flush_play_last_words(
-    _db: &CardDb,
+    db: &CardDb,
     state: &mut State,
     _events: &mut [Event],
 ) -> Result<(), Illegal> {
@@ -4549,7 +4775,7 @@ fn flush_play_last_words(
             t.effects,
             0,
             t.subject,
-            e40_applies(t.tag),
+            e40_applies(db, t.tag),
         );
     }
     Ok(())
@@ -4562,9 +4788,12 @@ fn drain_queue(db: &CardDb, state: &mut State, _events: &mut [Event]) -> Result<
     // Flush the whole current wave. One-at-a-time onto a LIFO stack reversed
     // the wave (B's Last Words ran before A's). Rulebook: active side first,
     // entry order within a side (E27).
-    state
-        .queue
-        .sort_by_key(|t| (t.category, t.entry, t.printed_order));
+    // Recording switch: the whole wave was sorted, whenever its triggers were raised.
+    if old_rules(db) {
+        state
+            .queue
+            .sort_by_key(|t| (t.category, t.entry, t.printed_order));
+    }
     let batch = std::mem::take(&mut state.queue);
     // Isolate trigger binds without dropping the enclosing list's `as`
     // names: restore after this wave (Lieutenant Last Words summon-then-buff).
@@ -4572,7 +4801,13 @@ fn drain_queue(db: &CardDb, state: &mut State, _events: &mut [Event]) -> Result<
     state
         .pending_work
         .push(WorkFrame::Aftermath(Aftermath::RestoreBindings(saved)));
-    for t in batch.into_iter().rev() {
+    push_triggers(db, state, batch);
+    Ok(())
+}
+
+/// The first of `items` ends up on top of `pending_work` and resolves first.
+fn push_triggers(db: &CardDb, state: &mut State, items: Vec<QueuedTrigger>) {
+    for t in items.into_iter().rev() {
         restore_event_subject(state, t.subject.clone(), t.subject_id);
         push_work(
             state,
@@ -4581,22 +4816,22 @@ fn drain_queue(db: &CardDb, state: &mut State, _events: &mut [Event]) -> Result<
             t.effects,
             0,
             t.subject,
-            e40_applies(t.tag),
+            e40_applies(db, t.tag),
         );
     }
-    let _ = db;
-    Ok(())
 }
 
-fn e40_applies(tag: TriggerTag) -> bool {
-    !matches!(
-        tag,
+/// Clash follows E40 as well: a defender the attacker's Strike or Clash has already killed does
+/// not use its own Clash (Japanese spec, attack steps 2 and 3).
+fn e40_applies(db: &CardDb, tag: TriggerTag) -> bool {
+    match tag {
         TriggerTag::LastWords
-            | TriggerTag::Leave
-            | TriggerTag::Strike
-            | TriggerTag::FollowerStrike
-            | TriggerTag::Clash
-    )
+        | TriggerTag::Leave
+        | TriggerTag::Strike
+        | TriggerTag::FollowerStrike => false,
+        TriggerTag::Clash => !old_rules(db),
+        _ => true,
+    }
 }
 
 fn trigger_source_still_present(state: &State, source: SourceRef) -> bool {
@@ -4624,7 +4859,7 @@ fn push_work(
     state: &mut State,
     controller: PlayerId,
     source: SourceRef,
-    effects: Vec<Effect>,
+    effects: Effects,
     index: usize,
     subject: Option<TargetOpt>,
     e40: bool,
@@ -4640,7 +4875,7 @@ fn push_work(
     });
 }
 
-fn push_effects(state: &mut State, controller: PlayerId, source: SourceRef, effects: Vec<Effect>) {
+fn push_effects(state: &mut State, controller: PlayerId, source: SourceRef, effects: Effects) {
     if effects.is_empty() {
         return;
     }
@@ -4653,7 +4888,7 @@ fn resolve_effect_list(
     state: &mut State,
     controller: PlayerId,
     source: SourceRef,
-    effects: Vec<Effect>,
+    effects: Effects,
     index: usize,
     e40: bool,
     events: &mut Vec<Event>,
@@ -4661,7 +4896,7 @@ fn resolve_effect_list(
     if index >= effects.len() {
         return Ok(());
     }
-    let e = effects[index].clone();
+    let e = &effects[index];
     if let Some(cond) = e.when_cond() {
         if !eval_cond(db, state, controller, Some(source), cond) {
             if index + 1 < effects.len() {
@@ -4669,7 +4904,7 @@ fn resolve_effect_list(
                     state,
                     controller,
                     source,
-                    effects,
+                    effects.clone(),
                     index + 1,
                     state.event_subject.clone(),
                     e40,
@@ -4685,11 +4920,20 @@ fn resolve_effect_list(
         .as_ref()
         .is_some_and(|p| p.cursor < p.captures.len())
     {
-        let uses_capture = effect_accepts_play_capture(&e);
+        let uses_capture = effect_accepts_play_capture(e);
         if uses_capture {
             if let Some(cap) = take_play_capture(state) {
                 apply_play_capture(
-                    db, state, controller, source, &e, cap, effects, index, e40, events,
+                    db,
+                    state,
+                    controller,
+                    source,
+                    e,
+                    cap,
+                    effects.clone(),
+                    index,
+                    e40,
+                    events,
                 )?;
                 return Ok(());
             }
@@ -4698,12 +4942,12 @@ fn resolve_effect_list(
     // pause if this effect needs a player choose — do not drain the
     // reactive queue first (owner 2026-09-10); it waits until the list
     // completes (`docs/engine-internals.md`).
-    if let Some(node) = effect_choice_node(db, state, controller, source, &e) {
+    if let Some(node) = effect_choice_node(db, state, controller, source, e) {
         push_work(
             state,
             controller,
             source,
-            effects,
+            effects.clone(),
             index,
             state.event_subject.clone(),
             e40,
@@ -4726,13 +4970,13 @@ fn resolve_effect_list(
             state,
             controller,
             source,
-            effects,
+            effects.clone(),
             index + 1,
             state.event_subject.clone(),
             e40,
         );
     }
-    apply_effect(db, state, controller, source, &e, events)?;
+    apply_effect(db, state, controller, source, e, events)?;
     Ok(())
 }
 
@@ -4813,7 +5057,7 @@ fn effect_choice_node(
             select: Some(select),
             ..
         } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.pick == PoolPick::Choose {
                     let opts = pool_target_opts(db, state, controller, source, p);
                     if opts.is_empty() {
@@ -4877,6 +5121,9 @@ fn apply_effect_with_targets(
             apply_each_captured(state, targets, |st, t| {
                 deal_to_opt(db, st, controller, t, n, events)
             })?;
+            if n > 0 && !targets.is_empty() {
+                end_ambush_of(db, state, source);
+            }
         }
         Effect::Restore { amount, .. } => {
             let n = eval_amount(db, state, controller, Some(source), amount);
@@ -5043,7 +5290,7 @@ fn apply_effect_with_targets(
         }
         Effect::GrantTraits { traits, until, .. } => {
             for t in targets {
-                grant_traits_opt(state, controller, t, traits, until.as_ref());
+                grant_traits_opt(db, state, controller, t, traits, until.as_ref());
             }
         }
         Effect::SpellboostHand { times, .. } => {
@@ -5086,7 +5333,7 @@ fn apply_effect_with_targets(
         }
         Effect::RemoveAbilities { on, .. } => {
             for t in targets {
-                remove_abilities_opt(state, t, on.as_deref());
+                remove_abilities_opt(db, state, t, on.as_deref());
             }
         }
         Effect::Cost {
@@ -5238,6 +5485,9 @@ fn apply_effect(
                     deal_to_opt(db, st, controller, t, n, events)
                 })?;
             }
+            if n > 0 && !ts.is_empty() {
+                end_ambush_of(db, state, source);
+            }
             maybe_bind(state, e, &ts);
         }
         Effect::Restore { select, amount, .. } => {
@@ -5366,12 +5616,22 @@ fn apply_effect(
             let mut added = Vec::new();
             match card {
                 CardSource::Copy { copy_of, exact } => {
-                    // One resolve: copy each target (Wolfraud's 5 deck
+                    // One resolve: copy each target (Wolfraud's 6 deck
                     // instances). Do not loop `count` times on `ts.first()`.
                     let ts = resolve_select_rolling(db, state, controller, source, copy_of)?;
                     for t in &ts {
                         if let Some(h) = copy_target_to_hand(db, state, controller, t, *exact)? {
                             added.push(h);
+                        }
+                    }
+                    if ts.is_empty() && !old_rules(db) {
+                        // Primal Beast Absorption `10443310`: the bound card was banished first.
+                        if let Some(c) = bound_copy_from_banished(state, copy_of) {
+                            if let Some(h) =
+                                copy_instance_to_hand(db, state, controller, c, *exact)?
+                            {
+                                added.push(h);
+                            }
                         }
                     }
                 }
@@ -5453,7 +5713,7 @@ fn apply_effect(
         } => {
             let ts = resolve_select(db, state, controller, source, select);
             for t in &ts {
-                grant_traits_opt(state, controller, t, traits, until.as_ref());
+                grant_traits_opt(db, state, controller, t, traits, until.as_ref());
             }
             maybe_bind(state, e, &ts);
         }
@@ -5487,7 +5747,7 @@ fn apply_effect(
         }
         Effect::Countdown { select, delta, .. } => {
             let d = eval_amount(db, state, controller, Some(source), delta);
-            if matches!(select, Selector::Pool(p) if p.zone == Zone::Crests) {
+            if matches!(&**select, Selector::Pool(p) if p.zone == Zone::Crests) {
                 apply_crest_countdown(db, state, controller, source, select, d, events)?;
             } else {
                 let ts = resolve_select(db, state, controller, source, select);
@@ -5509,8 +5769,11 @@ fn apply_effect(
                 maybe_bind(state, e, &[]);
             }
         }
-        Effect::Replicate { ability, .. } => {
-            replicate(db, state, controller, source, *ability)?;
+        Effect::Replicate {
+            ability, activate, ..
+        } => {
+            let activate = *activate == Some(true);
+            replicate(db, state, controller, source, *ability, activate)?;
         }
         Effect::Ep {
             action,
@@ -5519,10 +5782,16 @@ fn apply_effect(
             ..
         } => {
             let n = eval_amount(db, state, controller, Some(source), amount);
+            // "Recover" never goes past the 2 points a match starts with (recording switch: it did).
+            let most = if old_rules(db) {
+                i32::MAX
+            } else {
+                EVOLUTION_POINTS
+            };
             let p = state.player_mut(controller);
             match (*action, *super_ep) {
-                (EpAction::Gain, false) => p.ep += n,
-                (EpAction::Gain, true) => p.sep += n,
+                (EpAction::Gain, false) => p.ep = (p.ep + n).min(most.max(p.ep)),
+                (EpAction::Gain, true) => p.sep = (p.sep + n).min(most.max(p.sep)),
                 (EpAction::Spend, false) => p.ep = (p.ep - n).max(0),
                 (EpAction::Spend, true) => p.sep = (p.sep - n).max(0),
             }
@@ -5641,7 +5910,7 @@ fn apply_effect(
         Effect::GrantAbility {
             select, ability, ..
         } => {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 if p.zone == Zone::Crests {
                     for who in side_resolve::players_for_side(p.side, controller) {
                         for c in &mut state.player_mut(who).crests {
@@ -5665,7 +5934,7 @@ fn apply_effect(
         Effect::RemoveAbilities { select, on, .. } => {
             let ts = resolve_select(db, state, controller, source, select);
             for t in &ts {
-                remove_abilities_opt(state, t, on.as_deref());
+                remove_abilities_opt(db, state, t, on.as_deref());
             }
             maybe_bind(state, e, &ts);
         }
@@ -5904,6 +6173,48 @@ fn apply_counter(
     Ok(())
 }
 
+/// Between the Strike / Clash wave and combat damage (rulebook "Combat Timing Specifics" 5 and 6,
+/// official Q&A Medusa): a super-evolved attacker whose Strike or Clash destroyed its target deals
+/// the 1 damage now. The Last Words raised by that wave are next in the queue and resolve before
+/// the damage exchange, because `AfterCombat` is the next frame.
+fn after_strikes(state: &mut State, events: &mut Vec<Event>) {
+    if let Some(WorkFrame::Aftermath(Aftermath::AfterCombat {
+        attacker_player,
+        defender_id: Some(defender_id),
+        knockback: true,
+        ..
+    })) = state.pending_work.last()
+    {
+        let (opp, id) = (attacker_player.opponent(), *defender_id);
+        if state.find_field(opp, id).is_none() {
+            deal_leader(state, opp, 1, events);
+        }
+    }
+}
+
+/// Official glossary (Ambush): "Ambush is lost when the follower attacks or deals damage with an
+/// ability."
+fn end_ambush_of(db: &CardDb, state: &mut State, source: SourceRef) {
+    let SourceRef::Field { player, id } = source else {
+        return;
+    };
+    if old_rules(db) {
+        return;
+    }
+    let Some(slot) = state.find_field(player, id) else {
+        return;
+    };
+    if state
+        .field_inst(player, slot)
+        .is_some_and(|c| c.ambush_blocks())
+    {
+        if let Some(f) = state.field_inst_mut(player, slot) {
+            f.traits.ambush = None;
+            f.flags.ambush_active = false;
+        }
+    }
+}
+
 fn combat_damage(
     db: &CardDb,
     state: &mut State,
@@ -5935,7 +6246,8 @@ fn combat_damage(
                 Some(id) => match state.find_field(opp, id) {
                     Some(slot) => slot,
                     None => {
-                        if knockback {
+                        // New order: `after_strikes` has already dealt the knockback.
+                        if knockback && old_rules(db) {
                             deal_leader(state, opp, 1, events);
                         }
                         return Ok(());
@@ -5944,9 +6256,6 @@ fn combat_damage(
                 None => ds.0,
             };
             let Some(def) = state.field_inst(opp, def_slot).cloned() else {
-                if knockback && defender_id.is_some_and(|id| state.find_field(opp, id).is_none()) {
-                    deal_leader(state, opp, 1, events);
-                }
                 return Ok(());
             };
             // Strike / Clash resolve first. A follower already at 0 defense
@@ -5954,8 +6263,8 @@ fn combat_damage(
             if att.defense <= 0 || def.defense <= 0 {
                 return Ok(());
             }
-            let dealt = deal_follower(state, opp, def_slot, att.attack.max(0), me, events);
-            let _ = deal_follower(state, me, slot, def.attack.max(0), opp, events);
+            let dealt = deal_follower(db, state, opp, def_slot, att.attack.max(0), me, events);
+            let _ = deal_follower(db, state, me, slot, def.attack.max(0), opp, events);
             if att.is_drain() {
                 // Barrier (and own-turn SE protection) can reduce the instance
                 // to 0; Drain restores the damage actually dealt (rulebook).
@@ -5998,7 +6307,7 @@ fn bane_blocked(state: &State, owner: PlayerId, inst: &CardInstance) -> bool {
 }
 
 fn deal_to_opt(
-    _db: &CardDb,
+    db: &CardDb,
     state: &mut State,
     _ctrl: PlayerId,
     t: &TargetOpt,
@@ -6010,7 +6319,7 @@ fn deal_to_opt(
             let _ = deal_leader(state, *player, n, events);
         }
         TargetOpt::Slot { player, slot } => {
-            let _ = deal_follower(state, *player, *slot, n, *player, events);
+            let _ = deal_follower(db, state, *player, *slot, n, *player, events);
         }
         _ => {}
     }
@@ -6056,6 +6365,7 @@ fn check_leader_lethal(state: &mut State) {
 }
 
 fn deal_follower(
+    db: &CardDb,
     state: &mut State,
     who: PlayerId,
     slot: u8,
@@ -6070,8 +6380,9 @@ fn deal_follower(
     let mut amt = raw;
     // "takes N more damage" stacks and applies to a 0-damage event — 2026-08-31
     // (follower-level bonus not separately stored in M1 beyond leader mods)
-    if raw <= 0 {
-        // No damage to prevent — Barrier stays (Giada Strike vs 0-atk).
+    // 0 damage is damage taken: it also uses up Barrier (official FAQ: "takes damage and isn't
+    // destroyed" activates against a 0-attack follower; GameWith and the Japanese wiki on Barrier).
+    if raw <= 0 && old_rules(db) {
         amt = 0;
     } else if f.is_barrier() {
         f.traits.barrier = None;
@@ -6251,43 +6562,72 @@ fn swap_stats_opt(state: &mut State, t: &TargetOpt) {
     }
 }
 
+/// Grant keywords and return how many more attacks the follower has this turn.
+///
+/// "Can attack N times per turn" is a budget, not N extra attacks: a second grant of the same N adds
+/// nothing (rulebook "Attacks per turn"; official Q&As Verdilia & Castelle and Send 'Em Packing on
+/// Armes). Recording switch: every grant added attacks, so Crest: Verdilia & Castelle never ran out.
+///
+/// A temporary grant remembers only what it adds, so its end never takes away a printed or lasting
+/// ability (Maximum Love Bomb on Galleon). A lasting grant takes over an ability that was only
+/// temporary until then (Leona's Ambush on Agent of the Testaments).
+fn grant_traits_to(
+    inst: &mut CardInstance,
+    traits: &Traits,
+    until: Option<&Until>,
+    caster: PlayerId,
+    old_rules: bool,
+) -> i32 {
+    let mut traits = traits.clone();
+    if let Some(n) = traits.attacks_per_turn.filter(|_| !old_rules) {
+        let now = inst.traits.attacks_per_turn.unwrap_or(1);
+        traits.attacks_per_turn = (n > now).then_some(1 + n - now);
+    }
+    let more_attacks = traits.attacks_per_turn.map_or(0, |n| (n - 1).max(0));
+    if let Some(until) = until {
+        let mut added = traits.clone();
+        if !old_rules {
+            let mut lasting = inst.traits.clone();
+            for g in &inst.temp_traits {
+                lasting = lasting.without_keywords_of(&g.traits);
+            }
+            added = added.without_keywords_of(&lasting);
+        }
+        inst.temp_traits.push(TempTraitGrant {
+            traits: added,
+            until: *until,
+            caster,
+        });
+    } else if !old_rules {
+        for g in &mut inst.temp_traits {
+            g.traits = std::mem::take(&mut g.traits).without_keywords_of(&traits);
+        }
+    }
+    inst.traits.merge_grant(&traits);
+    more_attacks
+}
+
 fn grant_traits_opt(
+    db: &CardDb,
     state: &mut State,
     caster: PlayerId,
     t: &TargetOpt,
     traits: &Traits,
     until: Option<&Until>,
 ) {
+    let old = old_rules(db);
     match t {
         TargetOpt::Slot { player, slot } => {
             if let Some(f) = state.field_inst_mut(*player, *slot) {
-                f.traits.merge_grant(traits);
+                f.flags.attacks_left += grant_traits_to(f, traits, until, caster, old);
                 if traits.ambush == Some(true) {
                     f.flags.ambush_active = true;
-                }
-                if let Some(n) = traits.attacks_per_turn {
-                    let extra = (n - 1).max(0);
-                    f.flags.attacks_left += extra;
-                }
-                if let Some(u) = until {
-                    f.temp_traits.push(TempTraitGrant {
-                        traits: traits.clone(),
-                        until: *u,
-                        caster,
-                    });
                 }
             }
         }
         TargetOpt::Hand { player, pos } => {
             if let Some(h) = state.player_mut(*player).hand.get_mut(*pos as usize) {
-                h.traits.merge_grant(traits);
-                if let Some(u) = until {
-                    h.temp_traits.push(TempTraitGrant {
-                        traits: traits.clone(),
-                        until: *u,
-                        caster,
-                    });
-                }
+                grant_traits_to(h, traits, until, caster, old);
             }
         }
         TargetOpt::Deck { player, id } => {
@@ -6297,30 +6637,25 @@ fn grant_traits_opt(
                 .iter_mut()
                 .find(|c| c.id == *id)
             {
-                c.traits.merge_grant(traits);
-                if let Some(u) = until {
-                    c.temp_traits.push(TempTraitGrant {
-                        traits: traits.clone(),
-                        until: *u,
-                        caster,
-                    });
-                }
+                grant_traits_to(c, traits, until, caster, old);
             }
         }
         _ => {}
     }
 }
 
-fn remove_abilities_opt(state: &mut State, t: &TargetOpt, on: Option<&[TriggerTag]>) {
+fn remove_abilities_opt(db: &CardDb, state: &mut State, t: &TargetOpt, on: Option<&[TriggerTag]>) {
+    // Recording switch: "remove all abilities" left the keywords.
+    let keywords = !old_rules(db);
     match t {
         TargetOpt::Slot { player, slot } => {
             if let Some(f) = state.field_inst_mut(*player, *slot) {
-                f.remove_granted_abilities(on);
+                f.remove_granted_abilities(on, keywords);
             }
         }
         TargetOpt::Hand { player, pos } => {
             if let Some(h) = state.player_mut(*player).hand.get_mut(*pos as usize) {
-                h.remove_granted_abilities(on);
+                h.remove_granted_abilities(on, keywords);
             }
         }
         TargetOpt::Deck { player, id } => {
@@ -6330,7 +6665,7 @@ fn remove_abilities_opt(state: &mut State, t: &TargetOpt, on: Option<&[TriggerTa
                 .iter_mut()
                 .find(|c| c.id == *id)
             {
-                c.remove_granted_abilities(on);
+                c.remove_granted_abilities(on, keywords);
             }
         }
         _ => {}
@@ -6382,46 +6717,51 @@ fn cost_opt(
 ) {
     let set_v = set.map(|s| eval_amount(db, state, controller, Some(source), s));
     let delta_v = delta.map(|d| eval_amount(db, state, controller, Some(source), d));
-    match t {
-        TargetOpt::Hand { player, pos } => {
-            if let Some(h) = state.player_mut(*player).hand.get_mut(*pos as usize) {
-                if eot && h.flags.eot_cost.is_none() {
-                    h.flags.eot_cost = Some(h.cost);
-                }
-                if let Some(s) = set_v {
-                    h.cost = s;
-                } else if let Some(d) = delta_v {
-                    h.cost += d;
-                }
-                h.cost = h.cost.max(0);
-            }
-        }
-        TargetOpt::Slot { player, slot } => {
-            if let Some(f) = state.field_inst_mut(*player, *slot) {
-                if eot && f.flags.eot_cost.is_none() {
-                    f.flags.eot_cost = Some(f.cost);
-                }
-                if let Some(s) = set_v {
-                    f.cost = s;
-                } else if let Some(d) = delta_v {
-                    f.cost += d;
-                }
-                f.cost = f.cost.max(0);
-            }
-        }
-        _ => {}
+    let inst = match t {
+        TargetOpt::Hand { player, pos } => state.player_mut(*player).hand.get_mut(*pos as usize),
+        TargetOpt::Slot { player, slot } => state.field_inst_mut(*player, *slot),
+        _ => None,
+    };
+    if let Some(inst) = inst {
+        change_cost(inst, set_v, delta_v, eot, old_rules(db));
     }
 }
 
-fn leave_redirects_to_banish(db: &CardDb, inst: &CardInstance) -> bool {
-    let mut abs: Vec<Ability> = Vec::new();
-    if let Ok(card) = db.card(inst.card) {
-        abs.extend(card.abilities().iter().cloned());
+/// One cost change. While an "until the end of the turn" change is running, `eot_cost` holds the
+/// cost the card goes back to, so a lasting change has to reach that value as well.
+fn change_cost(
+    inst: &mut CardInstance,
+    set: Option<i32>,
+    delta: Option<i32>,
+    eot: bool,
+    old_rules: bool,
+) {
+    let changed = |cost: i32| match (set, delta) {
+        (Some(s), _) => s.max(0),
+        (None, Some(d)) => (cost + d).max(0),
+        (None, None) => cost.max(0),
+    };
+    if eot {
+        inst.flags.eot_cost.get_or_insert(inst.cost);
+    } else if let Some(back_to) = inst.flags.eot_cost.as_mut().filter(|_| !old_rules) {
+        *back_to = changed(*back_to);
     }
-    abs.extend(inst.granted.iter().cloned());
-    abs.iter().any(|a| {
-        matches!(a, Ability::Leave { .. }) && a.effects().iter().any(effect_is_banish_self)
-    })
+    inst.cost = changed(inst.cost);
+}
+
+fn leave_redirects_to_banish(db: &CardDb, inst: &CardInstance) -> bool {
+    let printed = db
+        .card(inst.card)
+        .map_or(&[][..], |card| form_abilities(db, card, inst));
+    printed
+        .iter()
+        .chain(inst.granted.iter())
+        .enumerate()
+        .any(|(ord, a)| {
+            matches!(a, Ability::Leave { .. })
+                && (old_rules(db) || is_live(printed, inst, ord, a))
+                && a.effects().iter().any(effect_is_banish_self)
+        })
 }
 
 /// Raise banished-from-field observers for a field card that is leaving via
@@ -6443,10 +6783,9 @@ fn raise_banished_from_field(db: &CardDb, state: &mut State, who: PlayerId, inst
 
 fn effect_is_banish_self(e: &Effect) -> bool {
     match e {
-        Effect::Banish {
-            select: Selector::Ref(r),
-            ..
-        } if r.pick == RefPick::Self_ => true,
+        Effect::Banish { select, .. } => {
+            matches!(select.as_ref(), Selector::Ref(r) if r.pick == RefPick::Self_)
+        }
         Effect::Seq { effects, .. } | Effect::Pay { effects, .. } => {
             effects.iter().any(effect_is_banish_self)
         }
@@ -6483,7 +6822,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                                     controller: who,
                                     source: src,
                                     tag: TriggerTag::LastWords,
-                                    effects: a.effects().to_vec(),
+                                    effects: a.effects_shared(),
                                     subject: None,
                                     subject_id: None,
                                 });
@@ -6501,7 +6840,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                             controller: who,
                             source: src,
                             tag: TriggerTag::LastWords,
-                            effects: a.effects().to_vec(),
+                            effects: a.effects_shared(),
                             subject: None,
                             subject_id: None,
                         });
@@ -6523,7 +6862,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                         controller: who,
                         source: src,
                         tag: TriggerTag::LastWords,
-                        effects: a.effects().to_vec(),
+                        effects: a.effects_shared(),
                         subject: None,
                         subject_id: None,
                     });
@@ -6541,7 +6880,7 @@ fn queue_last_words(db: &CardDb, state: &mut State, who: PlayerId, inst: &CardIn
                 controller: who,
                 source: src,
                 tag: TriggerTag::LastWords,
-                effects: a.effects().to_vec(),
+                effects: a.effects_shared(),
                 subject: None,
                 subject_id: None,
             });
@@ -6706,6 +7045,7 @@ fn bounce_opt(
         TargetOpt::Slot { player, slot } => {
             if let Some(inst) = state.player_mut(*player).field[*slot as usize].take() {
                 queue_leave(db, state, *player, &inst, *slot);
+                forget_sigils_of(db, state, *player, &inst);
                 state.player_mut(*player).compact_field();
                 let inst = reset_off_field(db, inst);
                 let card = inst.card;
@@ -6745,6 +7085,7 @@ fn return_deck_opt(db: &CardDb, state: &mut State, t: &TargetOpt) {
         TargetOpt::Slot { player, slot } => {
             if let Some(inst) = state.player_mut(*player).field[*slot as usize].take() {
                 queue_leave(db, state, *player, &inst, *slot);
+                forget_sigils_of(db, state, *player, &inst);
                 state.player_mut(*player).compact_field();
                 let inst = reset_off_field(db, inst);
                 state.note_public_addition(*player, inst.card);
@@ -6799,7 +7140,7 @@ fn discard_opt(
                                 card: inst.card,
                             },
                             tag: TriggerTag::Discarded,
-                            effects: a.effects().to_vec(),
+                            effects: a.effects_shared(),
                             subject: None,
                             subject_id: None,
                         });
@@ -6987,7 +7328,7 @@ fn split_damage(
                 let Some(TargetOpt::Slot { player, slot }) = live_captured(state, cap) else {
                     continue;
                 };
-                let _ = deal_follower(state, player, slot, *take, ctrl, events);
+                let _ = deal_follower(db, state, player, slot, *take, ctrl, events);
             }
             let _ = db;
             return Ok(());
@@ -7037,7 +7378,7 @@ fn split_damage(
         }
         match live_captured(state, cap) {
             Some(TargetOpt::Slot { player, slot }) => {
-                let _ = deal_follower(state, player, slot, take, ctrl, events);
+                let _ = deal_follower(db, state, player, slot, take, ctrl, events);
             }
             Some(TargetOpt::Leader { player }) => {
                 let _ = deal_leader(state, player, take, events);
@@ -7052,6 +7393,17 @@ fn split_damage(
     });
     let _ = db;
     Ok(())
+}
+
+/// A copy does not keep whether the original had attacked or been engaged that turn (official
+/// glossary, Exact Copy). Recording switch: an exact copy kept the attacks it had left.
+fn forget_attacks(db: &CardDb, inst: &mut CardInstance) {
+    if old_rules(db) {
+        return;
+    }
+    inst.flags.attacks_left = inst.traits.attacks_per_turn.unwrap_or(1);
+    inst.flags.attacked_this_turn = false;
+    inst.flags.engaged_this_turn = false;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -7122,6 +7474,9 @@ fn summon_source(
                 .find(|t| card_id_of(state, t).is_some_and(|id| !used_names.contains(&id)));
             if let Some(t) = pick {
                 if let Some(mut n) = copy_target_instance(db, state, &t, *ex)? {
+                    if matches!(copy_of, Selector::Pool(p) if p.kind == SelectorKind::Amulet) {
+                        crystallize(db, &mut n);
+                    }
                     n.flags.summoning_sick = true;
                     n
                 } else {
@@ -7240,6 +7595,7 @@ fn summon_source(
     let _ = exact;
     let mut inst = inst;
     inst.flags.summoning_sick = true;
+    forget_attacks(db, &mut inst);
     // Clue: full field skips merge entirely (unlike Earth Sigil).
     if inst.is_clue() {
         if state.player(who).first_empty_slot().is_none() {
@@ -7340,7 +7696,13 @@ fn add_source_to_deck(
             Some(CardInstance::from_card(card, state.alloc_id()))
         }
         CardSource::Copy { copy_of, exact } => {
-            let ts = resolve_select(db, state, who, source, copy_of);
+            // "a copy of a random allied follower … with the highest base cost": ties are rolled
+            // (owner 2026-09-02).
+            let ts = if old_rules(db) {
+                resolve_select(db, state, who, source, copy_of)
+            } else {
+                resolve_select_rolling(db, state, who, source, copy_of)?
+            };
             let Some(t) = ts.first() else {
                 return Ok(None);
             };
@@ -7449,6 +7811,16 @@ fn copy_target_to_hand(
     let Some(c) = src_inst else {
         return Ok(None);
     };
+    copy_instance_to_hand(db, state, who, c, exact)
+}
+
+fn copy_instance_to_hand(
+    db: &CardDb,
+    state: &mut State,
+    who: PlayerId,
+    c: CardInstance,
+    exact: bool,
+) -> Result<Option<TargetOpt>, Illegal> {
     let mut n = if exact {
         c
     } else {
@@ -7763,7 +8135,13 @@ fn queue_crest_last_words(db: &CardDb, state: &mut State, who: PlayerId, crest: 
     let Ok(def) = db.crest(&crest.id) else {
         return;
     };
-    let cat = if who == state.active { 4 } else { 6 };
+    let cat = match (who == state.active, old_rules(db)) {
+        // Crests before the board, like every other crest trigger.
+        (true, false) => 3,
+        (false, false) => 5,
+        (true, true) => 4,
+        (false, true) => 6,
+    };
     let src = SourceRef::Leader { player: who };
     for (ord, a) in def.abilities().iter().enumerate() {
         if matches!(a, Ability::LastWords { .. }) {
@@ -7774,7 +8152,7 @@ fn queue_crest_last_words(db: &CardDb, state: &mut State, who: PlayerId, crest: 
                 controller: who,
                 source: src,
                 tag: TriggerTag::LastWords,
-                effects: a.effects().to_vec(),
+                effects: a.effects_shared(),
                 subject: None,
                 subject_id: None,
             });
@@ -8116,6 +8494,7 @@ fn replicate(
     controller: PlayerId,
     source: SourceRef,
     key: ReplicateKey,
+    activate: bool,
 ) -> Result<(), Illegal> {
     let Some(cid) = source_card_id(state, source) else {
         return Ok(());
@@ -8131,7 +8510,11 @@ fn replicate(
         ReplicateKey::FollowerStrike => TriggerTag::FollowerStrike,
         ReplicateKey::Clash => TriggerTag::Clash,
     };
-    let fx: Vec<Effect> = card
+    // Official Q&A Omegotep + Crest: Milteo & Luzen: +4/+4, but the Fanfare won't activate.
+    if activate && !old_rules(db) && source_tag_suppressed(db, state, source, tag) {
+        return Ok(());
+    }
+    let fx: Effects = card
         .abilities()
         .iter()
         .filter(|a| a.tag() == tag)
@@ -8314,6 +8697,7 @@ fn summon_from_opt(
     // is awkward; place the instance here the same way summon_source does.
     let mut inst = inst;
     inst.flags.summoning_sick = true;
+    forget_attacks(db, &mut inst);
     if inst.is_clue() {
         if state.player(who).first_empty_slot().is_none() {
             return Ok(None);
@@ -8487,7 +8871,7 @@ pub(crate) fn resolve_select(
                     .into_iter()
                     .collect()
             }
-            RefPick::Opposing => resolve_opposing(state, source),
+            RefPick::Opposing => resolve_opposing(db, state, source),
             RefPick::Selected | RefPick::Attacker | RefPick::Defender => Vec::new(),
         },
         Selector::Bound(b) => resolve_bound(state, &b.ref_name),
@@ -8515,16 +8899,27 @@ pub(crate) fn resolve_select(
 
 /// `opposing` is the other combatant relative to the trigger source.
 /// Match on instance id: slots compact when a follower leaves mid-combat.
-fn resolve_opposing(state: &State, source: SourceRef) -> Vec<TargetOpt> {
+fn resolve_opposing(db: &CardDb, state: &State, source: SourceRef) -> Vec<TargetOpt> {
     let source_id = match source {
         SourceRef::Field { id, .. } => Some(id),
         _ => None,
     };
-    if source_id.is_some() && source_id == state.combat_defender_id {
-        state.combat_attacker.clone().into_iter().collect()
+    let attacker_id = state.pending_work.iter().rev().find_map(|f| match f {
+        WorkFrame::Aftermath(Aftermath::AfterCombat { attacker_id, .. }) => Some(*attacker_id),
+        _ => None,
+    });
+    let (stored, id) = if source_id.is_some() && source_id == state.combat_defender_id {
+        (&state.combat_attacker, attacker_id)
     } else {
-        state.combat_opposing.clone().into_iter().collect()
-    }
+        (&state.combat_opposing, state.combat_defender_id)
+    };
+    // Recording switch: the slot counted, even after another follower had moved into it.
+    let found = if old_rules(db) {
+        stored.clone()
+    } else {
+        live_field_subject(state, stored.clone(), id)
+    };
+    found.into_iter().collect()
 }
 
 fn pick_random_targets(state: &State, p: &PoolSelector, cands: &mut [TargetOpt]) -> Vec<TargetOpt> {
@@ -8674,6 +9069,10 @@ fn pool_candidates(
                     if exclude_hand == Some(i) && who == controller {
                         continue;
                     }
+                    // Recording switch: hand selections ignored the card kind.
+                    if !kind_ok(c, p.kind) && !old_rules(db) {
+                        continue;
+                    }
                     if let Some(f) = &p.filter {
                         if !inst_matches_filter(state, who, c, f) {
                             continue;
@@ -8760,6 +9159,9 @@ fn pool_destroyed_history(
                 continue;
             };
             let mut inst = CardInstance::from_card(card, 0);
+            if rec.kind == CardKind::Amulet {
+                crystallize(db, &mut inst);
+            }
             inst.base_cost = rec.base_cost;
             inst.kind = rec.kind;
             if let Some(f) = &p.filter {
@@ -9293,11 +9695,19 @@ pub(crate) fn eval_amount(
             let Some(src) = source else {
                 return 0;
             };
-            let ts = resolve_select(db, state, who, src, &stat.of);
-            let Some(t) = ts.first() else {
-                return 0;
-            };
-            inst_stat(state, t, stat.which).unwrap_or(0)
+            // "X is this card's cost" on a spell (Beheading Eld Blades `10643310`): the card is
+            // already in the cemetery with the cost that was paid, like `Condition::CostEq`.
+            if stat.which == StatWhich::Cost
+                && !old_rules(db)
+                && matches!(src, SourceRef::Spell { .. })
+                && matches!(stat.of.as_ref(), Selector::Ref(r) if r.pick == RefPick::Self_)
+            {
+                return source_instance_cost(state, source).unwrap_or(0);
+            }
+            resolve_select(db, state, who, src, &stat.of)
+                .first()
+                .and_then(|t| inst_stat(state, t, stat.which))
+                .unwrap_or(0)
         }
         Amount::SumHighestBaseCosts {
             sum_highest_base_costs,

@@ -9,6 +9,7 @@ mod bestof;
 mod bundle;
 mod inner;
 mod job;
+mod plans;
 mod ser;
 
 use crate::inner::GameInner;
@@ -21,17 +22,28 @@ pub struct Game {
 #[wasm_bindgen]
 impl Game {
     /// `seed` is a JS number, bigint, or decimal string.
+    /// `boundary_deaths` is `"rulebook"` (default) or `"as_recorded"` (E47
+    /// recording switch: turn passes, then 0-defense deaths settle).
     #[wasm_bindgen(constructor)]
     pub fn new(
         seed: JsValue,
         deck_a: String,
         deck_b: String,
         first: String,
+        boundary_deaths: Option<String>,
     ) -> Result<Game, JsValue> {
         let seed = seed_from_js(&seed)?;
-        GameInner::new(seed, &deck_a, &deck_b, &first)
-            .map(|inner| Game { inner })
-            .map_err(JsValue::from)
+        let inner = match boundary_deaths.as_deref() {
+            None | Some("") | Some("rulebook") => GameInner::new(seed, &deck_a, &deck_b, &first),
+            other => GameInner::with_opts(seed, &deck_a, &deck_b, &first, other),
+        };
+        inner.map(|inner| Game { inner }).map_err(JsValue::from)
+    }
+
+    /// `"rulebook"` or `"as_recorded"` — turn-boundary death order for this game.
+    #[wasm_bindgen(js_name = boundaryDeaths)]
+    pub fn boundary_deaths(&self) -> String {
+        self.inner.boundary_deaths().to_string()
     }
 
     pub fn legal(&self) -> Result<String, JsValue> {
@@ -130,6 +142,14 @@ impl Game {
         self.inner.mode_choice_info().map_err(JsValue::from)
     }
 
+    /// `endpts_phase` (0..4) for `player` (`"a"` / `"b"`), or the acting seat.
+    #[wasm_bindgen(js_name = endptsPhase)]
+    pub fn endpts_phase(&self, player: Option<String>) -> Result<u8, JsValue> {
+        self.inner
+            .endpts_phase_for(player.as_deref())
+            .map_err(JsValue::from)
+    }
+
     /// Replace the live RNG. Canonical `hash` is unchanged.
     pub fn reseed(&mut self, seed: JsValue) -> Result<(), JsValue> {
         let seed = seed_from_js(&seed)?;
@@ -168,6 +188,34 @@ pub fn bundle_info() -> String {
 #[wasm_bindgen]
 pub fn version() -> String {
     crate::bundle::version().to_string()
+}
+
+/// simd128 vs scalar of `accumulate` (hidden 7/8/32/64/65, lists of 0/1/300).
+#[wasm_bindgen(js_name = accumulateSimdMatchesScalar)]
+pub fn accumulate_simd_matches_scalar() -> bool {
+    use arena_engine::{accumulate_hidden, accumulate_hidden_scalar};
+    for hidden in [7usize, 8, 32, 64, 65] {
+        for n in [0usize, 1, 300] {
+            let cols: Vec<f32> = (0..n.max(1) * hidden)
+                .map(|i| ((i as i32 % 17) - 8) as f32 * 0.125)
+                .collect();
+            let items: Vec<(u32, f32)> = (0..n)
+                .map(|i| ((i % n.max(1)) as u32, ((i as i32 % 9) - 4) as f32 * 0.25))
+                .collect();
+            let mut scalar = vec![0.5f32; hidden];
+            accumulate_hidden_scalar(&mut scalar, &items, &cols);
+            let mut dispatch = vec![0.5f32; hidden];
+            accumulate_hidden(&mut dispatch, &items, &cols);
+            if scalar
+                .iter()
+                .zip(dispatch.iter())
+                .any(|(a, b)| a.to_bits() != b.to_bits())
+            {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 pub(crate) fn seed_from_js(seed: &JsValue) -> Result<u64, JsValue> {
@@ -236,5 +284,17 @@ mod tests {
         assert_eq!(h1, h2);
         let err = g.bot_action("no-such-policy", 1).unwrap_err();
         assert!(err.contains("unknown policy no-such-policy"), "{err}");
+    }
+
+    #[test]
+    fn as_recorded_boundary_keeps_opening_hash() {
+        let a = read_deck("basic-forest.json");
+        let b = read_deck("basic-rune.json");
+        let live = GameInner::new(1, &a, &b, "a").expect("live");
+        let rec = GameInner::with_opts(1, &a, &b, "a", Some("as_recorded")).expect("rec");
+        assert_eq!(live.hash(), rec.hash());
+        assert_eq!(live.boundary_deaths(), "rulebook");
+        assert_eq!(rec.boundary_deaths(), "as_recorded");
+        assert_eq!(rec.clone().boundary_deaths(), "as_recorded");
     }
 }

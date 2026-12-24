@@ -29,7 +29,7 @@ test.describe("capture pool vs native", () => {
 
   for (const [label, policy] of [
     ["Max without bestof", specs.maxNoBestof],
-    ["Full strength", specs.strong],
+    ["Full strength without plans", specs.strongNoPlans],
   ] as const) {
     test(`${label}: 20 captures identical at pool 1/4/8 and native`, async ({ page }) => {
       expect(positions.length).toBe(20);

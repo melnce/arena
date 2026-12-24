@@ -425,14 +425,14 @@ fn walk_effects_for_option(
             if *seen == want_choose {
                 if let Some(opts) = options {
                     if let Some(opt) = opts.get(want_option as usize) {
-                        out.clone_from(&opt.effects);
+                        *out = opt.effects.to_vec();
                         return;
                     }
                 }
                 if let Some(from) = options_from {
                     if let Some(opts) = resolve_options_from(card, from) {
                         if let Some(opt) = opts.get(want_option as usize) {
-                            out.clone_from(&opt.effects);
+                            *out = opt.effects.to_vec();
                             return;
                         }
                     }
@@ -594,7 +594,7 @@ fn check_side_coverage(
         | Effect::Banish { select, .. }
         | Effect::RemoveCrests { select, .. } = &e
         {
-            if let Selector::Pool(p) = select {
+            if let Selector::Pool(p) = &**select {
                 // Random/Dsplit ops may legitimately skip a side; side coverage is
                 // only enforced for `all`/deterministic pool picks.
                 if matches!(p.pick, PoolPick::Random) {
@@ -627,8 +627,9 @@ fn build_rich_board(db: &CardDb, st: &mut State, me: PlayerId, case: &ModeCase) 
     st.player_mut(opp).leader_defense = 15;
     st.player_mut(opp).leader_max = 20;
     give_pp(st, me, 10, 10);
-    st.player_mut(me).ep = 3;
-    st.player_mut(me).sep = 3;
+    // Below the maximum of 2, so that "recover 1 evolution point" shows.
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 1;
     put_field(db, st, me, VANILLA);
     let van2 = put_field(db, st, me, VANILLA);
     if let Some(f) = st.field_inst_mut(me, van2) {
@@ -1161,8 +1162,9 @@ fn evolve_slot(
     super_evolve: bool,
 ) -> Result<(), String> {
     set_round(st, me, 8);
-    st.player_mut(me).ep = 3;
-    st.player_mut(me).sep = 3;
+    // Below the maximum of 2, so that "recover 1 evolution point" shows.
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 1;
     apply(
         db,
         st,
@@ -1905,7 +1907,7 @@ fn mode_sweep_autopick_branches() {
         st.player_mut(me).leader_defense = 12;
         st.player_mut(me).leader_max = 20;
         give_pp(&mut st, me, 8, 10);
-        st.player_mut(me).sep = 3;
+        st.player_mut(me).sep = 1;
         let before_board = board_snap(&st);
         let before_deep = deep_snap(&st, me);
         play_id(&db, &mut st, me, "10423110");

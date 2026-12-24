@@ -45,6 +45,27 @@ SYNTHETIC = [
     "rune-pool",
     "sword-pool",
 ]
+PRO = [
+    "pro-forest-lind",
+    "pro-portal-lind",
+    "pro-sword-maya",
+]
+WGP = [
+    "wgp-forest-combo",
+    "wgp-rune-test-subject",
+    "wgp-haven-bunny",
+    "wgp-dragon-ramp",
+    "wgp-portal-fusion",
+    "wgp-rune-dawnblossom",
+    "wgp-abyss-midrange",
+    "wgp-sword-pirate",
+    "wgp-rune-earth",
+    "wgp-forest-tempo",
+    "wgp-portal-artifact",
+    "wgp-rune-chimera",
+    "wgp-portal-highlander",
+    "wgp-rune-spell",
+]
 
 
 def _decks_dir() -> Path:
@@ -65,7 +86,7 @@ def _on_disk_stems() -> list[str]:
 
 def test_pools_json_every_stem_has_a_file() -> None:
     pools = _pools()
-    assert set(pools) >= {"meta", "real", "synthetic", "all"}
+    assert set(pools) >= {"meta", "real", "synthetic", "pro", "wgp", "all"}
     decks_dir = _decks_dir()
     for name, stems in pools.items():
         assert stems, f"pool {name} is empty"
@@ -78,9 +99,14 @@ def test_pools_json_named_sets() -> None:
     pools = _pools()
     assert pools["real"] == REAL
     assert pools["synthetic"] == SYNTHETIC
+    assert pools["pro"] == PRO
+    assert pools["wgp"] == WGP
+    assert len(pools["all"]) == 32
     assert set(pools["all"]) == set(pools["meta"]) | set(REAL) | set(SYNTHETIC)
-    assert set(pools["all"]) == set(_on_disk_stems())
+    assert set(pools["all"]) | set(pools["pro"]) | set(pools["wgp"]) == set(_on_disk_stems())
     assert all(s.startswith("meta-") for s in pools["meta"])
+    assert all(s.startswith("pro-") for s in pools["pro"])
+    assert all(s.startswith("wgp-") for s in pools["wgp"])
 
 
 def test_pool_resolution_default_is_meta() -> None:
@@ -99,9 +125,18 @@ def test_pool_resolution_named() -> None:
     name, decks = matchup.resolve_selected_decks(_decks_dir(), "synthetic", None)
     assert name == "synthetic"
     assert list(decks) == SYNTHETIC
+    name, decks = matchup.resolve_selected_decks(_decks_dir(), "pro", None)
+    assert name == "pro"
+    assert list(decks) == PRO
+    name, decks = matchup.resolve_selected_decks(_decks_dir(), "wgp", None)
+    assert name == "wgp"
+    assert set(decks) == set(WGP)
+    stem_name, stems = matchup.resolve_deck_stems(_decks_dir(), "wgp", None)
+    assert stem_name == "wgp"
+    assert list(stems) == WGP
     name, decks = matchup.resolve_selected_decks(_decks_dir(), "all", None)
     assert name == "all"
-    assert set(decks) == set(_on_disk_stems())
+    assert set(decks) == set(_pools()["all"])
 
 
 def test_pool_unknown() -> None:
@@ -200,3 +235,170 @@ def test_meta_decks_sum_40_and_resolve_under_cards() -> None:
 def test_existing_sixteen_still_on_disk() -> None:
     for stem in REAL + SYNTHETIC:
         assert (_decks_dir() / f"{stem}.json").is_file()
+
+
+def test_pro_decks_sum_40_and_resolve_under_cards() -> None:
+    files = {
+        p.stem
+        for p in (_REPO / "cards").rglob("*.json")
+        if "official" not in p.parts
+    }
+    decks_dir = _decks_dir()
+    for stem in PRO:
+        path = decks_dir / f"{stem}.json"
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        assert isinstance(raw, dict), path.name
+        total = 0
+        for cid, n in raw.items():
+            assert cid in files, f"{path.name}: {cid} has no file under cards/"
+            total += int(n)
+        assert total == 40, f"{path.name} sums to {total}"
+
+
+def test_gen_ui_catalog_skips_sidecar_stems() -> None:
+    """Deck menu copies oracle JSON except sidecars `py/meta_decks.py` knows."""
+    src = (_REPO / "tools" / "gen-ui-catalog.mjs").read_text(encoding="utf-8")
+    assert "SIDECAR_STEMS" in src
+    for stem in SIDECARS:
+        assert f'"{stem}"' in src
+    decks_dir = _decks_dir()
+    stems = [
+        p.stem
+        for p in sorted(decks_dir.glob("*.json"))
+        if p.stem not in SIDECARS
+    ]
+    assert "POOLS" not in stems
+    assert "meta-pool" not in stems
+    assert "abyss-pool" in stems
+    assert "pro-forest-lind" in stems
+    assert "wgp-forest-combo" in stems
+    assert set(stems) == set(_on_disk_stems())
+
+
+def test_pro_decks_load_ready_in_engine(db) -> None:
+    import arena
+
+    from tests.conftest import load_deck
+
+    decks_dir = _decks_dir()
+    loaded = [load_deck(decks_dir / f"{stem}.json") for stem in PRO]
+    assert len(loaded) == 3
+    for deck in loaded:
+        arena.deck_fingerprint(deck)
+    g = arena.Game(db, 42, loaded[0], loaded[1], first="a")
+    full = g.full()
+    for side in ("a", "b"):
+        p = full["players"][side]
+        n = len(p["deck"]) + len(p["hand"])
+        assert n == 40, f"side {side}: {n} cards in deck+hand"
+
+
+def _catalog() -> dict:
+    raw = json.loads((_REPO / "cards" / "official" / "catalog.json").read_text(encoding="utf-8"))
+    return {
+        cid: rec
+        for cid, rec in raw.items()
+        if isinstance(rec, dict) and rec.get("id")
+    }
+
+
+def _authored_card_ids() -> set[str]:
+    return {
+        p.stem
+        for p in (_REPO / "cards").rglob("*.json")
+        if "official" not in p.parts
+    }
+
+
+def test_wgp_decks_sum_40_rotation_legal_and_supported() -> None:
+    from collections import Counter
+
+    catalog = _catalog()
+    files = _authored_card_ids()
+    decks_dir = _decks_dir()
+    for stem in WGP:
+        path = decks_dir / f"{stem}.json"
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        assert isinstance(raw, dict), path.name
+        assert "10131320" not in raw, f"{path.name} must use reprint Stormy Blast 10831310"
+        names: Counter[str] = Counter()
+        classes: set[str] = set()
+        total = 0
+        for cid, n in raw.items():
+            count = int(n)
+            assert count > 0, f"{path.name}: {cid} count {count}"
+            rec = catalog.get(cid)
+            assert rec is not None, f"{path.name}: {cid} missing from committed catalogue"
+            assert rec.get("rotation"), (
+                f"{path.name}: {cid} {rec.get('name')} is not Rotation-legal"
+            )
+            assert cid in files, f"{path.name}: {cid} has no file under cards/"
+            names[str(rec.get("name") or cid)] += count
+            classes.add(str(rec.get("class") or ""))
+            total += count
+        assert total == 40, f"{path.name} sums to {total}"
+        over = {name: n for name, n in names.items() if n > 3}
+        assert not over, f"{path.name} exceeds 3 copies of a name: {over}"
+        non_neutral = {c for c in classes if c not in ("", "neutral")}
+        assert len(non_neutral) == 1, f"{path.name} classes {classes}"
+
+
+def test_wgp_decks_load_ready_in_engine(db) -> None:
+    import arena
+
+    from tests.conftest import load_deck
+
+    decks_dir = _decks_dir()
+    loaded = [load_deck(decks_dir / f"{stem}.json") for stem in WGP]
+    assert len(loaded) == 14
+    for deck in loaded:
+        arena.deck_fingerprint(deck)
+    g = arena.Game(db, 42, loaded[0], loaded[1], first="a")
+    full = g.full()
+    for side in ("a", "b"):
+        p = full["players"][side]
+        n = len(p["deck"]) + len(p["hand"])
+        assert n == 40, f"side {side}: {n} cards in deck+hand"
+
+
+def test_ui_menu_stems_are_rotation_legal_wgp_first() -> None:
+    """Menu rule: Rotation-legal lists only; wgp pool order, then the rest as today."""
+    catalog = _catalog()
+    legal: list[str] = []
+    for stem in _on_disk_stems():
+        raw = json.loads((_decks_dir() / f"{stem}.json").read_text(encoding="utf-8"))
+        if raw and all((catalog.get(cid) or {}).get("rotation") for cid in raw):
+            legal.append(stem)
+    rest = sorted(s for s in legal if s not in WGP)
+    assert legal
+    assert [s for s in WGP if s in legal] == WGP
+    assert rest == [
+        "basic-forest",
+        "basic-portal",
+        "basic-rune",
+        "meta-dragon-aggro",
+        "meta-rune-crystal",
+    ]
+    assert set(WGP + rest) == set(legal)
+    src = (_REPO / "tools" / "deck-menu.mjs").read_text(encoding="utf-8")
+    assert "deckIsRotationLegal" in src
+    assert "rec.rotation" in src
+    gen = (_REPO / "tools" / "gen-ui-catalog.mjs").read_text(encoding="utf-8")
+    assert "buildMenuEntries" in gen
+    assert "deck-menu.mjs" in gen
+
+
+def test_wgp_ordered_pairs_one_seeded_random_game(db) -> None:
+    """One random game for each of the 14 × 14 ordered pairs; no panic."""
+    import arena
+
+    from tests.conftest import load_deck
+
+    decks_dir = _decks_dir()
+    loaded = {stem: load_deck(decks_dir / f"{stem}.json") for stem in WGP}
+    for i, a in enumerate(WGP):
+        for j, b in enumerate(WGP):
+            seed = 10_000 + i * len(WGP) + j
+            r = arena.play_random(db, seed, loaded[a], loaded[b], first="a")
+            assert r["winner"] in ("a", "b", None), f"{a} vs {b} seed={seed}: {r}"
+            assert r["actions"] >= 0, f"{a} vs {b} seed={seed}: {r}"

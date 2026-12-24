@@ -52,6 +52,7 @@ export type RenderHooks = {
   onNewGame: () => void;
   onRematchSame: () => void;
   onRematchNew: () => void;
+  onReviewTurns?: () => void;
   onUndo: () => void;
   pending: Pending;
   setPending: (p: Pending) => void;
@@ -1174,9 +1175,40 @@ export function elForChooseOption(opt: unknown): HTMLElement | null {
   return null;
 }
 
+/** The legal choice for a tapped card in hand: exactly this copy, not just this card. */
+function chooseHandCard(
+  legal: NeutralAction[],
+  player: PlayerId,
+  handPos: number,
+  nameChoice: (index: number) => NeutralAction | null,
+): NeutralAction | null {
+  const node = currentChoiceNode;
+  if (!node) return null;
+  let index: number;
+  if ("fuse_partners" in node) {
+    if (player !== currentChoicePlayer || node.fuse_partners.picked.includes(handPos)) return null;
+    index = node.fuse_partners.options.indexOf(handPos);
+  } else {
+    index = nodeTargetOptions(node).findIndex(
+      (o) => "hand" in o && o.hand.player === player && o.hand.pos === handPos,
+    );
+  }
+  const named = index >= 0 ? nameChoice(index) : null;
+  if (!named || !("choose" in named)) return null;
+  const want = named.choose.option as { card?: string; hand_pos?: number };
+  return (
+    legal.find((a) => {
+      if (!("choose" in a) || typeof a.choose.option !== "object") return false;
+      const o = a.choose.option as { card?: string; hand_pos?: number };
+      return o.card != null && o.card === want.card && o.hand_pos === want.hand_pos;
+    }) ?? null
+  );
+}
+
 export function chooseActionForElement(
   legal: NeutralAction[],
   el: HTMLElement,
+  nameChoice: (index: number) => NeutralAction | null,
 ): NeutralAction | null {
   const player = el.dataset.player as PlayerId | undefined;
   const slot = el.dataset.slot != null ? Number(el.dataset.slot) : undefined;
@@ -1226,6 +1258,11 @@ export function chooseActionForElement(
     }
   }
 
+  if (player && typeof handPos === "number" && el.closest(".hand-zone")) {
+    const exact = chooseHandCard(legal, player, handPos, nameChoice);
+    if (exact) return exact;
+  }
+
   return (
     legal.find((a) => {
       if (!("choose" in a)) return false;
@@ -1272,13 +1309,25 @@ function renderTerminal(full: FullState, hooks: RenderHooks): void {
         <button type="button" id="rematchSameSeedBtn">Rematch (same seed)</button>
         <button type="button" id="rematchNewSeedBtn">Rematch (new seed)</button>
         <button type="button" id="newGameFromOver">New Game</button>
+        <button type="button" id="reviewTurnsBtn" hidden>Review my turns</button>
       </div>
     </div>`;
     document.body.appendChild(overlay);
     overlay.querySelector("#newGameFromOver")?.addEventListener("click", () => hooks.onNewGame());
     overlay.querySelector("#rematchSameSeedBtn")?.addEventListener("click", () => hooks.onRematchSame());
     overlay.querySelector("#rematchNewSeedBtn")?.addEventListener("click", () => hooks.onRematchNew());
+    overlay.querySelector("#reviewTurnsBtn")?.addEventListener("click", () => hooks.onReviewTurns?.());
   }
+  let reviewBtn = overlay.querySelector<HTMLButtonElement>("#reviewTurnsBtn");
+  if (!reviewBtn) {
+    reviewBtn = document.createElement("button");
+    reviewBtn.type = "button";
+    reviewBtn.id = "reviewTurnsBtn";
+    reviewBtn.textContent = "Review my turns";
+    overlay.querySelector(".gameover-actions")?.appendChild(reviewBtn);
+    reviewBtn.addEventListener("click", () => hooks.onReviewTurns?.());
+  }
+  reviewBtn.hidden = !hooks.onReviewTurns;
   const title = document.getElementById("gameOverTitle");
   if (title) {
     title.textContent =

@@ -87,7 +87,13 @@ fn banish_all_other_followers_removes_every_other_body() {
 // ----- E15 -----
 
 fn sloth_scripted(picks: Vec<Pick>) -> Result<arena_engine::State, Illegal> {
-    let db = load_db();
+    sloth_scripted_with(load_db(), picks)
+}
+
+fn sloth_scripted_with(
+    db: arena_engine::CardDb,
+    picks: Vec<Pick>,
+) -> Result<arena_engine::State, Illegal> {
     let mut st = started(&db, 4);
     let me = PlayerId::A;
     let opp = PlayerId::B;
@@ -135,7 +141,8 @@ fn sloth_scripted_slot0_then_slot0_replays() {
 fn sloth_scripted_slot0_then_slot1_replays_as_raw_alias() {
     // M1 traces numbered random_target by raw slot. After the first body
     // dies, survivor index 0 is raw slot 1; both labels map to that body.
-    let st = sloth_scripted(vec![
+    // Recording order: since E48 the first body leaves the field at once.
+    let picks = vec![
         Pick {
             what: PickWhat::RandomTarget,
             among: None,
@@ -146,8 +153,9 @@ fn sloth_scripted_slot0_then_slot1_replays_as_raw_alias() {
             among: None,
             chose: PickChose::Slot { slot: 1 },
         },
-    ])
-    .expect("slot0 then raw slot1 alias");
+    ];
+    let st = sloth_scripted_with(with_rules_before_2026_12_24(load_db()), picks)
+        .expect("slot0 then raw slot1 alias");
     assert_eq!(field_count(&st, PlayerId::B), 0);
 }
 

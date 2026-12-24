@@ -2482,6 +2482,9 @@
                 "followerStrike",
                 "clash"
               ]
+            },
+            "activate": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -3700,6 +3703,9 @@
             },
             "filter": {
               "$ref": "#/$defs/Filter"
+            },
+            "other": {
+              "type": "boolean"
             },
             "printed": {
               "type": "string",

@@ -1,10 +1,40 @@
 import { expect, test } from "@playwright/test";
 import { MAX_TURN_GUARD_MS } from "../src/max-turn-guard.ts";
-import { MAX_POLICY_LABEL } from "../src/policy-labels.ts";
+import {
+  FULL_STRENGTH_TIME_HINT,
+  MAX_POLICY_LABEL,
+  stripPlanFollowKeys,
+} from "../src/policy-labels.ts";
+import { readServeSpecs } from "./pool-determinism-helpers.ts";
 
 test("Max guard is six minutes; menu label describes today's Max", () => {
   expect(MAX_TURN_GUARD_MS).toBe(360_000);
-  expect(MAX_POLICY_LABEL).toBe("Max (very slow, up to about five minutes per turn)");
+  expect(MAX_POLICY_LABEL).toBe("Max (slow, up to about two minutes per turn)");
+  expect(FULL_STRENGTH_TIME_HINT).toMatch(/May use up to about \d+ seconds of wall time per turn\./);
+});
+
+test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
+  const served =
+    "h0:nodes=64000,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1,k=16";
+  const stripped = stripPlanFollowKeys(served);
+  expect(stripped).toBe("h0:nodes=64000,k=16");
+  expect(stripped.includes("plans=")).toBe(false);
+  expect(stripped.includes("rounds=")).toBe(false);
+  expect(stripped.includes("roundbot=")).toBe(false);
+  expect(stripped.includes("bestof=")).toBe(false);
+  expect(stripPlanFollowKeys("h0:nodes=100,bestof=2,bestofk=8,bestofre=0")).toBe("h0:nodes=100");
+  expect(stripPlanFollowKeys("h0")).toBe("h0");
+  expect(stripPlanFollowKeys("random")).toBe("random");
+  const { strong, strongNoPlans } = readServeSpecs();
+  expect(strong).toContain("plans=16");
+  expect(strong).toContain("rounds=2");
+  expect(strongNoPlans).toBe(stripPlanFollowKeys(strong));
+  expect(strongNoPlans.includes("plans=")).toBe(false);
+  expect(strongNoPlans.includes("rounds=")).toBe(false);
+  expect(strongNoPlans.includes("roundbot=")).toBe(false);
+  expect(strongNoPlans).toContain("nodes=64000");
+  expect(strongNoPlans).toContain("hand=h0-hand-v1");
+  expect(strongNoPlans).toContain("endpts=h0-endpts-v3");
 });
 
 test("Max turn guard switches to Full strength after threshold", async ({ page }) => {
@@ -36,11 +66,26 @@ test("Max turn guard switches to Full strength after threshold", async ({ page }
     ([policy, phase]) => window.__arena!.decisionPolicyForMenu(policy, phase),
     [max, "main"] as const,
   );
-  expect(over).toBe(strong);
+  const fallback = stripPlanFollowKeys(strong);
+  expect(fallback.includes("plans=")).toBe(false);
+  expect(fallback.includes("rounds=")).toBe(false);
+  expect(over).toBe(fallback);
 
   const mulligan = await page.evaluate(
     ([policy, phase]) => window.__arena!.decisionPolicyForMenu(policy, phase),
     [max, "mulligan"] as const,
   );
   expect(mulligan).toBe(max);
+});
+
+test("Full strength tooltip names think time; Max stays slower than Full", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
+  const strong = await page.evaluate(() => window.__arena!.servedStrong());
+  const max = await page.evaluate(() => window.__arena!.servedMax());
+  const fullTitle = await page.locator(`#vsBotPolicy option[value="${strong}"]`).getAttribute("title");
+  const maxTitle = await page.locator(`#vsBotPolicy option[value="${max}"]`).getAttribute("title");
+  expect(fullTitle).toContain(FULL_STRENGTH_TIME_HINT);
+  expect(maxTitle).toContain("Slower than Full strength");
+  expect(maxTitle).toContain("may use up to about two minutes of wall time per turn");
 });

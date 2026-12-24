@@ -329,11 +329,11 @@ fn construct_op_pp() {
 
 #[test]
 fn construct_op_ep() {
-    // no-op engine: ep stays at the starting 2
+    // no-op engine: ep stays at 0
     let (db, mut st) = db_st();
-    let before = st.player(PlayerId::A).ep;
+    st.player_mut(PlayerId::A).ep = 0;
     cast(&db, &mut st, "89200230");
-    assert_eq!(st.player(PlayerId::A).ep, before + 2);
+    assert_eq!(st.player(PlayerId::A).ep, 2);
 }
 
 #[test]
@@ -628,11 +628,11 @@ fn construct_op_draw_player_opponent() {
 
 #[test]
 fn construct_op_ep_action_gain() {
-    // no-op engine: ep unchanged
+    // no-op engine: ep unchanged. Gain 3 from 0 stops at the maximum of 2.
     let (db, mut st) = db_st();
-    let before = st.player(PlayerId::A).ep;
+    st.player_mut(PlayerId::A).ep = 0;
     cast(&db, &mut st, "89200480");
-    assert_eq!(st.player(PlayerId::A).ep, before + 3);
+    assert_eq!(st.player(PlayerId::A).ep, 2);
 }
 
 #[test]
@@ -1099,8 +1099,8 @@ fn construct_op_removeAbilities_on_enhance() {
     play(&db, &mut st, h);
     assert_eq!(
         a_hp(&st),
-        18,
-        "enhance stripped: fanfare+enter = 2, not enhance 5"
+        17,
+        "enhance stripped: fanfare, enter and \"whenever an allied follower enters\" = 3, not enhance 5"
     );
 }
 

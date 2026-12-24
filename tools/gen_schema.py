@@ -643,6 +643,7 @@ def effect_schema():
         }, ["select"]),
         leaf("replicate", {
             "ability": {"enum": REPLICATE_KEYS},
+            "activate": {"type": "boolean"},
         }, ["ability"]),
         leaf("invoke", {}, []),
         leaf("spellboostHand", {
@@ -750,6 +751,7 @@ def trigger_extras():
             "on": {"const": "when"},
             "event": {"enum": EVENTS},
             "filter": {"$ref": "#/$defs/Filter"},
+            "other": {"type": "boolean"},
             **base,
         },
         required=["on", "event", "printed", "effects"],

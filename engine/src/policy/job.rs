@@ -1,6 +1,8 @@
 //! H0 decision job: one `choose` split into steps for multi-instance wasm workers.
 
 pub(crate) mod bestof;
+pub(crate) mod plans;
+pub(crate) mod rounds;
 
 use std::collections::HashMap;
 
@@ -9,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{acting_player, Action};
 use crate::apply::legal_actions;
 use crate::db::CardDb;
-use crate::determinize::{determinize_block, OpenStats};
+use crate::determinize::{determinize_block_hand, OpenStats};
 use crate::ids::PlayerId;
 use crate::policy::AnyPolicy;
 use crate::rng::{policy_rng, Xoshiro256ss};
@@ -31,7 +33,7 @@ use super::{
     all_cands_lost, consensus_lethal, finite, kill_det_on_roots, kill_roll_on_roots, line_key,
     one_ply, own_fuse_partners, root_agg, root_agg_spread, search_own, search_world,
     tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade, try_lost_rerank,
-    try_take_kill, useful_action, Alloc, Deal, Info, SearchStats, WorldSearchResult, H0,
+    try_take_kill, useful_action, Alloc, Deal, Info, PairCut, SearchStats, WorldSearchResult, H0,
 };
 
 /// Run one full [`H0::choose`] (in-process).
@@ -499,6 +501,7 @@ fn pick_after_world_merge(
                 wbase_used,
                 root_world_seeds,
                 h.hread_deal(),
+                h.hand_deal(),
                 db,
                 roots,
                 state,
@@ -558,6 +561,9 @@ fn pick_after_world_merge(
     h.stats.unscored += unscored_inc;
     h.stats.accum(&xsoft_stats);
     h.last_value = Some(pick_last_value);
+    if lost_rerank_rec.is_some() {
+        h.plans_block_look = true;
+    }
     if let Some(rec) = explain_rec {
         rec.chosen_index = chosen;
         let did_lost_rerank = lost_rerank_rec.is_some();
@@ -601,8 +607,11 @@ pub(super) fn run_h0_decision_mode(
 ) -> usize {
     h.last_value = None;
     h.last_path = None;
+    h.last_line = None;
+    h.plans_block_look = false;
     prof::reset_decision();
     super::reset_eval_scratch();
+    h.bind_endpts_base(db, state, acting_player(state));
     if mode != JobExecMode::ViaJobPostKill {
         h.stats.decisions += 1;
     }
@@ -610,6 +619,8 @@ pub(super) fn run_h0_decision_mode(
     if recording {
         h.explain = None;
     }
+    // Shared across first moves of a world (and across worlds in job
+    // mode, as today). Not per pair: ocut must not split this table.
     let mut shared_table = if h.info != Info::All {
         h.tt.then(HashMap::new)
     } else {
@@ -619,27 +630,32 @@ pub(super) fn run_h0_decision_mode(
         if let Some(ix) = bestof::try_bestof_choose(h, db, state, legal, rng) {
             return ix;
         }
+        if let Some(ix) = plans::try_plans_follow(h, db, state, legal, recording) {
+            return ix;
+        }
     }
     if legal.len() <= 1 {
+        plans::drop_plans_on_shortcut(h);
         if recording {
             let mut rec =
                 ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
             rec.chosen_index = 0;
             rec.tie_set = vec![0];
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::SingleLegal);
         return 0;
     }
     if matches!(state.phase, Phase::Mulligan { .. }) {
+        plans::drop_plans_on_shortcut(h);
         let idx = h.choose_mulligan(db, state, legal, rng);
         if recording {
             let mut rec = ExplainRecord::new(ChoosePath::Mulligan, 0, h.node_cap, h.alloc_label());
             rec.chosen_index = idx;
             rec.tie_set = vec![idx];
             rec.mull = h.take_pending_mull_explain();
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::Mulligan);
@@ -685,37 +701,41 @@ pub(super) fn run_h0_decision_mode(
                 p.wbase_reused,
             ),
             Err(JobStep::Done { index, value }) => {
+                plans::drop_plans_on_shortcut(h);
                 h.last_value = value;
                 h.last_path = Some(ChoosePath::SingleLegal);
                 return index as usize;
             }
             Err(_) => {
+                plans::drop_plans_on_shortcut(h);
                 h.last_path = Some(ChoosePath::SingleLegal);
                 return 0;
             }
         }
     };
     if cand.is_empty() {
+        plans::drop_plans_on_shortcut(h);
         if recording {
             let mut rec =
                 ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
             rec.chosen_index = 0;
             rec.tie_set = vec![0];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::SingleLegal);
         return 0;
     }
     if cand.len() == 1 {
+        plans::drop_plans_on_shortcut(h);
         if recording {
             let mut rec =
                 ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
             rec.chosen_index = cand[0];
             rec.tie_set = vec![cand[0]];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         h.last_path = Some(ChoosePath::SingleLegal);
@@ -728,7 +748,7 @@ pub(super) fn run_h0_decision_mode(
         rec.wbase = wbase_used;
         rec.wbase_reused = wbase_reused;
         rec.fuse_dropped = fuse_dropped;
-        h.stamp_explain_deal(&mut rec, deal_seed);
+        h.stamp_explain_deal(&mut rec, deal_seed, state);
         Some(rec)
     } else {
         None
@@ -782,6 +802,7 @@ pub(super) fn run_h0_decision_mode(
             }
         };
         if let Some((idx, path)) = kill {
+            plans::drop_plans_on_shortcut(h);
             h.last_value = Some(h.wv);
             h.last_path = Some(path);
             if let Some(rec) = &mut explain_rec {
@@ -822,7 +843,8 @@ pub(super) fn run_h0_decision_mode(
     // apply) was the 8× regression vs pre-R2 greedy. Immediate wins are
     // still taken; constructed lethals use `H0::default()`.
     let mut lethal_spent = None;
-    let pick = if h.depth <= 2 {
+    let mut plan_pairs = Vec::new();
+    let mut pick = if h.depth <= 2 {
         if let Some(rec) = &mut explain_rec {
             rec.path = ChoosePath::OnePly;
         }
@@ -900,11 +922,12 @@ pub(super) fn run_h0_decision_mode(
             let mut attempted = 0u64;
             let nodes_after_lethal = nodes;
             let mut cap_exhausted = false;
+            let mut world_results: Vec<WorldSearchResult> = Vec::new();
             if h.alloc == Alloc::World {
                 let leftover = h.node_cap.saturating_sub(nodes_after_lethal);
                 let base = leftover / k;
                 let extra = leftover % k;
-                let mut world_results: Vec<WorldSearchResult> = Vec::with_capacity(roots.len());
+                world_results.reserve(roots.len());
                 let run_world = |r: usize| {
                     let world_budget = base + if (r as u32) < extra { 1 } else { 0 };
                     search_world(
@@ -925,6 +948,7 @@ pub(super) fn run_h0_decision_mode(
                         h.horizon,
                         h.hres,
                         recording,
+                        h.plans > 0,
                     )
                 };
                 #[cfg(not(target_arch = "wasm32"))]
@@ -984,6 +1008,7 @@ pub(super) fn run_h0_decision_mode(
                         None
                     };
                     let root_key = line_key(root);
+                    let mut pair = PairCut::fresh();
                     for (j, a) in subset.iter().enumerate() {
                         if nodes >= h.node_cap {
                             let skipped = (subset.len() - j) as u64
@@ -1041,10 +1066,14 @@ pub(super) fn run_h0_decision_mode(
                         if let Some(t) = tracker.as_mut() {
                             t.push(a.clone());
                         }
+                        if !eval.ocut_no_reset {
+                            pair = PairCut::fresh();
+                        }
                         let v = if s.winner == Some(me) {
                             if let Some(t) = tracker.as_mut() {
                                 t.set_leaf(eval.wv, PvEnd::Terminal, &s);
                             }
+                            pair.note_exact(eval.wv);
                             eval.wv
                         } else {
                             let line = vec![root_key, line_key(&s)];
@@ -1067,6 +1096,7 @@ pub(super) fn run_h0_decision_mode(
                                 odepth,
                                 obeam,
                                 &mut dec_stats,
+                                &mut pair,
                                 if h.info == Info::All {
                                     root_table.as_mut()
                                 } else {
@@ -1123,7 +1153,7 @@ pub(super) fn run_h0_decision_mode(
                 0
             };
 
-            pick_after_world_merge(
+            let chosen = pick_after_world_merge(
                 h,
                 db,
                 state,
@@ -1148,9 +1178,45 @@ pub(super) fn run_h0_decision_mode(
                 &mut explain_rec,
                 &mut explain_cands,
                 &mut dec_stats,
-            )
+            );
+            if h.plans > 0 {
+                plan_pairs = plans::collect_plan_pairs(&world_results, &acc, &n, &worst, &best, h);
+            }
+            if h.capture_line {
+                h.last_line = None;
+                if let Some(j) = cand.iter().position(|&i| i == chosen) {
+                    for wr in &world_results {
+                        if let Some(Some(pv)) = wr.plan_pvs.get(j) {
+                            h.last_line = Some(pv.clone());
+                            break;
+                        }
+                    }
+                }
+            }
+            chosen
         }
     };
+    if h.plans > 0 {
+        pick = plans::after_search(
+            h,
+            db,
+            state,
+            legal,
+            rng,
+            me,
+            pick,
+            &plan_pairs,
+            &subset,
+            &cand,
+            &root_world_seeds,
+            deal_seed,
+        );
+        if let Some(pe) = h.plans_runtime.last_explain().cloned() {
+            if let Some(rec) = &mut explain_rec {
+                rec.plans = Some(pe);
+            }
+        }
+    }
     h.stats.nodes += u64::from(nodes);
     if nodes >= h.node_cap {
         h.stats.cap_hits += 1;
@@ -1203,6 +1269,8 @@ pub struct WorldOutcome {
     pub attempted: u64,
     pub skipped_worlds: u64,
     pub stats: SearchStats,
+    #[serde(default)]
+    pub plan_pvs: Vec<Option<Vec<String>>>,
 }
 
 impl WorldOutcome {
@@ -1217,11 +1285,25 @@ impl WorldOutcome {
             attempted: wr.attempted,
             skipped_worlds: wr.skipped_worlds,
             stats: wr.stats.clone(),
+            plan_pvs: wr
+                .plan_pvs
+                .iter()
+                .map(|opt| {
+                    opt.as_ref().map(|acts| {
+                        acts.iter()
+                            .map(|a| {
+                                bestof::encode_engine_action(a).unwrap_or_else(|_| "null".into())
+                            })
+                            .collect()
+                    })
+                })
+                .collect(),
         }
     }
 
     fn to_search_result(&self) -> WorldSearchResult {
         WorldSearchResult {
+            r: self.r as usize,
             acc: self.acc_bits.iter().map(|b| f32_from_bits(*b)).collect(),
             n: self.n.clone(),
             worst: self.worst_bits.iter().map(|b| f32_from_bits(*b)).collect(),
@@ -1235,16 +1317,50 @@ impl WorldOutcome {
             attempted: self.attempted,
             skipped_worlds: self.skipped_worlds,
             explain: Vec::new(),
+            plan_pvs: self
+                .plan_pvs
+                .iter()
+                .map(|opt| {
+                    opt.as_ref().map(|acts| {
+                        acts.iter()
+                            .filter_map(|s| bestof::decode_engine_action(s).ok())
+                            .collect()
+                    })
+                })
+                .collect(),
         }
     }
 }
 
+/// One look (or later stage) task: plan index × world → `f32`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlanTask {
+    pub stage: u32,
+    pub plan: u32,
+    pub world: u32,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum JobStep {
-    Done { index: u32, value: Option<f32> },
-    Kill { roll: bool },
+    Done {
+        index: u32,
+        value: Option<f32>,
+    },
+    Kill {
+        roll: bool,
+    },
     AwaitRoll,
-    Worlds { budgets: Vec<u32> },
+    Worlds {
+        budgets: Vec<u32>,
+    },
+    /// Compare candidate plans in fresh worlds (`plans>0`). `provide_tasks` continues.
+    Tasks {
+        stage: u32,
+        plan_seed: u64,
+        /// Engine-action JSON strings, one list per candidate.
+        plans: Vec<Vec<String>>,
+        tasks: Vec<PlanTask>,
+    },
 }
 
 impl JobStep {
@@ -1261,6 +1377,7 @@ enum JobDrive {
     KillDet,
     AwaitRoll,
     Worlds,
+    Tasks,
     Done,
 }
 
@@ -1288,6 +1405,23 @@ pub struct H0Job {
     done_value: Option<f32>,
     det_kill_attempted: bool,
     pending_kill_roll: Option<KillRollOutcome>,
+    rng: Option<Xoshiro256ss>,
+    look: Option<plans::JobLook>,
+    rounds: Option<rounds::JobRounds>,
+    carried: Option<Vec<Action>>,
+    held_explain: Option<ExplainRecord>,
+    search_pick: Option<usize>,
+}
+
+fn encode_plan_lists(plans: &[Vec<Action>]) -> Vec<Vec<String>> {
+    plans
+        .iter()
+        .map(|p| {
+            p.iter()
+                .map(|a| bestof::encode_engine_action(a).unwrap_or_else(|_| "null".into()))
+                .collect()
+        })
+        .collect()
 }
 
 pub(crate) fn job_rng(seed: u64, skip: u32) -> Xoshiro256ss {
@@ -1358,7 +1492,7 @@ fn prepare_roots(
             rec.chosen_index = 0;
             rec.tie_set = vec![0];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         return Err(JobStep::done(0, None));
@@ -1370,7 +1504,7 @@ fn prepare_roots(
             rec.chosen_index = cand[0];
             rec.tie_set = vec![cand[0]];
             rec.fuse_dropped = fuse_dropped;
-            h.stamp_explain_deal(&mut rec, None);
+            h.stamp_explain_deal(&mut rec, None, state);
             h.explain = Some(rec);
         }
         return Err(JobStep::done(cand[0], None));
@@ -1400,7 +1534,7 @@ fn prepare_roots(
     for (world, seed) in world_seeds.into_iter().enumerate() {
         if h.info == Info::Open {
             let mut open = OpenStats::default();
-            roots.push(determinize_block(
+            roots.push(determinize_block_hand(
                 state,
                 me,
                 seed,
@@ -1410,11 +1544,12 @@ fn prepare_roots(
                 Some(&mut open),
                 block,
                 h.hread_deal(),
+                h.hand_deal(),
             ));
             h.stats.open_hidden += u64::from(open.hidden);
             h.stats.open_hosts += u64::from(open.hosts);
         } else {
-            roots.push(determinize_block(
+            roots.push(determinize_block_hand(
                 state,
                 me,
                 seed,
@@ -1424,6 +1559,7 @@ fn prepare_roots(
                 None,
                 block,
                 h.hread_deal(),
+                h.hand_deal(),
             ));
         }
     }
@@ -1522,6 +1658,7 @@ fn job_explain_shortcut(
     chosen: usize,
     nodes: u32,
     lethal_spent: Option<u32>,
+    state: &State,
 ) {
     if !h.explain_armed {
         return;
@@ -1530,7 +1667,7 @@ fn job_explain_shortcut(
     rec.wbase = prep.wbase_used;
     rec.wbase_reused = prep.wbase_reused;
     rec.fuse_dropped = prep.fuse_dropped;
-    h.stamp_explain_deal(&mut rec, prep.deal_seed);
+    h.stamp_explain_deal(&mut rec, prep.deal_seed, state);
     rec.chosen_index = chosen;
     rec.tie_set = vec![chosen];
     rec.nodes = nodes;
@@ -1699,6 +1836,7 @@ pub fn world_skip(
     let mut h = parse_h0_spec(spec)?;
     h.threads = 1;
     super::reset_eval_scratch();
+    h.bind_endpts_base(db, state, acting_player(state));
     let legal = legal_actions(db, state);
     let mut rng = job_rng(seed, skip);
     let prep = prepare_roots(&mut h, db, state, &legal, &mut rng).map_err(|e| {
@@ -1731,6 +1869,7 @@ pub fn world_skip(
         h.horizon,
         h.hres,
         h.explain_armed,
+        h.plans > 0,
     );
     Ok(WorldOutcome::from_wr(r as u32, &wr))
 }
@@ -1780,7 +1919,7 @@ impl H0Job {
         let (idx, lv, path, nodes, lethal_spent) =
             post_kill_shortcut(h, db, &self.state, &self.legal, &prep)?;
         h.last_value = lv;
-        job_explain_shortcut(h, &prep, path, idx, nodes, lethal_spent);
+        job_explain_shortcut(h, &prep, path, idx, nodes, lethal_spent, &self.state);
         apply_decision_tail(h, nodes, lethal_spent, &mut self.dec_stats, None);
         self.done_index = Some(idx);
         self.done_value = lv;
@@ -1835,6 +1974,7 @@ impl H0Job {
         let mut h = parse_h0_spec(spec.trim())?;
         h.threads = 1;
         super::reset_eval_scratch();
+        h.bind_endpts_base(db, state, acting_player(state));
         let legal = legal_actions(db, state);
         let mut rng = job_rng(seed, skip);
         h.last_value = None;
@@ -1845,7 +1985,7 @@ impl H0Job {
                     ExplainRecord::new(ChoosePath::SingleLegal, 0, h.node_cap, h.alloc_label());
                 rec.chosen_index = 0;
                 rec.tie_set = vec![0];
-                h.stamp_explain_deal(&mut rec, None);
+                h.stamp_explain_deal(&mut rec, None, state);
                 h.explain = Some(rec);
             }
             return Ok((
@@ -1861,7 +2001,7 @@ impl H0Job {
                 rec.chosen_index = idx;
                 rec.tie_set = vec![idx];
                 rec.mull = h.take_pending_mull_explain();
-                h.stamp_explain_deal(&mut rec, None);
+                h.stamp_explain_deal(&mut rec, None, state);
                 h.explain = Some(rec);
             }
             return Ok((
@@ -1874,7 +2014,7 @@ impl H0Job {
             Ok(p) => p,
             Err(step) => {
                 let JobStep::Done { index, value } = step else {
-                    return Err("unexpected step".into());
+                    return Err("unexpected step from prepare_roots".into());
                 };
                 return Ok((
                     H0Job::terminal(h, state, legal, seed, index as usize, value),
@@ -1911,6 +2051,12 @@ impl H0Job {
             done_value: None,
             det_kill_attempted: false,
             pending_kill_roll: None,
+            rng: Some(rng),
+            look: None,
+            rounds: None,
+            carried: None,
+            held_explain: None,
+            search_pick: None,
         };
         let step = if needs_kill {
             JobStep::Kill {
@@ -1955,6 +2101,12 @@ impl H0Job {
             done_value: value,
             det_kill_attempted: false,
             pending_kill_roll: None,
+            rng: None,
+            look: None,
+            rounds: None,
+            carried: None,
+            held_explain: None,
+            search_pick: None,
         }
     }
 
@@ -2109,7 +2261,7 @@ impl H0Job {
             rec.wbase = self.wbase_used;
             rec.wbase_reused = self.wbase_reused;
             rec.fuse_dropped = self.fuse_dropped;
-            h.stamp_explain_deal(&mut rec, self.deal_seed);
+            h.stamp_explain_deal(&mut rec, self.deal_seed, &self.state);
             rec.path = ChoosePath::Search;
             rec.nodes_lethal = self.lethal_spent.unwrap_or(0);
             Some(rec)
@@ -2175,6 +2327,79 @@ impl H0Job {
             &mut explain_cands,
             &mut self.dec_stats,
         );
+        let wants_look =
+            h.plans > 0 && matches!(h.last_path, Some(ChoosePath::Search)) && !h.plans_block_look;
+        let _ = h;
+        if wants_look {
+            let plan_seed = self.rng.as_mut().map(|r| r.next_u64()).unwrap_or(0);
+            let pairs = {
+                let h = self.owned.as_ref().unwrap();
+                plans::collect_plan_pairs(&world_results, &acc, &n, &worst, &best, h)
+            };
+            let carried = self.carried.take();
+            let me = self.me;
+            let look_res = {
+                let h = self.owned.as_mut().unwrap();
+                plans::begin_job_look(
+                    h,
+                    db,
+                    &self.state,
+                    me,
+                    &pairs,
+                    &self.subset,
+                    &self.cand,
+                    &self.legal,
+                    idx,
+                    plan_seed,
+                    carried,
+                    &self.root_world_seeds,
+                    self.deal_seed,
+                )
+            };
+            match look_res {
+                Err(pick) => {
+                    let h = self.owned.as_mut().unwrap();
+                    if let Some(pe) = h.plans_runtime.last_explain().cloned() {
+                        if let Some(rec) = &mut explain_rec {
+                            rec.plans = Some(pe);
+                        }
+                    }
+                    apply_decision_tail(
+                        h,
+                        nodes,
+                        self.lethal_spent,
+                        &mut self.dec_stats,
+                        explain_rec,
+                    );
+                    self.done_index = Some(pick);
+                    self.done_value = h.last_value;
+                    self.drive = JobDrive::Done;
+                    return Ok(JobStep::done(pick, h.last_value));
+                }
+                Ok(mut look) => {
+                    let h = self.owned.as_mut().unwrap();
+                    apply_decision_tail(h, nodes, self.lethal_spent, &mut self.dec_stats, None);
+                    let tasks = look.next_tasks();
+                    let plan_seed = look.plan_seed();
+                    let plans = encode_plan_lists(&look.plan_actions());
+                    let stage = look.stage;
+                    self.look = Some(look);
+                    self.held_explain = explain_rec;
+                    self.search_pick = Some(idx);
+                    self.drive = JobDrive::Tasks;
+                    return Ok(JobStep::Tasks {
+                        stage,
+                        plan_seed,
+                        plans,
+                        tasks: tasks
+                            .into_iter()
+                            .map(|(plan, world)| PlanTask { stage, plan, world })
+                            .collect(),
+                    });
+                }
+            }
+        }
+        let h = self.owned.as_mut().unwrap();
         apply_decision_tail(
             h,
             nodes,
@@ -2186,5 +2411,170 @@ impl H0Job {
         self.done_value = h.last_value;
         self.drive = JobDrive::Done;
         Ok(JobStep::done(idx, h.last_value))
+    }
+
+    pub fn remaining_plan_steps(&self) -> Vec<(u64, Action)> {
+        self.owned
+            .as_ref()
+            .map(|h| h.plans_runtime.remaining_steps())
+            .unwrap_or_default()
+    }
+
+    /// Optional carried plan from [`PlansHost`] for this search.
+    pub fn set_carried(&mut self, plan: Vec<Action>) {
+        self.carried = Some(plan);
+    }
+
+    pub fn start_skip_carried(
+        db: &CardDb,
+        state: &State,
+        spec: &str,
+        seed: u64,
+        skip: u32,
+        carried: Option<Vec<Action>>,
+    ) -> Result<(H0Job, JobStep), String> {
+        let (mut job, step) = Self::start_skip(db, state, spec, seed, skip)?;
+        job.carried = carried;
+        Ok((job, step))
+    }
+
+    /// Feed look (or later-stage) values, in task order. `abort` ends the
+    /// current stage after this batch (Max turn guard).
+    pub fn provide_tasks(
+        &mut self,
+        db: &CardDb,
+        values: &[f32],
+        abort: bool,
+    ) -> Result<JobStep, String> {
+        if self.rounds.is_some() {
+            return self.provide_round_tasks(db, values, abort);
+        }
+        let look = self
+            .look
+            .as_mut()
+            .ok_or_else(|| "provide_tasks without an open look".to_string())?;
+        match look.provide(values, abort)? {
+            plans::LookAdvance::Tasks { stage, tasks } => {
+                let plan_seed = look.plan_seed();
+                let plans = encode_plan_lists(&look.plan_actions());
+                Ok(JobStep::Tasks {
+                    stage,
+                    plan_seed,
+                    plans,
+                    tasks: tasks
+                        .into_iter()
+                        .map(|(plan, world)| PlanTask { stage, plan, world })
+                        .collect(),
+                })
+            }
+            plans::LookAdvance::Choose => {
+                if !abort {
+                    if let Some(step) = self.try_begin_rounds() {
+                        return Ok(step);
+                    }
+                }
+                self.finish_look_choice(db, None)
+            }
+        }
+    }
+
+    fn try_begin_rounds(&mut self) -> Option<JobStep> {
+        let look = self.look.as_ref()?;
+        let h = self.owned.as_ref()?;
+        let mut jr = rounds::JobRounds::try_from_look(
+            h,
+            &self.state,
+            self.me,
+            look.cands().to_vec(),
+            look.look_result(),
+            look.plan_seed(),
+        )?;
+        let tasks = jr.next_tasks();
+        if tasks.is_empty() {
+            return None;
+        }
+        let plan_seed = jr.plan_seed();
+        let plans = encode_plan_lists(&jr.plan_actions());
+        let stage = rounds::ROUNDS_STAGE;
+        self.rounds = Some(jr);
+        Some(JobStep::Tasks {
+            stage,
+            plan_seed,
+            plans,
+            tasks: tasks
+                .into_iter()
+                .map(|(plan, world)| PlanTask { stage, plan, world })
+                .collect(),
+        })
+    }
+
+    fn provide_round_tasks(
+        &mut self,
+        db: &CardDb,
+        values: &[f32],
+        abort: bool,
+    ) -> Result<JobStep, String> {
+        let r = self
+            .rounds
+            .as_mut()
+            .ok_or_else(|| "provide_tasks without an open rounds".to_string())?;
+        match r.provide(values, abort)? {
+            plans::LookAdvance::Tasks { stage, tasks } => {
+                let plan_seed = r.plan_seed();
+                let plans = encode_plan_lists(&r.plan_actions());
+                Ok(JobStep::Tasks {
+                    stage,
+                    plan_seed,
+                    plans,
+                    tasks: tasks
+                        .into_iter()
+                        .map(|(plan, world)| PlanTask { stage, plan, world })
+                        .collect(),
+                })
+            }
+            plans::LookAdvance::Choose => {
+                let jr = self.rounds.take().unwrap();
+                let rr = jr.finish();
+                self.finish_look_choice(db, rr)
+            }
+        }
+    }
+
+    fn finish_look_choice(
+        &mut self,
+        db: &CardDb,
+        rounds: Option<rounds::RoundsResult>,
+    ) -> Result<JobStep, String> {
+        let look = self
+            .look
+            .take()
+            .ok_or_else(|| "finish look without an open look".to_string())?;
+        let me = self.me;
+        let roots = self.root_world_seeds.clone();
+        let deal = self.deal_seed;
+        let h = self.owned.as_mut().ok_or("provide_tasks needs h0")?;
+        let pick = plans::finish_job_look(
+            h,
+            db,
+            &self.state,
+            me,
+            &self.legal,
+            &look,
+            &roots,
+            deal,
+            rounds,
+        );
+        if let Some(pe) = h.plans_runtime.last_explain().cloned() {
+            if let Some(rec) = &mut self.held_explain {
+                rec.plans = Some(pe);
+            }
+        }
+        if let Some(rec) = self.held_explain.take() {
+            h.explain = Some(rec);
+        }
+        self.done_index = Some(pick);
+        self.done_value = h.last_value;
+        self.drive = JobDrive::Done;
+        Ok(JobStep::done(pick, h.last_value))
     }
 }
