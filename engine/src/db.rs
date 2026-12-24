@@ -29,7 +29,7 @@ pub struct AsRecorded {
     /// turn passed (start-of-turn abilities, the draw). Default `false` is
     /// the rulebook: deaths settle after the wave and before step 7 / 8.
     pub turn_passes_before_boundary_deaths: bool,
-    /// Every rule as it was before the rules review of 2026-12-24 (E48 to E53): reactions resolved
+    /// Every rule as it was before the rules review of 2026-12-24 (E48 to E54): reactions resolved
     /// between two ops of an ability, deaths settled late, Strike deaths after combat damage, Last
     /// Words of Countdown cards out of order at the turn start, turn-boundary conditions read when
     /// the ability resolved, "can attack 2 times" added up without limit, "Super-Evolve:" set off

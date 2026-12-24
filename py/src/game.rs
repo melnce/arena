@@ -51,7 +51,7 @@ impl CrestOrder {
 /// Turn-boundary death order for a `Game`.
 /// `"rulebook"` (default) settles 0-defense followers before the turn passes;
 /// `"as_recorded"` restores the pre-fix order (turn passes, then deaths) and
-/// every other rule from before the review of 2026-12-24 (E48 to E53).
+/// every other rule from before the review of 2026-12-24 (E48 to E54).
 /// `crest_order="as_recorded"` implies this too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BoundaryDeaths {

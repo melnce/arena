@@ -198,7 +198,7 @@ pub fn with_boundary_deaths_as_recorded(db: CardDb) -> CardDb {
     db
 }
 
-/// Recordings before the rules review of 2026-12-24 (E48 to E53), with Mari's old filter. Every
+/// Recordings before the rules review of 2026-12-24 (E48 to E54), with Mari's old filter. Every
 /// recording older than E47 is older than the review, so [`with_boundary_deaths_as_recorded`]
 /// includes it. Never new games.
 pub fn with_rules_before_2026_12_24(db: CardDb) -> CardDb {

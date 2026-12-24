@@ -16,6 +16,7 @@ use crate::error::{Illegal, LoadError, Unsupported};
 use crate::event::{Event, EventTarget, ZoneLabel};
 use crate::ids::{AttackTarget, First, PlayerId, Slot};
 use crate::rng::GameRng;
+use crate::search_key::same_content;
 use crate::side_resolve;
 use crate::state::{
     Aftermath, BoundRef, CardInstance, ChoiceNode, CrestInstance, DestroyedRecord, GameConfig,
@@ -25,7 +26,7 @@ use crate::state::{
     EVOLUTION_POINTS, FIELD_SIZE, HAND_LIMIT, PP_CAP,
 };
 use crate::support;
-use crate::trace::{NeutralAction, Pick, PickChose, PickWhat};
+use crate::trace::{ChooseOptionJson, NeutralAction, Pick, PickChose, PickWhat};
 
 // Hand overflow: owner-rulings.md — Hand overflow destroys without Last Words — 2026-08-10
 
@@ -382,13 +383,13 @@ fn fill_legal(db: &CardDb, state: &State, out: &mut Vec<Action>) {
                 out.push(Action::MulliganConfirm { swap });
             }
         }
-        Phase::Choice { .. } => fill_legal_choice(state, out),
+        Phase::Choice { .. } => fill_legal_choice(db, state, out),
         Phase::Main | Phase::Combat => fill_legal_main(db, state, out),
         Phase::End | Phase::Terminal => {}
     }
 }
 
-fn fill_legal_choice(state: &State, out: &mut Vec<Action>) {
+fn fill_legal_choice(db: &CardDb, state: &State, out: &mut Vec<Action>) {
     let Phase::Choice { node, .. } = &state.phase else {
         return;
     };
@@ -420,13 +421,19 @@ fn fill_legal_choice(state: &State, out: &mut Vec<Action>) {
             v
         }
     };
-    // Trace convention: `legal` is a set; `choose {card}` collapses copies of
-    // one id to the lowest position (docs/trace-format.md). Without this,
-    // a policy can pick a later copy, emit `{card: id}`, and replay takes
-    // the first copy — self-consistency then diverges on hand order.
+    // Trace convention: `legal` is a set; equal copies of one card collapse to
+    // the lowest position (docs/trace-format.md). Without this, a policy can
+    // pick a later copy, emit `{card: id}`, and replay takes the first copy —
+    // self-consistency then diverges on hand order. Copies that differ are
+    // offered one by one (E54); before, only the lowest could be chosen.
     let mut seen = Vec::new();
     for a in raw {
-        let n = to_neutral(state, &a);
+        let mut n = to_neutral(state, &a);
+        if let NeutralAction::Choose { option, .. } = &mut n {
+            if let (true, ChooseOptionJson::HandCard { card, .. }) = (old_rules(db), &*option) {
+                *option = ChooseOptionJson::Card { card: card.clone() };
+            }
+        }
         if !seen.contains(&n) {
             seen.push(n);
             out.push(a);
@@ -539,7 +546,7 @@ fn can_engage(db: &CardDb, _state: &State, _me: PlayerId, _slot: u8, inst: &Card
     engage_cost(db, card, inst).is_some_and(|c| _state.player(_me).usable_pp() >= c)
 }
 
-/// Recording switch: every rule as it was before the review of 2026-12-24 (E48 to E53).
+/// Recording switch: every rule as it was before the review of 2026-12-24 (E48 to E54).
 fn old_rules(db: &CardDb) -> bool {
     db.as_recorded.rules_before_2026_12_24
 }
@@ -2064,7 +2071,7 @@ fn apply_choose(
             options,
             mut picked,
         } => {
-            let idx = lowest_unpicked_fuse_index(state, player, &options, &picked, i as usize);
+            let idx = lowest_unpicked_fuse_index(db, state, player, &options, &picked, i as usize);
             let Some(&pos) = options.get(idx) else {
                 return Err(Illegal::NotLegal);
             };
@@ -2122,9 +2129,9 @@ fn apply_choose(
         }
         ChoiceNode::Targets { options, pending } => {
             // `choose {card}`: by content, lowest-position copy (E30). A
-            // later duplicate index is the same card; snap to the first so
+            // later equal copy is the same card; snap to the first so
             // arena-trace → arena-replay keeps hand order.
-            let idx = lowest_hand_copy_index(state, &options, i as usize);
+            let idx = lowest_hand_copy_index(db, state, &options, i as usize);
             let opt = options.get(idx).cloned().ok_or(Illegal::NotLegal)?;
             if pending.kind == PendingKind::PlaySelect {
                 let cap = capture_play_target(state, opt.clone());
@@ -2182,40 +2189,36 @@ fn apply_choose(
     Ok(())
 }
 
-/// `{card: id}` identify by content, lowest-position copy (E30). A live
-/// Choose(n) that points at a later copy of the same card is snapped to
-/// that copy so `arena-replay` of the recorded `{card}` agrees with apply.
-fn lowest_hand_copy_index(state: &State, options: &[TargetOpt], i: usize) -> usize {
-    let Some(TargetOpt::Hand { player, pos }) = options.get(i) else {
-        return i;
+/// Is the card at `pos` a copy that `choose` treats as the same one? Equal in everything but the
+/// id (E54); under the recording switch every card with the same card id.
+fn same_copy(db: &CardDb, state: &State, player: PlayerId, pos: u8, wanted: u8) -> bool {
+    let hand = &state.player(player).hand;
+    let (Some(a), Some(b)) = (hand.get(pos as usize), hand.get(wanted as usize)) else {
+        return false;
     };
-    let Some(card) = state
-        .player(*player)
-        .hand
-        .get(*pos as usize)
-        .map(|c| c.card)
-    else {
+    a.card == b.card && (old_rules(db) || same_content(a, b))
+}
+
+/// Equal copies share one name (`{card}`, or `{card, hand_pos}`), and that name means the first of
+/// them. A live Choose(n) that points at a later one is snapped to it, so `arena-replay` of the
+/// recorded choice agrees with apply (E30, E54).
+fn lowest_hand_copy_index(db: &CardDb, state: &State, options: &[TargetOpt], i: usize) -> usize {
+    let Some(TargetOpt::Hand { player, pos }) = options.get(i) else {
         return i;
     };
     options
         .iter()
-        .position(|o| match o {
-            TargetOpt::Hand {
-                player: p,
-                pos: pos2,
-            } if *p == *player => state
-                .player(*player)
-                .hand
-                .get(*pos2 as usize)
-                .is_some_and(|c| c.card == card),
-            _ => false,
+        .position(|o| {
+            matches!(o, TargetOpt::Hand { player: p, pos: at }
+                if p == player && same_copy(db, state, *player, *at, *pos))
         })
         .unwrap_or(i)
 }
 
-/// Fuse partners: a second `{card}` of the same id takes the next unpicked
+/// Fuse partners: a second choice of the same card takes the next unpicked
 /// copy so two Missiles (or two Ticos) can be fused together.
 fn lowest_unpicked_fuse_index(
+    db: &CardDb,
     state: &State,
     player: PlayerId,
     options: &[u8],
@@ -2225,19 +2228,9 @@ fn lowest_unpicked_fuse_index(
     let Some(&pos) = options.get(i) else {
         return i;
     };
-    let Some(card) = state.player(player).hand.get(pos as usize).map(|c| c.card) else {
-        return i;
-    };
     options
         .iter()
-        .position(|&p| {
-            !picked.contains(&p)
-                && state
-                    .player(player)
-                    .hand
-                    .get(p as usize)
-                    .is_some_and(|c| c.card == card)
-        })
+        .position(|p| !picked.contains(p) && same_copy(db, state, player, *p, pos))
         .unwrap_or(i)
 }
 

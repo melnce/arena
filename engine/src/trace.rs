@@ -169,6 +169,13 @@ pub enum LeaderWord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ChooseOptionJson {
+    /// A copy in hand that differs from the leftmost copy of the same card (E54): two copies
+    /// with another cost, for example. Must stand before `Card`, which would read it too.
+    HandCard {
+        card: String,
+        hand_pos: u8,
+    },
+    /// By content; with several copies in the zone the one at the lowest position (E30).
     Card {
         card: String,
     },
