@@ -34,7 +34,7 @@ test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
   expect(strongNoPlans.includes("roundbot=")).toBe(false);
   expect(strongNoPlans).toContain("nodes=64000");
   expect(strongNoPlans).toContain("hand=h0-hand-v1");
-  expect(strongNoPlans).toContain("endpts=h0-endpts-v3");
+  expect(strongNoPlans).toContain("endpts=h0-endpts-v4");
 });
 
 test("Max turn guard switches to Full strength after threshold", async ({ page }) => {

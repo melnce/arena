@@ -32,11 +32,16 @@ use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
 pub use crate::hand::{builtin_hand, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME};
 pub use endpts::{
-    builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v2, builtin_endpts_v2,
-    builtin_endpts_v3, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
+    builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v3, builtin_endpts_v2,
+    builtin_endpts_v4, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
     own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
-    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V2_NAME,
-    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V3_NAME, NUMBER_NAMES,
+    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME,
+    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V4_NAME, NUMBER_NAMES,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use endpts::{
+    builtin_endpts_quick_v2, builtin_endpts_v3, BUILTIN_ENDPTS_QUICK_V2_NAME,
+    BUILTIN_ENDPTS_V3_NAME,
 };
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
@@ -58,7 +63,8 @@ pub use h0::job::plans::{
     PlansHost, PlansHostOutcome,
 };
 pub use h0::job::rounds::{
-    continuation_value, deal_round_world, play_quick_turn, rounds_look_world,
+    continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
+    rounds_look_world, ROUND_CLIP,
 };
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
@@ -66,24 +72,27 @@ pub use h0::job::{
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
-    builtin_order_v59, builtin_own_v1, builtin_own_v2, builtin_value_v106, builtin_value_v107,
+    builtin_order_v59, builtin_own_v1, builtin_own_v3, builtin_value_v106, builtin_value_v108,
     fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats, ValueVersion, Weights,
     Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
-    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V2_NAME, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V107_NAME, H0,
+    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME, H0,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use h0::{
-    builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73,
-    builtin_value_v75, builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89,
-    builtin_value_v92, builtin_value_v97, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    builtin_own_v2, builtin_value_v107, builtin_value_v64, builtin_value_v65, builtin_value_v66,
+    builtin_value_v69, builtin_value_v73, builtin_value_v75, builtin_value_v77, builtin_value_v83,
+    builtin_value_v87, builtin_value_v89, builtin_value_v92, builtin_value_v97,
+    BUILTIN_OWN_V2_NAME, BUILTIN_VALUE_V107_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
 };
 pub use mullcards::{
-    builtin_mullcards, builtin_mullcards_v2, load_mullcards, score_hand, MullCardsDeck,
-    MullCardsTable, MullCardsTerms, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V2_NAME,
+    builtin_mullcards, builtin_mullcards_v3, load_mullcards, score_hand, MullCardsDeck,
+    MullCardsTable, MullCardsTerms, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V3_NAME,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use mullcards::{builtin_mullcards_v2, BUILTIN_MULLCARDS_V2_NAME};
 pub use mulligan::{
     deck_fingerprint_counts, deck_fingerprint_player, mulligan_seat, DeckMulligan, MulliganTable,
 };
@@ -592,6 +601,9 @@ fn h0_spec(h: &H0) -> String {
     if h.roundn0 != def.roundn0 {
         parts.push(format!("roundn0={}", h.roundn0));
     }
+    if h.roundown != def.roundown {
+        parts.push(format!("roundown={}", h.roundown));
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
     }
@@ -704,6 +716,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundin == b.roundin
         && a.roundshare == b.roundshare
         && a.roundn0 == b.roundn0
+        && a.roundown == b.roundown
         && a.roundbot_path == b.roundbot_path
         && weights_eq(&a.weights, &b.weights)
 }
@@ -1108,6 +1121,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundn0 = v;
             }
+            "roundown" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                    return Err(format!("roundown out of range '{val}'"));
+                }
+                h.roundown = v;
+            }
             "roundbot" => {
                 if val.is_empty() {
                     return Err("missing key 'roundbot'".to_string());
@@ -1282,6 +1302,27 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             h.rounds
         ));
     }
+    if h.roundown != 0.0 {
+        if h.rounds == 0 {
+            return Err(format!(
+                "roundown needs rounds>0 (got roundown={}, rounds=0)",
+                h.roundown
+            ));
+        }
+        let Some(table) = h.endpts.as_ref() else {
+            return Err(format!(
+                "roundown needs endpts= with mix.own_net (got roundown={})",
+                h.roundown
+            ));
+        };
+        if table.mix_own_net().is_none() {
+            return Err(format!(
+                "roundown needs mix.own_net (got roundown={}, endpts={})",
+                h.roundown,
+                h.endpts_path.as_deref().unwrap_or("")
+            ));
+        }
+    }
     if let Some(path) = hand_val {
         if h.hread.is_some() {
             return Err("hand= cannot be combined with hread".to_string());
@@ -1326,6 +1367,12 @@ pub const BUILTIN_QUICK_V2_NAME: &str = "h0-quick-v2";
 pub const BUILTIN_QUICK_V2_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v107,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v2";
 static BUILTIN_QUICK_V2: OnceLock<H0> = OnceLock::new();
 
+/// Committed name of the v3 quick bot (`roundbot=h0-quick-v3`).
+pub const BUILTIN_QUICK_V3_NAME: &str = "h0-quick-v3";
+/// Spec body stored under [`BUILTIN_QUICK_V3_NAME`].
+pub const BUILTIN_QUICK_V3_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
+static BUILTIN_QUICK_V3: OnceLock<H0> = OnceLock::new();
+
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
     BUILTIN_QUICK
@@ -1350,12 +1397,27 @@ pub fn builtin_quick_v2() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-quick-v3` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v3() -> H0 {
+    BUILTIN_QUICK_V3
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V3_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v3 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v3 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
     }
     if val == BUILTIN_QUICK_V2_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v2())));
+    }
+    if val == BUILTIN_QUICK_V3_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v3())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()

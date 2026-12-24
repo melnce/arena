@@ -36,6 +36,15 @@ export const FORMER_SERVED_MAX_ROUNDS =
 /** Spec served as cheat Full strength after `ocut=1` until v107. */
 export const FORMER_SERVED_CHEAT_OCUT =
   "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v106";
+/** Spec served as Full strength with v107 until v108. */
+export const FORMER_SERVED_STRONG_V107 =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v107,mull=leaf,mulls=256,mullcards=h0-mullcards-v2,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v3,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v2";
+/** Spec served as Max with v107 until v108. */
+export const FORMER_SERVED_MAX_V107 =
+  "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v107,mull=leaf,mulls=256,mullcards=h0-mullcards-v2,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v3,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v2";
+/** Spec served as cheat Full strength with v107 until v108. */
+export const FORMER_SERVED_CHEAT_V107 =
+  "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v107";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
@@ -51,18 +60,26 @@ export function resolveStoredBotPolicy(
   if (
     stored === FORMER_SERVED_STRONG ||
     stored === FORMER_SERVED_STRONG_OCUT ||
-    stored === FORMER_SERVED_STRONG_ROUNDS
+    stored === FORMER_SERVED_STRONG_ROUNDS ||
+    stored === FORMER_SERVED_STRONG_V107
   ) {
     return servedStrong;
   }
   if (
     stored === FORMER_SERVED_MAX ||
     stored === FORMER_SERVED_MAX_BESTOF ||
-    stored === FORMER_SERVED_MAX_ROUNDS
+    stored === FORMER_SERVED_MAX_ROUNDS ||
+    stored === FORMER_SERVED_MAX_V107
   ) {
     return servedMax;
   }
-  if (stored === FORMER_SERVED_CHEAT || stored === FORMER_SERVED_CHEAT_OCUT) return servedCheat;
+  if (
+    stored === FORMER_SERVED_CHEAT ||
+    stored === FORMER_SERVED_CHEAT_OCUT ||
+    stored === FORMER_SERVED_CHEAT_V107
+  ) {
+    return servedCheat;
+  }
   if (stored && allowed.has(stored)) return stored;
   if (
     stored &&
@@ -110,6 +127,7 @@ const PLAN_FOLLOW_KEYS = new Set([
   "roundin",
   "roundshare",
   "roundn0",
+  "roundown",
   "roundbot",
 ]);
 

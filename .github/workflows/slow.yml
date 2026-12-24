@@ -234,6 +234,11 @@ jobs:
             filter: ""
             ignored: true
             timeout: 25
+          - suite: h0_serve_v108
+            test: h0_serve_v108
+            filter: ""
+            ignored: true
+            timeout: 45
     steps:
       - uses: actions/checkout@v4
 

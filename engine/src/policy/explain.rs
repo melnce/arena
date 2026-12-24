@@ -276,12 +276,18 @@ pub struct PlanCandExplain {
     /// Continuation mean when `rounds>`0 valued this plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub round_mean: Option<f32>,
+    /// Sample standard deviation of continuation values (`round_count≥2`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_sd: Option<f32>,
     /// Worlds scored by the rounds stage.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub round_count: u32,
     /// Blended look/continuation score when `rounds>`0 valued this plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub score: Option<f32>,
+    /// Plan actions through `EndTurn` in look world 0, same form as `worlds[].pv`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<NeutralAction>,
 }
 
 /// `rounds>`0 stage summary.
@@ -542,7 +548,11 @@ impl PvTracker {
     }
 }
 
-fn actions_to_neutral(db: &CardDb, root: &State, actions: &[Action]) -> Vec<NeutralAction> {
+pub(crate) fn actions_to_neutral(
+    db: &CardDb,
+    root: &State,
+    actions: &[Action],
+) -> Vec<NeutralAction> {
     let mut s = root.clone();
     let mut out = Vec::with_capacity(actions.len());
     for a in actions {
