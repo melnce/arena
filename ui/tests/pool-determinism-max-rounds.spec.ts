@@ -46,8 +46,10 @@ function cheapServedMax(spec: string): string {
     lostrank: "0",
     plans: "8",
     planw: "4",
+    planin: "4",
     roundw: "8",
     roundp: "8",
+    roundin: "4",
     beam: "1",
     depth: "1",
   });
