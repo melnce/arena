@@ -346,7 +346,8 @@ fn last_words_chain_ends_before_the_turn_passes() {
 }
 
 /// Scripture of Salvation's Last Words (countdown 1 at the start of the
-/// turn) deal lethal damage; those deaths settle before the turn-start draw.
+/// turn) deal lethal damage. The deaths follow at once, their Last Words after
+/// the rest of the Scripture and before the turn-start draw.
 #[test]
 fn start_of_turn_deaths_settle_before_the_draw() {
     let db = load_db();
@@ -378,9 +379,9 @@ fn start_of_turn_deaths_settle_before_the_draw() {
                 amount: 2,
                 lethal: true,
             },
-            Ev::Restore(PlayerId::B, 0),
             Ev::Destroy(cid(LEAH)),
             Ev::Destroy(cid(LIEUTENANT)),
+            Ev::Restore(PlayerId::B, 0),
             Ev::Draw(PlayerId::A),
             Ev::Summon(PlayerId::A, cid(LIEUTENANT)),
             Ev::Draw(PlayerId::B),
@@ -542,10 +543,11 @@ fn as_recorded_switch_keeps_the_old_order() {
 }
 
 /// When nobody is at 0 defense at a boundary, the switch is a no-op: same
-/// `hash`, same `search_key` (no extra `bump_step`).
+/// `hash`, same `search_key` (no extra `bump_step`). Both sides use the rules
+/// from before the review of 2026-12-24, which the E47 switch includes.
 #[test]
 fn quiet_boundary_keeps_hash_and_search_key() {
-    let live = load_db();
+    let live = with_rules_before_2026_12_24(load_db());
     let recorded = with_boundary_deaths_as_recorded(load_db());
     let mut st_live = setup_a_active(&live, 11);
     let mut st_rec = setup_a_active(&recorded, 11);

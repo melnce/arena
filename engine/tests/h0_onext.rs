@@ -170,7 +170,7 @@ fn collect_opp_reply_states(
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn onext_default_play_unchanged_gate() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
         let deck = load_meta_deck(&stems[i]);
@@ -202,7 +202,7 @@ fn onext_default_play_unchanged_gate() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn onext_never_above_reply_line() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let seeds: Vec<u64> = (1u64..40).collect();
     let states = collect_opp_reply_states(&db, &seeds);
     assert!(
@@ -243,7 +243,7 @@ fn onext_never_above_reply_line() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn onext_counters() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let seeds: [u64; 4] = [42, 99, 123, 456];
     let states = collect_opp_reply_states(&db, &seeds);
     let mut off = parse_h0_v1("h0:value=v0,nodes=1000000,onext=0");

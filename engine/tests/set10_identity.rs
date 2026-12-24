@@ -505,14 +505,15 @@ fn destroy_relative_to_turn_pass(events: &[Event]) -> Vec<&'static str> {
 }
 
 /// Part 3: with only the turn-boundary death rule different from the golden
-/// (crest Countdown-before-SoT still on), the differing games are non-empty,
+/// (crest Countdown-before-SoT and the rules from before the review of
+/// 2026-12-24 still on), the differing games are non-empty,
 /// and in every one the first different action is an `end_turn` whose two
 /// event lists disagree on where a `Destroy` stands relative to `TurnStart`
 /// or the turn's `Draw`.
 #[test]
 fn set10_identity_boundary_death_diffs() {
     let db_golden = with_boundary_deaths_as_recorded(with_crest_turn_start_as_recorded(load_db()));
-    let db_live = with_crest_turn_start_as_recorded(load_db());
+    let db_live = with_crest_turn_start_as_recorded(with_rules_before_2026_12_24(load_db()));
     let path = golden_path();
     let text = std::fs::read_to_string(&path).expect("golden.json");
     let golden: GoldenFile = serde_json::from_str(&text).expect("parse golden");

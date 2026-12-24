@@ -627,8 +627,9 @@ fn build_rich_board(db: &CardDb, st: &mut State, me: PlayerId, case: &ModeCase) 
     st.player_mut(opp).leader_defense = 15;
     st.player_mut(opp).leader_max = 20;
     give_pp(st, me, 10, 10);
-    st.player_mut(me).ep = 3;
-    st.player_mut(me).sep = 3;
+    // Below the maximum of 2, so that "recover 1 evolution point" shows.
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 1;
     put_field(db, st, me, VANILLA);
     let van2 = put_field(db, st, me, VANILLA);
     if let Some(f) = st.field_inst_mut(me, van2) {
@@ -1161,8 +1162,9 @@ fn evolve_slot(
     super_evolve: bool,
 ) -> Result<(), String> {
     set_round(st, me, 8);
-    st.player_mut(me).ep = 3;
-    st.player_mut(me).sep = 3;
+    // Below the maximum of 2, so that "recover 1 evolution point" shows.
+    st.player_mut(me).ep = 1;
+    st.player_mut(me).sep = 1;
     apply(
         db,
         st,
@@ -1905,7 +1907,7 @@ fn mode_sweep_autopick_branches() {
         st.player_mut(me).leader_defense = 12;
         st.player_mut(me).leader_max = 20;
         give_pp(&mut st, me, 8, 10);
-        st.player_mut(me).sep = 3;
+        st.player_mut(me).sep = 1;
         let before_board = board_snap(&st);
         let before_deep = deep_snap(&st, me);
         play_id(&db, &mut st, me, "10423110");

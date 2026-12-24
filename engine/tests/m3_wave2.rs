@@ -656,7 +656,10 @@ fn giada_second_attack_on_follower_strike() {
     }
     attack_follower(&db, &mut st, slot, 0);
     let g = st.field_inst(me, slot).unwrap();
-    assert_eq!(g.traits.barrier, Some(true));
+    assert_eq!(
+        g.traits.barrier, None,
+        "the 0 damage from the defender uses up the Barrier"
+    );
     assert!(
         g.flags.attacks_left >= 1,
         "second attack available after follower Strike"

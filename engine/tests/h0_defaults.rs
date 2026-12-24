@@ -151,6 +151,11 @@
 //! |-------|------|------|---------------|---|------|
 //! | `LEGACY_FINGERPRINTS` | 41 | meta-dragon-ramp | `0x3d7f2f1b9db599cc` → `0x721cc19d5ab8b34a` | 86 | A's `end_turn`; live Destroys Zeta & Bea `10424110` and Sharp-Eared Operative `10722110` before `TurnStart`; rec after the turn `Draw`. Rec pin restored. |
 //! | `V1_DEFAULT_FINGERPRINTS` | 67 | meta-haven-amulet | `0xb1abe142aa179c09` → `0x961b9ccfe9a6bf8f` | 85 | B's `end_turn`; live Destroys Knellclaw Lieutenant `10723110` and Yidmetra `10624120` before the turn-start `Draw`; rec `Draw` then `Destroy`. Rec pin restored. |
+//!
+//! ## Rules review of 2026-12-24 (E48 to E53, no pin moves)
+//!
+//! From here on these tests load `load_pinned_rules_db()`: the rules from before the
+//! review, with E47. The pins check the search and stay as they are when a rule changes.
 
 use arena_engine::{
     apply, hash, legal_actions, new_game, play_game, policy_rng, to_neutral, trace::fnv1a64,
@@ -332,7 +337,7 @@ const LEGACY_FINGERPRINTS: [u64; 8] = [
 #[test]
 #[ignore]
 fn dump_gate_hashes() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     let seeds: Vec<u64> = std::env::var("H0_DUMP_SEEDS")
@@ -419,7 +424,7 @@ fn pending_summary(state: &arena_engine::State) -> String {
 #[test]
 #[ignore]
 fn dump_gate_explain_at() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| with_v2_net("h0"));
     let seed: u64 = std::env::var("H0_DUMP_SEEDS")
@@ -522,7 +527,7 @@ fn dump_gate_explain_at() {
 #[test]
 #[ignore]
 fn dump_gate_legal_at() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     let seed: u64 = std::env::var("H0_DUMP_SEEDS")
@@ -600,7 +605,7 @@ fn dump_gate_legal_at() {
 #[test]
 #[ignore]
 fn dump_gate_actions() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     let seeds: Vec<u64> = std::env::var("H0_DUMP_SEEDS")
@@ -655,7 +660,7 @@ fn dump_gate_actions() {
 #[test]
 #[ignore]
 fn dump_trace_for_diff() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let cases = [
         ("h0", 97u64, "meta-haven-kukishiro"),
         ("h0:mull=rule,info=fair", 67, "meta-haven-amulet"),
@@ -675,7 +680,7 @@ fn dump_trace_for_diff() {
 #[test]
 #[ignore]
 fn trace_bonus_pp_divergence_cases() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let cases = [
         ("h0", 97u64, "meta-haven-kukishiro"),
         ("h0:mull=rule,info=fair", 67, "meta-haven-amulet"),
@@ -730,7 +735,7 @@ fn trace_bonus_pp_divergence_cases() {
 #[test]
 #[ignore]
 fn print_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
@@ -743,7 +748,7 @@ fn print_default_fingerprints() {
 #[test]
 #[ignore]
 fn print_legacy_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
         let deck = load_meta_deck(&stems[i]);
@@ -755,7 +760,7 @@ fn print_legacy_fingerprints() {
 #[test]
 #[ignore]
 fn print_v1_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v1 = h0_linear_v1_path();
     let spec = format!("h0:net={v1}");
@@ -769,7 +774,7 @@ fn print_v1_net_fingerprints() {
 #[test]
 #[ignore]
 fn print_v2_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v2 = h0_linear_v2_path();
     let spec = format!("h0:net={v2}");
@@ -783,7 +788,7 @@ fn print_v2_net_fingerprints() {
 #[test]
 #[ignore]
 fn print_v3_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v3 = h0_linear_v3_path();
     let spec = format!("h0:net={v3}");
@@ -797,7 +802,7 @@ fn print_v3_net_fingerprints() {
 #[test]
 #[ignore]
 fn print_v4_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v4 = h0_linear_v4_path();
     let spec = format!("h0:net={v4}");
@@ -818,7 +823,7 @@ const PRE_E47_V1_SEED_67: u64 = 0xb1ab_e142_aa17_9c09;
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn as_recorded_boundary_restores_moved_fingerprints() {
-    let live = load_db();
+    let live = load_pinned_rules_db();
     let rec = with_boundary_deaths_as_recorded(load_db());
     let stems = meta_deck_stems();
     let v1 = h0_linear_v1_path();
@@ -948,7 +953,7 @@ fn first_fingerprint_event_diff(
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn default_h0_matches_pinned_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     assert_eq!(stems.len(), 16);
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
@@ -965,7 +970,7 @@ fn default_h0_matches_pinned_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn legacy_spec_matches_pre_flip_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v1 = h0_linear_v1_path();
     let spec = format!("h0:mull=rule,info=fair,net={v1}");
@@ -984,7 +989,7 @@ fn legacy_spec_matches_pre_flip_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn v1_net_matches_pre_v2_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v1 = h0_linear_v1_path();
     let mull = repo_root()
@@ -1007,7 +1012,7 @@ fn v1_net_matches_pre_v2_default_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn v3_net_matches_pre_v4_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v3 = h0_linear_v3_path();
     let mull = repo_root()
@@ -1030,7 +1035,7 @@ fn v3_net_matches_pre_v4_default_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn v2_net_matches_pre_v3_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v2 = h0_linear_v2_path();
     let mull = repo_root()
@@ -1053,7 +1058,7 @@ fn v2_net_matches_pre_v3_default_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn default_matches_explicit_builtin_table_and_open() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let table = repo_root()
         .join("engine/models/mulligan-v3.json")
         .display()
@@ -1075,7 +1080,7 @@ fn default_matches_explicit_builtin_table_and_open() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn default_uses_builtin_mulligan_table_on_meta_decks() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let mut mull_table = 0u64;
     let mut mull_fallback = 0u64;

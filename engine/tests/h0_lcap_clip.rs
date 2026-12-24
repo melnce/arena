@@ -437,7 +437,7 @@ fn dump_pre_flip_bench_a_nodes() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn pre_flip_default_bench_identity_seed5() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let decks = (
         load_deck_file("oracle/decks/meta-rune-test-subject.json"),
         load_deck_file("oracle/decks/meta-sword-rally.json"),

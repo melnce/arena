@@ -193,8 +193,19 @@ pub fn with_crest_turn_start_as_recorded(db: CardDb) -> CardDb {
 /// damage or −X/−X stayed on the field until after the turn passed. Used
 /// with [`load_recorded_db`] — never new games.
 pub fn with_boundary_deaths_as_recorded(db: CardDb) -> CardDb {
-    let mut db = db;
+    let mut db = with_rules_before_2026_12_24(db);
     db.as_recorded.turn_passes_before_boundary_deaths = true;
+    db
+}
+
+/// Recordings before the rules review of 2026-12-24 (E48 to E53), with Mari's old filter. Every
+/// recording older than E47 is older than the review, so [`with_boundary_deaths_as_recorded`]
+/// includes it. Never new games.
+pub fn with_rules_before_2026_12_24(db: CardDb) -> CardDb {
+    let mut db = db;
+    db.as_recorded.rules_before_2026_12_24 = true;
+    db.load_replace_dir(fixtures_dir().join("as-recorded/mari-evolved-filter"))
+        .expect("mari as-recorded");
     db
 }
 
@@ -214,6 +225,12 @@ pub fn with_earrings_engage_as_recorded(db: CardDb) -> CardDb {
     db.load_replace_dir(fixtures_dir().join("as-recorded/earrings-engage-noop"))
         .expect("earrings engage as-recorded");
     db
+}
+
+/// The bot's fingerprints pin the search, not the rules: they were made under the rules from before
+/// the review of 2026-12-24 and stay on them.
+pub fn load_pinned_rules_db() -> CardDb {
+    with_rules_before_2026_12_24(load_db())
 }
 
 pub fn cid(s: &str) -> CardId {

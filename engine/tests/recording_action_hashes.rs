@@ -321,10 +321,11 @@ fn first_action_diff(db_a: &CardDb, db_b: &CardDb, cap: &Value) -> Option<(usize
 /// Class (b): live capture hashes move only on an `end_turn` whose two event
 /// lists disagree on where a Destroy stands relative to TurnStart / Draw.
 /// The new owner-capture fixture is included in the walk; with the recording
-/// switch, every previously-pinned live file hashes as on main.
+/// switch, every previously-pinned live file hashes as on main. Both sides use
+/// the rules from before the review of 2026-12-24.
 #[test]
 fn live_hash_diffs_are_boundary_end_turns() {
-    let live = load_db();
+    let live = with_rules_before_2026_12_24(load_db());
     let as_main = with_boundary_deaths_as_recorded(load_db());
     let mut diffs = Vec::new();
     for path in capture_json_files() {
@@ -370,12 +371,13 @@ fn live_hash_diffs_are_boundary_end_turns() {
 
 /// Class (b) proof: with the recording switch and the new owner-capture
 /// excluded, live hashes match `main` (`0x2f67fb60175bd2cb`, 3245/50).
-/// Under today's rules the same set is 3182/49 `0x2db4998ca130d833` (the
-/// dropped file is `tkill/39-0063.json`, illegal after the boundary `end_turn`).
+/// With E47 and without the review of 2026-12-24 the same set is 3182/49
+/// `0x2db4998ca130d833` (the dropped file is `tkill/39-0063.json`, illegal
+/// after the boundary `end_turn`).
 #[test]
 fn as_recorded_boundary_restores_main_live_hashes() {
     let as_main = with_boundary_deaths_as_recorded(load_db());
-    let live = load_db();
+    let live = with_rules_before_2026_12_24(load_db());
     let skip = "2238820986496347131-c9e8a9fb-g8os58mc4v.json";
     let scan = |db: &CardDb| {
         let mut replays = 0u32;

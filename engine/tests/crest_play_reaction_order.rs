@@ -172,7 +172,7 @@ fn owner_capture_asher_game() {
     let path = fixtures_dir().join("captures/6750670994633786279-d96c4c62-lr4npoqps2.json");
     let cap: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&path).expect("capture")).expect("json");
-    let db_rec = with_play_reactions_as_recorded(load_db());
+    let db_rec = with_rules_before_2026_12_24(with_play_reactions_as_recorded(load_db()));
     let mut st = replay_capture_to_ply(&db_rec, &cap, 59).expect("replay through action 58");
     replay_capture_actions(&load_db(), &cap, &mut st, 59, 61).expect("asher play + pick");
     assert_eq!(field_count(&st, PlayerId::B), 0);
