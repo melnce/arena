@@ -382,7 +382,13 @@ fn verify_golden(db: &CardDb, golden: &GoldenFile) {
 fn set10_identity_golden() {
     // Part 1: recording switch on → byte-identical to the committed golden
     // (crest Countdown before SoT, matching the tree that wrote the golden).
-    let db = with_crest_turn_start_as_recorded(load_db());
+    // Overlay 2026-11-26 recording-time cards (Wolfraud in forest-pool, …)
+    // without the 2026-09-29 overlay — this golden was recorded after 09-29.
+    let db = with_crest_turn_start_as_recorded({
+        let mut db = load_db();
+        overlay_recorded_after_20260929(&mut db);
+        db
+    });
     let path = golden_path();
     let write = std::env::var("ARENA_SET10_IDENTITY_WRITE")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
@@ -437,7 +443,11 @@ fn set10_identity_golden() {
 /// non-empty; every differing game must show the event.
 #[test]
 fn set10_identity_crest_turn_start_diffs() {
-    let db_new = load_db();
+    let db_new = {
+        let mut db = load_db();
+        overlay_recorded_after_20260929(&mut db);
+        db
+    };
     let path = golden_path();
     let text = std::fs::read_to_string(&path).expect("golden.json");
     let golden: GoldenFile = serde_json::from_str(&text).expect("parse golden");

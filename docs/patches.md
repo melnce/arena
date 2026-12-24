@@ -1,5 +1,25 @@
 # Balance patch log
 
+## 2026-11-26 (UTC)
+
+- **Source:** live Cygames card list (`https://shadowverse-wb.com/web/CardList/cardList`), read 2026-12-24; World Grand Prix (10 and 12 December 2026) was played on this patch.
+- **Arena commit:** _(filled at merge)_
+
+| id | card | change |
+|---|---|---|
+| `10514110` | Wolfraud, Skybound Hanged Man | Evolve adds copies of **6** cards (was 5); new line `Super-Evolve: Reduce their costs by 1.` |
+| `10533110` | Emperor of Elements | new `Super-Evolve: Select an allied Golem follower on the field and give it Storm.` |
+| `10544120` | Yube, Crestpetal | Evolve: `Select a card in your hand and discard it. Gain 1 max play point. Gain Crest: Yube, Crestpetal.` |
+| `10554120` | Shakdoh, Nightblossom | cost 10 → 9 |
+| `10734110` | Lilanthim, Anathema of Predation | cost 7 → 6 |
+| `11043110` | Obliviationist Mugger | 3/3 → 4/4; Evolve deals **4** damage (was 3) |
+
+Rewordings only (same damage / same ops): `10953110` Rampaging Commander (`Fanfare: Deal 3 damage to all enemy followers and both leaders.`); `10842310` Art of Decay (`Deal 4 damage to a random enemy follower and the enemy leader.`); `10654110` Armes and `11073110` Extinctionist Dandy (line breaks / order of lines).
+
+`10361120` Knight of the Holy Order (nerf of 12-24: once per turn on the restore trigger) has no card file here — catalogue record only.
+
+Set `10011` (Winterfest Wonders) was left out on purpose.
+
 ## 2026-10-28 (UTC) — card set 10 release
 
 - **Source:** live Cygames card list (`https://shadowverse-wb.com/web/CardList/cardList`); set **Deicide in Nacreheim** (`10010`) released 2026-10-28; set `10004` left Rotation the same day.

@@ -5396,7 +5396,7 @@ fn apply_effect(
             let mut added = Vec::new();
             match card {
                 CardSource::Copy { copy_of, exact } => {
-                    // One resolve: copy each target (Wolfraud's 5 deck
+                    // One resolve: copy each target (Wolfraud's 6 deck
                     // instances). Do not loop `count` times on `ts.first()`.
                     let ts = resolve_select_rolling(db, state, controller, source, copy_of)?;
                     for t in &ts {

@@ -9422,8 +9422,8 @@
     "card_banner_image_hash": "76729abe2e654efa9917e36faa70257f",
     "evo_card_image_hash": "240ce9376a42469fa7efb2722166910d",
     "evo_card_banner_image_hash": "746db6aceeec4a6ea795704cc3efd00d",
-    "text": "Ward\nWhenever this follower is given + attack or defense on the field, restore 1 defense to your leader.",
-    "text_raw": "<b><color=Keyword>Ward</color></b>\nWhenever this follower is given + attack or defense on the field, restore 1 defense to your leader.",
+    "text": "Ward\nOnce on each of your turns, when this follower is given + attack or defense on the field, restore 1 defense to your leader.",
+    "text_raw": "<b><color=Keyword>Ward</color></b>\nOnce on each of your turns, when this follower is given + attack or defense on the field, restore 1 defense to your leader.",
     "questions": [
       {
         "question": "If my Knight of the Holy Order has its attack changed from 2 to 4 by an enemy Himeka, Heir to Repose, will \"Whenever this follower is given + attack or defense on the field, restore 1 defense to your leader\" activate?",
@@ -12428,8 +12428,8 @@
     "card_banner_image_hash": "845fd693cc494b958df1ba0895010a9f",
     "evo_card_image_hash": "d1988a93583d4abca72bb8747ac0ca0e",
     "evo_card_banner_image_hash": "4fda7ea94b1046018d7ed0b1825d60e6",
-    "text": "Fanfare: Give this follower +X/+X. X is your Combo.\n\nEvolve: Discard your hand. Add an exact copy each of 5 random cards in your opponent's deck to your hand without revealing them.",
-    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Give this follower +X/+X. X is your <b><color=Keyword>Combo</color></b>.\n<hr><ev><b><color=Keyword>Evolve</color></b>: Discard your hand. Add an exact copy each of 5 random cards in your opponent's deck to your hand without revealing them.</ev>",
+    "text": "Fanfare: Give this follower +X/+X. X is your Combo.\n\nEvolve: Discard your hand. Add an exact copy each of 6 random cards in your opponent's deck to your hand without revealing them.\nSuper-Evolve: Reduce their costs by 1.",
+    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Give this follower +X/+X. X is your <b><color=Keyword>Combo</color></b>.\n<hr><ev><b><color=Keyword>Evolve</color></b>: Discard your hand. Add an exact copy each of 6 random cards in your opponent's deck to your hand without revealing them.</ev>\n<sev><b><color=Keyword>Super-Evolve</color></b>: Reduce their costs by 1.</sev>",
     "questions": [],
     "specific_effects": []
   },
@@ -12928,8 +12928,8 @@
     "card_banner_image_hash": "75856dfeffbb4047bc3a023dfd769901",
     "evo_card_image_hash": "245a21b0e41e4db38335d6f041650459",
     "evo_card_banner_image_hash": "c8a453d9aafa41b1aac3ab7d7ef4542d",
-    "text": "Fanfare: Summon 2 copies of Guardian Golem.\n\nWhenever an allied Golem follower enters the field, Earth Rite (1) - Evolve it.",
-    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Summon 2 copies of <b><i><color=Keyword>Guardian Golem</color></i></b>.\n<hr>Whenever an allied Golem follower enters the field, <b><color=Keyword>Earth Rite</color> (1)</b> - Evolve it.",
+    "text": "Fanfare: Summon 2 copies of Guardian Golem.\n\nWhenever an allied Golem follower enters the field, Earth Rite (1) - Evolve it.\n\nSuper-Evolve: Select an allied Golem follower on the field and give it Storm.",
+    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Summon 2 copies of <b><i><color=Keyword>Guardian Golem</color></i></b>.\n<hr>Whenever an allied Golem follower enters the field, <b><color=Keyword>Earth Rite</color> (1)</b> - Evolve it.\n<hr><sev><b><color=Keyword>Super-Evolve</color></b>: Select an allied Golem follower on the field and give it <b><color=Keyword>Storm</color></b>.</sev>",
     "questions": [],
     "specific_effects": []
   },
@@ -13281,8 +13281,8 @@
     "card_banner_image_hash": "5c4c245de2b54500821e878cc7d412b2",
     "evo_card_image_hash": "b6a5be49d5df4eecaeedd4cf5afb427a",
     "evo_card_banner_image_hash": "0a90ba5ad2d642e08b91639b3819f966",
-    "text": "Fanfare: Summon a Majestic Megalorca.\n\nEvolve: Select a card in your hand and discard it. Gain Crest: Yube, Crestpetal.",
-    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Summon a <b><i><color=Keyword>Majestic Megalorca</color></i></b>.\n<hr><ev><b><color=Keyword>Evolve</color></b>: Select a card in your hand and discard it. Gain <b><i>Crest: Yube, Crestpetal</i></b>.</ev>",
+    "text": "Fanfare: Summon a Majestic Megalorca.\n\nEvolve: Select a card in your hand and discard it. Gain 1 max play point. Gain Crest: Yube, Crestpetal.",
+    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Summon a <b><i><color=Keyword>Majestic Megalorca</color></i></b>.\n<hr><ev><b><color=Keyword>Evolve</color></b>: Select a card in your hand and discard it. Gain 1 max play point. Gain <b><i>Crest: Yube, Crestpetal</i></b>.</ev>",
     "questions": [],
     "specific_effects": [
       {
@@ -13567,7 +13567,7 @@
     "class": "abysscraft",
     "tribes": [],
     "rarity": "legendary",
-    "cost": 10,
+    "cost": 9,
     "attack": 4,
     "defense": 4,
     "set": 10005,
@@ -13576,9 +13576,9 @@
     "deck_enabled_num": 3,
     "related_card_ids": [],
     "specific_effect_card_ids": [],
-    "card_image_hash": "ef029dbcaa664dcbb3bde3db25913e84",
+    "card_image_hash": "6e889277e2594bbf924796e47a44a511",
     "card_banner_image_hash": "2b808dac989044ba91fe59b616643219",
-    "evo_card_image_hash": "906939cf8e9242b3ba941436479a9430",
+    "evo_card_image_hash": "6a59a4320535419facd0da239fa2a77b",
     "evo_card_banner_image_hash": "04302db6043b4583bfb5730adfa583d9",
     "text": "Fanfare: Do this 2 times: \"Return your hand to deck. Draw X cards. X is the number of cards you returned. Then, if you have at least 4 cards with the same cost in your hand, deal 4 damage to all enemies.\"\n\nSuper-Evolve: Replicate the effects of this card's Fanfare ability.",
     "text_raw": "<b><color=Keyword>Fanfare</color></b>: Do this 2 times: \"Return your hand to deck. Draw X cards. X is the number of cards you returned. Then, if you have at least 4 cards with the same cost in your hand, deal 4 damage to all enemies.\"\n<hr><sev><b><color=Keyword>Super-Evolve</color></b>: Replicate the effects of this card's <b><color=Keyword>Fanfare</color></b> ability.</sev>",
@@ -15649,8 +15649,8 @@
     "card_banner_image_hash": "1311ac1d334d40648e17f395b4d041d6",
     "evo_card_image_hash": "4c86915a951c4d00ade369b5e9059d79",
     "evo_card_banner_image_hash": "46e73dde44c44c40b4a0b3260bcbe84e",
-    "text": "Aura\nCan't be destroyed by abilities.\n\nClash: Destroy the opposing follower.\n\nSuper-Evolve: Give this follower \"Can attack 3 times per turn.\"",
-    "text_raw": "<b><color=Keyword>Aura</color></b>\nCan't be destroyed by abilities.\n<hr><b><color=Keyword>Clash</color></b>: Destroy the opposing follower.\n<hr><sev><b><color=Keyword>Super-Evolve</color></b>: Give this follower \"Can attack 3 times per turn.\"</sev>",
+    "text": "Aura\nCan't be destroyed by abilities.\nClash: Destroy the opposing follower.\n\nSuper-Evolve: Give this follower \"Can attack 3 times per turn.\"",
+    "text_raw": "<b><color=Keyword>Aura</color></b>\nCan't be destroyed by abilities.\n<b><color=Keyword>Clash</color></b>: Destroy the opposing follower.\n<hr><sev><b><color=Keyword>Super-Evolve</color></b>: Give this follower \"Can attack 3 times per turn.\"</sev>",
     "questions": [],
     "specific_effects": []
   },
@@ -17295,7 +17295,7 @@
       "anathema"
     ],
     "rarity": "legendary",
-    "cost": 7,
+    "cost": 6,
     "attack": 4,
     "defense": 4,
     "set": 10007,
@@ -17308,9 +17308,9 @@
     "specific_effect_card_ids": [
       "10734112"
     ],
-    "card_image_hash": "2ccd2d0506204d1f8684827a658f5182",
+    "card_image_hash": "679a89024b0f42c4bfcb584a4cb15531",
     "card_banner_image_hash": "7c66dc6f04c64857a132c3eee4d8af0b",
-    "evo_card_image_hash": "55246d721e1d40f0ae50624156358b30",
+    "evo_card_image_hash": "0110048e7e3a4ad490af6df985a0b7a2",
     "evo_card_banner_image_hash": "4d153cd1703348c6ac9205f81cb68c60",
     "text": "Fanfare: Earth Rite (1) - Gain Crest: Lilanthim, Anathema of Predation.\n\nAura\n\nEvolve: Earth Rite (1) - Select an enemy follower on the field and destroy it.",
     "text_raw": "<b><color=Keyword>Fanfare</color></b>: <b><color=Keyword>Earth Rite</color> (1)</b> - Gain <b><i>Crest: Lilanthim, Anathema of Predation</i></b>.\n<hr><b><color=Keyword>Aura</color></b>\n<hr><ev><b><color=Keyword>Evolve</color></b>: <b><color=Keyword>Earth Rite</color> (1)</b> - Select an enemy follower on the field and destroy it.</ev>",
@@ -19611,8 +19611,8 @@
     "card_banner_image_hash": "166b1c0a1c4043ae957dfb8fb312789b",
     "evo_card_image_hash": null,
     "evo_card_banner_image_hash": null,
-    "text": "Deal 4 damage to a random enemy follower. Deal 4 damage to the enemy leader.",
-    "text_raw": "Deal 4 damage to a random enemy follower. Deal 4 damage to the enemy leader.",
+    "text": "Deal 4 damage to a random enemy follower and the enemy leader.",
+    "text_raw": "Deal 4 damage to a random enemy follower and the enemy leader.",
     "questions": [],
     "specific_effects": []
   },
@@ -21967,8 +21967,8 @@
     "card_banner_image_hash": "4452877211ab484493ca807cff8aa903",
     "evo_card_image_hash": "0758b17f612b4dd8b119c3a033146644",
     "evo_card_banner_image_hash": "e067d9b9b0ba4062b5455949165587c4",
-    "text": "Fanfare: Deal 3 damage to all enemy followers. Deal 3 damage to both leaders.\n\nSuper-Evolve: Draw 2 cards. Deal 1 damage to both leaders.",
-    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Deal 3 damage to all enemy followers. Deal 3 damage to both leaders.\n<hr><sev><b><color=Keyword>Super-Evolve</color></b>: Draw 2 cards. Deal 1 damage to both leaders.</sev>",
+    "text": "Fanfare: Deal 3 damage to all enemy followers and both leaders.\n\nSuper-Evolve: Draw 2 cards. Deal 1 damage to both leaders.",
+    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Deal 3 damage to all enemy followers and both leaders.\n<hr><sev><b><color=Keyword>Super-Evolve</color></b>: Draw 2 cards. Deal 1 damage to both leaders.</sev>",
     "questions": [],
     "specific_effects": []
   },
@@ -23811,20 +23811,20 @@
     "tribes": [],
     "rarity": "gold",
     "cost": 4,
-    "attack": 3,
-    "defense": 3,
+    "attack": 4,
+    "defense": 4,
     "set": 10010,
     "token": false,
     "rotation": true,
     "deck_enabled_num": 3,
     "related_card_ids": [],
     "specific_effect_card_ids": [],
-    "card_image_hash": "dce72428c19f459aa4f2ca62a9a5e144",
+    "card_image_hash": "7b62f3e8895d4455b9c3f859992be5b2",
     "card_banner_image_hash": "c6314e7416de40b0ac8a2cf50062f2a3",
-    "evo_card_image_hash": "a23384ee18c44068b500ee12f7816c17",
+    "evo_card_image_hash": "a61a3a14944043f6a86aaeba596bec15",
     "evo_card_banner_image_hash": "5f77232ebe314ff4b8b5d4dc560ed307",
-    "text": "Fanfare: If you have a Clue amulet in your hand, discard a random Clue amulet and gain 1 max play point.\n\nEvolve: Select an enemy follower on the field and deal it 3 damage.",
-    "text_raw": "<b><color=Keyword>Fanfare</color></b>: If you have a Clue amulet in your hand, discard a random Clue amulet and gain 1 max play point.\n<hr><ev><b><color=Keyword>Evolve</color></b>: Select an enemy follower on the field and deal it 3 damage.</ev>",
+    "text": "Fanfare: If you have a Clue amulet in your hand, discard a random Clue amulet and gain 1 max play point.\n\nEvolve: Select an enemy follower on the field and deal it 4 damage.",
+    "text_raw": "<b><color=Keyword>Fanfare</color></b>: If you have a Clue amulet in your hand, discard a random Clue amulet and gain 1 max play point.\n<hr><ev><b><color=Keyword>Evolve</color></b>: Select an enemy follower on the field and deal it 4 damage.</ev>",
     "questions": [],
     "specific_effects": []
   },
@@ -24666,8 +24666,8 @@
     "card_banner_image_hash": "b87f52b42cb84747bd459ceaa94335ea",
     "evo_card_image_hash": "1eff0d0e70bb4ab3a99f1e4639c1feca",
     "evo_card_banner_image_hash": "352261fac790403ba885e5ed6abd8c41",
-    "text": "Fanfare: Add 2 copies of Divine Evidence to your hand.\n\nWhenever you Fuse an amulet, destroy a random enemy follower and restore 2 defense to your leader.\nWard",
-    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Add 2 copies of <b><i><color=Keyword>Divine Evidence</color></i></b> to your hand.\n<hr>Whenever you <b><color=Keyword>Fuse</color></b> an amulet, destroy a random enemy follower and restore 2 defense to your leader.\n<b><color=Keyword>Ward</color></b>",
+    "text": "Fanfare: Add 2 copies of Divine Evidence to your hand.\n\nWard\nWhenever you Fuse an amulet, destroy a random enemy follower and restore 2 defense to your leader.",
+    "text_raw": "<b><color=Keyword>Fanfare</color></b>: Add 2 copies of <b><i><color=Keyword>Divine Evidence</color></i></b> to your hand.\n<hr><b><color=Keyword>Ward</color></b>\nWhenever you <b><color=Keyword>Fuse</color></b> an amulet, destroy a random enemy follower and restore 2 defense to your leader.",
     "questions": [],
     "specific_effects": []
   },
@@ -25445,8 +25445,7 @@
     "rotation": false,
     "deck_enabled_num": 3,
     "related_card_ids": [
-      "10223120",
-      "90023110"
+      "10223120"
     ],
     "specific_effect_card_ids": [],
     "card_image_hash": "f137219a31164fc7b5051205b49ad9de",
@@ -26891,7 +26890,11 @@
     "rotation": false,
     "deck_enabled_num": 3,
     "related_card_ids": [
-      "90072110"
+      "90072110",
+      "90073110",
+      "90073120",
+      "90073130",
+      "90074110"
     ],
     "specific_effect_card_ids": [],
     "card_image_hash": "773f993efb4a4862aa693e4a0d94ce5d",
@@ -27365,7 +27368,7 @@
   },
   "_meta": {
     "source": "https://shadowverse-wb.com/web/CardList/cardList",
-    "fetched_at": "2026-10-31T23:40:44.285Z",
+    "fetched_at": "2026-12-24T02:01:44.199Z",
     "lang": "en",
     "count": 982,
     "maps": {
@@ -27416,6 +27419,7 @@
         "4": "faith"
       }
     },
-    "evo_skill_text_mismatches": []
+    "evo_skill_text_mismatches": [],
+    "note": "records of set 10011 left out on purpose"
   }
 }

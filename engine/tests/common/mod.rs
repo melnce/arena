@@ -167,6 +167,44 @@ pub fn load_recorded_db() -> CardDb {
     ))
 }
 
+/// 2026-09-29 overlay ids — traces recorded *before* that patch. Do not load
+/// them onto fixtures recorded afterwards (`set10_identity`).
+const PRE_20260929_RECORDED: &[&str] = &[
+    "10423110", "10633310", "10921110", "10922110", "10972310", "10973310", "10974110",
+];
+
+/// Overlay `oracle/cards-as-recorded/` except the 2026-09-29 pre-patch files.
+/// Use for goldens recorded after 09-29 that still play a 2026-11-26 card
+/// (Wolfraud in forest-pool, Rampaging Commander, …).
+pub fn overlay_recorded_after_20260929(db: &mut CardDb) {
+    let root = repo_root().join("oracle/cards-as-recorded");
+    overlay_recorded_dir_skipping(db, &root, PRE_20260929_RECORDED);
+}
+
+fn overlay_recorded_dir_skipping(db: &mut CardDb, dir: &Path, skip: &[&str]) {
+    if !dir.exists() {
+        return;
+    }
+    let rd = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+    for ent in rd {
+        let ent = ent.unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+        let path = ent.path();
+        if path.is_dir() {
+            overlay_recorded_dir_skipping(db, &path, skip);
+            continue;
+        }
+        if path.extension().and_then(|s| s.to_str()) != Some("json") {
+            continue;
+        }
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+        if skip.contains(&stem) {
+            continue;
+        }
+        db.load_replace_file(&path)
+            .unwrap_or_else(|e| panic!("overlay {}: {e}", path.display()));
+    }
+}
+
 /// Recording-time play order before PR #172: every play reaction flushed before
 /// the played body (E39). Used for `tkroll/fa-play-150-ply0086`,
 /// `tkroll/fb-play-122-ply0064`, `h0_exact/meta_games.json` game 0, and

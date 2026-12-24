@@ -7,7 +7,7 @@
   "rarity": "gold",
   "token": false,
   "cost": 8,
-  "text": "Fanfare: Add 2 copies of Divine Evidence to your hand.\n\nWhenever you Fuse an amulet, destroy a random enemy follower and restore 2 defense to your leader.\nWard",
+  "text": "Fanfare: Add 2 copies of Divine Evidence to your hand.\n\nWard\nWhenever you Fuse an amulet, destroy a random enemy follower and restore 2 defense to your leader.",
   "attack": 6,
   "defense": 6,
   "traits": {
