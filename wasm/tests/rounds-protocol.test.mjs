@@ -158,6 +158,7 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   assert.match(servedStrong, /hand=h0-hand-v2/);
   assert.match(servedStrong, /roundbot=h0-quick-v3/);
   assert.equal(servedStrong.includes("planadapt"), false);
+  assert.equal(servedStrong.includes("roundline"), false);
   assert.equal(servedStrong.includes(".json"), false);
   assert.equal(servedStrong.includes(".txt"), false);
   const servedStrongHost = PlansHost.fromSpec(servedStrong);
@@ -168,6 +169,10 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   assert.match(strongPrinted, /roundbot=h0-quick-v3/);
   assert.match(strongPrinted, /roundown=0.4/);
   assert.equal(h0PrintedSpec(strongPrinted), strongPrinted);
+  const strongLine = `${servedStrong},roundline=1`;
+  const strongLinePrinted = h0PrintedSpec(strongLine);
+  assert.match(strongLinePrinted, /roundline=1/);
+  assert.equal(h0PrintedSpec(strongLinePrinted), strongLinePrinted);
 
   const maxM = serve.match(/^DEFAULT_MAX = "(.*)"$/m);
   assert.ok(maxM, "DEFAULT_MAX missing from py/serve.py");
@@ -179,6 +184,7 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   assert.match(servedMax, /hand=h0-hand-v2/);
   assert.match(servedMax, /roundbot=h0-quick-v4/);
   assert.equal(servedMax.includes("planadapt"), false);
+  assert.equal(servedMax.includes("roundline"), false);
   assert.equal(servedMax.includes(".json"), false);
   assert.equal(servedMax.includes(".txt"), false);
   const servedHost = PlansHost.fromSpec(servedMax);
@@ -206,6 +212,19 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   assert.equal(specPlans("h0:net=h0-own-v3"), 0);
   assert.equal(specPlans("h0:net=h0-value-v108,endpts=h0-endpts-v4"), 0);
   assert.equal(specPlans("h0:mull=leaf,mullcards=h0-mullcards-v3"), 0);
+
+  let threw = false;
+  try {
+    h0PrintedSpec("h0:roundline=1");
+  } catch (e) {
+    threw = String(e).includes("roundbot") || String(e).includes("roundline");
+  }
+  assert.ok(threw, "roundline=1 without roundbot must fail");
+  const lightPrinted = h0PrintedSpec(LIGHT);
+  assert.equal(lightPrinted.includes("roundline"), false);
+  const lightLine = h0PrintedSpec(`${LIGHT},roundline=1`);
+  assert.match(lightLine, /roundline=1/);
+  assert.equal(h0PrintedSpec(lightLine), lightLine);
 }
 
 const wasmPath = path.join(pkgDir, "arena_wasm_bg.wasm");

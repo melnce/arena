@@ -17,7 +17,7 @@ test("Max guard is six minutes; menu label describes today's Max", () => {
 
 test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
   const served =
-    "h0:nodes=64000,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1,k=16";
+    "h0:nodes=64000,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,planadapt=1,roundline=1,roundbot=h0-quick-v1,k=16";
   const stripped = stripPlanFollowKeys(served);
   expect(stripped).toBe("h0:nodes=64000,k=16");
   expect(stripped.includes("plans=")).toBe(false);

@@ -110,6 +110,7 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("roundbot=h0-quick-v3");
   expect(served).toContain("beam=8");
   expect(served.includes("planadapt")).toBe(false);
+  expect(served.includes("roundline")).toBe(false);
   expect(served.includes(".json")).toBe(false);
 });
 
@@ -123,6 +124,41 @@ test("one own turn: cheapened served Full, native vs plan driver 1w/8w", async (
   expect(spec).toContain("roundbot=h0-quick-v3");
   expect(spec).toContain("plans=8");
   expect(spec).toContain("rounds=2");
+  const side = pos.humanSide === "a" ? "b" : "a";
+  const native = await nativePlayBotTurn(page, pos, spec, side);
+  expect(native.length, "need a complete own turn").toBeGreaterThan(0);
+
+  const byCores: unknown[][] = [];
+  for (const cores of [1, 8]) {
+    await boot(page, `localbot=0&botcores=${cores}`);
+    const body = await bodyFromLog(page, pos);
+    const out = await page.evaluate(
+      async ({ body: b, policy, seed, cores: n, botSide }) => {
+        return window.__arena!.benchPlayBotTurn(b, policy, seed, n, botSide);
+      },
+      {
+        body,
+        policy: spec,
+        seed: pos.botSeed,
+        cores,
+        botSide: side,
+      },
+    );
+    byCores.push(out.decisions.map((d) => d.action));
+  }
+  expect(byCores[0], "1 worker vs native").toEqual(native);
+  expect(byCores[1], "8 workers vs native").toEqual(native);
+});
+
+test("one own turn: cheapened Full + roundline=1, native vs plan driver 1w/8w", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const pos = positions[0];
+  expect(pos).toBeTruthy();
+  const spec = `${cheapServedStrong(SERVED_STRONG)},roundline=1`;
+  expect(spec).toContain("roundline=1");
+  expect(spec).toContain("roundbot=h0-quick-v3");
   const side = pos.humanSide === "a" ? "b" : "a";
   const native = await nativePlayBotTurn(page, pos, spec, side);
   expect(native.length, "need a complete own turn").toBeGreaterThan(0);

@@ -1537,6 +1537,10 @@ pub struct H0 {
     pub(crate) planbot: Option<Box<H0>>,
     /// Test sabotage: drop held `planvar` plans between rounds batches. Not in `spec()`.
     pub planvar_sabotage_drop_held: bool,
+    /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
+    pub roundline: bool,
+    /// Set on the quick bot by `roundline=1`. Not in `spec()`.
+    pub keep_line: bool,
     /// Keep the chosen world's PV without a full explain record. Not in `spec()`.
     pub capture_line: bool,
     /// Chosen candidate's search line when [`capture_line`] ran.
@@ -1559,6 +1563,8 @@ pub struct H0 {
     pub planadapt_sabotage_mix_plan: bool,
     /// Test sabotage: leave `planadapt` off in the rounds stage. Not in `spec()`.
     pub planadapt_sabotage_skip_rounds: bool,
+    /// Test sabotage: keep the old line after a draw (`roundline`). Not in `spec()`.
+    pub roundline_sabotage_keep_after_draw: bool,
     /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
     pub(crate) plans_runtime: job::plans::PlansRuntime,
     /// Lost-rerank decided this call: skip the look and drop the plan.
@@ -1692,6 +1698,8 @@ impl Default for H0 {
             planbot_path: None,
             planbot: None,
             planvar_sabotage_drop_held: false,
+            roundline: false,
+            keep_line: false,
             capture_line: false,
             last_line: None,
             rounds_sabotage_mix_plan: false,
@@ -1703,6 +1711,7 @@ impl Default for H0 {
             planadapt_sabotage_worse: false,
             planadapt_sabotage_mix_plan: false,
             planadapt_sabotage_skip_rounds: false,
+            roundline_sabotage_keep_after_draw: false,
             plans_runtime: job::plans::PlansRuntime::default(),
             plans_block_look: false,
             plans_sabotage_ignore_view_key: false,
@@ -1751,6 +1760,25 @@ impl H0 {
 
     fn k(&self) -> u32 {
         self.determinizations.max(1)
+    }
+
+    /// Keep per-candidate PVs: `plans>0` (today), or the quick bot's `roundline` line.
+    /// `plans>0` short-circuits so the default path does no extra work.
+    #[inline]
+    pub(crate) fn keep_world_plans(&self) -> bool {
+        self.plans > 0 || (self.capture_line && self.keep_line)
+    }
+
+    /// Nested quick bot's `keep_line`. Integration tests cannot see `roundbot`.
+    #[doc(hidden)]
+    pub fn nested_keep_line(&self) -> bool {
+        self.roundbot.as_ref().is_some_and(|q| q.keep_line)
+    }
+
+    /// Take the nested quick bot. Integration tests cannot see `roundbot`.
+    #[doc(hidden)]
+    pub fn take_nested_roundbot(&mut self) -> Option<H0> {
+        self.roundbot.take().map(|b| *b)
     }
 
     fn evaluator<'a>(&'a self, db: &'a CardDb, root_vocab: &'a [CardId]) -> Evaluator<'a> {

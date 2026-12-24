@@ -33,6 +33,7 @@ fn served_strong_parses_builtins_only() {
     assert_eq!(h.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V4_NAME));
     assert_eq!(h.hand_path.as_deref(), Some(BUILTIN_HAND_V2_NAME));
     assert_eq!(h.roundbot_path.as_deref(), Some(BUILTIN_QUICK_V3_NAME));
+    assert!(!h.roundline);
     assert!(
         h.endpts.is_some(),
         "endpts table must load from the built-in"
@@ -45,6 +46,7 @@ fn served_strong_parses_builtins_only() {
     );
     assert!(!printed.contains(".json"), "{printed}");
     assert!(!printed.contains(".txt"), "{printed}");
+    assert!(!printed.contains("roundline"), "{printed}");
 }
 
 #[test]
@@ -63,6 +65,7 @@ fn served_max_parses_builtins_only() {
     assert_eq!(h.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V4_NAME));
     assert_eq!(h.hand_path.as_deref(), Some(BUILTIN_HAND_V2_NAME));
     assert_eq!(h.roundbot_path.as_deref(), Some(BUILTIN_QUICK_V4_NAME));
+    assert!(!h.roundline);
     assert!(
         h.endpts.is_some(),
         "endpts table must load from the built-in"
@@ -75,4 +78,5 @@ fn served_max_parses_builtins_only() {
     );
     assert!(!printed.contains(".json"), "{printed}");
     assert!(!printed.contains(".txt"), "{printed}");
+    assert!(!printed.contains("roundline"), "{printed}");
 }

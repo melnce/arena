@@ -630,6 +630,9 @@ fn h0_spec(h: &H0) -> String {
     if h.planvarin != def.planvarin {
         parts.push(format!("planvarin={}", h.planvarin));
     }
+    if h.roundline {
+        parts.push("roundline=1".to_string());
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
     }
@@ -753,6 +756,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.planvarof == b.planvarof
         && a.planvarp == b.planvarp
         && a.planvarin == b.planvarin
+        && a.roundline == b.roundline
         && a.roundbot_path == b.roundbot_path
         && a.planbot_path == b.planbot_path
         && weights_eq(&a.weights, &b.weights)
@@ -1222,6 +1226,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 h.planbot_path = Some(path);
                 h.planbot = Some(bot);
             }
+            "roundline" => {
+                h.roundline = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("roundline out of range '{other}'")),
+                };
+            }
             "roundbot" => {
                 if val.is_empty() {
                     return Err("missing key 'roundbot'".to_string());
@@ -1456,6 +1467,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         need_rounds_bot(&h, "planbot", h.planbot_path.clone().unwrap_or_default())?;
         if !h.planfirst {
             return Err("planbot needs planfirst=1 (got planfirst=0)".to_string());
+        }
+    }
+    if h.roundline {
+        match h.roundbot.as_mut() {
+            Some(q) => q.keep_line = true,
+            None => return Err("roundline needs roundbot= (got roundline=1)".to_string()),
         }
     }
     if h.roundown != 0.0 {

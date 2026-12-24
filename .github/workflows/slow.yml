@@ -249,6 +249,11 @@ jobs:
             filter: ""
             ignored: true
             timeout: 90
+          - suite: h0_serve_roundline
+            test: h0_rounds
+            filter: served_strong_roundline_threads_job_pool_agree
+            ignored: true
+            timeout: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -344,7 +349,8 @@ jobs:
             "lethal": 15,
             "h0_exact_games": 45,
             "h0_zb_equiv": 25,
-            "h0_plan_lines": 90
+            "h0_plan_lines": 90,
+            "h0_serve_roundline": 90
           }'
 
           failed_jobs=""
@@ -458,7 +464,8 @@ jobs:
             "lethal": 15,
             "h0_exact_games": 45,
             "h0_zb_equiv": 25,
-            "h0_plan_lines": 90
+            "h0_plan_lines": 90,
+            "h0_serve_roundline": 90
           }'
 
           failed_jobs=""
