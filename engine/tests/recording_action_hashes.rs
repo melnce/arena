@@ -247,9 +247,177 @@ fn build_baseline(live: &CardDb, recorded: &CardDb) -> Baseline {
     }
 }
 
+fn first_action_diff(db_a: &CardDb, db_b: &CardDb, cap: &Value) -> Option<(usize, String, String)> {
+    use arena_engine::{apply_neutral, hash, new_game, First, GameConfig, NeutralAction};
+
+    let seed = cap["seed"]
+        .as_u64()
+        .or_else(|| cap["seed"].as_str().and_then(|s| s.parse().ok()))?;
+    let deck_a = deck_from_json(&cap["deckA"]);
+    let deck_b = deck_from_json(&cap["deckB"]);
+    let first = match cap.get("first").and_then(|v| v.as_str()) {
+        Some("b") | Some("B") => First::B,
+        Some("a") | Some("A") => First::A,
+        _ => First::Coin,
+    };
+    let mut a = new_game(
+        db_a,
+        GameConfig {
+            seed,
+            deck_a: deck_a.clone(),
+            deck_b: deck_b.clone(),
+            first,
+            opening_hands: None,
+        },
+    )
+    .ok()?;
+    let mut b = new_game(
+        db_b,
+        GameConfig {
+            seed,
+            deck_a,
+            deck_b,
+            first,
+            opening_hands: None,
+        },
+    )
+    .ok()?;
+    let actions = cap["actions"].as_array()?;
+    for (i, step) in actions.iter().enumerate() {
+        if step.get("reseed").is_some() {
+            let s = step["reseed"].as_u64()?;
+            a.reseed(s);
+            b.reseed(s);
+            continue;
+        }
+        let mut body = serde_json::Map::new();
+        for (k, v) in step.as_object()? {
+            if k == "value" || k == "bot_value" {
+                continue;
+            }
+            body.insert(k.clone(), v.clone());
+        }
+        let neu: NeutralAction = serde_json::from_value(Value::Object(body)).ok()?;
+        let ev_a = apply_neutral(db_a, &mut a, &neu);
+        let ev_b = apply_neutral(db_b, &mut b, &neu);
+        match (ev_a, ev_b) {
+            (Ok(ea), Ok(eb)) => {
+                if format!("{ea:?}") != format!("{eb:?}") || hash(&a) != hash(&b) {
+                    return Some((
+                        i,
+                        format!("{neu:?}"),
+                        format!("events_a={ea:?} events_b={eb:?}"),
+                    ));
+                }
+            }
+            (r_a, r_b) => {
+                return Some((i, format!("{neu:?}"), format!("a={r_a:?} b={r_b:?}")));
+            }
+        }
+    }
+    None
+}
+
+/// Class (b): live capture hashes move only on an `end_turn` whose two event
+/// lists disagree on where a Destroy stands relative to TurnStart / Draw.
+/// The new owner-capture fixture is included in the walk; with the recording
+/// switch, every previously-pinned live file hashes as on main.
+#[test]
+fn live_hash_diffs_are_boundary_end_turns() {
+    let live = load_db();
+    let as_main = with_boundary_deaths_as_recorded(load_db());
+    let mut diffs = Vec::new();
+    for path in capture_json_files() {
+        let text = fs::read_to_string(&path).unwrap();
+        let val: Value = serde_json::from_str(&text).unwrap();
+        let live_r = replay_capture_hashes(&live, &val);
+        let main_r = replay_capture_hashes(&as_main, &val);
+        if live_r.as_ref().ok() == main_r.as_ref().ok() {
+            continue;
+        }
+        let rel = path
+            .strip_prefix(repo_root())
+            .unwrap_or(&path)
+            .display()
+            .to_string();
+        let Some((i, neu, note)) = first_action_diff(&as_main, &live, &val) else {
+            panic!("{rel}: hashes differ but no per-action diff");
+        };
+        assert!(
+            neu.contains("EndTurn") || neu.contains("end_turn"),
+            "{rel}: first diff at {i} is {neu}, not end_turn ({note})"
+        );
+        assert!(
+            note.contains("Destroy") && (note.contains("TurnStart") || note.contains("Draw")),
+            "{rel}: event lists must move a Destroy vs TurnStart/Draw ({note})"
+        );
+        diffs.push((rel, i, neu, note, live_r.ok(), main_r.ok()));
+    }
+    assert!(
+        !diffs.is_empty(),
+        "expected at least one live capture to differ under the new boundary-death order"
+    );
+    eprintln!(
+        "live capture diffs vs as-recorded boundary ({} files):",
+        diffs.len()
+    );
+    for (rel, i, neu, note, live_r, main_r) in &diffs {
+        eprintln!("  {rel} first_diff={i} {neu}");
+        eprintln!("    {note}");
+        eprintln!("    live={live_r:?} as_main={main_r:?}");
+    }
+}
+
+/// Class (b) proof: with the recording switch and the new owner-capture
+/// excluded, live hashes match `main` (`0x2f67fb60175bd2cb`, 3245/50).
+/// Under today's rules the same set is 3182/49 `0x2db4998ca130d833` (the
+/// dropped file is `tkill/39-0063.json`, illegal after the boundary `end_turn`).
+#[test]
+fn as_recorded_boundary_restores_main_live_hashes() {
+    let as_main = with_boundary_deaths_as_recorded(load_db());
+    let live = load_db();
+    let skip = "2238820986496347131-c9e8a9fb-g8os58mc4v.json";
+    let scan = |db: &CardDb| {
+        let mut replays = 0u32;
+        let mut actions = 0u64;
+        let mut chain = 0xcbf29ce484222325u64;
+        for path in capture_json_files() {
+            if path.file_name().and_then(|s| s.to_str()) == Some(skip) {
+                continue;
+            }
+            let text = fs::read_to_string(&path).unwrap();
+            let val: Value = serde_json::from_str(&text).unwrap();
+            let Ok((n, h)) = replay_capture_hashes(db, &val) else {
+                continue;
+            };
+            replays += 1;
+            actions += n;
+            chain = fnv_chain(chain, h);
+        }
+        (replays, actions, format!("0x{chain:016x}"))
+    };
+    let (r, a, d) = scan(&as_main);
+    assert_eq!(r, 50, "as-recorded replays");
+    assert_eq!(a, 3245, "as-recorded actions");
+    assert_eq!(d, "0x2f67fb60175bd2cb", "as-recorded digest (main live_*)");
+    let (r, a, d) = scan(&live);
+    assert_eq!(r, 49, "live replays without new capture");
+    assert_eq!(a, 3182, "live actions without new capture");
+    assert_eq!(d, "0x2db4998ca130d833", "live digest without new capture");
+}
+
 #[test]
 fn recording_action_hashes_match_baseline() {
     let merged = build_baseline(&load_db(), &load_recorded_db());
+    eprintln!(
+        "recording hashes live={}/{} {} recorded={}/{} {}",
+        merged.live_actions,
+        merged.live_replays,
+        merged.live_digest,
+        merged.recorded_actions,
+        merged.recorded_replays,
+        merged.recorded_digest
+    );
     if std::env::var("ARENA_RECORDING_HASH_WRITE").ok().as_deref() == Some("1") {
         fs::write(
             baseline_path(),
