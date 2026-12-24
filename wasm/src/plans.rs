@@ -9,7 +9,6 @@ use arena_engine::{
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
-use crate::bundle::card_db;
 use crate::Game;
 
 #[derive(Serialize)]
@@ -110,7 +109,7 @@ impl PlansHostJs {
 
     #[wasm_bindgen(js_name = beginDecision)]
     pub fn begin_decision(&self, game: &Game) -> Result<String, JsValue> {
-        let db = card_db();
+        let db = game.inner.db();
         let state = game.inner.state();
         let legal = legal_actions(db, state);
         let mut h = parse_h0_policy(&self.spec).map_err(JsValue::from)?;

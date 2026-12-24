@@ -1,4 +1,4 @@
-import { Game } from "../pkg/arena_wasm.js";
+import { createWasmGame } from "./wasm-game.ts";
 import type {
   DecideReply,
   DecideRequest,
@@ -74,6 +74,8 @@ export type BenchDecideBody = {
   first: string;
   actions: import("./types.ts").LogStep[];
   hash: string;
+  /** E47 recording switch; forwarded to wasm `Game` and pool workers. */
+  boundaryDeaths?: string;
 };
 
 let lastMeta: BotWorkerStepMeta = {};
@@ -437,6 +439,7 @@ async function prepareWorker(
       policy,
       botSeed,
       worldSeedBump,
+      boundaryDeaths: body.boundaryDeaths,
     };
     const busy = trackPoolBusy(pool);
     try {
@@ -1703,7 +1706,13 @@ export async function benchDecideAtPosition(
 ): Promise<{ actionJson: string; ms: number }> {
   if (specPlans(policy) > 0 && specBestof(policy) <= 1) {
     resetPlansDriver();
-    const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+    const game = createWasmGame(
+      body.seed,
+      body.deckA,
+      body.deckB,
+      body.first,
+      body.boundaryDeaths,
+    );
     try {
       for (const step of body.actions) {
         if ("reseed" in step && (step as { reseed?: unknown }).reseed != null) {
@@ -1739,8 +1748,23 @@ export async function benchDecideAtPosition(
   }
   if (specBestof(policy) > 1) {
     resetBestofDriver();
-    const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+    const game = createWasmGame(
+      body.seed,
+      body.deckA,
+      body.deckB,
+      body.first,
+      body.boundaryDeaths,
+    );
     try {
+      if (
+        body.boundaryDeaths &&
+        body.boundaryDeaths !== "rulebook" &&
+        game.boundaryDeaths() !== body.boundaryDeaths
+      ) {
+        throw new Error(
+          `E47 Game.boundaryDeaths=${game.boundaryDeaths()} body=${body.boundaryDeaths}`,
+        );
+      }
       for (const step of body.actions) {
         if ("reseed" in step && (step as { reseed?: unknown }).reseed != null) {
           game.reseed((step as { reseed: string | number }).reseed);
@@ -1816,7 +1840,13 @@ export async function benchPlayBotTurn(
 ): Promise<{ ms: number; decisions: BenchTurnDecision[] }> {
   if (specPlans(policy) > 0 && specBestof(policy) <= 1) {
     resetPlansDriver();
-    const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+    const game = createWasmGame(
+      body.seed,
+      body.deckA,
+      body.deckB,
+      body.first,
+      body.boundaryDeaths,
+    );
     const W = Math.max(1, cores);
     const actions: BenchDecideBody["actions"] = [...body.actions];
     let seed = BigInt(botSeed);
@@ -1874,7 +1904,13 @@ export async function benchPlayBotTurn(
     }
   }
   resetBestofDriver();
-  const game = new Game(body.seed, body.deckA, body.deckB, body.first);
+  const game = createWasmGame(
+    body.seed,
+    body.deckA,
+    body.deckB,
+    body.first,
+    body.boundaryDeaths,
+  );
   const W = Math.max(1, cores);
   const actions: BenchDecideBody["actions"] = [...body.actions];
   let seed = BigInt(botSeed);

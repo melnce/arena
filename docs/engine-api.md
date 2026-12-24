@@ -1168,7 +1168,8 @@ The WASM binary `include_str!`s every authored `cards/**/*.json` except `cards/o
 
 | Method | Returns | Notes |
 |---|---|---|
-| `new Game(seed, deckA, deckB, first)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"` |
+| `new Game(seed, deckA, deckB, first, boundaryDeaths?)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"`; optional `boundaryDeaths` is `"rulebook"` (default) or `"as_recorded"` (E47 recording switch). `clone()` keeps it. |
+| `boundaryDeaths()` | string | `"rulebook"` \| `"as_recorded"` |
 | `legal()` | string | JSON array of `NeutralAction`, same order as `legal_actions` |
 | `apply(action)` | string | JSON array of `Event`; throws a string naming the action and `legal` length on `Illegal` |
 | `snapshot()` | string | `CanonicalState` JSON (`snapshot_json`) |

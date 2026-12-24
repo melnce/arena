@@ -1,4 +1,5 @@
 import { Game } from "../pkg/arena_wasm.js";
+import { createWasmGame } from "./wasm-game.ts";
 import type {
   EngineEvent,
   FullState,
@@ -81,7 +82,13 @@ function deckJson(deck: Record<string, number>): string {
 }
 
 export function createSession(cfg: SessionConfig): Session {
-  const game = new Game(cfg.seed.toString(), deckJson(cfg.deckA), deckJson(cfg.deckB), cfg.first);
+  const game = createWasmGame(
+    cfg.seed.toString(),
+    deckJson(cfg.deckA),
+    deckJson(cfg.deckB),
+    cfg.first,
+    cfg.boundaryDeaths,
+  );
   return {
     cfg,
     game,
@@ -360,6 +367,7 @@ export function toPositionLog(s: Session, meta?: ToPositionLogMeta): PositionLog
     savedAt: meta?.savedAt ?? new Date().toISOString(),
   };
   if (at !== undefined) log.at = at;
+  if (s.cfg.boundaryDeaths) log.boundaryDeaths = s.cfg.boundaryDeaths;
   return log;
 }
 
@@ -401,6 +409,7 @@ export function replayPosition(log: PositionLog): ReplayPositionResult {
     hideBotHand: false,
     policyA: "random",
     policyB: "random",
+    boundaryDeaths: log.boundaryDeaths,
   });
   for (const step of log.actions) {
     if (isReseedStep(step)) {
@@ -472,6 +481,7 @@ export function localBotRequestBody(
   policy: string;
   botSeed: string;
   hash: string;
+  boundaryDeaths?: "rulebook" | "as_recorded";
 } {
   const log = toPositionLog(s);
   return {
@@ -483,6 +493,7 @@ export function localBotRequestBody(
     policy,
     botSeed,
     hash: s.game.hash(),
+    ...(s.cfg.boundaryDeaths ? { boundaryDeaths: s.cfg.boundaryDeaths } : {}),
   };
 }
 

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { poolAction } from "./pool-determinism-helpers.ts";
+import { bodyFromLog, boot, poolAction } from "./pool-determinism-helpers.ts";
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -22,9 +22,45 @@ type G2Fixture = {
 
 const fixture = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as G2Fixture;
 
+/** Class (a): recorded at ply 70 under the pre-E47 order (first diff is
+ * `end_turn` at action 41 of 70). Load with the recording switch; do not re-pin. */
+const RECORDED: typeof fixture & { boundaryDeaths: "as_recorded" } = {
+  ...fixture,
+  boundaryDeaths: "as_recorded",
+};
+
 /** Native H0 / sequential wasm BestofHost kept Magachiyo (plan 1). */
 const MAGACHIYO = { play: { card: "10914110", hand_pos: 1, player: "b" } };
 const ASSASSIN = { play: { card: "10912110", hand_pos: 6, player: "b" } };
+
+test.describe("G2 ply 70 as_recorded load", () => {
+  test("bench body keeps as_recorded across evaluate", async ({ page }) => {
+    await boot(page, "localbot=0&botcores=1");
+    const body = await bodyFromLog(page, RECORDED);
+    const seen = await page.evaluate((b) => {
+      const rec = b as { boundaryDeaths?: string };
+      return { keys: Object.keys(b), bd: rec.boundaryDeaths ?? null };
+    }, body);
+    expect(seen.bd, JSON.stringify(seen)).toBe("as_recorded");
+  });
+
+  test("as_recorded load keeps pre-E47 cemetery flags", async ({ page }) => {
+    await boot(page, "localbot=0&botcores=1");
+    const body = await bodyFromLog(page, RECORDED);
+    expect(body.boundaryDeaths, "body must carry the recording switch").toBe("as_recorded");
+    const sick = await page.evaluate(() => {
+      const full = window.__arena!.full() as {
+        players: { a: { cemetery: Array<{ flags: { summoning_sick: boolean } }> } };
+      };
+      return full.players.a.cemetery.map((c) => c.flags.summoning_sick);
+    });
+    // Live E47 leaves cemetery[5,6,9,10] summoning_sick; the recording does not.
+    expect(sick[5]).toBe(false);
+    expect(sick[6]).toBe(false);
+    expect(sick[9]).toBe(false);
+    expect(sick[10]).toBe(false);
+  });
+});
 
 test.describe("G2 ply 70 pool vs native", () => {
   test.skip(!!process.env.CI, "Max+bestof=2 at ply 70; run locally with chromium-pool-determinism");
@@ -35,7 +71,7 @@ test.describe("G2 ply 70 pool vs native", () => {
     test(`botcores=${cores} × ${runs} equals Magachiyo`, async ({ page }) => {
       const rows: unknown[] = [];
       for (let run = 0; run < runs; run++) {
-        const decided = await poolAction(page, fixture, fixture.policy, fixture.botSeed, cores);
+        const decided = await poolAction(page, RECORDED, fixture.policy, fixture.botSeed, cores);
         const trace = decided.trace as {
           via: string;
           kept: number | null;
