@@ -9422,8 +9422,8 @@
     "card_banner_image_hash": "76729abe2e654efa9917e36faa70257f",
     "evo_card_image_hash": "240ce9376a42469fa7efb2722166910d",
     "evo_card_banner_image_hash": "746db6aceeec4a6ea795704cc3efd00d",
-    "text": "Ward\nOnce on each of your turns, when this follower is given + attack or defense on the field, restore 1 defense to your leader.",
-    "text_raw": "<b><color=Keyword>Ward</color></b>\nOnce on each of your turns, when this follower is given + attack or defense on the field, restore 1 defense to your leader.",
+    "text": "Ward\nWhenever this follower is given + attack or defense on the field, restore 1 defense to your leader.",
+    "text_raw": "<b><color=Keyword>Ward</color></b>\nWhenever this follower is given + attack or defense on the field, restore 1 defense to your leader.",
     "questions": [
       {
         "question": "If my Knight of the Holy Order has its attack changed from 2 to 4 by an enemy Himeka, Heir to Repose, will \"Whenever this follower is given + attack or defense on the field, restore 1 defense to your leader\" activate?",

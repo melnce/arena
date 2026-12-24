@@ -16,9 +16,7 @@
 
 Rewordings only (same damage / same ops): `10953110` Rampaging Commander (`Fanfare: Deal 3 damage to all enemy followers and both leaders.`); `10842310` Art of Decay (`Deal 4 damage to a random enemy follower and the enemy leader.`); `10654110` Armes and `11073110` Extinctionist Dandy (line breaks / order of lines).
 
-`10361120` Knight of the Holy Order (nerf of 12-24: once per turn on the restore trigger) has no card file here — catalogue record only.
-
-Set `10011` (Winterfest Wonders) was left out on purpose.
+The patch of 2026-12-24 (set 10011, set 10005 leaving Rotation, one nerf) is left out on the owner's word, 2026-12-24.
 
 ## 2026-10-28 (UTC) — card set 10 release
 
