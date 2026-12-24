@@ -66,6 +66,7 @@ pub use h0::job::plans::{
     planadapt_seed, planadapt_split, plans_look_world, take_count_look_adapted_calls, PlanPair,
     PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
+pub use h0::job::planvar::{local_plan_lines, plan_legal_in_world0};
 pub use h0::job::rounds::{
     continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
     rounds_look_world, ROUND_CLIP,
@@ -611,8 +612,29 @@ fn h0_spec(h: &H0) -> String {
     if h.planadapt {
         parts.push("planadapt=1".to_string());
     }
+    if h.planfirst {
+        parts.push("planfirst=1".to_string());
+    }
+    if h.planbonus {
+        parts.push("planbonus=1".to_string());
+    }
+    if h.planvar != def.planvar {
+        parts.push(format!("planvar={}", h.planvar));
+    }
+    if h.planvarof != def.planvarof {
+        parts.push(format!("planvarof={}", h.planvarof));
+    }
+    if h.planvarp != def.planvarp {
+        parts.push(format!("planvarp={}", h.planvarp));
+    }
+    if h.planvarin != def.planvarin {
+        parts.push(format!("planvarin={}", h.planvarin));
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
+    }
+    if let Some(path) = &h.planbot_path {
+        parts.push(format!("planbot={path}"));
     }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
@@ -725,7 +747,14 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundn0 == b.roundn0
         && a.roundown == b.roundown
         && a.planadapt == b.planadapt
+        && a.planfirst == b.planfirst
+        && a.planbonus == b.planbonus
+        && a.planvar == b.planvar
+        && a.planvarof == b.planvarof
+        && a.planvarp == b.planvarp
+        && a.planvarin == b.planvarin
         && a.roundbot_path == b.roundbot_path
+        && a.planbot_path == b.planbot_path
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -1143,6 +1172,56 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     other => return Err(format!("planadapt out of range '{other}'")),
                 };
             }
+            "planfirst" => {
+                h.planfirst = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planfirst out of range '{other}'")),
+                };
+            }
+            "planbonus" => {
+                h.planbonus = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planbonus out of range '{other}'")),
+                };
+            }
+            "planvar" => {
+                let v: u32 = parse_num(val)?;
+                if v > 4 {
+                    return Err(format!("planvar out of range '{val}'"));
+                }
+                h.planvar = v;
+            }
+            "planvarof" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planvarof out of range '{val}'"));
+                }
+                h.planvarof = v;
+            }
+            "planvarp" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planvarp out of range '{val}'"));
+                }
+                h.planvarp = v;
+            }
+            "planvarin" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("planvarin out of range '{val}'"));
+                }
+                h.planvarin = v;
+            }
+            "planbot" => {
+                if val.is_empty() {
+                    return Err("missing key 'planbot'".to_string());
+                }
+                let (path, bot) = load_roundbot(val)?;
+                h.planbot_path = Some(path);
+                h.planbot = Some(bot);
+            }
             "roundbot" => {
                 if val.is_empty() {
                     return Err("missing key 'roundbot'".to_string());
@@ -1323,6 +1402,60 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         }
         if h.roundbot.is_none() {
             return Err("planadapt needs roundbot= (got planadapt=1)".to_string());
+        }
+    }
+    fn need_rounds_bot(h: &H0, key: &str, val: String) -> Result<(), String> {
+        if h.plans == 0 {
+            return Err(format!("{key} needs plans>0 (got {key}={val}, plans=0)"));
+        }
+        if h.rounds == 0 {
+            return Err(format!("{key} needs rounds>0 (got {key}={val}, rounds=0)"));
+        }
+        if h.roundbot.is_none() {
+            return Err(format!("{key} needs roundbot= (got {key}={val})"));
+        }
+        Ok(())
+    }
+    if h.planfirst {
+        need_rounds_bot(&h, "planfirst", "1".into())?;
+    }
+    if h.planbonus {
+        need_rounds_bot(&h, "planbonus", "1".into())?;
+    }
+    if h.planvar > 0 {
+        need_rounds_bot(&h, "planvar", h.planvar.to_string())?;
+    }
+    if h.planvarof != 1 {
+        need_rounds_bot(&h, "planvarof", h.planvarof.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarof needs planvar>0 (got planvarof={}, planvar=0)",
+                h.planvarof
+            ));
+        }
+    }
+    if h.planvarp != 24 {
+        need_rounds_bot(&h, "planvarp", h.planvarp.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarp needs planvar>0 (got planvarp={}, planvar=0)",
+                h.planvarp
+            ));
+        }
+    }
+    if h.planvarin != 12.0 {
+        need_rounds_bot(&h, "planvarin", h.planvarin.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarin needs planvar>0 (got planvarin={}, planvar=0)",
+                h.planvarin
+            ));
+        }
+    }
+    if h.planbot.is_some() {
+        need_rounds_bot(&h, "planbot", h.planbot_path.clone().unwrap_or_default())?;
+        if !h.planfirst {
+            return Err("planbot needs planfirst=1 (got planfirst=0)".to_string());
         }
     }
     if h.roundown != 0.0 {

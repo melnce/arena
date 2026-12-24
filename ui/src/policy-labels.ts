@@ -137,6 +137,13 @@ const PLAN_FOLLOW_KEYS = new Set([
   "roundn0",
   "roundown",
   "planadapt",
+  "planfirst",
+  "planbonus",
+  "planvar",
+  "planvarof",
+  "planvarp",
+  "planvarin",
+  "planbot",
   "roundbot",
 ]);
 

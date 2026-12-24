@@ -354,8 +354,9 @@ fn select_round_plans(
     look: &LookResult,
     roundin: f32,
     roundp: usize,
+    allow_single: bool,
 ) -> Vec<usize> {
-    if look.live.len() < 2 {
+    if look.live.len() < 2 && !allow_single {
         return Vec::new();
     }
     let best_l = look
@@ -387,7 +388,7 @@ fn select_round_plans(
             eligible.push(own);
         }
     }
-    if eligible.len() < 2 {
+    if eligible.len() < 2 && !allow_single {
         return Vec::new();
     }
     eligible
@@ -484,9 +485,13 @@ pub(crate) struct RoundsResult {
     pub counts: Vec<u32>,
     pub sds: Vec<Option<f32>>,
     pub scores: Vec<Option<f32>>,
+    pub cont: Vec<Vec<f32>>,
+    #[allow(dead_code)]
+    pub live: Vec<usize>,
 }
 
 /// Compare surviving look plans by playing them on. `None` = the look decides.
+#[allow(dead_code)]
 pub(crate) fn after_look(
     h: &H0,
     db: &CardDb,
@@ -496,12 +501,33 @@ pub(crate) fn after_look(
     plan_seed: u64,
     look: &LookResult,
 ) -> Option<RoundsResult> {
+    after_look_held(h, db, origin, me, cands, plan_seed, look, &[], None, false)
+}
+
+pub(crate) fn after_look_held(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    cands: &[Cand],
+    plan_seed: u64,
+    look: &LookResult,
+    held: &[usize],
+    existing_cont: Option<&[Vec<f32>]>,
+    allow_single: bool,
+) -> Option<RoundsResult> {
     if h.rounds == 0 {
         return None;
     }
     let quick = h.roundbot.as_deref()?;
-    let selected = select_round_plans(cands, look, h.roundin, h.roundp.max(1) as usize);
-    if selected.len() < 2 {
+    let selected = select_round_plans(
+        cands,
+        look,
+        h.roundin,
+        h.roundp.max(1) as usize,
+        allow_single,
+    );
+    if selected.is_empty() || (selected.len() < 2 && !allow_single) {
         return None;
     }
     let phase = endpts_phase(origin, me) as usize;
@@ -513,8 +539,19 @@ pub(crate) fn after_look(
     };
     let roundw = h.roundw.max(1);
     let n_cands = cands.len();
-    let mut cont: Vec<Vec<f32>> = vec![Vec::new(); n_cands];
+    let mut cont: Vec<Vec<f32>> = existing_cont
+        .map(|e| {
+            let mut v = e.to_vec();
+            v.resize(n_cands, Vec::new());
+            v
+        })
+        .unwrap_or_else(|| vec![Vec::new(); n_cands]);
     let mut live = selected;
+    for &q in held {
+        if q < n_cands && !live.contains(&q) {
+            live.push(q);
+        }
+    }
     let mut n_cont = 0u32;
     let mut n_search = 0u32;
     let mut w = 0u32;
@@ -539,17 +576,28 @@ pub(crate) fn after_look(
         };
         let batch_end = (w + batch).min(roundw);
         let worlds: Vec<u32> = (w..batch_end).collect();
-        let n_worlds = worlds.len();
-        let out = run_batch(
-            h, db, origin, me, cands, &live, &worlds, plan_seed, &mut bots,
-        );
-        for li in 0..live.len() {
-            let q = live[li];
-            for wi in 0..n_worlds {
-                let t = &out[li * n_worlds + wi];
-                cont[q].push(t.v);
-                n_cont += 1;
-                n_search += t.searches;
+        let play: Vec<usize> = live
+            .iter()
+            .copied()
+            .filter(|&q| (cont[q].len() as u32) < batch_end)
+            .collect();
+        if !play.is_empty() {
+            let n_worlds = worlds.len();
+            let out = run_batch(
+                h, db, origin, me, cands, &play, &worlds, plan_seed, &mut bots,
+            );
+            for li in 0..play.len() {
+                let q = play[li];
+                for wi in 0..n_worlds {
+                    let world = worlds[wi];
+                    if (cont[q].len() as u32) != world {
+                        continue;
+                    }
+                    let t = &out[li * n_worlds + wi];
+                    cont[q].push(t.v);
+                    n_cont += 1;
+                    n_search += t.searches;
+                }
             }
         }
         w = batch_end;
@@ -557,7 +605,16 @@ pub(crate) fn after_look(
         if w >= roundw || live.len() <= 1 {
             break;
         }
-        live = drop_live(look, &live, &cont, n_cands, share, n0);
+        live = drop_live(
+            look,
+            &live,
+            &cont,
+            n_cands,
+            share,
+            n0,
+            held,
+            h.planvar_sabotage_drop_held,
+        );
         if live.len() <= 1 {
             break;
         }
@@ -577,6 +634,8 @@ pub(crate) fn after_look(
         counts: fin.counts,
         sds: fin.sds,
         scores: fin.scores,
+        cont,
+        live,
     })
 }
 
@@ -660,6 +719,8 @@ fn drop_live(
     n_cands: usize,
     share: f32,
     n0: f32,
+    held: &[usize],
+    sabotage_drop_held: bool,
 ) -> Vec<usize> {
     if live.len() <= 1 {
         return live.to_vec();
@@ -677,6 +738,10 @@ fn drop_live(
     let mut keep = Vec::new();
     for &q in live {
         if q == top {
+            keep.push(q);
+            continue;
+        }
+        if held.contains(&q) && !sabotage_drop_held {
             keep.push(q);
             continue;
         }
@@ -760,7 +825,8 @@ impl JobRounds {
             return None;
         }
         h.roundbot.as_deref()?;
-        let selected = select_round_plans(&cands, &look, h.roundin, h.roundp.max(1) as usize);
+        let selected =
+            select_round_plans(&cands, &look, h.roundin, h.roundp.max(1) as usize, false);
         if selected.len() < 2 {
             return None;
         }
@@ -842,6 +908,8 @@ impl JobRounds {
                 self.cands.len(),
                 self.share,
                 self.n0,
+                &[],
+                false,
             );
         }
         if abort || self.next_world >= self.roundw || self.live.len() <= 1 {
@@ -880,6 +948,8 @@ impl JobRounds {
             counts: fin.counts,
             sds: fin.sds,
             scores: fin.scores,
+            cont: self.cont,
+            live: self.live,
         })
     }
 }
@@ -973,5 +1043,38 @@ mod finalize_tests {
             Some(1),
             "old choice keeps carried slack on a dropped plan"
         );
+    }
+
+    fn dummy_look(means: Vec<f32>) -> LookResult {
+        let n = means.len();
+        LookResult {
+            chosen: 0,
+            means,
+            counts: vec![8; n],
+            live: (0..n).collect(),
+            adapted: vec![0; n],
+            values: vec![Vec::new(); n],
+        }
+    }
+
+    #[test]
+    fn held_plans_survive_drop_unless_sabotaged() {
+        // Plan 0 is clearly best; plan 1 is far behind and would drop. Plan 2
+        // is close enough to stay. Holding 1 must keep it, and sabotage must
+        // drop it so a regression turns this red.
+        let look = dummy_look(vec![10.0, 0.0, 9.0]);
+        let cont = vec![vec![10.0; 16], vec![-40.0; 16], vec![9.0; 16]];
+        let live = vec![0usize, 1, 2];
+        let held = [1usize];
+        let kept = drop_live(&look, &live, &cont, 3, 0.7, 8.0, &held, false);
+        assert!(kept.contains(&0), "{kept:?}");
+        assert!(kept.contains(&1), "held plan 1 must stay: {kept:?}");
+        assert_eq!(cont[1].len(), 16, "held plan must not lose worlds");
+        let sabotaged = drop_live(&look, &live, &cont, 3, 0.7, 8.0, &held, true);
+        assert!(
+            !sabotaged.contains(&1),
+            "sabotage flag must drop the held plan so this test can catch a miss: {sabotaged:?}"
+        );
+        assert!(sabotaged.contains(&0), "{sabotaged:?}");
     }
 }

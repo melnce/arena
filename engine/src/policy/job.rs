@@ -2,6 +2,7 @@
 
 pub(crate) mod bestof;
 pub(crate) mod plans;
+pub(crate) mod planvar;
 pub(crate) mod rounds;
 
 use std::collections::HashMap;
@@ -614,6 +615,7 @@ pub(super) fn run_h0_decision_mode(
     // still taken; constructed lethals use `H0::default()`.
     let mut lethal_spent = None;
     let mut plan_pairs = Vec::new();
+    let mut bonus_leftover = 0u32;
     let mut pick = if h.depth <= 2 {
         if let Some(rec) = &mut explain_rec {
             rec.path = ChoosePath::OnePly;
@@ -673,6 +675,7 @@ pub(super) fn run_h0_decision_mode(
             let mut world_results: Vec<WorldSearchResult> = Vec::new();
             if h.alloc == Alloc::World {
                 let leftover = h.node_cap.saturating_sub(nodes_after_lethal);
+                bonus_leftover = leftover;
                 let base = leftover / k;
                 let extra = leftover % k;
                 world_results.reserve(roots.len());
@@ -957,6 +960,8 @@ pub(super) fn run_h0_decision_mode(
             &cand,
             &root_world_seeds,
             deal_seed,
+            &roots,
+            bonus_leftover,
         );
         if let Some(pe) = h.plans_runtime.last_explain().cloned() {
             if let Some(rec) = &mut explain_rec {

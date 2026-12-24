@@ -1519,6 +1519,24 @@ pub struct H0 {
     pub(crate) roundbot: Option<Box<H0>>,
     /// `planadapt=1`: after a plan draws, finish the turn with the new cards when that is better.
     pub planadapt: bool,
+    /// Extra plans: each legal first action, then the quick bot finishes (`0` = off).
+    pub planfirst: bool,
+    /// Extra plans: a second search after `BonusPp` (`0` = off).
+    pub planbonus: bool,
+    /// After rounds, this many generations of one-step-away lines (`0`–`4`, default `0`).
+    pub planvar: u32,
+    /// How many top plans seed each `planvar` generation. Default `1`.
+    pub planvarof: u32,
+    /// How many new lines go on to rounds each generation. Default `24`.
+    pub planvarp: u32,
+    /// Look-mean window behind the parent for a `planvar` line. Default `12`.
+    pub planvarin: f32,
+    /// Spec path / name printed by `spec()` (`planbot=`). Default: the `roundbot`.
+    pub planbot_path: Option<String>,
+    /// Quick bot used to finish `planfirst` lines. Not in `spec()`.
+    pub(crate) planbot: Option<Box<H0>>,
+    /// Test sabotage: drop held `planvar` plans between rounds batches. Not in `spec()`.
+    pub planvar_sabotage_drop_held: bool,
     /// Keep the chosen world's PV without a full explain record. Not in `spec()`.
     pub capture_line: bool,
     /// Chosen candidate's search line when [`capture_line`] ran.
@@ -1665,6 +1683,15 @@ impl Default for H0 {
             roundbot_path: None,
             roundbot: None,
             planadapt: false,
+            planfirst: false,
+            planbonus: false,
+            planvar: 0,
+            planvarof: 1,
+            planvarp: 24,
+            planvarin: 12.0,
+            planbot_path: None,
+            planbot: None,
+            planvar_sabotage_drop_held: false,
             capture_line: false,
             last_line: None,
             rounds_sabotage_mix_plan: false,

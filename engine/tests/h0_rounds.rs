@@ -99,6 +99,12 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(err.contains("plans") && err.contains("rounds"), "{err}");
     let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,rounds=2").unwrap_err();
     assert!(err.contains("roundbot"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,planfirst=1").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("roundbot"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,rounds=2,planbonus=1").unwrap_err();
+    assert!(err.contains("roundbot"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planvar=5").unwrap_err();
+    assert!(err.contains("planvar"), "{err}");
     let off = parse_h0("h0:nodes=100");
     assert_eq!(off.rounds, 0);
     assert_eq!(off.roundown, 0.0);

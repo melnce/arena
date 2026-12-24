@@ -244,6 +244,11 @@ jobs:
             filter: served_strong_threads_job_agree
             ignored: true
             timeout: 90
+          - suite: h0_plan_lines
+            test: h0_plan_lines
+            filter: ""
+            ignored: true
+            timeout: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -338,7 +343,8 @@ jobs:
             "h0_turn_worlds": 15,
             "lethal": 15,
             "h0_exact_games": 45,
-            "h0_zb_equiv": 25
+            "h0_zb_equiv": 25,
+            "h0_plan_lines": 90
           }'
 
           failed_jobs=""
@@ -451,7 +457,8 @@ jobs:
             "h0_turn_worlds": 15,
             "lethal": 15,
             "h0_exact_games": 45,
-            "h0_zb_equiv": 25
+            "h0_zb_equiv": 25,
+            "h0_plan_lines": 90
           }'
 
           failed_jobs=""

@@ -93,13 +93,14 @@ pub use policy::{
     continuation_value, continuation_value_end, deal_plan_world, deal_round_world,
     decode_engine_action, encode_engine_action, follow_index, judge_deal_seed, judge_end_value_at,
     judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world, judge_world_seed,
-    mix_seed, own_part, own_turn_bot_decision, own_word, parse_h0_policy, plan_base_from_spec,
-    plan_deal_base, plan_end_value, plan_seed_from_decision_seed, planadapt_seed, planadapt_split,
-    plans_look_world, play_quick_turn, refuse_bestof, rollout_continues, rollout_decision_seed,
-    rollout_search_base, rollout_spec, rounds_look_world, strip_bestof_keys,
-    take_count_look_adapted_calls, BestofCounters, BestofHost, BestofOutcome, PlanCandExplain,
-    PlanPair, PlanTask, PlansExplain, PlansHost, PlansHostOutcome, RoundsExplain,
-    JUDGE_DEAL_SEED_SALT, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
+    local_plan_lines, mix_seed, own_part, own_turn_bot_decision, own_word, parse_h0_policy,
+    plan_base_from_spec, plan_deal_base, plan_end_value, plan_legal_in_world0,
+    plan_seed_from_decision_seed, planadapt_seed, planadapt_split, plans_look_world,
+    play_quick_turn, refuse_bestof, rollout_continues, rollout_decision_seed, rollout_search_base,
+    rollout_spec, rounds_look_world, strip_bestof_keys, take_count_look_adapted_calls,
+    BestofCounters, BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain,
+    PlansHost, PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT, PLANADAPT_LOOK_SALT,
+    PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{
@@ -125,8 +126,9 @@ pub use state::{
 pub use support::m1_unsupported_list;
 pub use trace::{
     json_eq_first_diff, legal_divergence_parts, neutral_json, picks_from_trace_rng,
-    replay_compare_legal, replay_state_diff, sort_json, ActionLine, NeutralAction,
-    OpeningHandsJson, Pick, PickChose, PickWhat, TraceHeader,
+    replay_compare_legal, replay_state_diff, sort_json, ActionLine, AttackTargetJson,
+    ChooseOptionJson, LeaderWord, NeutralAction, OpeningHandsJson, Pick, PickChose, PickWhat,
+    TraceHeader,
 };
 
 /// Re-export used by bins that only need to list legal actions as NeutralAction.

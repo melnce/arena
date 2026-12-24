@@ -51,6 +51,38 @@ def test_parse_rounds_keys(root):
         "roundbot=h0-quick-v1,planadapt=1"
     )
     assert adapted is not None
+    with pytest.raises(Exception, match="roundbot"):
+        arena.Bot("h0:alloc=world,plans=8,planw=8,planfirst=1")
+    with pytest.raises(Exception, match="roundbot"):
+        arena.Bot("h0:alloc=world,plans=8,planw=8,rounds=2,planbonus=1")
+    with pytest.raises(Exception, match="planvar"):
+        arena.Bot("h0:planvar=5")
+    with pytest.raises(Exception, match="planfirst"):
+        arena.Bot(
+            "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+            "roundbot=h0-quick-v1,planbot=h0-quick-v4"
+        )
+    lines = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,planfirst=1,planbonus=1,planvar=1,"
+        "planvarof=2,planvarp=8,planvarin=6,planbot=h0-quick-v4"
+    )
+    printed = lines.spec()
+    assert "planfirst=1" in printed
+    assert "planbonus=1" in printed
+    assert "planvar=1" in printed
+    assert "planvarof=2" in printed
+    assert "planvarp=8" in printed
+    assert "planvarin=6" in printed
+    assert "planbot=h0-quick-v4" in printed
+    off = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,roundbot=h0-quick-v1"
+    )
+    off_spec = off.spec()
+    assert "planfirst=" not in off_spec
+    assert "planbonus=" not in off_spec
+    assert "planvar=" not in off_spec
+    assert "planbot=" not in off_spec
 
 
 def test_rounds_zero_omits_stage(db, root):
