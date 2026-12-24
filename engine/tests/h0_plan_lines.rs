@@ -1274,7 +1274,8 @@ fn planrace_hopeless_line_stops_and_matches_planvar0() {
             continue;
         }
         let n_old = plans0.candidates.len().min(plans1.candidates.len());
-        let scores_match = (0..n_old).all(|i| plans1.candidates[i].score == plans0.candidates[i].score);
+        let scores_match =
+            (0..n_old).all(|i| plans1.candidates[i].score == plans0.candidates[i].score);
         if !scores_match {
             continue;
         }

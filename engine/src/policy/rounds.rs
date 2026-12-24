@@ -506,7 +506,19 @@ pub(crate) fn after_look(
     plan_seed: u64,
     look: &LookResult,
 ) -> Option<RoundsResult> {
-    after_look_held(h, db, origin, me, cands, plan_seed, look, &[], None, false, &[])
+    after_look_held(
+        h,
+        db,
+        origin,
+        me,
+        cands,
+        plan_seed,
+        look,
+        &[],
+        None,
+        false,
+        &[],
+    )
 }
 
 pub(crate) fn after_look_held(
@@ -1225,10 +1237,7 @@ mod finalize_tests {
         assert!(dropped.contains(&2), "strong news stays: {dropped:?}");
         let weak = vec![vec![10.0; 8], vec![9.0; 8], vec![-40.0; 8]];
         let after = drop_live(&look, &live, &weak, 3, 0.7, 8.0, 1.6, &[0, 1], false);
-        assert!(
-            !after.contains(&2),
-            "hopeless news must drop: {after:?}"
-        );
+        assert!(!after.contains(&2), "hopeless news must drop: {after:?}");
         assert!(after.contains(&0) && after.contains(&1), "{after:?}");
     }
 }
