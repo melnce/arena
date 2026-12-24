@@ -17,6 +17,8 @@ use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::thread::ThreadId;
 
 #[allow(dead_code)]
 pub const DEFAULT_PLANW: u32 = 24;
@@ -315,50 +317,70 @@ pub fn own_word(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f64 {
     }
 }
 
-thread_local! {
-    static ADAPT_QUICK: RefCell<Option<(String, H0)>> = const { RefCell::new(None) };
-    static ADAPT_CACHE: RefCell<HashMap<(u64, u64), State>> = RefCell::new(HashMap::new());
+/// Per-worker (b) cache and quick bot. A `const` `thread_local` is initial-exec
+/// TLS and blows the Python extension when torch is already loaded, so the
+/// slot is keyed by `ThreadId` instead.
+struct AdaptWorker {
+    path: String,
+    quick: H0,
+    cache: HashMap<(u64, u64), State>,
 }
+
+static ADAPT_WORKERS: OnceLock<Mutex<HashMap<ThreadId, AdaptWorker>>> = OnceLock::new();
 
 const ADAPT_CACHE_CAP: usize = 256;
 
-fn play_adapt_b(h: &H0, db: &CardDb, pos: &mut State, seed: u64) -> bool {
-    let key = (seed, crate::snapshot::hash(pos));
-    if let Some(cached) = ADAPT_CACHE.with(|c| c.borrow().get(&key).cloned()) {
-        *pos = cached;
-        return true;
-    }
-    let played = with_adapt_quick(h, |q| {
-        rounds::reset_quick(q);
-        rounds::play_quick_turn(db, pos, q, seed);
-    });
-    if played.is_none() {
-        return false;
-    }
-    ADAPT_CACHE.with(|c| {
-        let mut m = c.borrow_mut();
-        if m.len() >= ADAPT_CACHE_CAP {
-            m.clear();
-        }
-        m.insert(key, pos.clone());
-    });
-    true
+fn adapt_workers() -> MutexGuard<'static, HashMap<ThreadId, AdaptWorker>> {
+    ADAPT_WORKERS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
 }
 
-fn with_adapt_quick<R>(h: &H0, f: impl FnOnce(&mut H0) -> R) -> Option<R> {
+fn take_adapt_worker(h: &H0) -> Option<AdaptWorker> {
     let q0 = h.roundbot.as_deref()?;
-    let key = h.roundbot_path.clone().unwrap_or_default();
-    ADAPT_QUICK.with(|slot| {
-        let mut g = slot.borrow_mut();
-        if g.as_ref().map(|(k, _)| k.as_str()) != Some(key.as_str()) {
-            let mut q = q0.clone();
-            q.capture_line = true;
-            q.threads = 1;
-            *g = Some((key, q));
+    let path = h.roundbot_path.clone().unwrap_or_default();
+    let tid = std::thread::current().id();
+    let mut g = adapt_workers();
+    if let Some(w) = g.remove(&tid) {
+        if w.path == path {
+            return Some(w);
         }
-        let q = &mut g.as_mut().expect("adapt quick").1;
-        Some(f(q))
+    }
+    let mut quick = q0.clone();
+    quick.capture_line = true;
+    quick.threads = 1;
+    Some(AdaptWorker {
+        path,
+        quick,
+        cache: HashMap::new(),
     })
+}
+
+fn put_adapt_worker(w: AdaptWorker) {
+    let tid = std::thread::current().id();
+    adapt_workers().insert(tid, w);
+}
+
+fn play_adapt_b(h: &H0, db: &CardDb, pos: &mut State, seed: u64) -> bool {
+    let mut w = match take_adapt_worker(h) {
+        Some(w) => w,
+        None => return false,
+    };
+    let key = (seed, crate::snapshot::hash(pos));
+    if let Some(cached) = w.cache.get(&key) {
+        *pos = cached.clone();
+        put_adapt_worker(w);
+        return true;
+    }
+    rounds::reset_quick(&mut w.quick);
+    rounds::play_quick_turn(db, pos, &mut w.quick, seed);
+    if w.cache.len() >= ADAPT_CACHE_CAP {
+        w.cache.clear();
+    }
+    w.cache.insert(key, pos.clone());
+    put_adapt_worker(w);
+    true
 }
 
 /// Play `plan` on `pos` like [`apply_plan`] until the first own draw that leaves
