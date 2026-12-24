@@ -7,7 +7,7 @@ import { Icon, type IconName } from "./glyphs.tsx";
 const CREST_SLOTS = 5;
 
 export function Corner({ seat, side }: { seat: SeatView; side: "top" | "bottom" }) {
-  const { counts, craftCounter } = seat;
+  const { counts, craftCount } = seat;
   return (
     <div class="corner" data-side={side}>
       <div class="crests">
@@ -33,25 +33,26 @@ export function Corner({ seat, side }: { seat: SeatView; side: "top" | "bottom" 
           );
         })}
       </div>
-      {craftCounter && (
-        <span class="craft-counter">
-          {craftCounter.label} <b>{craftCounter.value}</b>
-        </span>
-      )}
       <div class="counts">
         <Count icon="hand" label="Hand" value={counts.hand} />
         <Count icon="deck" label="Deck" value={counts.deck} low={counts.deck <= 5} />
         <Count icon="cemetery" label="Cemetery" value={counts.cemetery} />
-        <Count icon="shadows" label="Shadows" value={counts.shadows} />
+        {craftCount && (
+          <Count
+            icon={craftCount.label === "Shadows" ? "shadows" : undefined}
+            label={craftCount.label}
+            value={craftCount.value}
+          />
+        )}
       </div>
     </div>
   );
 }
 
-function Count(props: { icon: IconName; label: string; value: number; low?: boolean }) {
+function Count(props: { icon?: IconName; label: string; value: number; low?: boolean }) {
   return (
     <span class="count" title={props.label} data-low={props.low || undefined} data-count={props.label}>
-      <Icon name={props.icon} />
+      {props.icon ? <Icon name={props.icon} /> : <small>{props.label}</small>}
       <b aria-label={`${props.label} ${props.value}`}>{props.value}</b>
     </span>
   );

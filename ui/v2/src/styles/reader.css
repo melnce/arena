@@ -57,6 +57,13 @@
   color: var(--bone-3);
   font-size: var(--text-s);
 }
+/* Craft and set share a line. */
+.reader .tooltip-header-meta br {
+  display: none;
+}
+.reader .card-set-line {
+  margin-left: 0.6em;
+}
 .reader .tooltip-counter-block {
   margin-bottom: 0.5em;
   padding: 0.3em 0.6em;

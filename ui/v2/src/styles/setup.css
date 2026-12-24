@@ -1,6 +1,5 @@
 .setup {
   position: relative;
-  z-index: 1;
   grid-column: 1 / -1;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -55,10 +54,11 @@
   color: var(--glass-light);
 }
 .setup-choice {
+  flex: 1;
+  min-width: 0;
   display: grid;
   justify-items: start;
   gap: calc(0.6 * var(--u));
-  min-width: 0;
 }
 .setup-name {
   font-weight: 700;
@@ -79,7 +79,10 @@
   text-decoration-color: var(--brass);
 }
 .setup-bot {
+  width: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
   gap: 4px;
 }
 .setup-bot small {
@@ -104,6 +107,7 @@
 }
 .setup-first {
   justify-self: end;
+  white-space: nowrap;
 }
 .setup-seed input {
   width: calc(20 * var(--u));

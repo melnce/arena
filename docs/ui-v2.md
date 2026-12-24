@@ -59,14 +59,17 @@ whatever the tap has just opened.
 ## Tests
 
 `ui/tests/v2-*.spec.ts`. `v2-play` plays whole matches with real mouse and touch input at four screen
-sizes and compares the position with the engine after every move. `window.__arena2` (`app/debug.ts`) is
-the hook they use.
+sizes and compares the position with the engine after every move. `v2-match` also lays out the fullest
+table the rules allow on eight screens, from a small upright phone to a wide desktop, and names anything
+that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
 
 ## Not carried over
 
 - The seat choice. You are always at the bottom, and "First turn" decides who starts.
 - The switch that starts a watched match paused. The dial pauses it.
 - Costs and spellboost counts on cards that already lie on the field, and the flash of a cast spell.
+- Shadows for every craft. The fourth count is the one the craft's own cards ask about: Combo for
+  Forestcraft, Rally for Swordcraft, Shadows for Abysscraft.
 
 Every other function of the first client is here, some under a plainer name: Checkpoint is Mark, Restore
 is Return, Import Position is Open a file.

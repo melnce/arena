@@ -18,14 +18,29 @@
     max-width: 4.2em;
     line-height: 1;
   }
+  /* A crest stays recognisable: its number hangs below it. */
+  .corner {
+    gap: 7px;
+  }
+  .crest b {
+    bottom: -6px;
+  }
 }
 
 /* A phone on its side: the table keeps the width, reading happens on demand. */
 @media (max-height: 520px) {
+  :root {
+    --side: calc(29 * var(--u));
+  }
+  .crest {
+    width: calc(4.8 * var(--u));
+    height: calc(4.8 * var(--u));
+  }
   .column {
     padding: 6px;
   }
-  .feed ol {
+  .feed ol,
+  .reader > .card-image {
     display: none;
   }
   .tools {
@@ -46,10 +61,18 @@
   }
 }
 
+/* A small tablet on its side: one row of counts would reach into the hand. */
+@media (max-width: 1200px) and (min-aspect-ratio: 101/100) {
+  .counts {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+}
+
 /* Upright: the rows take the full width, and the side columns meet between them. */
 @media (max-aspect-ratio: 1/1) {
   :root {
-    --u: min(1vw, 0.72dvh);
+    --u: min(1vw, 0.68dvh);
     --edge-gap: calc(1.5 * var(--u));
     --side: 0px;
     --piece-h: calc(21.8 * var(--u));
@@ -65,7 +88,7 @@
   }
   .table {
     --split: calc(50% - 12.75 * var(--u));
-    --under-menu: calc(9 * var(--u));
+    --under-menu: calc(10.2 * var(--u));
     grid-template-columns: minmax(0, 1fr);
   }
   .table[data-hands="open"] {
@@ -114,7 +137,7 @@
   }
   .hand[data-hidden] {
     --back-h: calc(7.5 * var(--u));
-    top: calc(11 * var(--u));
+    top: calc(8.4 * var(--u));
     left: var(--edge-gap);
   }
   .dial,
@@ -185,10 +208,46 @@
   }
 }
 
-/* An upright phone: each player's counts sit beside their leader, and the dial fills the gap. */
+/* An upright phone: counts on one side of the leader, crests on the other, and the dial fills the gap. */
 @media (max-aspect-ratio: 1/1) and (max-width: 600px) {
   .table {
     --under-menu: 50px;
+  }
+  .crest {
+    width: calc(5.4 * var(--u));
+    height: calc(5.4 * var(--u));
+  }
+  /* Against the bot, the far leader's other side belongs to the menu, so there the crests stay above the counts. */
+  .corner[data-side="bottom"],
+  .table[data-hands="open"] .corner {
+    left: var(--edge-gap);
+    right: var(--edge-gap);
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    align-items: start;
+    pointer-events: none;
+  }
+  .corner > * {
+    pointer-events: auto;
+  }
+  .corner[data-side="bottom"] .counts {
+    grid-area: 1 / 1;
+  }
+  .corner[data-side="bottom"] .crests {
+    grid-area: 1 / 2;
+  }
+  /* Beside the settings button. */
+  .setup > .segmented {
+    inset-inline: 52px 6px;
+    width: max-content;
+    margin-inline: auto;
+  }
+  /* The dial already says whose turn it is. */
+  .seat-name {
+    visibility: hidden;
+  }
+  .field[data-side="top"] {
+    padding-top: calc(3 * var(--u));
   }
   .table[data-hands="open"] .corner[data-side="top"] {
     top: calc(var(--under-menu) + var(--card-h) + 1.5 * var(--u));

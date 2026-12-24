@@ -27,11 +27,20 @@
     translate: 0 calc(-1.6 * var(--u));
   }
   .hand > .card:not(:last-child):hover .stat--defense {
+    left: var(--on-print);
     right: -0.4%;
+  }
+  .hand > .card:not(:last-child):hover .stat--defense::before {
+    border-radius: calc(var(--size) / 2);
   }
   .hand[data-side="top"] .card:hover {
     translate: 0 calc(0.8 * var(--u));
   }
+}
+
+/* The printed numbers hang below the frame; their tips would show under the next card. */
+.card .card-image {
+  clip-path: inset(0 0 6.7%);
 }
 
 /* Playable: a line of light around the card's own outline. */
@@ -89,10 +98,24 @@
   right: -0.4%;
   bottom: 0.9%;
 }
-/* In a full hand the next card covers the right edge, so the number moves into the part you see. */
+/* In a full hand the next card covers the right edge. The number moves into the part you see, and its
+   gem runs on to the next card's frame, so the printed number never shows beside it. */
 .hand > .card:not(:last-child) .stat--defense {
-  right: max(-0.4%, calc(var(--card-w) - var(--step) + 0.3 * var(--u)));
-  transition: right 0.12s ease-out;
+  --on-print: calc(1.004 * var(--card-w) - var(--size));
+  left: min(var(--on-print), calc(var(--step) - 0.3 * var(--u) - var(--size)));
+  right: max(-0.4%, calc(0.913 * var(--card-w) - var(--step)));
+  width: auto;
+  justify-items: start;
+  transition: left 0.12s ease-out, right 0.12s ease-out;
+}
+.hand > .card:not(:last-child) .stat--defense b {
+  width: var(--size);
+  text-align: center;
+}
+/* Round when the cards lie side by side, square under the next card as soon as they overlap. */
+.hand > .card:not(:last-child) .stat--defense::before {
+  --end: clamp(0px, calc((var(--step) - var(--card-w)) * 99), calc(var(--size) / 2));
+  border-radius: calc(var(--size) / 2) var(--end) var(--end) calc(var(--size) / 2);
 }
 
 .card-spellboost {

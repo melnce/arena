@@ -256,32 +256,91 @@ test("hovering explains a card, and the start screen's own buttons stay reachabl
   expect(errors).toEqual([]);
 });
 
-/** Small enough to break: the smallest phone on its side, an upright one, a tablet, a wide desktop. */
-for (const [width, height] of [[740, 360], [412, 915], [1280, 800], [1920, 950]] as const) {
-  test(`${width} × ${height}: everything is on screen and no line of text is cut`, async ({ page }) => {
+/** Phones on their side and upright (the smallest and a tall one), tablets both ways round, desktops. */
+const SCREENS = [
+  [667, 375], [740, 360], [360, 640], [412, 915], [768, 1024], [1024, 768], [1280, 800], [1920, 950],
+] as const;
+
+test("the start screen fits on every screen", async ({ page }) => {
+  await openTable(page);
+  for (const [width, height] of SCREENS) {
     await page.setViewportSize({ width, height });
+    expect(await page.evaluate(layoutFaults), `${width} × ${height}`).toEqual([]);
+  }
+});
+
+for (const hidden of [false, true]) {
+  const mode = hidden ? "the bot's hand hidden" : "both hands open";
+  test(`${mode}: on every screen all is in view, nothing covers anything, and no line is cut`, async ({ page }) => {
     await openTable(page);
-    for (const mode of ["both hands open", "the bot's hand hidden"]) {
-      await startMatch(page, { deckA: "wgp-rune-test-subject", deckB: "meta-haven-evo", seed: "1002", first: "b" });
-      // A late turn with full boards and hands.
-      await advance(page, 115);
-      if (mode !== "both hands open") await page.evaluate(() => window.__arena2!.armBot("a", "first-legal"));
-      await expect(page.locator(".piece")).toHaveCount(10);
-      const wrong = await page.evaluate(async () => {
-        // Cards slide in from outside; measure where they end up.
-        const passing = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
-        await Promise.allSettled(passing.map((a) => a.finished));
-        const inside = (inner: DOMRect, outer: { left: number; top: number; right: number; bottom: number }) =>
-          inner.left >= outer.left - 1 && inner.top >= outer.top - 1 && inner.right <= outer.right + 1 && inner.bottom <= outer.bottom + 1;
-        const shown = (selector: string) =>
-          [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0);
-        const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-        const parts = ".icon-button, .counts, .crest, .craft-counter, .dial, .bonus, .orb, .leader, .leader-health, .piece, .hand .card, .card-back, .feed";
-        const out = shown(parts).filter((el) => !inside(el.getBoundingClientRect(), screen));
-        const cut = shown(".feed-move b, .feed-what").filter((el) => !inside(el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()));
-        return [...out, ...cut].map((el) => el.className || el.textContent);
-      });
-      expect(wrong, mode).toEqual([]);
+    await startMatch(page, { deckA: "wgp-rune-test-subject", deckB: "meta-haven-evo", seed: "1002", first: "b" });
+    // A late turn with full boards and nine cards in one hand.
+    await advance(page, 115);
+    if (hidden) await page.evaluate(() => window.__arena2!.armBot("a", "first-legal"));
+    await expect(page.locator(".piece")).toHaveCount(10);
+    await fillCorners(page);
+    await expect(page.locator(".crest--empty")).toHaveCount(0);
+    for (const [width, height] of SCREENS) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(layoutFaults), `${width} × ${height}`).toEqual([]);
     }
   });
+}
+
+/** The most a corner can hold: five crests with a number, and a craft with its own count. */
+const fillCorners = (page: Page) =>
+  page.evaluate(() => {
+    const { state } = window.__arena2!.match;
+    const { decks, snap } = structuredClone(state.get());
+    const crest = Object.values(snap!.full.players).flatMap((p) => p.crests)[0]!;
+    for (const seat of ["a", "b"] as const) {
+      snap!.full.players[seat].crests = Array.from({ length: 5 }, () => ({ ...crest, countdown: 10 }));
+      snap!.full.players[seat].rally = 27;
+      decks![seat].craft = "swordcraft";
+    }
+    state.set({ snap, decks });
+  });
+
+/** Runs in the page: names what leaves the screen, covers something else, or sticks out of its line. */
+async function layoutFaults(): Promise<string[]> {
+  // Cards slide in from outside; measure where they end up.
+  const passing = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
+  await Promise.allSettled(passing.map((a) => a.finished));
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const shown = (selector: string) =>
+    [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility({ visibilityProperty: true }));
+  const inside = (a: Box, b: Box) =>
+    a.left >= b.left - 1 && a.top >= b.top - 1 && a.right <= b.right + 1 && a.bottom <= b.bottom + 1;
+  const name = (el: Element) => el.closest("[data-ref]")?.getAttribute("data-ref") ?? (el.className || el.textContent!);
+
+  const parts = [
+    ".menu .icon-button", ".tools .icon-button", ".crest, .counts", ".orb, .leader", ".seat-name:not(:empty)",
+    ".piece", ".hand .card, .card-back", ".dial-button, .pp-value, .bonus", ".feed",
+    ".segmented button", ".setup-portrait", ".setup-deck, .setup-bot select", ".setup-start", ".setup-seed input",
+  ].flatMap((selector) =>
+    shown(selector).map((el) => {
+      const { left, top, right, bottom, width } = el.getBoundingClientRect();
+      // A card picture has clear margins around the printed frame.
+      const clear = el.matches(".card") ? width * 0.08 : 0;
+      return { el, selector, box: { left: left + clear, top, right: right - clear, bottom } };
+    }),
+  );
+  const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const out = parts.filter((p) => !inside(p.box, screen)).map((p) => `${name(p.el)} leaves the screen`);
+  const covers = parts.flatMap((p, i) =>
+    parts
+      .slice(i + 1)
+      .filter(
+        (q) =>
+          q.selector !== p.selector &&
+          Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left) > 2 &&
+          Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top) > 2,
+      )
+      .map((q) => `${name(p.el)} covers ${name(q.el)}`),
+  );
+  const cut = shown(".feed-move b, .feed-what")
+    .filter((el) => !inside(el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()))
+    .map((el) => `${name(el)} is cut`);
+  return [...out, ...covers, ...cut];
 }

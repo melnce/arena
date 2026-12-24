@@ -2,7 +2,7 @@
 import { getCatalog, lookupText } from "../../../src/catalog.ts";
 import { badgeCost, cardHasSpellboost, conditionGateMet, usablePp } from "../../../src/info.ts";
 import type { Session } from "../../../src/session.ts";
-import type { CardInstance, PlayerId } from "../../../src/types.ts";
+import type { CardInstance, PlayerId, PlayerState } from "../../../src/types.ts";
 import type { Deck } from "../app/decks.ts";
 import type { Touch } from "./actions.ts";
 import { choiceDialog, choicePrompt, type ChoiceDialog, type Prompt } from "./prompts.ts";
@@ -75,6 +75,9 @@ export type BonusPp = {
   available: boolean;
 };
 
+/** The number that only this craft's cards ask about. */
+export type CraftCount = { label: "Combo" | "Rally" | "Shadows"; value: number };
+
 export type SeatView = {
   seat: PlayerId;
   name: string;
@@ -93,8 +96,8 @@ export type SeatView = {
   pp: number;
   ppMax: number;
   bonus: BonusPp | null;
-  counts: { hand: number; deck: number; cemetery: number; shadows: number };
-  craftCounter: { label: string; value: number } | null;
+  counts: { hand: number; deck: number; cemetery: number };
+  craftCount: CraftCount | null;
   crests: CrestView[];
 };
 
@@ -294,9 +297,8 @@ function seatView(
       hand: p.hand.length,
       deck: p.deck.length,
       cemetery: p.cemetery.length,
-      shadows: p.shadows,
     },
-    craftCounter: craftCounter(decks[seat].craft, p.combo, p.rally),
+    craftCount: craftCount(decks[seat].craft, p),
     crests: p.crests.map((c, i) => ({
       ref: crestRef(seat, i),
       id: c.id,
@@ -306,9 +308,10 @@ function seatView(
   };
 }
 
-function craftCounter(craft: string, combo: number, rally: number): SeatView["craftCounter"] {
-  if (craft === "forestcraft") return { label: "Combo", value: combo };
-  if (craft === "swordcraft") return { label: "Rally", value: rally };
+function craftCount(craft: string, p: PlayerState): CraftCount | null {
+  if (craft === "forestcraft") return { label: "Combo", value: p.combo };
+  if (craft === "swordcraft") return { label: "Rally", value: p.rally };
+  if (craft === "abysscraft") return { label: "Shadows", value: p.shadows };
   return null;
 }
 
