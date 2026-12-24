@@ -573,8 +573,32 @@ On the owner's PC the trained bot beat today's Full strength 0.521 over 2 640 de
 
 sha256 `0c048567263fb466840253b88fbc62ede85acf4e9e76f68a636b8b5147adbd4b`
 
-Reach it with `net=h0-value-v107`. `py/serve.py`'s defaults and the browser's Full-strength bot score
-their lines with it since brief X19.
+Reach it with `net=h0-value-v107`. `py/serve.py`'s defaults and the browser's Full-strength bot scored
+their lines with it from brief X19 to brief X24 ([`h0-value-v108`](#h0-value-v108) since).
+
+# `h0-value-v108`
+
+The `h0-value-v108` value model (the leaf) — `arch: residual` on encoding 3, the same architecture as
+[`h0-value-v107`](#h0-value-v107). Copied byte-for-byte from `results/endpts/h0-value-v108.json`.
+
+## Provenance
+
+184 800 quick games of 2026-12-24 between the 60 different lists of the World Grand Prix 2026
+(type weights half by tournament share, half equal; 30 % of the sides with one to four other legal
+cards). All weights tuned from the "every card" networks (651 names: every card and token of
+`main`). Targets = mixture of the networks' judgement of the later turn ends of the same game and
+the result (lambda 0.7).
+
+## Yardstick
+
+Against the bot of #251 on the 60 lists (both seats, as of 2026-12-24 noon): full strength 55.7 % of
+228 deals (standard error 2.2), with 4 000 steps 59.4 % of 165 (2.6), quick 64.6 % of 1 040 (1.0);
+quick with homemade lists 60 % (1.0), with Aggro Dragon 49 % and Crystal Rune 47 % (2.1).
+
+sha256 `e3fe7ff49105b84b3203417a78ed6c8188bcb9f107e1618d46d0f07950b7d37b`
+
+Reach it with `net=h0-value-v108`. `py/serve.py`'s defaults and the browser's Full-strength bot score
+their lines with it since brief X24.
 
 # `h0-own-v2`
 
@@ -590,7 +614,21 @@ the cards 10401120, 10474110, 10571110, 10572110, 10702110, 10803110, 10971120 d
 sha256 `c5bbb9ec2c2e274531ee726b70b39f7df5432a7af356a7024281d664957dba2b`
 
 Reach it with `net=h0-own-v2` (embedded like `h0-own-v1`). `h0-endpts-v3` and `h0-endpts-quick-v2`
-name `own_net=h0-own-v2`.
+named `own_net=h0-own-v2` from brief X19 to brief X24 ([`h0-own-v3`](#h0-own-v3) since).
+
+# `h0-own-v3`
+
+The `h0-own-v3` own-side endpts leaf (`net=` / `mix.own_net=`). Same residual architecture as
+`h0-own-v2`. Copied byte-for-byte from `results/endpts/h0-own-v3.json`.
+
+## Provenance
+
+Same 184 800 World Grand Prix games and training recipe as [`h0-value-v108`](#h0-value-v108).
+
+sha256 `d155cdc97818db7983e14f77acd3d00ffd4f7fbedc8a37c3ce16b30e3f9762ce`
+
+Reach it with `net=h0-own-v3` (embedded like `h0-own-v1`). `h0-endpts-v4` and `h0-endpts-quick-v3`
+name `own_net=h0-own-v3`.
 
 # `h0-order-v53`
 
@@ -731,7 +769,18 @@ v2 scores `pro-forest-lind` hands while v1 returns `None`.
 sha256 `cf47bc8c41086d5cdc47124935ed168a8d9f75f9eea60b6d709a78096b6883da`
 
 Reach it with `mull=leaf,mullcards=h0-mullcards-v2`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX`
-since brief X19.
+from brief X19 to brief X24 ([`h0-mullcards-v3`](#h0-mullcards-v3) since).
+
+# `h0-mullcards-v3`
+
+Card-level opening-mulligan weights (engine format version 1, `kind` `mullcards`). `h0-mullcards-v2`
+plus the 60 World Grand Prix lists. Copied byte-for-byte from `results/endpts/h0-mullcards-v3.json`.
+Mulligan scores of a `wgp-*` hand are `Some`; v2 returns `None` for those lists.
+
+sha256 `08e8c84372f6e14b73d81386b6deed45efab1dd075beb47dd786cdba9903f8e1`
+
+Reach it with `mull=leaf,mullcards=h0-mullcards-v3`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX`
+since brief X24.
 
 ## Rule
 
@@ -775,7 +824,19 @@ byte-for-byte from `results/endpts/h0-endpts-v3.json`. `mix.own_net` is `h0-own-
 
 sha256 `0e468b5e4581178bf88651704cc06040dc3b462cab54d1f544b36390c37e9b11`
 
-Reach it with `endpts=h0-endpts-v3`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X19.
+Reach it with `endpts=h0-endpts-v3`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` from brief X19 to
+brief X24 ([`h0-endpts-v4`](#h0-endpts-v4) since).
+
+# `h0-endpts-v4`
+
+Measured points for the position at the end of the bot's own turn (engine format version 1, `kind`
+`endpts`). Copied byte-for-byte from `results/endpts/h0-endpts-v4.json`. `mix.own_net` is
+`h0-own-v3`. There are no `decks`; `other` is zeros. The measured points belonged to the old
+networks and are zero now.
+
+sha256 `a2d8b7b30f5d0301e05c8a492ad7b51461fab5463717c6c04ed30ffdfdc9aca0`
+
+Reach it with `endpts=h0-endpts-v4`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X24.
 
 # `h0-endpts-quick-v2`
 
@@ -785,7 +846,20 @@ byte-for-byte from `results/endpts/h0-endpts-quick-v2.json`.
 
 sha256 `ce277b25fce8682ef87cac42abe91d918fbe312026fd70bf0c7807342a28cd7d`
 
-Reach it with `endpts=h0-endpts-quick-v2`. Named by the built-in `h0-quick-v2` bot since brief X19.
+Reach it with `endpts=h0-endpts-quick-v2`. Named by the built-in `h0-quick-v2` bot from brief X19 to
+brief X24 ([`h0-endpts-quick-v3`](#h0-endpts-quick-v3) since).
+
+# `h0-endpts-quick-v3`
+
+Quick-bot endpts table (engine format version 1, `kind` `endpts`). The `h0-quick-v3` counterpart of
+[`h0-endpts-v4`](#h0-endpts-v4): no `decks`, zeros under `other`, `mix.own_net` = `h0-own-v3`. The
+measured points belonged to the old networks and are zero now; the quick table mixes the own-side
+network and the value network half and half. Copied byte-for-byte from
+`results/endpts/h0-endpts-quick-v3.json`.
+
+sha256 `9cf74426a98cc285da6f72e913c148c666ab67f6f0da6ba2736f95dac56980a0`
+
+Reach it with `endpts=h0-endpts-quick-v3`. Named by the built-in `h0-quick-v3` bot since brief X24.
 
 ## Rule
 

@@ -16,10 +16,18 @@ const BUILTIN_JSON: &str = include_str!("../../models/h0-mullcards-v1.json");
 pub const BUILTIN_MULLCARDS_NAME: &str = "h0-mullcards-v1";
 static BUILTIN: OnceLock<Arc<MullCardsTable>> = OnceLock::new();
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_V2_JSON: &str = include_str!("../../models/h0-mullcards-v2.json");
 /// Committed name of the v2 mullcards table (`engine/models/h0-mullcards-v2.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_MULLCARDS_V2_NAME: &str = "h0-mullcards-v2";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_V2: OnceLock<Arc<MullCardsTable>> = OnceLock::new();
+
+const BUILTIN_V3_JSON: &str = include_str!("../../models/h0-mullcards-v3.json");
+/// Committed name of the v3 mullcards table (`engine/models/h0-mullcards-v3.json`).
+pub const BUILTIN_MULLCARDS_V3_NAME: &str = "h0-mullcards-v3";
+static BUILTIN_V3: OnceLock<Arc<MullCardsTable>> = OnceLock::new();
 
 /// Which additive terms to include. Production uses [`MullCardsTerms::ALL`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,6 +148,7 @@ pub fn builtin_mullcards() -> Arc<MullCardsTable> {
 
 /// The built-in `h0-mullcards-v2` table, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_mullcards_v2() -> Arc<MullCardsTable> {
     BUILTIN_V2
         .get_or_init(|| {
@@ -151,11 +160,26 @@ pub fn builtin_mullcards_v2() -> Arc<MullCardsTable> {
         .clone()
 }
 
+/// The built-in `h0-mullcards-v3` table, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_mullcards_v3() -> Arc<MullCardsTable> {
+    BUILTIN_V3
+        .get_or_init(|| {
+            Arc::new(
+                MullCardsTable::from_json_named(BUILTIN_MULLCARDS_V3_NAME, BUILTIN_V3_JSON)
+                    .expect("built-in mullcards v3 table parses"),
+            )
+        })
+        .clone()
+}
+
 /// Resolve `mullcards=` : a built-in name is matched before a path.
 pub fn load_mullcards(name_or_path: &str) -> Result<Arc<MullCardsTable>, String> {
     match name_or_path {
         BUILTIN_MULLCARDS_NAME => Ok(builtin_mullcards()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_MULLCARDS_V2_NAME => Ok(builtin_mullcards_v2()),
+        BUILTIN_MULLCARDS_V3_NAME => Ok(builtin_mullcards_v3()),
         _ => MullCardsTable::load(name_or_path),
     }
 }

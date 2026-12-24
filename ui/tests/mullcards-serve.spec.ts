@@ -16,7 +16,7 @@ function readServePolicies(): { strong: string; max: string; cheat: string } {
 }
 
 const PC = readServePolicies();
-const STRONG_OFF = PC.strong.replace(",mullcards=h0-mullcards-v2", "");
+const STRONG_OFF = PC.strong.replace(",mullcards=h0-mullcards-v3", "");
 
 const DECK_A = JSON.parse(
   fs.readFileSync(path.join(repo, "oracle/decks/basic-forest.json"), "utf8"),
@@ -65,13 +65,13 @@ test("served Full / Max specs include mullcards; cheat does not", async ({ page 
   const max = await page.evaluate(() => window.__arena!.servedMax());
   expect(strong).toBe(PC.strong);
   expect(max).toBe(PC.max);
-  expect(strong).toContain("mulls=256,mullcards=h0-mullcards-v2");
-  expect(strong).toContain("endpts=h0-endpts-v3");
+  expect(strong).toContain("mulls=256,mullcards=h0-mullcards-v3");
+  expect(strong).toContain("endpts=h0-endpts-v4");
   expect(strong).toContain("hand=h0-hand-v1");
   expect(strong).toContain("plans=16");
   expect(strong).toContain("rounds=2");
-  expect(max).toContain("mulls=256,mullcards=h0-mullcards-v2");
-  expect(max).toContain("endpts=h0-endpts-v3");
+  expect(max).toContain("mulls=256,mullcards=h0-mullcards-v3");
+  expect(max).toContain("endpts=h0-endpts-v4");
   expect(PC.cheat).not.toContain("mull");
   const mulliganPolicy = await page.evaluate(
     ([policy, phase]) => window.__arena!.decisionPolicyForMenu(policy, phase),
@@ -106,8 +106,8 @@ test("browser bench: one mulligan with served string vs without mullcards", asyn
   await boot(page, "localbot=0&botcores=1");
   const body = await openingMulliganBody(page);
   expect(STRONG_OFF).not.toContain("mullcards");
-  expect(PC.strong).toContain("mullcards=h0-mullcards-v2");
-  expect(PC.strong).toContain("endpts=h0-endpts-v3");
+  expect(PC.strong).toContain("mullcards=h0-mullcards-v3");
+  expect(PC.strong).toContain("endpts=h0-endpts-v4");
 
   async function timeSpec(spec: string): Promise<number> {
     return page.evaluate(

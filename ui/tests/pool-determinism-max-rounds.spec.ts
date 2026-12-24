@@ -98,9 +98,9 @@ test("served Max parses in the browser (built-ins, plans, rounds)", async ({ pag
   expect(served).toBe(SERVED_MAX);
   expect(served).toContain("plans=24");
   expect(served).toContain("rounds=2");
-  expect(served).toContain("endpts=h0-endpts-v3");
+  expect(served).toContain("endpts=h0-endpts-v4");
   expect(served).toContain("hand=h0-hand-v1");
-  expect(served).toContain("roundbot=h0-quick-v2");
+  expect(served).toContain("roundbot=h0-quick-v3");
   expect(served.includes(".json")).toBe(false);
 });
 
@@ -109,9 +109,9 @@ test("one own turn: cheapened served Max, native vs plan driver 1w/8w", async ({
   const pos = positions[0];
   expect(pos).toBeTruthy();
   const spec = cheapServedMax(SERVED_MAX);
-  expect(spec).toContain("endpts=h0-endpts-v3");
+  expect(spec).toContain("endpts=h0-endpts-v4");
   expect(spec).toContain("hand=h0-hand-v1");
-  expect(spec).toContain("roundbot=h0-quick-v2");
+  expect(spec).toContain("roundbot=h0-quick-v3");
   expect(spec).toContain("rounds=2");
   const side = pos.humanSide === "a" ? "b" : "a";
   const native = await nativePlayBotTurn(page, pos, spec, side);

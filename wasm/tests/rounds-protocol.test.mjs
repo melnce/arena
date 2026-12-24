@@ -152,9 +152,9 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   assert.equal(specPlans(servedStrong), 16, "served Full must parse plans=16");
   assert.match(servedStrong, /rounds=2/);
   assert.match(servedStrong, /roundw=64/);
-  assert.match(servedStrong, /endpts=h0-endpts-v3/);
+  assert.match(servedStrong, /endpts=h0-endpts-v4/);
   assert.match(servedStrong, /hand=h0-hand-v1/);
-  assert.match(servedStrong, /roundbot=h0-quick-v2/);
+  assert.match(servedStrong, /roundbot=h0-quick-v3/);
   assert.equal(servedStrong.includes(".json"), false);
   assert.equal(servedStrong.includes(".txt"), false);
   const servedStrongHost = PlansHost.fromSpec(servedStrong);
@@ -166,14 +166,29 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   const servedMax = maxM[1];
   assert.equal(specPlans(servedMax), 24, "served Max must parse plans=24");
   assert.match(servedMax, /rounds=2/);
-  assert.match(servedMax, /endpts=h0-endpts-v3/);
+  assert.match(servedMax, /endpts=h0-endpts-v4/);
   assert.match(servedMax, /hand=h0-hand-v1/);
-  assert.match(servedMax, /roundbot=h0-quick-v2/);
+  assert.match(servedMax, /roundbot=h0-quick-v3/);
   assert.equal(servedMax.includes(".json"), false);
   assert.equal(servedMax.includes(".txt"), false);
   const servedHost = PlansHost.fromSpec(servedMax);
   assert.equal(servedHost.plans(), 24);
   servedHost.free();
+
+  const cheatM = serve.match(/^DEFAULT_CHEAT = "(.*)"$/m);
+  assert.ok(cheatM, "DEFAULT_CHEAT missing from py/serve.py");
+  const servedCheat = cheatM[1];
+  assert.match(servedCheat, /net=h0-value-v108/);
+  assert.equal(servedCheat.includes("roundown"), false);
+  assert.equal(specPlans(servedCheat), 0, "served cheat must parse");
+
+  const quickV3 =
+    "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
+  assert.equal(specPlans(quickV3), 0, "h0-quick-v3 must parse");
+  assert.equal(specPlans("h0:net=h0-value-v108"), 0);
+  assert.equal(specPlans("h0:net=h0-own-v3"), 0);
+  assert.equal(specPlans("h0:net=h0-value-v108,endpts=h0-endpts-v4"), 0);
+  assert.equal(specPlans("h0:mull=leaf,mullcards=h0-mullcards-v3"), 0);
 }
 
 const wasmPath = path.join(pkgDir, "arena_wasm_bg.wasm");
