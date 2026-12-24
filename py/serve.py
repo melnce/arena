@@ -91,6 +91,7 @@ _PLAN_FOLLOW_STRIP_KEYS = frozenset(
         "roundin",
         "roundshare",
         "roundn0",
+        "roundown",
         "roundbot",
     }
 )

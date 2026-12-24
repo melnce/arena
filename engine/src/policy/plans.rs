@@ -9,7 +9,9 @@ use crate::apply::{apply, legal_actions};
 use crate::db::CardDb;
 use crate::determinize::determinize_block_hand;
 use crate::ids::PlayerId;
-use crate::policy::explain::{ChoosePath, ExplainRecord, PlanCandExplain, PlansExplain};
+use crate::policy::explain::{
+    actions_to_neutral, ChoosePath, ExplainRecord, PlanCandExplain, PlansExplain,
+};
 use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
@@ -602,6 +604,8 @@ fn legal_index(legal: &[Action], a: &Action) -> Option<usize> {
 }
 
 fn cand_explain(
+    db: Option<&CardDb>,
+    world0: Option<&State>,
     state: &State,
     cands: &[Cand],
     means: &[Option<(f32, u32)>],
@@ -612,6 +616,12 @@ fn cand_explain(
         .enumerate()
         .map(|(i, c)| {
             let (mean, count) = means.get(i).copied().flatten().unwrap_or((0.0, 0));
+            let actions = match (db, world0) {
+                (Some(db), Some(root)) if !c.actions.is_empty() => {
+                    actions_to_neutral(db, root, &c.actions)
+                }
+                _ => Vec::new(),
+            };
             PlanCandExplain {
                 action: c.actions.first().map(|a| to_neutral(state, a)).unwrap_or(
                     NeutralAction::EndTurn {
@@ -623,11 +633,28 @@ fn cand_explain(
                 mean: if count == 0 { None } else { Some(mean) },
                 count,
                 round_mean: None,
+                round_sd: None,
                 round_count: 0,
                 score: None,
+                actions,
             }
         })
         .collect()
+}
+
+fn look_world0(
+    recording: bool,
+    h: &H0,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+) -> Option<State> {
+    if !recording && !h.explain_armed {
+        return None;
+    }
+    Some(deal_plan_world(
+        h, state, me, plan_seed, 0, None, false, None, None,
+    ))
 }
 
 fn look_and_choose(
@@ -993,9 +1020,17 @@ pub(super) fn after_search(
             h.plans_runtime.plan = None;
         }
         let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
+        let world0 = look_world0(false, h, state, me, plan_seed);
         let pe = PlansExplain {
             followed: false,
-            candidates: cand_explain(state, &cands, &[Some((judged, 0))], chosen),
+            candidates: cand_explain(
+                Some(db),
+                world0.as_ref(),
+                state,
+                &cands,
+                &[Some((judged, 0))],
+                chosen,
+            ),
             chosen,
             look_changed,
             merged,
@@ -1025,9 +1060,10 @@ pub(super) fn after_search(
         .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
         .collect();
     let look_ix = legal_index(legal, &cands[chosen].actions[0]).unwrap_or(search_pick);
+    let world0 = look_world0(false, h, state, me, plan_seed);
     let mut pe = PlansExplain {
         followed: false,
-        candidates: cand_explain(state, &cands, &mean_opts, chosen),
+        candidates: cand_explain(Some(db), world0.as_ref(), state, &cands, &mean_opts, chosen),
         chosen,
         look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
         merged,
@@ -1041,6 +1077,7 @@ pub(super) fn after_search(
             pe.rounds = Some(rr.explain);
             for (i, c) in pe.candidates.iter_mut().enumerate() {
                 c.round_mean = rr.means.get(i).copied().flatten();
+                c.round_sd = rr.sds.get(i).copied().flatten();
                 c.round_count = rr.counts.get(i).copied().unwrap_or(0);
                 c.score = rr.scores.get(i).copied().flatten();
             }
@@ -1457,9 +1494,17 @@ pub(super) fn begin_job_look(
             h.plans_runtime.plan = None;
         }
         let look_changed = legal.get(ix) != h.plans_runtime.last_search_action.as_ref();
+        let world0 = look_world0(false, h, state, me, plan_seed);
         h.plans_runtime.last_explain = Some(PlansExplain {
             followed: false,
-            candidates: cand_explain(state, &cands, &[Some((search_v, 0))], 0),
+            candidates: cand_explain(
+                Some(db),
+                world0.as_ref(),
+                state,
+                &cands,
+                &[Some((search_v, 0))],
+                0,
+            ),
             chosen: 0,
             look_changed,
             merged,
@@ -1500,9 +1545,17 @@ pub(super) fn finish_job_look(
         .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
         .collect();
     let look_ix = legal_index(legal, &look.cands[chosen].actions[0]).unwrap_or(look.search_pick);
+    let world0 = look_world0(false, h, state, me, look.plan_seed);
     let mut pe = PlansExplain {
         followed: false,
-        candidates: cand_explain(state, &look.cands, &mean_opts, chosen),
+        candidates: cand_explain(
+            Some(db),
+            world0.as_ref(),
+            state,
+            &look.cands,
+            &mean_opts,
+            chosen,
+        ),
         chosen,
         look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
         merged: look.merged,
@@ -1515,6 +1568,7 @@ pub(super) fn finish_job_look(
         pe.rounds = Some(rr.explain);
         for (i, c) in pe.candidates.iter_mut().enumerate() {
             c.round_mean = rr.means.get(i).copied().flatten();
+            c.round_sd = rr.sds.get(i).copied().flatten();
             c.round_count = rr.counts.get(i).copied().unwrap_or(0);
             c.score = rr.scores.get(i).copied().flatten();
         }

@@ -28,7 +28,7 @@ const NEXT_BATCH: u32 = 4;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 2.0;
 const DROP_K: f32 = 1.6;
-const ROUND_CLIP: f32 = 80.0;
+pub const ROUND_CLIP: f32 = 80.0;
 const QUICK_ACTION_CAP: u32 = 100;
 
 fn mean_f32(xs: &[f32]) -> f32 {
@@ -203,6 +203,44 @@ fn continuation_seed(plan_seed: u64, world: u32, mix_plan: Option<u32>) -> u64 {
     s
 }
 
+fn maybe_end_value(judge: &H0, pos: &State, me: PlayerId) -> Option<f32> {
+    if judge.rounds_sabotage_mix_won {
+        return None;
+    }
+    end_value(judge, pos, me)
+}
+
+fn score_continuation(judge: &H0, quick: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
+    if judge.rounds_sabotage_search_value {
+        return quick
+            .last_value
+            .unwrap_or(0.0)
+            .clamp(-ROUND_CLIP, ROUND_CLIP);
+    }
+    let clip = clip_net(judge, db, pos, me);
+    let terminal = is_terminal(pos);
+    let mix_now = judge.roundown != 0.0
+        && ((!terminal && acting_player(pos) == me) || (judge.rounds_sabotage_mix_won && terminal));
+    if !mix_now {
+        return clip;
+    }
+    let who = if judge.rounds_sabotage_own_view {
+        me
+    } else {
+        me.opponent()
+    };
+    let Some(u) = judge.endpts_own(db, pos, who) else {
+        return clip;
+    };
+    let u = u as f32;
+    let own = if judge.rounds_sabotage_own_sign {
+        u.clamp(-ROUND_CLIP, ROUND_CLIP)
+    } else {
+        (-u).clamp(-ROUND_CLIP, ROUND_CLIP)
+    };
+    (1.0 - judge.roundown) * clip + judge.roundown * own
+}
+
 /// One continuation: deal, apply the plan, play `rounds` of quick turns, score.
 pub fn continuation_value(
     judge: &H0,
@@ -215,11 +253,29 @@ pub fn continuation_value(
     world: u32,
     mix_plan: Option<u32>,
 ) -> (f32, u32) {
+    let (v, searches, _) = continuation_value_end(
+        judge, quick, db, origin, me, plan, plan_seed, world, mix_plan,
+    );
+    (v, searches)
+}
+
+/// Same as [`continuation_value`], plus the position after the continuation.
+pub fn continuation_value_end(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+    mix_plan: Option<u32>,
+) -> (f32, u32, State) {
     reset_quick(quick);
     let mut pos = deal_round_world(judge, origin, me, plan_seed, world, mix_plan);
     apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
-    if let Some(v) = end_value(judge, &pos, me) {
-        return (v, 0);
+    if let Some(v) = maybe_end_value(judge, &pos, me) {
+        return (v, 0, pos);
     }
     let cont_seed = continuation_seed(plan_seed, world, mix_plan);
     let mut turn_ix = 0u64;
@@ -231,8 +287,8 @@ pub fn continuation_value(
             searches += s;
             turn_ix += 1;
         }
-        if let Some(v) = end_value(judge, &pos, me) {
-            return (v, searches);
+        if let Some(v) = maybe_end_value(judge, &pos, me) {
+            return (v, searches, pos);
         }
         if k + 1 < rounds {
             if !is_terminal(&pos) && acting_player(&pos) == me {
@@ -240,20 +296,13 @@ pub fn continuation_value(
                 searches += s;
                 turn_ix += 1;
             }
-            if let Some(v) = end_value(judge, &pos, me) {
-                return (v, searches);
+            if let Some(v) = maybe_end_value(judge, &pos, me) {
+                return (v, searches, pos);
             }
         }
     }
-    let v = if judge.rounds_sabotage_search_value {
-        quick
-            .last_value
-            .unwrap_or(0.0)
-            .clamp(-ROUND_CLIP, ROUND_CLIP)
-    } else {
-        clip_net(judge, db, &pos, me)
-    };
-    (v, searches)
+    let v = score_continuation(judge, quick, db, &pos, me);
+    (v, searches, pos)
 }
 
 fn score_of(c: f32, look: f32, cont: f32) -> f32 {
@@ -408,6 +457,7 @@ pub(crate) struct RoundsResult {
     pub explain: RoundsExplain,
     pub means: Vec<Option<f32>>,
     pub counts: Vec<u32>,
+    pub sds: Vec<Option<f32>>,
     pub scores: Vec<Option<f32>>,
 }
 
@@ -500,6 +550,7 @@ pub(crate) fn after_look(
         },
         means: fin.means,
         counts: fin.counts,
+        sds: fin.sds,
         scores: fin.scores,
     })
 }
@@ -521,6 +572,7 @@ fn finalize_live(
     let n_cands = look_means.len().max(cont.len());
     let mut scores = vec![None; n_cands];
     let mut means = vec![None; n_cands];
+    let mut sds = vec![None; n_cands];
     let mut counts = vec![0u32; n_cands];
     for q in 0..n_cands {
         let xs = cont.get(q).map(|v| v.as_slice()).unwrap_or(&[]);
@@ -529,6 +581,9 @@ fn finalize_live(
         }
         counts[q] = xs.len() as u32;
         means[q] = Some(mean_f32(xs));
+        if xs.len() >= 2 {
+            sds[q] = Some(sample_sd(xs));
+        }
         let cq = share_c(share, counts[q] as f32, n0);
         let l = look_means.get(q).copied().unwrap_or(0.0);
         scores[q] = Some(score_of(cq, l, means[q].unwrap()));
@@ -558,6 +613,7 @@ fn finalize_live(
         share: share_c(share, n, n0),
         means,
         counts,
+        sds,
         scores,
     })
 }
@@ -568,6 +624,7 @@ struct Finalize {
     share: f32,
     means: Vec<Option<f32>>,
     counts: Vec<u32>,
+    sds: Vec<Option<f32>>,
     scores: Vec<Option<f32>>,
 }
 
@@ -796,6 +853,7 @@ impl JobRounds {
             },
             means: fin.means,
             counts: fin.counts,
+            sds: fin.sds,
             scores: fin.scores,
         })
     }

@@ -9,12 +9,13 @@ use std::time::Instant;
 use arena_engine::policy::SearchStats;
 use arena_engine::{
     acting_player, apply, apply_neutral, apply_plan, builtin_endpts_quick, builtin_endpts_v2,
-    continuation_value, deal_plan_world, deal_round_world, decode_engine_action, endpts_phase,
-    kill_det, kill_roll, legal_actions, load_endpts, mix_seed, new_game, own_part, plan_end_value,
-    plans_look_world, play_quick_turn, policy_rng, rounds_look_world, world, Action, AnyPolicy,
-    AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep,
-    Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
-    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS,
+    continuation_value, continuation_value_end, deal_plan_world, deal_round_world,
+    decode_engine_action, endpts_phase, from_neutral, kill_det, kill_roll, legal_actions,
+    load_endpts, mix_seed, new_game, own_part, plan_end_value, plans_look_world, play_quick_turn,
+    policy_rng, rounds_look_world, to_neutral, world, Action, AnyPolicy, AttackTarget, CardDb,
+    CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction, Phase,
+    PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
+    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -98,13 +99,27 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(err.contains("roundbot"), "{err}");
     let off = parse_h0("h0:nodes=100");
     assert_eq!(off.rounds, 0);
-    assert!(!AnyPolicy::H0(off).spec().contains("rounds="));
+    assert_eq!(off.roundown, 0.0);
+    let off_spec = AnyPolicy::H0(off).spec();
+    assert!(!off_spec.contains("rounds="));
+    assert!(!off_spec.contains("roundown="));
     let named = parse_h0(&format!(
         "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME}"
     ));
     assert_eq!(named.roundbot_path.as_deref(), Some(BUILTIN_QUICK_NAME));
     let inline = parse_h0(BUILTIN_QUICK_SPEC);
     assert_eq!(inline.endpts_path.as_deref(), Some("h0-endpts-quick-v1"));
+    let with_own = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},endpts=h0-endpts-v3,roundown=0.4"
+    ));
+    assert_eq!(with_own.roundown, 0.4);
+    let printed = AnyPolicy::H0(with_own).spec();
+    assert!(printed.contains("roundown=0.4"), "{printed}");
+    let zero = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},endpts=h0-endpts-v3,roundown=0"
+    ));
+    assert_eq!(zero.roundown, 0.0);
+    assert!(!AnyPolicy::H0(zero).spec().contains("roundown="));
 }
 
 struct Case {
@@ -1825,5 +1840,395 @@ fn rounds_native_job_workers_match_on_turns() {
     assert!(
         followed_turns >= 1,
         "need a multi-step own turn to cover follow"
+    );
+}
+
+/// `py/serve.py` `DEFAULT_STRONG` (v107 / endpts-v3 / quick-v2).
+const SERVED_STRONG_NOW: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v107,mull=leaf,mulls=256,mullcards=h0-mullcards-v2,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v3,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v2";
+
+fn cheap_served_rounds() -> String {
+    SERVED_STRONG_NOW
+        .replace("nodes=64000", "nodes=80")
+        .replace("k=16", "k=1")
+        .replace("threads=8", "threads=1")
+        .replace("tkill=10000", "tkill=0")
+        .replace("tkroll=8", "tkroll=0")
+        .replace("hbcheck=2000", "hbcheck=0")
+        .replace("hbk=16", "hbk=0")
+        .replace("okill=15", "okill=0")
+        .replace("lostrank=4000", "lostrank=0")
+        .replace("roundw=64", "roundw=8")
+}
+
+fn roundown_light() -> String {
+    format!(
+        "{LOOK_BASE},endpts=h0-endpts-v3,rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME},roundown=0.4"
+    )
+}
+
+fn expected_roundown_value(judge: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
+    if let Some(w) = pos.winner {
+        return if w == me { judge.wv } else { -judge.wv };
+    }
+    if matches!(pos.phase, Phase::Terminal) {
+        return 0.0;
+    }
+    let clip = judge.evaluate(db, pos, me).clamp(-ROUND_CLIP, ROUND_CLIP);
+    if judge.roundown == 0.0 || acting_player(pos) != me {
+        return clip;
+    }
+    let u = judge.endpts_own(db, pos, me.opponent()).unwrap_or(0.0) as f32;
+    let own = (-u).clamp(-ROUND_CLIP, ROUND_CLIP);
+    (1.0 - judge.roundown) * clip + judge.roundown * own
+}
+
+/// (a) Without the key, and with `roundown=0`: identical action, score, counters.
+#[cfg_attr(debug_assertions, ignore = "release: 40 roundown=0 identity")]
+#[test]
+fn roundown_zero_equals_parent() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    assert!(cases.len() >= 40, "need 40, got {}", cases.len());
+    let spec = cheap_served_rounds();
+    let zero = format!("{spec},roundown=0");
+    for case in &cases {
+        let a = decide(&spec, &db, case, false, 1);
+        let b = decide(&zero, &db, case, false, 1);
+        assert_eq!(a.idx, b.idx, "{} move", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        assert!(
+            stats_eq(&a.stats, &b.stats),
+            "{} stats\n{:?}\nvs\n{:?}",
+            case.label,
+            a.stats,
+            b.stats
+        );
+    }
+}
+
+/// (b) `roundown=0.4`: continuation value matches evaluate / endpts_own on the end.
+#[cfg_attr(debug_assertions, ignore = "release: roundown continuation formula")]
+#[test]
+fn roundown_continuation_matches_formula() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 16);
+    let spec = roundown_light();
+    let mut checked = 0u32;
+    let mut mixed = 0u32;
+    for case in &cases {
+        let Some((judge, plan, plan_seed, me)) = first_plan_from(&db, &spec, case) else {
+            continue;
+        };
+        assert!((judge.roundown - 0.4).abs() < 1e-6);
+        let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        quick.threads = 1;
+        for w in 0..4u32 {
+            let (v, _, end) = continuation_value_end(
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            let want = expected_roundown_value(&judge, &db, &end, me);
+            assert_eq!(
+                v.to_bits(),
+                want.to_bits(),
+                "formula {} world {w}: {v} vs {want}",
+                case.label
+            );
+            if !is_terminal(&end) && acting_player(&end) == me {
+                mixed += 1;
+            }
+            checked += 1;
+        }
+        if checked >= 40 {
+            break;
+        }
+    }
+    assert!(checked >= 40, "need 10 positions × 4 worlds, got {checked}");
+    assert!(mixed >= 1, "need a non-terminal mix leaf, got {mixed}");
+}
+
+/// (c) `roundown=0.4` without endpts / own_net / rounds, and `roundown=1.2`.
+#[test]
+fn roundown_parse_errors() {
+    let bot = BUILTIN_QUICK_NAME;
+    let err = AnyPolicy::parse_spec("h0:roundown=0.4").unwrap_err();
+    assert!(err.contains("rounds") && err.contains("roundown"), "{err}");
+    let err = AnyPolicy::parse_spec(&format!(
+        "h0:alloc=world,plans=4,planw=4,rounds=2,roundbot={bot},roundown=0.4"
+    ))
+    .unwrap_err();
+    assert!(err.contains("endpts") && err.contains("roundown"), "{err}");
+    let err = AnyPolicy::parse_spec(&format!(
+        "h0:alloc=world,plans=4,planw=4,rounds=2,roundbot={bot},endpts=h0-endpts-v1,roundown=0.4"
+    ))
+    .unwrap_err();
+    assert!(err.contains("own_net") && err.contains("roundown"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundown=1.2").unwrap_err();
+    assert!(err.contains("roundown") && err.contains("range"), "{err}");
+}
+
+/// (d) `roundown=0.4`: threads 1/3/8, job mode, and the look-world pool agree.
+#[cfg_attr(debug_assertions, ignore = "release: roundown threads/job/pool")]
+#[test]
+fn roundown_threads_job_pool_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 10);
+    assert!(cases.len() >= 10, "need 10, got {}", cases.len());
+    let spec = roundown_light();
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let t1 = decide(&spec, &db, case, true, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, true, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th} idx", case.label);
+            assert_eq!(
+                got.value_bits, t1.value_bits,
+                "{} threads={th} value",
+                case.label
+            );
+            assert_eq!(
+                got.plans_json, t1.plans_json,
+                "{} threads={th} explain",
+                case.label
+            );
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+    }
+}
+
+/// (e) Explain `actions` of every plan with `round_count>0`.
+#[cfg_attr(debug_assertions, ignore = "release: roundown explain actions")]
+#[test]
+fn roundown_explain_plan_actions() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 16);
+    let spec = roundown_light();
+    let mut n = 0u32;
+    for case in &cases {
+        let legal = legal_actions(&db, &case.state);
+        let mut h = parse_h0(&spec);
+        h.threads = 1;
+        h.arm_explain();
+        let mut rng = policy_rng(case.seed);
+        let idx = h.choose(&db, &case.state, &legal, &mut rng);
+        let rec = h.take_explain().expect("explain");
+        let Some(pe) = rec.plans.as_ref() else {
+            continue;
+        };
+        let me = acting_player(&case.state);
+        let plan_seed = h.last_plan_seed();
+        let mut any = false;
+        for (ci, c) in pe.candidates.iter().enumerate() {
+            if c.round_count == 0 {
+                continue;
+            }
+            any = true;
+            assert!(
+                !c.actions.is_empty(),
+                "{} cand {ci} missing actions",
+                case.label
+            );
+            assert_eq!(
+                c.actions.first(),
+                Some(&c.action),
+                "{} cand {ci} first != action",
+                case.label
+            );
+            if c.round_count >= 2 {
+                assert!(
+                    c.round_sd.is_some(),
+                    "{} cand {ci} missing round_sd",
+                    case.label
+                );
+            } else {
+                assert!(
+                    c.round_sd.is_none(),
+                    "{} cand {ci} unexpected round_sd",
+                    case.label
+                );
+            }
+            let mut pos =
+                deal_plan_world(&h, &case.state, me, plan_seed, 0, None, false, None, None);
+            let turn = pos.turn;
+            for (si, neu) in c.actions.iter().enumerate() {
+                let step_legal = legal_actions(&db, &pos);
+                let act = from_neutral(&pos, neu)
+                    .unwrap_or_else(|| panic!("{} cand {ci} step {si} from_neutral", case.label));
+                assert!(
+                    step_legal.iter().any(|a| a == &act),
+                    "{} cand {ci} step {si} not legal",
+                    case.label
+                );
+                apply(&db, &mut pos, act)
+                    .unwrap_or_else(|_| panic!("{} cand {ci} step {si} apply", case.label));
+            }
+            let ended = is_terminal(&pos)
+                || acting_player(&pos) != me
+                || pos.turn != turn
+                || matches!(c.actions.last(), Some(NeutralAction::EndTurn { .. }));
+            assert!(ended, "{} cand {ci} did not end the turn", case.label);
+            assert!(
+                matches!(c.actions.last(), Some(NeutralAction::EndTurn { .. })),
+                "{} cand {ci} last is not end_turn",
+                case.label
+            );
+        }
+        if !any {
+            continue;
+        }
+        let chosen = &pe.candidates[pe.chosen];
+        assert_eq!(
+            chosen.action,
+            to_neutral(&case.state, &legal[idx]),
+            "{} chosen first != bot action",
+            case.label
+        );
+        n += 1;
+        if n >= 10 {
+            break;
+        }
+    }
+    assert!(n >= 10, "need 10 positions with round_count>0, got {n}");
+}
+
+/// (f) Sabotage: own view, sign of `u`, mix on won games — each must fail.
+#[cfg_attr(debug_assertions, ignore = "release: roundown sabotage")]
+#[test]
+fn roundown_sabotage() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 16);
+    let spec = roundown_light();
+    let mut view_broke = false;
+    let mut sign_broke = false;
+    for case in &cases {
+        let Some((mut judge, plan, plan_seed, me)) = first_plan_from(&db, &spec, case) else {
+            continue;
+        };
+        let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        quick.threads = 1;
+        for w in 0..4u32 {
+            let (honest, _, end) = continuation_value_end(
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            if is_terminal(&end) || acting_player(&end) != me {
+                continue;
+            }
+            let u_me = judge.endpts_own(&db, &end, me);
+            let u_opp = judge.endpts_own(&db, &end, me.opponent());
+            if u_me != u_opp {
+                judge.rounds_sabotage_own_view = true;
+                let (got, _) = continuation_value(
+                    &judge,
+                    &mut quick,
+                    &db,
+                    &case.state,
+                    me,
+                    &plan,
+                    plan_seed,
+                    w,
+                    None,
+                );
+                judge.rounds_sabotage_own_view = false;
+                if got.to_bits() != honest.to_bits() {
+                    view_broke = true;
+                }
+            }
+            if u_opp.unwrap_or(0.0) != 0.0 {
+                judge.rounds_sabotage_own_sign = true;
+                let (got, _) = continuation_value(
+                    &judge,
+                    &mut quick,
+                    &db,
+                    &case.state,
+                    me,
+                    &plan,
+                    plan_seed,
+                    w,
+                    None,
+                );
+                judge.rounds_sabotage_own_sign = false;
+                if got.to_bits() != honest.to_bits() {
+                    sign_broke = true;
+                }
+            }
+        }
+        if view_broke && sign_broke {
+            break;
+        }
+    }
+    assert!(view_broke, "u from the bot's own view must fail");
+    assert!(sign_broke, "the sign of u must fail");
+
+    let mut st = started(&db, 7);
+    give_pp(&mut st, PlayerId::A, 7, 7);
+    let slot = put_field(&db, &mut st, PlayerId::A, "88001110");
+    st.player_mut(PlayerId::B).leader_defense = 1;
+    let plan = vec![
+        Action::Attack {
+            attacker: Slot(slot),
+            target: AttackTarget::Leader,
+        },
+        Action::EndTurn,
+    ];
+    let mut judge = parse_h0(&roundown_light());
+    let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+    let me = PlayerId::A;
+    let (honest, _) = continuation_value(&judge, &mut quick, &db, &st, me, &plan, 99, 0, None);
+    assert_eq!(honest, judge.wv);
+    judge.rounds_sabotage_mix_won = true;
+    let (got, _) = continuation_value(&judge, &mut quick, &db, &st, me, &plan, 99, 0, None);
+    assert_ne!(
+        got.to_bits(),
+        honest.to_bits(),
+        "mix applied to a won game must fail"
+    );
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: roundown timing 20 positions")]
+#[test]
+fn roundown_timing_twenty() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 20);
+    assert!(cases.len() >= 20, "need 20, got {}", cases.len());
+    let off = cheap_served_rounds();
+    let on = format!("{off},roundown=0.4");
+    let mut off_s = 0.0;
+    let mut on_s = 0.0;
+    for case in &cases {
+        let t0 = Instant::now();
+        let _ = decide(&off, &db, case, false, 1);
+        off_s += t0.elapsed().as_secs_f64();
+        let t1 = Instant::now();
+        let _ = decide(&on, &db, case, false, 1);
+        on_s += t1.elapsed().as_secs_f64();
+    }
+    let n = cases.len() as f64;
+    eprintln!(
+        "roundown_timing_twenty: {n} positions, threads=1, off={:.4}s/dec, roundown=0.4={:.4}s/dec",
+        off_s / n,
+        on_s / n
     );
 }

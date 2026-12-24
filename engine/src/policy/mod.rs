@@ -58,7 +58,8 @@ pub use h0::job::plans::{
     PlansHost, PlansHostOutcome,
 };
 pub use h0::job::rounds::{
-    continuation_value, deal_round_world, play_quick_turn, rounds_look_world,
+    continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
+    rounds_look_world, ROUND_CLIP,
 };
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
@@ -592,6 +593,9 @@ fn h0_spec(h: &H0) -> String {
     if h.roundn0 != def.roundn0 {
         parts.push(format!("roundn0={}", h.roundn0));
     }
+    if h.roundown != def.roundown {
+        parts.push(format!("roundown={}", h.roundown));
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
     }
@@ -704,6 +708,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundin == b.roundin
         && a.roundshare == b.roundshare
         && a.roundn0 == b.roundn0
+        && a.roundown == b.roundown
         && a.roundbot_path == b.roundbot_path
         && weights_eq(&a.weights, &b.weights)
 }
@@ -1108,6 +1113,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundn0 = v;
             }
+            "roundown" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                    return Err(format!("roundown out of range '{val}'"));
+                }
+                h.roundown = v;
+            }
             "roundbot" => {
                 if val.is_empty() {
                     return Err("missing key 'roundbot'".to_string());
@@ -1281,6 +1293,27 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "rounds>0 needs roundbot= (got rounds={})",
             h.rounds
         ));
+    }
+    if h.roundown != 0.0 {
+        if h.rounds == 0 {
+            return Err(format!(
+                "roundown needs rounds>0 (got roundown={}, rounds=0)",
+                h.roundown
+            ));
+        }
+        let Some(table) = h.endpts.as_ref() else {
+            return Err(format!(
+                "roundown needs endpts= with mix.own_net (got roundown={})",
+                h.roundown
+            ));
+        };
+        if table.mix_own_net().is_none() {
+            return Err(format!(
+                "roundown needs mix.own_net (got roundown={}, endpts={})",
+                h.roundown,
+                h.endpts_path.as_deref().unwrap_or("")
+            ));
+        }
     }
     if let Some(path) = hand_val {
         if h.hread.is_some() {

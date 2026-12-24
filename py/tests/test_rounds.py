@@ -21,6 +21,25 @@ def test_parse_rounds_keys(root):
         "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,roundbot=h0-quick-v1"
     )
     assert named is not None
+    with pytest.raises(Exception, match="rounds"):
+        arena.Bot("h0:roundown=0.4")
+    with pytest.raises(Exception, match="endpts"):
+        arena.Bot(
+            "h0:alloc=world,plans=8,planw=8,rounds=2,"
+            f"roundbot={bot_path},roundown=0.4"
+        )
+    with pytest.raises(Exception, match="own_net"):
+        arena.Bot(
+            "h0:alloc=world,plans=8,planw=8,rounds=2,"
+            f"roundbot={bot_path},endpts=h0-endpts-v1,roundown=0.4"
+        )
+    with pytest.raises(Exception, match="roundown"):
+        arena.Bot("h0:roundown=1.2")
+    own = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,endpts=h0-endpts-v3,roundown=0.4"
+    )
+    assert own is not None
 
 
 def test_rounds_zero_omits_stage(db, root):

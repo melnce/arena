@@ -1466,6 +1466,8 @@ pub struct H0 {
     pub roundshare: [f32; 5],
     /// Blend prior count. Default 8.
     pub roundn0: f32,
+    /// Mix the opponent-view own-side net into the last-round leaf (`0` = off).
+    pub roundown: f32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
     pub roundbot_path: Option<String>,
     /// Parsed quick bot (`rounds>`0). Not in `spec()`.
@@ -1480,6 +1482,12 @@ pub struct H0 {
     pub rounds_sabotage_look_worlds: bool,
     /// Test sabotage: continuation value from the last search instead of the net.
     pub rounds_sabotage_search_value: bool,
+    /// Test sabotage: `roundown` `u` from the bot's view instead of the opponent's.
+    pub rounds_sabotage_own_view: bool,
+    /// Test sabotage: `roundown` uses `+u` instead of `-u`.
+    pub rounds_sabotage_own_sign: bool,
+    /// Test sabotage: apply the `roundown` mix to won/lost/drawn games too.
+    pub rounds_sabotage_mix_won: bool,
     /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
     pub(crate) plans_runtime: job::plans::PlansRuntime,
     /// Lost-rerank decided this call: skip the look and drop the plan.
@@ -1600,6 +1608,7 @@ impl Default for H0 {
             roundin: job::rounds::DEFAULT_ROUNDIN,
             roundshare: job::rounds::DEFAULT_ROUNDSHARE,
             roundn0: job::rounds::DEFAULT_ROUNDN0,
+            roundown: 0.0,
             roundbot_path: None,
             roundbot: None,
             capture_line: false,
@@ -1607,6 +1616,9 @@ impl Default for H0 {
             rounds_sabotage_mix_plan: false,
             rounds_sabotage_look_worlds: false,
             rounds_sabotage_search_value: false,
+            rounds_sabotage_own_view: false,
+            rounds_sabotage_own_sign: false,
+            rounds_sabotage_mix_won: false,
             plans_runtime: job::plans::PlansRuntime::default(),
             plans_block_look: false,
             plans_sabotage_ignore_view_key: false,
