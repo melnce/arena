@@ -12,7 +12,7 @@ export const STORED_SERVED_MAX = "served:max";
 export const STORED_SERVED_CHEAT = "served:cheat";
 
 export const MAX_POLICY_LABEL =
-  "Max (slow, up to about four minutes per turn)";
+  "Max (slow, up to about 110 seconds per turn)";
 
 /** Specs served until `ocut=1` landed on DEFAULT_*. Saved menu choices map to the current strings. */
 export const FORMER_SERVED_STRONG =
@@ -118,7 +118,7 @@ export function servedFullStrengthTitle(spec: string): string {
 
 /** Wall-time hint for the Full strength menu tooltip (rounded up to 10 s from 8-worker timing). */
 export const FULL_STRENGTH_TIME_HINT =
-  "May use up to about two minutes of wall time per turn.";
+  "May use up to about 60 seconds of wall time per turn.";
 
 const PLAN_FOLLOW_KEYS = new Set([
   "bestof",
