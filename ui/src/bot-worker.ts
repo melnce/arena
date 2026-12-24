@@ -2,6 +2,7 @@
 import init, { Game, planJudgeReduce, version } from "../pkg/arena_wasm.js";
 import type { LogStep, NeutralAction } from "./types.ts";
 import { isReseedStep } from "./types.ts";
+import { stripPlanFollowKeys } from "./policy-labels.ts";
 
 let wasmReady: Promise<void> | null = null;
 
@@ -60,6 +61,7 @@ export type JobTarget = {
   skip?: number;
   policy?: string;
   botSeed?: string;
+  carriedPlan?: string;
 };
 
 export type PoolJobRequest =
@@ -75,7 +77,24 @@ export type PoolJobRequest =
       budget: number;
     } & JobTarget)
   | ({ type: "h0JobFinish"; id: number; outcomes: string } & JobTarget)
+  | ({ type: "h0JobProvideTasks"; id: number; values: string; abort?: boolean } & JobTarget)
+  | ({
+      type: "plansLookWorld";
+      id: number;
+      planJson: string;
+      planSeed: string;
+      world: number;
+    } & JobTarget)
+  | ({
+      type: "roundsLookWorld";
+      id: number;
+      planJson: string;
+      planSeed: string;
+      world: number;
+    } & JobTarget)
   | { type: "enterPlan"; id: number; spec: string; planSeed: string; planSlot?: number }
+  | { type: "copyPlanFromLive"; id: number; planSlot?: number }
+  | { type: "planHash"; id: number; planSlot?: number }
   | { type: "applyPlanAction"; id: number; actionJson: string; planSlot?: number }
   | { type: "clearPlan"; id: number; planSlot?: number }
   | { type: "planContinues"; id: number; actions: number; planSlot?: number }
@@ -105,6 +124,8 @@ export type PoolJobReply =
       id: number;
       action: NeutralAction;
       engineAction?: unknown;
+      rest?: unknown[];
+      value?: number | null;
       ms: number;
     }
   | { type: "planOk"; id: number }
@@ -113,6 +134,7 @@ export type PoolJobReply =
   | { type: "planJudgeTerminal"; id: number; value: number | null }
   | { type: "planJudgeWorld"; id: number; value: number }
   | { type: "planViewKey"; id: number; viewKey: string }
+  | { type: "planHash"; id: number; hash: string }
   | { type: "released"; id: number }
   | { type: "error"; id: number; message: string };
 
@@ -226,18 +248,7 @@ function reachPosition(
 }
 
 function stripBestofKeys(spec: string): string {
-  const s = spec.trim();
-  if (s === "h0" || !s.startsWith("h0:")) return s;
-  const kept = s
-    .slice(3)
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-    .filter((p) => {
-      const key = p.split("=")[0];
-      return key !== "bestof" && key !== "bestofk" && key !== "bestofre";
-    });
-  return kept.length === 0 ? "h0" : `h0:${kept.join(",")}`;
+  return stripPlanFollowKeys(spec);
 }
 
 function busySpin(ms: number): void {
@@ -339,12 +350,22 @@ function decidedFromStep(
     step: string;
     action?: NeutralAction;
     engine_action?: unknown;
+    rest?: unknown[];
+    value?: number | null;
   };
   if (step.step === "done") {
     if (!step.action) {
       return { type: "error", id, message: `${where} done without action: ${stepJson}` };
     }
-    return { type: "decided", id, action: step.action, engineAction: step.engine_action, ms };
+    return {
+      type: "decided",
+      id,
+      action: step.action,
+      engineAction: step.engine_action,
+      rest: step.rest,
+      value: step.value,
+      ms,
+    };
   }
   return { type: "step", id, stepJson };
 }
@@ -359,6 +380,13 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
     if (req.type === "enterPlan") {
       game.enterPlan(req.spec, req.planSeed, req.planSlot);
       return { type: "planOk", id: req.id };
+    }
+    if (req.type === "copyPlanFromLive") {
+      game.copyPlanFromLive(req.planSlot);
+      return { type: "planOk", id: req.id };
+    }
+    if (req.type === "planHash") {
+      return { type: "planHash", id: req.id, hash: game.planHash(req.planSlot) };
     }
     if (req.type === "applyPlanAction") {
       game.applyPlanEngineAction(req.actionJson, req.planSlot);
@@ -407,7 +435,13 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
     }
     if (req.type === "h0JobStart") {
       const t0 = performance.now();
-      const stepJson = game.h0JobStart(jobPolicy(req), jobStartSeed(req), jobWhich(req), jobSkip(req));
+      const stepJson = game.h0JobStart(
+        jobPolicy(req),
+        jobStartSeed(req),
+        jobWhich(req),
+        jobSkip(req),
+        req.carriedPlan,
+      );
       return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobStart");
     }
     if (req.type === "h0KillDet") {
@@ -442,16 +476,31 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
     if (req.type === "h0JobFinish") {
       const t0 = performance.now();
       const stepJson = game.h0JobFinish(req.outcomes, jobWhich(req));
-      const ms = performance.now() - t0;
-      const step = JSON.parse(stepJson) as {
-        step: string;
-        action?: NeutralAction;
-        engine_action?: unknown;
-      };
-      if (step.step !== "done" || !step.action) {
-        return { type: "error", id: req.id, message: `h0JobFinish: ${stepJson}` };
-      }
-      return { type: "decided", id: req.id, action: step.action, engineAction: step.engine_action, ms };
+      return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobFinish");
+    }
+    if (req.type === "h0JobProvideTasks") {
+      const t0 = performance.now();
+      const stepJson = game.h0JobProvideTasks(req.values, req.abort ?? false, jobWhich(req));
+      return decidedFromStep(req.id, stepJson, performance.now() - t0, "h0JobProvideTasks");
+    }
+    if (req.type === "plansLookWorld" || req.type === "roundsLookWorld") {
+      const value =
+        req.type === "roundsLookWorld"
+          ? game.roundsLookWorld(
+              jobPolicy(req),
+              req.planJson,
+              req.planSeed,
+              req.world,
+              jobWhich(req),
+            )
+          : game.plansLookWorld(
+              jobPolicy(req),
+              req.planJson,
+              req.planSeed,
+              req.world,
+              jobWhich(req),
+            );
+      return { type: "planJudgeWorld", id: req.id, value };
     }
     return { type: "error", id: (req as { id: number }).id, message: "unknown pool job" };
   } catch (err) {
@@ -525,7 +574,12 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "h0JobKillRoll" ||
         msg.type === "h0JobWorld" ||
         msg.type === "h0JobFinish" ||
+        msg.type === "h0JobProvideTasks" ||
+        msg.type === "plansLookWorld" ||
+        msg.type === "roundsLookWorld" ||
         msg.type === "enterPlan" ||
+        msg.type === "copyPlanFromLive" ||
+        msg.type === "planHash" ||
         msg.type === "applyPlanAction" ||
         msg.type === "clearPlan" ||
         msg.type === "planContinues" ||

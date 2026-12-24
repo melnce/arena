@@ -28,6 +28,7 @@ declare module "../pkg/arena_wasm.js" {
       seed: number | bigint | string,
       which?: string,
       skip?: number,
+      carriedPlan?: string,
     ): string;
     h0KillDet(
       policy: string,
@@ -52,6 +53,21 @@ declare module "../pkg/arena_wasm.js" {
       skip?: number,
     ): string;
     h0JobFinish(outcomesJson: string, which?: string): string;
+    h0JobProvideTasks(valuesJson: string, abort?: boolean, which?: string): string;
+    plansLookWorld(
+      policy: string,
+      planJson: string,
+      planSeed: number | bigint | string,
+      world: number,
+      which?: string,
+    ): number;
+    roundsLookWorld(
+      policy: string,
+      planJson: string,
+      planSeed: number | bigint | string,
+      world: number,
+      which?: string,
+    ): number;
     enterPlan(spec: string, planSeed: number | bigint | string, planSlot?: number): void;
     clearPlan(planSlot?: number): void;
     applyPlanEngineAction(action: string, planSlot?: number): void;
@@ -70,6 +86,9 @@ declare module "../pkg/arena_wasm.js" {
       planSlot?: number,
     ): number;
     copyPlanFromLive(planSlot?: number): void;
+    planHash(planSlot?: number): string;
+    planBotTurnStillActive(player: string, planSlot?: number): boolean;
+    endptsPhase(player?: string): number;
     handInfo(player: string): string;
     boardInfo(player: string): string;
     playerInfo(player: string): string;
@@ -90,10 +109,20 @@ declare module "../pkg/arena_wasm.js" {
     closePlanning(): void;
     free(): void;
   }
+  export class PlansHost {
+    static fromSpec(spec: string): PlansHost;
+    reset(): void;
+    plans(): number;
+    hasPlan(): boolean;
+    beginDecision(game: Game): string;
+    install(restJson: string, judged?: number): void;
+    free(): void;
+  }
   export function cardText(id: string): string;
   export function bundleInfo(): string;
   export function version(): string;
   export function botPolicies(): string;
+  export function mixSeed(a: number | bigint | string, b: number | bigint | string): string;
   export function planSeedFromDecisionSeed(seed: number | bigint | string): string;
   export function rolloutDecisionSeed(
     planSeed: number | bigint | string,
@@ -103,5 +132,6 @@ declare module "../pkg/arena_wasm.js" {
   export function rolloutSpec(spec: string): string;
   export function stripBestofKeys(spec: string): string;
   export function specBestof(spec: string): number;
+  export function specPlans(spec: string): number;
   export function planJudgeReduce(values: number[] | Float32Array): number;
 }

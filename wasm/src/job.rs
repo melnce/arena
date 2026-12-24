@@ -25,6 +25,16 @@ struct StepJson {
     engine_action: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     value: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stage: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plan_seed: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plans: Option<Vec<Vec<serde_json::Value>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tasks: Option<Vec<serde_json::Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rest: Option<Vec<serde_json::Value>>,
 }
 
 fn which_plan(which: &Option<String>) -> bool {
@@ -49,6 +59,14 @@ fn skip_u32(skip: Option<u32>) -> u32 {
 }
 
 fn step_to_json(state: &State, step: JobStep) -> Result<String, String> {
+    step_to_json_rest(state, step, &[])
+}
+
+fn step_to_json_rest(
+    state: &State,
+    step: JobStep,
+    rest: &[(u64, arena_engine::Action)],
+) -> Result<String, String> {
     let db = card_db();
     let legal = legal_actions(db, state);
     match step {
@@ -69,6 +87,26 @@ fn step_to_json(state: &State, step: JobStep) -> Result<String, String> {
                 action: Some(action),
                 engine_action: Some(engine_action),
                 value,
+                stage: None,
+                plan_seed: None,
+                plans: None,
+                tasks: None,
+                rest: if rest.is_empty() {
+                    None
+                } else {
+                    Some(
+                        rest.iter()
+                            .filter_map(|(k, a)| {
+                                let s = encode_engine_action(a).ok()?;
+                                let action: serde_json::Value = serde_json::from_str(&s).ok()?;
+                                Some(serde_json::json!({
+                                    "view_key": k.to_string(),
+                                    "action": action
+                                }))
+                            })
+                            .collect(),
+                    )
+                },
             })
             .map_err(|e| e.to_string())
         }
@@ -79,6 +117,11 @@ fn step_to_json(state: &State, step: JobStep) -> Result<String, String> {
             action: None,
             engine_action: None,
             value: None,
+            stage: None,
+            plan_seed: None,
+            plans: None,
+            tasks: None,
+            rest: None,
         })
         .map_err(|e| e.to_string()),
         JobStep::AwaitRoll => serde_json::to_string(&StepJson {
@@ -88,6 +131,11 @@ fn step_to_json(state: &State, step: JobStep) -> Result<String, String> {
             action: None,
             engine_action: None,
             value: None,
+            stage: None,
+            plan_seed: None,
+            plans: None,
+            tasks: None,
+            rest: None,
         })
         .map_err(|e| e.to_string()),
         JobStep::Worlds { budgets } => serde_json::to_string(&StepJson {
@@ -97,8 +145,46 @@ fn step_to_json(state: &State, step: JobStep) -> Result<String, String> {
             action: None,
             engine_action: None,
             value: None,
+            stage: None,
+            plan_seed: None,
+            plans: None,
+            tasks: None,
+            rest: None,
         })
         .map_err(|e| e.to_string()),
+        JobStep::Tasks {
+            stage,
+            plan_seed,
+            plans,
+            tasks,
+        } => {
+            let plans_json: Vec<Vec<serde_json::Value>> = plans
+                .iter()
+                .map(|p| {
+                    p.iter()
+                        .map(|s| serde_json::from_str(s).unwrap_or(serde_json::Value::Null))
+                        .collect()
+                })
+                .collect();
+            let tasks_json: Vec<serde_json::Value> = tasks
+                .iter()
+                .map(|t| serde_json::json!({"stage": t.stage, "plan": t.plan, "world": t.world}))
+                .collect();
+            serde_json::to_string(&StepJson {
+                step: "tasks",
+                roll: None,
+                budgets: None,
+                action: None,
+                engine_action: None,
+                value: None,
+                stage: Some(stage),
+                plan_seed: Some(plan_seed.to_string()),
+                plans: Some(plans_json),
+                tasks: Some(tasks_json),
+                rest: None,
+            })
+            .map_err(|e| e.to_string())
+        }
     }
 }
 
@@ -125,6 +211,7 @@ impl Game {
         seed: JsValue,
         which: Option<String>,
         skip: Option<u32>,
+        carried_plan: Option<String>,
     ) -> Result<String, JsValue> {
         let seed = crate::seed_from_js(&seed)?;
         let plan = which_plan(&which);
@@ -132,8 +219,20 @@ impl Game {
         let skip = skip_u32(skip);
         let db = card_db();
         *self.inner.job_slot(plan, slot) = None;
+        let carried = match carried_plan.as_deref() {
+            None | Some("") => None,
+            Some(raw) => {
+                let vals: Vec<serde_json::Value> =
+                    serde_json::from_str(raw).map_err(|e| JsValue::from_str(&e.to_string()))?;
+                let acts: Result<Vec<_>, _> = vals
+                    .iter()
+                    .map(|v| arena_engine::decode_engine_action(&v.to_string()))
+                    .collect();
+                Some(acts.map_err(JsValue::from)?)
+            }
+        };
         let (job, step) = with_target_state(&self.inner, plan, slot, |st| {
-            H0Job::start_skip(db, st, &policy, seed, skip)
+            H0Job::start_skip_carried(db, st, &policy, seed, skip, carried.clone())
         })
         .map_err(JsValue::from)?;
         *self.inner.job_slot(plan, slot) = Some(job);
@@ -255,16 +354,116 @@ impl Game {
         let worlds: Vec<WorldOutcome> =
             serde_json::from_str(&outcomes_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let db = card_db();
-        let step = {
+        let (step, rest) = {
             let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
                 .as_mut()
                 .ok_or_else(|| JsValue::from_str("no h0 job in progress; call h0JobStart first"))?;
-            job.finish(db, &worlds).map_err(JsValue::from)?
+            let step = job.finish(db, &worlds).map_err(JsValue::from)?;
+            let rest = if matches!(step, JobStep::Done { .. }) {
+                job.remaining_plan_steps()
+            } else {
+                Vec::new()
+            };
+            (step, rest)
         };
-        *self.inner.job_slot(plan, slot) = None;
-        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
-            .map_err(JsValue::from)
+        let keep = matches!(step, JobStep::Tasks { .. });
+        if !keep {
+            *self.inner.job_slot(plan, slot) = None;
+        }
+        with_target_state(&self.inner, plan, slot, |st| {
+            step_to_json_rest(st, step, &rest)
+        })
+        .map_err(JsValue::from)
+    }
+
+    #[wasm_bindgen(js_name = h0JobProvideTasks)]
+    pub fn h0_job_provide_tasks(
+        &self,
+        values_json: String,
+        abort: Option<bool>,
+        which: Option<String>,
+    ) -> Result<String, JsValue> {
+        let plan = which_plan(&which);
+        let slot = which_slot(&which);
+        let values: Vec<f32> =
+            serde_json::from_str(&values_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let db = card_db();
+        let (step, rest) = {
+            let mut guard = self.inner.job_slot(plan, slot);
+            let job = guard
+                .as_mut()
+                .ok_or_else(|| JsValue::from_str("no h0 job in progress; call h0JobStart first"))?;
+            let step = job
+                .provide_tasks(db, &values, abort.unwrap_or(false))
+                .map_err(JsValue::from)?;
+            let rest = if matches!(step, JobStep::Done { .. }) {
+                job.remaining_plan_steps()
+            } else {
+                Vec::new()
+            };
+            (step, rest)
+        };
+        let keep = matches!(step, JobStep::Tasks { .. });
+        if !keep {
+            *self.inner.job_slot(plan, slot) = None;
+        }
+        with_target_state(&self.inner, plan, slot, |st| {
+            step_to_json_rest(st, step, &rest)
+        })
+        .map_err(JsValue::from)
+    }
+
+    #[wasm_bindgen(js_name = plansLookWorld)]
+    pub fn plans_look_world(
+        &self,
+        policy: String,
+        plan_json: String,
+        plan_seed: JsValue,
+        world: u32,
+        which: Option<String>,
+    ) -> Result<f32, JsValue> {
+        use arena_engine::{decode_engine_action, plans_look_world};
+        let seed = crate::seed_from_js(&plan_seed)?;
+        let plan = which_plan(&which);
+        let slot = which_slot(&which);
+        let raw: Vec<serde_json::Value> =
+            serde_json::from_str(&plan_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let actions: Result<Vec<_>, _> = raw
+            .iter()
+            .map(|v| decode_engine_action(&v.to_string()))
+            .collect();
+        let actions = actions.map_err(JsValue::from)?;
+        with_target_state(&self.inner, plan, slot, |st| {
+            plans_look_world(&policy, card_db(), st, &actions, seed, world)
+        })
+        .map_err(JsValue::from)
+    }
+
+    #[wasm_bindgen(js_name = roundsLookWorld)]
+    pub fn rounds_look_world(
+        &self,
+        policy: String,
+        plan_json: String,
+        plan_seed: JsValue,
+        world: u32,
+        which: Option<String>,
+    ) -> Result<f32, JsValue> {
+        use arena_engine::{decode_engine_action, rounds_look_world};
+        let seed = crate::seed_from_js(&plan_seed)?;
+        let plan = which_plan(&which);
+        let slot = which_slot(&which);
+        let raw: Vec<serde_json::Value> =
+            serde_json::from_str(&plan_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let actions: Result<Vec<_>, _> = raw
+            .iter()
+            .map(|v| decode_engine_action(&v.to_string()))
+            .collect();
+        let actions = actions.map_err(JsValue::from)?;
+        with_target_state(&self.inner, plan, slot, |st| {
+            rounds_look_world(&policy, card_db(), st, &actions, seed, world)
+        })
+        .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = botActionValue)]

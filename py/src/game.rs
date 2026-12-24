@@ -5,9 +5,10 @@ use std::sync::{Arc, OnceLock};
 use arena_engine::trace::NeutralAction;
 use arena_engine::trace::Pick;
 use arena_engine::{
-    apply_neutral, by_name, determinize_block, encode_version, encode_with_vocab, legal_actions,
-    legal_actions_neutral, names, new_game, policy_rng, snapshot_json, to_neutral, vocab,
-    AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase, PlayerId, Policy,
+    apply_neutral, by_name, determinize_block_hand, encode_version, encode_with_vocab,
+    endpts_report, legal_actions, legal_actions_neutral, names, new_game, policy_rng,
+    snapshot_json, to_neutral, vocab, AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig,
+    GameRng, Phase, PlayerId, Policy,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -317,33 +318,40 @@ impl PyGame {
                 let explain_json =
                     serde_json::to_value(&explain).unwrap_or(serde_json::Value::Null);
                 let chosen_json = serde_json::to_value(&chosen).unwrap_or(serde_json::Value::Null);
-                value_to_py(
-                    py,
-                    &serde_json::json!({
-                        "chosen": chosen_json,
-                        "value": value,
-                        "path": explain_json.get("path").cloned().unwrap_or(serde_json::Value::Null),
-                        "k": explain_json.get("k"),
-                        "node_cap": explain_json.get("node_cap"),
-                        "alloc": explain_json.get("alloc"),
-                        "nodes": explain_json.get("nodes"),
-                        "nodes_lethal": explain_json.get("nodes_lethal"),
-                        "horizon_nodes": explain_json.get("horizon_nodes"),
-                        "candidates": explain_json.get("candidates"),
-                        "chosen_index": explain_json.get("chosen_index"),
-                        "tie_set": explain_json.get("tie_set"),
-                        "holdback": explain_json.get("holdback"),
-                        "holdback_resample": explain_json.get("holdback_resample"),
-                        "wbase": explain_json.get("wbase"),
-                        "wbase_reused": explain_json.get("wbase_reused"),
-                        "lost_rerank": explain_json.get("lost_rerank"),
-                        "fuse_dropped": explain_json.get("fuse_dropped"),
-                        "deal": explain_json.get("deal"),
-                        "deal_seed": explain_json.get("deal_seed"),
-                        "hread": explain_json.get("hread"),
-                        "mull": explain_json.get("mull"),
-                    }),
-                )
+                let mut payload = serde_json::json!({
+                    "chosen": chosen_json,
+                    "value": value,
+                    "path": explain_json.get("path").cloned().unwrap_or(serde_json::Value::Null),
+                    "k": explain_json.get("k"),
+                    "node_cap": explain_json.get("node_cap"),
+                    "alloc": explain_json.get("alloc"),
+                    "nodes": explain_json.get("nodes"),
+                    "nodes_lethal": explain_json.get("nodes_lethal"),
+                    "horizon_nodes": explain_json.get("horizon_nodes"),
+                    "candidates": explain_json.get("candidates"),
+                    "chosen_index": explain_json.get("chosen_index"),
+                    "tie_set": explain_json.get("tie_set"),
+                    "holdback": explain_json.get("holdback"),
+                    "holdback_resample": explain_json.get("holdback_resample"),
+                    "wbase": explain_json.get("wbase"),
+                    "wbase_reused": explain_json.get("wbase_reused"),
+                    "lost_rerank": explain_json.get("lost_rerank"),
+                    "fuse_dropped": explain_json.get("fuse_dropped"),
+                    "deal": explain_json.get("deal"),
+                    "deal_seed": explain_json.get("deal_seed"),
+                    "hread": explain_json.get("hread"),
+                    "mull": explain_json.get("mull"),
+                });
+                if let Some(v) = explain_json.get("hand") {
+                    payload["hand"] = v.clone();
+                }
+                if let Some(v) = explain_json.get("endpts") {
+                    payload["endpts"] = v.clone();
+                }
+                if let Some(v) = explain_json.get("plans") {
+                    payload["plans"] = v.clone();
+                }
+                value_to_py(py, &payload)
             }
             other => {
                 let mut boxed: Box<dyn Policy> = Box::new(other);
@@ -436,6 +444,42 @@ impl PyGame {
         }
     }
 
+    /// Measured end-of-turn numbers and points for `player` under `policy`.
+    fn endpts<'py>(
+        &self,
+        py: Python<'py>,
+        policy: &str,
+        player: &str,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let me = parse_player(player)?;
+        let parsed = AnyPolicy::parse_spec(policy).map_err(py_err_msg)?;
+        match parsed {
+            AnyPolicy::H0(h0) => {
+                let rep = endpts_report(h0.endpts.as_deref(), &self.db, &self.state, me);
+                let mut numbers = serde_json::Map::new();
+                for (k, v) in &rep.numbers {
+                    numbers.insert(k.clone(), serde_json::json!(v));
+                }
+                let mut payload = serde_json::json!({
+                    "phase": rep.phase,
+                    "list": rep.list,
+                    "numbers": numbers,
+                    "points": rep.points,
+                });
+                if let Some(s) = h0.endpts_static(&self.db, &self.state, me) {
+                    payload["static"] = serde_json::json!(s);
+                }
+                if let Some(u) = h0.endpts_own(&self.db, &self.state, me) {
+                    payload["own"] = serde_json::json!(u);
+                }
+                value_to_py(py, &payload)
+            }
+            _ => Err(py_err_msg(format!(
+                "endpts requires an h0 policy, got {policy}"
+            ))),
+        }
+    }
+
     /// The opponent model's value from `player`'s side at a state where the other player is to act — the
     /// engine's own `H0::opponent_value` on the true state.
     fn opponent_value(&self, policy: &str, player: &str) -> PyResult<f32> {
@@ -481,8 +525,18 @@ impl PyGame {
                     ));
                 }
                 let me = self.state.active;
-                let state =
-                    determinize_block(&self.state, me, seed, 0, 0, h0.info, None, false, None);
+                let state = determinize_block_hand(
+                    &self.state,
+                    me,
+                    seed,
+                    0,
+                    0,
+                    h0.info,
+                    None,
+                    false,
+                    None,
+                    h0.hand_deal(),
+                );
                 Ok(Self {
                     db: self.db.clone(),
                     state,
@@ -520,6 +574,131 @@ impl PyGame {
 
     pub(crate) fn engine_state(&self) -> &arena_engine::State {
         &self.state
+    }
+}
+
+/// Persistent policy: `bestof` / `plans` turn state lives across `act` / `explain`.
+#[pyclass(module = "arena", name = "Bot")]
+pub struct PyBot {
+    policy: AnyPolicy,
+}
+
+#[pymethods]
+impl PyBot {
+    #[new]
+    fn new(spec: &str) -> PyResult<Self> {
+        let policy = AnyPolicy::parse_spec(spec).map_err(py_err_msg)?;
+        Ok(Self { policy })
+    }
+
+    /// One NeutralAction dict. Turn state (`bestof`, `plans`) is kept.
+    fn act<'py>(
+        &mut self,
+        py: Python<'py>,
+        game: PyRef<'_, PyGame>,
+        seed: u64,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let legal = legal_actions(&game.db, &game.state);
+        if legal.is_empty() {
+            return Err(py_err_msg("no legal actions"));
+        }
+        let mut rng = policy_rng(seed);
+        let idx = self.policy.choose(&game.db, &game.state, &legal, &mut rng);
+        if idx >= legal.len() {
+            return Err(py_err_msg(format!(
+                "policy chose {idx} past legal_len={}",
+                legal.len()
+            )));
+        }
+        let chosen = to_neutral(&game.state, &legal[idx]);
+        let val = serde_json::to_value(&chosen).unwrap_or(serde_json::Value::Null);
+        value_to_py(py, &val)
+    }
+
+    /// Same decision as [`Self::act`], plus value and H0 explain when applicable.
+    fn explain<'py>(
+        &mut self,
+        py: Python<'py>,
+        game: PyRef<'_, PyGame>,
+        seed: u64,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let legal = legal_actions(&game.db, &game.state);
+        if legal.is_empty() {
+            return Err(py_err_msg("no legal actions"));
+        }
+        let mut rng = policy_rng(seed);
+        match &mut self.policy {
+            AnyPolicy::H0(h0) => {
+                h0.arm_explain();
+                let idx = h0.choose(&game.db, &game.state, &legal, &mut rng);
+                if idx >= legal.len() {
+                    return Err(py_err_msg(format!(
+                        "policy chose {idx} past legal_len={}",
+                        legal.len()
+                    )));
+                }
+                let chosen = to_neutral(&game.state, &legal[idx]);
+                let value = h0
+                    .last_value()
+                    .map(serde_json::Value::from)
+                    .unwrap_or(serde_json::Value::Null);
+                let explain = h0
+                    .take_explain()
+                    .ok_or_else(|| py_err_msg("h0 explain record missing"))?;
+                let explain_json =
+                    serde_json::to_value(&explain).unwrap_or(serde_json::Value::Null);
+                let chosen_json = serde_json::to_value(&chosen).unwrap_or(serde_json::Value::Null);
+                let mut payload = serde_json::json!({
+                    "chosen": chosen_json,
+                    "value": value,
+                    "path": explain_json.get("path").cloned().unwrap_or(serde_json::Value::Null),
+                    "k": explain_json.get("k"),
+                    "node_cap": explain_json.get("node_cap"),
+                    "alloc": explain_json.get("alloc"),
+                    "nodes": explain_json.get("nodes"),
+                    "nodes_lethal": explain_json.get("nodes_lethal"),
+                    "horizon_nodes": explain_json.get("horizon_nodes"),
+                    "candidates": explain_json.get("candidates"),
+                    "chosen_index": explain_json.get("chosen_index"),
+                    "tie_set": explain_json.get("tie_set"),
+                    "holdback": explain_json.get("holdback"),
+                    "holdback_resample": explain_json.get("holdback_resample"),
+                    "wbase": explain_json.get("wbase"),
+                    "wbase_reused": explain_json.get("wbase_reused"),
+                    "lost_rerank": explain_json.get("lost_rerank"),
+                    "fuse_dropped": explain_json.get("fuse_dropped"),
+                    "deal": explain_json.get("deal"),
+                    "deal_seed": explain_json.get("deal_seed"),
+                    "hread": explain_json.get("hread"),
+                    "mull": explain_json.get("mull"),
+                });
+                if let Some(v) = explain_json.get("hand") {
+                    payload["hand"] = v.clone();
+                }
+                if let Some(v) = explain_json.get("endpts") {
+                    payload["endpts"] = v.clone();
+                }
+                if let Some(v) = explain_json.get("plans") {
+                    payload["plans"] = v.clone();
+                }
+                value_to_py(py, &payload)
+            }
+            other => {
+                let idx = other.choose(&game.db, &game.state, &legal, &mut rng);
+                if idx >= legal.len() {
+                    return Err(py_err_msg(format!(
+                        "policy chose {idx} past legal_len={}",
+                        legal.len()
+                    )));
+                }
+                let chosen = to_neutral(&game.state, &legal[idx]);
+                let chosen_json = serde_json::to_value(&chosen).unwrap_or(serde_json::Value::Null);
+                value_to_py(
+                    py,
+                    &serde_json::json!({"chosen": chosen_json, "path": "opaque"}),
+                )
+            }
+        }
     }
 }
 

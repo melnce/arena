@@ -524,7 +524,7 @@ class LinearTorch:
         return out
 
     def forward(self, x, idx, counts, race_x=None):
-        extra = self.torch.zeros(x.shape[0], device=x.device)
+        extra = self.torch.zeros(x.shape[0], device=x.device, dtype=x.dtype)
         for z in range(self.n_zones):
             extra = extra + (self.zone_w[z][idx[z]] * counts[z]).sum(dim=1)
         pre = x @ self.w + extra + self.b[0]
@@ -697,8 +697,6 @@ def train_lbfgs(
     grad_tol: float,
     encoding: int = 1,
 ):
-    import numpy as np
-
     torch = _try_torch()
     assert torch is not None
     device = torch.device("cpu")
@@ -706,41 +704,59 @@ def train_lbfgs(
     n_vocab = len(vocab)
     zones = zones_for_encoding(encoding)
     model = LinearTorch(torch, n_feat, n_vocab, len(zones), encoding=encoding)
-    y_tr_np = y_all[train_idx].astype(np.float32, copy=False)
+    orig_dtype = model.w.dtype
+    work_dtype = torch.float64
+    for p in model.parameters():
+        p.data = p.data.to(dtype=work_dtype)
     n = train_idx.size
     function_evals = 0
-    final_loss = float("inf")
-    grad_max = float("inf")
-    stopped = "iterations"
+    stall_limit = 10
+    rel_improve = 1e-12
+
+    def _zero_encoding3() -> None:
+        if encoding == 3:
+            model.zone_w.data[5:13, 0] = 0.0
 
     def objective_and_grad():
-        nonlocal function_evals, final_loss, grad_max
+        nonlocal function_evals
         function_evals += 1
-        model.w.grad = None
-        model.zone_w.grad = None
-        model.b.grad = None
-        total = 0.0
+        for p in model.parameters():
+            p.grad = None
+        total = torch.zeros((), dtype=work_dtype, device=device)
         for start in range(0, n, LBFGS_CHUNK):
             end = min(start + LBFGS_CHUNK, n)
             row_idx = train_idx[start:end]
-            xb = torch.from_numpy(_standardize_rows(features, row_idx, mean, std)).to(device)
-            idx_b, c_b = _batch_zone_tensors(torch, features, ids, row_idx, vocab, zones, device)
-            yb = torch.from_numpy(y_tr_np[start:end]).to(device)
+            xb = torch.from_numpy(_standardize_rows(features, row_idx, mean, std)).to(
+                device=device, dtype=work_dtype
+            )
+            idx_b, c_b = _batch_zone_tensors(
+                torch, features, ids, row_idx, vocab, zones, device
+            )
+            c_b = [c.to(dtype=work_dtype) for c in c_b]
+            yb = torch.as_tensor(y_all[row_idx], dtype=work_dtype, device=device)
             pred = model.forward(xb, idx_b, c_b)
             chunk_loss = torch.sum((pred - yb) ** 2) / n
-            total += float(chunk_loss.item())
             chunk_loss.backward()
+            total = total + chunk_loss.detach()
         if l2 > 0:
             pen = model.l2_penalty(l2)
-            total += float(pen.item())
             pen.backward()
-        final_loss = total
+            total = total + pen.detach()
+        loss_val = float(total.item())
         gmax = 0.0
         for p in model.parameters():
             if p.grad is not None:
                 gmax = max(gmax, float(p.grad.abs().max().item()))
-        grad_max = gmax
-        return torch.tensor(final_loss, device=device)
+        return total, loss_val, gmax
+
+    def evaluate_accepted():
+        _zero_encoding3()
+        _, loss_val, gmax = objective_and_grad()
+        return loss_val, gmax
+
+    _zero_encoding3()
+    best_loss, best_grad_max = evaluate_accepted()
+    best_state = [p.detach().clone() for p in model.parameters()]
 
     opt = torch.optim.LBFGS(
         model.parameters(),
@@ -750,26 +766,52 @@ def train_lbfgs(
         tolerance_change=0.0,
     )
     iterations = 0
+    stalled = 0
+    stopped = "iterations"
     for it in range(max_iter):
         iterations = it + 1
 
         def closure():
             opt.zero_grad()
-            return objective_and_grad()
+            total, _, _ = objective_and_grad()
+            return total
 
         opt.step(closure)
-        if encoding == 3:
-            model.zone_w.data[5:13, 0] = 0.0
-        if grad_max <= grad_tol:
+        loss_val, gmax = evaluate_accepted()
+        if loss_val < best_loss - rel_improve * abs(best_loss):
+            best_loss = loss_val
+            best_grad_max = gmax
+            best_state = [p.detach().clone() for p in model.parameters()]
+            stalled = 0
+        else:
+            stalled += 1
+        if gmax <= grad_tol:
             stopped = "tolerance"
             break
+        if stalled >= stall_limit:
+            stopped = "stalled"
+            break
+
+    with torch.no_grad():
+        for p, b in zip(model.parameters(), best_state):
+            p.copy_(b)
+        for p in model.parameters():
+            p.data = p.data.to(dtype=orig_dtype)
+        _zero_encoding3()
+        for p in model.parameters():
+            p.data = p.data.to(dtype=work_dtype)
+    best_loss, best_grad_max = evaluate_accepted()
+    with torch.no_grad():
+        for p in model.parameters():
+            p.data = p.data.to(dtype=orig_dtype)
+        _zero_encoding3()
 
     return model, {
         "optimizer": "lbfgs",
         "iterations": iterations,
         "function_evals": function_evals,
-        "final_loss": final_loss,
-        "grad_max": grad_max,
+        "final_loss": best_loss,
+        "grad_max": best_grad_max,
         "stopped": stopped,
     }
 

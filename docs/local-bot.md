@@ -46,7 +46,7 @@ browser still blocks the request, run the UI with `cd ui && npm run dev`.
 Settings → **Use local bot server when available** (on by default; the
 `?localbot=0` query flag also skips the probe and every `/bot` POST).
 In vs-bot the badge next to the policy select should read something like
-`bot: local server (h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,xrules=thestae1+pp4+keep1+combo3, 28 cpus)`. No server → `bot: browser` when idle, or `bot: browser (<running spec>)` during a vs-bot game (e.g. `bot: browser (h0:nodes=6000)`). Menu labels name each bot (Quick / Medium / Full strength / Custom spec…); **Full strength** is `py/serve.py`’s `DEFAULT_STRONG` at build time. When the local server is up, it plays **its** spec for every `h0` menu choice—the hint under the policy select says so.
+`bot: local server (h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1, 28 cpus)`. No server → `bot: browser` when idle, or `bot: browser (<running spec>)` during a vs-bot game (e.g. `bot: browser (h0:nodes=6000)`). Menu labels name each bot (Quick / Medium / Full strength / Custom spec…); **Full strength** is `py/serve.py`’s `DEFAULT_STRONG` at build time. When the local server is up, it plays **its** spec for every `h0` menu choice—the hint under the policy select says so.
 The default samples sixteen worlds at twice the previous node cap. The served bot
 takes a deterministic kill before searching (`tkill`, up to 10 000 solver
 applies outside the node cap; runbook 32 audit at results `e2c8e1d`) and a
@@ -108,7 +108,9 @@ true hand and keeps its spec. The bot thinks as long as before (sweeps 70 and 70
 worlds): the bot keeps or swaps its first four cards by the leaf's value of every swap mask over 256 deals of the
 cards it cannot see, not by the per-card keep table `mulligan-v3`. The cheater (`info=all`) keeps its spec. The
 mulligan decision takes ≈ 0.1 s natively; the games it leads to take ≈ 8 % longer to think through (sweeps 72
-and 72b's self-play: × 0.92 games per hour). The client's
+and 72b's self-play: × 0.92 games per hour).
+`mullcards=h0-mullcards-v1` since brief X6 (2026-12-19; box test 2 830 paired deals, +1.3 points of win rate against the same stack with `mull=leaf` alone, at no extra thinking time): the bot adds a fitted per-card score to each opening mask. A list that is not in the table is unchanged (plain leaf).
+`endpts=h0-endpts-v1` since brief X7 (2026-12-19; 410 games against the live bot, score 0.563 SE 0.025; the same idea at bench strength 0.60 in 632 games): the bot judges the end of a turn with a mixture of the searched reply and the static value, plus measured points. The cheater (`info=all`) keeps its spec. The client's
 "h0 (strong)" option is ignored for node count; change it here:
 
 ```
@@ -128,7 +130,7 @@ explicit `k=`, it builds the default four roots (same as the fair bot).
 
 Pick it in Settings → vs-bot policy (listed after **h0 (strong)**). The UI
 sends `h0:nodes=6000,info=all` to the server; the server rewrites that to
-its `--cheat` spec (default `h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,net=h0-value-v106`). Override
+its `--cheat` spec (default `h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v106`). Override
 with e.g. `python py/serve.py --cheat "h0:nodes=32000,info=all"`. The
 `GET /health` payload includes `"cheat": "<spec>"` alongside `"strong"`.
 
@@ -142,7 +144,7 @@ server)`).
 Each decision prints one stdout line:
 
 ```
-bot policy=h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,xrules=thestae1+pp4+keep1+combo3 turn=3 ms=412.0 hash=ok game=1-a1b2c3d4
+bot policy=h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1 turn=3 ms=412.0 hash=ok game=1-a1b2c3d4
 ```
 
 `hash=ok` means the client's `Game.hash()` matched the replayed

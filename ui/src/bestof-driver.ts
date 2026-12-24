@@ -8,6 +8,7 @@ import {
 } from "../pkg/arena_wasm.js";
 import type { NeutralAction } from "./types.ts";
 import { decisionPolicyForMenu } from "./max-turn-guard.ts";
+import { stripPlanFollowKeys } from "./policy-labels.ts";
 
 export type BestofJobTarget = {
   which?: "live" | "plan";
@@ -15,16 +16,21 @@ export type BestofJobTarget = {
   skip?: number;
   policy?: string;
   botSeed?: string;
+  carriedPlan?: string;
 };
 
 export type BestofJobResult = {
   action: NeutralAction;
   engineAction?: unknown;
+  rest?: unknown[];
+  value?: number | null;
   ms: number;
   serialMs?: number;
   worldsMs?: number;
   worldTimes?: number[];
   busyMs?: number;
+  lookMs?: number;
+  roundsMs?: number;
   workers?: number;
 };
 
@@ -46,6 +52,16 @@ export type BestofPool = {
   ): Promise<number>;
   planJudgeReduce?(values: number[]): Promise<number>;
   planViewKey(planSlot?: number): Promise<string>;
+  copyPlanFromLive?(planSlot?: number): Promise<void>;
+  planHash?(planSlot?: number): Promise<string>;
+  lookWorld?(
+    kind: "plans" | "rounds",
+    spec: string,
+    planJson: string,
+    planSeed: string,
+    world: number,
+    planSlot?: number,
+  ): Promise<number>;
 };
 
 /** Test-only: swap plan 0/1 seeds. Must stay `false` in production (Part C sabotage). */
@@ -182,18 +198,7 @@ export function specBestof(spec: string): number {
 }
 
 export function stripBestofKeys(spec: string): string {
-  const s = spec.trim();
-  if (s === "h0" || !s.startsWith("h0:")) return s;
-  const kept = s
-    .slice(3)
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-    .filter((p) => {
-      const key = p.split("=")[0];
-      return key !== "bestof" && key !== "bestofk" && key !== "bestofre";
-    });
-  return kept.length === 0 ? "h0" : `h0:${kept.join(",")}`;
+  return stripPlanFollowKeys(spec);
 }
 
 export function stripBestofForFallback(spec: string, why: string): string {

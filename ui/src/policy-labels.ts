@@ -12,7 +12,30 @@ export const STORED_SERVED_MAX = "served:max";
 export const STORED_SERVED_CHEAT = "served:cheat";
 
 export const MAX_POLICY_LABEL =
-  "Max (very slow, up to about five minutes per turn)";
+  "Max (slow, up to about two minutes per turn)";
+
+/** Specs served until `ocut=1` landed on DEFAULT_*. Saved menu choices map to the current strings. */
+export const FORMER_SERVED_STRONG =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+/** Spec served as Full strength after `ocut=1` and until `plans`/`rounds`. */
+export const FORMER_SERVED_STRONG_OCUT =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+export const FORMER_SERVED_MAX =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+/** Spec served as Max after `ocut=1` and until `plans`/`rounds`. */
+export const FORMER_SERVED_MAX_BESTOF =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,ocut=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+export const FORMER_SERVED_CHEAT =
+  "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,net=h0-value-v106";
+/** Spec served as Full strength with plans/rounds until v107. */
+export const FORMER_SERVED_STRONG_ROUNDS =
+  "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
+/** Spec served as Max with plans/rounds until v107. */
+export const FORMER_SERVED_MAX_ROUNDS =
+  "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1";
+/** Spec served as cheat Full strength after `ocut=1` until v107. */
+export const FORMER_SERVED_CHEAT_OCUT =
+  "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v106";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
@@ -25,6 +48,21 @@ export function resolveStoredBotPolicy(
   if (stored === STORED_SERVED_STRONG) return servedStrong;
   if (stored === STORED_SERVED_MAX) return servedMax;
   if (stored === STORED_SERVED_CHEAT) return servedCheat;
+  if (
+    stored === FORMER_SERVED_STRONG ||
+    stored === FORMER_SERVED_STRONG_OCUT ||
+    stored === FORMER_SERVED_STRONG_ROUNDS
+  ) {
+    return servedStrong;
+  }
+  if (
+    stored === FORMER_SERVED_MAX ||
+    stored === FORMER_SERVED_MAX_BESTOF ||
+    stored === FORMER_SERVED_MAX_ROUNDS
+  ) {
+    return servedMax;
+  }
+  if (stored === FORMER_SERVED_CHEAT || stored === FORMER_SERVED_CHEAT_OCUT) return servedCheat;
   if (stored && allowed.has(stored)) return stored;
   if (
     stored &&
@@ -51,6 +89,41 @@ export function fullStrengthPolicyLabel(spec: string, seesHand: boolean): string
 
 export function servedFullStrengthTitle(spec: string): string {
   return `The full-strength bot from py/serve.py: ${spec}. A PC's local server may run another version; its badge shows which.`;
+}
+
+/** Wall-time hint for the Full strength menu tooltip (rounded up to 10 s from 8-worker timing). */
+export const FULL_STRENGTH_TIME_HINT =
+  "May use up to about 30 seconds of wall time per turn.";
+
+const PLAN_FOLLOW_KEYS = new Set([
+  "bestof",
+  "bestofk",
+  "bestofre",
+  "plans",
+  "planw",
+  "planin",
+  "planoopen",
+  "planhres",
+  "rounds",
+  "roundw",
+  "roundp",
+  "roundin",
+  "roundshare",
+  "roundn0",
+  "roundbot",
+]);
+
+/** Drop `bestof*` / `plans*` / `rounds*` so a fallback stays a plain search. Same keys as `py/serve.py`. */
+export function stripPlanFollowKeys(spec: string): string {
+  const s = spec.trim();
+  if (s === "h0" || !s.startsWith("h0:")) return s;
+  const kept = s
+    .slice(3)
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
+    .filter((p) => !PLAN_FOLLOW_KEYS.has(p.split("=")[0] ?? ""));
+  return kept.length === 0 ? "h0" : `h0:${kept.join(",")}`;
 }
 
 export function policyOptionLabel(

@@ -169,6 +169,7 @@ fn job_choose(db: &CardDb, st: &arena_engine::State, spec: &str) -> usize {
                 }
                 step = job.finish(db, &outs).expect("finish");
             }
+            JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
         }
     }
 }

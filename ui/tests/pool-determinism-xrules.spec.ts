@@ -56,7 +56,7 @@ test.describe("served Full / Max + xrules=thestae1 pool vs native", () => {
   test.setTimeout(10_800_000);
 
   for (const [label, policy] of [
-    ["Full strength", specs.strong],
+    ["Full strength without plans", specs.strongNoPlans],
     ["Max without bestof", specs.maxNoBestof],
   ] as const) {
     test(`${label}: one-copy + captures identical at pool 1/4/8 and native`, async ({
@@ -98,8 +98,9 @@ test.describe("served Full / Max + xrules=thestae1 pool vs native", () => {
     });
   }
 
-  test("Max + bestof=2: one-copy decision identical at pool 1/4/8", async ({ page }) => {
-    expect(specs.max).toContain("bestof=2");
+  test("Max + plans/rounds: one-copy decision identical at pool 1/4/8", async ({ page }) => {
+    expect(specs.max).toContain("plans=24");
+    expect(specs.max).toContain("rounds=2");
     expect(specs.max).toContain(
       "xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo",
     );

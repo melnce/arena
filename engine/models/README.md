@@ -551,7 +551,46 @@ box's leaf since sweep 100, never served; +2.9 Elo against `h0-value-v97` in swe
 sha256 `35ec3dcaa81596e804f735eb55cb7ad924582b0e668e5b3d43ade85509235089`
 
 Reach it with `net=h0-value-v106` (embedded like `h0-linear-v4`). `py/serve.py`'s defaults and the browser's
-Full-strength bot score their lines with it since brief ZE.
+Full-strength bot scored their lines with it from brief ZE to brief X19 ([`h0-value-v107`](#h0-value-v107) since).
+
+# `h0-value-v107`
+
+The `h0-value-v107` value model (the leaf) — `arch: residual` on encoding 3, the same architecture as
+[`h0-value-v106`](#h0-value-v106). Copied byte-for-byte from `results/endpts/h0-value-v107.json`.
+
+## Provenance
+
+96 600 quick games of 2026-12-22 with the lists of the RAGE JCS 2026 Season 3 finals. Only the rows of
+the cards 10401120, 10474110, 10571110, 10572110, 10702110, 10803110, 10971120 differ from
+`h0-value-v106`. Every position without those seven cards keeps its value bit for bit, so the 16
+meta lists play against each other exactly as with `h0-value-v106`. `pro-sword-maya` showed no gain
+and stays as it is.
+
+## Yardstick
+
+On the owner's PC the trained bot beat today's Full strength 0.521 over 2 640 deals with
+`pro-forest-lind` and `pro-portal-lind` (z 3.2).
+
+sha256 `0c048567263fb466840253b88fbc62ede85acf4e9e76f68a636b8b5147adbd4b`
+
+Reach it with `net=h0-value-v107`. `py/serve.py`'s defaults and the browser's Full-strength bot score
+their lines with it since brief X19.
+
+# `h0-own-v2`
+
+The `h0-own-v2` own-side endpts leaf (`net=` / `mix.own_net=`). Same residual architecture as
+`h0-own-v1`. Copied byte-for-byte from `results/endpts/h0-own-v2.json`.
+
+## Provenance
+
+96 600 quick games of 2026-12-22 with the lists of the RAGE JCS 2026 Season 3 finals. Only the rows of
+the cards 10401120, 10474110, 10571110, 10572110, 10702110, 10803110, 10971120 differ from
+`h0-own-v1`. Positions without those seven cards keep the own-side value bit for bit.
+
+sha256 `c5bbb9ec2c2e274531ee726b70b39f7df5432a7af356a7024281d664957dba2b`
+
+Reach it with `net=h0-own-v2` (embedded like `h0-own-v1`). `h0-endpts-v3` and `h0-endpts-quick-v2`
+name `own_net=h0-own-v2`.
 
 # `h0-order-v53`
 
@@ -660,6 +699,110 @@ sha256 `6bb27768999e896443672ce6f82098ae2a76947b07be5fc94fb42fd7dbce01e7`
 ## Rule
 
 Committed files are immutable measured artifacts — a new table is a new file (`mulligan-v4`, …) and becomes the default only after it beats the current default on the registered sweep rule; never regenerate a committed file in place.
+
+# `h0-mullcards-v1`
+
+Card-level opening-mulligan weights (engine format version 1, `kind` `mullcards`). Used with
+`mull=leaf,mullcards=h0-mullcards-v1` (default off). Per list: weights on expected copies, a second
+copy, going first, the opposing list, and pairs. Units are leaf points, added to each legal mask's
+mean leaf value. An unknown opposing list uses the `other` vector; an unknown own list is plain
+`mull=leaf`.
+
+## Provenance
+
+191 360 recorded bot games (2026-11 to 2026-12-18), ridge per list. On 8 192 games held out of the
+fit, the card model explains the result more clearly than the network's value of the same hand
+(R² 0.027 against 0.015). Estimated +1.4 points of win rate per list at no thinking time; a box
+test with paired deals is running.
+
+sha256 `73225a19ccec49e3a6b2e2dc3002028add82d92480ba6a959846fe4c778418e1`
+
+Reach it with `mull=leaf,mullcards=h0-mullcards-v1` (embedded like `mulligan-v3`). Served on
+`DEFAULT_STRONG` and `DEFAULT_MAX` from brief X6 to brief X19 ([`h0-mullcards-v2`](#h0-mullcards-v2)
+since; the box test: +1.3 points of win rate, 2 830 paired deals).
+
+# `h0-mullcards-v2`
+
+Card-level opening-mulligan weights (engine format version 1, `kind` `mullcards`). `h0-mullcards-v1`
+plus two lists: `pro-forest-lind` and `pro-portal-lind`. Copied byte-for-byte from
+`results/endpts/h0-mullcards-v2.json`. Mulligan scores of the 16 meta lists are identical to v1;
+v2 scores `pro-forest-lind` hands while v1 returns `None`.
+
+sha256 `cf47bc8c41086d5cdc47124935ed168a8d9f75f9eea60b6d709a78096b6883da`
+
+Reach it with `mull=leaf,mullcards=h0-mullcards-v2`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX`
+since brief X19.
+
+## Rule
+
+Committed files are immutable measured artifacts — a new table is a new file (`h0-mullcards-v2`, …)
+and becomes the default only after it beats the current default on the registered sweep rule; never
+regenerate a committed file in place.
+
+# `h0-endpts-v1`
+
+Measured points for the position at the end of the bot's own turn (engine format
+version 1, `kind` `endpts`). Used with `endpts=h0-endpts-v1` (only with a
+network value). 49 numbers, 78 terms, per list, opposing list and phase, in
+leaf points (60 = won). An unknown own list uses `other`; an unknown opposing
+list adds nothing.
+
+This file's `mix` weights the searched reply (`value`) with a static
+opponent-side leaf (`static`) by phase. There is no `mix.net`: the static leaf
+is the bot's own `net=` (the served bot: `h0-value-v106`). Optional `cut`,
+`own`, and `own_net` are supported by the engine and not used by this file.
+
+## Provenance
+
+128 640 recorded bot games, fitted 2026-12-19 (`gen/rb172/fit5.py`). On 7 800
+coin-flip decisions between two nearly equal lines the terms hold (coefficient
+0.9, t above 6). Table `s106n` (points next to a mixture of the searched and
+the static value, fitted for the site's network) played with the site's full
+settings against the bot that is live: 410 games, score 0.563 (SE 0.025). At
+bench strength the same idea scored 0.60 in 632 games.
+
+sha256 `b8f996919a10eb68b46e3849aa52a32826a206eca5d3f358360991f9e77a71d0`
+
+Reach it with `endpts=h0-endpts-v1` (embedded like `h0-mullcards-v1`). Served on
+`DEFAULT_STRONG` and `DEFAULT_MAX` until `h0-endpts-v2`.
+
+# `h0-endpts-v3`
+
+Measured points for the position at the end of the bot's own turn (engine format version 1, `kind`
+`endpts`). `h0-endpts-v2` plus the points of `meta-forest-combo` for `pro-forest-lind`. Copied
+byte-for-byte from `results/endpts/h0-endpts-v3.json`. `mix.own_net` is `h0-own-v2`. Positions of the
+16 meta lists keep the v2 points bit for bit.
+
+sha256 `0e468b5e4581178bf88651704cc06040dc3b462cab54d1f544b36390c37e9b11`
+
+Reach it with `endpts=h0-endpts-v3`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X19.
+
+# `h0-endpts-quick-v2`
+
+Quick-bot endpts table (engine format version 1, `kind` `endpts`). The `h0-quick-v2` counterpart of
+[`h0-endpts-v3`](#h0-endpts-v3): same own-list extension, `mix.own_net` = `h0-own-v2`. Copied
+byte-for-byte from `results/endpts/h0-endpts-quick-v2.json`.
+
+sha256 `ce277b25fce8682ef87cac42abe91d918fbe312026fd70bf0c7807342a28cd7d`
+
+Reach it with `endpts=h0-endpts-quick-v2`. Named by the built-in `h0-quick-v2` bot since brief X19.
+
+## Rule
+
+Committed files are immutable measured artifacts — a new table is a new file
+(`h0-endpts-v2`, …) and becomes the default only after it beats the current
+default on the registered sweep rule; never regenerate a committed file in
+place.
+
+# `h0-hand-v1`
+
+Log-weight table for sampling an unknown opponent hand (`hand=h0-hand-v1`).
+`kind` is `hand`. `cards[<card id>]` is 10 numbers (play-point columns 0..9);
+`cost[<base cost 0..10>]` is 10 numbers for ids not in `cards`. Column =
+`min(10, opponent pp_max + 1) - 1`. Copied byte-for-byte from
+`results/endpts/h0-hand-v1.json` (230 cards).
+
+sha256 `302f3106144fccfb24172fce3499defaa82e698267a4b05b2cf1b9a3e2020310`
 
 ## Optional race block
 

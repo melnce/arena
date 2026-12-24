@@ -44,11 +44,13 @@ def test_unknown_xrules_is_parse_error(db, root: Path) -> None:
 
 
 def test_served_specs_include_forest_combo_xrules() -> None:
-    assert serve.DEFAULT_STRONG.endswith(
-        ",xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo"
+    assert (
+        ",xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo,"
+        in serve.DEFAULT_STRONG
     )
-    assert serve.DEFAULT_MAX.endswith(
-        ",xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo"
+    assert (
+        ",xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo,"
+        in serve.DEFAULT_MAX
     )
     assert serve.DEFAULT_STRONG.count("xrules=") == 1
     assert serve.DEFAULT_MAX.count("xrules=") == 1

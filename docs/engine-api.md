@@ -239,6 +239,7 @@ fn determinize_block(
     info: Info, open_stats: Option<&mut OpenStats>, block: bool,
     hread: Option<HreadDeal>,
 ) -> State;
+fn determinize_block_hand(…, hand: Option<HandDeal>) -> State;  // same as block; `None` is bit-identical
 ```
 
 The engine stays perfect-information. `encode` masks. The bot is given the
@@ -513,6 +514,27 @@ tail reshuffle, and explain omits `deal_seed` even if `deal=block` is set.
 When `hread` is on but there are no unknown hand cards (`h = 0`), the
 `hread=off` shuffle path runs so deck order still varies per root seed.
 
+With `hand=<name|path>` (opt-in; default off), `info=open`, `info=draws`
+and `info=fair` deal the opponent's unknown hand by exact weighted
+combination sampling: the probability of a hand is proportional to the
+product of per-card weights `w_i = exp(log-weight)`. Built-in name
+`h0-hand-v1` (230 cards); a path loads a JSON table of the same shape.
+Column = `min(10, opponent pp_max + 1) - 1`. Ids missing from `cards` use
+`cost[base_cost]`. Under `info=open` the pool is the unknown hand, the
+deck, and the hidden removed cards (canon-sorted); fused hosts and
+publicly known cards stay in the hand in every world; `hand_since` is
+copied onto the filled slots as today; cards not picked are shuffled
+from `root_seed` and fill the deck first, then the hidden slots. Under
+`info=draws` / `info=fair` publicly known cards (`stay`) are in the hand
+in every world and the remainder is shuffled from `root_seed` as in the
+block deal today. Mulligan positions stay uniform. `info=all` accepts the
+key and leaves the true hidden state unchanged. `hand=` with `hread=on`
+is a parse error. Under `deal=block`, world `r` still draws an exact
+sample; each block of 8 worlds covers `[0, 1)` evenly per card. A world's
+deal depends only on `(root_seed, deal_seed, r)`, not on `k`, the other
+worlds, or the worker. [`determinize_block_hand`] is the entry;
+`hand=None` is bit-identical to [`determinize_block`].
+
 ## Policy (M5)
 
 ```text
@@ -646,7 +668,8 @@ sends back slot `i` iff bit `i` is set, `i < hand length`, at most 4
 the value leaf over determinized post-mulligan positions (`mulls=` sample
 count 1–256, default 32; `mullm=` margin in leaf points, default `0` —
 prefer the keep table when the best leaf mean beats the table by less than
-`mullm`; both keys require `mull=leaf`); `<path>` loads a keep table at parse time
+`mullm`; `mullcards=<name|path>` adds a fitted per-card score in leaf points to each
+mask, default off; built-in name `h0-mullcards-v1`; all three keys require `mull=leaf`); `<path>` loads a keep table at parse time
 like `net=`). `Err` names the offending token. `AnyPolicy::spec` is the
 canonical form (`"h0:depth=…,beam=…,k=…,nodes=…"` plus `value=v0` /
 `value=v1` or `value=net,net=<name|path>` — the built-in net is not printed,
@@ -655,7 +678,7 @@ non-default `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
 allocator is the pre-#46 root-major spend, `info=fair` / `info=draws`
 / `info=all` when the information regime is not the default `open`,
 `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the mulligan mode is
-not the built-in table, and any non-default weight, or the short
+not the built-in table, `mullcards=<name|path>` when set (after `mulls` / `mullm`), `endpts=<name|path>` when set, `hand=<name|path>` when set, and any non-default weight, or the short
 names). `"h0"` still round-trips to `"h0"`. `by_name` is
 `parse_spec(name).ok()`; `names()` stays
 `["random", "first-legal", "h0"]` so the WASM client's bot list does not
@@ -732,6 +755,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `wbase` | — | explicit turn base (`u64`); implies turn-stable worlds and skips the cache (for per-call policies such as `bot_action*`) |
 | `lostrank` | 0 | lost-turn tie-break budget. When every scored candidate's aggregate is `≤ −wv + ε` (all lost in every world), re-score each line on the same roots with the opponent reply and lethal stand-in off, spending at most `lostrank` nodes outside `node_cap`, and pick the best aggregate. `0` = off (today) |
 | `deal` | `indep` | opponent unknown-hand dealing across roots. `indep` (default) = independent shuffle per root (today). `block` = one shared shuffle per decision; world `i` takes the `i`th consecutive block of unknown hand cards. With `wseed=turn` or `wbase`, `deal_seed` is the `(k+1)`-th `next_u64()` from `Xoshiro256ss::from_seed(base)`; otherwise one extra draw from the caller rng after the world seeds. Free at play time |
+| `hand` | off | weighted opponent-hand deal (`info=open` / `draws` / `fair`). `h0-hand-v1` (embedded) or a path to a `hand` JSON table (`cards` then `cost` log-weights, column = `min(10, opp.pp_max+1)-1`). Exact product-of-weights sampling; mulligan stays uniform. Refused with `hread=on`. No effect under `info=all`. Default off — play is byte-identical to today |
 | `osteps` | 6 | greedy-line steps before a forced `EndTurn`; hard stop is `osteps+3` (default 9) |
 | `wv` | 80 | saturation bound on every accumulated value (`finite` clamps to ±`wv`); a detected opponent lethal returns exactly `-wv` |
 | `pess` | 0 | pessimism weight on the root aggregation: `(1-pess)*mean + pess*worst` over the K determinizations. `0` is today's mean (that path is the existing expression, not a blend). No default changed; a flip needs the owner's yardstick |
@@ -743,6 +767,8 @@ streams and output as before). `H0` is a determinized search bot:
 | `mull` | `builtin` (`mulligan-v3`) | opening mulligan: built-in keep table from sweep 51 pooled 0.5060 [0.4944, 0.5176] / +4.2 Elo vs `mulligan-v2` on the 16-deck meta pool (7 168 final games). `engine/models/mulligan-v1.json` and `engine/models/mulligan-v2.json` remain available via `mull=<path>`. `rule` = cost ≥ 4 send back; `random` = uniform random mask; `leaf` = leaf-scored masks (default off; not served — see below); `<path>` = JSON keep table (see below) |
 | `mulls` | 32 | with `mull=leaf` only: independent determinized samples per decision (`1`–`256`) |
 | `mullm` | 0 | with `mull=leaf` only: keep-table margin in leaf points (≥ 0); when the best leaf mean beats the table by less than `mullm`, the table mask is kept |
+| `mullcards` | off | with `mull=leaf` only: `h0-mullcards-v1` (embedded) or a path to a `mullcards` JSON table; add each mask's card-model score to its leaf mean, then choose as today. An unknown own list is plain `mull=leaf`. Default off — play is byte-identical to today |
+| `endpts` | off | with a network value only: `h0-endpts-v1` (served), `h0-endpts-v2` (big search), `h0-endpts-quick-v1` (quick bot), or a path to an `endpts` JSON table; add measured points of the position at the end of the bot's own turn to the opponent-reply value, minus the decision's own points. Optional table `mix` weights that value with a static opponent-side leaf and an optional bot-side `own_net` leaf (`value[p] * v + static[p] * s + own[p] * u + points − base`). `mix.own_net` may be the built-in `h0-own-v1` (replace `engine/models/h0-own-v1.json` to ship new weights under that name) or a path. Optional `cut` (`[c0..c4]`, ≥ 0; a `null` entry or a missing `cut` = no cut): below `s − cut[p]` the searched value counts fully via `(1 − value[p]) * min(v − s + cut[p], 0)`. `u` is `own_net` on the same reply state from the bot's side, not negated. Missing `own` is zeros; a non-zero `own` needs `own_net`. When `mix.value[p] == 0` at `odepth=0` and that phase has no cut, after winner and lethal checks the modelled reply is skipped and the line ends `static`. Default off — play is byte-identical to today |
 | `tt` | 1 | per-decision transposition table; `0` restores the pre-#32 search |
 | `alloc` | `fair` | budget spend across `(root, candidate)` pairs; `fair` = per-pair share so every candidate is scored on every determinization; `root` = pre-#46 root-major (later pairs skipped when the cap binds); `world` = even split across worlds after consensus lethal, fair within each world (each world has its own node counter and transposition table) |
 | `threads` | `1` | native-only parallelism: with `alloc=world`, worlds run on up to `min(threads, k)` workers; with `tkill>0` and `tkroll>0`, the deterministic and roll kill solvers overlap. Does not change the chosen index, `last_value`, explain record, or `SearchStats` |
@@ -752,6 +778,22 @@ streams and output as before). `H0` is a determinized search bot:
 | `bpp1` | 1 | do not activate the early Bonus PP charge before this turn (`1`–`6`; `6` = never) |
 | `bpp2` | 6 | do not activate the late Bonus PP charge before this turn (`≥ 6`) |
 | `bppv` | 0 | value prior on usable Bonus PP charges (all value versions; added after clipping for `value=net`) |
+| `plans` | 0 | whole-turn plans after one search. `0` = off (today). `>0` is the number of distinct own-turn lines compared in fresh worlds; requires `alloc=world` and cannot combine with `bestof>1`. One search per own turn; the chosen line is followed until it is illegal, the hand gains a card, or the turn ends |
+| `planw` | 24 | worlds in the plan look |
+| `planin` | 12 | keep search lines whose root aggregate is within this many points of the search pick; also the carried-plan slack in the look |
+| `planoopen` | — | override `oopen` on the look's judge (the modelled reply). Absent = the spec's `oopen` |
+| `planhres` | — | override `hres` on the look's judge. Absent = the spec's `hres` |
+| `rounds` | 0 | after the plan look, play surviving plans on for this many rounds with a quick bot. `0` = off (today, bit-identical). `>0` needs `plans>0` and `roundbot=` |
+| `roundw` | 64 | worlds at most for the rounds stage |
+| `roundp` | 8 | plans played on at most (plus the carried plan when it is in the look window) |
+| `roundin` | 12 | look-mean window behind the best, and extra look-prune slack while `rounds>0` |
+| `roundbot` | — | `h0-quick-v1` (embedded, parsed once on first use), a file path (one line of text), or an `h0:…` spec of the quick bot used for both sides |
+| `roundshare` | `0.65/0.85/0.45/0.75/0.7` | blend share per `endpts_phase` (five numbers `a/b/c/d/e`) |
+| `roundn0` | 8 | blend prior count: `c = share[phase] × n / (n + roundn0)` |
+
+`plans>0`: one search on the live turn (`keep_plans` keeps each world's own-turn PV). Distinct lines whose first action is within `planin` of the search pick are compared in `planw` freshly dealt worlds (root seed `mix_seed(plan_seed, world+1)`, deal seed `mix_seed(plan_seed, 0x2000)`). After every 4 worlds a plan drops when its paired mean lag exceeds `1.5 × (sd+1)/√n`. The look picks the best mean; the carried plan stays if it is within 1 of the best. While `rounds>0` the look instead drops only when the lag exceeds `roundin + 1.5 × (sd+1)/√n`, so the rounds stage can still put a trailing plan in front.
+
+`rounds>0`: the plans still in after the look take part if `L ≥ best L − roundin`, the best `roundp` of them (and the carried plan when it was valued and in that window). Fewer than two plans, or a best mean at or beyond ±70: the look decides as today. Each continuation deals world `w` with root `mix_seed(plan_seed, 0x3000+w)` and deal `mix_seed(plan_seed, 0x3fff)`, applies the plan, then `rounds` times plays the opponent's turn with the quick bot and, except after the last time, the bot's own turn (`rounds=2` is three quick turns). A finished game scores `±wv` or 0; otherwise the deciding bot's `H0::evaluate` at the start of its own turn, clipped to [−80, 80]. Score `(1−c)×L + c×mean(continuations)` with `c` as above. After 8 worlds and then every 4th (not after the last), a plan drops when `score(top)−score(q) > 1.6 × c × (sd+5)/√n` of the paired continuation differences. The best score wins; the carried plan stays if its score is at least `best − 2`. Within a batch, `(plan, world)` tasks run in parallel over `threads`; dropping is only between batches. Seeds for a quick turn are `mix_seed(mix_seed(plan_seed, 0x4000+w), turn, action)` and do not contain the plan index, so every plan of a world meets the same dice as far as they go. The quick bot is one object per worker, built once per decision; its caches are cleared between continuations.
 
 H0 builds `K = max(1, determinizations)` search roots via
 `determinize_with(state, me, seed, info)` (which reseeds the game RNG)
@@ -1048,6 +1090,7 @@ before the pair ran;
 cards dealt into the opponent hand or deck and revealed fuse hosts held
 fixed per determinized root;
 `opp_leaves` /
+`endpts_static_leaves` (finished own-turn lines scored as mix static + points because `mix.value[p] == 0` and that phase has no cut, with no modelled reply) /
 `opp_cap_hit_rate` describe the opponent model; `tt_hits` / `tt_stores`
 are transposition-table lookups that returned a value and writes
 (`0` when `tt=0`); `opp_lethal_checks` / `opp_lethal_found` /
@@ -1177,7 +1220,7 @@ server constructs the policy per call (no cache). Unknown specs raise
 `ValueError` naming the policy and `names()`.
 
 Bind `127.0.0.1` only (`--host`, `--port 8765`). `--strong` (default
-`h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,xrules=thestae1+pp4+keep1+combo3`) is the spec used whenever the request's `policy` is an
+`h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v1`) is the spec used whenever the request's `policy` is an
 h0 variant (`h0`, `h0:nodes=6000`, `h0:…`) whose keys do **not** include the
 exact token `info=all`. The default includes `okill=8` since sweep 48 (2026-10-10).
 `okill=15` since 2026-10-19 (sweep 58, +6 Elo at eight worlds): after each of its lines the bot looks for the opponent's kill also through a Ward-break prefix, slot-freeing trades and play-through lines (plays that only open evolve lines, one follower attack per target); it thinks ≈ 5–7 % longer per decision.
@@ -1223,8 +1266,10 @@ worlds): the bot keeps or swaps its first four cards by the leaf's value of ever
 cards it cannot see, not by the per-card keep table `mulligan-v3`. The cheater (`info=all`) keeps its spec. The
 mulligan decision takes ≈ 0.1 s natively; the games it leads to take ≈ 8 % longer to think through (sweeps 72
 and 72b's self-play: × 0.92 games per hour).
-`--cheat` (default
-`h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,net=h0-value-v106`)
+`mullcards=h0-mullcards-v1` since brief X6 (2026-12-19; box test 2 830 paired deals, +1.3 points of win rate against the same stack with `mull=leaf` alone, at no extra thinking time): the bot adds a fitted per-card score to each opening mask. A list that is not in the table is unchanged (plain leaf).
+`endpts=h0-endpts-v1` since brief X7 (2026-12-19; 410 games against the live bot, score 0.563 SE 0.025; the same idea at bench strength 0.60 in 632 games): the bot judges the end of a turn with a mixture of the searched reply and the static value, plus measured points. The cheater (`info=all`) keeps its spec.
+`--cheat` (default)
+`h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v106`)
 is used for h0 variants whose keys include `info=all` (full-information
 sparring); same `tkill` / `tkroll` behaviour. `random` / `first-legal` and any non-h0 spec pass through
 unchanged — the server, not the client, decides H0 strength. `--origins` is
@@ -1294,7 +1339,7 @@ any failure is silent (`console.debug` at most) and the badge reads
 `bot: browser`. A settings toggle **"Use local bot server when available"**
 (`localStorage` `svwb.localBot`, default on) gates the probe and the
 remote step. The badge (`#botBackendBadge`, next to the vs-bot policy
-select) is `bot: local server (h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,xrules=thestae1+pp4+keep1+combo3, 28 cpus)` or
+select) is `bot: local server (h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v2,hand=h0-hand-v1, 28 cpus)` or
 `bot: local server (<cheat spec>, 28 cpus)` when the cheater policy is
 selected, or `bot: browser`. While a remote decision is pending the badge reads
 `bot: local server — thinking…`.
@@ -1352,7 +1397,8 @@ every deck id. `State: Send` and `CardDb: Sync` so rayon can share one db.
 | `Game.bot_action(policy, seed) -> dict` | One NeutralAction for the acting player (`by_name` + `policy_rng` + `choose`). |
 | `Game.bot_action_value(policy, seed) -> dict` | Same decision as `bot_action`, plus `{"action": NeutralAction, "value": float \| None}` where `value` is the policy's `last_value()` after `choose` (`None` for policies that do not search, e.g. `random`). |
 | `Game.bot_action_explain(policy, seed) -> dict` | Same decision as `bot_action_value` for `h0` specs, plus a per-candidate explain record (see below). Non-`h0` policies return `{"chosen": NeutralAction, "path": "opaque"}`. Recording does not change the chosen action or node count. |
-| `Game.sample_opponent_hands(policy, seed, n) -> list[list[str]]` | `n` sampled opponent hands (card ids) for the side to move's opponent under the policy's `info`, `deal`, and `hread` settings. Root seeds match `H0::choose`. `h0` only. |
+| `Game.sample_opponent_hands(policy, seed, n) -> list[list[str]]` | `n` sampled opponent hands (card ids) for the side to move's opponent under the policy's `info`, `deal`, `hread`, and `hand` settings. Root seeds match `H0::choose`. `h0` only. |
+| `Game.determinize(policy, seed) -> Game` | Hidden cards resampled from the side to move's perspective under the policy's `info` / `deal` / `hand` (single-world `determinize_block_hand`; `h0` only). Refuses `hread`. |
 | `arena.forced_lethal(game, budget, det=False) -> dict` | Within-turn solver (`verdict`, `nodes`, optional `line` / `rng_dependent`). `det=True` is `forced_lethal_det`. |
 | `arena.play_random(db, seed, deck_a, deck_b, first="coin") -> dict` | `{winner, turns, actions, first}`. Random-legal + `policy_rng`. |
 | `arena.matchup(db, decks, games, seed, policy="random", threads=None, policy_a=None, policy_b=None, first="alternate", records=False, export=None, export_epsilon=0.0, encoding=1, game_offset=0, record_games=False) -> dict` | Every ordered pair including mirrors. `policy_a` / `policy_b` default to `policy` and accept any `parse_spec` string (a bad spec raises `ValueError` with the parser message). `first`: `"alternate"` (default) — game `g` of every pair is `First::A` when `g` is even and `First::B` when odd, so seats are mirrored at equal counts; `"coin"` — today's `First::Coin` (the game seed decides); `"a"` / `"b"`. Seeds are unchanged: `game_seed(seed, pair_index, game_index)` where `game_index` is the per-pair game index `g`; both seats share `policy_rng(game seed)` as the bench does. Optional `game_offset=K` (default `0`) plays indices `K..K+games−1` instead of `0..games−1` (same seed, first player, and `records[].g`); `export` with `K>0` is refused. `record_games` with `export=<dir>` is refused (export games use a separate play path). When `K>0`, the JSON includes `"game_offset": K`; `K=0` is byte-identical to before. Per pair `{games, a_wins, b_wins, draws, first_player_wins, a_games_as_first, a_wins_as_first, mean_turns, mean_actions, end}` where `draws = games − a_wins − b_wins` and `end` counts `{lethal, deckout, turn_cap, action_cap, no_legal, illegal}`. Top level: `seed, games, policy_a, policy_b, first, threads, matrix`. With `records=True`, a list `records` in job order of `{a, b, g, seed, first, winner, turns, actions, end, mull_a, mull_b}` (deck names, `"a"`/`"b"`/`None`, end reason as a string). `mull_a` / `mull_b` are each `{"hand": ["<id>", …], "swap": [bool, bool, bool, bool]}` or `null` (pre-mulligan hand in slot order and the confirm mask). With `record_games=True`, each record also has `chosen`, `paths` (path codes), `values` (`null` = NaN), and `final_hash` (16 hex digits) in the Python return dict; `matchup.py` strips those four keys from `--out`'s `records` and writes them only to the `--record-games` archive. The return dict includes `game_records` for drivers (not written to `--out` JSON by `matchup.py`). With `records=False` and `record_games=False` the output is byte-identical to before these fields were added. Same seed + same thread count → identical output including `records`; `threads=1` equals `threads=None`. `export=None` (default) is byte-identical to today — no extra files, no `"export"` key. `export=<dir>` writes training-sample shards (see Training samples (M5b)) and adds `"export": {dir, samples, games}`; `export_epsilon` is ε-greedy exploration on those games (inner policy still asked first). |
@@ -1401,9 +1447,14 @@ For `h0`, the dict also carries:
 | `deal` | str | `indep` or `block` (`deal=` spec key). |
 | `deal_seed` | int \| null | Shared shuffle seed when `deal=block`; absent when `deal=indep`. |
 | `hread` | object \| null | When `hread` is on: `{eps_fa, eps_s, delta, m}`. Absent when off. |
+| `hand` | str \| null | Weighted-hand model name when `hand=` is on. Absent when off. |
 | `lost_rerank` | object \| null | When `lostrank>0` re-ranked a lost turn: `{aggregates, nodes, chosen_index}` (`aggregates` in candidate order; `chosen_index` is the legal index picked). Absent when the trigger did not fire. |
 | `fuse_dropped` | int | Root fuse candidates dropped when `fuseguard=1` (`0` when off). |
-| `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. Absent for other mulligan modes. |
+| `mull` | object \| null | When `mull=leaf`: `{mode, samples, kept, margin, values, table_index, cards?}` — one mean leaf value per legal mulligan index, the built-in table index, and how many samples contributed. `cards` is present only with `mullcards=` when the player's list is in the table (scores per legal index); `values` stays the leaf means without those scores. Absent for other mulligan modes. |
+| `endpts` | object \| null | When `endpts=` is on: `{phase, base, list}` — the phase of the decision, `points` of the decision position (the search subtracts this from every finished line), and the bot's list name (`other` if the fingerprint is missing). Omitted when the key is off. |
+| `plans` | object \| null | When `plans>0` on a search-path decision: `{followed, candidates, chosen, look_changed, merged, rounds}`. `followed` is true when the live plan was replayed without a search. `candidates` are the compared plans (after merging plans that end in the same position in look worlds 0–3). `look_changed` is whether the look picked a different first action than the search. `merged` is how many candidates were dropped as equivalent (omitted when 0). Absent when `plans=0`. New rounds fields on each candidate (`round_mean`, `round_count`, `score`) and `rounds` itself are omitted when the rounds stage did not run. |
+
+`plans.candidates[]` extra keys when `rounds>0` valued that plan: `round_mean` (continuation mean), `round_count` (worlds scored), `score` (blended look/continuation score). `plans.rounds`: `{share, look_changed, continuations, searches}` — blend `c`, whether this stage changed the look's choice, and the number of continuations and quick searches.
 
 Each candidate entry:
 
@@ -1429,9 +1480,10 @@ Each world entry:
 | `skipped` | bool | Pair never searched (global cap already spent, or `try_apply` failed at the root). |
 | `pv` | list[NeutralAction] | Principal variation (first 12 actions of the line that produced the value). |
 | `pv_len` | int | Full PV length in actions (may exceed `len(pv)`). |
-| `end` | str \| null | `depth`, `cap`, `depth_reply`, `cap_reply`, `terminal`, `opp_reply`, `opp_open` (opening-search opponent reply on the greedy path), `opp_next` (reply leaf capped after bot turn + opponent next-turn lethal glance, `onext>0`), `own_next` (the bot's greedy next turn won, `onextwin` / `onextleaf`), `next_leaf` (scored after the bot's greedy next turn, `onextleaf`), `opp_lethal`, `opp_solver` (bounded [`forced_lethal`] kill on the greedy opponent path), `opp_search` (opponent beam search leaf), or `tt` (transposition-table hit — no line behind it). |
+| `end` | str \| null | `depth`, `cap`, `depth_reply`, `cap_reply`, `terminal`, `opp_reply`, `opp_open` (opening-search opponent reply on the greedy path), `opp_next` (reply leaf capped after bot turn + opponent next-turn lethal glance, `onext>0`), `own_next` (the bot's greedy next turn won, `onextwin` / `onextleaf`), `next_leaf` (scored after the bot's greedy next turn, `onextleaf`), `opp_lethal`, `opp_solver` (bounded [`forced_lethal`] kill on the greedy opponent path), `opp_search` (opponent beam search leaf), `tt` (transposition-table hit — no line behind it), or `static` (mix `value[p] == 0`: scored from static + points, no modelled reply). |
 | `horizon_nodes` | int | Reserve applies on this pair (see decision `horizon_nodes`). |
 | `leaf` | object \| null | `{value, phase, turn, active}` at the line end. **Invariant:** for scored worlds, `leaf.value == raw` (within float tolerance); it is the value the search returned, not a replay of `pv`. |
+| `points` | float \| null | When `endpts=` is on and this world went through `opponent_reply`: `points(line end) − base`. Omitted when the key is off, on unfinished lines, and on terminal / transposition-table leaves. |
 
 Replay check (tests): for worlds whose `end` is `depth`, `cap`, or `opp_reply` with `pv_len ≤ 12` and `tt` off, replaying `pv` from that world's determinized root under `value=v0` evaluates to `raw`.
 
@@ -1578,7 +1630,13 @@ vocabulary as search). The mask with the highest sample mean wins (ties: lowest
 legal index); if `mullm>0` and the best mean beats the built-in table by less
 than `mullm`, the table mask is kept; if every sample drops, the table mask is
 used. `mull=leaf` loads the built-in keep table for that fallback and for
-`mullm`; it requires a value leaf (`net=` or the default `h0-linear-v4`). A
+`mullm`; it requires a value leaf (`net=` or the default `h0-linear-v4`).
+`mullcards=<name|path>` (default off; only with `mull=leaf`) adds a fitted
+per-card score in leaf points to each mask's mean, then chooses as today
+(same ties, same `mullm`). Built-in name `h0-mullcards-v1` is embedded like
+the keep table; a missing own-list fingerprint is plain `mull=leaf`; an
+unknown opposing list uses that entry's `opponent["other"]` vector. The
+leaf means and the random stream are unchanged. A
 sweep on the owner's box decides whether to serve it. `mull=<path>` loads a JSON keep table at
 parse time (same path rules as `net=`); `engine/models/mulligan-v1.json` and
 `engine/models/mulligan-v2.json` replay earlier defaults exactly. At the bot's

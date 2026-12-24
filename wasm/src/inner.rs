@@ -5,11 +5,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use arena_engine::{
     acting_player, apply, apply_neutral, board_info, bot_plan_view_key, bot_turn_still_active,
-    by_name, decode_engine_action, encode_engine_action, follow_index, hand_info, hash,
-    judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions, legal_actions_neutral,
-    mode_choice_info, names, new_game, own_turn_bot_decision, plan_base_from_spec, player_info,
-    policy_rng, refuse_bestof, rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First,
-    GameConfig, H0Job, NeutralAction, PlayerId, Policy, State,
+    by_name, decode_engine_action, encode_engine_action, endpts_phase, follow_index, hand_info,
+    hash, judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions,
+    legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision,
+    parse_h0_policy, plan_base_from_spec, player_info, policy_rng, refuse_bestof,
+    rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First, GameConfig, H0Job,
+    NeutralAction, PlayerId, Policy, State,
 };
 
 use crate::bundle::card_db;
@@ -18,9 +19,15 @@ use crate::ser::{events_json, full_json, phase_str};
 /// Concurrent `bestof` plans (browser driver). Slot 0 is today's single plan.
 pub const PLAN_SLOT_COUNT: usize = 4;
 
+/// One plan copy. `origin` is the live position at `enterPlan` /
+/// `copyPlanFromLive` (seen by `me`); it stays fixed while plan actions
+/// apply. Every worker receives those broadcasts, so a slot a worker did
+/// not enter itself does not arise and the TypeScript messages need not
+/// carry the origin.
 #[derive(Default)]
 struct PlanSlot {
     state: Option<State>,
+    origin: Option<State>,
     me: Option<PlayerId>,
     job: Option<H0Job>,
 }
@@ -158,6 +165,7 @@ impl GameInner {
         let mut plans = self.plans.borrow_mut();
         plans[slot] = PlanSlot {
             state: Some(base),
+            origin: Some(self.state.clone()),
             me: Some(me),
             job: None,
         };
@@ -185,7 +193,7 @@ impl GameInner {
     fn with_plan<R>(
         &self,
         slot: usize,
-        f: impl FnOnce(&State, PlayerId) -> R,
+        f: impl FnOnce(&State, PlayerId, &State) -> R,
     ) -> Result<R, String> {
         let g = self.plans.borrow();
         let p = g
@@ -195,15 +203,19 @@ impl GameInner {
             .state
             .as_ref()
             .ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
+        let origin = p
+            .origin
+            .as_ref()
+            .ok_or_else(|| "no plan origin; call enterPlan first".to_string())?;
         let me =
             p.me.ok_or_else(|| "no plan game; call enterPlan first".to_string())?;
-        Ok(f(st, me))
+        Ok(f(st, me, origin))
     }
 
     pub fn view_key(&self, plan: bool, slot: Option<u32>) -> Result<u64, String> {
         if plan {
             let slot = Self::resolve_plan_slot(slot)?;
-            self.with_plan(slot, bot_plan_view_key)
+            self.with_plan(slot, |st, me, _origin| bot_plan_view_key(st, me))
         } else {
             let me = acting_player(&self.state);
             Ok(bot_plan_view_key(&self.state, me))
@@ -256,12 +268,16 @@ impl GameInner {
 
     pub fn plan_rollout_continues(&self, actions: u32, slot: Option<u32>) -> Result<bool, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| rollout_continues(db(), st, me, actions))
+        self.with_plan(slot, |st, me, _origin| {
+            rollout_continues(db(), st, me, actions)
+        })
     }
 
     pub fn plan_judge(&self, spec: &str, plan_seed: u64, slot: Option<u32>) -> Result<f32, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| judge_plan_end(spec, db(), st, me, plan_seed))?
+        self.with_plan(slot, |st, me, origin| {
+            judge_plan_end(spec, db(), st, me, plan_seed, origin)
+        })?
     }
 
     pub fn plan_judge_terminal(
@@ -270,7 +286,7 @@ impl GameInner {
         slot: Option<u32>,
     ) -> Result<Option<f32>, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| judge_plan_terminal(spec, st, me))?
+        self.with_plan(slot, |st, me, _origin| judge_plan_terminal(spec, st, me))?
     }
 
     pub fn plan_judge_world(
@@ -281,8 +297,8 @@ impl GameInner {
         slot: Option<u32>,
     ) -> Result<f32, String> {
         let slot = Self::resolve_plan_slot(slot)?;
-        self.with_plan(slot, |st, me| {
-            judge_plan_world(spec, db(), st, me, plan_seed, world)
+        self.with_plan(slot, |st, me, origin| {
+            judge_plan_world(spec, db(), st, me, plan_seed, world, origin)
         })?
     }
 
@@ -290,10 +306,34 @@ impl GameInner {
         let slot = Self::resolve_plan_slot(slot)?;
         self.plans.borrow_mut()[slot] = PlanSlot {
             state: Some(self.state.clone()),
+            origin: Some(self.state.clone()),
             me: Some(acting_player(&self.state)),
             job: None,
         };
         Ok(())
+    }
+
+    pub fn plan_hash(&self, slot: Option<u32>) -> Result<String, String> {
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, _me, _origin| hash(st).to_string())
+    }
+
+    pub fn plan_bot_turn_still_active(
+        &self,
+        player: &str,
+        slot: Option<u32>,
+    ) -> Result<bool, String> {
+        let me = parse_player(player)?;
+        let slot = Self::resolve_plan_slot(slot)?;
+        self.with_plan(slot, |st, _me, _origin| bot_turn_still_active(st, me))
+    }
+
+    pub fn endpts_phase_for(&self, player: Option<&str>) -> Result<u8, String> {
+        let me = match player {
+            Some(p) => parse_player(p)?,
+            None => acting_player(&self.state),
+        };
+        Ok(endpts_phase(&self.state, me))
     }
 
     pub fn apply_engine_action(&mut self, json: &str) -> Result<String, String> {
@@ -344,6 +384,18 @@ impl GameInner {
 
     pub fn reseed(&mut self, seed: u64) {
         self.state.reseed(seed);
+    }
+
+    /// Native `H0::choose` plan values (`make_plan` judge with this live origin).
+    pub fn native_bestof_plan_values(&self, spec: &str, seed: u64) -> Result<Vec<f32>, String> {
+        let mut h = parse_h0_policy(spec)?;
+        let legal = legal_actions(db(), &self.state);
+        if legal.is_empty() {
+            return Err("no legal actions".into());
+        }
+        let mut rng = policy_rng(seed);
+        let _ = Policy::choose(&mut h, db(), &self.state, &legal, &mut rng);
+        Ok(h.bestof_plan_values().to_vec())
     }
 
     /// Test helper: grant a printed `cant_attack_leader` lock on a field follower.

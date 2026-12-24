@@ -3,8 +3,8 @@
 use std::cell::RefCell;
 
 use arena_engine::{
-    decode_engine_action, encode_engine_action, judge_plan_reduce, legal_actions, parse_h0_policy,
-    plan_seed_from_decision_seed, policy_rng, rollout_decision_seed, rollout_spec,
+    decode_engine_action, encode_engine_action, judge_plan_reduce, legal_actions, mix_seed,
+    parse_h0_policy, plan_seed_from_decision_seed, policy_rng, rollout_decision_seed, rollout_spec,
     strip_bestof_keys, to_neutral, BestofHost, BestofOutcome, Xoshiro256ss,
 };
 use serde::{Deserialize, Serialize};
@@ -336,6 +336,35 @@ impl Game {
             .copy_plan_from_live(plan_slot)
             .map_err(JsValue::from)
     }
+
+    #[wasm_bindgen(js_name = planHash)]
+    pub fn plan_hash(&self, plan_slot: Option<u32>) -> Result<String, JsValue> {
+        self.inner.plan_hash(plan_slot).map_err(JsValue::from)
+    }
+
+    #[wasm_bindgen(js_name = planBotTurnStillActive)]
+    pub fn plan_bot_turn_still_active(
+        &self,
+        player: String,
+        plan_slot: Option<u32>,
+    ) -> Result<bool, JsValue> {
+        self.inner
+            .plan_bot_turn_still_active(&player, plan_slot)
+            .map_err(JsValue::from)
+    }
+
+    /// Native `H0::choose` plan values for the live position (fidelity checks).
+    #[wasm_bindgen(js_name = nativeBestofPlanValues)]
+    pub fn native_bestof_plan_values(
+        &self,
+        spec: String,
+        seed: JsValue,
+    ) -> Result<Vec<f32>, JsValue> {
+        let seed = crate::seed_from_js(&seed)?;
+        self.inner
+            .native_bestof_plan_values(&spec, seed)
+            .map_err(JsValue::from)
+    }
 }
 
 #[wasm_bindgen(js_name = planJudgeReduce)]
@@ -347,6 +376,13 @@ pub fn js_plan_judge_reduce(values: Vec<f32>) -> f32 {
 pub fn js_plan_seed_from_decision_seed(seed: JsValue) -> Result<String, JsValue> {
     let seed = crate::seed_from_js(&seed)?;
     Ok(u64_dec(plan_seed_from_decision_seed(seed)))
+}
+
+#[wasm_bindgen(js_name = mixSeed)]
+pub fn js_mix_seed(a: JsValue, b: JsValue) -> Result<String, JsValue> {
+    let a = crate::seed_from_js(&a)?;
+    let b = crate::seed_from_js(&b)?;
+    Ok(u64_dec(mix_seed(a, b)))
 }
 
 #[wasm_bindgen(js_name = rolloutDecisionSeed)]

@@ -11,7 +11,7 @@ use crate::action::{acting_player, Action};
 use crate::apply::{apply, legal_actions};
 use crate::card::CardId;
 use crate::db::CardDb;
-use crate::determinize::determinize_block;
+use crate::determinize::determinize_block_hand;
 use crate::ids::{AttackTarget, PlayerId};
 use crate::limits::MAX_ACTIONS;
 use crate::policy::explain::ChoosePath;
@@ -28,6 +28,10 @@ pub fn mix_seed(a: u64, b: u64) -> u64 {
 /// Test-only offset on protocol rollout seeds. Must stay `0` in production.
 /// Gate 3 sets this to `1`, confirms the fidelity test fails, then restores it.
 pub const ROLLOUT_SEED_BUMP: u64 = 0;
+
+/// Salt for the per-turn judge deal seed (`mix_seed(plan_seed, this)`).
+/// Distinct from the rollout search salt `0x1000`.
+pub const JUDGE_DEAL_SEED_SALT: u64 = 0x2000;
 
 /// First draw from `policy_rng(decision_seed)`, matching `make_plan`.
 pub fn plan_seed_from_decision_seed(decision_seed: u64) -> u64 {
@@ -51,6 +55,40 @@ pub fn rollout_decision_seed(plan_seed: u64, plan_index: u32, action_index: u32)
 /// Judge world seed (native: `mix_seed(plan_seed, w + 1)`).
 pub fn judge_world_seed(plan_seed: u64, world: u32) -> u64 {
     mix_seed(plan_seed, u64::from(world).wrapping_add(1))
+}
+
+/// One deal seed per planned turn, shared by every plan and every judge world.
+pub fn judge_deal_seed(plan_seed: u64) -> u64 {
+    mix_seed(plan_seed, JUDGE_DEAL_SEED_SALT)
+}
+
+fn judge_deal_and_world(h: &H0, plan_seed: u64, world: u32) -> (u64, u32) {
+    if h.bestof_one_hand {
+        (0, 0)
+    } else {
+        (judge_deal_seed(plan_seed), world)
+    }
+}
+
+/// Determinized copy of `end` for judge world `world` (`deal=block` uses
+/// [`judge_deal_seed`] and the world's own index so the 16 worlds hold
+/// distinct opponent hands).
+fn judge_world_root(h: &H0, end: &State, me: PlayerId, plan_seed: u64, world: u32) -> State {
+    let block = h.deal == Deal::Block && h.hread.is_none();
+    let wseed = judge_world_seed(plan_seed, world);
+    let (deal_seed, world) = judge_deal_and_world(h, plan_seed, world);
+    determinize_block_hand(
+        end,
+        me,
+        wseed,
+        deal_seed,
+        world,
+        h.info,
+        None,
+        block,
+        h.hread_deal(),
+        h.hand_deal(),
+    )
 }
 
 /// Drop `bestof` / `bestofk` / `bestofre` from an h0 spec string.
@@ -131,12 +169,13 @@ pub fn judge_plan_end(
     end: &State,
     me: PlayerId,
     plan_seed: u64,
+    origin: &State,
 ) -> Result<f32, String> {
     let mut h = parse_h0_policy(spec)?;
     h.bestof = 1;
     h.reset_turn_world_cache();
     h.stats = SearchStats::default();
-    Ok(judge_end_value(&mut h, db, end, me, plan_seed))
+    Ok(judge_end_value_at(&mut h, db, end, me, plan_seed, origin))
 }
 
 /// Terminal plan-end value (`Some`) or `None` if the judge must run `bestofk` worlds.
@@ -151,7 +190,7 @@ pub fn judge_plan_terminal(spec: &str, end: &State, me: PlayerId) -> Result<Opti
     Ok(None)
 }
 
-/// One `bestofk` judge world; same arithmetic as one iteration of [`judge_end_value`].
+/// One `bestofk` judge world; same arithmetic as one iteration of [`judge_end_value_at`].
 pub fn judge_plan_world(
     spec: &str,
     db: &CardDb,
@@ -159,6 +198,7 @@ pub fn judge_plan_world(
     me: PlayerId,
     plan_seed: u64,
     world: u32,
+    origin: &State,
 ) -> Result<f32, String> {
     let mut h = parse_h0_policy(spec)?;
     h.bestof = 1;
@@ -167,13 +207,12 @@ pub fn judge_plan_world(
     if let Some(v) = judge_plan_terminal(spec, end, me)? {
         return Ok(v);
     }
-    let block = h.deal == Deal::Block && h.hread.is_none();
-    let wseed = judge_world_seed(plan_seed, world);
-    let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
-    Ok(h.opponent_value(db, &root, me))
+    let base = judge_origin_base(&h, db, origin, me);
+    let root = judge_world_root(&h, end, me, plan_seed, world);
+    Ok(h.opponent_value_with_base(db, &root, me, base))
 }
 
-/// Sequential f32 mean, matching [`judge_end_value`]: `sum += v` then `/ k`.
+/// Sequential f32 mean, matching [`judge_end_value_at`]: `sum += v` then `/ k`.
 pub fn judge_plan_reduce(values: &[f32]) -> f32 {
     if values.is_empty() {
         return 0.0;
@@ -297,25 +336,45 @@ fn h0_for_plan_rollout(h: &H0) -> H0 {
 
 pub fn plan_deal_base(h: &H0, state: &State, me: crate::ids::PlayerId, plan_seed: u64) -> State {
     let block = h.deal == Deal::Block && h.hread.is_none();
-    determinize_block(
+    let (deal_seed, world) = judge_deal_and_world(h, plan_seed, 0);
+    determinize_block_hand(
         state,
         me,
         plan_seed,
-        0,
-        0,
+        deal_seed,
+        world,
         h.info,
         None,
         block,
         h.hread_deal(),
+        h.hand_deal(),
     )
 }
 
-pub fn judge_end_value(
+/// Points of `origin` (the live position where the plan was made, seen by
+/// `me`) subtracted by the judge so a plan's value stays on the won/lost
+/// scale (`±wv`). Terminal worlds skip this.
+fn judge_origin_base(h: &H0, db: &CardDb, origin: &State, me: PlayerId) -> f64 {
+    if !h.endpts_judge {
+        return 0.0;
+    }
+    match h.endpts.as_ref() {
+        Some(t) => t.points_opts(db, origin, me, h.endpts_opts),
+        None => 0.0,
+    }
+}
+
+/// Judge a plan end. `origin` is the position where the plan was made, seen
+/// by `me`; its points are subtracted so the judged value stays on the
+/// won/lost scale (`±wv`). Terminal worlds pass through unchanged. The WASM
+/// plan slot keeps `origin` from `enterPlan` / `copyPlanFromLive`.
+pub fn judge_end_value_at(
     h: &mut H0,
     db: &CardDb,
     end: &State,
     me: crate::ids::PlayerId,
     plan_seed: u64,
+    origin: &State,
 ) -> f32 {
     if let Some(w) = end.winner {
         return if w == me { h.wv } else { -h.wv };
@@ -323,14 +382,21 @@ pub fn judge_end_value(
     if matches!(end.phase, Phase::Terminal) {
         return 0.0;
     }
-    let block = h.deal == Deal::Block && h.hread.is_none();
+    let base = judge_origin_base(h, db, origin, me);
+    let endpts_saved = if h.endpts_judge {
+        None
+    } else {
+        h.endpts.take()
+    };
     let mut sum = 0.0f32;
     let k = h.bestofk;
     for w in 0..k {
         h.stats.bestof_judge_calls += 1;
-        let wseed = judge_world_seed(plan_seed, w);
-        let root = determinize_block(end, me, wseed, 0, 0, h.info, None, block, h.hread_deal());
-        sum += h.opponent_value(db, &root, me);
+        let root = judge_world_root(h, end, me, plan_seed, w);
+        sum += h.opponent_value_with_base(db, &root, me, base);
+    }
+    if let Some(t) = endpts_saved {
+        h.endpts = Some(t);
     }
     sum / k as f32
 }
@@ -407,7 +473,7 @@ fn make_plan(
         judge_h.bestof = 1;
         judge_h.reset_turn_world_cache();
         judge_h.stats = SearchStats::default();
-        let v = judge_end_value(&mut judge_h, db, &end, me, plan_seed);
+        let v = judge_end_value_at(&mut judge_h, db, &end, me, plan_seed, state);
         values.push(v);
         h.stats.accum(&judge_h.stats);
         if let Some(a0) = steps.first() {
@@ -546,6 +612,9 @@ fn anonymous_hidden(id: u32) -> CardInstance {
             printed_tags: Default::default(),
             tribes: Vec::new(),
             has_fuse: false,
+            printed_cost: 0,
+            printed_attack: 0,
+            printed_defense: 0,
         }
         .into(),
         flags: Default::default(),
