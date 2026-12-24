@@ -67,8 +67,8 @@ test("served Full / Max specs include mullcards; cheat does not", async ({ page 
   expect(max).toBe(PC.max);
   expect(strong).toContain("mulls=256,mullcards=h0-mullcards-v3");
   expect(strong).toContain("endpts=h0-endpts-v4");
-  expect(strong).toContain("hand=h0-hand-v1");
-  expect(strong).toContain("plans=16");
+  expect(strong).toContain("hand=h0-hand-v2");
+  expect(strong).toContain("plans=40");
   expect(strong).toContain("rounds=2");
   expect(max).toContain("mulls=256,mullcards=h0-mullcards-v3");
   expect(max).toContain("endpts=h0-endpts-v4");

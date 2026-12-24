@@ -47,6 +47,9 @@ function cheapServedStrong(spec: string): string {
     plans: "8",
     planw: "4",
     roundw: "8",
+    roundp: "8",
+    beam: "1",
+    depth: "1",
   });
 }
 
@@ -94,13 +97,17 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   await boot(page, "localbot=0");
   const served = await page.evaluate(() => window.__arena!.servedStrong());
   expect(served).toBe(SERVED_STRONG);
-  expect(served).toContain("plans=16");
-  expect(served).toContain("planw=24");
+  expect(served).toContain("plans=40");
+  expect(served).toContain("planw=16");
   expect(served).toContain("rounds=2");
-  expect(served).toContain("roundw=64");
+  expect(served).toContain("roundw=192");
+  expect(served).toContain("roundp=32");
+  expect(served).toContain("roundown=0.4");
   expect(served).toContain("endpts=h0-endpts-v4");
-  expect(served).toContain("hand=h0-hand-v1");
+  expect(served).toContain("hand=h0-hand-v2");
   expect(served).toContain("roundbot=h0-quick-v3");
+  expect(served).toContain("beam=8");
+  expect(served.includes("planadapt")).toBe(false);
   expect(served.includes(".json")).toBe(false);
 });
 
@@ -110,7 +117,7 @@ test("one own turn: cheapened served Full, native vs plan driver 1w/8w", async (
   expect(pos).toBeTruthy();
   const spec = cheapServedStrong(SERVED_STRONG);
   expect(spec).toContain("endpts=h0-endpts-v4");
-  expect(spec).toContain("hand=h0-hand-v1");
+  expect(spec).toContain("hand=h0-hand-v2");
   expect(spec).toContain("roundbot=h0-quick-v3");
   expect(spec).toContain("plans=8");
   expect(spec).toContain("rounds=2");

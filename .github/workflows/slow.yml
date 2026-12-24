@@ -238,7 +238,12 @@ jobs:
             test: h0_serve_v108
             filter: ""
             ignored: true
-            timeout: 45
+            timeout: 90
+          - suite: h0_serve_strong
+            test: h0_rounds
+            filter: served_strong_threads_job_agree
+            ignored: true
+            timeout: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -262,7 +267,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ matrix.ignored }}" = "true" ]; then
-            cargo test --release --test ${{ matrix.test }} -- --include-ignored --nocapture
+            if [ -n "${{ matrix.filter }}" ]; then
+              cargo test --release --test ${{ matrix.test }} ${{ matrix.filter }} -- --include-ignored --nocapture
+            else
+              cargo test --release --test ${{ matrix.test }} -- --include-ignored --nocapture
+            fi
           elif [ -n "${{ matrix.filter }}" ]; then
             cargo test --release --test ${{ matrix.test }} ${{ matrix.filter }} -- --nocapture
           else

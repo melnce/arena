@@ -13,7 +13,7 @@ const pkgDir = path.resolve(
 );
 
 const require = createRequire(import.meta.url);
-const { Game, PlansHost, specPlans } = require(path.join(pkgDir, "arena_wasm.js"));
+const { Game, PlansHost, specPlans, h0PrintedSpec } = require(path.join(pkgDir, "arena_wasm.js"));
 
 const LIGHT =
   "h0:nodes=400,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=8,planw=4,planin=12,rounds=2,roundw=8,roundp=8,roundin=12,roundbot=h0-quick-v1";
@@ -149,31 +149,44 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   const strongM = serve.match(/^DEFAULT_STRONG = "(.*)"$/m);
   assert.ok(strongM, "DEFAULT_STRONG missing from py/serve.py");
   const servedStrong = strongM[1];
-  assert.equal(specPlans(servedStrong), 16, "served Full must parse plans=16");
+  assert.equal(specPlans(servedStrong), 40, "served Full must parse plans=40");
   assert.match(servedStrong, /rounds=2/);
-  assert.match(servedStrong, /roundw=64/);
+  assert.match(servedStrong, /roundw=192/);
+  assert.match(servedStrong, /roundp=32/);
+  assert.match(servedStrong, /roundown=0.4/);
   assert.match(servedStrong, /endpts=h0-endpts-v4/);
-  assert.match(servedStrong, /hand=h0-hand-v1/);
+  assert.match(servedStrong, /hand=h0-hand-v2/);
   assert.match(servedStrong, /roundbot=h0-quick-v3/);
+  assert.equal(servedStrong.includes("planadapt"), false);
   assert.equal(servedStrong.includes(".json"), false);
   assert.equal(servedStrong.includes(".txt"), false);
   const servedStrongHost = PlansHost.fromSpec(servedStrong);
-  assert.equal(servedStrongHost.plans(), 16);
+  assert.equal(servedStrongHost.plans(), 40);
   servedStrongHost.free();
+  const strongPrinted = h0PrintedSpec(servedStrong);
+  assert.match(strongPrinted, /hand=h0-hand-v2/);
+  assert.match(strongPrinted, /roundbot=h0-quick-v3/);
+  assert.match(strongPrinted, /roundown=0.4/);
+  assert.equal(h0PrintedSpec(strongPrinted), strongPrinted);
 
   const maxM = serve.match(/^DEFAULT_MAX = "(.*)"$/m);
   assert.ok(maxM, "DEFAULT_MAX missing from py/serve.py");
   const servedMax = maxM[1];
-  assert.equal(specPlans(servedMax), 24, "served Max must parse plans=24");
+  assert.equal(specPlans(servedMax), 40, "served Max must parse plans=40");
   assert.match(servedMax, /rounds=2/);
+  assert.match(servedMax, /roundw=256/);
   assert.match(servedMax, /endpts=h0-endpts-v4/);
-  assert.match(servedMax, /hand=h0-hand-v1/);
-  assert.match(servedMax, /roundbot=h0-quick-v3/);
+  assert.match(servedMax, /hand=h0-hand-v2/);
+  assert.match(servedMax, /roundbot=h0-quick-v4/);
+  assert.equal(servedMax.includes("planadapt"), false);
   assert.equal(servedMax.includes(".json"), false);
   assert.equal(servedMax.includes(".txt"), false);
   const servedHost = PlansHost.fromSpec(servedMax);
-  assert.equal(servedHost.plans(), 24);
+  assert.equal(servedHost.plans(), 40);
   servedHost.free();
+  const maxPrinted = h0PrintedSpec(servedMax);
+  assert.match(maxPrinted, /roundbot=h0-quick-v4/);
+  assert.equal(h0PrintedSpec(maxPrinted), maxPrinted);
 
   const cheatM = serve.match(/^DEFAULT_CHEAT = "(.*)"$/m);
   assert.ok(cheatM, "DEFAULT_CHEAT missing from py/serve.py");
@@ -185,6 +198,10 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   const quickV3 =
     "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
   assert.equal(specPlans(quickV3), 0, "h0-quick-v3 must parse");
+  const quickV4 =
+    "h0:nodes=300,horizon=3,k=1,beam=2,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
+  assert.equal(specPlans(quickV4), 0, "h0-quick-v4 must parse");
+  assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v4"), 16);
   assert.equal(specPlans("h0:net=h0-value-v108"), 0);
   assert.equal(specPlans("h0:net=h0-own-v3"), 0);
   assert.equal(specPlans("h0:net=h0-value-v108,endpts=h0-endpts-v4"), 0);

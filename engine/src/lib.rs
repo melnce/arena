@@ -47,7 +47,8 @@ pub use encode::{
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
 pub use hand::{
-    builtin_hand, load_hand, pp_column, HandDeal, HandOpts, HandTable, BUILTIN_HAND_NAME,
+    builtin_hand, builtin_hand_v2, load_hand, pp_column, HandDeal, HandOpts, HandTable,
+    BUILTIN_HAND_NAME, BUILTIN_HAND_V2_NAME,
 };
 pub use ids::{AttackTarget, First, PlayerId, Slot};
 pub use info::{
@@ -68,22 +69,23 @@ pub use policy::{
     builtin_endpts_quick_v3, builtin_endpts_v2, builtin_endpts_v4, builtin_mullcards,
     builtin_mullcards_v3, builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order,
     builtin_order_by_name, builtin_order_v59, builtin_own_v1, builtin_own_v3, builtin_quick,
-    builtin_quick_v2, builtin_quick_v3, builtin_value_v106, builtin_value_v108, by_name,
-    combo3_applies, deck_fingerprint_counts, deck_fingerprint_player, endpts_phase, endpts_report,
-    filter_cand_xrules, filter_cand_xrules_drops, fingerprint_starting, fuse_is_noop,
-    keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts, load_mullcards,
-    mix_combine, mulligan_seat, names, numbers as endpts_numbers, own_turn as endpts_own_turn,
-    phase_from_t, pp4_applies, score_hand, thestae1_applies, world, world_skip, AnyPolicy,
-    CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, EndptsOpts, EndptsReport, EndptsTable,
-    ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome, KillRollOutcome, MullCardsDeck,
-    MullCardsTable, MullCardsTerms, MullMode, MulliganTable, NeedsTable, NetArch, Policy, PvEnd,
-    PvLeaf, Random, Recorder, Sample, SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome,
-    WorldRecord, XRules, XRulesDrops, BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME,
-    BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V4_NAME,
-    BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V3_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
-    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME,
-    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC,
-    BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME,
+    builtin_quick_v2, builtin_quick_v3, builtin_quick_v4, builtin_value_v106, builtin_value_v108,
+    by_name, combo3_applies, deck_fingerprint_counts, deck_fingerprint_player, endpts_phase,
+    endpts_report, filter_cand_xrules, filter_cand_xrules_drops, fingerprint_starting,
+    fuse_is_noop, keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts,
+    load_mullcards, mix_combine, mulligan_seat, names, numbers as endpts_numbers,
+    own_turn as endpts_own_turn, phase_from_t, pp4_applies, score_hand, thestae1_applies, world,
+    world_skip, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, EndptsOpts,
+    EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome,
+    KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode, MulliganTable,
+    NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample, SkippedAmount, ValueNet,
+    ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops, BUILTIN_ENDPTS_NAME,
+    BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V2_NAME,
+    BUILTIN_ENDPTS_V4_NAME, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V3_NAME,
+    BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
+    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC,
+    BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC, BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC,
+    BUILTIN_QUICK_V4_NAME, BUILTIN_QUICK_V4_SPEC, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME,
     H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
 };
 pub use policy::{

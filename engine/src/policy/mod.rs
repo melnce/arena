@@ -30,7 +30,10 @@ use std::sync::OnceLock;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
-pub use crate::hand::{builtin_hand, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME};
+pub use crate::hand::{
+    builtin_hand, builtin_hand_v2, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME,
+    BUILTIN_HAND_V2_NAME,
+};
 pub use endpts::{
     builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v3, builtin_endpts_v2,
     builtin_endpts_v4, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
@@ -303,7 +306,7 @@ impl AnyPolicy {
     /// bot's own turn, default off, only with a network value; built-in name
     /// `h0-endpts-v1`; optional table `mix.cut` / `mix.own` / `mix.own_net`),
     /// `hand=<name|path>` (weighted opponent-hand deal; default off = uniform
-    /// as today; built-in name `h0-hand-v1`; refused with `hread=on`; no
+    /// as today; built-in names `h0-hand-v1`, `h0-hand-v2`; refused with `hread=on`; no
     /// effect under `info=all`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
@@ -1393,6 +1396,12 @@ pub const BUILTIN_QUICK_V3_NAME: &str = "h0-quick-v3";
 pub const BUILTIN_QUICK_V3_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
 static BUILTIN_QUICK_V3: OnceLock<H0> = OnceLock::new();
 
+/// Committed name of the v4 quick bot (`roundbot=h0-quick-v4`).
+pub const BUILTIN_QUICK_V4_NAME: &str = "h0-quick-v4";
+/// Spec body stored under [`BUILTIN_QUICK_V4_NAME`]: [`BUILTIN_QUICK_V3_SPEC`] with `nodes=300`, `beam=2`.
+pub const BUILTIN_QUICK_V4_SPEC: &str = "h0:nodes=300,horizon=3,k=1,beam=2,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
+static BUILTIN_QUICK_V4: OnceLock<H0> = OnceLock::new();
+
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
     BUILTIN_QUICK
@@ -1429,6 +1438,18 @@ pub fn builtin_quick_v3() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-quick-v4` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v4() -> H0 {
+    BUILTIN_QUICK_V4
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V4_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v4 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v4 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
@@ -1438,6 +1459,9 @@ fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     }
     if val == BUILTIN_QUICK_V3_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v3())));
+    }
+    if val == BUILTIN_QUICK_V4_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v4())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()
