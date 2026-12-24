@@ -42,6 +42,22 @@
     "pro-portal-lind",
     "pro-sword-maya"
   ],
+  "wgp": [
+    "wgp-forest-combo",
+    "wgp-rune-test-subject",
+    "wgp-haven-bunny",
+    "wgp-dragon-ramp",
+    "wgp-portal-fusion",
+    "wgp-rune-dawnblossom",
+    "wgp-abyss-midrange",
+    "wgp-sword-pirate",
+    "wgp-rune-earth",
+    "wgp-forest-tempo",
+    "wgp-portal-artifact",
+    "wgp-rune-chimera",
+    "wgp-portal-highlander",
+    "wgp-rune-spell"
+  ],
   "all": [
     "abyss-p8rfn",
     "abyss-pool",
