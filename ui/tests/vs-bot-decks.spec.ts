@@ -22,9 +22,6 @@ function expandDeck(raw: Record<string, number>): string[] {
   return ids;
 }
 
-const PRO_FOREST = expandDeck(loadDeckStem("pro-forest-lind"));
-const PRO_PORTAL = expandDeck(loadDeckStem("pro-portal-lind"));
-
 const FOREST_ONLY = ["10011110", "10011120", "10011130", "10011210", "10012110", "10012120", "10012310"];
 const RUNE_ONLY = ["10031110", "10031210", "10031310", "10031320", "10032110", "10032120", "10032310"];
 
@@ -80,16 +77,65 @@ async function startVsBot(page: Page, human: "a" | "b" | "coin", seed: string) {
   });
 }
 
-test("deck menu lists real decks and omits POOLS / meta-pool sidecars", async ({ page }) => {
+const WGP_MENU = [
+  { id: "wgp-forest-combo", label: "Forest Combo (WGP)" },
+  { id: "wgp-rune-test-subject", label: "Test Subject Rune (WGP)" },
+  { id: "wgp-haven-bunny", label: "Bunny Haven (WGP)" },
+  { id: "wgp-dragon-ramp", label: "Dragon Ramp (WGP)" },
+  { id: "wgp-portal-fusion", label: "Fusion Portal (WGP)" },
+  { id: "wgp-rune-dawnblossom", label: "Dawnblossom Rune (WGP)" },
+  { id: "wgp-abyss-midrange", label: "Abyss Midrange (WGP)" },
+  { id: "wgp-sword-pirate", label: "Pirate Sword (WGP)" },
+  { id: "wgp-rune-earth", label: "Earth Rune (WGP)" },
+  { id: "wgp-forest-tempo", label: "Forest Tempo (WGP)" },
+  { id: "wgp-portal-artifact", label: "Artifact Portal (WGP)" },
+  { id: "wgp-rune-chimera", label: "Chimera Rune (WGP)" },
+  { id: "wgp-portal-highlander", label: "Highlander Portal (WGP)" },
+  { id: "wgp-rune-spell", label: "Spell Rune (WGP)" },
+] as const;
+
+const OTHER_LEGAL_MENU = [
+  { id: "basic-forest", label: "basic-forest" },
+  { id: "basic-portal", label: "basic-portal" },
+  { id: "basic-rune", label: "basic-rune" },
+  { id: "meta-dragon-aggro", label: "meta-dragon-aggro" },
+  { id: "meta-rune-crystal", label: "meta-rune-crystal" },
+] as const;
+
+const EXPECTED_MENU = [...WGP_MENU, ...OTHER_LEGAL_MENU];
+
+test("deck menu lists only Rotation-legal decks, WGP first, and omits sidecars", async ({
+  page,
+}) => {
   await boot(page);
   await openSettings(page);
-  const ids = await page.locator("#blueDeckSelect option").evaluateAll((opts) =>
-    opts.map((o) => (o as HTMLOptionElement).value),
+  const opts = await page.locator("#blueDeckSelect option").evaluateAll((els) =>
+    (els as HTMLOptionElement[]).map((o) => ({ id: o.value, label: o.textContent ?? "" })),
   );
-  expect(ids).not.toContain("POOLS");
-  expect(ids).not.toContain("meta-pool");
-  expect(ids).toContain("abyss-pool");
-  expect(ids).toContain("pro-forest-lind");
+  const red = await page.locator("#redDeckSelect option").evaluateAll((els) =>
+    (els as HTMLOptionElement[]).map((o) => ({ id: o.value, label: o.textContent ?? "" })),
+  );
+  expect(opts.map((o) => o.id)).not.toContain("POOLS");
+  expect(opts.map((o) => o.id)).not.toContain("meta-pool");
+  expect(opts.map((o) => o.id)).not.toContain("abyss-pool");
+  expect(opts.map((o) => o.id)).not.toContain("pro-forest-lind");
+  expect(opts.map((o) => o.id)).not.toContain("meta-forest-combo");
+  expect(opts).toEqual([...EXPECTED_MENU]);
+  expect(red).toEqual([...EXPECTED_MENU]);
+  await artShot(page.locator(".deck-picker-row"), `${ART}/wgp_deck_menu.png`);
+});
+
+test("saved choice of a rotated-out deck falls back to the first menu deck", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("svwb.deckA", "meta-haven-kukishiro");
+    localStorage.setItem("svwb.deckB", "pro-forest-lind");
+  });
+  await boot(page);
+  await openSettings(page);
+  await expect(page.locator("#blueDeckSelect")).toHaveValue("wgp-forest-combo");
+  await expect(page.locator("#redDeckSelect")).toHaveValue("wgp-forest-combo");
 });
 
 test("vs-bot: blue/red deck mapping stays fixed; labels follow human side", async ({ page }) => {
@@ -165,41 +211,36 @@ function sortedMultiset(ids: string[]): string[] {
   return [...ids].sort();
 }
 
-async function startVsBotWithDecks(
-  page: Page,
-  deckA: string,
-  deckB: string,
-  seed: string,
-) {
+const WGP_PORTAL = expandDeck(loadDeckStem("wgp-portal-fusion"));
+const WGP_HAVEN = expandDeck(loadDeckStem("wgp-haven-bunny"));
+
+test("vs-bot: WGP portal fusion loads 40 cards and the bot plays its first turn", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await boot(page);
   await openSettings(page);
   await page.locator("#modeSelect").selectOption("vs-bot");
   await page.locator("#humanSideSelect").selectOption("a");
-  await page.locator("#blueDeckSelect").selectOption(deckA);
-  await page.locator("#redDeckSelect").selectOption(deckB);
-  await page.locator("#seedInput").fill(seed);
-  await page.locator("#firstSelect").selectOption("a");
+  await page.locator("#blueDeckSelect").selectOption("wgp-portal-fusion");
+  await page.locator("#redDeckSelect").selectOption("wgp-haven-bunny");
+  await page.locator("#seedInput").fill("99002");
+  await page.locator("#firstSelect").selectOption("b");
+  await page.locator("#vsBotPolicy").selectOption("random");
+  await page.locator("#policyBSelect").selectOption("random", { force: true });
   await page.locator("#startGameBtn").click();
   await expect(page.locator("#turnCounter")).toHaveAttribute("data-phase", /mulligan|main/, {
     timeout: 15_000,
   });
-}
-
-test("vs-bot: pro tournament decks load 40 cards per side", async ({ page }) => {
-  test.setTimeout(90_000);
-  await boot(page);
-  await startVsBotWithDecks(page, "pro-forest-lind", "pro-portal-lind", "99001");
   const cards = await playerCardIds(page);
-  expect(sortedMultiset(cards.a)).toEqual(PRO_FOREST);
-  expect(sortedMultiset(cards.b)).toEqual(PRO_PORTAL);
-});
-
-test("deck menu lists pro tournament stems", async ({ page }) => {
-  test.setTimeout(60_000);
-  await boot(page);
-  await openSettings(page);
-  for (const stem of ["pro-forest-lind", "pro-portal-lind", "pro-sword-maya"]) {
-    await expect(page.locator(`#blueDeckSelect option[value="${stem}"]`)).toHaveCount(1);
-    await expect(page.locator(`#redDeckSelect option[value="${stem}"]`)).toHaveCount(1);
-  }
-  await artShot(page.locator(".deck-picker-row"), `${ART}/pro_deck_menu.png`);
+  expect(sortedMultiset(cards.a)).toEqual(WGP_PORTAL);
+  expect(sortedMultiset(cards.b)).toEqual(WGP_HAVEN);
+  const mull = page.locator("#blueMulliganConfirm");
+  await expect(mull).toBeVisible({ timeout: 15_000 });
+  await mull.click();
+  await expect(mull).toBeHidden({ timeout: 5_000 });
+  await expect(page.locator("#turnCounter")).toHaveAttribute("data-acting", "a", {
+    timeout: 60_000,
+  });
+  await expect(page.locator("#turnCounter")).toHaveAttribute("data-phase", "main");
 });

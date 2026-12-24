@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildMenuEntries, loadCatalogCards } from "./deck-menu.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..");
@@ -13,11 +14,9 @@ const outPublic = path.join(repo, "ui/public");
 const outCatalog = path.join(outPublic, "catalog-images.json");
 const outDecks = path.join(outPublic, "decks");
 
-const raw = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
+const catalog = loadCatalogCards(catalogPath);
 const images = {};
-for (const [id, rec] of Object.entries(raw)) {
-  if (!rec || typeof rec !== "object" || id.startsWith("_")) continue;
-  if (!rec.id && !rec.card_image_hash && !rec.name) continue;
+for (const [id, rec] of Object.entries(catalog)) {
   images[id] = {
     name: rec.name ?? id,
     cost: rec.cost ?? null,
@@ -43,20 +42,22 @@ const files = fs
   .filter((f) => f.endsWith(".json"))
   .filter((f) => !SIDECAR_STEMS.has(f.replace(/\.json$/i, "")))
   .sort();
-const entries = [];
 for (const file of files) {
   fs.copyFileSync(path.join(decksSrc, file), path.join(outDecks, file));
-  const id = file.replace(/\.json$/i, "");
-  entries.push({
-    file,
-    id,
-    label: id,
-    category: "deck",
-  });
 }
+
+const pools = JSON.parse(fs.readFileSync(path.join(decksSrc, "POOLS.json"), "utf8"));
+const entries = buildMenuEntries({
+  decksDir: decksSrc,
+  catalog,
+  pools,
+  sidecarStems: SIDECAR_STEMS,
+});
 fs.writeFileSync(
   path.join(outDecks, "manifest.json"),
   JSON.stringify({ entries }, null, 2) + "\n",
 );
 
-console.log(`catalog-images ${Object.keys(images).length} cards; decks ${files.length}`);
+console.log(
+  `catalog-images ${Object.keys(images).length} cards; decks ${files.length}; menu ${entries.length}`,
+);
