@@ -94,10 +94,10 @@ pub use policy::{
     mix_seed, own_part, own_turn_bot_decision, own_word, parse_h0_policy, plan_base_from_spec,
     plan_deal_base, plan_end_value, plan_seed_from_decision_seed, planadapt_seed, planadapt_split,
     plans_look_world, play_quick_turn, refuse_bestof, rollout_continues, rollout_decision_seed,
-    rollout_search_base, rollout_spec, rounds_look_world, strip_bestof_keys, BestofCounters,
-    BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain, PlansHost,
-    PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT, PLANADAPT_LOOK_SALT,
-    PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
+    rollout_search_base, rollout_spec, rounds_look_world, strip_bestof_keys,
+    take_count_look_adapted_calls, BestofCounters, BestofHost, BestofOutcome, PlanCandExplain,
+    PlanPair, PlanTask, PlansExplain, PlansHost, PlansHostOutcome, RoundsExplain,
+    JUDGE_DEAL_SEED_SALT, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{

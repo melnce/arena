@@ -43,12 +43,7 @@ use crate::trace::{ChooseOptionJson, NeutralAction};
 use super::prof::{self, DupKind, Zone, ZoneGuard};
 
 thread_local! {
-    static ENC: RefCell<Observation> = const {
-        RefCell::new(Observation {
-            features: Vec::new(),
-            ids: Vec::new(),
-        })
-    };
+    static ENC: RefCell<Option<Box<Observation>>> = const { RefCell::new(None) };
 }
 
 /// Drop per-decision encode scratch. Call at each search.
@@ -63,7 +58,13 @@ fn with_encoded_obs<R>(
     f: impl FnOnce(&Observation) -> R,
 ) -> R {
     ENC.with(|cell| {
-        let mut obs = cell.borrow_mut();
+        let mut slot = cell.borrow_mut();
+        let obs = slot.get_or_insert_with(|| {
+            Box::new(Observation {
+                features: Vec::new(),
+                ids: Vec::new(),
+            })
+        });
         let feat_len = encoding.feature_len();
         let ids_len = encoding.ids_len();
         if obs.features.len() != feat_len {
@@ -82,10 +83,10 @@ fn with_encoded_obs<R>(
         }
         {
             let _z = ZoneGuard::enter(Zone::LeafEncode);
-            let Observation { features, ids } = &mut *obs;
+            let Observation { features, ids } = &mut **obs;
             encode_into(state, me, vocab, encoding, db, features, ids);
         }
-        f(&obs)
+        f(obs)
     })
 }
 

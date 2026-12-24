@@ -103,17 +103,19 @@ struct EvalScratch {
 }
 
 thread_local! {
-    static SCRATCH: std::cell::RefCell<EvalScratch> = const {
-        std::cell::RefCell::new(EvalScratch {
-            table: crate::encode::VocabTable::new(),
-            obs: crate::encode::SparseObs {
-                feats: Vec::new(),
-                ids: Vec::new(),
-            },
-            items: Vec::new(),
-            maps: Vec::new(),
-        })
-    };
+    static SCRATCH: std::cell::RefCell<Option<Box<EvalScratch>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn eval_scratch() -> Box<EvalScratch> {
+    Box::new(EvalScratch {
+        table: crate::encode::VocabTable::new(),
+        obs: crate::encode::SparseObs {
+            feats: Vec::new(),
+            ids: Vec::new(),
+        },
+        items: Vec::new(),
+        maps: Vec::new(),
+    })
 }
 
 #[derive(Clone)]
@@ -754,7 +756,8 @@ impl ValueNet {
             &self.zero_x_clip5
         };
         let pre = SCRATCH.with(|s| {
-            let s = &mut *s.borrow_mut();
+            let mut slot = s.borrow_mut();
+            let s = slot.get_or_insert_with(eval_scratch);
             if s.table.bind_flags::<FLAGS>(vocab) {
                 s.maps.clear();
             }

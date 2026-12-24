@@ -60,8 +60,8 @@ pub use h0::job::bestof::{
 };
 pub use h0::job::plans::{
     apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, own_word, plan_end_value,
-    planadapt_seed, planadapt_split, plans_look_world, PlanPair, PlansHost, PlansHostOutcome,
-    PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
+    planadapt_seed, planadapt_split, plans_look_world, take_count_look_adapted_calls, PlanPair,
+    PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
 pub use h0::job::rounds::{
     continuation_value, continuation_value_end, deal_round_world, play_quick_turn,

@@ -13,10 +13,11 @@ use arena_engine::{
     deal_round_world, decode_engine_action, endpts_phase, from_neutral, hash, kill_det, kill_roll,
     legal_actions, load_endpts, mix_seed, new_game, own_part, own_word, plan_end_value,
     planadapt_seed, planadapt_split, plans_look_world, play_quick_turn, policy_rng,
-    rounds_look_world, to_neutral, world, Action, AnyPolicy, AttackTarget, CardDb, CardId,
-    EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction, Phase, PlanPair,
-    PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome, BUILTIN_QUICK_NAME,
-    BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
+    rounds_look_world, take_count_look_adapted_calls, to_neutral, world, Action, AnyPolicy,
+    AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep,
+    NeutralAction, Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State,
+    WorldOutcome, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS,
+    PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -2563,6 +2564,35 @@ fn planadapt_threads_job_pool_agree() {
             assert_eq!(job, native, "{} job workers={w}", case.label);
         }
     }
+}
+
+/// A normal (no-explain) pool decision must not replay look worlds for `adapted`.
+#[cfg_attr(debug_assertions, ignore = "release: pool skips look adapted replay")]
+#[test]
+fn planadapt_pool_skips_look_adapted_replay() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let spec = planadapt_light();
+    let _ = take_count_look_adapted_calls();
+    let mut ran = 0u32;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(1));
+        assert!(!job.is_empty(), "{} empty pool turn", case.label);
+        ran += 1;
+        if ran >= 3 {
+            break;
+        }
+    }
+    assert!(ran >= 1, "need a pool decision");
+    assert_eq!(
+        take_count_look_adapted_calls(),
+        0,
+        "normal pool decision must not replay look worlds for adapted"
+    );
 }
 
 /// (f) Sabotage: worse end, seed depends on the plan's number, key ignored in rounds.

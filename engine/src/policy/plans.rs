@@ -17,8 +17,7 @@ use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::thread::ThreadId;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 #[allow(dead_code)]
 pub const DEFAULT_PLANW: u32 = 24;
@@ -317,70 +316,55 @@ pub fn own_word(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f64 {
     }
 }
 
-/// Per-worker (b) cache and quick bot. A `const` `thread_local` is initial-exec
-/// TLS and blows the Python extension when torch is already loaded, so the
-/// slot is keyed by `ThreadId` instead.
+/// Per-worker (b) cache and quick bot. Boxed so the thread-local slot is a
+/// pointer; an `H0` by value overflows static TLS in the Python extension.
 struct AdaptWorker {
     path: String,
     quick: H0,
     cache: HashMap<(u64, u64), State>,
 }
 
-static ADAPT_WORKERS: OnceLock<Mutex<HashMap<ThreadId, AdaptWorker>>> = OnceLock::new();
+thread_local! {
+    static ADAPT: RefCell<Option<Box<AdaptWorker>>> = const { RefCell::new(None) };
+}
 
 const ADAPT_CACHE_CAP: usize = 256;
 
-fn adapt_workers() -> MutexGuard<'static, HashMap<ThreadId, AdaptWorker>> {
-    ADAPT_WORKERS
-        .get_or_init(|| Mutex::new(HashMap::new()))
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-}
-
-fn take_adapt_worker(h: &H0) -> Option<AdaptWorker> {
+fn with_adapt_worker<R>(h: &H0, f: impl FnOnce(&mut AdaptWorker) -> R) -> Option<R> {
     let q0 = h.roundbot.as_deref()?;
     let path = h.roundbot_path.clone().unwrap_or_default();
-    let tid = std::thread::current().id();
-    let mut g = adapt_workers();
-    if let Some(w) = g.remove(&tid) {
-        if w.path == path {
-            return Some(w);
+    ADAPT.with(|slot| {
+        let mut g = slot.borrow_mut();
+        let reuse = g.as_ref().is_some_and(|w| w.path == path);
+        if !reuse {
+            let mut quick = q0.clone();
+            quick.capture_line = true;
+            quick.threads = 1;
+            *g = Some(Box::new(AdaptWorker {
+                path,
+                quick,
+                cache: HashMap::new(),
+            }));
         }
-    }
-    let mut quick = q0.clone();
-    quick.capture_line = true;
-    quick.threads = 1;
-    Some(AdaptWorker {
-        path,
-        quick,
-        cache: HashMap::new(),
+        Some(f(g.as_mut().expect("adapt worker")))
     })
 }
 
-fn put_adapt_worker(w: AdaptWorker) {
-    let tid = std::thread::current().id();
-    adapt_workers().insert(tid, w);
-}
-
 fn play_adapt_b(h: &H0, db: &CardDb, pos: &mut State, seed: u64) -> bool {
-    let mut w = match take_adapt_worker(h) {
-        Some(w) => w,
-        None => return false,
-    };
-    let key = (seed, crate::snapshot::hash(pos));
-    if let Some(cached) = w.cache.get(&key) {
-        *pos = cached.clone();
-        put_adapt_worker(w);
-        return true;
-    }
-    rounds::reset_quick(&mut w.quick);
-    rounds::play_quick_turn(db, pos, &mut w.quick, seed);
-    if w.cache.len() >= ADAPT_CACHE_CAP {
-        w.cache.clear();
-    }
-    w.cache.insert(key, pos.clone());
-    put_adapt_worker(w);
-    true
+    with_adapt_worker(h, |w| {
+        let key = (seed, crate::snapshot::hash(pos));
+        if let Some(cached) = w.cache.get(&key) {
+            *pos = cached.clone();
+            return;
+        }
+        rounds::reset_quick(&mut w.quick);
+        rounds::play_quick_turn(db, pos, &mut w.quick, seed);
+        if w.cache.len() >= ADAPT_CACHE_CAP {
+            w.cache.clear();
+        }
+        w.cache.insert(key, pos.clone());
+    })
+    .is_some()
 }
 
 /// Play `plan` on `pos` like [`apply_plan`] until the first own draw that leaves
@@ -1537,14 +1521,14 @@ impl JobLook {
 }
 
 thread_local! {
-    static CACHED_SPEC: RefCell<Option<(String, H0)>> = const { RefCell::new(None) };
+    static CACHED_SPEC: RefCell<Option<Box<(String, H0)>>> = const { RefCell::new(None) };
 }
 
 /// Last-used h0 spec, parsed once per distinct string on this thread.
 pub fn cached_h0(spec: &str) -> Result<H0, String> {
     CACHED_SPEC.with(|slot| {
         let mut g = slot.borrow_mut();
-        if let Some((s, h)) = g.as_ref() {
+        if let Some((s, h)) = g.as_deref() {
             if s == spec {
                 return Ok(h.clone());
             }
@@ -1554,9 +1538,17 @@ pub fn cached_h0(spec: &str) -> Result<H0, String> {
             Ok(_) => return Err("requires an h0 spec".into()),
             Err(e) => return Err(e),
         };
-        *g = Some((spec.to_string(), h.clone()));
+        *g = Some(Box::new((spec.to_string(), h.clone())));
         Ok(h)
     })
+}
+
+static COUNT_LOOK_ADAPTED_CALLS: AtomicU32 = AtomicU32::new(0);
+
+/// Test hook: how many times the job/pool host replayed look worlds for `adapted`.
+#[doc(hidden)]
+pub fn take_count_look_adapted_calls() -> u32 {
+    COUNT_LOOK_ADAPTED_CALLS.swap(0, Ordering::Relaxed)
 }
 
 fn count_look_adapted(
@@ -1568,6 +1560,7 @@ fn count_look_adapted(
     plan_seed: u64,
     counts: &[u32],
 ) -> Vec<u32> {
+    COUNT_LOOK_ADAPTED_CALLS.fetch_add(1, Ordering::Relaxed);
     if !h.planadapt {
         return vec![0; cands.len()];
     }
@@ -1808,7 +1801,11 @@ pub(super) fn finish_job_look(
         .collect();
     let look_ix = legal_index(legal, &look.cands[chosen].actions[0]).unwrap_or(look.search_pick);
     let world0 = look_world0(false, h, state, me, look.plan_seed);
-    let adapted = count_look_adapted(h, db, state, me, &look.cands, look.plan_seed, &counts);
+    let adapted = if h.explain_armed {
+        count_look_adapted(h, db, state, me, &look.cands, look.plan_seed, &counts)
+    } else {
+        Vec::new()
+    };
     let mut pe = PlansExplain {
         followed: false,
         candidates: cand_explain(

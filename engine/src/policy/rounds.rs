@@ -698,7 +698,7 @@ fn drop_live(
 pub(crate) const ROUNDS_STAGE: u32 = 2;
 
 thread_local! {
-    static CACHED_QUICK: RefCell<Option<(String, H0, H0)>> = const { RefCell::new(None) };
+    static CACHED_QUICK: RefCell<Option<Box<(String, H0, H0)>>> = const { RefCell::new(None) };
 }
 
 /// One continuation world: deal, apply the plan, play `rounds`, score.
@@ -712,7 +712,7 @@ pub fn rounds_look_world(
 ) -> Result<f32, String> {
     CACHED_QUICK.with(|slot| {
         let mut g = slot.borrow_mut();
-        if g.as_ref().map(|(s, _, _)| s.as_str()) != Some(spec) {
+        if g.as_ref().map(|b| b.0.as_str()) != Some(spec) {
             let h = cached_h0(spec)?;
             let mut q = h
                 .roundbot
@@ -721,9 +721,9 @@ pub fn rounds_look_world(
                 .clone();
             q.capture_line = true;
             q.threads = 1;
-            *g = Some((spec.to_string(), h, q));
+            *g = Some(Box::new((spec.to_string(), h, q)));
         }
-        let Some((_, h, q)) = g.as_mut() else {
+        let Some((_, h, q)) = g.as_deref_mut() else {
             unreachable!();
         };
         let me = acting_player(origin);
