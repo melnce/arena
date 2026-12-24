@@ -1,0 +1,173 @@
+.seat {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: calc(16 * var(--u)) auto auto auto calc(16 * var(--u));
+  align-items: center;
+  gap: calc(1.6 * var(--u));
+  --leader: calc(12.4 * var(--u));
+  --orb: max(40px, calc(7.6 * var(--u)));
+}
+.seat[data-side="top"] {
+  margin: calc(0.5 * var(--u)) 0 calc(0.6 * var(--u));
+}
+.seat[data-side="bottom"] {
+  --leader: calc(11 * var(--u));
+  margin: 0 0 calc(0.2 * var(--u));
+}
+[data-hands="open"] .seat {
+  --leader: calc(9.2 * var(--u));
+  --orb: max(38px, calc(6.8 * var(--u)));
+}
+
+.leader {
+  position: relative;
+  width: var(--leader);
+  height: var(--leader);
+  cursor: pointer;
+}
+/* Aiming at a leader should not need precision. */
+.leader::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--u)) calc(-3 * var(--u));
+}
+.leader-portrait {
+  position: absolute;
+  inset: 7%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--glass-deep);
+}
+.leader-portrait .craft-glyph {
+  position: absolute;
+  inset: 20%;
+  color: var(--glass-light);
+}
+.leader-ring {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  rotate: -90deg;
+}
+.leader-ring-track {
+  stroke: #14181c;
+  stroke-width: 8;
+}
+.leader-ring-health {
+  stroke: #e0525c;
+  stroke-width: 5;
+  transition: stroke-dasharray 0.35s ease-out;
+}
+.seat[data-active] .leader-ring-track {
+  stroke: var(--brass-deep);
+}
+
+.leader-health {
+  position: absolute;
+  left: 50%;
+  bottom: -9%;
+  translate: -50% 0;
+  min-width: calc(var(--leader) * 0.46);
+  padding: 0.04em 0.28em 0.08em;
+  text-align: center;
+  border-radius: 0.3em;
+  background: linear-gradient(#cf4450, #7c1b27);
+  box-shadow: 0 0 0 calc(0.22 * var(--u)) #d9bd80, 0 0 0 calc(0.36 * var(--u)) #1d150a, 0 calc(0.4 * var(--u)) calc(0.8 * var(--u)) rgb(0 0 0 / 0.5);
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(var(--leader) * 0.34);
+  line-height: 1;
+}
+.leader-health b {
+  display: block;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  animation: pop 0.28s ease-out;
+}
+.seat-name {
+  justify-self: end;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  line-height: 1;
+  text-shadow: 0 1px 3px #000;
+}
+.leader[data-barrier] .leader-portrait {
+  box-shadow: 0 0 0 calc(0.5 * var(--u)) #7fe6ff, 0 0 calc(2 * var(--u)) calc(0.6 * var(--u)) rgb(90 210 255 / 0.7);
+}
+.leader[data-target]::after {
+  content: "";
+  position: absolute;
+  inset: calc(-0.8 * var(--u));
+  border-radius: 50%;
+  border: calc(0.5 * var(--u)) dashed var(--aim);
+  animation: breathe 1s ease-in-out infinite;
+}
+
+.orb {
+  position: relative;
+  width: var(--orb);
+  height: var(--orb);
+  color: #241803;
+  touch-action: none;
+}
+.orb-shape {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.orb-shape path {
+  fill: var(--evolve);
+  stroke: #fbe3a2;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.orb[data-kind="super"] {
+  color: #fff;
+}
+.orb[data-kind="super"] path {
+  fill: #7443dd;
+  stroke: #d9c4ff;
+}
+.orb-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  line-height: 1;
+}
+.orb-face b {
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(var(--orb) * 0.44);
+  line-height: 0.86;
+  animation: pop 0.24s ease-out;
+}
+.orb-face small {
+  font-family: var(--text);
+  font-weight: 700;
+  font-size: max(9.5px, calc(var(--orb) * 0.155));
+  line-height: 1;
+}
+/* Locked: unlit glass with the turns left. Once open it keeps its colour, even at 0. */
+.orb[data-locked] {
+  color: var(--bone-2);
+}
+.orb[data-locked] path {
+  fill: var(--stone-2);
+  stroke: var(--evolve);
+}
+.orb[data-locked][data-kind="super"] path {
+  stroke: var(--super);
+}
+.orb[data-usable] svg {
+  filter: drop-shadow(0 0 calc(0.8 * var(--u)) var(--evolve));
+}
+.orb[data-usable][data-kind="super"] svg {
+  filter: drop-shadow(0 0 calc(0.8 * var(--u)) var(--super));
+}
+.orb[data-aiming] {
+  scale: 1.12;
+}

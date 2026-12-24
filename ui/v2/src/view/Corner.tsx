@@ -1,0 +1,58 @@
+/** Crests and counts of one player. */
+import { lookupText } from "../../../src/catalog.ts";
+import type { SeatView } from "../model/table.ts";
+import { CrestArt } from "./art.tsx";
+import { Icon, type IconName } from "./glyphs.tsx";
+
+const CREST_SLOTS = 5;
+
+export function Corner({ seat, side }: { seat: SeatView; side: "top" | "bottom" }) {
+  const { counts, craftCounter } = seat;
+  return (
+    <div class="corner" data-side={side}>
+      <div class="crests">
+        {Array.from({ length: CREST_SLOTS }, (_, i) => {
+          const crest = seat.crests[i];
+          if (!crest) return <span key={i} class="crest crest--empty" />;
+          const name = lookupText(crest.id).name;
+          return (
+            <span
+              key={crest.id}
+              class="crest"
+              data-ref={crest.ref}
+              data-crest={crest.id}
+              role="img"
+              aria-label={`${name}${crest.countdown != null ? `, countdown ${crest.countdown}` : ""}${crest.faith != null ? `, faith ${crest.faith}` : ""}`}
+            >
+              <span class="crest-art">
+                <CrestArt id={crest.id} />
+              </span>
+              {crest.countdown != null && <b class="crest-countdown">{Math.max(0, crest.countdown)}</b>}
+              {crest.faith != null && <b class="crest-faith">{Math.max(0, crest.faith)}</b>}
+            </span>
+          );
+        })}
+      </div>
+      {craftCounter && (
+        <span class="craft-counter">
+          {craftCounter.label} <b>{craftCounter.value}</b>
+        </span>
+      )}
+      <div class="counts">
+        <Count icon="hand" label="Hand" value={counts.hand} />
+        <Count icon="deck" label="Deck" value={counts.deck} low={counts.deck <= 5} />
+        <Count icon="cemetery" label="Cemetery" value={counts.cemetery} />
+        <Count icon="shadows" label="Shadows" value={counts.shadows} />
+      </div>
+    </div>
+  );
+}
+
+function Count(props: { icon: IconName; label: string; value: number; low?: boolean }) {
+  return (
+    <span class="count" title={props.label} data-low={props.low || undefined} data-count={props.label}>
+      <Icon name={props.icon} />
+      <b aria-label={`${props.label} ${props.value}`}>{props.value}</b>
+    </span>
+  );
+}

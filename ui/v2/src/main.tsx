@@ -1,0 +1,99 @@
+/** Boot: engine, cards and decks, then the screen. */
+import { render } from "preact";
+import init from "../../pkg/arena_wasm.js";
+import { initCaptures } from "../../src/captures.ts";
+import { loadCatalog } from "../../src/catalog.ts";
+import { readShareParams } from "../../src/share.ts";
+import { installAudioUnlock } from "../../src/sound.ts";
+import { allDecks, deckById, loadDecks } from "./app/decks.ts";
+import { exposeDebug } from "./app/debug.ts";
+import { Match } from "./app/match.ts";
+import { Review } from "./app/review.ts";
+import { createSettings, type SettingsStore } from "./app/settings.ts";
+import { bindHotkeys } from "./input/hotkeys.ts";
+import { bindPointer } from "./input/pointer.ts";
+import { bindEffects } from "./view/effects.ts";
+import { App } from "./view/App.tsx";
+import { createScreen, type App as AppHandles } from "./view/context.ts";
+import "./styles/index.css";
+
+async function boot(root: HTMLElement): Promise<void> {
+  initCaptures();
+  installAudioUnlock();
+  await init();
+  await loadCatalog();
+  await loadDecks();
+
+  const settings = createSettings();
+  chooseDecks(settings);
+  const screen = createScreen();
+  const match = new Match(settings);
+  const review = new Review();
+  const app: AppHandles = {
+    match,
+    settings,
+    review,
+    screen,
+    toast: (message) => screen.set({ toast: message }),
+  };
+  match.onError = app.toast;
+  clearReviewOnNewMatch(app);
+  bindPointer(root, app);
+  bindHotkeys(app);
+  bindEffects(app);
+  exposeDebug(app);
+  window.addEventListener("arena-bot-backend", () => match.refresh());
+  settings.subscribe(() => void probeWhenAskedFor(app));
+  void match.server.probe();
+  root.replaceChildren(); // the loading note
+  render(<App app={app} />, root);
+  openSharedMatch(app);
+}
+
+/** Decks from a shared link, else the last ones used, else the first two offered. */
+function chooseDecks(settings: SettingsStore): void {
+  const share = readShareParams();
+  const { deckA, deckB } = settings.get();
+  const [first, second] = allDecks();
+  settings.set({
+    deckA: [share.deckA, deckA].find((id) => id && deckById(id)) ?? first?.id ?? "",
+    deckB: [share.deckB, deckB].find((id) => id && deckById(id)) ?? second?.id ?? first?.id ?? "",
+    ...(share.mode ? { mode: share.mode } : {}),
+  });
+}
+
+/** A link that names a seed and both decks opens that match. */
+function openSharedMatch({ match, toast }: AppHandles): void {
+  const share = readShareParams();
+  if (!share.seed || !share.deckA || !share.deckB) return;
+  try {
+    match.startFromSettings(BigInt(share.seed));
+  } catch (err) {
+    toast(`That link does not open a match: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+function clearReviewOnNewMatch({ match, review }: AppHandles): void {
+  let session = match.session;
+  match.state.subscribe(() => {
+    if (match.session === session) return;
+    session = match.session;
+    // Opening a reviewed turn also changes the session; its review stays available.
+    if (session?.cfg.mode === "vs-bot") review.clear();
+  });
+}
+
+let serverWanted: boolean | null = null;
+async function probeWhenAskedFor({ match, settings }: AppHandles): Promise<void> {
+  const wanted = settings.get().localServer;
+  if (serverWanted === wanted) return;
+  serverWanted = wanted;
+  await match.server.probe();
+}
+
+const root = document.getElementById("app");
+if (root) {
+  boot(root).catch((err: unknown) => {
+    root.textContent = `Arena could not start: ${err instanceof Error ? err.message : String(err)}`;
+  });
+}

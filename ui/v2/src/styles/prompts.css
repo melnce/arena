@@ -1,0 +1,283 @@
+/* Never over anything you may have to choose. Only its buttons take the pointer. */
+.ribbon {
+  /* Centred in its row without making the row taller. */
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  z-index: 32;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  padding: calc(0.7 * var(--u)) calc(0.9 * var(--u)) calc(0.7 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--edge), var(--shadow);
+  white-space: nowrap;
+  animation: fade 0.12s ease-out;
+}
+.ribbon-text {
+  font-family: var(--title);
+  font-weight: 600;
+  font-size: var(--text-l);
+  line-height: 1.1;
+}
+.ribbon .button {
+  border-radius: calc(4 * var(--u));
+  pointer-events: auto;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: calc(2 * var(--u));
+  background: rgb(12 15 18 / 0.6);
+  animation: fade 0.14s ease-out;
+}
+.dialog-body {
+  display: grid;
+  justify-items: center;
+  gap: calc(1.8 * var(--u));
+  max-width: 100%;
+  max-height: 100%;
+  min-width: min(calc(60 * var(--u)), 100%);
+  padding: calc(2.4 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  background: var(--stone-1);
+  box-shadow: 0 0 0 1px var(--edge), var(--shadow);
+  overflow: auto;
+  touch-action: pan-y;
+}
+.dialog-body--wide {
+  width: min(calc(124 * var(--u)), 100%);
+}
+.dialog h1 {
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(9 * var(--u));
+  line-height: 0.95;
+}
+.dialog h2 {
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-xl);
+  line-height: 1.05;
+  text-align: center;
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: calc(1 * var(--u));
+}
+
+/* You pick an effect by looking at the table: the question lies over the hand, the fields stay clear. */
+.dialog[data-choice="effects"] {
+  place-items: end center;
+  padding-bottom: calc(1 * var(--u));
+  background: none;
+  pointer-events: none;
+}
+.dialog[data-choice="effects"] .dialog-body {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+  width: min(calc(84 * var(--u)), 100%);
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+  pointer-events: auto;
+}
+.dialog[data-choice="effects"] h2 {
+  justify-self: start;
+}
+.dialog[data-choice="effects"] .dialog-actions {
+  grid-area: 1 / 2;
+}
+.choice-list {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: calc(0.9 * var(--u));
+  width: 100%;
+}
+.choice-option {
+  padding: calc(1.5 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(0.8 * var(--u));
+  background: var(--stone-2);
+  box-shadow: inset 0 0 0 1px var(--stone-4);
+  text-align: left;
+  font-size: max(15px, calc(1.9 * var(--u)));
+  line-height: 1.3;
+  transition: background 0.12s, box-shadow 0.12s;
+}
+.choice-option:hover {
+  background: var(--stone-3);
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+.choice-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(1.4 * var(--u));
+}
+.choice-card {
+  position: relative;
+  width: calc(20 * var(--u));
+  aspect-ratio: 530 / 687;
+  transition: translate 0.12s;
+}
+.choice-card:hover {
+  translate: 0 calc(-0.8 * var(--u));
+}
+
+/* The opening hand lies on the table, not in a box. */
+.dialog--hand .dialog-body,
+.dialog--result .dialog-body {
+  background: none;
+  box-shadow: none;
+}
+.dialog--hand {
+  --card-w: min(calc(25 * var(--u)), 21vw);
+  --card-h: calc(var(--card-w) / 0.7715);
+  background: rgb(12 15 18 / 0.72);
+}
+.dialog--hand p {
+  margin-top: calc(-1.2 * var(--u));
+  color: var(--bone-2);
+}
+.table[data-opening] .hand {
+  visibility: hidden;
+}
+.opening-cards {
+  display: flex;
+  gap: calc(1.8 * var(--u));
+}
+.opening-card {
+  position: relative;
+  width: var(--card-w);
+  height: var(--card-h);
+  transition: translate 0.14s, filter 0.14s;
+}
+.opening-card[aria-pressed="true"] {
+  translate: 0 calc(-1.4 * var(--u));
+}
+.opening-card[aria-pressed="true"] .card-image img {
+  filter: brightness(0.45) saturate(0.5);
+}
+.opening-swap {
+  position: absolute;
+  inset: 40% 6% auto;
+  padding: 0.5em 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4em;
+  border-radius: 0.5em;
+  background: var(--brass);
+  color: #21190a;
+  font-weight: 700;
+}
+
+.dialog--result {
+  background: radial-gradient(closest-side, rgb(12 15 18 / 0.86), rgb(12 15 18 / 0.55));
+}
+.dialog--result p {
+  margin-top: calc(-1.4 * var(--u));
+  font-size: var(--text-l);
+  color: var(--bone-2);
+}
+.dialog--result[data-won="true"] h1 {
+  color: var(--brass-bright);
+}
+
+.deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(150px, calc(26 * var(--u))), 1fr));
+  gap: calc(0.9 * var(--u));
+  width: 100%;
+}
+.deck-tile {
+  position: relative;
+  overflow: hidden;
+  min-height: max(48px, calc(7 * var(--u)));
+  padding: 0 calc(1.2 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(0.9 * var(--u));
+  border-radius: calc(0.7 * var(--u));
+  background: linear-gradient(90deg, var(--glass-deep), var(--stone-2) 85%);
+  text-align: left;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.deck-tile .craft-glyph {
+  position: relative;
+  flex: none;
+  width: calc(3.4 * var(--u));
+  color: var(--glass-light);
+  stroke-width: 3;
+}
+.deck-tile span {
+  position: relative;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+}
+.deck-tile:hover {
+  filter: brightness(1.2);
+}
+.deck-tile[aria-pressed="true"] {
+  box-shadow: 0 0 0 2.5px var(--brass-bright);
+}
+
+.review {
+  justify-items: stretch;
+}
+.review-progress {
+  text-align: center;
+  color: var(--bone-2);
+}
+.review-rows {
+  overflow: auto;
+  max-height: calc(56 * var(--v));
+}
+.review table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.3;
+}
+.review th {
+  position: sticky;
+  top: 0;
+  background: var(--stone-1);
+  text-align: left;
+  color: var(--bone-3);
+}
+.review th,
+.review td {
+  padding: 0.55em 0.7em;
+  vertical-align: top;
+}
+.review td {
+  border-top: 1px solid var(--stone-3);
+}
+.review td small {
+  display: block;
+  color: var(--bone-3);
+}
+.review tr[data-expensive] td:nth-child(-n + 2) {
+  color: var(--down);
+  font-weight: 700;
+}
+
+/* The result put aside, to look at the final table. */
+.result-tab {
+  position: fixed;
+  left: 50%;
+  bottom: calc(3 * var(--u));
+  z-index: 50;
+  translate: -50% 0;
+  box-shadow: var(--shadow);
+}

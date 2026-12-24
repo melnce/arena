@@ -1,0 +1,173 @@
+.hand {
+  position: relative;
+  --room: calc(100vw - 2 * var(--side) - 2 * var(--u));
+  --step: min(calc(var(--card-w) + 0.7 * var(--u)), calc((var(--room) - var(--card-w)) / var(--gaps)));
+  width: 100%;
+  height: calc(var(--card-h) + 0.8 * var(--u));
+  display: flex;
+  justify-content: center;
+}
+
+.card {
+  position: relative;
+  flex: none;
+  width: var(--card-w);
+  height: var(--card-h);
+  z-index: var(--i);
+  cursor: pointer;
+  transition: translate 0.12s ease-out;
+  animation: card-in 0.24s ease-out;
+}
+.card + .card {
+  margin-left: calc(var(--step) - var(--card-w));
+}
+@media (hover: hover) {
+  .card:hover {
+    z-index: 30;
+    translate: 0 calc(-1.6 * var(--u));
+  }
+  .hand > .card:not(:last-child):hover .stat--defense {
+    right: -0.4%;
+  }
+  .hand[data-side="top"] .card:hover {
+    translate: 0 calc(0.8 * var(--u));
+  }
+}
+
+/* Playable: a line of light around the card's own outline. */
+.card::before {
+  content: "";
+  position: absolute;
+  /* The picture has clear margins; this is the printed frame. */
+  inset: 7.6% 10% 8.8% 8.4%;
+  border-radius: calc(0.7 * var(--u));
+}
+.card[data-glow="ready"]::before,
+.card[data-glow="special"]::before {
+  box-shadow: 0 0 0 calc(0.32 * var(--u)) var(--light), 0 0 calc(1.5 * var(--u)) calc(0.35 * var(--u)) var(--light);
+}
+.card[data-glow="ready"] {
+  --light: var(--go);
+}
+.card[data-glow="special"] {
+  --light: var(--special);
+}
+.card[data-dragging] {
+  opacity: 0.35;
+}
+
+/* The current numbers sit exactly on the printed ones. */
+.card .stat,
+.opening-card .stat,
+.drag-card .stat {
+  --size: calc(var(--card-w) * 0.255);
+}
+.card .stat--cost,
+.opening-card .stat--cost,
+.drag-card .stat--cost {
+  --size: calc(var(--card-w) * 0.222);
+}
+.stat--cost {
+  left: 0.4%;
+  top: 5.2%;
+  isolation: isolate;
+}
+.stat--cost::before {
+  border-radius: 50%;
+  background: linear-gradient(160deg, #4fc274, var(--cost) 55%, #0f4a26);
+  box-shadow: 0 0 0 calc(var(--size) * 0.06) #e4d3a4, 0 0 0 calc(var(--size) * 0.085) #2a2010;
+}
+.card .stat--attack,
+.opening-card .stat--attack,
+.drag-card .stat--attack {
+  left: -0.4%;
+  bottom: 0.9%;
+}
+.card .stat--defense,
+.opening-card .stat--defense,
+.drag-card .stat--defense {
+  right: -0.4%;
+  bottom: 0.9%;
+}
+/* In a full hand the next card covers the right edge, so the number moves into the part you see. */
+.hand > .card:not(:last-child) .stat--defense {
+  right: max(-0.4%, calc(var(--card-w) - var(--step) + 0.3 * var(--u)));
+  transition: right 0.12s ease-out;
+}
+
+.card-spellboost {
+  position: absolute;
+  left: 3%;
+  top: 25%;
+  width: calc(var(--card-w) * 0.18);
+  height: calc(var(--card-w) * 0.18);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #3a54c9;
+  box-shadow: 0 0 0 1.5px #c9d3ff;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(var(--card-w) * 0.13);
+  line-height: 1;
+}
+
+.card-fuse {
+  position: absolute;
+  inset: auto 24% -0.2em;
+  padding: 0.2em 0 0.25em;
+  text-align: center;
+  border-radius: 1em;
+  background: var(--brass);
+  color: #21190a;
+  font-family: var(--text);
+  font-weight: 700;
+  font-size: var(--text-s);
+  line-height: 1;
+  box-shadow: 0 0 0 1.5px #1c1508;
+}
+.card[data-fuse]:not([data-glow="ready"], [data-glow="special"])::before {
+  box-shadow: 0 0 0 calc(0.32 * var(--u)) var(--brass);
+}
+
+.card-check {
+  position: absolute;
+  inset: 34% auto auto 50%;
+  translate: -50% 0;
+  width: 2.6em;
+  height: 2.6em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--go);
+  color: #08311c;
+}
+.card[data-picked] {
+  translate: 0 calc(-2.4 * var(--u));
+}
+
+/* A hidden hand is only a count; it needs no room of its own. */
+.hand[data-hidden] {
+  --back-h: calc(9.5 * var(--u));
+  position: absolute;
+  top: calc(1.4 * var(--u));
+  left: 0;
+  width: auto;
+  height: var(--back-h);
+  justify-content: flex-start;
+}
+.card-back {
+  flex: none;
+  width: calc(var(--back-h) * 0.74);
+  height: var(--back-h);
+  border-radius: calc(0.5 * var(--u));
+  border: calc(0.3 * var(--u)) solid var(--brass-deep);
+  background:
+    linear-gradient(45deg, transparent 47%, rgb(199 162 90 / 0.55) 47% 53%, transparent 53%) 0 0 / calc(1.8 * var(--u)) calc(1.8 * var(--u)),
+    linear-gradient(-45deg, transparent 47%, rgb(199 162 90 / 0.55) 47% 53%, transparent 53%) 0 0 / calc(1.8 * var(--u)) calc(1.8 * var(--u)),
+    linear-gradient(160deg, #2f4a63, #1b2a3a);
+  box-shadow: -2px 0 6px rgb(0 0 0 / 0.4);
+}
+.card-back + .card-back {
+  margin-left: calc(var(--back-h) * -0.41);
+}

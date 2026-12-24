@@ -1,0 +1,378 @@
+/** Pure view model: position + what the player is doing → everything the table shows. */
+import { getCatalog, lookupText } from "../../../src/catalog.ts";
+import { badgeCost, cardHasSpellboost, conditionGateMet, usablePp } from "../../../src/info.ts";
+import type { Session } from "../../../src/session.ts";
+import type { CardInstance, PlayerId } from "../../../src/types.ts";
+import type { Deck } from "../app/decks.ts";
+import type { Touch } from "./actions.ts";
+import { choiceDialog, choicePrompt, type ChoiceDialog, type Prompt } from "./prompts.ts";
+import { crestRef, evolveRef, fieldRef, handRef, leaderRef, otherSeat, type Ref } from "./refs.ts";
+import type { Phase, Snapshot } from "./snapshot.ts";
+
+/** Green: go. Yellow: a condition is met, an Enhance or alternate form applies, or followers only. */
+export type Glow = "none" | "ready" | "special";
+export type Tone = "base" | "up" | "down";
+
+export type HandCard = {
+  ref: Ref;
+  uid: number;
+  card: string;
+  name: string;
+  faceDown: boolean;
+  cost: number;
+  costTone: Tone;
+  stats: Stats | null;
+  spellboost: number | null;
+  glow: Glow;
+  canFuse: boolean;
+  marked: boolean;
+  target: boolean;
+  picked: boolean;
+};
+
+export type Stats = { attack: number; defense: number; attackTone: Tone; defenseTone: Tone };
+
+export type FieldState =
+  | "ward" | "barrier" | "ambush" | "aura" | "intimidate" | "indestructible" | "locked";
+export type Ability = "bane" | "drain" | "lastWords" | "ongoing";
+
+export type FieldCard = {
+  ref: Ref;
+  uid: number;
+  card: string;
+  name: string;
+  follower: boolean;
+  form: "base" | "evolved" | "super";
+  stats: Stats | null;
+  /** Countdown, clues, sigils or a card's own counter, on amulets. */
+  counter: number | null;
+  glow: Glow;
+  canEngage: boolean;
+  aiming: boolean;
+  target: boolean;
+  picked: boolean;
+  states: FieldState[];
+  abilities: Ability[];
+};
+
+export type EvolveOrb = {
+  ref: Ref;
+  superEvolve: boolean;
+  points: number;
+  /** Own turns until it unlocks; 0 once it is open. */
+  unlocksIn: number;
+  usable: boolean;
+  aiming: boolean;
+};
+
+export type CrestView = { ref: Ref; id: string; countdown: number | null; faith: number | null };
+
+export type BonusPp = {
+  early: boolean;
+  late: boolean;
+  tier: "early" | "late";
+  active: boolean;
+  available: boolean;
+};
+
+export type SeatView = {
+  seat: PlayerId;
+  name: string;
+  craft: string;
+  ace: string | null;
+  active: boolean;
+  health: number;
+  healthMax: number;
+  barrier: boolean;
+  target: boolean;
+  hand: HandCard[];
+  handHidden: boolean;
+  field: FieldCard[];
+  evolve: EvolveOrb;
+  superEvolve: EvolveOrb;
+  pp: number;
+  ppMax: number;
+  bonus: BonusPp | null;
+  counts: { hand: number; deck: number; cemetery: number; shadows: number };
+  craftCounter: { label: string; value: number } | null;
+  crests: CrestView[];
+};
+
+export type Outcome = { title: string; reason: string; won: boolean | null };
+
+export type TableView = {
+  phase: Phase;
+  turn: number;
+  top: SeatView;
+  bottom: SeatView;
+  /** The player at this screen may act now. */
+  yourMove: boolean;
+  prompt: Prompt | null;
+  dialog: ChoiceDialog | null;
+  mulligan: { seat: PlayerId; name: string; goesFirst: boolean; hand: HandCard[]; swaps: number } | null;
+  outcome: Outcome | null;
+};
+
+export type TableInput = {
+  session: Session;
+  snap: Snapshot;
+  touch: Touch;
+  /** What is being aimed right now: an attacker or an evolve orb. */
+  aiming: Ref | null;
+  decks: Record<PlayerId, Deck>;
+  flipToActive: boolean;
+};
+
+export function buildTable(input: TableInput): TableView {
+  const { session, snap, touch, aiming } = input;
+  const { mode, humanSide } = session.cfg;
+  const bottomSeat: PlayerId =
+    mode === "vs-bot" ? humanSide : mode === "hotseat" && input.flipToActive ? snap.acting : "a";
+  const yourMove = mode === "hotseat" || (mode === "vs-bot" && snap.acting === humanSide);
+  const targets = new Set<Ref>(
+    aiming ? (touch.aim.get(aiming)?.keys() ?? []) : yourMove ? touch.choose.keys() : [],
+  );
+  const bottom = seatView(input, bottomSeat, targets, yourMove);
+  const top = seatView(input, otherSeat(bottomSeat), targets, yourMove);
+  const acting = bottom.seat === snap.acting ? bottom : top;
+  return {
+    phase: snap.phase,
+    turn: snap.full.turn,
+    top,
+    bottom,
+    yourMove: yourMove && snap.phase !== "terminal",
+    prompt: aiming
+      ? { text: aimingText(aiming, snap), place: "hand", confirm: null, undo: false, cancel: true }
+      : snap.choice && yourMove
+        ? choicePrompt(snap, touch.confirm != null)
+        : null,
+    dialog: snap.choice && yourMove ? choiceDialog(snap, touch.confirm != null) : null,
+    mulligan:
+      snap.phase === "mulligan" && yourMove
+        ? {
+            seat: acting.seat,
+            name: acting.name,
+            goesFirst: snap.full.first === acting.seat,
+            hand: acting.hand,
+            swaps: session.mulliganSwap.filter(Boolean).length,
+          }
+        : null,
+    outcome: outcome(input),
+  };
+}
+
+function aimingText(aiming: Ref, snap: Snapshot): string {
+  if (aiming.startsWith("super")) return "Super-evolve which follower?";
+  if (aiming.startsWith("evolve")) return "Evolve which follower?";
+  const [, player, slot] = aiming.split(":");
+  const attacker = snap.full.players[player as PlayerId].field[Number(slot)];
+  return `${attacker?.name ?? "This follower"} attacks…`;
+}
+
+export function seatName(session: Session, seat: PlayerId): string {
+  const { mode, humanSide } = session.cfg;
+  if (mode === "vs-bot") return seat === humanSide ? "You" : "Bot";
+  if (mode === "watch") return seat === "a" ? "Bot A" : "Bot B";
+  return seat === "a" ? "Blue" : "Red";
+}
+
+function outcome({ session, snap }: TableInput): Outcome | null {
+  if (snap.phase !== "terminal") return null;
+  const { winner, players } = snap.full;
+  if (!winner) return { title: "Draw", reason: "Both leaders fell", won: null };
+  const loser = players[otherSeat(winner)];
+  const reason = loser.leader_defense > 0 && loser.deck.length === 0 ? "Deck-out" : "Lethal";
+  if (session.cfg.mode === "vs-bot") {
+    const won = winner === session.cfg.humanSide;
+    return { title: won ? "You win" : "The bot wins", reason, won };
+  }
+  return { title: `${seatName(session, winner)} wins`, reason, won: null };
+}
+
+function seatView(
+  { session, snap, touch, aiming, decks }: TableInput,
+  seat: PlayerId,
+  targets: Set<Ref>,
+  yourMove: boolean,
+): SeatView {
+  const p = snap.full.players[seat];
+  const info = snap.info[seat];
+  const { mode, humanSide, hideBotHand } = session.cfg;
+  const handHidden = mode === "vs-bot" && hideBotHand && seat !== humanSide;
+  const picked = new Set(snap.choice?.picked ?? []);
+  const mayAct = yourMove && snap.acting === seat;
+  const orb = (superEvolve: boolean): EvolveOrb => {
+    const ref = evolveRef(seat, superEvolve);
+    const open = superEvolve ? info.super_evolve_unlocked : info.evolve_unlocked;
+    return {
+      ref,
+      superEvolve,
+      points: superEvolve ? p.sep : p.ep,
+      unlocksIn: open ? 0 : superEvolve ? info.super_evolve_unlock_in : info.evolve_unlock_in,
+      usable: mayAct && (touch.aim.get(ref)?.size ?? 0) > 0,
+      aiming: aiming === ref,
+    };
+  };
+  return {
+    seat,
+    name: seatName(session, seat),
+    craft: decks[seat].craft,
+    ace: decks[seat].ace,
+    active: snap.phase !== "terminal" && snap.acting === seat,
+    health: p.leader_defense,
+    healthMax: p.leader_max,
+    barrier: !!info.has_leader_barrier || p.leader_mods.some((m) => m.damage_cap != null),
+    target: targets.has(leaderRef(seat)),
+    handHidden,
+    hand: p.hand.map((inst, pos) => {
+      const ref = handRef(seat, pos);
+      const about = snap.hand[seat].find((h) => h.pos === pos);
+      const playable = touch.play.has(ref);
+      const special = conditionGateMet(about?.gates) || (!!about?.form && about.form !== "normal");
+      const cost = badgeCost(about, inst.cost);
+      return {
+        ref,
+        uid: inst.id,
+        card: inst.card,
+        name: inst.name,
+        faceDown: handHidden,
+        cost,
+        costTone: special ? "base" : tone(inst.base_cost - cost),
+        stats: statsOf(inst),
+        spellboost:
+          inst.spellboost_count >= 1 && cardHasSpellboost(inst, lookupText(inst.card).tags)
+            ? inst.spellboost_count
+            : null,
+        glow: !playable ? "none" : special ? "special" : "ready",
+        canFuse: touch.fuse.has(ref),
+        marked: snap.phase === "mulligan" && snap.acting === seat && !!session.mulliganSwap[pos],
+        target: targets.has(ref),
+        picked: picked.has(ref),
+      };
+    }),
+    field: p.field.flatMap((inst, slot) => {
+      if (!inst) return [];
+      const ref = fieldRef(seat, slot);
+      const about = snap.board[seat].find((b) => b.slot === slot);
+      const attacks = (touch.aim.get(ref)?.size ?? 0) > 0;
+      const followersOnly = !!(about?.rush_only || about?.followers_only_this_turn);
+      const earth = p.earth_slot === slot ? p.earth : null;
+      return [
+        {
+          ref,
+          uid: inst.id,
+          card: inst.card,
+          name: inst.name,
+          follower: inst.kind === "follower",
+          form: inst.super_evolved ? "super" : inst.evolved ? "evolved" : "base",
+          stats: statsOf(inst),
+          counter: inst.kind === "follower" ? null : counterOf(inst, earth),
+          glow: !attacks ? "none" : followersOnly ? "special" : "ready",
+          canEngage: touch.engage.has(ref),
+          aiming: aiming === ref,
+          target: targets.has(ref),
+          picked: picked.has(ref),
+          states: fieldStates(inst, about?.cannot_attack_reason === "Cannot attack."),
+          abilities: abilitiesOf(inst),
+        } satisfies FieldCard,
+      ];
+    }),
+    evolve: orb(false),
+    superEvolve: orb(true),
+    pp: usablePp(p.pp, p.bonus_pp.active),
+    ppMax: p.pp_max,
+    bonus: p.is_second
+      ? {
+          early: p.bonus_pp.early_charge,
+          late: p.bonus_pp.late_charge,
+          tier: p.turns_taken < 5 || snap.full.turn <= 5 ? "early" : "late",
+          active: p.bonus_pp.active,
+          available: mayAct && touch.bonusPp != null,
+        }
+      : null,
+    counts: {
+      hand: p.hand.length,
+      deck: p.deck.length,
+      cemetery: p.cemetery.length,
+      shadows: p.shadows,
+    },
+    craftCounter: craftCounter(decks[seat].craft, p.combo, p.rally),
+    crests: p.crests.map((c, i) => ({
+      ref: crestRef(seat, i),
+      id: c.id,
+      countdown: c.countdown,
+      faith: c.faith ? p.faith : null,
+    })),
+  };
+}
+
+function craftCounter(craft: string, combo: number, rally: number): SeatView["craftCounter"] {
+  if (craft === "forestcraft") return { label: "Combo", value: combo };
+  if (craft === "swordcraft") return { label: "Rally", value: rally };
+  return null;
+}
+
+function tone(better: number): Tone {
+  return better > 0 ? "up" : better < 0 ? "down" : "base";
+}
+
+/** Attack against the printed value; defense shows damage first, then buffs. */
+function statsOf(inst: CardInstance): Stats | null {
+  if (inst.kind !== "follower") return null;
+  const printed = getCatalog(inst.card);
+  const text = lookupText(inst.card);
+  const attack = printed?.attack ?? text.attack ?? inst.attack;
+  const defense = printed?.defense ?? text.defense ?? inst.defense;
+  return {
+    attack: inst.attack,
+    defense: inst.defense,
+    attackTone: tone(inst.attack - attack),
+    defenseTone: inst.defense < inst.max_defense ? "down" : inst.defense > defense ? "up" : "base",
+  };
+}
+
+function counterOf(inst: CardInstance, earth: number | null): number | null {
+  if (inst.countdown != null) return inst.countdown;
+  if ((inst.clue_count ?? 0) > 0) return inst.clue_count ?? null;
+  if (earth != null) return earth;
+  for (const key of ["X", "Y", "Z"]) {
+    const value = inst.vars?.[key];
+    if (typeof value === "number") return value;
+  }
+  return null;
+}
+
+function fieldStates(inst: CardInstance, cannotAttack: boolean): FieldState[] {
+  const has = new Set(inst.traits);
+  const states: FieldState[] = [];
+  if (has.has("ward")) states.push("ward");
+  if (has.has("barrier")) states.push("barrier");
+  if (has.has("ambush") || inst.flags?.ambush_active) states.push("ambush");
+  if (has.has("aura")) states.push("aura");
+  if (has.has("intimidate")) states.push("intimidate");
+  if (has.has("cantBeDestroyedByAbilities") || has.has("cantBeDestroyed")) states.push("indestructible");
+  if (cannotAttack || has.has("cantAttack")) states.push("locked");
+  return states;
+}
+
+function abilitiesOf(inst: CardInstance): Ability[] {
+  const traits = new Set(inst.traits);
+  const tags = new Set(inst.printed_tags.map((t) => t.toLowerCase()));
+  const text = lookupText(inst.card);
+  const printed = new Set((text.tags ?? []).map((t) => t.toLowerCase()));
+  const abilities: Ability[] = [];
+  if (traits.has("bane")) abilities.push("bane");
+  if (traits.has("drain")) abilities.push("drain");
+  if (tags.has("lastwords") || (inst.granted ?? []).some((a) => a.on === "lastWords")) {
+    abilities.push("lastWords");
+  }
+  if (
+    tags.has("ongoing") ||
+    tags.has("static") ||
+    printed.has("ongoing") ||
+    /ongoing/i.test(text.text)
+  ) {
+    abilities.push("ongoing");
+  }
+  return abilities;
+}

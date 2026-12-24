@@ -1,0 +1,208 @@
+/* Small screens and upright screens. Everything else scales by itself. */
+
+/* Phones, either way round: fewer words, counts in two rows. */
+@media (max-height: 520px), (max-width: 600px) {
+  .orb-face small,
+  .icon-button small,
+  .tools-note,
+  .pp-value small {
+    display: none;
+  }
+  .counts {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 8px;
+    padding: 4px 7px;
+  }
+  .dial-button small {
+    max-width: 4.2em;
+    line-height: 1;
+  }
+}
+
+/* A phone on its side: the table keeps the width, reading happens on demand. */
+@media (max-height: 520px) {
+  .column {
+    padding: 6px;
+  }
+  .feed ol {
+    display: none;
+  }
+  .tools {
+    --gap: 4px;
+    grid-template-columns: auto auto;
+    align-self: flex-end;
+    min-height: 0;
+  }
+  .tools-row {
+    display: contents;
+  }
+  .setup > .setup-seat[data-seat="b"] {
+    align-self: end;
+    margin-bottom: 10px;
+  }
+  .setup-bot small {
+    display: none;
+  }
+}
+
+/* Upright: the rows take the full width, and the side columns meet between them. */
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --u: min(1vw, 0.72dvh);
+    --edge-gap: calc(1.5 * var(--u));
+    --side: 0px;
+    --piece-h: calc(21.8 * var(--u));
+    --piece-w: calc(var(--piece-h) / 1.22);
+    --card-h: calc(27 * var(--u));
+    --card-w: calc(var(--card-h) * 0.7715);
+  }
+  [data-hands="open"] {
+    --piece-h: calc(18.5 * var(--u));
+    --piece-w: calc(var(--piece-h) / 1.22);
+    --card-h: calc(20 * var(--u));
+    --card-w: calc(var(--card-h) * 0.7715);
+  }
+  .table {
+    --split: calc(50% - 12.75 * var(--u));
+    --under-menu: calc(9 * var(--u));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table[data-hands="open"] {
+    --split: calc(50% + 0.45 * var(--u) + var(--under-menu) / 2);
+  }
+  /* Two open hands: the far one starts below the menu. */
+  .table[data-hands="open"] .middle {
+    padding-top: var(--under-menu);
+  }
+  .middle {
+    grid-area: 1 / 1;
+  }
+  .column {
+    display: contents;
+  }
+  .field {
+    gap: calc(1.4 * var(--u));
+  }
+  .seam {
+    height: calc(36 * var(--u));
+  }
+  .floor-light {
+    inset: 0 -100%;
+    width: 300%;
+  }
+
+  .column > * {
+    position: absolute;
+    z-index: 5;
+  }
+  .menu {
+    left: var(--edge-gap);
+    top: var(--edge-gap);
+  }
+  .corner[data-side="top"] {
+    right: var(--edge-gap);
+    top: var(--edge-gap);
+  }
+  .corner[data-side="bottom"] {
+    left: var(--edge-gap);
+    bottom: calc(var(--card-h) + 2.5 * var(--u));
+  }
+  .crest {
+    width: calc(3.6 * var(--u));
+    height: calc(3.6 * var(--u));
+  }
+  .hand[data-hidden] {
+    --back-h: calc(7.5 * var(--u));
+    top: calc(11 * var(--u));
+    left: var(--edge-gap);
+  }
+  .dial,
+  .feed,
+  .tools {
+    top: var(--split);
+    translate: 0 -50%;
+  }
+  .dial {
+    --dial: calc(19 * var(--u));
+    left: 50%;
+    translate: -50% -50%;
+  }
+  .feed {
+    left: var(--edge-gap);
+    width: calc(30 * var(--u));
+    height: calc(30 * var(--u));
+  }
+  .tools {
+    right: var(--edge-gap);
+    min-height: 0;
+  }
+  .reader {
+    left: var(--edge-gap);
+    bottom: calc(var(--card-h) + 4 * var(--u));
+    width: min(97vw, 420px);
+    max-height: 60dvh;
+  }
+
+  .sheet-scrim ~ .reader {
+    inset: auto var(--edge-gap) var(--edge-gap);
+    width: auto;
+    max-height: 55dvh;
+  }
+  /* The dial fills the gap between the fields, so the question lies over the asked player's field. */
+  .ribbon {
+    max-width: 96vw;
+    white-space: normal;
+  }
+  .middle > .ribbon[data-place="seam"][data-side="top"] {
+    grid-row: 3 / 4;
+  }
+  .middle > .ribbon[data-place="seam"][data-side="bottom"] {
+    grid-row: 5 / 6;
+  }
+
+  .setup-seat {
+    gap: calc(4 * var(--u));
+  }
+  .setup-middle {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: calc(2 * var(--u));
+  }
+  .setup-first {
+    justify-self: center;
+    order: 1;
+  }
+  .setup-seed {
+    order: 2;
+  }
+  .dialog--hand {
+    --card-w: min(calc(42 * var(--u)), 40vw);
+  }
+  .opening-cards {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+}
+
+/* An upright phone: each player's counts sit beside their leader, and the dial fills the gap. */
+@media (max-aspect-ratio: 1/1) and (max-width: 600px) {
+  .table {
+    --under-menu: 50px;
+  }
+  .table[data-hands="open"] .corner[data-side="top"] {
+    top: calc(var(--under-menu) + var(--card-h) + 1.5 * var(--u));
+  }
+  .hand[data-hidden] {
+    top: 52px;
+  }
+  .seam {
+    height: 158px;
+  }
+  .dial {
+    --dial: 104px;
+  }
+  .tools {
+    --gap: 4px;
+  }
+}
