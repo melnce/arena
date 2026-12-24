@@ -24,6 +24,8 @@ git fetch origin captures
 git checkout captures -- captures/
 ```
 
+Captures made before the 2026-12-24 turn-boundary death fix (E47) replay with `Game(..., boundary_deaths="as_recorded")`, or with `crest_order="as_recorded"` which implies that order. The wasm constructor takes the same optional fifth argument (`boundaryDeaths`); a replay-log may set `boundaryDeaths: "as_recorded"` so the browser session and bot workers stay on the recorded order.
+
 ## Capture JSON (v1)
 
 Browser captures add `source: "browser"`, `session_id`, `bot_meta` (per bot ply:

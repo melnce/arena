@@ -49,24 +49,70 @@ impl CrestOrder {
     }
 }
 
+/// Turn-boundary death order for a `Game`.
+/// `"rulebook"` (default) settles 0-defense followers after the wave and
+/// before the turn passes; `"as_recorded"` restores the pre-fix order
+/// (turn passes, then deaths). `crest_order="as_recorded"` implies this too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BoundaryDeaths {
+    Rulebook,
+    AsRecorded,
+}
+
+impl BoundaryDeaths {
+    fn parse(s: &str) -> PyResult<Self> {
+        match s {
+            "rulebook" => Ok(Self::Rulebook),
+            "as_recorded" => Ok(Self::AsRecorded),
+            other => Err(py_err_msg(format!(
+                "boundary_deaths must be \"rulebook\" or \"as_recorded\" (got {other:?})"
+            ))),
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Rulebook => "rulebook",
+            Self::AsRecorded => "as_recorded",
+        }
+    }
+}
+
 #[pyclass(module = "arena", name = "CardDb")]
 #[derive(Clone)]
 pub struct PyCardDb {
     pub inner: Arc<CardDb>,
-    /// Lazily built `CardDb` with `crest_countdown_before_start_triggers`.
-    /// Shared across `PyCardDb` clones of the same load (`Arc<OnceLock<…>>`).
+    /// Lazily built `CardDb` with crest Countdown-before-SoT **and** the
+    /// pre-fix turn-boundary death order. `crest_order="as_recorded"` implies
+    /// both (every recording older than the crest fix is older than E47).
     as_recorded_crest: Arc<OnceLock<Arc<CardDb>>>,
+    /// Lazily built `CardDb` with only `turn_passes_before_boundary_deaths`.
+    as_recorded_boundary: Arc<OnceLock<Arc<CardDb>>>,
 }
 
 impl PyCardDb {
-    fn db_for_crest_order(&self, order: CrestOrder) -> Arc<CardDb> {
-        match order {
-            CrestOrder::Rulebook => self.inner.clone(),
-            CrestOrder::AsRecorded => self
+    fn db_for_switches(&self, crest: CrestOrder, boundary: BoundaryDeaths) -> Arc<CardDb> {
+        let boundary = if crest == CrestOrder::AsRecorded {
+            BoundaryDeaths::AsRecorded
+        } else {
+            boundary
+        };
+        match (crest, boundary) {
+            (CrestOrder::Rulebook, BoundaryDeaths::Rulebook) => self.inner.clone(),
+            (CrestOrder::AsRecorded, _) => self
                 .as_recorded_crest
                 .get_or_init(|| {
                     let mut db = (*self.inner).clone();
                     db.as_recorded.crest_countdown_before_start_triggers = true;
+                    db.as_recorded.turn_passes_before_boundary_deaths = true;
+                    Arc::new(db)
+                })
+                .clone(),
+            (CrestOrder::Rulebook, BoundaryDeaths::AsRecorded) => self
+                .as_recorded_boundary
+                .get_or_init(|| {
+                    let mut db = (*self.inner).clone();
+                    db.as_recorded.turn_passes_before_boundary_deaths = true;
                     Arc::new(db)
                 })
                 .clone(),
@@ -89,6 +135,7 @@ pub struct PyGame {
     state: arena_engine::State,
     seed: u64,
     crest_order: CrestOrder,
+    boundary_deaths: BoundaryDeaths,
 }
 
 #[pyfunction]
@@ -106,6 +153,7 @@ pub fn load_cards(root: &str) -> PyResult<PyCardDb> {
     Ok(PyCardDb {
         inner: Arc::new(db),
         as_recorded_crest: Arc::new(OnceLock::new()),
+        as_recorded_boundary: Arc::new(OnceLock::new()),
     })
 }
 
@@ -120,7 +168,9 @@ impl PyGame {
         first = "coin",
         opening_hands = None,
         crest_order = "rulebook",
+        boundary_deaths = "rulebook",
     ))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         db: &PyCardDb,
         seed: u64,
@@ -129,9 +179,14 @@ impl PyGame {
         first: &str,
         opening_hands: Option<Bound<'_, PyAny>>,
         crest_order: &str,
+        boundary_deaths: &str,
     ) -> PyResult<Self> {
         let order = CrestOrder::parse(crest_order)?;
-        let engine_db = db.db_for_crest_order(order);
+        let mut boundary = BoundaryDeaths::parse(boundary_deaths)?;
+        if order == CrestOrder::AsRecorded {
+            boundary = BoundaryDeaths::AsRecorded;
+        }
+        let engine_db = db.db_for_switches(order, boundary);
         let da = deck_from_value(&py_to_value(&deck_a)?)?;
         let dbk = deck_from_value(&py_to_value(&deck_b)?)?;
         let opening = match opening_hands {
@@ -154,6 +209,7 @@ impl PyGame {
             state,
             seed,
             crest_order: order,
+            boundary_deaths: boundary,
         })
     }
 
@@ -161,6 +217,12 @@ impl PyGame {
     #[getter]
     fn crest_order(&self) -> &'static str {
         self.crest_order.as_str()
+    }
+
+    /// `"rulebook"` (default) or `"as_recorded"` — turn-boundary death order.
+    #[getter]
+    fn boundary_deaths(&self) -> &'static str {
+        self.boundary_deaths.as_str()
     }
 
     /// NeutralAction dicts, engine order (`legal_actions_neutral`).
@@ -553,6 +615,7 @@ impl PyGame {
                     state,
                     seed: self.seed,
                     crest_order: self.crest_order,
+                    boundary_deaths: self.boundary_deaths,
                 })
             }
             _ => Err(py_err_msg(format!(

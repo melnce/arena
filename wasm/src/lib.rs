@@ -22,17 +22,28 @@ pub struct Game {
 #[wasm_bindgen]
 impl Game {
     /// `seed` is a JS number, bigint, or decimal string.
+    /// `boundary_deaths` is `"rulebook"` (default) or `"as_recorded"` (E47
+    /// recording switch: turn passes, then 0-defense deaths settle).
     #[wasm_bindgen(constructor)]
     pub fn new(
         seed: JsValue,
         deck_a: String,
         deck_b: String,
         first: String,
+        boundary_deaths: Option<String>,
     ) -> Result<Game, JsValue> {
         let seed = seed_from_js(&seed)?;
-        GameInner::new(seed, &deck_a, &deck_b, &first)
-            .map(|inner| Game { inner })
-            .map_err(JsValue::from)
+        let inner = match boundary_deaths.as_deref() {
+            None | Some("") | Some("rulebook") => GameInner::new(seed, &deck_a, &deck_b, &first),
+            other => GameInner::with_opts(seed, &deck_a, &deck_b, &first, other),
+        };
+        inner.map(|inner| Game { inner }).map_err(JsValue::from)
+    }
+
+    /// `"rulebook"` or `"as_recorded"` — turn-boundary death order for this game.
+    #[wasm_bindgen(js_name = boundaryDeaths)]
+    pub fn boundary_deaths(&self) -> String {
+        self.inner.boundary_deaths().to_string()
     }
 
     pub fn legal(&self) -> Result<String, JsValue> {
@@ -273,5 +284,17 @@ mod tests {
         assert_eq!(h1, h2);
         let err = g.bot_action("no-such-policy", 1).unwrap_err();
         assert!(err.contains("unknown policy no-such-policy"), "{err}");
+    }
+
+    #[test]
+    fn as_recorded_boundary_keeps_opening_hash() {
+        let a = read_deck("basic-forest.json");
+        let b = read_deck("basic-rune.json");
+        let live = GameInner::new(1, &a, &b, "a").expect("live");
+        let rec = GameInner::with_opts(1, &a, &b, "a", Some("as_recorded")).expect("rec");
+        assert_eq!(live.hash(), rec.hash());
+        assert_eq!(live.boundary_deaths(), "rulebook");
+        assert_eq!(rec.boundary_deaths(), "as_recorded");
+        assert_eq!(rec.clone().boundary_deaths(), "as_recorded");
     }
 }

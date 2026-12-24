@@ -269,6 +269,12 @@ export type PositionLog = {
   deckBId: string;
   first: First;
   actions: LogStep[];
+  /**
+   * E47 recording switch. `"as_recorded"` keeps the pre-fix order (the turn
+   * passes, then 0-defense deaths settle). Absent / `"rulebook"` is today's
+   * rulebook. Older captures that contain a boundary death need this.
+   */
+  boundaryDeaths?: "rulebook" | "as_recorded";
   /** Applied step count on import; remainder waits on Redo. Absent = all applied. */
   at?: number;
   name?: string;
@@ -288,4 +294,6 @@ export type SessionConfig = {
   hideBotHand: boolean;
   policyA: string;
   policyB: string;
+  /** E47 recording switch; see `PositionLog.boundaryDeaths`. */
+  boundaryDeaths?: "rulebook" | "as_recorded";
 };

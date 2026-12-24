@@ -24,6 +24,11 @@ pub struct AsRecorded {
     /// before crest start-of-turn triggers were queued (Slaus's crest fired
     /// twice). With this on, `queue_turn_boundary` matches today's `main`.
     pub crest_countdown_before_start_triggers: bool,
+    /// Recordings before the turn-boundary death PR (E47): lethal damage and
+    /// −X/−X at a turn boundary left the body on the field until after the
+    /// turn passed (start-of-turn abilities, the draw). Default `false` is
+    /// the rulebook: deaths settle after the wave and before step 7 / 8.
+    pub turn_passes_before_boundary_deaths: bool,
 }
 
 #[derive(Debug, Clone)]

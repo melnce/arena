@@ -3601,6 +3601,24 @@ fn drain_until_quiet(
             return Ok(());
         }
         state.bump_step()?;
+        // E47: a turn-boundary aftermath is its own quiet point. Lethal
+        // damage / −X/−X leave the body at defense ≤ 0 until here; settling
+        // before ContinueTurnEnd / ContinueTurnStart runs Last Words (and
+        // further triggers) before the turn passes or the turn-start draw.
+        // Official Q&A 90051140: deaths do not settle between abilities of
+        // one wave — only once the next frame is the boundary itself.
+        // Recording switch: `turn_passes_before_boundary_deaths` keeps the
+        // pre-fix order (turn passes, then settle).
+        if !db.as_recorded.turn_passes_before_boundary_deaths
+            && matches!(
+                state.pending_work.last(),
+                Some(WorkFrame::Aftermath(
+                    Aftermath::ContinueTurnEnd { .. } | Aftermath::ContinueTurnStart { .. }
+                ))
+            )
+        {
+            settle_deaths(db, state, events)?;
+        }
         // Queue first when the next frame is a later op of an in-flight list
         // (E28: ally_draw after `draw count: N` before the next op). Nested
         // bodies and freshly flushed trigger waves sit as index-0 frames;

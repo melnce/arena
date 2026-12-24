@@ -1168,7 +1168,8 @@ The WASM binary `include_str!`s every authored `cards/**/*.json` except `cards/o
 
 | Method | Returns | Notes |
 |---|---|---|
-| `new Game(seed, deckA, deckB, first)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"` |
+| `new Game(seed, deckA, deckB, first, boundaryDeaths?)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"`; optional `boundaryDeaths` is `"rulebook"` (default) or `"as_recorded"` (E47 recording switch). `clone()` keeps it. |
+| `boundaryDeaths()` | string | `"rulebook"` \| `"as_recorded"` |
 | `legal()` | string | JSON array of `NeutralAction`, same order as `legal_actions` |
 | `apply(action)` | string | JSON array of `Event`; throws a string naming the action and `legal` length on `Illegal` |
 | `snapshot()` | string | `CanonicalState` JSON (`snapshot_json`) |
@@ -1390,8 +1391,9 @@ disables the cache. `arena.matchup` is unchanged.
 |---|---|
 | `arena.load_cards(root: str = "cards") -> CardDb` | Filesystem load, serde-validated. |
 | `arena.deck_fingerprint(deck: dict[str, int]) -> str` | Canonical deck fingerprint: distinct ids sorted ascending as `<id>x<count>`, joined with `,`. Same as the engine's `deck_fingerprint_counts`. |
-| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). Any other value raises `ValueError`. Inherited by `clone()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flag). Invisible to `hash()`, `full()`, encodings, and explain records. |
+| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook", boundary_deaths="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). `boundary_deaths` is `"rulebook"` (default: 0-defense followers at a turn boundary die before the turn passes) or `"as_recorded"` (pre-fix turn-passes-then-settle). `crest_order="as_recorded"` implies `boundary_deaths="as_recorded"`. Any other value raises `ValueError`. Inherited by `clone()` / `determinize()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flags). Invisible to `hash()`, `full()`, encodings, and explain records. |
 | `Game.crest_order` | Read-only `"rulebook"` \| `"as_recorded"`. |
+| `Game.boundary_deaths` | Read-only `"rulebook"` \| `"as_recorded"`. |
 | `Game.legal() -> list[dict]` | `NeutralAction` dicts, engine order. Identical `NeutralAction`s appear once (the two copies of one card in a `choose {card}` choice are one action), so positions in this list can differ from the engine's legal indices, the `legal_index` / `chosen_index` of explain records. |
 | `Game.legal_engine() -> list[dict]` | Same as `legal_actions` order (indices match recorded `chosen`; duplicates kept). Replay: `g.apply(g.legal_engine()[chosen[i]])`. |
 | `Game.vocab() -> list[int]` | Sorted card-id vocabulary (`CardId.0`) for histogram encoding at this state — the `root_vocab` H0 uses for every leaf of a decision taken here. |
