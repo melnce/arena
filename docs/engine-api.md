@@ -397,7 +397,7 @@ ids `0..219` are byte-identical to version 2. Six blocks are appended:
 
 | Name | Offset | Width | Value |
 |---|---:|---:|---|
-| `own_amulet_soon` | 567 | 5 | per own field slot: `1 / max(n, 1)` when the card has `countdown: Some(n)`, else `0` |
+| `own_amulet_soon` | 567 | 5 | per own field slot: `1 / max(n, 1)` when the card has `countdown: Some(n)`; `clue_count / 2` when it is a Clue amulet with no countdown; else `0` |
 | `opp_amulet_soon` | 572 | 5 | same for the opponent's field |
 | `own_entered_hist` | 577 | 96 | perspective player's `enter_counts[vocab[i]]` |
 | `opp_entered_hist` | 673 | 96 | opponent's `enter_counts` |
@@ -1377,6 +1377,15 @@ games in Rust — the Python boundary is not on the per-action path.
 repo root or the `cards/` directory). `new_game` still `require_supported`s
 every deck id. `State: Send` and `CardDb: Sync` so rayon can share one db.
 
+`Game` methods that take a policy string (`bot_action`, `bot_action_value`,
+`bot_action_explain`, `evaluate`, `endpts`, `opponent_value`, `determinize`,
+`sample_opponent_hands`) keep parsed policies in a thread-local map keyed by
+the exact string, at most 16 entries (the one used longest ago is dropped).
+Each call clones the stored parse, so stats, bases, and per-turn caches do
+not carry over. A network or table file that changes on disk after the first
+parse is not noticed. `ARENA_POLICY_CACHE=0` (read once, at first use)
+disables the cache. `arena.matchup` is unchanged.
+
 | API | Notes |
 |---|---|
 | `arena.load_cards(root: str = "cards") -> CardDb` | Filesystem load, serde-validated. |
@@ -1394,7 +1403,7 @@ every deck id. `State: Send` and `CardDb: Sync` so rayon can share one db.
 | `Game.hash() -> int` | FNV-1a 64 of the canonical snapshot JSON. |
 | `Game.phase` / `active` / `turn` / `winner` / `terminal` | `"mulligan"\|"main"\|"choice"\|"end"\|"terminal"`; `"a"/"b"`; `winner` is `str \| None`. |
 | `Game.clone() -> Game` | Deep copy of `State` (search). |
-| `Game.bot_action(policy, seed) -> dict` | One NeutralAction for the acting player (`by_name` + `policy_rng` + `choose`). |
+| `Game.bot_action(policy, seed) -> dict` | One NeutralAction for the acting player (cached `parse_spec` clone + `policy_rng` + `choose`). |
 | `Game.bot_action_value(policy, seed) -> dict` | Same decision as `bot_action`, plus `{"action": NeutralAction, "value": float \| None}` where `value` is the policy's `last_value()` after `choose` (`None` for policies that do not search, e.g. `random`). |
 | `Game.bot_action_explain(policy, seed) -> dict` | Same decision as `bot_action_value` for `h0` specs, plus a per-candidate explain record (see below). Non-`h0` policies return `{"chosen": NeutralAction, "path": "opaque"}`. Recording does not change the chosen action or node count. |
 | `Game.sample_opponent_hands(policy, seed, n) -> list[list[str]]` | `n` sampled opponent hands (card ids) for the side to move's opponent under the policy's `info`, `deal`, `hread`, and `hand` settings. Root seeds match `H0::choose`. `h0` only. |
