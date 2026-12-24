@@ -19,6 +19,8 @@ body {
   font-variant-numeric: lining-nums;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  /* Holding a card reads it; an iPhone would offer to save the picture. */
+  -webkit-touch-callout: none;
 }
 
 .app {

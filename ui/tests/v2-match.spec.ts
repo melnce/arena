@@ -100,6 +100,26 @@ test.describe("reading on a touch screen", () => {
   });
 });
 
+test("the click after a tap never presses what the tap has opened", async ({ page }) => {
+  await openTable(page);
+  await startMatch(page, { deckA: "wgp-forest-combo", deckB: "wgp-sword-pirate", seed: "13" });
+  await advance(page, 14);
+  // This card asks for one of its effects. Safari names the mouse, not the finger, in the click that follows.
+  await page.locator('.hand [data-ref="hand:a:2"]').evaluate((card) => {
+    for (const type of ["pointerdown", "pointerup"]) {
+      card.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch" }));
+    }
+  });
+  const option = page.locator(".choice-option").first();
+  await option.evaluate((el) =>
+    el.dispatchEvent(new PointerEvent("click", { bubbles: true, cancelable: true, detail: 1, pointerId: 1, pointerType: "mouse" })),
+  );
+  const played = () => page.evaluate(() => window.__arena2!.actions().slice(14).map((a) => Object.keys(a)[0]));
+  expect(await played()).toEqual(["play"]);
+  await option.click();
+  expect(await played()).toEqual(["play", "choose"]);
+});
+
 test.describe("against the bot", () => {
   test("from the start screen to the result, with the bot's hand never on the page", async ({ page }) => {
     test.setTimeout(180_000);

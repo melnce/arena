@@ -41,8 +41,8 @@ export function bindPointer(root: HTMLElement, app: App): void {
   const { match, screen } = app;
   const layer = new DragLayer();
   let press: Press | null = null;
-  /** The pointer whose click was already dealt with when it went up. */
-  let handled: number | null = null;
+  /** The last press was dealt with when it went up; the click that follows it is not a second one. */
+  let handled = false;
   let hoverTimer = 0;
 
   const touchMap = () => match.state.get().touch;
@@ -65,7 +65,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
   // --- press and drag -----------------------------------------------------
 
   root.addEventListener("pointerdown", (e) => {
-    handled = null;
+    handled = false;
     if (e.button !== 0 || press) return;
     const el = readable(e.target);
     const touch = e.pointerType !== "mouse";
@@ -123,17 +123,18 @@ export function bindPointer(root: HTMLElement, app: App): void {
     else if (!done.read && Math.hypot(e.clientX - done.x, e.clientY - done.y) < DRAG_PX * 2) {
       took = tap(done, e.target) || (done.closing && done.el != null);
     }
-    if (took) handled = done.id;
+    if (took) handled = true;
   });
 
   // The browser sends a click after the finger lifts. By then a prompt may have opened right under
-  // it, and its button would take the click that played the card.
+  // it, and its button would take the click that played the card. (Safari names the mouse as that
+  // click's pointer, so there is no matching it to the finger; every new press starts afresh.)
   window.addEventListener(
     "click",
     (e) => {
       const byKeyboard = e.detail === 0;
-      if (handled == null || byKeyboard || (e instanceof PointerEvent && e.pointerId !== handled)) return;
-      handled = null;
+      if (!handled || byKeyboard) return;
+      handled = false;
       e.stopPropagation();
       e.preventDefault();
     },
