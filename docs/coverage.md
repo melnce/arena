@@ -161,7 +161,7 @@ Status:
 | `10512310` | Quiet Encouragement | — | damage | combo | expressible |
 | `10513110` | Spirited Skipper | fanfare, evolve, superEvolve | summon, grantTraits, replicate | — | expressible |
 | `10513310` | Grace of the Swarmpetal | — | draw | — | expressible |
-| `10514110` | Wolfraud, Skybound Hanged Man | fanfare, evolve | addToHand, discard | — | expressible |
+| `10514110` | Wolfraud, Skybound Hanged Man | fanfare, evolve, superEvolve | addToHand, discard, cost | — | expressible |
 | `10514120` | Miroku, Swarmpetal | fanfare, evolve | addToHand, damage, pp, replicate, choose | — | expressible |
 | `10521110` | Altruistic Aristocrat | fanfare | restore, discard | — | expressible |
 | `10521120` | Smoke-Shrouded Beauty | fanfare, evolve | addToHand, buff, grantTraits | — | expressible |
@@ -179,7 +179,7 @@ Status:
 | `10532110` | Insomniac Witch | fanfare, evolve | destroy, crest | — | expressible |
 | `10532120` | Woodsong Haikumaster | fanfare, lastWords, spellboost | draw, cost, spellboostHand | — | expressible |
 | `10532310` | Kitty Cunning | — | summon, restore, counter, pay, choose | — | expressible |
-| `10533110` | Emperor of Elements | fanfare, enter/when | summon, evolve, pay | — | expressible |
+| `10533110` | Emperor of Elements | fanfare, enter/when, superEvolve | summon, evolve, pay, grantTraits | — | expressible |
 | `10533310` | Grandeur of the Dawnblossom | — | transform | — | expressible |
 | `10534110` | Lhynkal, Wandering Fool | fanfare, superEvolve | addToDeck, crest | — | expressible |
 | `10534120` | Ara, Dawnblossom | fanfare, evolve, spellboost | damage, transform, cost | — | expressible |
@@ -192,7 +192,7 @@ Status:
 | `10543110` | Ruinbringer | superEvolve | damage, banish | — | expressible |
 | `10543310` | Sloth of the Crestpetal | — | damage, repeat | overflow | expressible |
 | `10544110` | Erntz, Governing Justice | evolve, endOfTurn | damage, restore, grantTraits | evolved | expressible |
-| `10544120` | Yube, Crestpetal | fanfare, evolve | summon, discard, crest | — | expressible |
+| `10544120` | Yube, Crestpetal | fanfare, evolve | summon, discard, crest, pp | — | expressible |
 | `10551110` | Support Wolf | — | buff, grantTraits, mode:enhance | — | expressible |
 | `10551120` | Crimson Soulmancer | fanfare, evolve | reanimate, replicate | — | expressible |
 | `10551310` | Valor of the Nightblossom | — | addToDeck, damage | — | expressible |

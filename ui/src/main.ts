@@ -917,6 +917,7 @@ function startSession(cfg: SessionConfig): void {
     deckB: cfg.deckBId,
     mode: cfg.mode,
   });
+  persistDeckChoice();
   const seedPanel = byId("gameSeedPanel");
   const seedVal = byId("gameSeedValue");
   if (seedPanel && seedVal) {
@@ -1522,6 +1523,51 @@ function applyVsBotPolicy(): void {
   else a.value = vs.value;
 }
 
+const DECK_A_STORAGE = "svwb.deckA";
+const DECK_B_STORAGE = "svwb.deckB";
+
+function firstMenuDeck(sel: HTMLSelectElement): string {
+  for (const o of sel.options) {
+    if (o.value && !o.value.startsWith("import-")) return o.value;
+  }
+  return sel.options[0]?.value ?? "";
+}
+
+function pickOfferedDeck(
+  sel: HTMLSelectElement,
+  saved: string | undefined,
+  fallback: string,
+): string {
+  if (saved) {
+    return optionExists(sel, saved) ? saved : firstMenuDeck(sel);
+  }
+  if (optionExists(sel, fallback)) return fallback;
+  return firstMenuDeck(sel);
+}
+
+function readStoredDeck(key: string): string | undefined {
+  try {
+    return localStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function persistDeckChoice(): void {
+  const a = byId<HTMLSelectElement>("blueDeckSelect");
+  const b = byId<HTMLSelectElement>("redDeckSelect");
+  try {
+    if (a?.value && !a.value.startsWith("import-")) {
+      localStorage.setItem(DECK_A_STORAGE, a.value);
+    }
+    if (b?.value && !b.value.startsWith("import-")) {
+      localStorage.setItem(DECK_B_STORAGE, b.value);
+    }
+  } catch {
+    /* quota / private mode */
+  }
+}
+
 function populateDecks(): void {
   const share = readShareParams();
   for (const id of ["blueDeckSelect", "redDeckSelect"]) {
@@ -1543,8 +1589,20 @@ function populateDecks(): void {
   }
   const a = byId<HTMLSelectElement>("blueDeckSelect");
   const b = byId<HTMLSelectElement>("redDeckSelect");
-  if (a) a.value = share.deckA && optionExists(a, share.deckA) ? share.deckA : "basic-forest";
-  if (b) b.value = share.deckB && optionExists(b, share.deckB) ? share.deckB : "basic-rune";
+  if (a) {
+    a.value = pickOfferedDeck(
+      a,
+      share.deckA ?? readStoredDeck(DECK_A_STORAGE),
+      "basic-forest",
+    );
+  }
+  if (b) {
+    b.value = pickOfferedDeck(
+      b,
+      share.deckB ?? readStoredDeck(DECK_B_STORAGE),
+      "basic-rune",
+    );
+  }
   const seed = byId<HTMLInputElement>("seedInput");
   if (seed && share.seed) seed.value = share.seed;
   const mode = byId<HTMLSelectElement>("modeSelect");
@@ -1620,6 +1678,9 @@ function initSettings(): void {
     drawer?.classList.contains("open") ? close() : open();
   });
   scrim?.addEventListener("click", close);
+  for (const id of ["blueDeckSelect", "redDeckSelect"]) {
+    byId<HTMLSelectElement>(id)?.addEventListener("change", persistDeckChoice);
+  }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       const hist = byId("historyDrawer");
@@ -2034,6 +2095,12 @@ async function boot(): Promise<void> {
     fuse: (p, i) => hooks.onFuse(p, i),
     mulliganToggle: (i) => hooks.onMulliganToggle(i),
     choose: (a) => hooks.onChooseOpt(a),
+    nameChoice: (i) =>
+      session
+        ? (JSON.parse(
+            session.game.engineActionToNeutral(JSON.stringify({ t: "Choose", i })),
+          ) as NeutralAction)
+        : null,
     getLegal: () => (session ? legalActions(session) : []),
     getPhase: () => session?.game.phase() ?? "",
     getActing: () => (session ? (session.game.acting() as PlayerId) : null),

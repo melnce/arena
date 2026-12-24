@@ -150,7 +150,7 @@ Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `can
 | `spellboost` | `10534120` / `10032120` |
 | `startOfTurn` `{whose}` | `10574110` `own` |
 | `endOfTurn` `{whose}` | `10574110` `own`; `90071110` Puppet `opponent` |
-| `when` `{event, filter?}` | see Events |
+| `when` `{event, filter?, other?}` | see Events; `other: true` = "another": the bearer does not count (`10754110`) |
 | `static` | `{on, printed, modifier}` — no `effects`. `crest:10554110` `modifier.suppress: ["fanfare","enhance"]` over allied field followers |
 
 `whose`: `own` `10574110` · `opponent` `90071110`. Turn-boundary triggers are owner-scoped (ruling 2026-08-31); `any` is omitted.
@@ -232,7 +232,7 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 | `pay` | `shadows` `10754120`; `earth` `10031110`; `pp` `10934110`; `faith` `10624120` Yidmetra; `clues` `90001210` Divine Evidence / `11073310` Calamity in Custody |
 | `transform` | `10534120`, `10573310` |
 | `leaderModifier` | Forced `maxDefense: {set: N}` Zooey `10444120` (existing file; was a bare int), `maxDefense: {delta: N}` Lhynkal `crest:10534110`, or `maxDefense: {halve: true}` Lineage `11074110` (engine choice: ⌈max/2⌉) — same split as `cost`. After any, current defense clamps to the new max. `delta` floors the max at 0; a leader whose max (and therefore defense) is 0 is destroyed. `damageCap` + `until` `10444120` |
-| `replicate` | `10604110`, `10923110` |
+| `replicate` | `10604110`, `10923110`; `activate: true` = "activate its Fanfare ability" (`10604110`), without it the effects are replicated |
 | `invoke` | `10404110`, `10904110` |
 | `spellboostHand` | `10031110`; optional `select` `10931120` Key Spirit ("spellboost it 4 times") |
 | `randomSplit` | `90034330` (ruling: one independent draw per faith point) |

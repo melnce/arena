@@ -397,7 +397,7 @@ ids `0..219` are byte-identical to version 2. Six blocks are appended:
 
 | Name | Offset | Width | Value |
 |---|---:|---:|---|
-| `own_amulet_soon` | 567 | 5 | per own field slot: `1 / max(n, 1)` when the card has `countdown: Some(n)`, else `0` |
+| `own_amulet_soon` | 567 | 5 | per own field slot: `1 / max(n, 1)` when the card has `countdown: Some(n)`; `clue_count / 2` when it is a Clue amulet with no countdown; else `0` |
 | `opp_amulet_soon` | 572 | 5 | same for the opponent's field |
 | `own_entered_hist` | 577 | 96 | perspective player's `enter_counts[vocab[i]]` |
 | `opp_entered_hist` | 673 | 96 | opponent's `enter_counts` |
@@ -1168,7 +1168,8 @@ The WASM binary `include_str!`s every authored `cards/**/*.json` except `cards/o
 
 | Method | Returns | Notes |
 |---|---|---|
-| `new Game(seed, deckA, deckB, first)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"` |
+| `new Game(seed, deckA, deckB, first, boundaryDeaths?)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"`; optional `boundaryDeaths` is `"rulebook"` (default) or `"as_recorded"` (recording switch: E47 and every rule from before the review of 2026-12-24). `clone()` keeps it. |
+| `boundaryDeaths()` | string | `"rulebook"` \| `"as_recorded"` |
 | `legal()` | string | JSON array of `NeutralAction`, same order as `legal_actions` |
 | `apply(action)` | string | JSON array of `Event`; throws a string naming the action and `legal` length on `Illegal` |
 | `snapshot()` | string | `CanonicalState` JSON (`snapshot_json`) |
@@ -1377,13 +1378,23 @@ games in Rust — the Python boundary is not on the per-action path.
 repo root or the `cards/` directory). `new_game` still `require_supported`s
 every deck id. `State: Send` and `CardDb: Sync` so rayon can share one db.
 
+`Game` methods that take a policy string (`bot_action`, `bot_action_value`,
+`bot_action_explain`, `evaluate`, `endpts`, `opponent_value`, `determinize`,
+`sample_opponent_hands`) keep parsed policies in a thread-local map keyed by
+the exact string, at most 16 entries (the one used longest ago is dropped).
+Each call clones the stored parse, so stats, bases, and per-turn caches do
+not carry over. A network or table file that changes on disk after the first
+parse is not noticed. `ARENA_POLICY_CACHE=0` (read once, at first use)
+disables the cache. `arena.matchup` is unchanged.
+
 | API | Notes |
 |---|---|
 | `arena.load_cards(root: str = "cards") -> CardDb` | Filesystem load, serde-validated. |
 | `arena.deck_fingerprint(deck: dict[str, int]) -> str` | Canonical deck fingerprint: distinct ids sorted ascending as `<id>x<count>`, joined with `,`. Same as the engine's `deck_fingerprint_counts`. |
-| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). Any other value raises `ValueError`. Inherited by `clone()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flag). Invisible to `hash()`, `full()`, encodings, and explain records. |
+| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook", boundary_deaths="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). `boundary_deaths` is `"rulebook"` (default: 0-defense followers at a turn boundary die before the turn passes) or `"as_recorded"` (pre-fix turn-passes-then-settle, and every other rule from before the review of 2026-12-24, E48 to E54). `crest_order="as_recorded"` implies `boundary_deaths="as_recorded"`. Any other value raises `ValueError`. Inherited by `clone()` / `determinize()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flags). Invisible to `hash()`, `full()`, encodings, and explain records. |
 | `Game.crest_order` | Read-only `"rulebook"` \| `"as_recorded"`. |
-| `Game.legal() -> list[dict]` | `NeutralAction` dicts, engine order. Identical `NeutralAction`s appear once (the two copies of one card in a `choose {card}` choice are one action), so positions in this list can differ from the engine's legal indices, the `legal_index` / `chosen_index` of explain records. |
+| `Game.boundary_deaths` | Read-only `"rulebook"` \| `"as_recorded"`. |
+| `Game.legal() -> list[dict]` | `NeutralAction` dicts, engine order. Identical `NeutralAction`s appear once (two equal copies of one card in a `choose {card}` choice are one action; a copy that differs has its own entry with `hand_pos`, E54), so positions in this list can differ from the engine's legal indices, the `legal_index` / `chosen_index` of explain records. |
 | `Game.legal_engine() -> list[dict]` | Same as `legal_actions` order (indices match recorded `chosen`; duplicates kept). Replay: `g.apply(g.legal_engine()[chosen[i]])`. |
 | `Game.vocab() -> list[int]` | Sorted card-id vocabulary (`CardId.0`) for histogram encoding at this state — the `root_vocab` H0 uses for every leaf of a decision taken here. |
 | `Game.encode(player, version=3, vocab=None) -> dict` | `{"features": list[float], "ids": list[int]}` from the deciding player's perspective. `player` is `"a"` or `"b"`; `version` is `1`, `2`, or `3`. `vocab=None` uses `encode_version`; a list uses `encode_with_vocab` (strictly ascending, as `vocab()` returns). Same row as `matchup(..., export=dir, encoding=version)` for that state and player. |
@@ -1394,7 +1405,7 @@ every deck id. `State: Send` and `CardDb: Sync` so rayon can share one db.
 | `Game.hash() -> int` | FNV-1a 64 of the canonical snapshot JSON. |
 | `Game.phase` / `active` / `turn` / `winner` / `terminal` | `"mulligan"\|"main"\|"choice"\|"end"\|"terminal"`; `"a"/"b"`; `winner` is `str \| None`. |
 | `Game.clone() -> Game` | Deep copy of `State` (search). |
-| `Game.bot_action(policy, seed) -> dict` | One NeutralAction for the acting player (`by_name` + `policy_rng` + `choose`). |
+| `Game.bot_action(policy, seed) -> dict` | One NeutralAction for the acting player (cached `parse_spec` clone + `policy_rng` + `choose`). |
 | `Game.bot_action_value(policy, seed) -> dict` | Same decision as `bot_action`, plus `{"action": NeutralAction, "value": float \| None}` where `value` is the policy's `last_value()` after `choose` (`None` for policies that do not search, e.g. `random`). |
 | `Game.bot_action_explain(policy, seed) -> dict` | Same decision as `bot_action_value` for `h0` specs, plus a per-candidate explain record (see below). Non-`h0` policies return `{"chosen": NeutralAction, "path": "opaque"}`. Recording does not change the chosen action or node count. |
 | `Game.sample_opponent_hands(policy, seed, n) -> list[list[str]]` | `n` sampled opponent hands (card ids) for the side to move's opponent under the policy's `info`, `deal`, `hread`, and `hand` settings. Root seeds match `H0::choose`. `h0` only. |

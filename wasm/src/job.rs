@@ -8,7 +8,6 @@ use arena_engine::{
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
-use crate::bundle::card_db;
 use crate::inner::{GameInner, PLAN_SLOT_COUNT};
 use crate::Game;
 
@@ -58,16 +57,16 @@ fn skip_u32(skip: Option<u32>) -> u32 {
     skip.unwrap_or(0)
 }
 
-fn step_to_json(state: &State, step: JobStep) -> Result<String, String> {
-    step_to_json_rest(state, step, &[])
+fn step_to_json(db: &arena_engine::CardDb, state: &State, step: JobStep) -> Result<String, String> {
+    step_to_json_rest(db, state, step, &[])
 }
 
 fn step_to_json_rest(
+    db: &arena_engine::CardDb,
     state: &State,
     step: JobStep,
     rest: &[(u64, arena_engine::Action)],
 ) -> Result<String, String> {
-    let db = card_db();
     let legal = legal_actions(db, state);
     match step {
         JobStep::Done { index, value } => {
@@ -217,7 +216,7 @@ impl Game {
         let plan = which_plan(&which);
         let slot = which_slot(&which);
         let skip = skip_u32(skip);
-        let db = card_db();
+        let db = self.inner.db();
         *self.inner.job_slot(plan, slot) = None;
         let carried = match carried_plan.as_deref() {
             None | Some("") => None,
@@ -236,8 +235,10 @@ impl Game {
         })
         .map_err(JsValue::from)?;
         *self.inner.job_slot(plan, slot) = Some(job);
-        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
-            .map_err(JsValue::from)
+        with_target_state(&self.inner, plan, slot, |st| {
+            step_to_json(self.inner.db(), st, step)
+        })
+        .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = h0KillDet)]
@@ -253,7 +254,7 @@ impl Game {
         let slot = which_slot(&which);
         let skip = skip_u32(skip);
         let out = with_target_state(&self.inner, plan, slot, |st| {
-            kill_det_skip(card_db(), st, &policy, seed, skip)
+            kill_det_skip(self.inner.db(), st, &policy, seed, skip)
         })
         .map_err(JsValue::from)?;
         serde_json::to_string(&out).map_err(|e| JsValue::from_str(&e.to_string()))
@@ -272,7 +273,7 @@ impl Game {
         let slot = which_slot(&which);
         let skip = skip_u32(skip);
         let out = with_target_state(&self.inner, plan, slot, |st| {
-            kill_roll_skip(card_db(), st, &policy, seed, skip)
+            kill_roll_skip(self.inner.db(), st, &policy, seed, skip)
         })
         .map_err(JsValue::from)?;
         serde_json::to_string(&out).map_err(|e| JsValue::from_str(&e.to_string()))
@@ -288,7 +289,7 @@ impl Game {
         let slot = which_slot(&which);
         let outcome: KillDetOutcome =
             serde_json::from_str(&outcome_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let db = card_db();
+        let db = self.inner.db();
         let step = {
             let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
@@ -296,8 +297,10 @@ impl Game {
                 .ok_or_else(|| JsValue::from_str("no h0 job in progress; call h0JobStart first"))?;
             job.provide_kill_det(db, outcome).map_err(JsValue::from)?
         };
-        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
-            .map_err(JsValue::from)
+        with_target_state(&self.inner, plan, slot, |st| {
+            step_to_json(self.inner.db(), st, step)
+        })
+        .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = h0JobKillRoll)]
@@ -310,7 +313,7 @@ impl Game {
         let slot = which_slot(&which);
         let outcome: KillRollOutcome =
             serde_json::from_str(&outcome_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let db = card_db();
+        let db = self.inner.db();
         let step = {
             let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
@@ -318,8 +321,10 @@ impl Game {
                 .ok_or_else(|| JsValue::from_str("no h0 job in progress; call h0JobStart first"))?;
             job.provide_kill_roll(db, outcome).map_err(JsValue::from)?
         };
-        with_target_state(&self.inner, plan, slot, |st| step_to_json(st, step))
-            .map_err(JsValue::from)
+        with_target_state(&self.inner, plan, slot, |st| {
+            step_to_json(self.inner.db(), st, step)
+        })
+        .map_err(JsValue::from)
     }
 
     #[wasm_bindgen(js_name = h0JobWorld)]
@@ -337,7 +342,7 @@ impl Game {
         let slot = which_slot(&which);
         let skip = skip_u32(skip);
         let out = with_target_state(&self.inner, plan, slot, |st| {
-            world_skip(card_db(), st, &policy, seed, r as usize, budget, skip)
+            world_skip(self.inner.db(), st, &policy, seed, r as usize, budget, skip)
         })
         .map_err(JsValue::from)?;
         serde_json::to_string(&out).map_err(|e| JsValue::from_str(&e.to_string()))
@@ -353,7 +358,7 @@ impl Game {
         let slot = which_slot(&which);
         let worlds: Vec<WorldOutcome> =
             serde_json::from_str(&outcomes_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let db = card_db();
+        let db = self.inner.db();
         let (step, rest) = {
             let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
@@ -372,7 +377,7 @@ impl Game {
             *self.inner.job_slot(plan, slot) = None;
         }
         with_target_state(&self.inner, plan, slot, |st| {
-            step_to_json_rest(st, step, &rest)
+            step_to_json_rest(self.inner.db(), st, step, &rest)
         })
         .map_err(JsValue::from)
     }
@@ -388,7 +393,7 @@ impl Game {
         let slot = which_slot(&which);
         let values: Vec<f32> =
             serde_json::from_str(&values_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let db = card_db();
+        let db = self.inner.db();
         let (step, rest) = {
             let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
@@ -409,7 +414,7 @@ impl Game {
             *self.inner.job_slot(plan, slot) = None;
         }
         with_target_state(&self.inner, plan, slot, |st| {
-            step_to_json_rest(st, step, &rest)
+            step_to_json_rest(self.inner.db(), st, step, &rest)
         })
         .map_err(JsValue::from)
     }
@@ -435,7 +440,7 @@ impl Game {
             .collect();
         let actions = actions.map_err(JsValue::from)?;
         with_target_state(&self.inner, plan, slot, |st| {
-            plans_look_world(&policy, card_db(), st, &actions, seed, world)
+            plans_look_world(&policy, self.inner.db(), st, &actions, seed, world)
         })
         .map_err(JsValue::from)
     }
@@ -461,7 +466,7 @@ impl Game {
             .collect();
         let actions = actions.map_err(JsValue::from)?;
         with_target_state(&self.inner, plan, slot, |st| {
-            rounds_look_world(&policy, card_db(), st, &actions, seed, world)
+            rounds_look_world(&policy, self.inner.db(), st, &actions, seed, world)
         })
         .map_err(JsValue::from)
     }
@@ -470,7 +475,7 @@ impl Game {
     pub fn bot_action_value(&self, policy: String, seed: JsValue) -> Result<String, JsValue> {
         refuse_bestof(&policy, "botActionValue").map_err(JsValue::from)?;
         let seed = crate::seed_from_js(&seed)?;
-        let db = card_db();
+        let db = self.inner.db();
         let legal = legal_actions(db, self.inner.state());
         if legal.is_empty() {
             return Err(JsValue::from_str("no legal actions"));

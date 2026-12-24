@@ -15,6 +15,8 @@ export type InputHooks = {
   fuse: (player: PlayerId, handPos: number) => void;
   mulliganToggle: (index: number) => void;
   choose: (action: NeutralAction) => void;
+  /** The engine's name for option `index` of the open choice. */
+  nameChoice: (index: number) => NeutralAction | null;
   getLegal: () => NeutralAction[];
   getPhase: () => string;
   getActing: () => PlayerId | null;
@@ -119,7 +121,7 @@ export function bindPointer(hooks: InputHooks): void {
     if (phase === "choice") {
       const host = card ?? t.closest<HTMLElement>(".leader-attack-strip");
       if (host) {
-        const act = chooseActionForElement(legal, host);
+        const act = chooseActionForElement(legal, host, hooks.nameChoice);
         if (act) hooks.choose(act);
       }
       return;

@@ -554,9 +554,10 @@ fn nocturne_opponents_turn_negative_via_scene_of_deicide() {
 }
 
 #[test]
-fn interrogation_x_zero_barrier_stays_then_banishes() {
+fn interrogation_x_zero_uses_up_barrier_then_banishes() {
     let db = load_db();
-    // X=0 with Barrier: Barrier stays, no damage.
+    // X=0: 0 damage to each follower (official Q&A Cassius), which uses up Barrier.
+    // Only a split of 0 deals nothing at all (official Q&A Jerva).
     let mut st = started(&db, 110_518);
     let opp = PlayerId::B;
     let t = put_field(&db, &mut st, opp, TANK);
@@ -565,12 +566,8 @@ fn interrogation_x_zero_barrier_stays_then_banishes() {
     }
     play_pp(&db, &mut st, INTERROGATION, 1);
     let f = st.field_inst(opp, t).unwrap();
-    assert_eq!(f.defense, 10, "X=0 deals nothing");
-    assert_eq!(
-        f.traits.barrier,
-        Some(true),
-        "X=0: Barrier stays like Jerva"
-    );
+    assert_eq!(f.defense, 10);
+    assert_eq!(f.traits.barrier, None);
 
     let mut st = started(&db, 110_519);
     let me = PlayerId::A;

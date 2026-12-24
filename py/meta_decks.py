@@ -103,6 +103,22 @@ PRO_STEMS = [
     "pro-portal-lind",
     "pro-sword-maya",
 ]
+WGP_STEMS = [
+    "wgp-forest-combo",
+    "wgp-rune-test-subject",
+    "wgp-haven-bunny",
+    "wgp-dragon-ramp",
+    "wgp-portal-fusion",
+    "wgp-rune-dawnblossom",
+    "wgp-abyss-midrange",
+    "wgp-sword-pirate",
+    "wgp-rune-earth",
+    "wgp-forest-tempo",
+    "wgp-portal-artifact",
+    "wgp-rune-chimera",
+    "wgp-portal-highlander",
+    "wgp-rune-spell",
+]
 SYNTHETIC_STEMS = [
     "abyss-pool",
     "basic-forest",
@@ -622,6 +638,7 @@ def run(repo: Path) -> int:
         "real": list(REAL_STEMS),
         "synthetic": list(SYNTHETIC_STEMS),
         "pro": list(PRO_STEMS),
+        "wgp": list(WGP_STEMS),
         "all": sorted(set(meta_stems) | set(REAL_STEMS) | set(SYNTHETIC_STEMS)),
     }
     action = write_json(decks_dir / "POOLS.json", pools)

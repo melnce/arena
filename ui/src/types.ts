@@ -21,7 +21,8 @@ export type NeutralAction =
   | { end_turn: { player: PlayerId } };
 
 export type ChooseOption =
-  | { card: string }
+  /** `hand_pos` only for a copy in hand that differs from the leftmost copy of the card (E54). */
+  | { card: string; hand_pos?: number }
   | { slot: number; player?: PlayerId }
   | "leader"
   | { mode: number };
@@ -86,7 +87,8 @@ export type CardInstance = {
   super_evolved: boolean;
   traits: string[];
   printed_tags: string[];
-  granted: unknown;
+  /** Abilities other cards gave it (Reaper's Due, Crest: Rezeal). */
+  granted: Array<{ on?: string; printed?: string }> | null;
   flags: {
     was_fused: boolean;
     fused_kinds: string[];
@@ -269,6 +271,12 @@ export type PositionLog = {
   deckBId: string;
   first: First;
   actions: LogStep[];
+  /**
+   * E47 recording switch. `"as_recorded"` keeps the pre-fix order (the turn
+   * passes, then 0-defense deaths settle). Absent / `"rulebook"` is today's
+   * rulebook. Older captures that contain a boundary death need this.
+   */
+  boundaryDeaths?: "rulebook" | "as_recorded";
   /** Applied step count on import; remainder waits on Redo. Absent = all applied. */
   at?: number;
   name?: string;
@@ -288,4 +296,6 @@ export type SessionConfig = {
   hideBotHand: boolean;
   policyA: string;
   policyB: string;
+  /** E47 recording switch; see `PositionLog.boundaryDeaths`. */
+  boundaryDeaths?: "rulebook" | "as_recorded";
 };

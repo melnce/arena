@@ -45,7 +45,7 @@
             "kind": "follower",
             "pick": "random",
             "filter": {
-              "evolved": true
+              "superEvolved": true
             }
           },
           "attack": 1,

@@ -51,8 +51,10 @@ async function deckJsonFor(id: string): Promise<string> {
   const cached = deckJsonCache.get(id);
   if (cached) return cached;
   const entry = decks().find((d) => d.id === id);
-  if (!entry) throw new Error(`unknown deck ${id}`);
-  const raw = await fetch(publicUrl(`decks/${entry.file}`)).then((r) => r.text());
+  const file = entry?.file ?? `${id}.json`;
+  const res = await fetch(publicUrl(`decks/${file}`));
+  if (!res.ok) throw new Error(`unknown deck ${id}`);
+  const raw = await res.text();
   const json = JSON.stringify(parseDeckJson(raw));
   deckJsonCache.set(id, json);
   return json;

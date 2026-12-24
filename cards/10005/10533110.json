@@ -7,7 +7,7 @@
   "rarity": "gold",
   "token": false,
   "cost": 7,
-  "text": "Fanfare: Summon 2 copies of Guardian Golem.\n\nWhenever an allied Golem follower enters the field, Earth Rite (1) - Evolve it.",
+  "text": "Fanfare: Summon 2 copies of Guardian Golem.\n\nWhenever an allied Golem follower enters the field, Earth Rite (1) - Evolve it.\n\nSuper-Evolve: Select an allied Golem follower on the field and give it Storm.",
   "attack": 4,
   "defense": 4,
   "abilities": [
@@ -47,6 +47,28 @@
               "super": false
             }
           ]
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Select an allied Golem follower on the field and give it Storm.",
+      "effects": [
+        {
+          "printed": "Select an allied Golem follower on the field and give it Storm.",
+          "op": "grantTraits",
+          "select": {
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower",
+            "pick": "choose",
+            "filter": {
+              "tribe": "golem"
+            }
+          },
+          "traits": {
+            "storm": true
+          }
         }
       ]
     }

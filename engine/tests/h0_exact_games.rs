@@ -350,10 +350,20 @@ fn diff_first_decision(id: &str, pin: &Value, live: &GameCapture) {
     );
 }
 
+/// The rules and the cards the games were recorded with: before the patch of 2026-11-26, which
+/// changed a card of `meta-abyss-aggro` (`10953110`).
+fn recorded_db() -> CardDb {
+    let mut db = load_db();
+    overlay_recorded_after_20260929(&mut db);
+    with_boundary_deaths_as_recorded(with_crest_turn_start_as_recorded(
+        with_play_reactions_as_recorded(db),
+    ))
+}
+
 #[test]
 #[ignore = "slow.yml suite h0_exact_games"]
 fn h0_exact_games() {
-    let db = with_crest_turn_start_as_recorded(with_play_reactions_as_recorded(load_db()));
+    let db = recorded_db();
     let text = fs::read_to_string(games_fixture_path())
         .expect("games.json — run regen_h0_exact_games once on main");
     let pin: Value = serde_json::from_str(&text).expect("games json");
@@ -373,7 +383,7 @@ fn regen_h0_exact_games() {
         eprintln!("set H0_EXACT_GAMES_REGEN=1 to rewrite fixtures/h0_exact/games.json");
         return;
     }
-    let db = with_crest_turn_start_as_recorded(with_play_reactions_as_recorded(load_db()));
+    let db = recorded_db();
     let live = collect_all(&db);
     let games: Vec<Value> = live.iter().map(capture_to_json).collect();
     let path = games_fixture_path();
