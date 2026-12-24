@@ -51,7 +51,7 @@ def test_parse_rounds_keys(root):
         "roundbot=h0-quick-v1,planadapt=1"
     )
     assert adapted is not None
-    with pytest.raises(Exception, match="roundbot"):
+    with pytest.raises(Exception, match="rounds"):
         arena.Bot("h0:alloc=world,plans=8,planw=8,planfirst=1")
     with pytest.raises(Exception, match="roundbot"):
         arena.Bot("h0:alloc=world,plans=8,planw=8,rounds=2,planbonus=1")
