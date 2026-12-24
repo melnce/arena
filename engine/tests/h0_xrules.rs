@@ -116,7 +116,8 @@ fn xrules_parses_and_round_trips() {
     let err = AnyPolicy::parse_spec("h0:xrules=pp4+nope").unwrap_err();
     assert!(err.contains("unknown xrules 'nope'"), "{err}");
 
-    const ALL: &str = "thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo";
+    const ALL: &str =
+        "thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo+calge1+corder2+shymmsuper";
     let all = parse_h0(&format!("h0:xrules={ALL}"));
     assert!(
         all.xrules.cevo
@@ -124,16 +125,29 @@ fn xrules_parses_and_round_trips() {
             && all.xrules.corder
             && all.xrules.depths
             && all.xrules.depthsgo
+            && all.xrules.calge1
+            && all.xrules.corder2
+            && all.xrules.shymmsuper
     );
     assert_eq!(AnyPolicy::H0(all).spec(), format!("h0:xrules={ALL}"));
-    let shuffled_all =
-        parse_h0("h0:xrules=depthsgo+depths+corder+shymmevo+cevo+combo3+keep1+pp4+thestae1");
+    let shuffled_all = parse_h0(
+        "h0:xrules=shymmsuper+corder2+calge1+depthsgo+depths+corder+shymmevo+cevo+combo3+keep1+pp4+thestae1",
+    );
     assert_eq!(shuffled_all.xrules.spec_value().as_deref(), Some(ALL));
     assert!(parse_h0("h0:xrules=cevo").xrules.cevo);
     assert!(parse_h0("h0:xrules=shymmevo").xrules.shymmevo);
     assert!(parse_h0("h0:xrules=corder").xrules.corder);
     assert!(parse_h0("h0:xrules=depths").xrules.depths);
     assert!(parse_h0("h0:xrules=depthsgo").xrules.depthsgo);
+    assert!(parse_h0("h0:xrules=calge1").xrules.calge1);
+    assert!(parse_h0("h0:xrules=corder2").xrules.corder2);
+    assert!(parse_h0("h0:xrules=shymmsuper").xrules.shymmsuper);
+    let nine = parse_h0("h0:xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo");
+    assert!(!nine.xrules.calge1 && !nine.xrules.corder2 && !nine.xrules.shymmsuper);
+    assert_eq!(
+        nine.xrules.spec_value().as_deref(),
+        Some("thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo")
+    );
     let err = AnyPolicy::parse_spec("h0:xrules=cevo+nope").unwrap_err();
     assert!(err.contains("unknown xrules 'nope'"), "{err}");
 }
