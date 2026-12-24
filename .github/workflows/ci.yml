@@ -10,8 +10,11 @@ jobs:
     # ubuntu-24.04, not -latest: the exact pins (h0_exact_pins, h0_exact_games, …) were made on its glibc; 26.04's
     # float maths differs in the last bit (brief YT, 2026-11-09). Move only together with a deliberate re-pin.
     runs-on: ubuntu-24.04
-    # ≈ 18–19 min before #133; post–#142 soak/bench can exceed 30 m on cold cache.
-    timeout-minutes: 35
+    # Debug `cargo test` is ~16–31 min on GHA (endpts + set10 dominate). Release
+    # h0 suites add ~8–17 min and soak ~3 min. A slow runner used to hit 50 m
+    # during soak (#247, #248) even after cheapening served-string follow keys.
+    # 60 m leaves headroom after #249's ~1.15× engine.
+    timeout-minutes: 60
     # Thin LTO + codegen-units = 1 (root Cargo.toml) are for the Python extension, the wasm bot and the slow
     # suites. This job builds ~90 release test binaries (the soak step's name filter); with that profile it
     # compiled 15 min longer and hit timeout-minutes (PR #160, run 39334304322). Decisions do not depend on the
@@ -60,7 +63,7 @@ jobs:
         run: cargo test
 
       - name: h0 search suites (release)
-        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv --test h0_bestof_protocol
+        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv --test h0_bestof_protocol --test h0_ocut --test h0_hand --test h0_plans --test h0_rounds
 
       - name: soak 100 games
         # Fixture-deck soak (`soak.rs`) and the class-matrix random-deck gate
@@ -206,6 +209,21 @@ jobs:
         env:
           ARENA_WASM_PKG: wasm/pkg-node
         run: node wasm/tests/plan-slots.test.mjs
+
+      - name: node wasm plans protocol
+        env:
+          ARENA_WASM_PKG: wasm/pkg-node
+        run: node wasm/tests/plans-protocol.test.mjs
+
+      - name: node wasm rounds protocol
+        env:
+          ARENA_WASM_PKG: wasm/pkg-node
+        run: node wasm/tests/rounds-protocol.test.mjs
+
+      - name: node wasm review protocol
+        env:
+          ARENA_WASM_PKG: wasm/pkg-node
+        run: node wasm/tests/review-protocol.test.mjs
 
   ui:
     runs-on: ubuntu-24.04

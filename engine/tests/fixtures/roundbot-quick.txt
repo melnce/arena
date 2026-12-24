@@ -1,0 +1,1 @@
+h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v1

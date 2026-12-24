@@ -12,7 +12,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::encode::{
-    race_features, EncodingVersion, Observation, HIST_WIDTH, RACE_LEN, RACE_NAMES,
+    encode_sparse_flags, race_features, EncodingVersion, Observation, HIST_WIDTH, IDS_LEN_V3,
+    IDS_OPP_POOL, IDS_OWN_DECK, RACE_LEN, RACE_NAMES, SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD,
+    SABOTAGE_SKIP_AMULET,
 };
 
 /// One input zone: a run of id slots, optionally weighted by a histogram.
@@ -70,6 +72,49 @@ struct ResidualMlp {
 const RESIDUAL_HIDDEN_STACK: usize = 256;
 const RESIDUAL_ZONE_EMB_STACK: usize = 128;
 
+/// The residual net as one sparse layer: `pre` and `h` start at their values for an empty observation, and every
+/// non-zero feature and every occupied zone slot adds its column. Same function as [`ValueNet::residual_pre_sparse`];
+/// the sums run in another order, so the last bits differ.
+#[derive(Clone)]
+struct FastResidual {
+    /// Unique per parsed net: keys the per-thread vocabulary maps.
+    uid: u64,
+    /// Histogram zone of a feature, zone of an id slot outside the histograms; 255 = none.
+    feat_zone: Vec<u8>,
+    id_zone: Vec<u8>,
+    hidden: usize,
+    vlen: usize,
+    /// For clip 0 and clip 5.
+    lin0: [f32; 2],
+    a0: [Vec<f32>; 2],
+    /// Linear weight per column: features, then `zone * vlen + vocab index`.
+    w: Vec<f32>,
+    /// `hidden` weights per column.
+    cols: Vec<f32>,
+}
+
+struct EvalScratch {
+    table: crate::encode::VocabTable,
+    obs: crate::encode::SparseObs,
+    items: Vec<(u32, f32)>,
+    /// Per net: its vocabulary index for every id slot (histogram slots fixed, the others set per position).
+    maps: Vec<(u64, Vec<u16>)>,
+}
+
+thread_local! {
+    static SCRATCH: std::cell::RefCell<EvalScratch> = const {
+        std::cell::RefCell::new(EvalScratch {
+            table: crate::encode::VocabTable::new(),
+            obs: crate::encode::SparseObs {
+                feats: Vec::new(),
+                ids: Vec::new(),
+            },
+            items: Vec::new(),
+            maps: Vec::new(),
+        })
+    };
+}
+
 #[derive(Clone)]
 struct Race {
     mean: Vec<f32>,
@@ -92,6 +137,7 @@ pub struct ValueNet {
     /// H0 uses): what [`ValueNet::std_feature`] returns for it, computed once.
     zero_x_clip0: Vec<f32>,
     zero_x_clip5: Vec<f32>,
+    fast: Option<FastResidual>,
     zones: Vec<ZoneSpec>,
     scale: f32,
     linear: Option<Linear>,
@@ -298,6 +344,82 @@ impl ValueNet {
         };
         let zero_x_clip0 = zero_x(0.0);
         let zero_x_clip5 = zero_x(5.0);
+        let fast = match (&linear, &residual_mlp) {
+            (Some(lin), Some(m)) => {
+                let (hidden, vlen, nz) = (m.hidden, vocab.len(), zones.len());
+                let n = feature_len + nz * vlen;
+                let mut w = vec![0.0f32; n];
+                let mut cols = vec![0.0f32; n * hidden];
+                w[..feature_len].copy_from_slice(&lin.w[..feature_len]);
+                cols[..feature_len * hidden].copy_from_slice(&m.w1_feat_col);
+                let mut lin0 = [lin.b as f64; 2];
+                for i in 0..feature_len {
+                    lin0[0] += lin.w[i] as f64 * m.x0_clip0[i] as f64;
+                    lin0[1] += lin.w[i] as f64 * m.x0_clip5[i] as f64;
+                }
+                let mut a0 = [
+                    m.a0_clip0.iter().map(|v| *v as f64).collect::<Vec<f64>>(),
+                    m.a0_clip5.iter().map(|v| *v as f64).collect::<Vec<f64>>(),
+                ];
+                for z in 0..nz {
+                    let row = |idx: usize, k: usize| -> f64 {
+                        (0..m.emb_dim)
+                            .map(|e| {
+                                m.emb[z][idx][e] as f64
+                                    * m.w1_zone_col[(z * m.emb_dim + e) * hidden + k] as f64
+                            })
+                            .sum()
+                    };
+                    let slots = if zones[z].hist_offset.is_none() {
+                        zones[z].count as f64
+                    } else {
+                        0.0
+                    };
+                    let empty = slots > 0.0;
+                    for idx in 0..vlen {
+                        let c = feature_len + z * vlen + idx;
+                        w[c] = (lin.zone_w[z][idx] as f64
+                            - if empty { lin.zone_w[z][0] as f64 } else { 0.0 })
+                            as f32;
+                        for k in 0..hidden {
+                            cols[c * hidden + k] =
+                                (row(idx, k) - if empty { row(0, k) } else { 0.0 }) as f32;
+                        }
+                    }
+                    if empty {
+                        for b in 0..2 {
+                            lin0[b] += slots * lin.zone_w[z][0] as f64;
+                            for (k, v) in a0[b].iter_mut().enumerate() {
+                                *v += slots * row(0, k);
+                            }
+                        }
+                    }
+                }
+                static UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let mut feat_zone = vec![255u8; feature_len];
+                let mut id_zone = vec![255u8; crate::encode::IDS_LEN_V3];
+                for (z, zone) in zones.iter().enumerate() {
+                    for slot in 0..zone.count {
+                        match zone.hist_offset {
+                            Some(off) => feat_zone[off + slot] = z as u8,
+                            None => id_zone[zone.id_offset + slot] = z as u8,
+                        }
+                    }
+                }
+                Some(FastResidual {
+                    uid: UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                    feat_zone,
+                    id_zone,
+                    hidden,
+                    vlen,
+                    lin0: [lin0[0] as f32, lin0[1] as f32],
+                    a0: a0.map(|v| v.into_iter().map(|x| x as f32).collect()),
+                    w,
+                    cols,
+                })
+            }
+            _ => None,
+        };
         Ok(Arc::new(ValueNet {
             arch,
             feature_len,
@@ -308,6 +430,7 @@ impl ValueNet {
             vocab_index,
             zero_x_clip0,
             zero_x_clip5,
+            fast,
             zones,
             scale,
             linear,
@@ -561,6 +684,190 @@ impl ValueNet {
         self.residual_pre_sparse(x, obs, clip)
     }
 
+    /// `value_clipped(encode_with_vocab(state, me, vocab, V3, db), clip)` without the dense vectors. `None` when this
+    /// net has no such route.
+    pub fn value_state(
+        &self,
+        state: &crate::state::State,
+        me: crate::ids::PlayerId,
+        vocab: &[crate::card::CardId],
+        db: &crate::db::CardDb,
+        clip: f32,
+    ) -> Option<f32> {
+        self.value_state_flags::<0>(state, me, vocab, db, clip)
+    }
+
+    /// Test-only [`value_state`] with encode sabotage flags. Compiles to a distinct instance per flag.
+    #[doc(hidden)]
+    pub fn value_state_sabotage(
+        &self,
+        state: &crate::state::State,
+        me: crate::ids::PlayerId,
+        vocab: &[crate::card::CardId],
+        db: &crate::db::CardDb,
+        clip: f32,
+        flags: u8,
+    ) -> Option<f32> {
+        match flags {
+            0 => self.value_state_flags::<0>(state, me, vocab, db, clip),
+            SABOTAGE_SKIP_AMULET => {
+                self.value_state_flags::<SABOTAGE_SKIP_AMULET>(state, me, vocab, db, clip)
+            }
+            SABOTAGE_EMPTY_OCCUPIED => {
+                self.value_state_flags::<SABOTAGE_EMPTY_OCCUPIED>(state, me, vocab, db, clip)
+            }
+            SABOTAGE_NO_REBUILD => {
+                self.value_state_flags::<SABOTAGE_NO_REBUILD>(state, me, vocab, db, clip)
+            }
+            other => panic!("unknown encode sabotage {other}"),
+        }
+    }
+
+    fn value_state_flags<const FLAGS: u8>(
+        &self,
+        state: &crate::state::State,
+        me: crate::ids::PlayerId,
+        vocab: &[crate::card::CardId],
+        db: &crate::db::CardDb,
+        clip: f32,
+    ) -> Option<f32> {
+        let f = self.fast.as_ref()?;
+        if self.race.is_some()
+            || self.encoding != EncodingVersion::V3
+            || f.hidden > RESIDUAL_HIDDEN_STACK
+            || !(clip == 0.0 || clip == 5.0)
+        {
+            return None;
+        }
+        let which = usize::from(clip != 0.0);
+        let x0 = if which == 0 {
+            &self.zero_x_clip0
+        } else {
+            &self.zero_x_clip5
+        };
+        let pre = SCRATCH.with(|s| {
+            let s = &mut *s.borrow_mut();
+            if s.table.bind_flags::<FLAGS>(vocab) {
+                s.maps.clear();
+            }
+            let none = self.id_index(0) as u16;
+            let m = match s.maps.iter().position(|m| m.0 == f.uid) {
+                Some(m) => m,
+                None => {
+                    let mut idx = vec![none; IDS_LEN_V3];
+                    for (i, id) in s.table.vocab().iter().enumerate() {
+                        let k = self.id_index(id.0) as u16;
+                        idx[IDS_OWN_DECK + i] = k;
+                        idx[IDS_OPP_POOL + i] = k;
+                    }
+                    s.maps.push((f.uid, idx));
+                    s.maps.len() - 1
+                }
+            };
+            let idx = &mut s.maps[m].1;
+            encode_sparse_flags::<FLAGS>(state, me, &s.table, db, &mut s.obs);
+            let items = &mut s.items;
+            items.clear();
+            let mut pre = f.lin0[which];
+            for &(pos, id) in &s.obs.ids {
+                let k = self.id_index(id);
+                idx[pos as usize] = k as u16;
+            }
+            for &(pos, _) in &s.obs.ids {
+                let z = f.id_zone[pos as usize];
+                if z != 255 {
+                    let k = idx[pos as usize] as usize;
+                    let c = self.feature_len + z as usize * f.vlen + k;
+                    pre += f.w[c];
+                    items.push((c as u32, 1.0));
+                }
+            }
+            for &(i, v) in &s.obs.feats {
+                let i = i as usize;
+                let d = std_value(v, &self.feat_mean, &self.feat_std, i, clip) - x0[i];
+                pre += f.w[i] * d;
+                items.push((i as u32, d));
+                let z = f.feat_zone[i];
+                if z != 255 {
+                    let zone = &self.zones[z as usize];
+                    let k = idx[zone.id_offset + i - zone.hist_offset.unwrap_or(0)] as usize;
+                    let c = self.feature_len + z as usize * f.vlen + k;
+                    pre += f.w[c] * v;
+                    items.push((c as u32, v));
+                }
+            }
+            for &(pos, _) in &s.obs.ids {
+                idx[pos as usize] = none;
+            }
+            let mut h_stack = [0.0f32; RESIDUAL_HIDDEN_STACK];
+            let h = &mut h_stack[..f.hidden];
+            h.copy_from_slice(&f.a0[which]);
+            arena_simd::accumulate(h, items, &f.cols);
+            let mlp = self.residual_mlp.as_ref().expect("residual mlp");
+            pre + mlp.b2
+                + h.iter()
+                    .zip(mlp.w2.iter())
+                    .map(|(hk, wk)| wk * hk.max(0.0))
+                    .sum::<f32>()
+        });
+        Some(self.scale * pre.tanh())
+    }
+
+    /// [`residual_pre_sparse`] summed over the non-zero inputs only. Occupancy columns first (id-slot order), then
+    /// features, so the same observation yields the same bits as [`value_state`].
+    fn residual_pre_fast(&self, f: &FastResidual, obs: &Observation, clip: f32) -> f32 {
+        let which = usize::from(clip != 0.0);
+        let x0 = &if which == 0 {
+            &self.zero_x_clip0
+        } else {
+            &self.zero_x_clip5
+        }[..self.feature_len];
+        let feats = &obs.features[..self.feature_len];
+        let mut items: Vec<(u32, f32)> = Vec::with_capacity(256);
+        let mut pre = f.lin0[which];
+        let id_len = f.id_zone.len().min(obs.ids.len());
+        for pos in 0..id_len {
+            let z = f.id_zone[pos];
+            if z == 255 {
+                continue;
+            }
+            let id = obs.ids[pos];
+            if id == 0 {
+                continue;
+            }
+            let c = self.feature_len + z as usize * f.vlen + self.id_index(id);
+            pre += f.w[c];
+            items.push((c as u32, 1.0));
+        }
+        for (i, &v) in feats.iter().enumerate() {
+            if v == 0.0 {
+                continue;
+            }
+            let d = std_value(v, &self.feat_mean, &self.feat_std, i, clip) - x0[i];
+            pre += f.w[i] * d;
+            items.push((i as u32, d));
+            let z = f.feat_zone[i];
+            if z != 255 {
+                let zone = &self.zones[z as usize];
+                let slot = i - zone.hist_offset.unwrap_or(0);
+                let id = obs.ids.get(zone.id_offset + slot).copied().unwrap_or(0);
+                let c = self.feature_len + z as usize * f.vlen + self.id_index(id);
+                pre += f.w[c] * v;
+                items.push((c as u32, v));
+            }
+        }
+        let mut h_stack = [0.0f32; RESIDUAL_HIDDEN_STACK];
+        let h = &mut h_stack[..f.hidden];
+        h.copy_from_slice(&f.a0[which]);
+        arena_simd::accumulate(h, &items, &f.cols);
+        let mlp = self.residual_mlp.as_ref().expect("residual mlp");
+        pre + mlp.b2
+            + h.iter()
+                .zip(mlp.w2.iter())
+                .map(|(hk, wk)| wk * hk.max(0.0))
+                .sum::<f32>()
+    }
+
     fn standardize(&self, obs: &Observation, clip: f32) -> Vec<f32> {
         (0..self.feature_len)
             .map(|i| {
@@ -579,6 +886,12 @@ impl ValueNet {
 
     /// `scale × tanh(pre-activation)` on the standardized observation.
     pub fn value(&self, obs: &Observation) -> f32 {
+        if let Some(f) = &self.fast {
+            if f.hidden <= RESIDUAL_HIDDEN_STACK {
+                let pre = self.residual_pre_fast(f, obs, 0.0) + self.race_linear(obs, 0.0);
+                return self.scale * pre.tanh();
+            }
+        }
         if self.arch == NetArch::Residual {
             let pre = self.residual_pre_from_obs(obs, 0.0) + self.race_linear(obs, 0.0);
             return self.scale * pre.tanh();
@@ -602,6 +915,12 @@ impl ValueNet {
             // standardized vector.
             let pre = self.linear_pre_fused(obs, clip) + self.race_linear(obs, clip);
             return self.scale * pre.tanh();
+        }
+        if let Some(f) = &self.fast {
+            if (clip == 0.0 || clip == 5.0) && f.hidden <= RESIDUAL_HIDDEN_STACK {
+                let pre = self.residual_pre_fast(f, obs, clip) + self.race_linear(obs, clip);
+                return self.scale * pre.tanh();
+            }
         }
         if self.arch == NetArch::Residual && (clip == 0.0 || clip == 5.0) {
             let pre = self.residual_pre_from_obs(obs, clip) + self.race_linear(obs, clip);
@@ -637,6 +956,13 @@ impl ValueNet {
                 })
                 .sum::<f32>()
             + self.zone_linear(obs, &lin.zone_w)
+    }
+
+    /// Dense fused residual (`residual_pre_from_obs`). Bit-identical to [`value_standardize_forward`] at clip 0 and 5.
+    #[doc(hidden)]
+    pub fn value_clipped_fused(&self, obs: &Observation, clip: f32) -> f32 {
+        let pre = self.residual_pre_from_obs(obs, clip) + self.race_linear(obs, clip);
+        self.scale * pre.tanh()
     }
 
     /// `forward(standardize(obs, clip), …)` — reference path for [`value_clipped`].

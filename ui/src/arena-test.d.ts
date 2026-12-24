@@ -46,6 +46,50 @@ declare global {
       };
       tryReplayLog(log: unknown): { ok: true } | { ok: false; error: string };
       armVsBot(opts: { humanSide: "a" | "b"; botPolicy: string }): void;
+      setReviewSpec(spec: string | null): void;
+      setReviewCores(n: number | null): void;
+      reviewSpec(): string;
+      testReviewSpec(): string;
+      startReview(): void;
+      closeReview(): void;
+      reviewOpen(): boolean;
+      reviewActive(): boolean;
+      reviewState(): {
+        key: string;
+        rows: Array<{
+          turn: number;
+          startAt: number;
+          same: boolean;
+          cost: number;
+          costText: string;
+          note?: string;
+          you: string;
+          better: string;
+          expensive: boolean;
+          ms: number;
+        }>;
+        total: number;
+        done: number;
+        summary: string;
+        running: boolean;
+      } | null;
+      lineText(
+        actions: unknown[],
+        snaps: Array<{
+          nameOnBoard: (player: "a" | "b", slot: number) => string;
+          nameInHand: (player: "a" | "b", pos: number) => string;
+          playForm: (player: "a" | "b", pos: number) => string | null;
+          modeName: (index: number) => string | null;
+          cardName: (id: string) => string;
+        }>,
+      ): string;
+      describeLogActions(log: {
+        seed: string;
+        deckA: Record<string, number>;
+        deckB: Record<string, number>;
+        first: string;
+        actions: unknown[];
+      }): Array<{ kind: string; text: string }>;
       setSessionBotPolicy(spec: string): void;
       benchResult(): unknown | null;
       reseed(seed: string | number | bigint): void;
@@ -146,6 +190,7 @@ declare global {
         }>;
         kept: number | null;
       } | null;
+      lastPlansTrace(): { via: string; action: unknown } | null;
       benchDecideAtPosition(
         body: {
           seed: string;
@@ -188,6 +233,9 @@ declare global {
             planning_closed: boolean;
           } | null;
           planValues: Array<{ plan: number; value: number; complete: boolean }>;
+          searchMs: number;
+          lookMs: number;
+          roundsMs: number;
         }>;
       }>;
     };

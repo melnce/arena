@@ -325,6 +325,7 @@ fn native_choose_and_job_never_play_lone_thestae() {
                 let out = arena_engine::kill_roll(&db, &st, spec, 1).expect("kill_roll");
                 step = job.provide_kill_roll(&db, out).expect("provide_kill_roll");
             }
+            JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
             JobStep::Worlds { budgets } => {
                 let mut outs = Vec::new();
                 for (r, budget) in budgets.iter().enumerate() {
@@ -368,6 +369,7 @@ fn native_threads_and_job_identity_with_xrules() {
                     let out = arena_engine::kill_roll(&db, &st, &spec, 1).expect("kill_roll");
                     step = job.provide_kill_roll(&db, out).expect("provide_kill_roll");
                 }
+                JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
                 JobStep::Worlds { budgets } => {
                     let mut outs = Vec::new();
                     for (r, budget) in budgets.iter().enumerate() {

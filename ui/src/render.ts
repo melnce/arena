@@ -52,6 +52,7 @@ export type RenderHooks = {
   onNewGame: () => void;
   onRematchSame: () => void;
   onRematchNew: () => void;
+  onReviewTurns?: () => void;
   onUndo: () => void;
   pending: Pending;
   setPending: (p: Pending) => void;
@@ -1272,13 +1273,25 @@ function renderTerminal(full: FullState, hooks: RenderHooks): void {
         <button type="button" id="rematchSameSeedBtn">Rematch (same seed)</button>
         <button type="button" id="rematchNewSeedBtn">Rematch (new seed)</button>
         <button type="button" id="newGameFromOver">New Game</button>
+        <button type="button" id="reviewTurnsBtn" hidden>Review my turns</button>
       </div>
     </div>`;
     document.body.appendChild(overlay);
     overlay.querySelector("#newGameFromOver")?.addEventListener("click", () => hooks.onNewGame());
     overlay.querySelector("#rematchSameSeedBtn")?.addEventListener("click", () => hooks.onRematchSame());
     overlay.querySelector("#rematchNewSeedBtn")?.addEventListener("click", () => hooks.onRematchNew());
+    overlay.querySelector("#reviewTurnsBtn")?.addEventListener("click", () => hooks.onReviewTurns?.());
   }
+  let reviewBtn = overlay.querySelector<HTMLButtonElement>("#reviewTurnsBtn");
+  if (!reviewBtn) {
+    reviewBtn = document.createElement("button");
+    reviewBtn.type = "button";
+    reviewBtn.id = "reviewTurnsBtn";
+    reviewBtn.textContent = "Review my turns";
+    overlay.querySelector(".gameover-actions")?.appendChild(reviewBtn);
+    reviewBtn.addEventListener("click", () => hooks.onReviewTurns?.());
+  }
+  reviewBtn.hidden = !hooks.onReviewTurns;
   const title = document.getElementById("gameOverTitle");
   if (title) {
     title.textContent =

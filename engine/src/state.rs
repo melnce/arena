@@ -110,6 +110,10 @@ pub struct InstStatic {
     pub tribes: Vec<Tribe>,
     /// Card prints `Fuse:` — for `filter.hasFuse` (Socialite `11072110`).
     pub has_fuse: bool,
+    /// Printed cost / attack / defence from the card db; zone bonuses read these instead of `CardDb::card`.
+    pub printed_cost: i32,
+    pub printed_attack: i32,
+    pub printed_defense: i32,
 }
 
 /// A `grantTraits` that expires at a turn boundary.
@@ -147,6 +151,9 @@ impl CardInstance {
                 printed_tags: card.printed_trigger_tags(),
                 tribes: card.tribes().to_vec(),
                 has_fuse: card.fuse().is_some(),
+                printed_cost: card.cost(),
+                printed_attack: card.attack(),
+                printed_defense: card.defense(),
             }),
             flags: InstanceFlags {
                 ambush_active: ambush,
@@ -320,7 +327,7 @@ pub struct PlayerState {
     pub leader_mods: Memo<Vec<LeaderMod>>,
     pub crests: Memo<Vec<CrestInstance>>,
     pub hand: Memo<Vec<CardInstance>>,
-    pub field: [Option<CardInstance>; FIELD_SIZE],
+    pub field: Memo<[Option<CardInstance>; FIELD_SIZE]>,
     pub deck: Memo<Vec<CardInstance>>,
     pub cemetery: Memo<Vec<CardInstance>>,
     pub banished: Memo<Vec<CardInstance>>,
@@ -825,7 +832,7 @@ pub enum WorkFrame {
     Effects {
         controller: PlayerId,
         source: SourceRef,
-        effects: Vec<crate::card::Effect>,
+        effects: crate::card::Effects,
         index: usize,
         subject: Option<TargetOpt>,
         /// Instance id of `subject` when it was a field slot, so `pick: entering`
@@ -920,7 +927,7 @@ pub struct QueuedTrigger {
     pub controller: PlayerId,
     pub source: SourceRef,
     pub tag: TriggerTag,
-    pub effects: Vec<crate::card::Effect>,
+    pub effects: crate::card::Effects,
     /// Entering/attacking subject captured at enqueue so sequential enters
     /// (Adahime fanfare summons, Macmillan's 3 Zombies) each keep `pick: entering`.
     pub subject: Option<TargetOpt>,

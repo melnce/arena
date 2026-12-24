@@ -4,13 +4,16 @@
 //! `wasm32-unknown-unknown`: no `std::time::{Instant, SystemTime}`, threads,
 //! rayon, or `getrandom` without the js feature. The built-in value model is
 //! `include_str!`-embedded and parsed once through `OnceLock`.
-//! `ValueNet::load` is still the only `std::fs` user and is never called
-//! from wasm (it compiles on wasm32). The node cap is the only search
+//! `ValueNet::load` / `MulliganTable::load` / `MullCardsTable::load` /
+//! `EndptsTable::load` / `HandTable::load` use `std::fs` and are never called from wasm (they
+//! compile on wasm32). The node cap is the only search
 //! budget. `Policy` is object-safe so WASM can hold `Box<dyn Policy>`.
 
+mod endpts;
 mod explain;
 mod fuse_guard;
 mod h0;
+mod mullcards;
 mod mulligan;
 mod needs;
 mod net;
@@ -23,43 +26,87 @@ mod prof;
 mod record;
 mod xrules;
 
+use std::sync::OnceLock;
+
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
+pub use crate::hand::{builtin_hand, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME};
+pub use endpts::{
+    builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v2, builtin_endpts_v2,
+    builtin_endpts_v3, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
+    own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
+    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V2_NAME,
+    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V3_NAME, NUMBER_NAMES,
+};
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
-    MullExplainRecord, PvEnd, PvLeaf, WorldRecord, CHOOSE_PATH_NONE,
+    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, RoundsExplain, WorldRecord,
+    CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
 pub use h0::bot_turn_still_active;
 pub use h0::job::bestof::{
     bot_plan_view_eq, bot_plan_view_key, decode_engine_action, encode_engine_action, follow_index,
-    judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world, mix_seed,
-    own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base,
-    plan_seed_from_decision_seed, refuse_bestof, rollout_continues, rollout_decision_seed,
-    rollout_search_base, rollout_spec, strip_bestof_keys, BestofCounters, BestofHost,
-    BestofOutcome, ROLLOUT_SEED_BUMP,
+    judge_deal_seed, judge_end_value_at, judge_plan_end, judge_plan_reduce, judge_plan_terminal,
+    judge_plan_world, judge_world_seed, mix_seed, own_turn_bot_decision, parse_h0_policy,
+    plan_base_from_spec, plan_deal_base, plan_seed_from_decision_seed, refuse_bestof,
+    rollout_continues, rollout_decision_seed, rollout_search_base, rollout_spec, strip_bestof_keys,
+    BestofCounters, BestofHost, BestofOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
+};
+pub use h0::job::plans::{
+    apply_plan, cached_h0, deal_plan_world, own_part, plan_end_value, plans_look_world, PlanPair,
+    PlansHost, PlansHostOutcome,
+};
+pub use h0::job::rounds::{
+    continuation_value, deal_round_world, play_quick_turn, rounds_look_world,
 };
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
-    KillDetOutcome, KillRollOutcome, WorldOutcome,
+    KillDetOutcome, KillRollOutcome, PlanTask, WorldOutcome,
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
-    builtin_order_v59, builtin_value_v106, builtin_value_v64, builtin_value_v65, builtin_value_v66,
-    builtin_value_v69, builtin_value_v73, builtin_value_v75, builtin_value_v77, builtin_value_v83,
-    builtin_value_v87, builtin_value_v89, builtin_value_v92, builtin_value_v97,
+    builtin_order_v59, builtin_own_v1, builtin_own_v2, builtin_value_v106, builtin_value_v107,
     fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats, ValueVersion, Weights,
     Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
-    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V2_NAME, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V107_NAME, H0,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use h0::{
+    builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73,
+    builtin_value_v75, builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89,
+    builtin_value_v92, builtin_value_v97, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
-    BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME, H0,
+    BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
+};
+pub use mullcards::{
+    builtin_mullcards, builtin_mullcards_v2, load_mullcards, score_hand, MullCardsDeck,
+    MullCardsTable, MullCardsTerms, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V2_NAME,
 };
 pub use mulligan::{
     deck_fingerprint_counts, deck_fingerprint_player, mulligan_seat, DeckMulligan, MulliganTable,
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
+
+/// Sparse first-layer sum. AVX / simd128 / scalar; same bits.
+#[doc(hidden)]
+pub fn accumulate_hidden(h: &mut [f32], items: &[(u32, f32)], cols: &[f32]) {
+    arena_simd::accumulate(h, items, cols);
+}
+
+/// Scalar reference for identity tests.
+#[doc(hidden)]
+pub fn accumulate_hidden_scalar(h: &mut [f32], items: &[(u32, f32)], cols: &[f32]) {
+    arena_simd::accumulate_scalar(h, items, cols);
+}
+
+/// AVX path when the chip has it.
+#[doc(hidden)]
+pub fn accumulate_hidden_avx(h: &mut [f32], items: &[(u32, f32)], cols: &[f32]) -> bool {
+    arena_simd::accumulate_avx_if_available(h, items, cols)
+}
 #[cfg(feature = "h0-prof")]
 pub use prof::{
     merge_decisions, reset_decision, take_decision, DecisionProf, DupKind, DupRow, Zone, ZoneRow,
@@ -181,7 +228,9 @@ impl AnyPolicy {
     /// `h0:value=net,net=<name|path>`; members may not contain commas or `+`; a
     /// missing file is a parse error naming the path),
     /// `odepth=` / `obeam=`
-    /// (opponent model; `odepth=0` is the greedy line), `olethal=0|1` (cheap
+    /// (opponent model; `odepth=0` is the greedy line), `ocut=0|1` (stop a
+    /// modelled greedy reply once it cannot beat the pair's best exact
+    /// value; default `0` is bit-identical to today), `olethal=0|1` (cheap
     /// opponent-lethal sweep on the greedy path; default `1`; `olethal=0`
     /// restores the pre-flip greedy path; ignored when
     /// `odepth≥1`), `oevo=0|1` (extend that sweep with one evolve;
@@ -248,8 +297,15 @@ impl AnyPolicy {
     /// length`, at most 4 — deterministic for a seed; `leaf` scores each legal
     /// mulligan mask with the value leaf over determinized post-mulligan
     /// positions (`mulls=` sample count, default 32; `mullm=` table margin in
-    /// leaf points, default `0`); `<path>` loads a keep table at parse time
-    /// like `net=`).
+    /// leaf points, default `0`; `mullcards=<name|path>` adds a fitted
+    /// per-card score to each mask, default off, only with `mull=leaf`;
+    /// built-in name `h0-mullcards-v1`); `<path>` loads a keep table at parse time
+    /// like `net=`), `endpts=<name|path>` (measured points at the end of the
+    /// bot's own turn, default off, only with a network value; built-in name
+    /// `h0-endpts-v1`; optional table `mix.cut` / `mix.own` / `mix.own_net`),
+    /// `hand=<name|path>` (weighted opponent-hand deal; default off = uniform
+    /// as today; built-in name `h0-hand-v1`; refused with `hread=on`; no
+    /// effect under `info=all`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
     /// number.
@@ -269,7 +325,7 @@ impl AnyPolicy {
     /// `"h0:depth=…,beam=…,k=…,nodes=…"` plus `value=v0` / `value=v1` or
     /// `value=net,net=<path>` (the built-in net is the default and is not
     /// printed), non-default
-    /// `odepth` / `obeam`, `olethal=0` / non-default `osteps` when set,
+    /// `odepth` / `obeam`, `ocut=1` when the reply cut is on, `olethal=0` / non-default `osteps` when set,
     /// `oevo=0` when the evolve branch is off, non-default `okill`,
     /// `omacro=1` when the greedy reply fuses play→evolve, non-default `olsolve`,
     /// non-default `tkill`, non-default `tkroll`, non-default `hbk`,
@@ -281,10 +337,11 @@ impl AnyPolicy {
     /// when the allocator is the pre-#46 root-major spend, `info=fair`
     /// / `info=draws` / `info=all` when the information regime is not the
     /// default `open`, `mull=rule` / `mull=random` / `mull=leaf` / `mull=<path>` when the
-    /// mulligan mode is not the built-in table, any non-default weight,
+    /// mulligan mode is not the built-in table, `mullcards=<name|path>` when set
+    /// (after `mulls` / `mullm`), `endpts=<name|path>` when set, any non-default weight,
     /// non-default `lcap`, non-default `clip`, non-default `horizon`,
-    /// non-default `hres`, `deal=block`, `hread=on` or custom weights, and
-    /// non-default `hreadm`.
+    /// non-default `hres`, `deal=block`, `hread=on` or custom weights,
+    /// non-default `hreadm`, and `hand=<name|path>` when set.
     /// `"h0"` still round-trips to `"h0"`.
     pub fn spec(&self) -> String {
         match self {
@@ -340,6 +397,9 @@ fn h0_spec(h: &H0) -> String {
     }
     if h.oopen != def.oopen {
         parts.push(format!("oopen={}", h.oopen));
+    }
+    if h.ocut {
+        parts.push("ocut=1".to_string());
     }
     if h.onext != def.onext {
         parts.push(format!("onext={}", h.onext));
@@ -497,6 +557,9 @@ fn h0_spec(h: &H0) -> String {
     if h.hreadm != def.hreadm {
         parts.push(format!("hreadm={}", h.hreadm));
     }
+    if let Some(path) = &h.hand_path {
+        parts.push(format!("hand={path}"));
+    }
     if h.bestof != def.bestof {
         parts.push(format!("bestof={}", h.bestof));
     }
@@ -505,6 +568,43 @@ fn h0_spec(h: &H0) -> String {
     }
     if h.bestofre != def.bestofre {
         parts.push(format!("bestofre={}", h.bestofre));
+    }
+    if h.plans != def.plans {
+        parts.push(format!("plans={}", h.plans));
+    }
+    if h.planw != def.planw {
+        parts.push(format!("planw={}", h.planw));
+    }
+    if h.planin != def.planin {
+        parts.push(format!("planin={}", h.planin));
+    }
+    if let Some(v) = h.planoopen {
+        parts.push(format!("planoopen={v}"));
+    }
+    if let Some(v) = h.planhres {
+        parts.push(format!("planhres={v}"));
+    }
+    if h.rounds != def.rounds {
+        parts.push(format!("rounds={}", h.rounds));
+    }
+    if h.roundw != def.roundw {
+        parts.push(format!("roundw={}", h.roundw));
+    }
+    if h.roundp != def.roundp {
+        parts.push(format!("roundp={}", h.roundp));
+    }
+    if h.roundin != def.roundin {
+        parts.push(format!("roundin={}", h.roundin));
+    }
+    if h.roundshare != def.roundshare {
+        let [a, b, c, d, e] = h.roundshare;
+        parts.push(format!("roundshare={a}/{b}/{c}/{d}/{e}"));
+    }
+    if h.roundn0 != def.roundn0 {
+        parts.push(format!("roundn0={}", h.roundn0));
+    }
+    if let Some(path) = &h.roundbot_path {
+        parts.push(format!("roundbot={path}"));
     }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
@@ -517,12 +617,18 @@ fn h0_spec(h: &H0) -> String {
             if h.mullm != 0.0 {
                 parts.push(format!("mullm={}", h.mullm));
             }
+            if let Some(path) = &h.mullcards_path {
+                parts.push(format!("mullcards={path}"));
+            }
         }
         MullMode::Table => {
             if let Some(path) = &h.mull_path {
                 parts.push(format!("mull={path}"));
             }
         }
+    }
+    if let Some(path) = &h.endpts_path {
+        parts.push(format!("endpts={path}"));
     }
     format!("h0:{}", parts.join(","))
 }
@@ -536,6 +642,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.odepth == b.odepth
         && a.obeam == b.obeam
         && a.oopen == b.oopen
+        && a.ocut == b.ocut
         && a.onext == b.onext
         && a.onextwin == b.onextwin
         && a.onextleaf == b.onextleaf
@@ -580,6 +687,8 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.mull_path == b.mull_path
         && a.mulls == b.mulls
         && a.mullm == b.mullm
+        && a.mullcards_path == b.mullcards_path
+        && a.endpts_path == b.endpts_path
         && a.bpp1 == b.bpp1
         && a.bpp2 == b.bpp2
         && a.bppv == b.bppv
@@ -591,9 +700,22 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.deal == b.deal
         && a.hread == b.hread
         && a.hreadm == b.hreadm
+        && a.hand_path == b.hand_path
         && a.bestof == b.bestof
         && a.bestofk == b.bestofk
         && a.bestofre == b.bestofre
+        && a.plans == b.plans
+        && a.planw == b.planw
+        && a.planin == b.planin
+        && a.planoopen == b.planoopen
+        && a.planhres == b.planhres
+        && a.rounds == b.rounds
+        && a.roundw == b.roundw
+        && a.roundp == b.roundp
+        && a.roundin == b.roundin
+        && a.roundshare == b.roundshare
+        && a.roundn0 == b.roundn0
+        && a.roundbot_path == b.roundbot_path
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -613,6 +735,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut order_path: Option<String> = None;
     let mut oorder_model_path: Option<String> = None;
     let mut mull_path: Option<String> = None;
+    let mut mullcards_val: Option<String> = None;
+    let mut endpts_val: Option<String> = None;
+    let mut hand_val: Option<String> = None;
     if body.is_empty() {
         return Ok(h);
     }
@@ -674,6 +799,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "odepth" => h.odepth = parse_num(val)?,
             "obeam" => h.obeam = parse_num(val)?,
             "oopen" => h.oopen = parse_num(val)?,
+            "ocut" => {
+                h.ocut = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("unknown ocut '{other}'")),
+                }
+            }
             "onext" => h.onext = parse_num(val)?,
             "onextwin" => h.onextwin = parse_num(val)?,
             "onextleaf" => {
@@ -902,6 +1034,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.hreadm = v;
             }
+            "hand" => {
+                if val.is_empty() {
+                    return Err("missing key 'hand'".to_string());
+                }
+                hand_val = Some(val.to_string());
+            }
             "bestof" => {
                 let v: u32 = parse_num(val)?;
                 if v == 0 {
@@ -919,6 +1057,75 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "bestofre" => {
                 let v: u32 = parse_num(val)?;
                 h.bestofre = v;
+            }
+            "plans" => {
+                let v: u32 = parse_num(val)?;
+                h.plans = v;
+            }
+            "planw" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planw out of range '{val}'"));
+                }
+                h.planw = v;
+            }
+            "planin" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("planin out of range '{val}'"));
+                }
+                h.planin = v;
+            }
+            "planoopen" => {
+                let v: u32 = parse_num(val)?;
+                h.planoopen = Some(v);
+            }
+            "planhres" => {
+                let v: u32 = parse_num(val)?;
+                h.planhres = Some(v);
+            }
+            "rounds" => {
+                let v: u32 = parse_num(val)?;
+                h.rounds = v;
+            }
+            "roundw" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("roundw out of range '{val}'"));
+                }
+                h.roundw = v;
+            }
+            "roundp" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("roundp out of range '{val}'"));
+                }
+                h.roundp = v;
+            }
+            "roundin" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("roundin out of range '{val}'"));
+                }
+                h.roundin = v;
+            }
+            "roundshare" => {
+                h.roundshare = parse_roundshare(val)?;
+            }
+            "roundn0" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("roundn0 out of range '{val}'"));
+                }
+                h.roundn0 = v;
+            }
+            "roundbot" => {
+                if val.is_empty() {
+                    return Err("missing key 'roundbot'".to_string());
+                }
+                let (path, bot) = load_roundbot(val)?;
+                h.roundbot_path = Some(path);
+                h.roundbot = Some(bot);
             }
             "mull" => match val {
                 "builtin" => {
@@ -964,6 +1171,21 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.mullm = v;
             }
+            "mullcards" => {
+                if h.mull != MullMode::Leaf {
+                    return Err("mullcards requires mull=leaf".to_string());
+                }
+                if val.is_empty() {
+                    return Err("missing key 'mullcards'".to_string());
+                }
+                mullcards_val = Some(val.to_string());
+            }
+            "endpts" => {
+                if val.is_empty() {
+                    return Err("missing key 'endpts'".to_string());
+                }
+                endpts_val = Some(val.to_string());
+            }
             other => return Err(format!("unknown key '{other}'")),
         }
     }
@@ -972,6 +1194,20 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         h.mull = MullMode::Table;
         h.mull_table = Some(table);
         h.mull_path = Some(path);
+    }
+    if let Some(path) = mullcards_val {
+        if h.mull != MullMode::Leaf {
+            return Err("mullcards requires mull=leaf".to_string());
+        }
+        h.mullcards = Some(mullcards::load_mullcards(&path)?);
+        h.mullcards_path = Some(path);
+    }
+    if let Some(path) = endpts_val {
+        if h.value != ValueVersion::Net {
+            return Err("endpts requires net=".to_string());
+        }
+        h.endpts = Some(endpts::load_endpts(&path)?);
+        h.endpts_path = Some(path);
     }
     match (h.value, net_path) {
         (ValueVersion::Net, Some(path)) => {
@@ -1031,11 +1267,127 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     if h.bestof > 1 && h.hread.is_some() {
         return Err("bestof>1 with hread enabled".to_string());
     }
+    if h.plans > 0 && h.bestof > 1 {
+        return Err(format!(
+            "plans>0 cannot be combined with bestof>1 (got plans={}, bestof={})",
+            h.plans, h.bestof
+        ));
+    }
+    if h.plans > 0 && h.alloc != Alloc::World {
+        let alloc = match h.alloc {
+            Alloc::Root => "root",
+            Alloc::Fair => "fair",
+            Alloc::World => "world",
+        };
+        return Err(format!("plans>0 requires alloc=world (got alloc={alloc})"));
+    }
+    if h.rounds > 0 && h.plans == 0 {
+        return Err(format!(
+            "rounds>0 needs plans>0 (got rounds={}, plans=0)",
+            h.rounds
+        ));
+    }
+    if h.rounds > 0 && h.roundbot.is_none() {
+        return Err(format!(
+            "rounds>0 needs roundbot= (got rounds={})",
+            h.rounds
+        ));
+    }
+    if let Some(path) = hand_val {
+        if h.hread.is_some() {
+            return Err("hand= cannot be combined with hread".to_string());
+        }
+        h.hand = Some(crate::hand::load_hand(&path)?);
+        h.hand_path = Some(path);
+    }
     Ok(h)
 }
 
 fn parse_num<T: std::str::FromStr>(val: &str) -> Result<T, String> {
     val.parse().map_err(|_| format!("bad number '{val}'"))
+}
+
+fn parse_roundshare(val: &str) -> Result<[f32; 5], String> {
+    let parts: Vec<&str> = val.split('/').collect();
+    if parts.len() != 5 {
+        return Err(format!(
+            "roundshare expects five numbers a/b/c/d/e (got '{val}')"
+        ));
+    }
+    let mut out = [0.0f32; 5];
+    for (i, p) in parts.iter().enumerate() {
+        let v: f32 = parse_num(p.trim())?;
+        if !v.is_finite() {
+            return Err(format!("roundshare out of range '{val}'"));
+        }
+        out[i] = v;
+    }
+    Ok(out)
+}
+
+/// Committed name of the built-in quick bot (`roundbot=h0-quick-v1`).
+pub const BUILTIN_QUICK_NAME: &str = "h0-quick-v1";
+/// Spec body stored under [`BUILTIN_QUICK_NAME`].
+pub const BUILTIN_QUICK_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v106,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v1";
+static BUILTIN_QUICK: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v2 quick bot (`roundbot=h0-quick-v2`).
+pub const BUILTIN_QUICK_V2_NAME: &str = "h0-quick-v2";
+/// Spec body stored under [`BUILTIN_QUICK_V2_NAME`].
+pub const BUILTIN_QUICK_V2_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v107,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v2";
+static BUILTIN_QUICK_V2: OnceLock<H0> = OnceLock::new();
+
+/// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick() -> H0 {
+    BUILTIN_QUICK
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v1 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v1 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-quick-v2` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v2() -> H0 {
+    BUILTIN_QUICK_V2
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V2_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v2 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v2 parses")
+        })
+        .clone()
+}
+
+fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
+    if val == BUILTIN_QUICK_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick())));
+    }
+    if val == BUILTIN_QUICK_V2_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v2())));
+    }
+    let spec = if val.starts_with("h0:") {
+        val.to_string()
+    } else {
+        let text = std::fs::read_to_string(val).map_err(|e| format!("roundbot '{val}': {e}"))?;
+        let line = text
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("")
+            .to_string();
+        if line.is_empty() {
+            return Err(format!("roundbot '{val}' is empty"));
+        }
+        line
+    };
+    let body = spec
+        .strip_prefix("h0:")
+        .ok_or_else(|| format!("roundbot must be an h0 spec (got '{spec}')"))?;
+    let bot = parse_h0_params(body)?;
+    Ok((val.to_string(), Box::new(bot)))
 }
 
 fn parse_net_members(val: &str) -> Result<Vec<String>, String> {
@@ -1058,7 +1410,7 @@ fn parse_net_members(val: &str) -> Result<Vec<String>, String> {
     Ok(parts.into_iter().map(String::from).collect())
 }
 
-fn load_value_net_member(
+pub(crate) fn load_value_net_member(
     path: &str,
 ) -> Result<std::sync::Arc<crate::policy::net::ValueNet>, String> {
     if let Some(net) = crate::policy::h0::builtin_net_by_name(path) {

@@ -2,19 +2,29 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
+import { stripPlanFollowKeys } from "../src/policy-labels.ts";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-export function readServeSpecs(): { max: string; maxNoBestof: string; strong: string } {
+export { stripPlanFollowKeys };
+
+export function readServeSpecs(): {
+  max: string;
+  maxNoBestof: string;
+  strong: string;
+  strongNoPlans: string;
+} {
   const text = fs.readFileSync(path.join(repo, "py/serve.py"), "utf8");
   const strongM = text.match(/^DEFAULT_STRONG = "(.*)"$/m);
   const maxM = text.match(/^DEFAULT_MAX = "(.*)"$/m);
   if (!strongM || !maxM) throw new Error("serve policies missing");
   const max = maxM[1];
+  const strong = strongM[1];
   return {
     max,
-    maxNoBestof: max.replace(/,bestof=\d+/, ""),
-    strong: strongM[1],
+    maxNoBestof: stripPlanFollowKeys(max),
+    strong,
+    strongNoPlans: stripPlanFollowKeys(strong),
   };
 }
 

@@ -1,0 +1,1829 @@
+//! `rounds`: play the look's surviving plans on with a quick bot.
+#![allow(clippy::too_many_arguments)]
+
+use std::collections::{BTreeMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use arena_engine::policy::SearchStats;
+use arena_engine::{
+    acting_player, apply, apply_neutral, apply_plan, builtin_endpts_quick, builtin_endpts_v2,
+    continuation_value, deal_plan_world, deal_round_world, decode_engine_action, endpts_phase,
+    kill_det, kill_roll, legal_actions, load_endpts, mix_seed, new_game, own_part, plan_end_value,
+    plans_look_world, play_quick_turn, policy_rng, rounds_look_world, world, Action, AnyPolicy,
+    AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep,
+    Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
+    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS,
+};
+use serde_json::Value;
+
+mod common;
+use common::*;
+
+const SERVED_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,xrules=thestae1+pp4+keep1+combo3";
+const SERVED_MAX: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=3,onext=0,osteps=12,deal=block,net=h0-value-v106,mull=leaf,mulls=256,mullcards=h0-mullcards-v1,endpts=h0-endpts-v1,hres=1600,bestof=2,xrules=thestae1+pp4+keep1+combo3";
+
+const SPEC4_KEYS: &str = "hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundbot=h0-quick-v1";
+
+const LOOK_BASE: &str =
+    "h0:nodes=800,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=8,planw=8,planin=12";
+
+fn roundbot_path() -> String {
+    crate_dir()
+        .join("tests/fixtures/roundbot-quick.txt")
+        .display()
+        .to_string()
+}
+
+fn parse_h0(spec: &str) -> H0 {
+    match AnyPolicy::parse_spec(spec).unwrap_or_else(|e| panic!("{spec}: {e}")) {
+        AnyPolicy::H0(h) => h,
+        other => panic!("{spec} parsed as {other:?}"),
+    }
+}
+
+fn with_threads1(spec: &str) -> String {
+    spec.split(',')
+        .map(|p| {
+            if p.starts_with("threads=") {
+                "threads=1".to_string()
+            } else {
+                p.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn rounds_spec(base: &str, roundw: u32) -> String {
+    format!(
+        "{base},rounds=2,roundw={roundw},roundp=8,roundin=12,roundbot={}",
+        roundbot_path()
+    )
+}
+
+fn look_rounds_spec() -> String {
+    rounds_spec(LOOK_BASE, 8)
+}
+
+fn stats_eq(a: &SearchStats, b: &SearchStats) -> bool {
+    format!("{a:?}") == format!("{b:?}")
+}
+
+#[test]
+fn keys_parse_print_roundtrip_and_refuse() {
+    let bot = roundbot_path();
+    let spec = format!(
+        "h0:nodes=100,alloc=world,plans=16,planw=24,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot={bot}"
+    );
+    let h = parse_h0(&spec);
+    assert_eq!(h.rounds, 2);
+    assert_eq!(h.roundw, 64);
+    assert_eq!(h.roundp, 8);
+    assert_eq!(h.roundin, 12.0);
+    assert_eq!(h.roundshare, [0.65, 0.85, 0.45, 0.75, 0.7]);
+    assert_eq!(h.roundn0, 8.0);
+    assert_eq!(h.roundbot_path.as_deref(), Some(bot.as_str()));
+    let round = AnyPolicy::H0(h).spec();
+    assert!(round.contains("roundbot="), "{round}");
+    assert!(round.contains("rounds=2"), "{round}");
+    assert!(round.contains("roundbot="), "{round}");
+    let h2 = parse_h0(&round);
+    assert_eq!(h2.rounds, 2);
+    assert_eq!(h2.roundw, 64);
+    let err = AnyPolicy::parse_spec("h0:rounds=2,alloc=world").unwrap_err();
+    assert!(err.contains("plans") && err.contains("rounds"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,rounds=2").unwrap_err();
+    assert!(err.contains("roundbot"), "{err}");
+    let off = parse_h0("h0:nodes=100");
+    assert_eq!(off.rounds, 0);
+    assert!(!AnyPolicy::H0(off).spec().contains("rounds="));
+    let named = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME}"
+    ));
+    assert_eq!(named.roundbot_path.as_deref(), Some(BUILTIN_QUICK_NAME));
+    let inline = parse_h0(BUILTIN_QUICK_SPEC);
+    assert_eq!(inline.endpts_path.as_deref(), Some("h0-endpts-quick-v1"));
+}
+
+struct Case {
+    label: String,
+    state: State,
+    seed: u64,
+}
+
+fn deck_from_json(v: &Value) -> Vec<CardId> {
+    let map = v.as_object().expect("deck object");
+    let mut sorted = BTreeMap::new();
+    for (id, n) in map {
+        sorted.insert(id.clone(), n.as_u64().unwrap_or(0) as usize);
+    }
+    let mut out = Vec::new();
+    for (id, count) in sorted {
+        let cid = CardId::parse(&id).unwrap_or_else(|| panic!("bad id {id}"));
+        out.extend(std::iter::repeat_n(cid, count));
+    }
+    out
+}
+
+fn cap_seed(cap: &Value) -> u64 {
+    cap["seed"]
+        .as_u64()
+        .or_else(|| cap["seed"].as_str().and_then(|s| s.parse().ok()))
+        .expect("seed")
+}
+
+fn replay_capture(db: &CardDb, cap: &Value, n: usize) -> Option<State> {
+    let seed = cap_seed(cap);
+    let deck_a = deck_from_json(&cap["deckA"]);
+    let deck_b = deck_from_json(&cap["deckB"]);
+    let first = match cap.get("first").and_then(|v| v.as_str()) {
+        Some("b") | Some("B") => First::B,
+        Some("a") | Some("A") => First::A,
+        _ => First::Coin,
+    };
+    let mut st = new_game(
+        db,
+        GameConfig {
+            seed,
+            deck_a,
+            deck_b,
+            first,
+            opening_hands: None,
+        },
+    )
+    .ok()?;
+    let actions = cap["actions"].as_array()?;
+    for step in actions.iter().take(n) {
+        if step.get("reseed").is_some() {
+            st.reseed(step["reseed"].as_u64()?);
+            continue;
+        }
+        let mut body = serde_json::Map::new();
+        for (k, v) in step.as_object()? {
+            if k == "value" || k == "bot_value" {
+                continue;
+            }
+            body.insert(k.clone(), v.clone());
+        }
+        let neu: arena_engine::NeutralAction = serde_json::from_value(Value::Object(body)).ok()?;
+        apply_neutral(db, &mut st, &neu).ok()?;
+    }
+    Some(st)
+}
+
+fn policy_seed(cap: &Value, ply: usize) -> u64 {
+    let actions = cap["actions"].as_array().expect("actions");
+    let bot_steps = actions
+        .iter()
+        .take(ply)
+        .any(|s| s.get("mulligan").is_some() || s.get("bot_value").is_some());
+    let base = cap_seed(cap);
+    if bot_steps {
+        let mut n = 0u64;
+        for step in actions.iter().take(ply) {
+            if step.get("mulligan").is_some() || step.get("bot_value").is_some() {
+                n += 1;
+            }
+        }
+        base + n
+    } else {
+        base + ply as u64
+    }
+}
+
+fn load_json(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).expect("read")).expect("json")
+}
+
+fn try_case(db: &CardDb, path: &Path, ply: usize, label: String) -> Option<Case> {
+    let cap = load_json(path);
+    let st = replay_capture(db, &cap, ply)?;
+    if matches!(st.phase, Phase::Mulligan { .. } | Phase::Terminal) {
+        return None;
+    }
+    if legal_actions(db, &st).len() < 2 {
+        return None;
+    }
+    Some(Case {
+        label,
+        state: st,
+        seed: policy_seed(&cap, ply),
+    })
+}
+
+fn review_game(review: &str, name: &str) -> PathBuf {
+    let root = repo_root().join("py/tests/fixtures").join(review);
+    let nested = root.join("games").join(name);
+    if nested.exists() {
+        nested
+    } else {
+        root.join(name)
+    }
+}
+
+fn collect_review(db: &CardDb, out: &mut Vec<Case>, want: usize) {
+    let moments: &[(&str, &str, usize)] = &[
+        ("review13", "4984932781931433298-b4973563.json", 27),
+        ("review13", "4984932781931433298-b4973563.json", 45),
+        ("review14", "14600367900189587136-d90f8eb2.json", 69),
+        ("review14", "14600367900189587136-d90f8eb2.json", 40),
+        ("review14", "6598261483642061665-d90f8eb2.json", 27),
+        ("review14", "6598261483642061665-d90f8eb2.json", 52),
+        ("review14", "6598261483642061665-d90f8eb2.json", 91),
+        ("review14", "12644260486301391828-d90f8eb2.json", 15),
+        ("review14", "12644260486301391828-d90f8eb2.json", 35),
+        ("review11", "3505567890135518157-104cf827.json", 20),
+        ("review12", "4280399497766595080-104cf827.json", 20),
+        ("review5", "10436817046835498199-5ce21003.json", 20),
+    ];
+    for &(review, name, ply) in moments {
+        if out.len() >= want {
+            return;
+        }
+        let path = review_game(review, name);
+        if !path.exists() {
+            continue;
+        }
+        if let Some(case) = try_case(db, &path, ply, format!("{review}/{name}@{ply}")) {
+            if case.state.turn >= 2 {
+                out.push(case);
+            }
+        }
+    }
+}
+
+fn meta_stems() -> Vec<String> {
+    let text = fs::read_to_string(repo_root().join("oracle/decks/POOLS.json")).expect("POOLS.json");
+    let pools: Value = serde_json::from_str(&text).expect("pools json");
+    pools["meta"]
+        .as_array()
+        .expect("meta pool")
+        .iter()
+        .map(|v| v.as_str().expect("stem").to_string())
+        .collect()
+}
+
+fn load_meta(stem: &str) -> Vec<CardId> {
+    let map: BTreeMap<String, u32> = serde_json::from_str(
+        &fs::read_to_string(repo_root().join(format!("oracle/decks/{stem}.json"))).expect("deck"),
+    )
+    .expect("deck json");
+    let mut ids = Vec::new();
+    for (k, n) in map {
+        let id = CardId::parse(&k).expect("card id");
+        ids.extend(std::iter::repeat_n(id, n as usize));
+    }
+    ids
+}
+
+fn pad_selfplay(db: &CardDb, out: &mut Vec<Case>, want: usize) {
+    let stems = meta_stems();
+    let mut g = 0u64;
+    while out.len() < want && g < 40 {
+        let a = &stems[(g as usize) % stems.len()];
+        let b = &stems[(g as usize + 5) % stems.len()];
+        let seed = 20261220u64.wrapping_add(g * 97);
+        let Ok(mut st) = new_game(
+            db,
+            GameConfig {
+                seed,
+                deck_a: load_meta(a),
+                deck_b: load_meta(b),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            g += 1;
+            continue;
+        };
+        let mut pol = FirstLegal;
+        let mut rng = policy_rng(seed);
+        let mut nact = 0u32;
+        let mut last_turn = 0u32;
+        while st.winner.is_none()
+            && !matches!(st.phase, Phase::Terminal)
+            && nact < MAX_ACTIONS
+            && st.turn <= MAX_TURNS
+            && out.len() < want
+        {
+            let legal = legal_actions(db, &st);
+            if legal.is_empty() {
+                break;
+            }
+            let main = matches!(st.phase, Phase::Main) && legal.len() >= 2 && st.turn >= 2;
+            if main && st.turn != last_turn {
+                last_turn = st.turn;
+                out.push(Case {
+                    label: format!("selfplay/{a}-vs-{b}/g{g}/t{}", st.turn),
+                    state: st.clone(),
+                    seed: seed.wrapping_add(nact as u64),
+                });
+            }
+            let i = pol.choose(db, &st, &legal, &mut rng);
+            if apply(db, &mut st, legal[i].clone()).is_err() {
+                break;
+            }
+            nact += 1;
+        }
+        g += 1;
+    }
+}
+
+fn recorded_cases(db: &CardDb, want: usize) -> Vec<Case> {
+    let mut out = Vec::new();
+    collect_review(db, &mut out, want);
+    if out.len() < want {
+        pad_selfplay(db, &mut out, want);
+    }
+    out.truncate(want);
+    out
+}
+
+struct Decision {
+    idx: usize,
+    value_bits: Option<u32>,
+    stats: SearchStats,
+    plans_json: Option<String>,
+}
+
+fn decide(spec: &str, db: &CardDb, case: &Case, explain: bool, threads: u32) -> Decision {
+    let legal = legal_actions(db, &case.state);
+    let mut h = parse_h0(spec);
+    h.threads = threads;
+    if explain {
+        h.arm_explain();
+    }
+    let mut rng = policy_rng(case.seed);
+    let idx = h.choose(db, &case.state, &legal, &mut rng);
+    let plans_json = h
+        .take_explain()
+        .and_then(|r| r.plans)
+        .map(|p| serde_json::to_string(&p).expect("plans json"));
+    Decision {
+        idx,
+        value_bits: h.last_value().map(f32::to_bits),
+        stats: h.stats.clone(),
+        plans_json,
+    }
+}
+
+fn strip_follow_keys(spec: &str) -> String {
+    spec.split(',')
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("");
+            !key.starts_with("plan") && !key.starts_with("round") && !key.starts_with("bestof")
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn cheap_served(spec: &str) -> String {
+    strip_follow_keys(spec)
+        .replace("nodes=64000", "nodes=80")
+        .replace("k=16", "k=1")
+        .replace("threads=8", "threads=1")
+        .replace("tkill=10000", "tkill=0")
+        .replace("tkroll=8", "tkroll=0")
+        .replace("hbcheck=2000", "hbcheck=0")
+        .replace("hbk=16", "hbk=0")
+        .replace("okill=15", "okill=0")
+        .replace("lostrank=4000", "lostrank=0")
+}
+
+#[test]
+fn rounds_zero_cheap_identity() {
+    let db = load_recorded_db();
+    // Eight recorded turns is enough to prove rounds=0 is a no-op on a cheap
+    // search. The release `rounds_zero_equals_parent_served` still uses 40
+    // at served nodes. Forty cheap cases took ~2 min of debug `cargo test`.
+    let cases = recorded_cases(&db, 8);
+    assert!(cases.len() >= 8, "need 8, got {}", cases.len());
+    let specs = [
+        cheap_served(&with_threads1(SERVED_STRONG)),
+        cheap_served(&with_threads1(SERVED_MAX)),
+    ];
+    for spec in &specs {
+        let off = format!("{spec},rounds=0");
+        for case in &cases {
+            let a = decide(spec, &db, case, false, 1);
+            let b = decide(&off, &db, case, false, 1);
+            assert_eq!(a.idx, b.idx, "{} {} move", spec, case.label);
+            assert_eq!(a.value_bits, b.value_bits, "{} {} value", spec, case.label);
+            assert!(
+                stats_eq(&a.stats, &b.stats),
+                "{} {} stats\n{:?}\nvs\n{:?}",
+                spec,
+                case.label,
+                a.stats,
+                b.stats
+            );
+            assert_eq!(a.stats.rounds_continuations, 0);
+            assert_eq!(a.stats.rounds_searches, 0);
+        }
+    }
+}
+
+fn with_hand(spec: &str) -> String {
+    format!("{spec},hand=h0-hand-v1")
+}
+
+fn timing_roundbot_path() -> String {
+    BUILTIN_QUICK_NAME.to_string()
+}
+
+fn write_timing_roundbot() {}
+
+fn play_own_turn(spec: &str, db: &CardDb, start: &State, seed: u64) -> (f64, u64, u64) {
+    let mut h = parse_h0(spec);
+    h.threads = 1;
+    let mut st = start.clone();
+    let me = acting_player(&st);
+    let turn = st.turn;
+    let t0 = Instant::now();
+    let mut n = 0u32;
+    while acting_player(&st) == me
+        && st.turn == turn
+        && st.winner.is_none()
+        && !matches!(st.phase, Phase::Terminal)
+        && n < 24
+    {
+        let legal = legal_actions(db, &st);
+        if legal.is_empty() {
+            break;
+        }
+        let mut rng = policy_rng(seed.wrapping_add(u64::from(n)));
+        let idx = h.choose(db, &st, &legal, &mut rng);
+        if apply(db, &mut st, legal[idx].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    (
+        t0.elapsed().as_secs_f64(),
+        h.stats.rounds_continuations,
+        h.stats.rounds_searches,
+    )
+}
+
+#[ignore = "40-turn served timing table; cargo test --release --test h0_rounds -- --ignored --exact rounds_timing_table"]
+#[test]
+fn rounds_timing_table() {
+    write_timing_roundbot();
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    assert!(cases.len() >= 40, "need 40, got {}", cases.len());
+    let strong = with_hand(&with_threads1(SERVED_STRONG));
+    let plans = "endpts=h0-endpts-v2,plans=16,planw=24,planin=12,planoopen=3,planhres=1600";
+    let bot = timing_roundbot_path();
+    let rows: Vec<(&str, String)> = vec![
+        ("no-rounds", format!("{strong},{plans}")),
+        (
+            "rounds=2,w=32",
+            format!("{strong},{plans},rounds=2,roundw=32,roundbot={bot}"),
+        ),
+        (
+            "rounds=2,w=64",
+            format!("{strong},{plans},rounds=2,roundw=64,roundbot={bot}"),
+        ),
+        (
+            "rounds=2,w=128",
+            format!("{strong},{plans},rounds=2,roundw=128,roundbot={bot}"),
+        ),
+        (
+            "rounds=2,w=256",
+            format!("{strong},{plans},rounds=2,roundw=256,roundbot={bot}"),
+        ),
+    ];
+    eprintln!("rounds_timing_table: 40 own turns, threads=1, hand=h0-hand-v1, plans=16,planw=24,planin=12,planoopen=3,planhres=1600");
+    for (name, spec) in &rows {
+        let _ = play_own_turn(spec, &db, &cases[0].state, cases[0].seed);
+        let mut total = 0.0;
+        let mut cont = 0u64;
+        for (i, case) in cases.iter().enumerate() {
+            let (t, c, _) = play_own_turn(spec, &db, &case.state, case.seed.wrapping_add(i as u64));
+            total += t;
+            cont += c;
+        }
+        let n = cases.len() as f64;
+        let per = total / n;
+        let c_turn = cont as f64 / n;
+        let per_c = if cont > 0 { total / cont as f64 } else { 0.0 };
+        eprintln!(
+            "  {name:16}  {total:.3}s total  {per:.3}s/turn  {c_turn:.1} cont/turn  {per_c:.4}s/cont"
+        );
+    }
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: served strong rounds=0 identity")]
+#[test]
+fn rounds_zero_equals_parent_served() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    assert!(cases.len() >= 40, "need 40, got {}", cases.len());
+    let spec = format!("{},plans=16,planw=24", with_threads1(SERVED_STRONG));
+    let off = format!("{spec},rounds=0");
+    for case in &cases {
+        let a = decide(&spec, &db, case, true, 1);
+        let b = decide(&off, &db, case, true, 1);
+        assert_eq!(a.idx, b.idx, "{} move", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        assert_eq!(a.plans_json, b.plans_json, "{} explain", case.label);
+        assert!(
+            stats_eq(&a.stats, &b.stats),
+            "{} stats\n{:?}\nvs\n{:?}",
+            case.label,
+            a.stats,
+            b.stats
+        );
+        assert_eq!(a.stats.rounds_continuations, 0);
+    }
+}
+
+fn mean_f32(xs: &[f32]) -> f32 {
+    if xs.is_empty() {
+        return 0.0;
+    }
+    xs.iter().sum::<f32>() / xs.len() as f32
+}
+
+fn sample_sd(xs: &[f32]) -> f32 {
+    let n = xs.len();
+    if n < 2 {
+        return 0.0;
+    }
+    let m = mean_f32(xs);
+    let v: f32 = xs
+        .iter()
+        .map(|x| {
+            let d = x - m;
+            d * d
+        })
+        .sum();
+    (v / (n as f32 - 1.0)).sqrt()
+}
+
+fn action_key(a: &Action) -> String {
+    format!("{a:?}")
+}
+
+fn plan_multiset_key(actions: &[Action]) -> String {
+    let mut keys: Vec<String> = actions.iter().map(action_key).collect();
+    keys.sort();
+    keys.join("\n")
+}
+
+#[derive(Clone)]
+struct RefCand {
+    score: f32,
+    j: usize,
+    r: u32,
+    #[allow(dead_code)]
+    worlds: u32,
+    actions: Vec<Action>,
+    carried: bool,
+}
+
+fn ref_candidates(
+    pairs: &[PlanPair],
+    subset: &[Action],
+    search_v: f32,
+    planin: f32,
+    plans_cap: usize,
+) -> Vec<RefCand> {
+    if search_v.abs() >= 70.0 {
+        return Vec::new();
+    }
+    let mut by_j: Vec<Vec<&PlanPair>> = vec![Vec::new(); subset.len()];
+    let mut agg = vec![f32::NEG_INFINITY; subset.len()];
+    for p in pairs {
+        if p.j >= subset.len() {
+            continue;
+        }
+        by_j[p.j].push(p);
+        agg[p.j] = p.root_agg;
+    }
+    let mut order: Vec<usize> = (0..subset.len()).filter(|&j| !by_j[j].is_empty()).collect();
+    order.sort_by(|&a, &b| {
+        agg[b]
+            .partial_cmp(&agg[a])
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    for j in order {
+        if agg[j] < search_v - planin {
+            break;
+        }
+        let mut worlds = by_j[j].clone();
+        worlds.sort_by_key(|p| p.r);
+        let mut cnt: BTreeMap<String, (u32, usize, u32, Vec<Action>)> = BTreeMap::new();
+        for p in worlds {
+            let Some(q) = own_part(&p.actions) else {
+                continue;
+            };
+            if q.first() != subset.get(j) {
+                continue;
+            }
+            let k = plan_multiset_key(&q);
+            cnt.entry(k).or_insert_with(|| (0, p.j, p.r, q)).0 += 1;
+        }
+        for (_k, (c, jj, r, q)) in cnt {
+            let first = q.first().map(action_key).unwrap_or_default();
+            let seen_key = format!("{first}\n{}", plan_multiset_key(&q));
+            if seen.contains(&seen_key) {
+                continue;
+            }
+            seen.insert(seen_key);
+            found.push(RefCand {
+                score: agg[j] + 0.1 * c as f32,
+                j: jj,
+                r,
+                worlds: c,
+                actions: q,
+                carried: false,
+            });
+        }
+    }
+    found.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.j.cmp(&b.j))
+            .then(a.r.cmp(&b.r))
+    });
+    found.truncate(plans_cap);
+    found
+}
+
+struct LookOut {
+    #[allow(dead_code)]
+    chosen: usize,
+    means: Vec<f32>,
+    counts: Vec<u32>,
+    live: Vec<usize>,
+}
+
+fn ref_look(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    cands: &[RefCand],
+    plan_seed: u64,
+    extra: f32,
+) -> LookOut {
+    let n = cands.len();
+    let mut values: Vec<Vec<f32>> = vec![Vec::new(); n];
+    let mut live: Vec<usize> = (0..n).collect();
+    let planw = h.planw.max(1);
+    let mut w = 0u32;
+    while w < planw {
+        let batch_end = (w + 4).min(planw);
+        for world in w..batch_end {
+            for &q in &live {
+                let mut pos =
+                    deal_plan_world(h, state, me, plan_seed, world, None, false, None, None);
+                apply_plan(db, &mut pos, &cands[q].actions, me, false);
+                values[q].push(plan_end_value(h, db, &pos, me, state));
+            }
+        }
+        w = batch_end;
+        if w < planw && w.is_multiple_of(4) {
+            if live.len() <= 1 {
+                break;
+            }
+            let means: Vec<(usize, f32)> =
+                live.iter().map(|&q| (q, mean_f32(&values[q]))).collect();
+            let top = means
+                .iter()
+                .max_by(|a, b| {
+                    a.1.partial_cmp(&b.1)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                        .then(b.0.cmp(&a.0))
+                })
+                .map(|x| x.0)
+                .unwrap_or(live[0]);
+            let nn = values[top].len() as f32;
+            let mut keep = Vec::new();
+            for &q in &live {
+                if q == top {
+                    keep.push(q);
+                    continue;
+                }
+                let d: Vec<f32> = values[top]
+                    .iter()
+                    .zip(values[q].iter())
+                    .map(|(x, y)| x - y)
+                    .collect();
+                let md = mean_f32(&d);
+                let sd = sample_sd(&d);
+                let lim = extra + 1.5 * (sd + 1.0) / nn.sqrt();
+                if md <= lim {
+                    keep.push(q);
+                }
+            }
+            live = keep;
+            if live.len() <= 1 {
+                break;
+            }
+        }
+    }
+    let means: Vec<(usize, f32)> = live.iter().map(|&q| (q, mean_f32(&values[q]))).collect();
+    let best = means
+        .iter()
+        .max_by(|a, b| {
+            a.1.partial_cmp(&b.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(b.0.cmp(&a.0))
+        })
+        .map(|x| x.0)
+        .unwrap_or(0);
+    LookOut {
+        chosen: best,
+        means: values.iter().map(|v| mean_f32(v)).collect(),
+        counts: values.iter().map(|v| v.len() as u32).collect(),
+        live,
+    }
+}
+
+fn is_terminal(pos: &State) -> bool {
+    pos.winner.is_some() || matches!(pos.phase, Phase::Terminal)
+}
+
+fn end_value(h: &H0, pos: &State, me: PlayerId) -> Option<f32> {
+    if let Some(w) = pos.winner {
+        return Some(if w == me { h.wv } else { -h.wv });
+    }
+    if matches!(pos.phase, Phase::Terminal) {
+        return Some(0.0);
+    }
+    None
+}
+
+fn hand_ids(pos: &State, who: PlayerId) -> Vec<u32> {
+    pos.player(who).hand.iter().map(|c| c.id).collect()
+}
+
+fn gained_a_card(old: &[u32], pos: &State, who: PlayerId) -> bool {
+    pos.player(who).hand.iter().any(|c| !old.contains(&c.id))
+}
+
+/// Independent quick turn from the brief (search once, follow own-part).
+fn ref_play_turn(db: &CardDb, pos: &mut State, bot: &mut H0, seed: u64) -> u32 {
+    if is_terminal(pos) {
+        return 0;
+    }
+    let who = acting_player(pos);
+    let turn = pos.turn;
+    let mut n = 0u32;
+    let mut searches = 0u32;
+    let mut plan: Vec<Action> = Vec::new();
+    while !is_terminal(pos) && acting_player(pos) == who && pos.turn == turn && n < 100 {
+        let legal = legal_actions(db, pos);
+        if legal.is_empty() {
+            break;
+        }
+        let a = if legal.len() == 1 {
+            let a = legal[0].clone();
+            if plan.first() == Some(&a) {
+                plan.remove(0);
+            }
+            a
+        } else if let Some(ix) = plan.first().and_then(|p| legal.iter().position(|x| x == p)) {
+            plan.remove(0);
+            legal[ix].clone()
+        } else {
+            bot.capture_line = true;
+            bot.last_line = None;
+            bot.last_value = None;
+            bot.explain = None;
+            bot.explain_armed = false;
+            let mut rng = policy_rng(mix_seed(seed, u64::from(n)));
+            searches += 1;
+            let idx = bot.choose(db, pos, &legal, &mut rng);
+            let a = legal.get(idx).cloned().unwrap_or_else(|| legal[0].clone());
+            plan.clear();
+            if let Some(line) = bot.last_captured_line().and_then(own_part) {
+                if line.first() == Some(&a) && line.len() > 1 {
+                    plan = line[1..].to_vec();
+                }
+            }
+            a
+        };
+        let old = if plan.is_empty() {
+            None
+        } else {
+            Some(hand_ids(pos, who))
+        };
+        if apply(db, pos, a).is_err() {
+            break;
+        }
+        n += 1;
+        if let Some(old) = old {
+            if !is_terminal(pos) && acting_player(pos) == who && gained_a_card(&old, pos, who) {
+                plan.clear();
+            }
+        }
+    }
+    searches
+}
+
+fn ref_continuation(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+) -> f32 {
+    let mut pos = deal_round_world(judge, origin, me, plan_seed, world, None);
+    apply_plan(db, &mut pos, plan, me, false);
+    if let Some(v) = end_value(judge, &pos, me) {
+        return v;
+    }
+    let cont_seed = mix_seed(plan_seed, 0x4000u64.wrapping_add(u64::from(world)));
+    let mut turn_ix = 0u64;
+    let rounds = judge.rounds.max(1);
+    for k in 0..rounds {
+        if !is_terminal(&pos) && acting_player(&pos) != me {
+            ref_play_turn(db, &mut pos, quick, mix_seed(cont_seed, turn_ix));
+            turn_ix += 1;
+        }
+        if let Some(v) = end_value(judge, &pos, me) {
+            return v;
+        }
+        if k + 1 < rounds {
+            if !is_terminal(&pos) && acting_player(&pos) == me {
+                ref_play_turn(db, &mut pos, quick, mix_seed(cont_seed, turn_ix));
+                turn_ix += 1;
+            }
+            if let Some(v) = end_value(judge, &pos, me) {
+                return v;
+            }
+        }
+    }
+    judge.evaluate(db, &pos, me).clamp(-80.0, 80.0)
+}
+
+struct RoundOut {
+    chosen: usize,
+    means: Vec<Option<f32>>,
+    counts: Vec<u32>,
+    scores: Vec<Option<f32>>,
+}
+
+fn ref_rounds(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    cands: &[RefCand],
+    plan_seed: u64,
+    look: &LookOut,
+) -> Option<RoundOut> {
+    if look.live.len() < 2 {
+        return None;
+    }
+    let best_l = look
+        .live
+        .iter()
+        .map(|&q| look.means[q])
+        .fold(f32::NEG_INFINITY, f32::max);
+    if !best_l.is_finite() || best_l.abs() >= 70.0 {
+        return None;
+    }
+    let mut eligible: Vec<usize> = look
+        .live
+        .iter()
+        .copied()
+        .filter(|&q| look.means[q] >= best_l - h.roundin)
+        .collect();
+    eligible.sort_by(|&a, &b| {
+        look.means[b]
+            .partial_cmp(&look.means[a])
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+    eligible.truncate(h.roundp.max(1) as usize);
+    if let Some((own, _)) = cands.iter().enumerate().find(|(_, c)| c.carried) {
+        if look.counts.get(own).copied().unwrap_or(0) > 0
+            && look.means.get(own).copied().unwrap_or(f32::NEG_INFINITY) >= best_l - h.roundin
+            && !eligible.contains(&own)
+        {
+            eligible.push(own);
+        }
+    }
+    if eligible.len() < 2 {
+        return None;
+    }
+    let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+    quick.capture_line = true;
+    quick.threads = 1;
+    let phase = endpts_phase(origin, me) as usize;
+    let share = h.roundshare.get(phase).copied().unwrap_or(0.0);
+    let n0 = h.roundn0;
+    let roundw = h.roundw.max(1);
+    let n_cands = cands.len();
+    let mut cont: Vec<Vec<f32>> = vec![Vec::new(); n_cands];
+    let mut live = eligible;
+    let mut w = 0u32;
+    let mut batch_ix = 0u32;
+    while w < roundw {
+        let batch = if batch_ix == 0 { 8 } else { 4 };
+        let batch_end = (w + batch).min(roundw);
+        for world in w..batch_end {
+            for &q in &live {
+                let v = ref_continuation(
+                    h,
+                    &mut quick,
+                    db,
+                    origin,
+                    me,
+                    &cands[q].actions,
+                    plan_seed,
+                    world,
+                );
+                cont[q].push(v);
+            }
+        }
+        w = batch_end;
+        batch_ix += 1;
+        if w >= roundw || live.len() <= 1 {
+            break;
+        }
+        let n = cont[live[0]].len() as f32;
+        let c = share * n / (n + n0);
+        let mut scores = vec![None; n_cands];
+        for &q in &live {
+            scores[q] = Some((1.0 - c) * look.means[q] + c * mean_f32(&cont[q]));
+        }
+        let top = live
+            .iter()
+            .copied()
+            .max_by(|&a, &b| {
+                scores[a]
+                    .unwrap_or(f32::NEG_INFINITY)
+                    .partial_cmp(&scores[b].unwrap_or(f32::NEG_INFINITY))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then(b.cmp(&a))
+            })
+            .unwrap_or(live[0]);
+        let mut keep = Vec::new();
+        for &q in &live {
+            if q == top {
+                keep.push(q);
+                continue;
+            }
+            let d: Vec<f32> = cont[top]
+                .iter()
+                .zip(cont[q].iter())
+                .map(|(x, y)| x - y)
+                .collect();
+            let sd = sample_sd(&d);
+            let lim = 1.6 * c * (sd + 5.0) / n.sqrt();
+            let gap = scores[top].unwrap_or(0.0) - scores[q].unwrap_or(0.0);
+            if gap <= lim {
+                keep.push(q);
+            }
+        }
+        live = keep;
+        if live.len() <= 1 {
+            break;
+        }
+    }
+    if live.is_empty() {
+        return None;
+    }
+    let mut scores = vec![None; n_cands];
+    let mut means = vec![None; n_cands];
+    let mut counts = vec![0u32; n_cands];
+    for q in 0..n_cands {
+        if cont[q].is_empty() {
+            continue;
+        }
+        counts[q] = cont[q].len() as u32;
+        means[q] = Some(mean_f32(&cont[q]));
+        let cq = share * counts[q] as f32 / (counts[q] as f32 + n0);
+        scores[q] = Some((1.0 - cq) * look.means[q] + cq * means[q].unwrap());
+    }
+    if live.iter().any(|&q| scores[q].is_none()) {
+        return None;
+    }
+    let best = live
+        .iter()
+        .copied()
+        .max_by(|&a, &b| {
+            scores[a]
+                .unwrap_or(f32::NEG_INFINITY)
+                .partial_cmp(&scores[b].unwrap_or(f32::NEG_INFINITY))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(b.cmp(&a))
+        })
+        .unwrap_or(live[0]);
+    let best_s = scores[best].unwrap_or(0.0);
+    let mut chosen = best;
+    if let Some((own, _)) = cands.iter().enumerate().find(|(_, c)| c.carried) {
+        if live.contains(&own) {
+            if let Some(os) = scores[own] {
+                if os >= best_s - 2.0 {
+                    chosen = own;
+                }
+            }
+        }
+    }
+    Some(RoundOut {
+        chosen,
+        means,
+        counts,
+        scores,
+    })
+}
+
+fn compare_to_ref(
+    spec: &str,
+    db: &CardDb,
+    case: &Case,
+    sabotage: impl FnOnce(&mut H0),
+) -> Option<(bool, String)> {
+    let legal = legal_actions(db, &case.state);
+    let mut h = parse_h0(spec);
+    h.threads = 1;
+    sabotage(&mut h);
+    let mut href = parse_h0(spec);
+    href.threads = 1;
+    h.arm_explain();
+    let mut rng = policy_rng(case.seed);
+    let idx = h.choose(db, &case.state, &legal, &mut rng);
+    let rec = h.take_explain().expect("explain");
+    let pe = rec.plans.as_ref()?;
+    if pe.followed || rec.path != arena_engine::ChoosePath::Search {
+        return None;
+    }
+    let pairs = h.last_plan_pairs().to_vec();
+    let plan_seed = h.last_plan_seed();
+    if pairs.is_empty() && pe.candidates.is_empty() {
+        return Some((true, "no-cand".into()));
+    }
+    let subset: Vec<_> = rec
+        .candidates
+        .iter()
+        .map(|c| legal[c.legal_index].clone())
+        .collect();
+    let search_action = h.last_search_action().cloned();
+    let search_choice = search_action
+        .as_ref()
+        .and_then(|a| legal.iter().position(|x| x == a))
+        .unwrap_or(rec.chosen_index);
+    let search_j = subset
+        .iter()
+        .position(|a| legal.get(search_choice) == Some(a));
+    let search_v = rec
+        .candidates
+        .iter()
+        .find(|c| c.legal_index == search_choice)
+        .map(|c| c.root_agg)
+        .or_else(|| search_j.and_then(|j| pairs.iter().find(|p| p.j == j).map(|p| p.root_agg)))
+        .unwrap_or(0.0);
+    let built = ref_candidates(&pairs, &subset, search_v, h.planin, h.plans.max(1) as usize);
+    let me = acting_player(&case.state);
+    let mapped: Vec<_> = built.iter().map(|c| (c.actions.clone(), false)).collect();
+    let (kept, _merged) =
+        merge_equivalent_action_plans(&h, db, &case.state, me, plan_seed, &mapped);
+    let cands: Vec<RefCand> = kept
+        .into_iter()
+        .map(|(actions, _)| {
+            let mut src = built
+                .iter()
+                .find(|c| c.actions == actions)
+                .cloned()
+                .unwrap_or(RefCand {
+                    score: 0.0,
+                    j: usize::MAX,
+                    r: u32::MAX,
+                    worlds: 0,
+                    actions: actions.clone(),
+                    carried: false,
+                });
+            src.actions = actions;
+            src
+        })
+        .collect();
+    if cands.len() != pe.candidates.len() {
+        return Some((
+            false,
+            format!(
+                "cand len {} vs {} at {}",
+                cands.len(),
+                pe.candidates.len(),
+                case.label
+            ),
+        ));
+    }
+    if cands.len() <= 1 {
+        let _ = idx;
+        return Some((true, format!("one-cand {}", case.label)));
+    }
+    let extra = if href.rounds > 0 { href.roundin } else { 0.0 };
+    let look = ref_look(&href, db, &case.state, me, &cands, plan_seed, extra);
+    for i in 0..cands.len() {
+        if look.counts[i] != pe.candidates[i].count {
+            return Some((
+                false,
+                format!(
+                    "look count[{i}] {} vs {} at {}",
+                    look.counts[i], pe.candidates[i].count, case.label
+                ),
+            ));
+        }
+        match pe.candidates[i].mean {
+            Some(m) => {
+                if look.counts[i] > 0 && look.means[i].to_bits() != m.to_bits() {
+                    return Some((
+                        false,
+                        format!("look mean[{i}] {} vs {m} at {}", look.means[i], case.label),
+                    ));
+                }
+            }
+            None => {
+                if look.counts[i] > 0 {
+                    return Some((false, format!("look mean[{i}] missing at {}", case.label)));
+                }
+            }
+        }
+    }
+    let rr = ref_rounds(&href, db, &case.state, me, &cands, plan_seed, &look);
+    match (rr, pe.rounds.as_ref()) {
+        (None, None) => Some((true, case.label.clone())),
+        (Some(_), None) => Some((
+            false,
+            format!("ref ran rounds, native skipped {}", case.label),
+        )),
+        (None, Some(_)) => Some((
+            false,
+            format!("native ran rounds, ref skipped {}", case.label),
+        )),
+        (Some(rr), Some(_)) => {
+            if rr.chosen != pe.chosen {
+                return Some((
+                    false,
+                    format!("chosen {} vs {} at {}", rr.chosen, pe.chosen, case.label),
+                ));
+            }
+            for i in 0..cands.len() {
+                if rr.counts[i] != pe.candidates[i].round_count {
+                    return Some((
+                        false,
+                        format!(
+                            "round count[{i}] {} vs {} at {}",
+                            rr.counts[i], pe.candidates[i].round_count, case.label
+                        ),
+                    ));
+                }
+                match (rr.means[i], pe.candidates[i].round_mean) {
+                    (Some(a), Some(b)) if a.to_bits() != b.to_bits() => {
+                        return Some((
+                            false,
+                            format!("round mean[{i}] {a} vs {b} at {}", case.label),
+                        ));
+                    }
+                    (Some(_), None) | (None, Some(_)) => {
+                        return Some((
+                            false,
+                            format!("round mean[{i}] mismatch at {}", case.label),
+                        ));
+                    }
+                    _ => {}
+                }
+                match (rr.scores[i], pe.candidates[i].score) {
+                    (Some(a), Some(b)) if a.to_bits() != b.to_bits() => {
+                        return Some((false, format!("score[{i}] {a} vs {b} at {}", case.label)));
+                    }
+                    (Some(_), None) | (None, Some(_)) => {
+                        return Some((false, format!("score[{i}] mismatch at {}", case.label)));
+                    }
+                    _ => {}
+                }
+            }
+            Some((true, case.label.clone()))
+        }
+    }
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: rounds vs independent reference")]
+#[test]
+fn rounds_match_reference() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 12);
+    assert!(cases.len() >= 12, "need 12, got {}", cases.len());
+    let spec = look_rounds_spec();
+    let mut compared = 0u32;
+    let mut ran_rounds = 0u32;
+    for case in &cases {
+        if let Some((ok, msg)) = compare_to_ref(&spec, &db, case, |_| {}) {
+            assert!(ok, "ref mismatch: {msg}");
+            compared += 1;
+            if msg.contains("one-cand") || msg == "no-cand" {
+                continue;
+            }
+            let d = decide(&spec, &db, case, true, 1);
+            if d.plans_json
+                .as_deref()
+                .is_some_and(|s| s.contains("\"continuations\""))
+            {
+                ran_rounds += 1;
+            }
+        }
+    }
+    assert!(compared >= 8, "too few look comparisons: {compared}");
+    assert!(
+        ran_rounds >= 1,
+        "need at least one position where rounds ran, got {ran_rounds}"
+    );
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: threads identity")]
+#[test]
+fn rounds_threads_identity() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 12);
+    assert!(cases.len() >= 12, "need 12, got {}", cases.len());
+    let spec = look_rounds_spec();
+    for case in &cases {
+        let t1 = decide(&spec, &db, case, true, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, true, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th} idx", case.label);
+            assert_eq!(
+                got.value_bits, t1.value_bits,
+                "{} threads={th} value",
+                case.label
+            );
+            assert_eq!(
+                got.plans_json, t1.plans_json,
+                "{} threads={th} explain",
+                case.label
+            );
+        }
+    }
+}
+
+fn first_plan_from(
+    db: &CardDb,
+    spec: &str,
+    case: &Case,
+) -> Option<(H0, Vec<Action>, u64, PlayerId)> {
+    let legal = legal_actions(db, &case.state);
+    let mut h = parse_h0(spec);
+    h.threads = 1;
+    h.arm_explain();
+    let mut rng = policy_rng(case.seed);
+    let _ = h.choose(db, &case.state, &legal, &mut rng);
+    let rec = h.take_explain()?;
+    let pe = rec.plans.as_ref()?;
+    if pe.candidates.is_empty() {
+        return None;
+    }
+    let pairs = h.last_plan_pairs();
+    let plan = pairs.iter().find_map(|p| own_part(&p.actions))?;
+    let me = acting_player(&case.state);
+    let seed = h.last_plan_seed();
+    Some((h, plan, seed, me))
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: isolated continuation")]
+#[test]
+fn continuation_isolated_from_prior_work() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 12);
+    let spec = look_rounds_spec();
+    let mut checked = 0u32;
+    for case in &cases {
+        let Some((judge, plan, plan_seed, me)) = first_plan_from(&db, &spec, case) else {
+            continue;
+        };
+        let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        quick.threads = 1;
+        let (alone, _) = continuation_value(
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            0,
+            None,
+        );
+        for w in 1..21u32 {
+            let _ = continuation_value(
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+        }
+        let (after, _) = continuation_value(
+            &judge,
+            &mut quick,
+            &db,
+            &case.state,
+            me,
+            &plan,
+            plan_seed,
+            0,
+            None,
+        );
+        assert_eq!(
+            alone.to_bits(),
+            after.to_bits(),
+            "continuation (plan,0) changed after 20 others at {}",
+            case.label
+        );
+        checked += 1;
+        if checked >= 3 {
+            break;
+        }
+    }
+    assert!(checked >= 1, "need an isolated continuation");
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: hidden cards")]
+#[test]
+fn quick_side_never_sees_hidden_cards() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 12);
+    let spec = look_rounds_spec();
+    let mut checked = 0u32;
+    for case in &cases {
+        let Some((judge, plan, plan_seed, me)) = first_plan_from(&db, &spec, case) else {
+            continue;
+        };
+        let mut pos = deal_round_world(&judge, &case.state, me, plan_seed, 0, None);
+        apply_plan(&db, &mut pos, &plan, me, false);
+        if is_terminal(&pos) {
+            continue;
+        }
+        let who = acting_player(&pos);
+        let other = who.opponent();
+        let n_hidden = pos.player(other).hand.len();
+        if n_hidden == 0 {
+            continue;
+        }
+        let seed = mix_seed(mix_seed(plan_seed, 0x4000), 0);
+        let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        quick.threads = 1;
+        let mut a = pos.clone();
+        let (_, moves_a) = play_quick_turn(&db, &mut a, &mut quick, seed);
+        let mut b = pos.clone();
+        {
+            let p = b.player_mut(other);
+            if p.deck.len() < n_hidden {
+                continue;
+            }
+            let mut hand = std::mem::take(&mut *p.hand);
+            let mut deck = std::mem::take(&mut *p.deck);
+            let take: Vec<_> = deck.drain(0..n_hidden).collect();
+            deck.append(&mut hand);
+            *p.hand = take;
+            *p.deck = deck;
+        }
+        if b.player(other).hand.len() != n_hidden {
+            continue;
+        }
+        let mut quick2 = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        quick2.threads = 1;
+        let (_, moves_b) = play_quick_turn(&db, &mut b, &mut quick2, seed);
+        assert_eq!(
+            moves_a, moves_b,
+            "quick moves saw hidden cards at {}",
+            case.label
+        );
+        checked += 1;
+        if checked >= 3 {
+            break;
+        }
+    }
+    assert!(checked >= 1, "need a hidden-card check");
+}
+
+fn sabotage_breaks_ref(flag: impl Fn(&mut H0) + Copy) -> bool {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 12);
+    let spec = look_rounds_spec();
+    for case in &cases {
+        let honest = compare_to_ref(&spec, &db, case, |_| {});
+        let Some((true, _)) = honest else {
+            continue;
+        };
+        if let Some((ok, _)) = compare_to_ref(&spec, &db, case, |h| flag(h)) {
+            if !ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: sabotage vs reference")]
+#[test]
+fn rounds_sabotage_breaks_reference() {
+    assert!(
+        sabotage_breaks_ref(|h| h.rounds_sabotage_mix_plan = true),
+        "plan index in seeds must fail (b)"
+    );
+    assert!(
+        sabotage_breaks_ref(|h| h.rounds_sabotage_look_worlds = true),
+        "look worlds reused must fail (b)"
+    );
+    assert!(
+        sabotage_breaks_ref(|h| h.rounds_sabotage_search_value = true),
+        "search value instead of net must fail (b)"
+    );
+}
+
+#[test]
+fn terminal_continuation_is_plus_or_minus_eighty() {
+    let db = load_recorded_db();
+    let mut st = started(&db, 7);
+    give_pp(&mut st, PlayerId::A, 7, 7);
+    let slot = put_field(&db, &mut st, PlayerId::A, "88001110");
+    st.player_mut(PlayerId::B).leader_defense = 1;
+    let plan = vec![
+        Action::Attack {
+            attacker: Slot(slot),
+            target: AttackTarget::Leader,
+        },
+        Action::EndTurn,
+    ];
+    let judge = parse_h0(&look_rounds_spec());
+    let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+    let me = PlayerId::A;
+    let (v, searches) = continuation_value(&judge, &mut quick, &db, &st, me, &plan, 99, 0, None);
+    assert_eq!(searches, 0, "plan already ended the game");
+    assert_eq!(v, judge.wv);
+    assert_eq!(v, 80.0);
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: continuation timing")]
+#[test]
+fn continuation_time_before_after() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 8);
+    let spec = look_rounds_spec();
+    let mut n = 0u32;
+    let mut before_s = 0.0;
+    let mut after_s = 0.0;
+    let mut searches = 0u32;
+    for case in &cases {
+        let Some((judge, plan, plan_seed, me)) = first_plan_from(&db, &spec, case) else {
+            continue;
+        };
+        let line = fs::read_to_string(roundbot_path()).expect("roundbot");
+        let t0 = Instant::now();
+        for w in 0..4u32 {
+            let mut quick = parse_h0(&line);
+            quick.arm_explain();
+            let _ = continuation_value(
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+        }
+        before_s += t0.elapsed().as_secs_f64();
+        let mut quick = parse_h0(&line);
+        quick.capture_line = true;
+        quick.threads = 1;
+        let t1 = Instant::now();
+        for w in 0..4u32 {
+            let (_, s) = continuation_value(
+                &judge,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            searches += s;
+        }
+        after_s += t1.elapsed().as_secs_f64();
+        n += 4;
+        if n >= 12 {
+            break;
+        }
+    }
+    assert!(n >= 4, "need continuations to time");
+    eprintln!(
+        "continuation_time: {n} cont, before (parse+explain)/cont={:.4}s, after (reuse+capture_line)/cont={:.4}s, searches/cont={:.2}",
+        before_s / f64::from(n),
+        after_s / f64::from(n),
+        f64::from(searches) / f64::from(n)
+    );
+}
+
+fn fixtures_dir() -> PathBuf {
+    crate_dir().join("tests/fixtures")
+}
+
+#[allow(dead_code)]
+fn collect_engine_fixtures(db: &CardDb, out: &mut Vec<Case>) {
+    let root = fixtures_dir();
+    for dir in ["tkill", "tkroll", "lethal", "hbcheck"] {
+        let dirp = root.join(dir);
+        let Ok(rd) = fs::read_dir(&dirp) else {
+            continue;
+        };
+        let mut paths: Vec<PathBuf> = rd
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .collect();
+        paths.sort();
+        for path in paths {
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            let cap = load_json(&path);
+            let ply = cap
+                .get("ply")
+                .and_then(|v| v.as_u64())
+                .map(|p| p as usize)
+                .unwrap_or(0);
+            if let Some(case) = try_case(db, &path, ply, format!("{dir}/{name}")) {
+                if case.state.turn >= 2 {
+                    out.push(case);
+                }
+            }
+        }
+    }
+}
+
+fn spec4_cheap() -> String {
+    let mut s = cheap_served(&with_threads1(SERVED_STRONG));
+    s = s.replace("endpts=h0-endpts-v1", "endpts=h0-endpts-v2");
+    format!("{s},{SPEC4_KEYS}")
+}
+
+fn light_rounds_spec() -> String {
+    format!("{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME}")
+}
+
+fn eval_stage_tasks(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    plan_seed: u64,
+    decoded: &[Vec<Action>],
+    tasks: &[arena_engine::PlanTask],
+    workers: u32,
+) -> Vec<f32> {
+    let n = tasks.len();
+    let mut values = vec![0.0f32; n];
+    let mut order: Vec<usize> = (0..n).collect();
+    if workers > 1 {
+        order.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+    }
+    for i in order {
+        let t = &tasks[i];
+        let plan = &decoded[t.plan as usize];
+        values[i] = if t.stage == 2 {
+            rounds_look_world(spec, db, st, plan, plan_seed, t.world).expect("rounds look")
+        } else {
+            plans_look_world(spec, db, st, plan, plan_seed, t.world).expect("plans look")
+        };
+    }
+    values
+}
+
+fn drive_job_rounds(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    carried: Option<Vec<Action>>,
+    workers: u32,
+) -> (usize, Option<u32>, Vec<(u64, Action)>, f32) {
+    let (mut job, mut step) =
+        H0Job::start_skip_carried(db, st, spec, seed, 0, carried).unwrap_or_else(|e| panic!("{e}"));
+    loop {
+        match step {
+            JobStep::Done { index, value } => {
+                let rest = job.remaining_plan_steps();
+                return (
+                    index as usize,
+                    value.map(f32::to_bits),
+                    rest,
+                    value.unwrap_or(0.0),
+                );
+            }
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let outs: Vec<_> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| {
+                        let wo = world(db, st, spec, seed, r, *b).expect("world");
+                        let wo: WorldOutcome =
+                            serde_json::from_str(&serde_json::to_string(&wo).expect("wo json"))
+                                .expect("wo round");
+                        wo
+                    })
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let decoded: Vec<Vec<_>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let values = eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, workers);
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+fn drive_job_with_host(
+    host: &mut PlansHost,
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+) -> (usize, Option<u32>) {
+    let mut tmp = parse_h0(spec);
+    tmp.threads = 1;
+    let legal = legal_actions(db, st);
+    match host.begin_decision(&mut tmp, db, st, &legal, false) {
+        PlansHostOutcome::Off => {
+            let (idx, bits, rest, judged) = drive_job_rounds(spec, db, st, seed, None, workers);
+            host.install_remaining(rest, judged);
+            (idx, bits)
+        }
+        PlansHostOutcome::Follow { index } => (index, tmp.last_value().map(f32::to_bits)),
+        PlansHostOutcome::Search { carried } => {
+            let (idx, bits, rest, judged) = drive_job_rounds(spec, db, st, seed, carried, workers);
+            host.install_remaining(rest, judged);
+            (idx, bits)
+        }
+    }
+}
+
+fn play_own_turn_indices(
+    spec: &str,
+    db: &CardDb,
+    start: &State,
+    seed: u64,
+    job_workers: Option<u32>,
+) -> Vec<usize> {
+    let mut st = start.clone();
+    let me = acting_player(&st);
+    let turn = st.turn;
+    let mut out = Vec::new();
+    let mut h = parse_h0(spec);
+    h.threads = 1;
+    let mut host = PlansHost::from_spec(spec).expect("PlansHost");
+    let mut n = 0u32;
+    while acting_player(&st) == me
+        && st.turn == turn
+        && st.winner.is_none()
+        && !matches!(st.phase, Phase::Terminal)
+        && n < 24
+    {
+        let legal = legal_actions(db, &st);
+        if legal.is_empty() {
+            break;
+        }
+        let idx = if let Some(w) = job_workers {
+            drive_job_with_host(&mut host, spec, db, &st, seed.wrapping_add(u64::from(n)), w).0
+        } else {
+            let mut rng = policy_rng(seed.wrapping_add(u64::from(n)));
+            h.choose(db, &st, &legal, &mut rng)
+        };
+        out.push(idx);
+        if apply(db, &mut st, legal[idx].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    out
+}
+
+#[test]
+fn builtin_endpts_tables_match_files() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 20);
+    assert!(cases.len() >= 20, "need 20, got {}", cases.len());
+    let models = crate_dir().join("models");
+    let own_path = models.join("h0-own-v1.json");
+    assert!(own_path.is_file(), "{}", own_path.display());
+    let rows = [
+        ("h0-endpts-v2", models.join("h0-endpts-v2.json")),
+        ("h0-endpts-quick-v1", models.join("h0-endpts-quick-v1.json")),
+    ];
+    let _ = (builtin_endpts_v2(), builtin_endpts_quick());
+    for (name, file) in &rows {
+        let named = load_endpts(name).expect(name);
+        let from_file =
+            EndptsTable::load(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        let mut raw: Value =
+            serde_json::from_str(&fs::read_to_string(file).expect("json")).expect("parse");
+        raw["mix"]["own_net"] = Value::String(own_path.display().to_string());
+        let tmp = std::env::temp_dir().join(format!("arena-{name}-own-path.json"));
+        fs::write(&tmp, serde_json::to_string(&raw).expect("dump")).expect("write tmp");
+        let via_path = EndptsTable::load(&tmp).unwrap_or_else(|e| panic!("path table: {e}"));
+        let ha = parse_h0(&format!("h0:endpts={name}"));
+        let hb = parse_h0(&format!("h0:endpts={}", file.display()));
+        let hc = parse_h0(&format!("h0:endpts={}", tmp.display()));
+        for case in &cases {
+            if matches!(case.state.phase, Phase::Mulligan { .. } | Phase::Terminal) {
+                continue;
+            }
+            let me = acting_player(&case.state);
+            let pa = named.points(&db, &case.state, me);
+            let pb = from_file.points(&db, &case.state, me);
+            let pc = via_path.points(&db, &case.state, me);
+            assert_eq!(pa, pb, "{name} {} points name vs file", case.label);
+            assert_eq!(pa, pc, "{name} {} points name vs path-own_net", case.label);
+            let ua = ha.endpts_own(&db, &case.state, me);
+            let ub = hb.endpts_own(&db, &case.state, me);
+            let uc = hc.endpts_own(&db, &case.state, me);
+            assert_eq!(ua, ub, "{name} {} own name vs file", case.label);
+            assert_eq!(ua, uc, "{name} {} own name vs path-own_net", case.label);
+        }
+        let _ = fs::remove_file(&tmp);
+    }
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: native = job workers 1/2/8")]
+#[test]
+fn rounds_native_job_workers_match_on_turns() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 10);
+    assert!(cases.len() >= 10, "need 10, got {}", cases.len());
+    let light = light_rounds_spec();
+    let full = spec4_cheap();
+    let mut followed_turns = 0u32;
+    let mut full_n = 0u32;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let spec = if full_n < 4 {
+            full_n += 1;
+            &full
+        } else {
+            &light
+        };
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        if native.len() >= 2 {
+            followed_turns += 1;
+        }
+        for w in [1u32, 2, 8] {
+            let job = play_own_turn_indices(spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} workers={w} turn spec={}", case.label, spec);
+        }
+    }
+    assert!(full_n >= 4, "need 4 complete-spec positions, got {full_n}");
+    assert!(
+        followed_turns >= 1,
+        "need a multi-step own turn to cover follow"
+    );
+}

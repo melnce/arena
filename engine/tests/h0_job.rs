@@ -529,6 +529,7 @@ fn drive_job(
                 }
             }
             JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Tasks { .. } => panic!("unexpected plans tasks step"),
             JobStep::Worlds { budgets } => {
                 let k = budgets.len();
                 let order: Vec<usize> = match world_order {
