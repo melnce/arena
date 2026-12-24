@@ -1,14 +1,13 @@
 //! Served Full / Max `plans` / `rounds`: built-ins only, no files.
 
 use arena_engine::{
-    AnyPolicy, BUILTIN_ENDPTS_V4_NAME, BUILTIN_HAND_V2_NAME, BUILTIN_QUICK_V3_NAME,
-    BUILTIN_QUICK_V4_NAME, H0,
+    AnyPolicy, BUILTIN_ENDPTS_V4_NAME, BUILTIN_HAND_V2_NAME, BUILTIN_QUICK_V4_NAME, H0,
 };
 
 /// `py/serve.py` `DEFAULT_STRONG`.
-const DEFAULT_STRONG: &str = "h0:nodes=256000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=8,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=192,roundp=32,roundin=30,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v3";
+const DEFAULT_STRONG: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=24,planw=16,planin=20,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=12,roundin=20,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundline=1,planfirst=1,planbonus=1,planvar=1,planvarp=8,planbot=h0-quick-v4";
 /// `py/serve.py` `DEFAULT_MAX`.
-const DEFAULT_MAX: &str = "h0:nodes=256000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=8,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=32,roundin=30,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v4";
+const DEFAULT_MAX: &str = "h0:nodes=1024000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=192,roundp=32,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundk=2.2,roundline=1,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v4";
 
 fn parse_h0(spec: &str) -> H0 {
     match AnyPolicy::parse_spec(spec).unwrap_or_else(|e| panic!("{spec}: {e}")) {
@@ -20,52 +19,28 @@ fn parse_h0(spec: &str) -> H0 {
 #[test]
 fn served_strong_parses_builtins_only() {
     let h = parse_h0(DEFAULT_STRONG);
-    assert_eq!(h.plans, 40);
+    assert_eq!(h.determinizations, 4);
+    assert_eq!(h.plans, 24);
     assert_eq!(h.planw, 16);
+    assert_eq!(h.planin, 20.0);
     assert_eq!(h.rounds, 2);
-    assert_eq!(h.roundw, 192);
-    assert_eq!(h.roundp, 32);
+    assert_eq!(h.roundw, 128);
+    assert_eq!(h.roundp, 12);
+    assert_eq!(h.roundin, 20.0);
     assert_eq!(h.oopen, 1);
     assert_eq!(h.node_cap, 256_000);
-    assert_eq!(h.beam, 8);
-    assert_eq!(h.depth, 10);
-    assert!((h.roundown - 0.4).abs() < 1e-6);
-    assert_eq!(h.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V4_NAME));
-    assert_eq!(h.hand_path.as_deref(), Some(BUILTIN_HAND_V2_NAME));
-    assert_eq!(h.roundbot_path.as_deref(), Some(BUILTIN_QUICK_V3_NAME));
-    assert!(!h.roundline);
-    assert!(
-        h.endpts.is_some(),
-        "endpts table must load from the built-in"
-    );
-    assert!(h.hand.is_some(), "hand table must load from the built-in");
-    let printed = AnyPolicy::H0(h).spec();
-    assert!(
-        !printed.contains('/') || printed.contains("roundshare="),
-        "printed spec must not be a filesystem path: {printed}"
-    );
-    assert!(!printed.contains(".json"), "{printed}");
-    assert!(!printed.contains(".txt"), "{printed}");
-    assert!(!printed.contains("roundline"), "{printed}");
-}
-
-#[test]
-fn served_max_parses_builtins_only() {
-    let h = parse_h0(DEFAULT_MAX);
-    assert_eq!(h.plans, 40);
-    assert_eq!(h.planw, 16);
-    assert_eq!(h.rounds, 2);
-    assert_eq!(h.roundw, 256);
-    assert_eq!(h.roundp, 32);
-    assert_eq!(h.oopen, 1);
-    assert_eq!(h.node_cap, 256_000);
-    assert_eq!(h.beam, 8);
+    assert_eq!(h.beam, 12);
     assert_eq!(h.depth, 10);
     assert!((h.roundown - 0.4).abs() < 1e-6);
     assert_eq!(h.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V4_NAME));
     assert_eq!(h.hand_path.as_deref(), Some(BUILTIN_HAND_V2_NAME));
     assert_eq!(h.roundbot_path.as_deref(), Some(BUILTIN_QUICK_V4_NAME));
-    assert!(!h.roundline);
+    assert_eq!(h.planbot_path.as_deref(), Some(BUILTIN_QUICK_V4_NAME));
+    assert!(h.roundline);
+    assert!(h.planfirst);
+    assert!(h.planbonus);
+    assert_eq!(h.planvar, 1);
+    assert_eq!(h.planvarp, 8);
     assert!(
         h.endpts.is_some(),
         "endpts table must load from the built-in"
@@ -78,5 +53,47 @@ fn served_max_parses_builtins_only() {
     );
     assert!(!printed.contains(".json"), "{printed}");
     assert!(!printed.contains(".txt"), "{printed}");
-    assert!(!printed.contains("roundline"), "{printed}");
+    assert!(printed.contains("roundline=1"), "{printed}");
+}
+
+#[test]
+fn served_max_parses_builtins_only() {
+    let h = parse_h0(DEFAULT_MAX);
+    assert_eq!(h.determinizations, 4);
+    assert_eq!(h.plans, 40);
+    assert_eq!(h.planw, 16);
+    assert_eq!(h.planin, 30.0);
+    assert_eq!(h.rounds, 2);
+    assert_eq!(h.roundw, 192);
+    assert_eq!(h.roundp, 32);
+    assert_eq!(h.roundin, 30.0);
+    assert_eq!(h.oopen, 1);
+    assert_eq!(h.node_cap, 1_024_000);
+    assert_eq!(h.beam, 12);
+    assert_eq!(h.depth, 10);
+    assert!((h.roundown - 0.4).abs() < 1e-6);
+    assert!((h.roundk - 2.2).abs() < 1e-6);
+    assert_eq!(h.roundshare, [0.9, 0.9, 0.9, 0.9, 0.9]);
+    assert_eq!(h.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V4_NAME));
+    assert_eq!(h.hand_path.as_deref(), Some(BUILTIN_HAND_V2_NAME));
+    assert_eq!(h.roundbot_path.as_deref(), Some(BUILTIN_QUICK_V4_NAME));
+    assert_eq!(h.planbot_path.as_deref(), Some(BUILTIN_QUICK_V4_NAME));
+    assert!(h.roundline);
+    assert!(h.planfirst);
+    assert!(h.planbonus);
+    assert_eq!(h.planvar, 1);
+    assert!(
+        h.endpts.is_some(),
+        "endpts table must load from the built-in"
+    );
+    assert!(h.hand.is_some(), "hand table must load from the built-in");
+    let printed = AnyPolicy::H0(h).spec();
+    assert!(
+        !printed.contains('/') || printed.contains("roundshare="),
+        "printed spec must not be a filesystem path: {printed}"
+    );
+    assert!(!printed.contains(".json"), "{printed}");
+    assert!(!printed.contains(".txt"), "{printed}");
+    assert!(printed.contains("roundline=1"), "{printed}");
+    assert!(printed.contains("roundk=2.2"), "{printed}");
 }

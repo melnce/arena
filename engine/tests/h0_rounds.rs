@@ -1732,6 +1732,71 @@ fn drive_job_rounds(
     }
 }
 
+/// Count H0 job protocol steps. `dummy_tasks` skips look/rounds eval so a
+/// large `roundw` still finishes in a second (the browser driver loops once
+/// per step; 256 used to abort).
+fn count_job_steps(spec: &str, db: &CardDb, st: &State, seed: u64, dummy_tasks: bool) -> usize {
+    let (mut job, mut step) = H0Job::start(db, st, spec, seed).unwrap_or_else(|e| panic!("{e}"));
+    let mut n = 0usize;
+    loop {
+        n += 1;
+        assert!(
+            n <= 4096,
+            "plans job still running after 4096 steps (n={n})"
+        );
+        match step {
+            JobStep::Done { .. } => return n,
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let outs: Vec<_> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| {
+                        let wo = world(db, st, spec, seed, r, *b).expect("world");
+                        let wo: WorldOutcome =
+                            serde_json::from_str(&serde_json::to_string(&wo).expect("wo json"))
+                                .expect("wo round");
+                        wo
+                    })
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let values = if dummy_tasks {
+                    vec![0.0f32; tasks.len()]
+                } else {
+                    let decoded: Vec<Vec<_>> = plans
+                        .iter()
+                        .map(|p| {
+                            p.iter()
+                                .map(|s| decode_engine_action(s).expect("plan action"))
+                                .collect()
+                        })
+                        .collect();
+                    eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, 1)
+                };
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
 fn drive_job_with_host(
     host: &mut PlansHost,
     spec: &str,
@@ -1982,27 +2047,84 @@ fn roundk_native_equals_job() {
 }
 
 /// `py/serve.py` `DEFAULT_STRONG` (v108 / endpts-v4 / hand-v2 / more plans).
-const SERVED_STRONG_NOW: &str = "h0:nodes=256000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=8,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=192,roundp=32,roundin=30,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v3";
+const SERVED_STRONG_NOW: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=24,planw=16,planin=20,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=12,roundin=20,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundline=1,planfirst=1,planbonus=1,planvar=1,planvarp=8,planbot=h0-quick-v4";
 /// `py/serve.py` `DEFAULT_MAX`.
-const SERVED_MAX_NOW: &str = "h0:nodes=256000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=8,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=32,roundin=30,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v4";
+const SERVED_MAX_NOW: &str = "h0:nodes=1024000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=192,roundp=32,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundk=2.2,roundline=1,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v4";
+
+fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let mut parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .collect();
+    for &(key, val) in pairs {
+        let mut found = false;
+        for p in &mut parts {
+            if p.split('=').next() == Some(key) {
+                *p = format!("{key}={val}");
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            parts.push(format!("{key}={val}"));
+        }
+    }
+    format!("h0:{}", parts.join(","))
+}
+
+fn drop_h0_key(spec: &str, key: &str) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty() && p.split('=').next() != Some(key))
+        .collect();
+    format!("h0:{}", parts.join(","))
+}
 
 fn cheap_served_rounds() -> String {
-    SERVED_STRONG_NOW
-        .replace("nodes=256000", "nodes=80")
-        .replace("k=16", "k=1")
-        .replace("threads=8", "threads=1")
-        .replace("tkill=10000", "tkill=0")
-        .replace("tkroll=8", "tkroll=0")
-        .replace("hbcheck=2000", "hbcheck=0")
-        .replace("hbk=16", "hbk=0")
-        .replace("okill=15", "okill=0")
-        .replace("lostrank=4000", "lostrank=0")
-        .replace("plans=40", "plans=8")
-        .replace("planw=16", "planw=4")
-        .replace("roundw=192", "roundw=8")
-        .replace("roundp=32", "roundp=8")
-        .replace("beam=8", "beam=1")
-        .replace("depth=10", "depth=1")
+    // Roundown / planadapt identity stays on the pre-X28d plan list.
+    let mut s = cheap_served_now(SERVED_STRONG_NOW);
+    for key in [
+        "planfirst",
+        "planbonus",
+        "planvar",
+        "planvarp",
+        "planbot",
+        "roundline",
+    ] {
+        s = drop_h0_key(&s, key);
+    }
+    s
+}
+
+fn cheap_served_now(spec: &str) -> String {
+    patch_h0_keys(
+        spec,
+        &[
+            ("nodes", "80"),
+            ("k", "1"),
+            ("threads", "1"),
+            ("tkill", "0"),
+            ("tkroll", "0"),
+            ("hbcheck", "0"),
+            ("hbk", "0"),
+            ("okill", "0"),
+            ("lostrank", "0"),
+            ("plans", "8"),
+            ("planw", "4"),
+            ("planin", "4"),
+            ("roundw", "8"),
+            ("roundp", "8"),
+            ("roundin", "4"),
+            ("beam", "1"),
+            ("depth", "1"),
+        ],
+    )
 }
 
 fn roundown_light() -> String {
@@ -2891,9 +3013,7 @@ fn served_plan_counts_threads_job_agree() {
     let db = load_recorded_db();
     let cases = recorded_cases(&db, 4);
     assert!(!cases.is_empty(), "need a recorded position");
-    let spec = cheap_served_rounds()
-        .replace("plans=8", "plans=40")
-        .replace("roundp=8", "roundp=32");
+    let spec = patch_h0_keys(&cheap_served_rounds(), &[("plans", "40"), ("roundp", "32")]);
     let h = parse_h0(&spec);
     assert_eq!(h.plans, 40);
     assert_eq!(h.roundp, 32);
@@ -2918,11 +3038,14 @@ fn served_strong_threads_job_agree() {
     assert!(cases.len() >= 10, "need 10, got {}", cases.len());
     let spec = SERVED_STRONG_NOW;
     let h = parse_h0(spec);
-    assert_eq!(h.plans, 40);
-    assert_eq!(h.roundp, 32);
-    assert_eq!(h.roundw, 192);
+    assert_eq!(h.determinizations, 4);
+    assert_eq!(h.plans, 24);
+    assert_eq!(h.roundp, 12);
+    assert_eq!(h.roundw, 128);
     assert!(!h.planadapt);
-    assert!(!h.roundline);
+    assert!(h.roundline);
+    assert!(h.planfirst);
+    assert_eq!(h.planvar, 1);
     let mut n = 0usize;
     for case in cases.iter() {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {
@@ -3002,10 +3125,14 @@ fn served_hint_timing_eight() {
     }
 }
 
-/// Candidate settings on the same `max-speed-turns` forest slice.
+/// `py/serve.py` on `main` today (FORMER_SERVED_*_V108). Saved menus map here.
+const MAIN_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v3";
+const MAIN_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v3";
+
+/// X28d release strings and the two Full-strength race variants on forest[:8].
 #[test]
-#[ignore = "8-worker X28c candidate turn times"]
-fn served_roundk_candidate_times() {
+#[ignore = "8-worker X28d release turn times"]
+fn served_x28d_release_times() {
     let db = load_recorded_db();
     let root = repo_root();
     let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
@@ -3015,44 +3142,46 @@ fn served_roundk_candidate_times() {
         "need 8 max-speed-turns, got {}",
         forest.len()
     );
-    let common = "planfirst=1,planbonus=1,planbot=h0-quick-v4,roundbot=h0-quick-v4";
-    let n1 = format!("{SERVED_STRONG_NOW},{common},planvar=1,roundline=1");
-    let n1b = format!("{n1},roundk=2.2");
-    let n1a = format!("{n1},planadapt=1");
-    let n1s = format!("{n1},beam=12,nodes=1024000");
-    let n0 = format!("{SERVED_STRONG_NOW},planfirst=1,planbonus=1,planbot=h0-quick-v4,planvar=1");
-    let x2 = format!(
-        "{SERVED_STRONG_NOW},{common},planvar=2,roundline=1,beam=12,nodes=1024000,roundw=512"
+    let k1 = drop_h0_key(
+        &patch_h0_keys(
+            SERVED_STRONG_NOW,
+            &[
+                ("plans", "40"),
+                ("planin", "30"),
+                ("roundin", "30"),
+                ("roundp", "32"),
+                ("roundw", "192"),
+            ],
+        ),
+        "planvarp",
     );
-    let x2b = format!("{SERVED_STRONG_NOW},{common},planvar=2,roundline=1,beam=12,nodes=1024000,roundw=384,roundk=2.2");
-    let x2c = format!("{SERVED_STRONG_NOW},{common},planvar=2,roundline=1,roundw=512");
-    let rows: [(&str, &str); 10] = [
+    let s5 = patch_h0_keys(
+        &k1,
+        &[
+            ("planw", "8"),
+            ("planhres", "800"),
+            ("planvarp", "8"),
+            ("roundw", "128"),
+        ],
+    );
+    let rows: [(&str, &str); 6] = [
         ("Full", SERVED_STRONG_NOW),
         ("Max", SERVED_MAX_NOW),
-        ("N1", n1.as_str()),
-        ("N1b", n1b.as_str()),
-        ("N1a", n1a.as_str()),
-        ("N1s", n1s.as_str()),
-        ("N0", n0.as_str()),
-        ("X2", x2.as_str()),
-        ("X2b", x2b.as_str()),
-        ("X2c", x2c.as_str()),
+        ("main Full", MAIN_STRONG),
+        ("main Max", MAIN_MAX),
+        ("K1", k1.as_str()),
+        ("S5", s5.as_str()),
     ];
     for (name, spec) in rows {
         let h = parse_h0(spec);
         assert_eq!(h.threads, 8, "{name} threads");
-        if name == "N1b" || name == "X2b" {
-            assert_eq!(h.roundk, 2.2, "{name} roundk");
-        } else {
-            assert_eq!(h.roundk, 1.6, "{name} roundk default");
-        }
     }
     let take_n = std::env::var("ARENA_TIMING_N")
         .ok()
         .and_then(|s| s.parse::<usize>().ok())
         .unwrap_or(8)
         .min(forest.len());
-    eprintln!("served_roundk_candidate_times: forest[:{take_n}] threads=8");
+    eprintln!("served_x28d_release_times: forest[:{take_n}] threads=8");
     for (name, spec) in rows {
         let mut secs = Vec::new();
         for t in forest.iter().take(take_n) {
@@ -3495,4 +3624,76 @@ fn served_strong_roundline_threads_job_pool_agree() {
         }
     }
     assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
+}
+
+/// A small string with a large `roundw` needs more than 256 job steps (each
+/// rounds batch is 8 then 4 worlds). Dummy look values keep it under a few
+/// seconds; the browser driver used to abort at 256.
+#[test]
+fn plans_job_many_round_batches_exceed_256_steps() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 4);
+    let case = cases
+        .iter()
+        .find(|c| !matches!(c.state.phase, Phase::Mulligan { .. }))
+        .expect("non-mulligan");
+    let spec = "h0:nodes=80,k=1,alloc=world,threads=1,horizon=1,tt=0,deal=block,plans=2,planw=2,planin=4,rounds=2,roundw=1100,roundp=2,roundin=4,roundbot=h0-quick-v1,roundline=1,planfirst=1,planbonus=1,planvar=1,planvarp=4,planbot=h0-quick-v1";
+    let n = count_job_steps(spec, &db, &case.state, case.seed, true);
+    assert!(
+        n > 256,
+        "expected more than 256 job steps with roundw=1100, got {n}"
+    );
+    assert!(
+        n <= 4096,
+        "job should finish within the new 4096 guard, got {n}"
+    );
+}
+
+/// Cheapened new Full / Max: native threads 1/3/8 and job workers 1/8 agree
+/// on recorded first actions (the part-B positions).
+#[cfg_attr(debug_assertions, ignore = "release: cheap served identity")]
+#[test]
+fn served_x28d_cheap_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    assert!(!cases.is_empty(), "need a recorded position");
+    let specs = [
+        ("Full", cheap_served_now(SERVED_STRONG_NOW)),
+        ("Max", cheap_served_now(SERVED_MAX_NOW)),
+    ];
+    for (name, spec) in specs {
+        let h = parse_h0(&spec);
+        assert_eq!(h.determinizations, 1, "{name} cheap k");
+        assert!(h.roundline, "{name} roundline");
+        assert!(h.planfirst, "{name} planfirst");
+        assert_eq!(h.planvar, 1, "{name} planvar");
+        let mut n = 0usize;
+        for (i, case) in cases.iter().enumerate() {
+            if matches!(case.state.phase, Phase::Mulligan { .. }) {
+                continue;
+            }
+            n += 1;
+            let t1 = decide(&spec, &db, case, false, 1);
+            for th in [3u32, 8] {
+                let got = decide(&spec, &db, case, false, th);
+                assert_eq!(got.idx, t1.idx, "{name} {} threads={th}", case.label);
+            }
+            let seed = case.seed.wrapping_add(i as u64);
+            let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+            assert_eq!(
+                native.first().copied(),
+                Some(t1.idx),
+                "{name} {} native first",
+                case.label
+            );
+            for w in [1u32, 8] {
+                let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+                assert_eq!(job, native, "{name} {} job workers={w}", case.label);
+            }
+            if n >= 3 {
+                break;
+            }
+        }
+        assert!(n >= 3, "{name}: need 3 non-mulligan positions, got {n}");
+    }
 }

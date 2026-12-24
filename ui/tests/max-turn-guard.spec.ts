@@ -28,18 +28,21 @@ test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
   expect(stripPlanFollowKeys("h0")).toBe("h0");
   expect(stripPlanFollowKeys("random")).toBe("random");
   const { strong, strongNoPlans } = readServeSpecs();
-  expect(strong).toContain("plans=40");
+  expect(strong).toContain("plans=24");
   expect(strong).toContain("rounds=2");
   expect(strong).toContain("roundown=0.4");
+  expect(strong).toContain("roundline=1");
   expect(strongNoPlans).toBe(stripPlanFollowKeys(strong));
   expect(strongNoPlans.includes("plans=")).toBe(false);
   expect(strongNoPlans.includes("rounds=")).toBe(false);
   expect(strongNoPlans.includes("roundbot=")).toBe(false);
   expect(strongNoPlans.includes("roundown=")).toBe(false);
+  expect(strongNoPlans.includes("roundline=")).toBe(false);
   expect(strongNoPlans).toContain("nodes=256000");
   expect(strongNoPlans).toContain("hand=h0-hand-v2");
   expect(strongNoPlans).toContain("endpts=h0-endpts-v4");
-  expect(strongNoPlans).toContain("beam=8");
+  expect(strongNoPlans).toContain("beam=12");
+  expect(strongNoPlans).toContain("k=4");
   expect(strongNoPlans).toContain("depth=10");
 });
 

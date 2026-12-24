@@ -95,7 +95,7 @@ export function drivePlansJobOnGame(
   abort = false,
 ): BestofJobResult {
   let stepJson = game.h0JobStart(spec, seed, undefined, undefined, carriedPlan);
-  for (let guard = 0; guard < 256; guard++) {
+  for (let guard = 0; guard < 4096; guard++) {
     const step = JSON.parse(stepJson) as {
       step: string;
       roll?: boolean;
