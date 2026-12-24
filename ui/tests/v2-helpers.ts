@@ -1,0 +1,210 @@
+/** Driving the second client (`/v2/`) the way a person does: with a mouse or with a finger. */
+import { expect, type Page } from "@playwright/test";
+import type { Hooks } from "../v2/src/app/debug.ts";
+import type { NeutralAction, PlayerId, SessionConfig } from "../src/types.ts";
+
+declare global {
+  interface Window {
+    __arena2?: Hooks;
+  }
+}
+
+/** Opens the client and returns the list that collects its uncaught errors. */
+export async function openTable(page: Page, query = "localbot=0"): Promise<string[]> {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`/v2/?${query}`);
+  await page.waitForFunction(() => window.__arena2 != null, null, { timeout: 30_000 });
+  await expect(page.locator(".boot")).toHaveCount(0);
+  return errors;
+}
+
+type MatchOptions = {
+  deckA: string;
+  deckB: string;
+  seed: string;
+  mode?: SessionConfig["mode"];
+  first?: SessionConfig["first"];
+  policy?: string;
+};
+
+export async function startMatch(page: Page, options: MatchOptions): Promise<void> {
+  await page.evaluate(async (o) => {
+    const deck = async (id: string) => (await fetch(`/decks/${id}.json`)).json();
+    const policy = o.policy ?? "h0";
+    window.__arena2!.start({
+      seed: o.seed,
+      deckA: await deck(o.deckA),
+      deckB: await deck(o.deckB),
+      deckAId: o.deckA,
+      deckBId: o.deckB,
+      first: o.first ?? "a",
+      mode: o.mode ?? "hotseat",
+      humanSide: "a",
+      hideBotHand: true,
+      policyA: policy,
+      policyB: policy,
+    });
+  }, options);
+}
+
+export const tableHash = (page: Page) => page.evaluate(() => window.__arena2!.hash());
+
+/** Lets the quick bot choose `count` moves for whoever is to act (both-sides matches). */
+export async function advance(page: Page, count: number, from = 0): Promise<void> {
+  await page.evaluate(
+    ([count, from]) => {
+      const { act, botAction, full } = window.__arena2!;
+      for (let n = from; n < from + count && full()!.phase !== "terminal"; n++) act(botAction("h0", String(n)));
+    },
+    [count, from] as const,
+  );
+}
+
+type Point = { x: number; y: number };
+
+export type Hand = {
+  touch: boolean;
+  tap(at: Point): Promise<void>;
+  /** Right click; a finger has none. */
+  rightClick(at: Point): Promise<void>;
+  drag(from: Point, to: Point): Promise<void>;
+};
+
+export function mouse(page: Page): Hand {
+  return {
+    touch: false,
+    tap: ({ x, y }) => page.mouse.click(x, y),
+    rightClick: ({ x, y }) => page.mouse.click(x, y, { button: "right" }),
+    drag: async (from, to) => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 6, from.y - 12);
+      await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
+      await page.mouse.move(to.x, to.y);
+      await page.mouse.up();
+    },
+  };
+}
+
+/** Real touch input, so the browser's own tap and fling recognition is part of the test. */
+export async function finger(page: Page): Promise<Hand> {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: Point) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ ...at, id: 1 }] : [] });
+  return {
+    touch: true,
+    tap: async (at) => {
+      await send("touchStart", at);
+      await send("touchEnd");
+    },
+    rightClick: () => Promise.reject(new Error("a finger has no right button")),
+    drag: async (from, to) => {
+      await send("touchStart", from);
+      for (const t of [0.05, 0.3, 0.6, 0.9, 1]) {
+        await send("touchMove", { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+      }
+      await send("touchEnd");
+    },
+  };
+}
+
+/** Where a person would put the finger on something that carries this `data-ref`. */
+export async function pointOn(page: Page, ref: string): Promise<Point> {
+  const box = await page.locator(`#app [data-ref="${ref}"]`).first().boundingBox();
+  if (!box) throw new Error(`${ref} is not on screen`);
+  // The left edge of a hand card is never covered by its neighbour.
+  return ref.startsWith("hand:")
+    ? { x: box.x + Math.min(26, box.width * 0.3), y: box.y + box.height * 0.45 }
+    : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function middleOf(page: Page, selector: string, nth = 0): Promise<Point> {
+  const box = await page.locator(selector).nth(nth).boundingBox();
+  if (!box) throw new Error(`${selector} is not on screen`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+const other = (p: PlayerId): PlayerId => (p === "a" ? "b" : "a");
+
+/**
+ * Makes `action` by hand and says how. `turn` rotates through the ways a move can be made:
+ * click, right click, tap or drag.
+ */
+export async function makeMove(page: Page, hand: Hand, action: NeutralAction, turn: number): Promise<string> {
+  if ("mulligan" in action) {
+    for (const [i, swap] of action.mulligan.swap.entries()) {
+      if (swap) await hand.tap(await middleOf(page, ".opening-card", i));
+    }
+    await hand.tap(await middleOf(page, ".dialog--hand .button--go"));
+    return "opening hand";
+  }
+  if ("play" in action) {
+    const { player, hand_pos } = action.play;
+    const card = `hand:${player}:${hand_pos}`;
+    const canFuse = (await page.locator(`#app .hand [data-ref="${card}"][data-fuse]`).count()) > 0;
+    const from = await pointOn(page, card);
+    // A tap on a card that can fuse fuses it, so those are dragged or right-clicked.
+    const way = hand.touch ? (canFuse || turn % 2 ? "drag" : "tap") : (["drag", "right", "tap"] as const)[turn % 3]!;
+    if (way === "drag") await hand.drag(from, await middleOf(page, ".seam"));
+    else if (way === "right" || canFuse) await hand.rightClick(from);
+    else await hand.tap(from);
+    return `play, ${way}`;
+  }
+  if ("fuse" in action) {
+    const from = await pointOn(page, `hand:${action.fuse.player}:${action.fuse.host_pos}`);
+    if (turn % 2) await hand.drag(from, { x: from.x + 34, y: from.y + 14 });
+    else await hand.tap(from);
+    return turn % 2 ? "fuse, dropped back in hand" : "fuse, tap";
+  }
+  if ("attack" in action || "evolve" in action) {
+    let from: string;
+    let to: string;
+    if ("attack" in action) {
+      const { player, attacker_slot, target } = action.attack;
+      from = `field:${player}:${attacker_slot}`;
+      to = target === "leader" ? `leader:${other(player)}` : `field:${other(player)}:${target.slot}`;
+    } else {
+      const { player, slot } = action.evolve;
+      from = `${action.evolve.super ? "super" : "evolve"}:${player}`;
+      to = `field:${player}:${slot}`;
+    }
+    // A tap on a follower that can engage engages it.
+    const engages = await page.evaluate((ref) => window.__arena2!.match.state.get().touch!.engage.has(ref), from);
+    if (turn % 2 || engages) {
+      await hand.drag(await pointOn(page, from), await pointOn(page, to));
+      return "aim, drag";
+    }
+    await hand.tap(await pointOn(page, from));
+    await page.waitForFunction((ref) => window.__arena2!.match.state.get().aiming === ref, from);
+    await hand.tap(await pointOn(page, to));
+    return "aim, two taps";
+  }
+  if ("engage" in action) {
+    await hand.tap(await pointOn(page, `field:${action.engage.player}:${action.engage.slot}`));
+    return "engage";
+  }
+  if ("choose" in action) {
+    const place = await page.evaluate((wanted) => {
+      const { options } = window.__arena2!.match.state.get().snap!.choice!;
+      const same = (o: (typeof options)[number]) => JSON.stringify(o.action) === wanted;
+      const hit = options.find(same);
+      if (hit && "ref" in hit.at) return hit.at.ref;
+      return options.filter((o) => !("ref" in o.at)).findIndex(same);
+    }, JSON.stringify(action));
+    await hand.tap(
+      typeof place === "string" ? await pointOn(page, place) : await middleOf(page, ".choice-option, .choice-card", place),
+    );
+    return typeof place === "string" ? "choose on the table" : "choose in a list";
+  }
+  if ("confirm" in action) {
+    await hand.tap(await middleOf(page, ".ribbon .button--go, .dialog .button--go"));
+    return "confirm";
+  }
+  if ("bonus_pp" in action) {
+    await hand.tap(await middleOf(page, ".bonus:not(:disabled)"));
+    return "extra play point";
+  }
+  await hand.tap(await middleOf(page, ".dial-button"));
+  return "end turn";
+}
