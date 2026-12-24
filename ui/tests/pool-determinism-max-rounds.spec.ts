@@ -108,6 +108,7 @@ test("served Max parses in the browser (built-ins, plans, rounds)", async ({ pag
   expect(served).toContain("hand=h0-hand-v2");
   expect(served).toContain("roundbot=h0-quick-v4");
   expect(served.includes("planadapt")).toBe(false);
+  expect(served.includes("roundline")).toBe(false);
   expect(served.includes(".json")).toBe(false);
 });
 

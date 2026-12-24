@@ -16,8 +16,8 @@ use arena_engine::{
     rounds_look_world, take_count_look_adapted_calls, to_neutral, world, Action, AnyPolicy,
     AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep,
     NeutralAction, Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State,
-    WorldOutcome, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS,
-    PLANADAPT_LOOK_SALT, ROUND_CLIP,
+    WorldOutcome, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, H0, MAX_ACTIONS,
+    MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -122,6 +122,7 @@ fn keys_parse_print_roundtrip_and_refuse() {
     ));
     assert_eq!(zero.roundown, 0.0);
     assert!(!AnyPolicy::H0(zero).spec().contains("roundown="));
+    assert!(!off_spec.contains("roundline="));
 }
 
 struct Case {
@@ -2786,6 +2787,7 @@ fn served_strong_threads_job_agree() {
     assert_eq!(h.roundp, 32);
     assert_eq!(h.roundw, 192);
     assert!(!h.planadapt);
+    assert!(!h.roundline);
     let mut n = 0usize;
     for case in cases.iter() {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {
@@ -2825,7 +2827,14 @@ fn served_hint_timing_eight() {
         "need 8 max-speed-turns, got {}",
         forest.len()
     );
-    for (name, spec) in [("Full", SERVED_STRONG_NOW), ("Max", SERVED_MAX_NOW)] {
+    let strong_line = format!("{SERVED_STRONG_NOW},roundline=1");
+    let max_line = format!("{SERVED_MAX_NOW},roundline=1");
+    for (name, spec) in [
+        ("Full", SERVED_STRONG_NOW),
+        ("Full roundline=1", strong_line.as_str()),
+        ("Max", SERVED_MAX_NOW),
+        ("Max roundline=1", max_line.as_str()),
+    ] {
         let mut secs = Vec::new();
         for t in forest.iter().take(8) {
             let path = root.join(t["path"].as_str().expect("path"));
@@ -2883,4 +2892,388 @@ fn play_own_turn_wall(spec: &str, db: &CardDb, start: &State, seed: u64) -> f64 
         n += 1;
     }
     t0.elapsed().as_secs_f64()
+}
+
+fn take_roundbot(spec: &str) -> H0 {
+    let mut h = parse_h0(spec);
+    h.take_nested_roundbot().expect("roundbot")
+}
+
+fn wgp_deck(stem: &str) -> Vec<CardId> {
+    load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")))
+}
+
+fn skip_opening(db: &CardDb, st: &mut State) {
+    let mut n = 0u32;
+    while matches!(st.phase, Phase::Mulligan { .. }) && st.winner.is_none() && n < 16 {
+        let legal = legal_actions(db, st);
+        if legal.is_empty() {
+            break;
+        }
+        if apply(db, st, legal[0].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+}
+
+fn replay_legal(db: &CardDb, start: &State, played: &[Action]) -> bool {
+    let mut st = start.clone();
+    for a in played {
+        let legal = legal_actions(db, &st);
+        if !legal.iter().any(|x| x == a) {
+            return false;
+        }
+        if apply(db, &mut st, a.clone()).is_err() {
+            return false;
+        }
+    }
+    true
+}
+
+fn roundline_parent(on: bool) -> String {
+    if on {
+        format!("h0:roundbot={BUILTIN_QUICK_V3_NAME},roundline=1")
+    } else {
+        format!("h0:roundbot={BUILTIN_QUICK_V3_NAME}")
+    }
+}
+
+fn roundline_light() -> String {
+    format!(
+        "{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME},roundline=1"
+    )
+}
+
+/// `roundline=1` without roundbot, and `roundline=2`. Spec prints only when 1.
+#[test]
+fn roundline_parse_errors() {
+    let bot = BUILTIN_QUICK_NAME;
+    let err = AnyPolicy::parse_spec("h0:roundline=1").unwrap_err();
+    assert!(
+        err.contains("roundbot") && err.contains("roundline"),
+        "{err}"
+    );
+    let err = AnyPolicy::parse_spec("h0:roundline=2").unwrap_err();
+    assert!(err.contains("roundline"), "{err}");
+    let off = parse_h0("h0:nodes=100");
+    assert!(!off.roundline);
+    assert!(!off.keep_line);
+    assert!(!AnyPolicy::H0(off).spec().contains("roundline="));
+    let zero = parse_h0(&format!("h0:roundbot={bot},roundline=0"));
+    assert!(!zero.roundline);
+    assert!(!zero.nested_keep_line());
+    assert!(!AnyPolicy::H0(zero).spec().contains("roundline="));
+    let on = parse_h0(&format!("h0:roundbot={bot},roundline=1"));
+    assert!(on.roundline);
+    assert!(!on.keep_line, "keep_line is on the nested quick bot");
+    assert!(on.nested_keep_line());
+    let printed = AnyPolicy::H0(on).spec();
+    assert!(printed.contains("roundline=1"), "{printed}");
+    assert!(!printed.contains("keep_line"), "{printed}");
+    let again = parse_h0(&printed);
+    assert!(again.roundline);
+    assert!(again.nested_keep_line());
+    assert_eq!(AnyPolicy::H0(again).spec(), printed);
+}
+
+/// Key off: `last_line` stays empty; `roundline=0` matches omitting the key.
+#[test]
+fn roundline_off_last_line_none() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let omitted = take_roundbot(&roundline_parent(false));
+    let zero = take_roundbot(&format!("h0:roundbot={BUILTIN_QUICK_V3_NAME},roundline=0"));
+    assert!(!omitted.keep_line);
+    assert!(!zero.keep_line);
+    let mut ran = 0u32;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let legal = legal_actions(&db, &case.state);
+        if legal.len() < 2 {
+            continue;
+        }
+        for (label, mut bot) in [("omit", omitted.clone()), ("zero", zero.clone())] {
+            bot.capture_line = true;
+            let mut rng = policy_rng(case.seed);
+            let _ = bot.choose(&db, &case.state, &legal, &mut rng);
+            assert!(
+                bot.last_line.is_none(),
+                "{} {}: last_line must stay None with the key off",
+                case.label,
+                label
+            );
+        }
+        ran += 1;
+        if ran >= 3 {
+            break;
+        }
+    }
+    assert!(ran >= 1, "need a branching recorded position");
+}
+
+/// Key on: the nested bot keeps a line after a captured search.
+#[test]
+fn roundline_on_keeps_last_line() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 8);
+    let template = take_roundbot(&roundline_parent(true));
+    assert!(template.keep_line);
+    let mut found = false;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let legal = legal_actions(&db, &case.state);
+        if legal.len() < 2 {
+            continue;
+        }
+        let mut bot = template.clone();
+        bot.capture_line = true;
+        let mut rng = policy_rng(case.seed);
+        let _ = bot.choose(&db, &case.state, &legal, &mut rng);
+        if bot.last_line.is_some() {
+            found = true;
+            break;
+        }
+    }
+    assert!(found, "roundline=1 must keep last_line after a search");
+}
+
+struct QuickGames {
+    searches: u32,
+    turns: u32,
+    all_legal: bool,
+    any_line: bool,
+    none_line: bool,
+}
+
+fn play_wgp_quick_games(bot: H0, n_games: u32) -> QuickGames {
+    let db = load_recorded_db();
+    let a_deck = wgp_deck("wgp-forest-combo");
+    let b_deck = wgp_deck("wgp-rune-test-subject");
+    let mut searches = 0u32;
+    let mut turns = 0u32;
+    let mut all_legal = true;
+    let mut any_line = false;
+    let mut none_line = true;
+    for g in 0..n_games {
+        let Ok(mut st) = new_game(
+            &db,
+            GameConfig {
+                seed: 24u64.wrapping_add(u64::from(g) * 97),
+                deck_a: a_deck.clone(),
+                deck_b: b_deck.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_opening(&db, &mut st);
+        let mut n = 0u32;
+        while st.winner.is_none() && !matches!(st.phase, Phase::Terminal) && n < MAX_TURNS {
+            let start = st.clone();
+            let mut q = bot.clone();
+            let (s, played) = play_quick_turn(&db, &mut st, &mut q, 1000 + u64::from(n));
+            if q.last_line.is_some() {
+                any_line = true;
+                none_line = false;
+            }
+            if played.is_empty() {
+                let legal = legal_actions(&db, &st);
+                if legal.is_empty() {
+                    break;
+                }
+                if apply(&db, &mut st, legal[0].clone()).is_err() {
+                    break;
+                }
+            } else {
+                searches += s;
+                turns += 1;
+                if !replay_legal(&db, &start, &played) {
+                    all_legal = false;
+                }
+            }
+            n += 1;
+        }
+    }
+    QuickGames {
+        searches,
+        turns,
+        all_legal,
+        any_line,
+        none_line,
+    }
+}
+
+/// Five WGP games: with the key, fewer than 2.5 searches a turn and every action legal.
+#[test]
+fn roundline_on_fewer_searches() {
+    let off = play_wgp_quick_games(take_roundbot(&roundline_parent(false)), 5);
+    let zero = play_wgp_quick_games(
+        take_roundbot(&format!("h0:roundbot={BUILTIN_QUICK_V3_NAME},roundline=0")),
+        5,
+    );
+    let on = play_wgp_quick_games(take_roundbot(&roundline_parent(true)), 5);
+    assert!(off.turns >= 8, "need turns, got {}", off.turns);
+    assert_eq!(off.searches, zero.searches, "roundline=0 must match today");
+    assert_eq!(off.turns, zero.turns);
+    assert!(off.none_line, "key off must leave last_line empty");
+    assert!(on.any_line, "key on must keep a line");
+    assert!(on.all_legal, "every action with roundline=1 must be legal");
+    let avg = on.searches as f64 / on.turns as f64;
+    let off_avg = off.searches as f64 / off.turns as f64;
+    assert!(
+        avg < 2.5,
+        "roundline=1 avg searches/turn {avg:.3} (searches={} turns={}); off was {off_avg:.3}",
+        on.searches,
+        on.turns
+    );
+    assert!(
+        on.searches < off.searches,
+        "on {} searches vs off {}",
+        on.searches,
+        off.searches
+    );
+}
+
+/// After a draw the quick bot searches again. Sabotage keeps the old line.
+#[test]
+fn roundline_researches_after_draw() {
+    let db = load_recorded_db();
+    let a_deck = wgp_deck("wgp-forest-combo");
+    let b_deck = wgp_deck("wgp-rune-test-subject");
+    let honest_t = take_roundbot(&roundline_parent(true));
+    let mut sabotage_t = honest_t.clone();
+    sabotage_t.roundline_sabotage_keep_after_draw = true;
+    let mut found = false;
+    for g in 0..18u32 {
+        let Ok(mut st) = new_game(
+            &db,
+            GameConfig {
+                seed: 24u64.wrapping_add(u64::from(g) * 97),
+                deck_a: a_deck.clone(),
+                deck_b: b_deck.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_opening(&db, &mut st);
+        let mut n = 0u32;
+        while st.winner.is_none() && !matches!(st.phase, Phase::Terminal) && n < MAX_TURNS {
+            let start = st.clone();
+            let mut honest = honest_t.clone();
+            let mut sabotage = sabotage_t.clone();
+            let mut pos_h = start.clone();
+            let mut pos_s = start.clone();
+            let (sh, played_h) = play_quick_turn(&db, &mut pos_h, &mut honest, 1000 + u64::from(n));
+            let (ss, played_s) =
+                play_quick_turn(&db, &mut pos_s, &mut sabotage, 1000 + u64::from(n));
+            assert!(replay_legal(&db, &start, &played_h), "honest illegal g={g}");
+            if sh > ss {
+                found = true;
+            }
+            st = pos_h;
+            if played_h.is_empty() {
+                let legal = legal_actions(&db, &st);
+                if legal.is_empty() {
+                    break;
+                }
+                if apply(&db, &mut st, legal[0].clone()).is_err() {
+                    break;
+                }
+            }
+            let _ = played_s;
+            n += 1;
+        }
+        if found {
+            break;
+        }
+    }
+    assert!(
+        found,
+        "need a turn where keeping the old line after a draw skips a re-search"
+    );
+}
+
+/// Cheap spec + `roundline=1`: threads 1/3/8, job, and the look-world pool agree.
+#[cfg_attr(debug_assertions, ignore = "release: roundline threads/job/pool")]
+#[test]
+fn roundline_threads_job_pool_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    assert!(!cases.is_empty(), "need a recorded position");
+    let spec = roundline_light();
+    let h = parse_h0(&spec);
+    assert!(h.roundline);
+    assert!(h.nested_keep_line());
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let t1 = decide(&spec, &db, case, false, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, false, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th}", case.label);
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
+}
+
+/// Served Full + `roundline=1`: 3 recorded first actions, threads 1/3/8, job, pool.
+#[test]
+#[ignore = "served Full + roundline=1: 3 positions threads/job/pool"]
+fn served_strong_roundline_threads_job_pool_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let spec = format!("{SERVED_STRONG_NOW},roundline=1");
+    let h = parse_h0(&spec);
+    assert!(h.roundline);
+    assert!(h.nested_keep_line());
+    assert!(!h.keep_line);
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let t1 = decide(&spec, &db, case, false, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, false, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th}", case.label);
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert_eq!(
+            native.first().copied(),
+            Some(t1.idx),
+            "{} native first action",
+            case.label
+        );
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
 }

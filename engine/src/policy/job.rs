@@ -696,7 +696,7 @@ pub(super) fn run_h0_decision_mode(
                         h.horizon,
                         h.hres,
                         recording,
-                        h.plans > 0,
+                        h.keep_world_plans(),
                     )
                 };
                 #[cfg(not(target_arch = "wasm32"))]
@@ -1588,7 +1588,7 @@ pub fn world_skip(
         h.horizon,
         h.hres,
         h.explain_armed,
-        h.plans > 0,
+        h.keep_world_plans(),
     );
     Ok(WorldOutcome::from_wr(r as u32, &wr))
 }

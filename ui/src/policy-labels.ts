@@ -137,6 +137,7 @@ const PLAN_FOLLOW_KEYS = new Set([
   "roundn0",
   "roundown",
   "planadapt",
+  "roundline",
   "roundbot",
 ]);
 

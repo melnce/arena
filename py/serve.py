@@ -93,6 +93,7 @@ _PLAN_FOLLOW_STRIP_KEYS = frozenset(
         "roundn0",
         "roundown",
         "planadapt",
+        "roundline",
         "roundbot",
     }
 )

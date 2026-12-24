@@ -244,6 +244,11 @@ jobs:
             filter: served_strong_threads_job_agree
             ignored: true
             timeout: 90
+          - suite: h0_serve_roundline
+            test: h0_rounds
+            filter: served_strong_roundline_threads_job_pool_agree
+            ignored: true
+            timeout: 90
     steps:
       - uses: actions/checkout@v4
 

@@ -64,6 +64,8 @@ fn served_v108_strings_parse_builtins_only() {
     assert!(!DEFAULT_CHEAT.contains("roundown"));
     assert!(!DEFAULT_STRONG.contains("planadapt"));
     assert!(!DEFAULT_MAX.contains("planadapt"));
+    assert!(!DEFAULT_STRONG.contains("roundline"));
+    assert!(!DEFAULT_MAX.contains("roundline"));
 
     let strong = parse_h0(DEFAULT_STRONG);
     assert_eq!(strong.net_path.as_deref(), Some(BUILTIN_VALUE_V108_NAME));
@@ -83,6 +85,7 @@ fn served_v108_strings_parse_builtins_only() {
     assert_eq!(strong.beam, 8);
     assert_eq!(strong.depth, 10);
     assert!(!strong.planadapt);
+    assert!(!strong.roundline);
     assert!(strong.endpts.is_some());
     assert!(strong.mullcards.is_some());
     assert!(strong.hand.is_some());
@@ -94,6 +97,7 @@ fn served_v108_strings_parse_builtins_only() {
     assert!(printed.contains(BUILTIN_QUICK_V3_NAME), "{printed}");
     assert!(printed.contains("roundown=0.4"), "{printed}");
     assert!(!printed.contains("planadapt"), "{printed}");
+    assert!(!printed.contains("roundline"), "{printed}");
     assert!(!printed.contains(".json"), "{printed}");
     assert_eq!(
         AnyPolicy::parse_spec(&printed).unwrap(),
@@ -111,7 +115,9 @@ fn served_v108_strings_parse_builtins_only() {
     assert_eq!(max.beam, 8);
     assert_eq!(max.depth, 10);
     assert!(!max.planadapt);
+    assert!(!max.roundline);
     let max_printed = AnyPolicy::H0(max.clone()).spec();
+    assert!(!max_printed.contains("roundline"), "{max_printed}");
     assert_eq!(
         AnyPolicy::parse_spec(&max_printed).unwrap(),
         AnyPolicy::H0(max)

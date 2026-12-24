@@ -51,6 +51,18 @@ def test_parse_rounds_keys(root):
         "roundbot=h0-quick-v1,planadapt=1"
     )
     assert adapted is not None
+    with pytest.raises(Exception, match="roundbot"):
+        arena.Bot("h0:roundline=1")
+    with pytest.raises(Exception, match="roundline"):
+        arena.Bot("h0:roundline=2")
+    lined = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,roundline=1"
+    )
+    assert lined is not None
+    printed = lined.spec()
+    assert "roundline=1" in printed
+    assert arena.Bot(printed).spec() == printed
 
 
 def test_rounds_zero_omits_stage(db, root):

@@ -188,7 +188,11 @@ pub fn play_quick_turn(
         played.push(a);
         n += 1;
         if let Some(old) = old {
-            if !is_terminal(pos) && acting_player(pos) == who && gained_a_card(&old, pos, who) {
+            if !is_terminal(pos)
+                && acting_player(pos) == who
+                && gained_a_card(&old, pos, who)
+                && !bot.roundline_sabotage_keep_after_draw
+            {
                 plan.clear();
             }
         }

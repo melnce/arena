@@ -335,7 +335,9 @@ fn with_adapt_worker<R>(h: &H0, f: impl FnOnce(&mut AdaptWorker) -> R) -> Option
     let path = h.roundbot_path.clone().unwrap_or_default();
     ADAPT.with(|slot| {
         let mut g = slot.borrow_mut();
-        let reuse = g.as_ref().is_some_and(|w| w.path == path);
+        let reuse = g
+            .as_ref()
+            .is_some_and(|w| w.path == path && w.quick.keep_line == q0.keep_line);
         if !reuse {
             let mut quick = q0.clone();
             quick.capture_line = true;
