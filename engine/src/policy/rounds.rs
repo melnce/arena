@@ -498,7 +498,7 @@ pub(crate) struct RoundsResult {
 /// Compare surviving look plans by playing them on. `None` = the look decides.
 #[allow(dead_code)]
 pub(crate) fn after_look(
-    h: &H0,
+    h: &mut H0,
     db: &CardDb,
     origin: &State,
     me: PlayerId,
@@ -506,11 +506,11 @@ pub(crate) fn after_look(
     plan_seed: u64,
     look: &LookResult,
 ) -> Option<RoundsResult> {
-    after_look_held(h, db, origin, me, cands, plan_seed, look, &[], None, false)
+    after_look_held(h, db, origin, me, cands, plan_seed, look, &[], None, false, &[])
 }
 
 pub(crate) fn after_look_held(
-    h: &H0,
+    h: &mut H0,
     db: &CardDb,
     origin: &State,
     me: PlayerId,
@@ -520,6 +520,7 @@ pub(crate) fn after_look_held(
     held: &[usize],
     existing_cont: Option<&[Vec<f32>]>,
     allow_single: bool,
+    news: &[usize],
 ) -> Option<RoundsResult> {
     if h.rounds == 0 {
         return None;
@@ -552,6 +553,12 @@ pub(crate) fn after_look_held(
         })
         .unwrap_or_else(|| vec![Vec::new(); n_cands]);
     let mut live = selected;
+    if !news.is_empty() {
+        live.retain(|q| news.contains(q));
+        if live.is_empty() {
+            return None;
+        }
+    }
     for &q in held {
         if q < n_cands && !live.contains(&q) {
             live.push(q);
@@ -621,10 +628,18 @@ pub(crate) fn after_look_held(
             held,
             h.planvar_sabotage_drop_held,
         );
+        if !news.is_empty()
+            && !live.iter().any(|q| news.contains(q))
+            && !h.planrace_sabotage_keep_going
+        {
+            h.stats.rounds_continuations_run += u64::from(n_cont);
+            return None;
+        }
         if live.len() <= 1 {
             break;
         }
     }
+    h.stats.rounds_continuations_run += u64::from(n_cont);
     let carried = cands.iter().position(|c| c.carried);
     let fin = finalize_live(&look.means, &cont, &live, carried, share, n0)?;
     Some(RoundsResult {
@@ -826,8 +841,11 @@ pub(super) struct JobRounds {
     batch_ix: u32,
     n_cont: u32,
     held: Vec<usize>,
+    news: Vec<usize>,
+    abandoned: bool,
     stage: u32,
     sabotage_drop_held: bool,
+    sabotage_keep_going: bool,
     drop_k: f32,
 }
 
@@ -877,21 +895,39 @@ impl JobRounds {
             batch_ix: 0,
             n_cont: 0,
             held: Vec::new(),
+            news: Vec::new(),
+            abandoned: false,
             stage: ROUNDS_STAGE,
             sabotage_drop_held: h.planvar_sabotage_drop_held,
+            sabotage_keep_going: h.planrace_sabotage_keep_going,
             drop_k: h.roundk,
         })
     }
 
-    pub fn seed_held(&mut self, held: &[usize], existing: Option<&[Vec<f32>]>, stage: u32) {
+    pub fn seed_held(
+        &mut self,
+        held: &[usize],
+        existing: Option<&[Vec<f32>]>,
+        stage: u32,
+        news: &[usize],
+    ) {
         self.stage = stage;
         self.held = held.to_vec();
+        self.news = news.to_vec();
+        self.abandoned = false;
         if let Some(e) = existing {
             let n = self.cands.len();
             let mut cont = e.to_vec();
             cont.resize(n, Vec::new());
             self.cont = cont;
             self.n_cont = 0;
+        }
+        if !news.is_empty() {
+            self.live.retain(|q| news.contains(q));
+            if self.live.is_empty() {
+                self.abandoned = true;
+                return;
+            }
         }
         for &q in held {
             if q < self.cands.len() && !self.live.contains(&q) {
@@ -909,6 +945,9 @@ impl JobRounds {
     }
 
     pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.abandoned {
+            return Vec::new();
+        }
         let batch = if self.batch_ix == 0 {
             FIRST_BATCH
         } else {
@@ -966,8 +1005,17 @@ impl JobRounds {
                 &self.held,
                 self.sabotage_drop_held,
             );
+            if !self.news.is_empty()
+                && !self.live.iter().any(|q| self.news.contains(q))
+                && !self.sabotage_keep_going
+            {
+                self.abandoned = true;
+            }
         }
-        if abort || self.next_world >= self.roundw || (self.live.len() <= 1 && self.held.is_empty())
+        if self.abandoned
+            || abort
+            || self.next_world >= self.roundw
+            || (self.live.len() <= 1 && self.held.is_empty())
         {
             return Ok(LookAdvance::Choose);
         }
@@ -986,6 +1034,9 @@ impl JobRounds {
     }
 
     pub fn finish(self) -> Option<RoundsResult> {
+        if self.abandoned {
+            return None;
+        }
         let carried = self.cands.iter().position(|c| c.carried);
         let fin = finalize_live(
             &self.look.means,
@@ -1159,5 +1210,25 @@ mod finalize_tests {
             );
         }
         assert!(loose.len() >= tight.len());
+    }
+
+    #[test]
+    fn planrace_news_can_beat_held_on_final_score() {
+        let look = dummy_look(vec![0.0, 0.0, 0.0]);
+        let cont = vec![vec![10.0; 8], vec![9.0; 8], vec![40.0; 8]];
+        let live = vec![0usize, 1, 2];
+        let fin = finalize_live(&look.means, &cont, &live, None, 0.7, 8.0).expect("live");
+        assert_eq!(fin.chosen, 2, "new line with the best score must win");
+        let dropped = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &[0, 1], false);
+        assert!(dropped.contains(&0), "{dropped:?}");
+        assert!(dropped.contains(&1), "held stay: {dropped:?}");
+        assert!(dropped.contains(&2), "strong news stays: {dropped:?}");
+        let weak = vec![vec![10.0; 8], vec![9.0; 8], vec![-40.0; 8]];
+        let after = drop_live(&look, &live, &weak, 3, 0.7, 8.0, 1.6, &[0, 1], false);
+        assert!(
+            !after.contains(&2),
+            "hopeless news must drop: {after:?}"
+        );
+        assert!(after.contains(&0) && after.contains(&1), "{after:?}");
     }
 }

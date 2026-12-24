@@ -100,6 +100,7 @@ _PLAN_FOLLOW_STRIP_KEYS = frozenset(
         "planvarof",
         "planvarp",
         "planvarin",
+        "planrace",
         "planbot",
         "roundline",
         "roundbot",

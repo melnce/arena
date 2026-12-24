@@ -99,7 +99,7 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
         serve.strip_bestof_keys(
             "h0:nodes=100,plans=8,planw=4,planin=12,planoopen=3,planhres=1600,"
             "rounds=2,roundw=8,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,"
-            "roundn0=8,roundk=2.2,roundown=0.4,planadapt=1,roundline=1,roundbot=h0-quick-v1,k=4"
+            "roundn0=8,roundk=2.2,roundown=0.4,planadapt=1,roundline=1,planrace=1,roundbot=h0-quick-v1,k=4"
         )
         == "h0:nodes=100,k=4"
     )
@@ -127,6 +127,7 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "roundk=" not in stripped_strong
     assert "planfirst=" not in stripped_strong
     assert "planvar=" not in stripped_strong
+    assert "planrace=" not in stripped_strong
     assert "planbot=" not in stripped_strong
     assert stripped_strong == (
         "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
@@ -150,6 +151,7 @@ def test_default_strong_parses_builtins_only() -> None:
     assert "planfirst=1" in printed
     assert "planvar=1" in printed
     assert "planvarp=8" in printed
+    assert "planrace" not in printed
     assert "planadapt" not in printed
     assert "roundk" not in printed
     assert arena.Bot(printed).spec() == printed
@@ -167,6 +169,7 @@ def test_default_max_parses_builtins_only() -> None:
     assert "roundk=2.2" in printed
     assert "planfirst=1" in printed
     assert "planvar=1" in printed
+    assert "planrace" not in printed
     assert "planadapt" not in printed
     assert arena.Bot(printed).spec() == printed
 

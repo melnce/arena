@@ -1092,6 +1092,9 @@ pub struct SearchStats {
     /// Plan×world continuations scored (`rounds>`0).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_continuations: u64,
+    /// Continuations actually played, including a `planrace` race that then aborted.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub rounds_continuations_run: u64,
     /// Quick-bot searches inside those continuations.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_searches: u64,
@@ -1211,6 +1214,7 @@ impl SearchStats {
         self.plans_looks += other.plans_looks;
         self.plans_followed += other.plans_followed;
         self.rounds_continuations += other.rounds_continuations;
+        self.rounds_continuations_run += other.rounds_continuations_run;
         self.rounds_searches += other.rounds_searches;
         self.xrules_thestae1 += other.xrules_thestae1;
         self.xrules_pp4 += other.xrules_pp4;
@@ -1533,12 +1537,16 @@ pub struct H0 {
     pub planvarp: u32,
     /// Look-mean window behind the parent for a `planvar` line. Default `12`.
     pub planvarin: f32,
+    /// `planrace=1`: the `planvar` race is new lines plus the two best old ones.
+    pub planrace: bool,
     /// Spec path / name printed by `spec()` (`planbot=`). Default: the `roundbot`.
     pub planbot_path: Option<String>,
     /// Quick bot used to finish `planfirst` lines. Not in `spec()`.
     pub(crate) planbot: Option<Box<H0>>,
     /// Test sabotage: drop held `planvar` plans between rounds batches. Not in `spec()`.
     pub planvar_sabotage_drop_held: bool,
+    /// Test sabotage: keep racing after every `planvar` new line has dropped. Not in `spec()`.
+    pub planrace_sabotage_keep_going: bool,
     /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
     pub roundline: bool,
     /// Set on the quick bot by `roundline=1`. Not in `spec()`.
@@ -1698,9 +1706,11 @@ impl Default for H0 {
             planvarof: 1,
             planvarp: 24,
             planvarin: 12.0,
+            planrace: false,
             planbot_path: None,
             planbot: None,
             planvar_sabotage_drop_held: false,
+            planrace_sabotage_keep_going: false,
             roundline: false,
             keep_line: false,
             capture_line: false,

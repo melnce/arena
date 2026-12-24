@@ -2267,6 +2267,9 @@ impl H0Job {
         values: &[f32],
         abort: bool,
     ) -> Result<JobStep, String> {
+        if let Some(h) = self.owned.as_mut() {
+            h.stats.rounds_continuations_run += values.len() as u64;
+        }
         let r = self
             .rounds
             .as_mut()
@@ -2289,6 +2292,9 @@ impl H0Job {
                 let jr = self.rounds.take().unwrap();
                 let rr = jr.finish();
                 if self.var_gen > 0 {
+                    if rr.is_none() {
+                        return self.finish_look_choice(db, self.last_rounds.clone());
+                    }
                     let old = self.var_chosen;
                     self.last_rounds = rr.clone();
                     if rr.as_ref().map(|r| r.chosen) == old {
@@ -2537,10 +2543,13 @@ impl H0Job {
                 .then(a.cmp(&b))
         });
         best2.truncate(2);
+        let planrace = self.owned.as_ref().unwrap().planrace;
         let mut held = best2;
-        for p in parents {
-            if !held.contains(&p) {
-                held.push(p);
+        if !planrace {
+            for p in parents {
+                if !held.contains(&p) {
+                    held.push(p);
+                }
             }
         }
         if abort {
@@ -2568,10 +2577,12 @@ impl H0Job {
                 true,
             ) {
                 let stage = rounds::var_rounds_stage(self.var_gen);
+                let news_arg: &[usize] = if planrace { news_ix.as_slice() } else { &[] };
                 jr.seed_held(
                     &held,
                     self.last_rounds.as_ref().map(|r| r.cont.as_slice()),
                     stage,
+                    news_arg,
                 );
                 let tasks = jr.next_tasks();
                 if !tasks.is_empty() {
@@ -2581,6 +2592,11 @@ impl H0Job {
                     self.var_chosen = Some(old_chosen);
                     return Ok(Self::encode_tasks(stage, plan_seed, plans, tasks));
                 }
+                if planrace {
+                    return self.finish_look_choice(db, self.last_rounds.clone());
+                }
+            } else if planrace {
+                return self.finish_look_choice(db, self.last_rounds.clone());
             }
         }
         let mut best = old_chosen;

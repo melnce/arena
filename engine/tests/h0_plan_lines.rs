@@ -735,12 +735,19 @@ fn keys_parse_print_and_refuse() {
     let err = AnyPolicy::parse_spec("h0:planvar=5").unwrap_err();
     assert!(err.contains("planvar"), "{err}");
     let err = AnyPolicy::parse_spec(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,planrace=1",
+    )
+    .unwrap_err();
+    assert!(err.contains("planvar"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planrace=2").unwrap_err();
+    assert!(err.contains("planrace"), "{err}");
+    let err = AnyPolicy::parse_spec(
         "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,planbot=h0-quick-v4",
     )
     .unwrap_err();
     assert!(err.contains("planfirst"), "{err}");
     let on = parse_h0(
-        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,planfirst=1,planbonus=1,planvar=2,planvarof=2,planvarp=8,planvarin=6,planbot=h0-quick-v4",
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,planfirst=1,planbonus=1,planvar=2,planvarof=2,planvarp=8,planvarin=6,planrace=1,planbot=h0-quick-v4",
     );
     assert!(on.planfirst);
     assert!(on.planbonus);
@@ -748,6 +755,7 @@ fn keys_parse_print_and_refuse() {
     assert_eq!(on.planvarof, 2);
     assert_eq!(on.planvarp, 8);
     assert_eq!(on.planvarin, 6.0);
+    assert!(on.planrace);
     let printed = AnyPolicy::H0(on).spec();
     assert!(printed.contains("planfirst=1"), "{printed}");
     assert!(printed.contains("planbonus=1"), "{printed}");
@@ -755,6 +763,7 @@ fn keys_parse_print_and_refuse() {
     assert!(printed.contains("planvarof=2"), "{printed}");
     assert!(printed.contains("planvarp=8"), "{printed}");
     assert!(printed.contains("planvarin=6"), "{printed}");
+    assert!(printed.contains("planrace=1"), "{printed}");
     assert!(printed.contains("planbot=h0-quick-v4"), "{printed}");
     let off = parse_h0("h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1");
     assert!(!off.planfirst);
@@ -764,6 +773,7 @@ fn keys_parse_print_and_refuse() {
     assert!(!off_spec.contains("planfirst="), "{off_spec}");
     assert!(!off_spec.contains("planbonus="), "{off_spec}");
     assert!(!off_spec.contains("planvar="), "{off_spec}");
+    assert!(!off_spec.contains("planrace="), "{off_spec}");
     assert!(!off_spec.contains("planbot="), "{off_spec}");
     let zeros = parse_h0(
         "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,planfirst=0,planbonus=0,planvar=0",
@@ -777,7 +787,7 @@ fn keys_zero_match_today_on_recorded() {
     let cases = collect_recorded(&db, 2);
     assert!(!cases.is_empty(), "need recorded cases");
     let base = "h0:nodes=80,k=2,alloc=world,threads=1,horizon=1,tt=0,deal=block,plans=4,planw=4,rounds=1,roundw=4,roundbot=h0-quick-v1";
-    let with_zeros = format!("{base},planfirst=0,planbonus=0,planvar=0");
+    let with_zeros = format!("{base},planfirst=0,planbonus=0,planvar=0,planrace=0");
     for case in &cases {
         let mut a = parse_h0(base);
         let mut b = parse_h0(&with_zeros);
@@ -1196,4 +1206,172 @@ fn p3_planfirst_world_of_games() {
             .map(|c| (c.src.clone(), format!("{:?}", c.action)))
             .collect::<Vec<_>>()
     );
+}
+
+fn planrace_base(threads: u32, roundw: u32) -> String {
+    format!(
+        "h0:nodes=80,k=2,alloc=world,threads={threads},horizon=1,tt=0,deal=block,plans=4,planw=4,planin=12,rounds=2,roundw={roundw},roundp=8,roundin=12,roundbot=h0-quick-v1,planvar=1,planvarp=4"
+    )
+}
+
+#[test]
+fn planrace_zero_matches_omitted_on_recorded() {
+    let db = load_recorded_db();
+    let cases = collect_recorded(&db, 3);
+    assert!(!cases.is_empty(), "need recorded cases");
+    let base = planrace_base(1, 8);
+    let with_zero = format!("{base},planrace=0");
+    for case in &cases {
+        let mut a = parse_h0(&base);
+        let mut b = parse_h0(&with_zero);
+        let ia = choose_ix(&mut a, &db, &case.state, case.seed);
+        let ib = choose_ix(&mut b, &db, &case.state, case.seed);
+        assert_eq!(ia, ib, "{}", case.label);
+        assert_eq!(a.last_value(), b.last_value(), "{}", case.label);
+        assert_eq!(
+            a.stats.rounds_continuations_run, b.stats.rounds_continuations_run,
+            "{}",
+            case.label
+        );
+    }
+}
+
+#[test]
+fn planrace_hopeless_line_stops_and_matches_planvar0() {
+    let db = load_recorded_db();
+    let cases = collect_recorded(&db, 6);
+    let off = "h0:nodes=80,k=2,alloc=world,threads=1,horizon=1,tt=0,deal=block,plans=4,planw=4,planin=12,rounds=2,roundw=24,roundp=8,roundin=12,roundbot=h0-quick-v1";
+    let on = format!("{},planrace=1", planrace_base(1, 24));
+    let mut found = false;
+    for case in &cases {
+        let mut h0 = parse_h0(off);
+        h0.arm_explain();
+        let i0 = choose_ix(&mut h0, &db, &case.state, case.seed);
+        let rec0 = h0.take_explain().expect("explain");
+        let plans0 = rec0.plans.expect("plans");
+
+        let mut h1 = parse_h0(&on);
+        h1.arm_explain();
+        let i1 = choose_ix(&mut h1, &db, &case.state, case.seed);
+        let run1 = h1.stats.rounds_continuations_run;
+        let rec1 = h1.take_explain().expect("explain");
+        let plans1 = rec1.plans.expect("plans");
+        let has_var = plans1
+            .candidates
+            .iter()
+            .any(|c| c.src.as_deref().is_some_and(|s| s.starts_with("var")));
+        if !has_var {
+            continue;
+        }
+        if i1 != i0 {
+            continue;
+        }
+        let extra = run1.saturating_sub(h0.stats.rounds_continuations_run);
+        if extra == 0 || extra > 36 {
+            continue;
+        }
+        if h1.last_value() != h0.last_value() {
+            continue;
+        }
+        let n_old = plans0.candidates.len().min(plans1.candidates.len());
+        let scores_match = (0..n_old).all(|i| plans1.candidates[i].score == plans0.candidates[i].score);
+        if !scores_match {
+            continue;
+        }
+
+        let mut sab = parse_h0(&on);
+        sab.planrace_sabotage_keep_going = true;
+        let _ = choose_ix(&mut sab, &db, &case.state, case.seed);
+        if sab.stats.rounds_continuations_run <= run1 {
+            continue;
+        }
+        found = true;
+        break;
+    }
+    assert!(
+        found,
+        "need a recorded position with one hopeless planvar line"
+    );
+}
+
+#[test]
+#[ignore = "Full strength; slow.yml"]
+fn planrace_still_finds_a_winning_var_line() {
+    let db = load_recorded_db();
+    let cases = load_positions(&db);
+    let case = pos(&cases, "P1");
+    let off = DEFAULT_STRONG
+        .replace(",planvar=1,planvarp=8", "")
+        .replace(",planfirst=1", "")
+        .replace(",planbonus=1", "")
+        .replace(",planbot=h0-quick-v4", "");
+    let var_only = format!("{off},planvar=1,planvarp=8");
+    let raced = format!("{var_only},planrace=1");
+    let mut h_off = parse_h0(&off);
+    h_off.arm_explain();
+    let i_off = choose_ix(&mut h_off, &db, &case.state, 1);
+    let mut hv = parse_h0(&var_only);
+    hv.arm_explain();
+    let iv = choose_ix(&mut hv, &db, &case.state, 1);
+    let rec = hv.take_explain().expect("explain");
+    let plans = rec.plans.expect("plans");
+    assert!(
+        plans.chosen < plans.candidates.len(),
+        "P1 planvar=1 empty plans"
+    );
+    let chosen_var = plans.candidates[plans.chosen]
+        .src
+        .as_deref()
+        .is_some_and(|s| s.starts_with("var"));
+    assert!(
+        iv != i_off || chosen_var,
+        "P1: planvar=1 should change the choice or pick a var line (off={i_off} var={iv} src={:?})",
+        plans.candidates[plans.chosen].src
+    );
+    let mut hr = parse_h0(&raced);
+    let ir = choose_ix(&mut hr, &db, &case.state, 1);
+    assert_eq!(ir, iv, "P1 planrace must still pick the winning var line");
+}
+
+#[test]
+#[ignore = "Full strength; slow.yml"]
+fn p1_planrace_still_finds_player_line() {
+    let db = load_recorded_db();
+    let cases = load_positions(&db);
+    let spec = format!("{DEFAULT_STRONG},planrace=1");
+    let case = pos(&cases, "P1");
+    assert!(
+        !case.line_actions.is_empty(),
+        "P1 LINE must apply on the reconstructed board"
+    );
+    run_full_and_check_line(&spec, case, |_, _| false);
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: planrace threads/job")]
+#[test]
+fn planrace_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = collect_recorded(&db, 6);
+    assert!(!cases.is_empty());
+    let spec1 = format!("{},planrace=1", planrace_base(1, 8));
+    let mut n = 0usize;
+    for case in &cases {
+        n += 1;
+        let mut h1 = parse_h0(&spec1);
+        let t1 = choose_ix(&mut h1, &db, &case.state, case.seed);
+        for th in [3u32, 8] {
+            let spec = format!("{},planrace=1", planrace_base(th, 8));
+            let mut h = parse_h0(&spec);
+            let got = choose_ix(&mut h, &db, &case.state, case.seed);
+            assert_eq!(got, t1, "{} threads={th}", case.label);
+        }
+        let job1 = drive_job_lines(&spec1, &db, &case.state, case.seed, 1);
+        assert_eq!(job1, t1, "{} job workers=1", case.label);
+        let job8 = drive_job_lines(&spec1, &db, &case.state, case.seed, 8);
+        assert_eq!(job8, t1, "{} job workers=8", case.label);
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 positions, got {n}");
 }

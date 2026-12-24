@@ -65,7 +65,7 @@ def test_parse_rounds_keys(root):
     lines = arena.Bot(
         "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
         "roundbot=h0-quick-v1,planfirst=1,planbonus=1,planvar=1,"
-        "planvarof=2,planvarp=8,planvarin=6,planbot=h0-quick-v4"
+        "planvarof=2,planvarp=8,planvarin=6,planrace=1,planbot=h0-quick-v4"
     )
     printed = lines.spec()
     assert "planfirst=1" in printed
@@ -74,6 +74,7 @@ def test_parse_rounds_keys(root):
     assert "planvarof=2" in printed
     assert "planvarp=8" in printed
     assert "planvarin=6" in printed
+    assert "planrace=1" in printed
     assert "planbot=h0-quick-v4" in printed
     off = arena.Bot(
         "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,roundbot=h0-quick-v1"
@@ -82,7 +83,13 @@ def test_parse_rounds_keys(root):
     assert "planfirst=" not in off_spec
     assert "planbonus=" not in off_spec
     assert "planvar=" not in off_spec
+    assert "planrace=" not in off_spec
     assert "planbot=" not in off_spec
+    with pytest.raises(Exception, match="planvar"):
+        arena.Bot(
+            "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+            "roundbot=h0-quick-v1,planrace=1"
+        )
     with pytest.raises(Exception, match="rounds"):
         arena.Bot("h0:roundk=2.2")
     with pytest.raises(Exception, match="roundk"):

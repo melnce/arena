@@ -144,6 +144,7 @@ const PLAN_FOLLOW_KEYS = new Set([
   "planvarof",
   "planvarp",
   "planvarin",
+  "planrace",
   "planbot",
   "roundline",
   "roundbot",

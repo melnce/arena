@@ -1718,7 +1718,7 @@ pub(super) fn planvar_news(
 }
 
 fn run_planvar(
-    h: &H0,
+    h: &mut H0,
     db: &CardDb,
     state: &State,
     me: PlayerId,
@@ -1792,11 +1792,15 @@ fn run_planvar(
         });
         best2.truncate(2);
         let mut held = best2;
-        for p in parents {
-            if !held.contains(&p) {
-                held.push(p);
+        if !h.planrace {
+            for p in parents {
+                if !held.contains(&p) {
+                    held.push(p);
+                }
             }
         }
+        let news_ix: Vec<usize> = (old_n..cands.len()).collect();
+        let news_arg: &[usize] = if h.planrace { &news_ix } else { &[] };
         let existing = rounds.as_ref().map(|r| r.cont.clone());
         if h.rounds > 0 {
             if let Some(rr) = rounds::after_look_held(
@@ -1810,10 +1814,11 @@ fn run_planvar(
                 &held,
                 existing.as_deref(),
                 true,
+                news_arg,
             ) {
                 *chosen = rr.chosen;
                 *rounds = Some(rr);
-            } else {
+            } else if !h.planrace {
                 let mut best = old_n;
                 let mut best_m = f32::NEG_INFINITY;
                 for (i, &m) in look.means.iter().enumerate().take(cands.len()).skip(old_n) {
@@ -1990,6 +1995,7 @@ pub(super) fn after_search(
             &[],
             None,
             cands.len() == 1 || h.planvar > 0,
+            &[],
         )
     } else {
         None

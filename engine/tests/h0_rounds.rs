@@ -106,6 +106,11 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(err.contains("roundbot"), "{err}");
     let err = AnyPolicy::parse_spec("h0:planvar=5").unwrap_err();
     assert!(err.contains("planvar"), "{err}");
+    let err = AnyPolicy::parse_spec(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,roundbot=h0-quick-v1,planrace=1",
+    )
+    .unwrap_err();
+    assert!(err.contains("planvar"), "{err}");
     let off = parse_h0("h0:nodes=100");
     assert_eq!(off.rounds, 0);
     assert_eq!(off.roundown, 0.0);
@@ -3695,5 +3700,134 @@ fn served_x28d_cheap_threads_job_agree() {
             }
         }
         assert!(n >= 3, "{name}: need 3 non-mulligan positions, got {n}");
+    }
+}
+
+/// Cheapened Full/Max with `planrace=1`: native 1/3/8 and job 1/8 agree.
+#[cfg_attr(debug_assertions, ignore = "release: cheap planrace identity")]
+#[test]
+fn served_x28e_cheap_planrace_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    assert!(!cases.is_empty(), "need a recorded position");
+    let specs = [
+        (
+            "Full",
+            format!("{},planrace=1", cheap_served_now(SERVED_STRONG_NOW)),
+        ),
+        (
+            "Max",
+            format!("{},planrace=1", cheap_served_now(SERVED_MAX_NOW)),
+        ),
+    ];
+    for (name, spec) in specs {
+        let h = parse_h0(&spec);
+        assert!(h.planrace, "{name} planrace");
+        assert_eq!(h.planvar, 1, "{name} planvar");
+        let mut n = 0usize;
+        for (i, case) in cases.iter().enumerate() {
+            if matches!(case.state.phase, Phase::Mulligan { .. }) {
+                continue;
+            }
+            n += 1;
+            let t1 = decide(&spec, &db, case, false, 1);
+            for th in [3u32, 8] {
+                let got = decide(&spec, &db, case, false, th);
+                assert_eq!(got.idx, t1.idx, "{name} {} threads={th}", case.label);
+            }
+            let seed = case.seed.wrapping_add(i as u64);
+            let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+            assert_eq!(
+                native.first().copied(),
+                Some(t1.idx),
+                "{name} {} native first",
+                case.label
+            );
+            for w in [1u32, 8] {
+                let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+                assert_eq!(job, native, "{name} {} job workers={w}", case.label);
+            }
+            if n >= 3 {
+                break;
+            }
+        }
+        assert!(n >= 3, "{name}: need 3 non-mulligan positions, got {n}");
+    }
+}
+
+/// X28e: K1 and Max with `planrace=1,planvarp=8` on forest[:8].
+#[test]
+#[ignore = "8-worker X28e planrace turn times"]
+fn served_x28e_planrace_times() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    assert!(
+        forest.len() >= 8,
+        "need 8 max-speed-turns, got {}",
+        forest.len()
+    );
+    let k1 = drop_h0_key(
+        &patch_h0_keys(
+            SERVED_STRONG_NOW,
+            &[
+                ("plans", "40"),
+                ("planin", "30"),
+                ("roundin", "30"),
+                ("roundp", "32"),
+                ("roundw", "192"),
+            ],
+        ),
+        "planvarp",
+    );
+    let k1_race = format!("{k1},planrace=1,planvarp=8");
+    let max_race = format!("{},planrace=1,planvarp=8", SERVED_MAX_NOW);
+    let rows: [(&str, &str); 2] = [
+        ("K1 planrace=1", k1_race.as_str()),
+        ("Max planrace=1 planvarp=8", max_race.as_str()),
+    ];
+    for (name, spec) in rows {
+        let h = parse_h0(spec);
+        assert!(h.planrace, "{name} planrace");
+        assert_eq!(h.planvarp, 8, "{name} planvarp");
+        assert_eq!(h.threads, 8, "{name} threads");
+    }
+    let take_n = std::env::var("ARENA_TIMING_N")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(8)
+        .min(forest.len());
+    eprintln!("served_x28e_planrace_times: forest[:{take_n}] threads=8");
+    for (name, spec) in rows {
+        let mut secs = Vec::new();
+        for t in forest.iter().take(take_n) {
+            let path = root.join(t["path"].as_str().expect("path"));
+            let cap = load_json(&path);
+            let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+            let turn = t["turn"].as_u64().unwrap_or(0);
+            let Some(st) = replay_capture(&db, &cap, ply) else {
+                eprintln!("{name} t{turn} skip replay");
+                continue;
+            };
+            if legal_actions(&db, &st).is_empty() {
+                continue;
+            }
+            let seed = policy_seed(&cap, ply);
+            let wall = play_own_turn_wall(spec, &db, &st, seed);
+            eprintln!("{name} t{turn} ply={ply} {wall:.3}s");
+            secs.push(wall);
+        }
+        assert!(
+            secs.len() >= 4,
+            "{name}: need 4 timed turns, got {}",
+            secs.len()
+        );
+        let mean = secs.iter().sum::<f64>() / secs.len() as f64;
+        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        eprintln!(
+            "{name} 8w n={} mean={mean:.3}s longest={longest:.3}s",
+            secs.len()
+        );
     }
 }

@@ -633,6 +633,9 @@ fn h0_spec(h: &H0) -> String {
     if h.planvarin != def.planvarin {
         parts.push(format!("planvarin={}", h.planvarin));
     }
+    if h.planrace {
+        parts.push("planrace=1".to_string());
+    }
     if h.roundline {
         parts.push("roundline=1".to_string());
     }
@@ -760,6 +763,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.planvarof == b.planvarof
         && a.planvarp == b.planvarp
         && a.planvarin == b.planvarin
+        && a.planrace == b.planrace
         && a.roundline == b.roundline
         && a.roundbot_path == b.roundbot_path
         && a.planbot_path == b.planbot_path
@@ -1229,6 +1233,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.planvarin = v;
             }
+            "planrace" => {
+                h.planrace = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planrace out of range '{other}'")),
+                };
+            }
             "planbot" => {
                 if val.is_empty() {
                     return Err("missing key 'planbot'".to_string());
@@ -1472,6 +1483,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 "planvarin needs planvar>0 (got planvarin={}, planvar=0)",
                 h.planvarin
             ));
+        }
+    }
+    if h.planrace {
+        need_rounds_bot(&h, "planrace", "1".into())?;
+        if h.planvar == 0 {
+            return Err("planrace needs planvar>0 (got planrace=1, planvar=0)".to_string());
         }
     }
     if h.planbot.is_some() {
