@@ -987,6 +987,11 @@ fn h0_default_xrules_is_empty() {
     assert!(!h.xrules.pp4);
     assert!(!h.xrules.keep1);
     assert!(!h.xrules.combo3);
+    assert!(!h.xrules.cevo);
+    assert!(!h.xrules.shymmevo);
+    assert!(!h.xrules.corder);
+    assert!(!h.xrules.depths);
+    assert!(!h.xrules.depthsgo);
 }
 
 #[test]

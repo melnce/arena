@@ -1227,6 +1227,11 @@ fn prepare_roots(
     h.stats.xrules_pp4 += xdrops.pp4;
     h.stats.xrules_keep1 += xdrops.keep1;
     h.stats.xrules_combo3 += xdrops.combo3;
+    h.stats.xrules_cevo += xdrops.cevo;
+    h.stats.xrules_shymmevo += xdrops.shymmevo;
+    h.stats.xrules_corder += xdrops.corder;
+    h.stats.xrules_depths += xdrops.depths;
+    h.stats.xrules_depthsgo += xdrops.depthsgo;
     h.stats.candidates += cand.len() as u64;
     if cand.is_empty() {
         if h.explain_armed {
