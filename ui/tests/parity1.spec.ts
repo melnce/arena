@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   ART,
   artShot,
+  assignDecks,
   expectPngHits,
   openSettings,
   waitEnterAnimation,
@@ -43,8 +44,7 @@ async function startGame(
   await page.locator("#modeSelect").selectOption(opts.mode ?? "hotseat");
   if (opts.seed !== undefined) await page.locator("#seedInput").fill(opts.seed);
   if (opts.first) await page.locator("#firstSelect").selectOption(opts.first);
-  if (opts.deckA) await page.locator("#blueDeckSelect").selectOption(opts.deckA);
-  if (opts.deckB) await page.locator("#redDeckSelect").selectOption(opts.deckB);
+  await assignDecks(page, opts.deckA, opts.deckB);
   if (opts.policyA) await page.locator("#policyASelect").selectOption(opts.policyA, { force: true });
   if (opts.policyB) await page.locator("#policyBSelect").selectOption(opts.policyB, { force: true });
   await page.locator("#startGameBtn").click();

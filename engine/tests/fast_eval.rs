@@ -671,4 +671,46 @@ fn sparse_feats_match_dense_nonzero() {
             }
         }
     }
+
+    let mut clue = started_decks(&db, 17, &["90001210", "90031210"], &["90001210"]);
+    let a0 = put_field(&db, &mut clue, PlayerId::A, "90001210");
+    let a1 = put_field(&db, &mut clue, PlayerId::A, "90001210");
+    let cd = put_field(&db, &mut clue, PlayerId::A, "90031210");
+    clue.player_mut(PlayerId::A).field[a0 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 1;
+    clue.player_mut(PlayerId::A).field[a1 as usize]
+        .as_mut()
+        .unwrap()
+        .clue_count = 3;
+    clue.player_mut(PlayerId::A).field[cd as usize]
+        .as_mut()
+        .unwrap()
+        .countdown = Some(2);
+    put_field(&db, &mut clue, PlayerId::B, "90001210");
+    clue.player_mut(PlayerId::B).field[0]
+        .as_mut()
+        .unwrap()
+        .clue_count = 3;
+    let vcb = vocab(&clue);
+    table.bind(&vcb);
+    for me in [PlayerId::A, PlayerId::B] {
+        arena_engine::encode_sparse(&clue, me, &table, &db, &mut obs);
+        let dense = encode_with_vocab(&clue, me, &vcb, EncodingVersion::V3, Some(&db));
+        let mut seen = BTreeSet::new();
+        for &(i, v) in &obs.feats {
+            seen.insert(i);
+            let d = dense.features[i as usize];
+            assert_eq!(d.to_bits(), v.to_bits(), "clue feat {i} me={me:?}");
+        }
+        for (i, &v) in dense.features.iter().enumerate() {
+            if v != 0.0 {
+                assert!(
+                    seen.contains(&(i as u16)),
+                    "clue dense nonzero {i} missing me={me:?}"
+                );
+            }
+        }
+    }
 }

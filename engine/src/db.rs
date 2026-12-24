@@ -160,13 +160,24 @@ impl CardDb {
             return Ok(());
         }
         walk_json(dir, &mut |path| self.load_file_replace(path))?;
+        self.rebuild_after_load();
+        Ok(())
+    }
+
+    /// Replace one authored file (same rebuild as [`load_replace_dir`]).
+    pub fn load_replace_file(&mut self, path: impl AsRef<Path>) -> Result<(), LoadError> {
+        self.load_file_replace(path.as_ref())?;
+        self.rebuild_after_load();
+        Ok(())
+    }
+
+    fn rebuild_after_load(&mut self) {
         self.rebuild_card_index();
         self.rebuild_when_index();
         self.rebuild_boundary_index();
         self.rebuild_static_index();
         self.rebuild_needs_index();
         self.rebuild_engage_history_index();
-        Ok(())
     }
 
     fn load_file(&mut self, path: &Path, skip_existing: bool) -> Result<(), LoadError> {

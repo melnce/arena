@@ -13,8 +13,8 @@ use arena_engine::snapshot::{hash, hash_via_value};
 use arena_engine::trace::{Pick, PickChose, PickWhat};
 use arena_engine::{
     apply, apply_known_legal, builtin_net, builtin_order, legal_actions, new_game, policy_rng,
-    AnyPolicy, CardDb, CardId, First, GameConfig, GameRng, Observation, OraclePickNotLegal, Phase,
-    PlayerId, Policy, ValueNet,
+    AnyPolicy, CardDb, CardId, First, GameConfig, GameRng, NetArch, Observation,
+    OraclePickNotLegal, Phase, PlayerId, Policy, ValueNet,
 };
 
 mod common;
@@ -141,16 +141,24 @@ fn obs_with_neg_zero(obs: &Observation) -> Observation {
     o
 }
 
+/// Fused vs dense for clip 0 and 5. Residual nets go through
+/// [`ValueNet::value_clipped_fused`] (`residual_pre_sparse`). Linear nets
+/// (`h0-linear-v4`, `h0-order-v53`, `tiny-linear.json`) have no residual MLP;
+/// their fused path is [`ValueNet::value_clipped`] (`linear_pre_fused`).
+/// Sending those through `value_clipped_fused` panics `residual mlp`.
+fn fused_value(net: &ValueNet, obs: &Observation, clip: f32) -> f32 {
+    match net.arch {
+        NetArch::Residual if clip == 0.0 || clip == 5.0 => net.value_clipped_fused(obs, clip),
+        _ => net.value_clipped(obs, clip),
+    }
+}
+
 fn check_value_nets(nets: &[Arc<ValueNet>], observations: &[Observation]) {
     let mut hit = [false; 3];
     for (ni, net) in nets.iter().enumerate() {
         for obs in observations {
             for clip in [0.0f32, 5.0, 2.5] {
-                let fused = if clip == 0.0 || clip == 5.0 {
-                    net.value_clipped_fused(obs, clip)
-                } else {
-                    net.value_clipped(obs, clip)
-                };
+                let fused = fused_value(net, obs, clip);
                 let reference = net.value_standardize_forward(obs, clip);
                 assert_eq!(fused.to_bits(), reference.to_bits(), "net {ni} clip={clip}");
                 let fast = net.value_clipped(obs, clip);
@@ -162,7 +170,7 @@ fn check_value_nets(nets: &[Arc<ValueNet>], observations: &[Observation]) {
             }
             let neg = obs_with_neg_zero(obs);
             for clip in [0.0f32, 5.0] {
-                let fused = net.value_clipped_fused(&neg, clip);
+                let fused = fused_value(net, &neg, clip);
                 let reference = net.value_standardize_forward(&neg, clip);
                 assert_eq!(
                     fused.to_bits(),

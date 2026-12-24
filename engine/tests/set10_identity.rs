@@ -25,6 +25,13 @@ const GOLDEN_REL: &str = "engine/tests/fixtures/set10_identity/golden.json";
 const GAMES_PER_DECK_SEAT: u32 = 8;
 const BASE_SEED: u64 = 10_010_000;
 
+/// The cards the golden was recorded with (before the patch of 2026-11-26).
+fn load_golden_db() -> CardDb {
+    let mut db = load_db();
+    overlay_recorded_after_20260929(&mut db);
+    db
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 struct GoldenDeck {
     stem: String,
@@ -382,8 +389,10 @@ fn verify_golden(db: &CardDb, golden: &GoldenFile) {
 fn set10_identity_golden() {
     // Part 1: recording switches on → byte-identical to the committed golden
     // (crest Countdown before SoT, and turn-boundary deaths after the turn
-    // passes — matching the tree that wrote the golden).
-    let db = with_boundary_deaths_as_recorded(with_crest_turn_start_as_recorded(load_db()));
+    // passes — matching the tree that wrote the golden). Overlay 2026-11-26
+    // recording-time cards (Wolfraud in forest-pool, …) without the 2026-09-29
+    // overlay — this golden was recorded after 09-29, before the 11-26 patch.
+    let db = with_boundary_deaths_as_recorded(with_crest_turn_start_as_recorded(load_golden_db()));
     let path = golden_path();
     let write = std::env::var("ARENA_SET10_IDENTITY_WRITE")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
@@ -439,8 +448,8 @@ fn set10_identity_golden() {
 #[test]
 fn set10_identity_crest_turn_start_diffs() {
     // Live crest order, recording-time boundary deaths — only this rule differs
-    // from the golden (which freezes both switches).
-    let db_new = with_boundary_deaths_as_recorded(load_db());
+    // from the golden (which freezes both switches). Cards as recorded.
+    let db_new = with_boundary_deaths_as_recorded(load_golden_db());
     let path = golden_path();
     let text = std::fs::read_to_string(&path).expect("golden.json");
     let golden: GoldenFile = serde_json::from_str(&text).expect("parse golden");
@@ -512,8 +521,9 @@ fn destroy_relative_to_turn_pass(events: &[Event]) -> Vec<&'static str> {
 /// or the turn's `Draw`.
 #[test]
 fn set10_identity_boundary_death_diffs() {
-    let db_golden = with_boundary_deaths_as_recorded(with_crest_turn_start_as_recorded(load_db()));
-    let db_live = with_crest_turn_start_as_recorded(with_rules_before_2026_12_24(load_db()));
+    let db_golden =
+        with_boundary_deaths_as_recorded(with_crest_turn_start_as_recorded(load_golden_db()));
+    let db_live = with_crest_turn_start_as_recorded(with_rules_before_2026_12_24(load_golden_db()));
     let path = golden_path();
     let text = std::fs::read_to_string(&path).expect("golden.json");
     let golden: GoldenFile = serde_json::from_str(&text).expect("parse golden");

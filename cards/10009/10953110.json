@@ -7,35 +7,39 @@
   "rarity": "gold",
   "token": false,
   "cost": 6,
-  "text": "Fanfare: Deal 3 damage to all enemy followers. Deal 3 damage to both leaders.\n\nSuper-Evolve: Draw 2 cards. Deal 1 damage to both leaders.",
+  "text": "Fanfare: Deal 3 damage to all enemy followers and both leaders.\n\nSuper-Evolve: Draw 2 cards. Deal 1 damage to both leaders.",
   "attack": 3,
   "defense": 3,
   "abilities": [
     {
       "on": "fanfare",
-      "printed": "Fanfare: Deal 3 damage to all enemy followers. Deal 3 damage to both leaders.",
+      "printed": "Fanfare: Deal 3 damage to all enemy followers and both leaders.",
       "effects": [
         {
-          "printed": "Deal 3 damage to all enemy followers.",
-          "op": "damage",
-          "select": {
-            "pick": "all",
-            "side": "enemy",
-            "zone": "field",
-            "kind": "follower"
-          },
-          "amount": 3
-        },
-        {
-          "printed": "Deal 3 damage to both leaders.",
-          "op": "damage",
-          "select": {
-            "pick": "all",
-            "side": "any",
-            "zone": "leader",
-            "kind": "leader"
-          },
-          "amount": 3
+          "printed": "Deal 3 damage to all enemy followers and both leaders.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "damage",
+              "select": {
+                "pick": "all",
+                "side": "enemy",
+                "zone": "field",
+                "kind": "follower"
+              },
+              "amount": 3
+            },
+            {
+              "op": "damage",
+              "select": {
+                "pick": "all",
+                "side": "any",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 3
+            }
+          ]
         }
       ]
     },

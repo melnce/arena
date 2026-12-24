@@ -1,6 +1,6 @@
 # Official Cygames per-card Q&A
 
-Fetched 2026-10-31 from https://shadowverse-wb.com (lang=en). 160 Q&A entries across 129 cards (982 catalog ids).
+Fetched 2026-12-24 from https://shadowverse-wb.com (lang=en). 160 Q&A entries across 129 cards (982 catalog ids).
 
 ## 10001210 Detective's Lens
 

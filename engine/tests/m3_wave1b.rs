@@ -503,13 +503,13 @@ fn summon_copy_of_hand_leaves_the_hand_instance() {
 }
 
 #[test]
-fn wolfraud_five_exact_copies_from_enemy_deck() {
+fn wolfraud_six_exact_copies_from_enemy_deck() {
     let db = load_db();
     let mut st = started(&db, 510);
     let me = PlayerId::A;
     let opp = PlayerId::B;
     st.player_mut(opp).deck.clear();
-    for id in [VANILLA, TANK, OKITA, KOU, TIA] {
+    for id in [VANILLA, TANK, OKITA, KOU, TIA, FAIRY] {
         put_deck(&db, &mut st, opp, id);
     }
     let deck_before = st.player(opp).deck.len();
@@ -541,13 +541,13 @@ fn wolfraud_five_exact_copies_from_enemy_deck() {
     );
     assert_eq!(
         st.player(me).hand.len(),
-        5,
-        "discard hand, then five exact copies"
+        6,
+        "Evolve: Add an exact copy each of 6 random cards in your opponent's deck"
     );
     let mut names: Vec<_> = st.player(me).hand.iter().map(|c| c.card.as_str()).collect();
     names.sort();
     names.dedup();
-    assert_eq!(names.len(), 5, "five distinct deck instances");
+    assert_eq!(names.len(), 6, "six distinct deck instances");
 }
 
 #[test]

@@ -12,10 +12,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::encode::{
-    encode_sparse_flags, race_features, EncodingVersion, Observation, HIST_WIDTH, IDS_LEN_V3,
-    IDS_OPP_POOL, IDS_OWN_DECK, RACE_LEN, RACE_NAMES, SABOTAGE_EMPTY_OCCUPIED, SABOTAGE_NO_REBUILD,
-    SABOTAGE_SKIP_AMULET,
+    encode_sparse_flags, race_features, EncodingVersion, Observation, BOARD_WIDTH, HIST_WIDTH,
+    IDS_LEN_V3, IDS_OPP_POOL, IDS_OWN_DECK, RACE_LEN, RACE_NAMES, SABOTAGE_EMPTY_OCCUPIED,
+    SABOTAGE_NO_REBUILD, SABOTAGE_SKIP_AMULET,
 };
+use crate::state::{FIELD_SIZE, HAND_LIMIT};
 
 /// One input zone: a run of id slots, optionally weighted by a histogram.
 #[derive(Debug, Clone)]
@@ -130,6 +131,11 @@ pub struct ValueNet {
     pub encoding: EncodingVersion,
     feat_mean: Vec<f32>,
     feat_std: Vec<f32>,
+    /// Per-feature: training never activated this input (`feat_mean` 0 and
+    /// `feat_std` at the 0.001 floor) among `once_used` / `sequence_index` /
+    /// `bound` on both boards and `own_hand_once_used`. Counted as 0 in every
+    /// evaluation path. A larger `feat_std` keeps the real value.
+    unseen_zero: Vec<bool>,
     vocab: Vec<u32>,
     /// `vocab.binary_search(&id)` for every id in `vocab`, precomputed (see [`ValueNet::id_index`]).
     vocab_index: crate::fxhash::FxMap<u32, usize>,
@@ -220,6 +226,7 @@ impl ValueNet {
         }
         let feat_mean = req_f32_vec(src, obj, "feat_mean", feature_len)?;
         let feat_std = req_f32_vec(src, obj, "feat_std", feature_len)?;
+        let unseen_zero = unseen_zero_mask(&feat_mean, &feat_std, feature_len);
         let vocab = req_u32_vec(src, obj, "vocab")?;
         if vocab.is_empty() || vocab[0] != 0 {
             return Err(format!("{src}: bad field 'vocab' (index 0 must be 0)"));
@@ -426,6 +433,7 @@ impl ValueNet {
             encoding,
             feat_mean,
             feat_std,
+            unseen_zero,
             vocab,
             vocab_index,
             zero_x_clip0,
@@ -678,7 +686,7 @@ impl ValueNet {
             let f = obs.features.get(i).copied().unwrap_or(0.0);
             x[i] = match zero_x {
                 Some(z) if f.to_bits() == 0 => z[i],
-                _ => std_value(f, &self.feat_mean, &self.feat_std, i, clip),
+                _ => self.std_feature(f, i, clip),
             };
         }
         self.residual_pre_sparse(x, obs, clip)
@@ -784,7 +792,7 @@ impl ValueNet {
             }
             for &(i, v) in &s.obs.feats {
                 let i = i as usize;
-                let d = std_value(v, &self.feat_mean, &self.feat_std, i, clip) - x0[i];
+                let d = self.std_feature(v, i, clip) - x0[i];
                 pre += f.w[i] * d;
                 items.push((i as u32, d));
                 let z = f.feat_zone[i];
@@ -843,7 +851,7 @@ impl ValueNet {
             if v == 0.0 {
                 continue;
             }
-            let d = std_value(v, &self.feat_mean, &self.feat_std, i, clip) - x0[i];
+            let d = self.std_feature(v, i, clip) - x0[i];
             pre += f.w[i] * d;
             items.push((i as u32, d));
             let z = f.feat_zone[i];
@@ -872,16 +880,21 @@ impl ValueNet {
         (0..self.feature_len)
             .map(|i| {
                 let f = obs.features.get(i).copied().unwrap_or(0.0);
-                let mean = self.feat_mean.get(i).copied().unwrap_or(0.0);
-                let std = self.feat_std.get(i).copied().unwrap_or(1.0);
-                let x = (f - mean) / std;
-                if clip > 0.0 {
-                    x.clamp(-clip, clip)
-                } else {
-                    x
-                }
+                self.std_feature(f, i, clip)
             })
             .collect()
+    }
+
+    /// Standardize feature `i`. Inputs the training data never activated
+    /// (`unseen_zero`) count as 0.
+    #[inline]
+    fn std_feature(&self, f: f32, i: usize, clip: f32) -> f32 {
+        let f = if self.unseen_zero.get(i).copied().unwrap_or(false) {
+            0.0
+        } else {
+            f
+        };
+        std_value(f, &self.feat_mean, &self.feat_std, i, clip)
     }
 
     /// `scale × tanh(pre-activation)` on the standardized observation.
@@ -899,9 +912,7 @@ impl ValueNet {
         let x: Vec<f32> = (0..self.feature_len)
             .map(|i| {
                 let f = obs.features.get(i).copied().unwrap_or(0.0);
-                let mean = self.feat_mean.get(i).copied().unwrap_or(0.0);
-                let std = self.feat_std.get(i).copied().unwrap_or(1.0);
-                (f - mean) / std
+                self.std_feature(f, i, 0.0)
             })
             .collect();
         self.forward(&x, obs, 0.0)
@@ -950,7 +961,7 @@ impl ValueNet {
                     let f = obs.features.get(i).copied().unwrap_or(0.0);
                     let x = match zero_x {
                         Some(z) if f.to_bits() == 0 => z[i],
-                        _ => std_value(f, &self.feat_mean, &self.feat_std, i, clip),
+                        _ => self.std_feature(f, i, clip),
                     };
                     wi * x
                 })
@@ -1035,6 +1046,50 @@ impl ValueNet {
         } + self.race_linear(obs, clip);
         self.scale * pre.tanh()
     }
+}
+
+const BOARD_ONCE_USED: usize = 16;
+const BOARD_SEQUENCE_INDEX: usize = 17;
+const BOARD_BOUND: usize = 18;
+const OWN_BOARD: usize = 153;
+const OPP_BOARD: usize = 253;
+const OWN_HAND_ONCE_USED: usize = 144;
+const UNSEEN_STD_FLOOR: f32 = 0.001;
+
+fn is_never_seen_input_index(i: usize) -> bool {
+    if (OWN_HAND_ONCE_USED..OWN_HAND_ONCE_USED + HAND_LIMIT).contains(&i) {
+        return true;
+    }
+    for base in [OWN_BOARD, OPP_BOARD] {
+        if i < base {
+            continue;
+        }
+        let rel = i - base;
+        if rel >= FIELD_SIZE * BOARD_WIDTH {
+            continue;
+        }
+        let slot_off = rel % BOARD_WIDTH;
+        if slot_off == BOARD_ONCE_USED
+            || slot_off == BOARD_SEQUENCE_INDEX
+            || slot_off == BOARD_BOUND
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn unseen_zero_mask(feat_mean: &[f32], feat_std: &[f32], feature_len: usize) -> Vec<bool> {
+    (0..feature_len)
+        .map(|i| {
+            is_never_seen_input_index(i)
+                && feat_mean.get(i).copied() == Some(0.0)
+                && feat_std
+                    .get(i)
+                    .copied()
+                    .is_some_and(|s| s <= UNSEEN_STD_FLOOR)
+        })
+        .collect()
 }
 
 /// Feature `i` with value `f`, standardized exactly as [`ValueNet::standardize`] does it.
