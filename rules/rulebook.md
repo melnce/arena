@@ -261,6 +261,8 @@ Both turn boundaries use a **two-phase** model: first, conditions are checked an
 6. Resolve the queue in the same order (step 1, then 2, 3, 4, 5…), working through any further triggers self-then-opponent.
 7. The turn ends: "until the end of the turn" abilities on **both** leaders wear off.
 
+**Engine:** Deaths from damage or −X/−X settle after the whole end-of-turn wave (step 6) and before step 7 — they do **not** wait until the next player's start-of-turn draw. At the start of a turn the same quiet point sits before step 8. Official Q&A `90051140` Rotting Zombie: both enemy Ominous Artifact γ fire before the Zombie's Last Words; the replacement is summoned before the turn passes. An explicit `destroy` still queues Last Words at once (unchanged).
+
 An ability worded just "at the end of the turn" — with no "your"/"your opponent's" — triggers on **both** players' turn ends.
 
 **Owner ruling — Turn-boundary triggers are owner-scoped (2026-08-31):** A turn-boundary trigger printed _"at the start/end of your turn"_ fires only on its owner's boundary. `whose_turn: "opponent"` is the explicit opt-out for cards printed _"at the end of your opponent's turn"_ (e.g. Lilanthim `10734110`). Absence of that key must **not** mean "fire for everyone" — that defect made a mirror match add a Fairy to both hands on your own turn start.
