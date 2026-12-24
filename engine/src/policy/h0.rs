@@ -849,6 +849,10 @@ fn is_zero_u64(x: &u64) -> bool {
     *x == 0
 }
 
+fn is_zero_f32(x: &f32) -> bool {
+    *x == 0.0
+}
+
 /// Per-decision search counters, accumulated across [`H0::choose`] calls.
 #[derive(Default, Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -1062,6 +1066,43 @@ pub struct SearchStats {
     /// Root candidates dropped by `xrules=combo3`.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub xrules_combo3: u64,
+    /// Search-best was marked by `xrules=thestae1` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_thestae1: u64,
+    /// Search-best was marked by `xrules=pp4` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_pp4: u64,
+    /// Search-best was marked by `xrules=keep1` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_keep1: u64,
+    /// Search-best was marked by `xrules=combo3` (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_marked_best_combo3: u64,
+    /// Marked search-best played anyway (`xrules=thestae1`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_thestae1: u64,
+    /// Marked search-best played anyway (`xrules=pp4`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_pp4: u64,
+    /// Marked search-best played anyway (`xrules=keep1`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_keep1: u64,
+    /// Marked search-best played anyway (`xrules=combo3`, gap > margin).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_override_combo3: u64,
+    /// Decisions where search-best and unmarked-best differed (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_gap_n: u64,
+    /// Sum of `best − best_ok` on those decisions.
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    pub xsoft_gap_sum: f32,
+    /// Per-decision `best − best_ok` where the two picks differ. Not serialized.
+    #[serde(skip)]
+    pub xsoft_gaps: Vec<f32>,
+    /// Post-pick path (lost rerank / holdback) would have chosen a marked
+    /// candidate and was kept from it (`xsoft` on).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub xsoft_post_blocked: u64,
     /// Finished own turns judged for an opponent-reply cut (`ocut=1`).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub opp_ocut_judged: u64,
@@ -1171,6 +1212,18 @@ impl SearchStats {
         self.xrules_pp4 += other.xrules_pp4;
         self.xrules_keep1 += other.xrules_keep1;
         self.xrules_combo3 += other.xrules_combo3;
+        self.xsoft_marked_best_thestae1 += other.xsoft_marked_best_thestae1;
+        self.xsoft_marked_best_pp4 += other.xsoft_marked_best_pp4;
+        self.xsoft_marked_best_keep1 += other.xsoft_marked_best_keep1;
+        self.xsoft_marked_best_combo3 += other.xsoft_marked_best_combo3;
+        self.xsoft_override_thestae1 += other.xsoft_override_thestae1;
+        self.xsoft_override_pp4 += other.xsoft_override_pp4;
+        self.xsoft_override_keep1 += other.xsoft_override_keep1;
+        self.xsoft_override_combo3 += other.xsoft_override_combo3;
+        self.xsoft_gap_n += other.xsoft_gap_n;
+        self.xsoft_gap_sum += other.xsoft_gap_sum;
+        self.xsoft_gaps.extend_from_slice(&other.xsoft_gaps);
+        self.xsoft_post_blocked += other.xsoft_post_blocked;
         self.opp_ocut_judged += other.opp_ocut_judged;
         self.opp_ocut_before += other.opp_ocut_before;
         self.opp_ocut_greedy += other.opp_ocut_greedy;
@@ -1418,6 +1471,8 @@ pub struct H0 {
     pub fuseguard: bool,
     /// Expert root-action filters (`xrules=`). Default empty (off).
     pub xrules: XRules,
+    /// Soft `xrules` margin in pick-value units. `None` = off (hard filter).
+    pub xsoft: Option<f32>,
     /// Opponent hand dealing across roots. Default [`Deal::Indep`].
     pub deal: Deal,
     /// Hand-reading deal weights for [`Info::Open`]. `None` = off (uniform).
@@ -1577,6 +1632,7 @@ impl Default for H0 {
             lostrank: 0,
             fuseguard: false,
             xrules: XRules::default(),
+            xsoft: None,
             deal: Deal::Indep,
             hread: None,
             hreadm: 256,
@@ -3047,6 +3103,14 @@ fn is_lethal(
     })
 }
 
+struct OnePlyResult {
+    best_i: usize,
+    best_v: f32,
+    n: Vec<u32>,
+    acc: Vec<f32>,
+    worst: Vec<f32>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn one_ply(
     roots: &[State],
@@ -3058,7 +3122,7 @@ fn one_ply(
     eval: Evaluator<'_>,
     pess: f32,
     tie_out: Option<(&[usize], &mut Vec<usize>)>,
-) -> (usize, f32) {
+) -> OnePlyResult {
     let mut acc = vec![0.0f32; subset.len()];
     let mut n = vec![0u32; subset.len()];
     let mut worst = vec![f32::INFINITY; subset.len()];
@@ -3110,7 +3174,13 @@ fn one_ply(
     if let Some((cand, out)) = tie_out {
         *out = tie_set_search(&n, &acc, &worst, pess, best_v, cand);
     }
-    (best_i, best_v)
+    OnePlyResult {
+        best_i,
+        best_v,
+        n,
+        acc,
+        worst,
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -6847,6 +6917,28 @@ struct RemovalCandidate {
     kills_leader: bool,
 }
 
+/// Choose a holdback kill among `best_all` / `best_ok` (subset indices).
+/// When `allow` is set, a marked unrestricted winner is counted as blocked and
+/// the best allowed kill is used if it still beats `end_v`.
+fn xsoft_holdback_kill(
+    best_all: Option<(usize, f32)>,
+    best_ok: Option<(usize, f32)>,
+    end_v: f32,
+    allow: Option<&[bool]>,
+    dec_stats: &mut SearchStats,
+) -> Option<(usize, f32)> {
+    let (j, v) = best_all?;
+    if v <= end_v {
+        return None;
+    }
+    let allowed = allow.map(|a| a.get(j) == Some(&true)).unwrap_or(true);
+    if allowed {
+        return Some((j, v));
+    }
+    dec_stats.xsoft_post_blocked += 1;
+    best_ok.filter(|(_, ov)| *ov > end_v)
+}
+
 fn is_kill_attack(db: &CardDb, state: &State, a: &Action) -> bool {
     let Action::Attack {
         target: AttackTarget::Slot(target),
@@ -7613,6 +7705,7 @@ fn try_holdback_resample(
     hres: u32,
     explain_rec: &mut Option<ExplainRecord>,
     dec_stats: &mut SearchStats,
+    allow: Option<&[bool]>,
 ) -> Option<(usize, f32)> {
     let _holdback_prof = ZoneGuard::enter(Zone::Holdback);
     if !matches!(subset[end_j], Action::EndTurn) {
@@ -7716,7 +7809,8 @@ fn try_holdback_resample(
         combined: end_combined,
     }];
 
-    let mut best_kill: Option<(usize, f32)> = None;
+    let mut best_kill_all: Option<(usize, f32)> = None;
+    let mut best_kill_ok: Option<(usize, f32)> = None;
     for j in kill_js {
         let root_only = root_agg(acc[j], n[j], worst[j], pess);
         let total_n = n[j] + fresh_n[j];
@@ -7735,12 +7829,18 @@ fn try_holdback_resample(
             root_only,
             combined,
         });
-        if best_kill.as_ref().is_none_or(|(_, v)| combined > *v) {
-            best_kill = Some((cand[j], combined));
+        if best_kill_all.as_ref().is_none_or(|(_, v)| combined > *v) {
+            best_kill_all = Some((j, combined));
+        }
+        if allow.map(|a| a.get(j) == Some(&true)).unwrap_or(true)
+            && best_kill_ok.as_ref().is_none_or(|(_, v)| combined > *v)
+        {
+            best_kill_ok = Some((j, combined));
         }
     }
 
-    let flipped = best_kill.as_ref().is_some_and(|(_, v)| *v > end_combined);
+    let chosen = xsoft_holdback_kill(best_kill_all, best_kill_ok, end_combined, allow, dec_stats);
+    let flipped = chosen.is_some();
     if let Some(rec) = explain_rec {
         rec.holdback_resample = Some(HoldbackResampleRecord {
             fresh_k: hbk,
@@ -7749,11 +7849,9 @@ fn try_holdback_resample(
         });
     }
 
-    if let Some((idx, agg)) = best_kill {
-        if agg > end_combined {
-            dec_stats.hbk_flips += 1;
-            return Some((idx, agg));
-        }
+    if let Some((j, agg)) = chosen {
+        dec_stats.hbk_flips += 1;
+        return Some((cand[j], agg));
     }
     None
 }
@@ -7777,6 +7875,7 @@ fn try_holdback_trade(
     obeam: usize,
     explain_rec: &mut Option<ExplainRecord>,
     dec_stats: &mut SearchStats,
+    allow: Option<&[bool]>,
 ) -> Option<(usize, f32)> {
     let _holdback_prof = ZoneGuard::enter(Zone::Holdback);
     if !matches!(subset[end_j], Action::EndTurn) {
@@ -7836,7 +7935,8 @@ fn try_holdback_trade(
 
     let end_prime = holdback_aggregate(&end_branches, pess)?;
     let mut attack_records = Vec::new();
-    let mut best_kill: Option<(usize, f32)> = None;
+    let mut best_kill_all: Option<(usize, f32)> = None;
+    let mut best_kill_ok: Option<(usize, f32)> = None;
     for (ki, j) in kill_js.iter().enumerate() {
         let worlds = &attack_worlds[ki];
         let agg = holdback_aggregate(worlds, pess).unwrap_or(f32::NEG_INFINITY);
@@ -7849,8 +7949,13 @@ fn try_holdback_trade(
                 .map(|(r, b)| holdback_world_record(r as u32, b))
                 .collect(),
         });
-        if best_kill.as_ref().is_none_or(|(_, v)| agg > *v) {
-            best_kill = Some((cand[*j], agg));
+        if best_kill_all.as_ref().is_none_or(|(_, v)| agg > *v) {
+            best_kill_all = Some((*j, agg));
+        }
+        if allow.map(|a| a.get(*j) == Some(&true)).unwrap_or(true)
+            && best_kill_ok.as_ref().is_none_or(|(_, v)| agg > *v)
+        {
+            best_kill_ok = Some((*j, agg));
         }
     }
 
@@ -7866,14 +7971,14 @@ fn try_holdback_trade(
         });
     }
 
-    if let Some((idx, agg)) = best_kill {
-        if agg > end_prime {
-            dec_stats.hb_overrides += 1;
-            if let Some(rec) = explain_rec {
-                rec.path = ChoosePath::HoldbackTrade;
-            }
-            return Some((idx, agg));
+    if let Some((j, agg)) =
+        xsoft_holdback_kill(best_kill_all, best_kill_ok, end_prime, allow, dec_stats)
+    {
+        dec_stats.hb_overrides += 1;
+        if let Some(rec) = explain_rec {
+            rec.path = ChoosePath::HoldbackTrade;
         }
+        return Some((cand[j], agg));
     }
     None
 }

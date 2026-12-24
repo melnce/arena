@@ -253,12 +253,28 @@ pub struct ExplainRecord {
     /// Leaf mulligan scoring when `mull=leaf`; absent for other modes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mull: Option<MullExplainRecord>,
+    /// Soft-rule pick (`xsoft=<margin>`) when the search argmax ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xsoft: Option<XSoftExplain>,
     /// Present when `endpts=` is on: phase, decision `base`, and the bot's list name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub endpts: Option<EndptsExplain>,
     /// `plans>`0: follow / look summary for this decision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plans: Option<PlansExplain>,
+}
+
+/// Soft-rule decision recorded when `xsoft` is on and candidates were scored.
+#[derive(Debug, Clone, Serialize)]
+pub struct XSoftExplain {
+    pub margin: f32,
+    pub best_index: usize,
+    pub best_ok_index: Option<usize>,
+    pub best_v: f32,
+    pub best_ok_v: Option<f32>,
+    pub gap: Option<f32>,
+    pub r#override: bool,
+    pub all_marked: bool,
 }
 
 fn is_zero_u32(v: &u32) -> bool {
@@ -350,6 +366,7 @@ impl ExplainRecord {
             hread: None,
             hand: None,
             mull: None,
+            xsoft: None,
             endpts: None,
             plans: None,
         }
