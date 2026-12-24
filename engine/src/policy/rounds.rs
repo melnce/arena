@@ -481,6 +481,7 @@ fn run_batch(
     results
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct RoundsResult {
     pub chosen: usize,
     pub score: f32,
@@ -766,6 +767,14 @@ fn drop_live(
 
 pub(crate) const ROUNDS_STAGE: u32 = 2;
 
+pub(crate) fn is_rounds_look_stage(stage: u32) -> bool {
+    stage >= 2 && stage.is_multiple_of(2)
+}
+
+pub(crate) fn var_rounds_stage(gen: u32) -> u32 {
+    2 * gen + 2
+}
+
 thread_local! {
     static CACHED_QUICK: RefCell<Option<Box<(String, H0, H0)>>> = const { RefCell::new(None) };
 }
@@ -814,6 +823,9 @@ pub(super) struct JobRounds {
     current: Vec<(u32, u32)>,
     batch_ix: u32,
     n_cont: u32,
+    held: Vec<usize>,
+    stage: u32,
+    sabotage_drop_held: bool,
 }
 
 impl JobRounds {
@@ -824,14 +836,20 @@ impl JobRounds {
         cands: Vec<Cand>,
         look: LookResult,
         plan_seed: u64,
+        allow_single: bool,
     ) -> Option<Self> {
         if h.rounds == 0 {
             return None;
         }
         h.roundbot.as_deref()?;
-        let selected =
-            select_round_plans(&cands, &look, h.roundin, h.roundp.max(1) as usize, false);
-        if selected.len() < 2 {
+        let selected = select_round_plans(
+            &cands,
+            &look,
+            h.roundin,
+            h.roundp.max(1) as usize,
+            allow_single,
+        );
+        if selected.is_empty() || (selected.len() < 2 && !allow_single) {
             return None;
         }
         let phase = endpts_phase(origin, me) as usize;
@@ -855,7 +873,32 @@ impl JobRounds {
             current: Vec::new(),
             batch_ix: 0,
             n_cont: 0,
+            held: Vec::new(),
+            stage: ROUNDS_STAGE,
+            sabotage_drop_held: h.planvar_sabotage_drop_held,
         })
+    }
+
+    pub fn seed_held(
+        &mut self,
+        held: &[usize],
+        existing: Option<&[Vec<f32>]>,
+        stage: u32,
+    ) {
+        self.stage = stage;
+        self.held = held.to_vec();
+        if let Some(e) = existing {
+            let n = self.cands.len();
+            let mut cont = e.to_vec();
+            cont.resize(n, Vec::new());
+            self.cont = cont;
+            self.n_cont = 0;
+        }
+        for &q in held {
+            if q < self.cands.len() && !self.live.contains(&q) {
+                self.live.push(q);
+            }
+        }
     }
 
     pub fn plan_seed(&self) -> u64 {
@@ -876,6 +919,9 @@ impl JobRounds {
         let mut tasks = Vec::new();
         for w in self.next_world..end {
             for &q in &self.live {
+                if (self.cont[q].len() as u32) > w {
+                    continue;
+                }
                 tasks.push((q as u32, w));
             }
         }
@@ -896,12 +942,17 @@ impl JobRounds {
             self.cont[qi].push(v);
             self.n_cont += 1;
         }
-        let n_worlds = if self.live.is_empty() {
-            0
+        let batch_end = self
+            .current
+            .iter()
+            .map(|(_, w)| *w + 1)
+            .max()
+            .unwrap_or(self.next_world);
+        self.next_world = if self.current.is_empty() {
+            self.roundw
         } else {
-            self.current.len() as u32 / self.live.len() as u32
+            batch_end.max(self.next_world)
         };
-        self.next_world += n_worlds;
         self.batch_ix += 1;
         self.current.clear();
         if self.live.len() > 1 && self.next_world < self.roundw && !self.live.is_empty() {
@@ -912,11 +963,12 @@ impl JobRounds {
                 self.cands.len(),
                 self.share,
                 self.n0,
-                &[],
-                false,
+                &self.held,
+                self.sabotage_drop_held,
             );
         }
-        if abort || self.next_world >= self.roundw || self.live.len() <= 1 {
+        if abort || self.next_world >= self.roundw || (self.live.len() <= 1 && self.held.is_empty())
+        {
             return Ok(LookAdvance::Choose);
         }
         let tasks = self.next_tasks();
@@ -924,7 +976,11 @@ impl JobRounds {
             return Ok(LookAdvance::Choose);
         }
         Ok(LookAdvance::Tasks {
-            stage: ROUNDS_STAGE,
+            stage: if is_rounds_look_stage(self.stage) {
+                self.stage
+            } else {
+                ROUNDS_STAGE
+            },
             tasks,
         })
     }

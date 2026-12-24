@@ -6,10 +6,12 @@ use std::fs;
 use std::path::Path;
 
 use arena_engine::{
-    acting_player, apply, apply_plan, deal_plan_world, from_neutral, hash, legal_actions,
-    local_plan_lines, new_game, plan_legal_in_world0, policy_rng, Action, AnyPolicy,
-    AttackTargetJson, CardDb, CardId, ChooseOptionJson, First, GameConfig, GameRng, LeaderWord,
-    NeutralAction, OpeningHands, Phase, Pick, PickChose, PickWhat, PlayerId, Policy, State, H0,
+    acting_player, apply, apply_plan, deal_plan_world, decode_engine_action, from_neutral, hash,
+    kill_det, kill_roll, legal_actions, local_plan_lines, new_game, plan_legal_in_world0,
+    plans_look_world, policy_rng, rounds_look_world, world, Action, AnyPolicy, AttackTargetJson,
+    CardDb, CardId, ChooseOptionJson, First, GameConfig, GameRng, H0Job, JobStep, LeaderWord,
+    NeutralAction, OpeningHands, Phase, Pick, PickChose, PickWhat, PlayerId, Policy, State,
+    WorldOutcome, H0,
 };
 use serde_json::Value;
 
@@ -660,6 +662,67 @@ fn choose_ix(h: &mut H0, db: &CardDb, st: &State, seed: u64) -> usize {
     h.choose(db, st, &legal, &mut rng)
 }
 
+fn drive_job_lines(spec: &str, db: &CardDb, st: &State, seed: u64, workers: u32) -> usize {
+    let (mut job, mut step) = H0Job::start(db, st, spec, seed).unwrap_or_else(|e| panic!("{e}"));
+    loop {
+        match step {
+            JobStep::Done { index, .. } => return index as usize,
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let outs: Vec<WorldOutcome> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| world(db, st, spec, seed, r, *b).expect("world"))
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let decoded: Vec<Vec<Action>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let n = tasks.len();
+                let mut values = vec![0.0f32; n];
+                let mut order: Vec<usize> = (0..n).collect();
+                if workers > 1 {
+                    order.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+                }
+                for i in order {
+                    let t = &tasks[i];
+                    let plan = &decoded[t.plan as usize];
+                    values[i] = if t.stage >= 2 && t.stage % 2 == 0 {
+                        rounds_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("rounds look")
+                    } else {
+                        plans_look_world(spec, db, st, plan, plan_seed, t.world).expect("plans look")
+                    };
+                }
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
 #[test]
 fn keys_parse_print_and_refuse() {
     let err = AnyPolicy::parse_spec("h0:planfirst=1,alloc=world").unwrap_err();
@@ -906,6 +969,99 @@ fn threads_agree_on_recorded_with_all_keys() {
                 Some(want) => assert_eq!(ix, want, "{} threads={th}", case.label),
             }
         }
+    }
+}
+
+#[test]
+#[ignore = "job identity; slow.yml"]
+fn job_matches_native_on_cheap_lines() {
+    let db = load_recorded_db();
+    let cases = collect_recorded(&db, 2);
+    assert!(!cases.is_empty());
+    let spec = cheap_lines_spec(1);
+    for case in &cases {
+        let mut h = parse_h0(&spec);
+        let native = choose_ix(&mut h, &db, &case.state, case.seed);
+        let job = drive_job_lines(&spec, &db, &case.state, case.seed, 1);
+        assert_eq!(job, native, "{} job vs native", case.label);
+        let job3 = drive_job_lines(&spec, &db, &case.state, case.seed, 3);
+        assert_eq!(job3, native, "{} job workers=3 vs native", case.label);
+    }
+}
+
+#[test]
+#[ignore = "job identity; slow.yml"]
+fn job_workers_agree_on_recorded_with_all_keys() {
+    let db = load_recorded_db();
+    let cases = collect_recorded(&db, 10);
+    let spec = cheap_lines_spec(1);
+    for case in &cases {
+        let mut h = parse_h0(&spec);
+        let native = choose_ix(&mut h, &db, &case.state, case.seed);
+        let mut seen: Option<usize> = None;
+        for w in [1u32, 3, 8] {
+            let ix = drive_job_lines(&spec, &db, &case.state, case.seed, w);
+            assert_eq!(ix, native, "{} job workers={w} vs native", case.label);
+            match seen {
+                None => seen = Some(ix),
+                Some(want) => assert_eq!(ix, want, "{} job workers={w}", case.label),
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "kind counts + times; slow.yml"]
+fn plan_lines_kind_counts_and_times() {
+    use std::time::Instant;
+    let db = load_recorded_db();
+    let cases = collect_recorded(&db, 10);
+    let base = "h0:nodes=400,k=2,alloc=world,threads=8,horizon=1,tt=0,deal=block,plans=8,planw=4,planin=12,rounds=1,roundw=4,roundp=4,roundin=12,roundbot=h0-quick-v1";
+    let variants = [
+        ("full-keys0", base.to_string()),
+        ("planfirst", format!("{base},planfirst=1")),
+        ("planbonus", format!("{base},planbonus=1")),
+        ("planvar=1", format!("{base},planvar=1,planvarp=8")),
+        ("planvar=2", format!("{base},planvar=2,planvarp=8")),
+        (
+            "all-three",
+            format!("{base},planfirst=1,planbonus=1,planvar=1,planvarp=8"),
+        ),
+    ];
+    for (name, spec) in &variants {
+        let mut n_search = 0u32;
+        let mut n_first = 0u32;
+        let mut n_bonus = 0u32;
+        let mut n_var = 0u32;
+        let mut n_carried = 0u32;
+        let mut ms = 0.0f64;
+        let mut n = 0u32;
+        for case in &cases {
+            let mut h = parse_h0(spec);
+            h.arm_explain();
+            let t0 = Instant::now();
+            let _ = choose_ix(&mut h, &db, &case.state, case.seed);
+            ms += t0.elapsed().as_secs_f64() * 1000.0;
+            n += 1;
+            if let Some(rec) = h.take_explain() {
+                if let Some(pe) = rec.plans {
+                    for c in pe.candidates {
+                        match c.src.as_deref() {
+                            Some("search") => n_search += 1,
+                            Some("first") => n_first += 1,
+                            Some("bonus") => n_bonus += 1,
+                            Some("carried") => n_carried += 1,
+                            Some(s) if s.starts_with("var") => n_var += 1,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!(
+            "{name}: n={n} mean_ms={:.1} search={n_search} first={n_first} bonus={n_bonus} var={n_var} carried={n_carried}",
+            ms / n.max(1) as f64
+        );
     }
 }
 

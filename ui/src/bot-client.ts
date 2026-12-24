@@ -27,6 +27,7 @@ import {
 import {
   decidePlans,
   decidePlansOnGame,
+  isRoundsLookStage,
   lastPlansTrace,
   resetPlansDriver,
   specPlans,
@@ -757,7 +758,8 @@ async function drainLookTasks(
     const tasks = step.tasks;
     const values: number[] = new Array(tasks.length);
     let next = 0;
-    const stage2 = tasks.some((t) => t.stage === 2) || step.stage === 2;
+    const roundsStage =
+      tasks.some((t) => isRoundsLookStage(t.stage)) || isRoundsLookStage(step.stage);
     const tBatch = performance.now();
     await Promise.all(
       Array.from({ length: Math.max(1, W) }, async (_, k) => {
@@ -767,7 +769,9 @@ async function drainLookTasks(
           const t = tasks[i]!;
           const planJson = JSON.stringify(plans[t.plan] ?? []);
           const msgId = allocId();
-          const lookType = t.stage === 2 || step.stage === 2 ? "roundsLookWorld" : "plansLookWorld";
+          const lookType = isRoundsLookStage(t.stage ?? step.stage)
+            ? "roundsLookWorld"
+            : "plansLookWorld";
           const reply = await poolJob(
             pool,
             k,
@@ -788,7 +792,7 @@ async function drainLookTasks(
       }),
     );
     const batchMs = performance.now() - tBatch;
-    if (stage2) roundsMs += batchMs;
+    if (roundsStage) roundsMs += batchMs;
     else lookMs += batchMs;
     const abort = maxTurnGuardFired(menu);
     const provideId = allocId();

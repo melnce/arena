@@ -1625,7 +1625,7 @@ fn eval_stage_tasks(
     for i in order {
         let t = &tasks[i];
         let plan = &decoded[t.plan as usize];
-        values[i] = if t.stage == 2 {
+        values[i] = if t.stage >= 2 && t.stage % 2 == 0 {
             rounds_look_world(spec, db, st, plan, plan_seed, t.world).expect("rounds look")
         } else {
             plans_look_world(spec, db, st, plan, plan_seed, t.world).expect("plans look")

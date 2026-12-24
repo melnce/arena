@@ -1163,6 +1163,11 @@ pub struct H0Job {
     carried: Option<Vec<Action>>,
     held_explain: Option<ExplainRecord>,
     search_pick: Option<usize>,
+    leftover: u32,
+    var_gen: u32,
+    var_look: Option<plans::JobLook>,
+    last_rounds: Option<rounds::RoundsResult>,
+    var_chosen: Option<usize>,
 }
 
 fn encode_plan_lists(plans: &[Vec<Action>]) -> Vec<Vec<String>> {
@@ -1780,6 +1785,11 @@ impl H0Job {
             carried: None,
             held_explain: None,
             search_pick: None,
+            leftover: 0,
+            var_gen: 0,
+            var_look: None,
+            last_rounds: None,
+            var_chosen: None,
         };
         let step = if needs_kill {
             JobStep::Kill {
@@ -1830,6 +1840,11 @@ impl H0Job {
             carried: None,
             held_explain: None,
             search_pick: None,
+            leftover: 0,
+            var_gen: 0,
+            var_look: None,
+            last_rounds: None,
+            var_chosen: None,
         }
     }
 
@@ -2060,6 +2075,12 @@ impl H0Job {
             };
             let carried = self.carried.take();
             let me = self.me;
+            self.leftover = {
+                let h = self.owned.as_ref().unwrap();
+                h.node_cap.saturating_sub(self.nodes_after_lethal)
+            };
+            let leftover = self.leftover;
+            let roots = self.roots.clone();
             let look_res = {
                 let h = self.owned.as_mut().unwrap();
                 plans::begin_job_look(
@@ -2076,6 +2097,8 @@ impl H0Job {
                     carried,
                     &self.root_world_seeds,
                     self.deal_seed,
+                    &roots,
+                    leftover,
                 )
             };
             match look_res {
@@ -2168,6 +2191,9 @@ impl H0Job {
         values: &[f32],
         abort: bool,
     ) -> Result<JobStep, String> {
+        if self.var_look.is_some() {
+            return self.provide_var_look_tasks(db, values, abort);
+        }
         if self.rounds.is_some() {
             return self.provide_round_tasks(db, values, abort);
         }
@@ -2194,8 +2220,11 @@ impl H0Job {
                     if let Some(step) = self.try_begin_rounds() {
                         return Ok(step);
                     }
+                    if let Some(step) = self.try_begin_planvar(db) {
+                        return Ok(step);
+                    }
                 }
-                self.finish_look_choice(db, None)
+                self.finish_look_choice(db, self.last_rounds.clone())
             }
         }
     }
@@ -2203,6 +2232,7 @@ impl H0Job {
     fn try_begin_rounds(&mut self) -> Option<JobStep> {
         let look = self.look.as_ref()?;
         let h = self.owned.as_ref()?;
+        let allow_single = look.cands().len() == 1 || h.planvar > 0;
         let mut jr = rounds::JobRounds::try_from_look(
             h,
             &self.state,
@@ -2210,6 +2240,7 @@ impl H0Job {
             look.cands().to_vec(),
             look.look_result(),
             look.plan_seed(),
+            allow_single,
         )?;
         let tasks = jr.next_tasks();
         if tasks.is_empty() {
@@ -2257,6 +2288,22 @@ impl H0Job {
             plans::LookAdvance::Choose => {
                 let jr = self.rounds.take().unwrap();
                 let rr = jr.finish();
+                if self.var_gen > 0 {
+                    let old = self.var_chosen;
+                    self.last_rounds = rr.clone();
+                    if rr.as_ref().map(|r| r.chosen) == old {
+                        return self.finish_look_choice(db, rr);
+                    }
+                    self.var_chosen = rr.as_ref().map(|r| r.chosen);
+                } else {
+                    self.last_rounds = rr.clone();
+                    self.var_chosen = rr.as_ref().map(|r| r.chosen);
+                }
+                if !abort {
+                    if let Some(step) = self.try_begin_planvar(db) {
+                        return Ok(step);
+                    }
+                }
                 self.finish_look_choice(db, rr)
             }
         }
@@ -2299,4 +2346,279 @@ impl H0Job {
         self.drive = JobDrive::Done;
         Ok(JobStep::done(pick, h.last_value))
     }
+
+    fn encode_tasks(
+        stage: u32,
+        plan_seed: u64,
+        plans: Vec<Vec<String>>,
+        tasks: Vec<(u32, u32)>,
+    ) -> JobStep {
+        JobStep::Tasks {
+            stage,
+            plan_seed,
+            plans,
+            tasks: tasks
+                .into_iter()
+                .map(|(plan, world)| PlanTask { stage, plan, world })
+                .collect(),
+        }
+    }
+
+    fn try_begin_planvar(&mut self, db: &CardDb) -> Option<JobStep> {
+        let (planw, planvarin, cap) = {
+            let h = self.owned.as_ref()?;
+            if h.planvar == 0 {
+                return None;
+            }
+            (h.planw, h.planvarin, h.planvar.min(4))
+        };
+        if self.var_gen >= cap {
+            return None;
+        }
+        let gen = self.var_gen + 1;
+        let me = self.me;
+        let (plan_seed, search_pick, search_v, merged, lr, cands) = {
+            let look = self.look.as_ref()?;
+            if look.search_v().abs() >= 70.0 {
+                return None;
+            }
+            (
+                look.plan_seed(),
+                look.search_pick(),
+                look.search_v(),
+                look.merged(),
+                look.look_result(),
+                look.cands().to_vec(),
+            )
+        };
+        let incoming = {
+            let h = self.owned.as_ref()?;
+            plans::planvar_news(
+                h,
+                db,
+                &self.state,
+                me,
+                plan_seed,
+                &cands,
+                &lr,
+                &self.last_rounds,
+                gen as u8,
+            )
+        };
+        if incoming.is_empty() {
+            return None;
+        }
+        let parent_vals: Vec<Vec<f32>> = incoming
+            .iter()
+            .map(|c| {
+                c.parent
+                    .and_then(|p| lr.values.get(p).cloned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let stage = plans::var_look_stage(gen);
+        let mut jl = plans::JobLook::for_var_news(
+            incoming,
+            plan_seed,
+            search_pick,
+            search_v,
+            planw,
+            planvarin,
+            merged,
+            stage,
+            parent_vals,
+        );
+        let tasks = jl.next_tasks();
+        if tasks.is_empty() {
+            return None;
+        }
+        let plan_seed = jl.plan_seed();
+        let plans = encode_plan_lists(&jl.plan_actions());
+        self.var_gen = gen;
+        self.var_look = Some(jl);
+        Some(Self::encode_tasks(stage, plan_seed, plans, tasks))
+    }
+
+    fn provide_var_look_tasks(
+        &mut self,
+        db: &CardDb,
+        values: &[f32],
+        abort: bool,
+    ) -> Result<JobStep, String> {
+        let look = self
+            .var_look
+            .as_mut()
+            .ok_or_else(|| "provide_tasks without an open var look".to_string())?;
+        match look.provide(values, abort)? {
+            plans::LookAdvance::Tasks { stage, tasks } => {
+                let plan_seed = look.plan_seed();
+                let plans = encode_plan_lists(&look.plan_actions());
+                Ok(Self::encode_tasks(stage, plan_seed, plans, tasks))
+            }
+            plans::LookAdvance::Choose => {
+                let news = self.var_look.take().unwrap();
+                self.after_var_look(db, news, abort)
+            }
+        }
+    }
+
+    fn after_var_look(
+        &mut self,
+        db: &CardDb,
+        news: plans::JobLook,
+        abort: bool,
+    ) -> Result<JobStep, String> {
+        let planvarp = self
+            .owned
+            .as_ref()
+            .ok_or("var look needs h0")?
+            .planvarp
+            .max(1) as usize;
+        let (parent_means, parent_chosen) = {
+            let parent_look = self
+                .look
+                .as_ref()
+                .ok_or_else(|| "var look without a base look".to_string())?;
+            let lr = parent_look.look_result();
+            (lr.means.clone(), lr.chosen)
+        };
+        let news_cands = news.cands().to_vec();
+        let news_values = news.values().to_vec();
+        let mut ranked: Vec<usize> = news.live().to_vec();
+        ranked.sort_by(|&a, &b| {
+            let pa = news_cands
+                .get(a)
+                .and_then(|c| c.parent)
+                .and_then(|p| parent_means.get(p).copied())
+                .unwrap_or(0.0);
+            let pb = news_cands
+                .get(b)
+                .and_then(|c| c.parent)
+                .and_then(|p| parent_means.get(p).copied())
+                .unwrap_or(0.0);
+            let da = mean_job(&news_values.get(a).cloned().unwrap_or_default()) - pa;
+            let d_b = mean_job(&news_values.get(b).cloned().unwrap_or_default()) - pb;
+            d_b.partial_cmp(&da)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+        ranked.truncate(planvarp);
+        if ranked.is_empty() {
+            if abort {
+                return self.finish_look_choice(db, self.last_rounds.clone());
+            }
+            if let Some(step) = self.try_begin_planvar(db) {
+                return Ok(step);
+            }
+            return self.finish_look_choice(db, self.last_rounds.clone());
+        }
+        let old_chosen = self.var_chosen.unwrap_or(parent_chosen);
+        let parents: Vec<usize> = ranked
+            .iter()
+            .filter_map(|&i| news_cands.get(i).and_then(|c| c.parent))
+            .fold(Vec::new(), |mut acc, p| {
+                if !acc.contains(&p) {
+                    acc.push(p);
+                }
+                acc
+            });
+        let (news_ix, lr, n) = {
+            let look = self.look.as_mut().unwrap();
+            let news_ix = look.absorb_ranked_news(&news_cands, &news_values, &ranked);
+            let lr = look.look_result();
+            let n = look.cands().len();
+            (news_ix, lr, n)
+        };
+        let mut best2: Vec<usize> = (0..n.saturating_sub(news_ix.len())).collect();
+        best2.sort_by(|&a, &b| {
+            score_job(b, &lr, &self.last_rounds)
+                .partial_cmp(&score_job(a, &lr, &self.last_rounds))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+        best2.truncate(2);
+        let mut held = best2;
+        for p in parents {
+            if !held.contains(&p) {
+                held.push(p);
+            }
+        }
+        if abort {
+            return self.finish_look_choice(db, self.last_rounds.clone());
+        }
+        let (cands, look_res, plan_seed, do_rounds) = {
+            let h = self.owned.as_ref().unwrap();
+            let look = self.look.as_ref().unwrap();
+            (
+                look.cands().to_vec(),
+                look.look_result(),
+                look.plan_seed(),
+                h.rounds > 0,
+            )
+        };
+        if do_rounds {
+            let h = self.owned.as_ref().unwrap();
+            if let Some(mut jr) = rounds::JobRounds::try_from_look(
+                h,
+                &self.state,
+                self.me,
+                cands,
+                look_res,
+                plan_seed,
+                true,
+            ) {
+                let stage = rounds::var_rounds_stage(self.var_gen);
+                jr.seed_held(
+                    &held,
+                    self.last_rounds.as_ref().map(|r| r.cont.as_slice()),
+                    stage,
+                );
+                let tasks = jr.next_tasks();
+                if !tasks.is_empty() {
+                    let plan_seed = jr.plan_seed();
+                    let plans = encode_plan_lists(&jr.plan_actions());
+                    self.rounds = Some(jr);
+                    self.var_chosen = Some(old_chosen);
+                    return Ok(Self::encode_tasks(stage, plan_seed, plans, tasks));
+                }
+            }
+        }
+        let mut best = old_chosen;
+        let mut best_s = score_job(best, &lr, &self.last_rounds);
+        for &i in &news_ix {
+            let s = lr.means.get(i).copied().unwrap_or(0.0);
+            if s > best_s {
+                best_s = s;
+                best = i;
+            }
+        }
+        if best == old_chosen {
+            return self.finish_look_choice(db, self.last_rounds.clone());
+        }
+        self.var_chosen = Some(best);
+        if let Some(step) = self.try_begin_planvar(db) {
+            return Ok(step);
+        }
+        self.finish_look_choice(db, self.last_rounds.clone())
+    }
+}
+
+fn mean_job(xs: &[f32]) -> f32 {
+    if xs.is_empty() {
+        return 0.0;
+    }
+    xs.iter().sum::<f32>() / xs.len() as f32
+}
+
+fn score_job(
+    i: usize,
+    look: &plans::LookResult,
+    rounds: &Option<rounds::RoundsResult>,
+) -> f32 {
+    if let Some(rr) = rounds {
+        if let Some(Some(s)) = rr.scores.get(i) {
+            return *s;
+        }
+    }
+    look.means.get(i).copied().unwrap_or(0.0)
 }

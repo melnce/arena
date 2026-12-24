@@ -170,7 +170,7 @@ pub(crate) struct Cand {
     pub(crate) actions: Vec<Action>,
     pub(crate) carried: bool,
     src: PlanSrc,
-    parent: Option<usize>,
+    pub(crate) parent: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -1671,6 +1671,52 @@ fn prune_vs_parent(
     keep
 }
 
+pub(super) fn planvar_news(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    cands: &[Cand],
+    look: &LookResult,
+    rounds: &Option<rounds::RoundsResult>,
+    gen: u8,
+) -> Vec<Cand> {
+    if cands.is_empty() {
+        return Vec::new();
+    }
+    let world0 = deal_plan_world(h, state, me, plan_seed, 0, None, false, None, None);
+    let n = cands.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| {
+        final_score(b, look, rounds)
+            .partial_cmp(&final_score(a, look, rounds))
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+    let k = (h.planvarof.max(1) as usize).min(order.len());
+    let mut incoming = Vec::new();
+    for &pi in &order[..k] {
+        let lines = planvar::local_plan_lines(db, &world0, me, &cands[pi].actions);
+        for actions in lines {
+            if actions.is_empty() {
+                continue;
+            }
+            incoming.push(Cand {
+                score: 0.0,
+                j: usize::MAX,
+                r: u32::MAX,
+                worlds: 0,
+                actions,
+                carried: false,
+                src: PlanSrc::Var(gen),
+                parent: Some(pi),
+            });
+        }
+    }
+    drop_known_ends(h, db, state, me, plan_seed, cands, incoming)
+}
+
 fn run_planvar(
     h: &H0,
     db: &CardDb,
@@ -1685,38 +1731,18 @@ fn run_planvar(
     if h.planvar == 0 || cands.is_empty() {
         return;
     }
-    let world0 = deal_plan_world(h, state, me, plan_seed, 0, None, false, None, None);
     for gen in 1..=h.planvar.min(4) {
-        let n = cands.len();
-        let mut order: Vec<usize> = (0..n).collect();
-        order.sort_by(|&a, &b| {
-            final_score(b, look, rounds)
-                .partial_cmp(&final_score(a, look, rounds))
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then(a.cmp(&b))
-        });
-        let k = (h.planvarof.max(1) as usize).min(order.len());
-        let seeds = &order[..k];
-        let mut incoming = Vec::new();
-        for &pi in seeds {
-            let lines = planvar::local_plan_lines(db, &world0, me, &cands[pi].actions);
-            for actions in lines {
-                if actions.is_empty() {
-                    continue;
-                }
-                incoming.push(Cand {
-                    score: 0.0,
-                    j: usize::MAX,
-                    r: u32::MAX,
-                    worlds: 0,
-                    actions,
-                    carried: false,
-                    src: PlanSrc::Var(gen as u8),
-                    parent: Some(pi),
-                });
-            }
-        }
-        let incoming = drop_known_ends(h, db, state, me, plan_seed, cands, incoming);
+        let incoming = planvar_news(
+            h,
+            db,
+            state,
+            me,
+            plan_seed,
+            cands,
+            look,
+            rounds,
+            gen as u8,
+        );
         if incoming.is_empty() {
             break;
         }
@@ -1899,7 +1925,8 @@ pub(super) fn after_search(
         return search_pick;
     }
     let with_src = lines_on(h);
-    let need_look = cands.len() > 1 || (h.planvar > 0 && !cands.is_empty());
+    let need_look =
+        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && search_v.abs() < EXTREME);
     if !need_look {
         let chosen = 0usize;
         let first = &cands[0].actions[0];
@@ -1981,17 +2008,19 @@ pub(super) fn after_search(
         chosen = r.chosen;
         judged = r.score;
     }
-    run_planvar(
-        h,
-        db,
-        state,
-        me,
-        plan_seed,
-        &mut cands,
-        &mut look,
-        &mut rr,
-        &mut chosen,
-    );
+    if search_v.abs() < EXTREME {
+        run_planvar(
+            h,
+            db,
+            state,
+            me,
+            plan_seed,
+            &mut cands,
+            &mut look,
+            &mut rr,
+            &mut chosen,
+        );
+    }
     if let Some(r) = &rr {
         judged = r.score;
         chosen = r.chosen;
@@ -2113,11 +2142,18 @@ pub(super) struct JobLook {
     pub stage: u32,
     prune_extra: f32,
     merged: u32,
+    parent_vals: Vec<Vec<f32>>,
+    allow_single: bool,
 }
 
 pub(crate) enum LookAdvance {
     Tasks { stage: u32, tasks: Vec<(u32, u32)> },
     Choose,
+}
+
+/// Look stages 0, 3, 5, …; even stages ≥ 2 are rounds (see [`rounds::is_rounds_look_stage`]).
+pub(crate) fn var_look_stage(gen: u32) -> u32 {
+    2 * gen + 1
 }
 
 impl JobLook {
@@ -2144,7 +2180,35 @@ impl JobLook {
             stage: 0,
             prune_extra,
             merged,
+            parent_vals: Vec::new(),
+            allow_single: false,
         }
+    }
+
+    pub fn for_var_news(
+        cands: Vec<Cand>,
+        plan_seed: u64,
+        search_pick: usize,
+        search_v: f32,
+        planw: u32,
+        prune_extra: f32,
+        merged: u32,
+        stage: u32,
+        parent_vals: Vec<Vec<f32>>,
+    ) -> Self {
+        let mut s = Self::from_cands(
+            cands,
+            plan_seed,
+            search_pick,
+            search_v,
+            planw,
+            prune_extra,
+            merged,
+        );
+        s.stage = stage;
+        s.parent_vals = parent_vals;
+        s.allow_single = true;
+        s
     }
 
     pub fn plan_seed(&self) -> u64 {
@@ -2157,6 +2221,44 @@ impl JobLook {
 
     pub fn cands(&self) -> &[Cand] {
         &self.cands
+    }
+
+    pub fn live(&self) -> &[usize] {
+        &self.live
+    }
+
+    pub fn values(&self) -> &[Vec<f32>] {
+        &self.values
+    }
+
+    pub fn search_pick(&self) -> usize {
+        self.search_pick
+    }
+
+    pub fn search_v(&self) -> f32 {
+        self.search_v
+    }
+
+    pub fn merged(&self) -> u32 {
+        self.merged
+    }
+
+    /// Append ranked news (indices into `news`) and return their new global indices.
+    pub fn absorb_ranked_news(
+        &mut self,
+        news: &[Cand],
+        news_values: &[Vec<f32>],
+        ranked: &[usize],
+    ) -> Vec<usize> {
+        let mut out = Vec::with_capacity(ranked.len());
+        for &i in ranked {
+            let ix = self.cands.len();
+            self.cands.push(news[i].clone());
+            self.values.push(news_values.get(i).cloned().unwrap_or_default());
+            self.live.push(ix);
+            out.push(ix);
+        }
+        out
     }
 
     pub fn look_result(&self) -> LookResult {
@@ -2203,12 +2305,29 @@ impl JobLook {
         self.next_world = batch_end;
         self.current.clear();
         if !abort && self.next_world < self.planw && self.next_world.is_multiple_of(LOOK_BATCH) {
-            self.live = prune_live(&self.values, &self.live, self.prune_extra);
-            if self.live.len() <= 1 {
-                return Ok(LookAdvance::Choose);
+            if !self.parent_vals.is_empty() {
+                self.live = prune_vs_parent(
+                    &self.parent_vals,
+                    &self.values,
+                    &self.live,
+                    self.prune_extra,
+                );
+                if self.live.is_empty() {
+                    return Ok(LookAdvance::Choose);
+                }
+            } else {
+                self.live = prune_live(&self.values, &self.live, self.prune_extra);
+                if self.live.len() <= 1 {
+                    return Ok(LookAdvance::Choose);
+                }
             }
         }
-        if abort || self.next_world >= self.planw || self.live.len() <= 1 {
+        let dead = if self.allow_single {
+            self.live.is_empty()
+        } else {
+            self.live.len() <= 1
+        };
+        if abort || self.next_world >= self.planw || dead {
             return Ok(LookAdvance::Choose);
         }
         let tasks = self.next_tasks();
@@ -2428,6 +2547,8 @@ pub(super) fn begin_job_look(
     carried: Option<Vec<Action>>,
     search_roots: &[u64],
     search_deal: Option<u64>,
+    search_states: &[State],
+    leftover: u32,
 ) -> Result<JobLook, usize> {
     h.plans_runtime.last_plan_seed = plan_seed;
     h.plans_runtime.last_pairs = pairs.to_vec();
@@ -2435,7 +2556,7 @@ pub(super) fn begin_job_look(
     h.stats.plans_searches += 1;
     let search_v = h.last_value.unwrap_or(0.0);
     let search_j = cand.iter().position(|&i| i == search_pick);
-    let built = build_candidates(
+    let mut built = build_candidates(
         pairs,
         subset,
         search_j,
@@ -2446,6 +2567,18 @@ pub(super) fn begin_job_look(
         legal,
         false,
     );
+    if search_v.abs() < EXTREME {
+        built.extend(bonus_cands(
+            h,
+            db,
+            state,
+            me,
+            legal,
+            leftover,
+            search_states,
+        ));
+        built.extend(planfirst_cands(h, db, state, me, legal, plan_seed));
+    }
     let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
         h.plans_runtime.plan = None;
@@ -2459,7 +2592,9 @@ pub(super) fn begin_job_look(
         });
         return Err(search_pick);
     }
-    if cands.len() == 1 {
+    let need_look =
+        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && search_v.abs() < EXTREME);
+    if !need_look {
         let first = &cands[0].actions[0];
         let ix = legal_index(legal, first).unwrap_or(search_pick);
         let steps = install_from_world0(
