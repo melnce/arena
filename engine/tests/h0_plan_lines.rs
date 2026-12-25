@@ -250,32 +250,25 @@ fn load_positions(db: &CardDb) -> Vec<PosCase> {
             }
             Ok::<(), String>(())
         })() {
-            eprintln!("{label}: history failed: {e}");
-            return;
+            panic!("{label}: history failed: {e}");
         }
         let (who, toks) = line
             .as_ref()
             .unwrap_or_else(|| panic!("{label}: missing LINE"));
-        let mut line_actions = Vec::new();
         let mut walk = st.clone();
-        let mut acts = Vec::new();
-        let mut ok = true;
+        let mut line_actions = Vec::new();
         for tok in toks {
             let (neu, _) = parse_token(tok, who);
-            let Some(act) = from_neutral(&walk, &neu) else {
-                eprintln!("{label}: LINE {tok} from_neutral failed");
-                ok = false;
-                break;
-            };
-            if let Err(e) = apply_one_token(db, &mut walk, who, tok, &format!("{label} LINE")) {
-                eprintln!("{label}: LINE {tok} {e}");
-                ok = false;
-                break;
-            }
-            acts.push(act);
-        }
-        if ok {
-            line_actions = acts;
+            let act = from_neutral(&walk, &neu).unwrap_or_else(|| {
+                panic!(
+                    "{label}: LINE {tok} from_neutral; phase={:?} legal={:?}",
+                    walk.phase,
+                    legal_actions(db, &walk)
+                )
+            });
+            apply_one_token(db, &mut walk, who, tok, &format!("{label} LINE"))
+                .unwrap_or_else(|e| panic!("{label}: LINE {tok} {e}"));
+            line_actions.push(act);
         }
         out.push(PosCase {
             label: label.to_string(),
@@ -530,7 +523,18 @@ fn neu_to_actions(db: &CardDb, origin: &State, neus: &[NeutralAction]) -> Vec<Ac
     let mut out = Vec::new();
     for neu in neus {
         let act = from_neutral(&x, neu).unwrap_or_else(|| panic!("from_neutral {neu:?}"));
-        apply(db, &mut x, act.clone()).expect("apply neu");
+        let backup = x.clone();
+        x.rng = GameRng::scripted(Vec::new(), 1);
+        match apply(db, &mut x, act.clone()) {
+            Ok(_) => {}
+            Err(arena_engine::Illegal::OraclePickNotLegal(_)) => {
+                x = backup;
+                x.rng = GameRng::live(1);
+                apply(db, &mut x, act.clone())
+                    .unwrap_or_else(|e| panic!("apply neu (live): {e:?}"));
+            }
+            Err(e) => panic!("apply neu: {e:?}"),
+        }
         out.push(act);
     }
     out

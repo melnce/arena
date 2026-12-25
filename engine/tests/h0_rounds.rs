@@ -3602,7 +3602,7 @@ fn served_strong_roundline_threads_job_pool_agree() {
     assert!(h.nested_keep_line());
     assert!(!h.keep_line);
     let mut n = 0usize;
-    for (i, case) in cases.iter().enumerate() {
+    for case in cases.iter() {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {
             continue;
         }
@@ -3612,8 +3612,7 @@ fn served_strong_roundline_threads_job_pool_agree() {
             let got = decide(&spec, &db, case, false, th);
             assert_eq!(got.idx, t1.idx, "{} threads={th}", case.label);
         }
-        let seed = case.seed.wrapping_add(i as u64);
-        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        let native = play_own_turn_indices(&spec, &db, &case.state, case.seed, None);
         assert_eq!(
             native.first().copied(),
             Some(t1.idx),
@@ -3621,7 +3620,7 @@ fn served_strong_roundline_threads_job_pool_agree() {
             case.label
         );
         for w in [1u32, 8] {
-            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            let job = play_own_turn_indices(&spec, &db, &case.state, case.seed, Some(w));
             assert_eq!(job, native, "{} job workers={w}", case.label);
         }
         if n >= 3 {
