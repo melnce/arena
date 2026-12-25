@@ -42,6 +42,7 @@ test.describe("on a tablet", () => {
     // Its choice for this hand whatever its luck, and 9 % better (128 deals; the test looks at 32).
     await expect(bots).toHaveAttribute("aria-label", `Sent back ${hand[2]}`);
     await expect(row.locator("td").nth(1)).toHaveText(/^-\d+ %$/, { timeout: 60_000 });
+    await expect(page.locator(".review h2")).toHaveText(/^Your most expensive decision so far: mulligan/);
 
     // The turns follow, and the heading counts the opening hand among the costly decisions.
     await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 120_000 });
@@ -56,6 +57,7 @@ test.describe("on a tablet", () => {
     expect(costs.filter((c) => c.marked).length).toBe(Math.min(3, paid.length));
     const heading = (await page.locator(".review h2").textContent())!.replaceAll("\u00a0", " ");
     for (const c of costs.filter((c) => c.marked)) expect(heading).toContain(`${c.what} (${c.cost})`);
+    expect(heading).not.toContain("so far");
 
     // One line for each move, yours and the bot's, with the card that makes it.
     const turns = await page.evaluate(() =>
@@ -264,14 +266,16 @@ test("copies of a card, the marks and the heading of the review", () => {
     const { heading, rows } = reviewTable(...args);
     return [heading.replaceAll("\u00a0", " "), ...rows.filter((r) => r.expensive).map((r) => r.turn)];
   };
-  expect(read(null, [])).toEqual(["Your decisions, compared with the bot’s"]);
-  expect(read(mulligan(null), [])).toEqual(["Your decisions, compared with the bot’s"]);
-  expect(read(mulligan(0.01), [turn(1, 0)])).toEqual(["Every decision within 2 % of the bot’s"]);
-  expect(read(mulligan(0.06), [turn(1, -0.05), turn(2, 0.01)])).toEqual(["Your most expensive decision: mulligan (-6 %)", 0]);
-  expect(read(mulligan(0.03), [turn(1, 0.04), turn(2, 0.02), turn(3, 0.2), turn(4, 0.05)])).toEqual([
+  expect(read(null, [], false)).toEqual(["Your decisions, compared with the bot’s"]);
+  expect(read(mulligan(null), [], false)).toEqual(["Your decisions, compared with the bot’s"]);
+  expect(read(mulligan(0.01), [turn(1, 0)], false)).toEqual(["Every decision so far within 2 % of the bot’s"]);
+  expect(read(mulligan(0.01), [turn(1, 0)], true)).toEqual(["Every decision within 2 % of the bot’s"]);
+  expect(read(mulligan(0.06), [turn(1, -0.05)], false)).toEqual(["Your most expensive decision so far: mulligan (-6 %)", 0]);
+  expect(read(mulligan(0.06), [turn(1, -0.05), turn(2, 0.01)], true)).toEqual(["Your most expensive decision: mulligan (-6 %)", 0]);
+  expect(read(mulligan(0.03), [turn(1, 0.04), turn(2, 0.02), turn(3, 0.2), turn(4, 0.05)], true)).toEqual([
     "Your most expensive decisions: turn 1 (-4 %), turn 3 (-20 %), turn 4 (-5 %)", 1, 3, 4,
   ]);
-  expect(reviewTable(mulligan(-0.05), []).rows[0]).toMatchObject({ cost: "+5 %", note: "better than the bot" });
+  expect(reviewTable(mulligan(-0.05), [], true).rows[0]).toMatchObject({ cost: "+5 %", note: "better than the bot" });
 });
 
 test("two lines of play: marked is what only one of them has, or has at another place", () => {
