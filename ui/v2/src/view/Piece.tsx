@@ -1,7 +1,9 @@
 /** A follower or amulet on the field. */
 import type { FieldCard, Tone } from "../model/table.ts";
+import { Abilities, abilityLabel } from "./abilities.tsx";
 import { PieceArt } from "./art.tsx";
-import { AbilityGlyph, EvolveShape, StateGlyph } from "./glyphs.tsx";
+import { EvolveShape } from "./glyphs.tsx";
+import { capLabel, DamageCap, stateLabel, StateShapes } from "./states.tsx";
 
 export function Stat({ kind, value, tone }: { kind: "attack" | "defense" | "cost"; value: number; tone: Tone }) {
   // The key restarts the pop animation whenever the number changes.
@@ -17,7 +19,9 @@ function describe(p: FieldCard): string {
   if (p.stats) parts.push(`${p.stats.attack} attack, ${p.stats.defense} defense`);
   if (p.counter != null) parts.push(`counter ${p.counter}`);
   if (p.form !== "base") parts.push(p.form === "super" ? "super-evolved" : "evolved");
-  parts.push(...p.states);
+  parts.push(...p.states.map(stateLabel));
+  if (p.damageCap != null) parts.push(capLabel(p.damageCap));
+  parts.push(...p.abilities.map((a) => abilityLabel(a, p.attacks)));
   if (p.glow === "ready") parts.push("can attack");
   if (p.glow === "special") parts.push("can attack followers");
   if (p.canEngage) parts.push("can engage");
@@ -25,7 +29,6 @@ function describe(p: FieldCard): string {
 }
 
 export function Piece({ piece: p }: { piece: FieldCard }) {
-  const has = (s: FieldCard["states"][number]) => p.states.includes(s);
   return (
     <div
       class="piece"
@@ -39,38 +42,24 @@ export function Piece({ piece: p }: { piece: FieldCard }) {
       data-aiming={p.aiming || undefined}
       data-target={p.target || undefined}
       data-picked={p.picked || undefined}
-      data-ward={has("ward") || undefined}
-      data-ambush={has("ambush") || undefined}
-      data-locked={has("locked") || undefined}
+      data-locked={p.states.includes("locked") || undefined}
       role="img"
       aria-label={describe(p)}
     >
-      {has("ward") && (
-        <svg class="piece-ward" viewBox="0 0 120 132" aria-hidden="true">
-          <path d="M60 3C78 12 98 15 117 15v55c0 29-24 49-57 59C27 119 3 99 3 70V15C22 15 42 12 60 3z" />
-        </svg>
-      )}
+      <StateShapes states={p.states} layer="behind" />
       <Outline class="piece-glow" follower={p.follower} />
       <div class="piece-pane">
         <PieceArt card={p.card} evolved={p.form !== "base"} />
       </div>
       <Outline class="piece-frame" follower={p.follower} />
+      <StateShapes states={p.states} layer="front" />
       {p.form !== "base" && <EvolveShape superEvolve={p.form === "super"} class="piece-evolved" />}
-      {has("barrier") && <span class="piece-barrier" />}
-      <div class="piece-states">
-        {p.states.map((s) => (
-          <StateGlyph key={s} state={s} />
-        ))}
-      </div>
-      <div class="piece-abilities">
-        {p.abilities.map((a) => (
-          <AbilityGlyph key={a} ability={a} />
-        ))}
-      </div>
+      <Abilities abilities={p.abilities} attacks={p.attacks} />
+      {p.damageCap != null && <DamageCap most={p.damageCap} />}
       {p.stats && <Stat kind="attack" value={p.stats.attack} tone={p.stats.attackTone} />}
       {p.stats && <Stat kind="defense" value={p.stats.defense} tone={p.stats.defenseTone} />}
       {p.counter != null && (
-        <span class="piece-counter">
+        <span class="piece-counter" data-sigils={p.sigils || undefined}>
           <b key={p.counter}>{p.counter}</b>
         </span>
       )}

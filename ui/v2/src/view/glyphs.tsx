@@ -1,6 +1,5 @@
 /** Every drawn symbol in the client. Crafts are 48-unit, everything else 24-unit. */
 import type { JSX } from "preact";
-import type { Ability, FieldState } from "../model/table.ts";
 
 const CRAFT: Record<string, JSX.Element> = {
   forestcraft: (
@@ -35,43 +34,6 @@ export function EvolveShape({ superEvolve, class: cls }: { superEvolve: boolean;
   return (
     <svg class={cls} data-kind={superEvolve ? "super" : "evolve"} viewBox="0 0 60 60" aria-hidden="true">
       <path d={superEvolve ? SUPER_SHAPE : EVOLVE_SHAPE} />
-    </svg>
-  );
-}
-
-const ABILITY: Record<Ability, { d: string; label: string }> = {
-  bane: { d: "M7 4h10l-2 6c0 5-1 7-3 10-2-3-3-5-3-10zM12 9v6", label: "Bane" },
-  drain: { d: "M12 3c5 6 7 9 7 12a7 7 0 0 1-14 0c0-3 2-6 7-12zM12 11v7M8.5 14.5h7", label: "Drain" },
-  lastWords: {
-    d: "M12 3a8 8 0 0 0-8 8c0 3 1.500 4.500 3 5.500V20h10v-3.500c1.500-1 3-2.500 3-5.500a8 8 0 0 0-8-8zM8.500 11h.01M15.500 11h.01M10.500 20v-2.500M13.500 20v-2.500",
-    label: "Last Words",
-  },
-  ongoing: { d: "M19 12a7 7 0 1 1-2.500-5.400M17 2.500V7h-4.500", label: "Ongoing ability" },
-};
-
-export function AbilityGlyph({ ability }: { ability: Ability }) {
-  const { d, label } = ABILITY[ability];
-  return (
-    <svg class="glyph ability" data-ability={ability} viewBox="0 0 24 24" role="img" aria-label={label}>
-      <path d={d} />
-    </svg>
-  );
-}
-
-/** Ward, Barrier and Ambush are drawn on the piece itself; these get a small mark. */
-const STATE: Partial<Record<FieldState, { d: string; label: string }>> = {
-  aura: { d: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6", label: "Aura" },
-  intimidate: { d: "M3 12c3-5 6-7 9-7s6 2 9 7c-3 5-6 7-9 7s-6-2-9-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", label: "Intimidate" },
-  indestructible: { d: "M5 5h14v7c0 4-3 6-7 8-4-2-7-4-7-8zM9 11l2.500 2.500L15.500 9", label: "Can't be destroyed by abilities" },
-  locked: { d: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3", label: "Can't attack" },
-};
-
-export function StateGlyph({ state }: { state: FieldState }) {
-  const glyph = STATE[state];
-  if (!glyph) return null;
-  return (
-    <svg class="glyph state-mark" data-state={state} viewBox="0 0 24 24" role="img" aria-label={glyph.label}>
-      <path d={glyph.d} />
     </svg>
   );
 }

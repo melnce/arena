@@ -202,6 +202,59 @@ test.describe("against the bot", () => {
   });
 });
 
+test("from the review into a turn and back to the review", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = await openTable(page);
+  await startMatch(page, SWORD_FOREST);
+  await advance(page, 400);
+  await page.evaluate(() => {
+    window.__arena2!.quickReviews();
+    window.__arena2!.armBot("a", "h0");
+  });
+  const end = await tableHash(page);
+  const rows = page.locator(".review tbody tr");
+  const marked = page.locator('.review tr[aria-current="true"] td:first-child');
+  const table = () => page.evaluate(() => ({ turn: window.__arena2!.full()!.turn, active: window.__arena2!.full()!.active }));
+
+  await button(page, "Review my turns").click();
+  // Straight into the first turn, while the others are still being looked at.
+  await rows.first().getByRole("button", { name: "Open" }).click();
+  await expect(page.locator(".review")).toHaveCount(0);
+  expect(await table()).toEqual({ turn: 1, active: "a" });
+  await expect(button(page, "Redo")).toBeEnabled();
+  // Played differently this time.
+  await page.locator(".dial-button").click();
+  expect(await table()).toEqual({ turn: 1, active: "b" });
+  await button(page, "Back to review").click();
+  await expect(marked).toHaveText("1");
+  expect(await tableHash(page)).toBe(end);
+
+  // The review goes on where it stopped, and nothing in it is lost.
+  await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 120_000 });
+  const turns = await rows.locator("td:first-child").allTextContents();
+  expect(turns.length).toBeGreaterThan(3);
+
+  // Another turn, played out to the end this time: the result knows the way back too.
+  await rows.last().getByRole("button", { name: "Open" }).click();
+  expect((await table()).turn).toBe(Number(turns.at(-1)));
+  await advance(page, 400);
+  const result = page.locator(".dialog--result");
+  await expect(result.getByRole("button")).toHaveText(["Back to review", "See the table", "Undo"]);
+  await result.getByRole("button", { name: "Back to review" }).click();
+  await expect(marked).toHaveText(turns.at(-1)!);
+  await expect(marked).toBeInViewport();
+  expect(await rows.locator("td:first-child").allTextContents()).toEqual(turns);
+
+  // Closed, the finished match is as it was; a new one forgets the review.
+  await button(page, "Close").click();
+  expect(await tableHash(page)).toBe(end);
+  await expect(button(page, "Back to review")).toHaveCount(0);
+  await expect(button(page, "Review my turns")).toBeVisible();
+  await button(page, "Same seed again").click();
+  expect(await page.evaluate(() => window.__arena2!.review.state.get().result)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
 test("watching two bots: pause, step, play to the end", async ({ page }) => {
   test.setTimeout(180_000);
   await openTable(page);
@@ -297,6 +350,8 @@ for (const hidden of [false, true]) {
     // A late turn with full boards and nine cards in one hand.
     await advance(page, 115);
     if (hidden) await page.evaluate(() => window.__arena2!.armBot("a", "first-legal"));
+    // A replayed turn adds the way back to its review.
+    else await page.evaluate(() => window.__arena2!.match.state.set({ replaying: true }));
     await expect(page.locator(".piece")).toHaveCount(10);
     await fillCorners(page);
     await expect(page.locator(".crest--empty")).toHaveCount(0);
@@ -335,7 +390,7 @@ async function layoutFaults(): Promise<string[]> {
   const name = (el: Element) => el.closest("[data-ref]")?.getAttribute("data-ref") ?? (el.className || el.textContent!);
 
   const parts = [
-    ".menu .icon-button", ".tools .icon-button", ".crest, .counts", ".orb, .leader", ".seat-name:not(:empty)",
+    ".menu button", ".tools .icon-button", ".crest, .counts", ".orb, .leader", ".seat-name:not(:empty)",
     ".piece", ".hand .card, .card-back", ".dial-button, .pp-value, .bonus", ".feed",
     ".segmented button", ".setup-portrait", ".setup-deck, .setup-bot select", ".setup-start", ".setup-seed input",
   ].flatMap((selector) =>

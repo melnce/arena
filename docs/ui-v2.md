@@ -41,6 +41,35 @@ the rules in this section; it fails when one is broken.
   whichever is smaller. Change `--piece-h`, `--card-h` and `--dial` to change proportions.
 - The floor takes its colours from the two decks' crafts (`data-craft`), its middle line from `--split`.
 
+## What a card shows
+
+**What protects, hides or holds a follower** is a shape around it (`view/states.tsx`, `styles/states.css`),
+one per state and all drawn in the units of the piece: shield (Ward), bubble (Barrier), cloak (Ambush),
+halo (Aura), horns (Intimidate), riveted plate ("Can't be destroyed by abilities"), chains (can't attack).
+"Can't take more than N damage at a time" is a small shield with `≤N` on the defense, of a follower or a
+leader.
+
+**What it does** is a mark at its foot (`view/abilities.tsx`, `styles/abilities.css`), as in the game. Several
+take turns in one place, a second each; without motion they stand side by side. The pictures are in
+`ui/public/images`: four are the first client's, the three `.svg` ones follow their style.
+
+| Mark | Shown for |
+|---|---|
+| Scythe, swirl, skull | Bane, Drain, Last Words (also when another card gave it) |
+| Flag | an ability that waits on the field: "when", the start or end of a turn, Strike, Follower Strike, Clash. "Activates in hand" and "Activates in deck" do not count. |
+| Star | Engage |
+| Stone | Earth Sigil. The count beside it is brown. |
+| Crossed swords, ×N | N attacks per turn |
+
+N and the damage limit come from the engine (`attacks_per_turn` and `damage_cap` in `wasm/src/ser.rs`, sent
+only for a card that has them).
+
+## The review
+
+"Review my turns" opens a list; "Open" puts one of its turns on the table. The finished match then waits
+behind it (`Match.replayTurn`, `Match.backToMatch`), so "Back to review" returns to the same list and the
+same final table, from the menu at any time or from the result if the replayed turn is played to the end.
+
 ## Mouse and touch
 
 | | Mouse | Finger |
@@ -58,10 +87,11 @@ whatever the tap has just opened.
 
 ## Tests
 
-`ui/tests/v2-*.spec.ts`. `v2-play` plays whole matches with real mouse and touch input at four screen
-sizes and compares the position with the engine after every move. `v2-match` also lays out the fullest
-table the rules allow on eight screens, from a small upright phone to a wide desktop, and names anything
-that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
+`ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card. `v2-play` plays whole matches
+with real mouse and touch input at four screen sizes and compares the position with the engine after
+every move. `v2-match` also lays out the fullest table the rules allow on eight screens, from a small
+upright phone to a wide desktop, and names anything that leaves the screen or covers something else.
+`window.__arena2` (`app/debug.ts`) is the hook they use.
 
 ## Not carried over
 

@@ -93,8 +93,14 @@
   line-height: 1;
   text-shadow: 0 1px 3px #000;
 }
-.leader[data-barrier] .leader-portrait {
+/* A leader who takes only so much at a time: the Barrier's blue, and the number beside the health. */
+.leader[data-capped] .leader-portrait {
   box-shadow: 0 0 0 calc(0.5 * var(--u)) #7fe6ff, 0 0 calc(2 * var(--u)) calc(0.6 * var(--u)) rgb(90 210 255 / 0.7);
+}
+.leader .damage-cap {
+  --size: calc(var(--leader) * 0.34);
+  right: calc(var(--size) * -0.46);
+  bottom: calc(var(--size) * -0.2);
 }
 .leader[data-target]::after {
   content: "";

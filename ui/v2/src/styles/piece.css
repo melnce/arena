@@ -101,91 +101,6 @@
   background: radial-gradient(closest-side, rgb(154 107 245 / 0.75), transparent);
 }
 
-/* Ward stands in front: a shield wider than the piece. */
-.piece-ward {
-  position: absolute;
-  inset: -7% -8% -4%;
-  width: 116%;
-  height: 111%;
-  fill: rgb(214 230 240 / 0.2);
-  stroke: #dfeaf2;
-  stroke-width: 4.5;
-  filter: drop-shadow(0 0 calc(0.6 * var(--u)) rgb(190 220 240 / 0.7));
-}
-
-.piece-barrier {
-  position: absolute;
-  inset: -7% -9% -5%;
-  border-radius: 50% / 46%;
-  background: radial-gradient(closest-side, transparent 62%, rgb(110 225 255 / 0.34) 88%, rgb(200 247 255 / 0.85) 97%, transparent);
-}
-
-.piece[data-ambush] .piece-pane {
-  opacity: 0.55;
-  filter: saturate(0.4) brightness(0.8);
-}
-.piece[data-ambush] .piece-frame path {
-  stroke-dasharray: 7 6;
-}
-.piece[data-locked] .piece-pane {
-  filter: grayscale(0.75) brightness(0.75);
-}
-
-.piece-states {
-  position: absolute;
-  top: 26%;
-  left: calc(-0.7 * var(--u));
-  display: grid;
-  gap: calc(0.3 * var(--u));
-}
-.state-mark {
-  width: max(18px, calc(2.6 * var(--u)));
-  height: max(18px, calc(2.6 * var(--u)));
-  padding: calc(0.32 * var(--u));
-  border-radius: 50%;
-  background: var(--stone-0);
-  color: var(--bone);
-  box-shadow: 0 0 0 1px var(--brass-deep);
-}
-.state-mark[data-state="intimidate"] {
-  color: #ffb24a;
-}
-.state-mark[data-state="aura"] {
-  color: #d5b8ff;
-}
-.state-mark[data-state="indestructible"] {
-  color: var(--brass-bright);
-}
-
-.piece-abilities {
-  position: absolute;
-  inset: auto 0 calc(-0.5 * var(--u));
-  display: flex;
-  justify-content: center;
-}
-.ability {
-  width: max(17px, calc(2.7 * var(--u)));
-  height: max(17px, calc(2.7 * var(--u)));
-  padding: calc(0.36 * var(--u));
-  margin: 0 -0.15em;
-  border-radius: 50%;
-  background: var(--stone-0);
-  box-shadow: 0 0 0 1px var(--brass-deep);
-  stroke-width: 2.4;
-}
-.ability[data-ability="bane"] {
-  color: #b98cff;
-}
-.ability[data-ability="drain"] {
-  color: #ff7d98;
-}
-.ability[data-ability="lastWords"] {
-  color: #ff8a4d;
-}
-.ability[data-ability="ongoing"] {
-  color: #8fe07a;
-}
-
 /* Numbers. Attack is pointed, defense is round, cost is round and green. */
 .stat {
   --size: calc(var(--piece-h) * 0.265);
@@ -260,6 +175,10 @@
   rotate: 45deg;
   background: linear-gradient(135deg, #3b7f86, #16474f);
   box-shadow: 0 0 0 calc(0.25 * var(--u)) #aab4bd, 0 0 0 calc(0.38 * var(--u)) #14181c;
+}
+/* Earth sigils are brown, as in the game. */
+.piece-counter[data-sigils] {
+  background: linear-gradient(135deg, #a8713c, #55331a);
 }
 .piece-counter b {
   rotate: -45deg;

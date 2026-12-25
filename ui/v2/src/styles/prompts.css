@@ -267,6 +267,13 @@
   display: block;
   color: var(--bone-3);
 }
+.review tbody tr {
+  scroll-margin-block: 3.2em;
+}
+/* The turn you come back from. */
+.review tr[aria-current] {
+  background: rgb(243 211 145 / 0.12);
+}
 .review tr[data-expensive] td:nth-child(-n + 2) {
   color: var(--down);
   font-weight: 700;

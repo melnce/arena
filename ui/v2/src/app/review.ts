@@ -5,6 +5,7 @@ import {
   reviewPositionLog,
   reviewUiSnapshot,
   startReview,
+  type ReviewRowView,
   type ReviewUiState,
 } from "../../../src/review-session.ts";
 import type { Session } from "../../../src/session.ts";
@@ -12,12 +13,21 @@ import type { First, PositionLog } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
 
 export class Review {
-  readonly state = createStore<{ open: boolean; result: ReviewUiState | null }>({
-    open: false,
-    result: null,
-  });
+  readonly state = createStore<{
+    open: boolean;
+    result: ReviewUiState | null;
+    /** The turn last put on the table from this list. */
+    opened: number | null;
+  }>({ open: false, result: null, opened: null });
+
+  /** The match under review. It may be put aside for one of its turns and come back. */
+  private subject: Session | null = null;
 
   async open(session: Session): Promise<void> {
+    // Taken back and played on, it is another game, even with as many actions as before.
+    const known = reviewPositionLog();
+    if (known && JSON.stringify(known.actions) !== JSON.stringify(session.actions)) this.clear();
+    this.subject = session;
     this.state.set({ open: true, result: reviewUiSnapshot() });
     await startReview(session, (result) => {
       if (this.state.get().open) this.state.set({ result });
@@ -30,16 +40,24 @@ export class Review {
     this.state.set({ open: false });
   }
 
-  /** Forget the last game (a new one starts). */
+  /** Forget the last game. */
   clear(): void {
     clearReviewCache();
-    this.state.set({ open: false, result: null });
+    this.subject = null;
+    this.state.set({ open: false, result: null, opened: null });
   }
 
-  /** The reviewed game, opened at the start of one of its turns with the rest on Redo. */
-  positionAt(step: number): PositionLog | null {
+  /** Forget the last game when a new one starts. */
+  clearUnlessAbout(session: Session): void {
+    if (session !== this.subject) this.clear();
+  }
+
+  /** Makes room for one of the turns: the game at its start, with the rest on Redo. */
+  leaveFor(row: ReviewRowView): PositionLog | null {
     const log = reviewPositionLog();
     if (!log) return null;
+    this.close();
+    this.state.set({ opened: row.turn });
     return {
       v: 1,
       kind: "replay-log",
@@ -50,7 +68,7 @@ export class Review {
       deckBId: log.deckBId,
       first: log.first as First,
       actions: log.actions,
-      at: step,
+      at: row.startAt,
     };
   }
 }

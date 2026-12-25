@@ -78,8 +78,8 @@ function clearReviewOnNewMatch({ match, review }: AppHandles): void {
   match.state.subscribe(() => {
     if (match.session === session) return;
     session = match.session;
-    // Opening a reviewed turn also changes the session; its review stays available.
-    if (session?.cfg.mode === "vs-bot") review.clear();
+    // A replayed turn, and the way back from it, also change the session; the review stays.
+    if (session?.cfg.mode === "vs-bot") review.clearUnlessAbout(session);
   });
 }
 

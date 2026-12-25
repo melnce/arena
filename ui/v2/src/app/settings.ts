@@ -4,6 +4,7 @@
  */
 import {
   CUSTOM_SPEC_MENU_VALUE,
+  FULL_STRENGTH_TIME_HINT,
   POLICY_CHEAT_H0,
   POLICY_STRONG_H0,
   STORED_SERVED_CHEAT,
@@ -56,8 +57,8 @@ export function botLevels(customSpec: string): BotLevel[] {
   const levels: BotLevel[] = [
     { value: "h0", label: label("h0"), hint: "Answers almost at once. The default on a phone." },
     { value: POLICY_STRONG_H0, label: label(POLICY_STRONG_H0), hint: "About twice as slow as Quick." },
-    { value: __SERVED_STRONG__, label: label(__SERVED_STRONG__), hint: "Up to about 30 seconds per turn." },
-    { value: __SERVED_MAX__, label: label(__SERVED_MAX__), hint: "Up to about two minutes per turn." },
+    { value: __SERVED_STRONG__, label: label(__SERVED_STRONG__), hint: FULL_STRENGTH_TIME_HINT },
+    { value: __SERVED_MAX__, label: label(__SERVED_MAX__), hint: "Stronger and slower than Full strength." },
     { value: POLICY_CHEAT_H0, label: label(POLICY_CHEAT_H0), hint: "Knows your hand and both decks. For sparring, not a fair match." },
     { value: __SERVED_CHEAT__, label: label(__SERVED_CHEAT__), hint: "Full strength and it knows your hand and both decks." },
     { value: "random", label: label("random"), hint: "Any legal move, at random." },

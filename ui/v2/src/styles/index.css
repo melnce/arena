@@ -7,6 +7,8 @@
 @import "./floor.css";
 @import "./table.css";
 @import "./piece.css";
+@import "./states.css";
+@import "./abilities.css";
 @import "./hand.css";
 @import "./seat.css";
 @import "./dial.css";

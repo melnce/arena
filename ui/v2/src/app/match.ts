@@ -70,6 +70,8 @@ export type MatchState = {
   canUndo: boolean;
   canRedo: boolean;
   checkpoint: { turn: number; rerolls: number } | null;
+  /** A turn of a finished match is being played again; the match waits for `backToMatch`. */
+  replaying: boolean;
   /** Bumped on every change, including ones inside the session object. */
   revision: number;
 };
@@ -94,6 +96,8 @@ export class Match {
   readonly server: LocalServer;
   onError: (message: string) => void = () => {};
 
+  /** The finished match behind a replayed turn. */
+  private waiting: Session | null = null;
   private readonly settings: SettingsStore;
   private readonly listeners = new Set<EventsListener>();
   /** Changes when history or session moves; a bot step from before is no longer shown. */
@@ -116,6 +120,7 @@ export class Match {
       canUndo: false,
       canRedo: false,
       checkpoint: null,
+      replaying: false,
       revision: 0,
     });
   }
@@ -201,6 +206,18 @@ export class Match {
     return warning ?? null;
   }
 
+  /** Puts one turn of the finished match on the table. */
+  replayTurn(log: PositionLog): string | null {
+    const { session, warning } = replayPosition(log);
+    this.adopt(session, this.waiting ?? this.session);
+    return warning ?? null;
+  }
+
+  /** From the replayed turn back to the finished match, as it was left. */
+  backToMatch(): void {
+    if (this.waiting) this.adopt(this.waiting);
+  }
+
   /** Leave the table and go back to setup. */
   leave(): void {
     this.keepUnfinished();
@@ -212,8 +229,10 @@ export class Match {
     if (this.session) void storeCaptureFromSession(this.session);
   }
 
-  private adopt(session: Session | null): void {
-    const previous = this.session;
+  /** Changes what is on the table. `waiting` stays open behind it; everything else is closed. */
+  private adopt(session: Session | null, waiting: Session | null = null): void {
+    const before = [this.session, this.waiting];
+    this.waiting = waiting;
     this.epoch += 1;
     this.botLoop = null;
     this.reported = null;
@@ -224,13 +243,14 @@ export class Match {
       aiming: null,
       thinkingSince: null,
       watchPlaying: false,
+      replaying: waiting != null,
       decks: session && {
         a: describeCards(session.cfg.deckAId, session.cfg.deckA),
         b: describeCards(session.cfg.deckBId, session.cfg.deckB),
       },
     });
     this.refresh();
-    if (previous !== session) disposeSession(previous);
+    for (const s of before) if (s !== session && s !== waiting) disposeSession(s);
   }
 
   /** Re-read the engine after anything that may have changed what the screen shows. */

@@ -1,5 +1,6 @@
 /** After the match: who won and why, what next, and the turn review. */
 import { useState } from "preact/hooks";
+import { backToReview, replayTurn } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
 import type { Outcome } from "../model/table.ts";
 import { useApp } from "./context.ts";
@@ -8,6 +9,7 @@ export function Result({ outcome }: { outcome: Outcome }) {
   const app = useApp();
   const { match, review } = app;
   const [open, setOpen] = useState(true);
+  const replaying = useStore(match.state, (s) => s.replaying);
   const vsBot = match.session?.cfg.mode === "vs-bot";
   if (!open) {
     return (
@@ -22,12 +24,20 @@ export function Result({ outcome }: { outcome: Outcome }) {
         <h1>{outcome.title}</h1>
         <p>{outcome.reason}</p>
         <div class="dialog-actions">
-          <button type="button" class="button button--go button--large" onClick={() => match.rematch(false)}>
-            Rematch
-          </button>
-          <button type="button" class="button" onClick={() => match.rematch(true)}>
-            Same seed again
-          </button>
+          {replaying ? (
+            <button type="button" class="button button--go button--large" onClick={() => backToReview(app)}>
+              Back to review
+            </button>
+          ) : (
+            <>
+              <button type="button" class="button button--go button--large" onClick={() => match.rematch(false)}>
+                Rematch
+              </button>
+              <button type="button" class="button" onClick={() => match.rematch(true)}>
+                Same seed again
+              </button>
+            </>
+          )}
           {vsBot && (
             <button
               type="button"
@@ -40,9 +50,11 @@ export function Result({ outcome }: { outcome: Outcome }) {
           <button type="button" class="button" onClick={() => setOpen(false)}>
             See the table
           </button>
-          <button type="button" class="button" onClick={() => match.leave()}>
-            Change decks
-          </button>
+          {!replaying && (
+            <button type="button" class="button" onClick={() => match.leave()}>
+              Change decks
+            </button>
+          )}
           <button type="button" class="button" onClick={() => match.undo()}>
             Undo
           </button>
@@ -52,18 +64,14 @@ export function Result({ outcome }: { outcome: Outcome }) {
   );
 }
 
+/** Coming back, the list opens where it was left. */
+const intoView = (row: HTMLElement | null) => row?.scrollIntoView({ block: "nearest" });
+
 export function ReviewPanel() {
   const app = useApp();
-  const { match, review } = app;
-  const { open, result } = useStore(review.state, (s) => s);
+  const { review } = app;
+  const { open, result, opened } = useStore(review.state, (s) => s);
   if (!open) return null;
-  const openTurn = (step: number) => {
-    const log = review.positionAt(step);
-    review.close();
-    if (!log) return;
-    const warning = match.load(log);
-    if (warning) app.toast(warning);
-  };
   return (
     <div class="dialog" role="dialog" aria-label="Review my turns">
       <div class="dialog-body dialog-body--wide review">
@@ -88,7 +96,12 @@ export function ReviewPanel() {
             </thead>
             <tbody>
               {result?.rows.map((row) => (
-                <tr key={row.turn} data-expensive={row.expensive || undefined}>
+                <tr
+                  key={row.turn}
+                  ref={row.turn === opened ? intoView : undefined}
+                  data-expensive={row.expensive || undefined}
+                  aria-current={row.turn === opened || undefined}
+                >
                   <td>{row.turn}</td>
                   <td>
                     {row.costText}
@@ -97,7 +110,7 @@ export function ReviewPanel() {
                   <td>{row.you}</td>
                   <td>{row.better}</td>
                   <td>
-                    <button type="button" class="button" onClick={() => openTurn(row.startAt)}>
+                    <button type="button" class="button" onClick={() => replayTurn(app, row)}>
                       Open
                     </button>
                   </td>

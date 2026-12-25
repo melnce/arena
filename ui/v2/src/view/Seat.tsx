@@ -2,6 +2,7 @@
 import type { EvolveOrb, SeatView } from "../model/table.ts";
 import { Portrait } from "./art.tsx";
 import { CraftGlyph, EvolveShape } from "./glyphs.tsx";
+import { capLabel, DamageCap } from "./states.tsx";
 
 export function Seat({ seat, side }: { seat: SeatView; side: "top" | "bottom" }) {
   const share = Math.max(0, Math.min(1, seat.health / Math.max(1, seat.healthMax)));
@@ -14,9 +15,9 @@ export function Seat({ seat, side }: { seat: SeatView; side: "top" | "bottom" })
         class="leader"
         data-ref={`leader:${seat.seat}`}
         data-target={seat.target || undefined}
-        data-barrier={seat.barrier || undefined}
+        data-capped={seat.damageCap != null || undefined}
         role="img"
-        aria-label={`${seat.name}, ${seat.health} of ${seat.healthMax} defense${seat.barrier ? ", damage limited" : ""}`}
+        aria-label={`${seat.name}, ${seat.health} of ${seat.healthMax} defense${seat.damageCap != null ? `, ${capLabel(seat.damageCap)}` : ""}`}
       >
         <svg class="leader-ring" viewBox="0 0 100 100" aria-hidden="true">
           <circle class="leader-ring-track" cx="50" cy="50" r="46" pathLength="100" />
@@ -33,6 +34,7 @@ export function Seat({ seat, side }: { seat: SeatView; side: "top" | "bottom" })
           <CraftGlyph craft={seat.craft} />
           {seat.ace && <Portrait card={seat.ace} />}
         </span>
+        {seat.damageCap != null && <DamageCap most={seat.damageCap} />}
         <span class="leader-health">
           <b key={seat.health}>{seat.health}</b>
         </span>

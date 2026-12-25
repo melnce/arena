@@ -30,11 +30,15 @@ export type HandCard = {
   picked: boolean;
 };
 
+/** On the field the engine adds these two, but only to a card that has them. */
+type Fielded = CardInstance & { attacks_per_turn?: number; damage_cap?: number };
+
 export type Stats = { attack: number; defense: number; attackTone: Tone; defenseTone: Tone };
 
 export type FieldState =
   | "ward" | "barrier" | "ambush" | "aura" | "intimidate" | "indestructible" | "locked";
-export type Ability = "bane" | "drain" | "lastWords" | "ongoing";
+/** The marks the game puts at the foot of a card. "timed": waits for a moment, such as the end of the turn. */
+export type Ability = "bane" | "drain" | "lastWords" | "timed" | "engage" | "earthSigil" | "multiAttack";
 
 export type FieldCard = {
   ref: Ref;
@@ -46,13 +50,18 @@ export type FieldCard = {
   stats: Stats | null;
   /** Countdown, clues, sigils or a card's own counter, on amulets. */
   counter: number | null;
+  /** The counter counts earth sigils. */
+  sigils: boolean;
   glow: Glow;
   canEngage: boolean;
   aiming: boolean;
   target: boolean;
   picked: boolean;
   states: FieldState[];
+  damageCap: number | null;
   abilities: Ability[];
+  /** Attacks per turn, for the ×N on the crossed swords. */
+  attacks: number;
 };
 
 export type EvolveOrb = {
@@ -86,7 +95,8 @@ export type SeatView = {
   active: boolean;
   health: number;
   healthMax: number;
-  barrier: boolean;
+  /** "Can't take more than N damage at a time." Followers have it too. */
+  damageCap: number | null;
   target: boolean;
   hand: HandCard[];
   handHidden: boolean;
@@ -224,7 +234,7 @@ function seatView(
     active: snap.phase !== "terminal" && snap.acting === seat,
     health: p.leader_defense,
     healthMax: p.leader_max,
-    barrier: !!info.has_leader_barrier || p.leader_mods.some((m) => m.damage_cap != null),
+    damageCap: lowest(p.leader_mods.map((m) => m.damage_cap)),
     target: targets.has(leaderRef(seat)),
     handHidden,
     hand: p.hand.map((inst, pos) => {
@@ -253,7 +263,7 @@ function seatView(
         picked: picked.has(ref),
       };
     }),
-    field: p.field.flatMap((inst, slot) => {
+    field: p.field.flatMap((inst: Fielded | null, slot) => {
       if (!inst) return [];
       const ref = fieldRef(seat, slot);
       const about = snap.board[seat].find((b) => b.slot === slot);
@@ -270,13 +280,16 @@ function seatView(
           form: inst.super_evolved ? "super" : inst.evolved ? "evolved" : "base",
           stats: statsOf(inst),
           counter: inst.kind === "follower" ? null : counterOf(inst, earth),
+          sigils: earth != null,
           glow: !attacks ? "none" : followersOnly ? "special" : "ready",
           canEngage: touch.engage.has(ref),
           aiming: aiming === ref,
           target: targets.has(ref),
           picked: picked.has(ref),
           states: fieldStates(inst, about?.cannot_attack_reason === "Cannot attack."),
+          damageCap: inst.damage_cap ?? null,
           abilities: abilitiesOf(inst),
+          attacks: inst.attacks_per_turn ?? 1,
         } satisfies FieldCard,
       ];
     }),
@@ -306,6 +319,11 @@ function seatView(
       faith: c.faith ? p.faith : null,
     })),
   };
+}
+
+function lowest(caps: Array<number | null | undefined>): number | null {
+  const set = caps.filter((n) => n != null);
+  return set.length ? Math.min(...set) : null;
 }
 
 function craftCount(craft: string, p: PlayerState): CraftCount | null {
@@ -358,24 +376,34 @@ function fieldStates(inst: CardInstance, cannotAttack: boolean): FieldState[] {
   return states;
 }
 
-function abilitiesOf(inst: CardInstance): Ability[] {
+/** Triggers that wait on the field for their moment. */
+const WAITING = new Set(["when", "startOfTurn", "endOfTurn", "strike", "followerStrike", "clash"]);
+/** These three can wait in the hand or the deck instead. In the printed text such a line starts with ELSEWHERE. */
+const OPENING: Record<string, RegExp> = {
+  when: /\bwhen(ever)?\b/i,
+  startOfTurn: /\bat the start of\b/i,
+  endOfTurn: /\bat the end of\b/i,
+};
+const ELSEWHERE = /^(Activates in |When you draw this card)/;
+
+function waitsOnField(trigger: string, text: string): boolean {
+  if (!WAITING.has(trigger)) return false;
+  const lines = text.split("\n").filter((line) => OPENING[trigger]?.test(line));
+  return !lines.length || lines.some((line) => !ELSEWHERE.test(line));
+}
+
+function abilitiesOf(inst: Fielded): Ability[] {
   const traits = new Set(inst.traits);
-  const tags = new Set(inst.printed_tags.map((t) => t.toLowerCase()));
-  const text = lookupText(inst.card);
-  const printed = new Set((text.tags ?? []).map((t) => t.toLowerCase()));
+  const tags = new Set(inst.printed_tags);
+  const given = new Set((inst.granted ?? []).map((a) => a.on ?? ""));
+  const { text } = lookupText(inst.card);
   const abilities: Ability[] = [];
   if (traits.has("bane")) abilities.push("bane");
   if (traits.has("drain")) abilities.push("drain");
-  if (tags.has("lastwords") || (inst.granted ?? []).some((a) => a.on === "lastWords")) {
-    abilities.push("lastWords");
-  }
-  if (
-    tags.has("ongoing") ||
-    tags.has("static") ||
-    printed.has("ongoing") ||
-    /ongoing/i.test(text.text)
-  ) {
-    abilities.push("ongoing");
-  }
+  if (tags.has("lastWords") || given.has("lastWords")) abilities.push("lastWords");
+  if ([...tags].some((t) => waitsOnField(t, text)) || [...given].some((t) => WAITING.has(t))) abilities.push("timed");
+  if (tags.has("engage")) abilities.push("engage");
+  if (inst.tribes.includes("earth sigil")) abilities.push("earthSigil");
+  if ((inst.attacks_per_turn ?? 1) > 1) abilities.push("multiAttack");
   return abilities;
 }
