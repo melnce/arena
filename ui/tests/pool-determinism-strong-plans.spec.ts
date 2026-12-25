@@ -101,9 +101,13 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   const served = await page.evaluate(() => window.__arena!.servedStrong());
   expect(served).toBe(SERVED_STRONG);
   expect(served).toContain("plans=24");
-  expect(served).toContain("planw=16");
+  expect(served).toContain("planw=4");
   expect(served).toContain("rounds=2");
-  expect(served).toContain("roundw=256");
+  expect(served).toContain("roundw=32");
+  expect(served).toContain("endw=1024");
+  expect(served).toContain("endp=12");
+  expect(served).toContain("endcost=0.001");
+  expect(served).toContain("endpk=4");
   expect(served).toContain("roundp=24");
   expect(served).toContain("roundown=0.4");
   expect(served).toContain("endpts=h0-endpts-v4");

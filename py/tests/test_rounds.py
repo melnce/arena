@@ -51,6 +51,25 @@ def test_parse_rounds_keys(root):
         "roundbot=h0-quick-v1,planadapt=1"
     )
     assert adapted is not None
+    adapted2 = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v5,planadapt=2"
+    )
+    assert "planadapt=2" in adapted2.spec()
+    with pytest.raises(Exception, match="endpk"):
+        arena.Bot("h0:endpk=4")
+    with pytest.raises(Exception, match="pnet"):
+        arena.Bot(
+            "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+            "roundbot=h0-quick-v1,endpk=4"
+        )
+    with pytest.raises(Exception, match="endpk"):
+        arena.Bot("h0:endpk=257")
+    with_pk = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v5,endpk=4"
+    )
+    assert "endpk=4" in with_pk.spec()
     with pytest.raises(Exception, match="rounds"):
         arena.Bot("h0:alloc=world,plans=8,planw=8,planfirst=1")
     with pytest.raises(Exception, match="roundbot"):

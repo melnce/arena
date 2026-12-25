@@ -6,8 +6,10 @@ import { expect, test } from "@playwright/test";
 import {
   FORMER_SERVED_MAX_BESTOF,
   FORMER_SERVED_MAX_PLANS,
+  FORMER_SERVED_MAX_OKCHECK,
   FORMER_SERVED_MAX_RACE,
   FORMER_SERVED_STRONG_OCUT,
+  FORMER_SERVED_STRONG_OKCHECK,
   FORMER_SERVED_STRONG_PLANS,
   FORMER_SERVED_STRONG_RACE,
 } from "../src/policy-labels.ts";
@@ -517,3 +519,80 @@ test("okcheck ± browser 8-worker times (Full/Max)", async ({ page }) => {
   }
   console.log(lines.join("\n"));
 });
+
+const endTimes = process.env.END_TIMES === "1";
+const END_TABLE = "/tmp/end-times/table.txt";
+const END_LOG = "/tmp/end-times/rows.jsonl";
+
+test("games-to-the-end vs PR #273 browser 8-worker times (Full/Max)", async ({ page }) => {
+  test.skip(!endTimes, "set END_TIMES=1");
+  test.setTimeout(14_400_000);
+  const { strong, max } = readServeSpecs();
+  const rows: Array<{ name: string; policy: string }> = [
+    { name: "Full former", policy: FORMER_SERVED_STRONG_OKCHECK },
+    { name: "Full now", policy: strong },
+    { name: "Max former", policy: FORMER_SERVED_MAX_OKCHECK },
+    { name: "Max now", policy: max },
+  ].filter((row) => {
+    const want = process.env.END_SPECS;
+    if (!want) return true;
+    return want
+      .split(",")
+      .map((s) => s.trim())
+      .includes(row.name);
+  });
+  const sample = loadTurns()
+    .map((t) => ({ t, cap: loadCap(t) }))
+    .filter((x): x is { t: Turn; cap: NonNullable<ReturnType<typeof loadCap>> } => x.cap != null)
+    .slice(0, 8);
+  expect(sample.length, "need 8 max-speed-turns captures").toBeGreaterThanOrEqual(8);
+  fs.mkdirSync("/tmp/end-times", { recursive: true });
+  fs.writeFileSync(END_LOG, "");
+  const lines: string[] = [
+    `games-to-the-end browser 8w (${sample.length} forest turns, nproc=${os.cpus().length}): s/turn mean/longest`,
+  ];
+  await bootLive(page, 8);
+  await page.evaluate(() => {
+    window.__arena!.resetMaxTurnGuard();
+    const t0 = Date.now();
+    window.__arena!.setMaxTurnGuardClock(() => t0);
+  });
+  for (const row of rows) {
+    const secs: number[] = [];
+    for (const { t, cap } of sample) {
+      const pos = {
+        seed: String(cap.seed),
+        deckA: cap.deckA,
+        deckB: cap.deckB,
+        first: cap.first,
+        actions: (cap.actions as unknown[]).slice(0, t.start_ply),
+        botSeed: botSeedAtPly(cap, t.bot, t.start_ply),
+      };
+      const body = await bodyFromLog(page, pos);
+      const out = await page.evaluate(
+        async ({ body: b, policy: pol, seed, side }) => {
+          const t0 = performance.now();
+          const played = await window.__arena!.benchPlayBotTurn(b, pol, seed, 8, side);
+          return { ms: performance.now() - t0, n: played.decisions.length };
+        },
+        { body, policy: row.policy, seed: pos.botSeed, side: t.bot },
+      );
+      expect(out.n, `${row.name} ${t.path} t${t.turn} decisions`).toBeGreaterThan(0);
+      const s = out.ms / 1000;
+      secs.push(s);
+      fs.appendFileSync(
+        END_LOG,
+        JSON.stringify({ spec: row.name, path: t.path, turn: t.turn, decisions: out.n, s }) + "\n",
+      );
+      console.log(`${row.name} t${t.turn} ${out.n}ply ${s.toFixed(3)}s`);
+    }
+    const mean = secs.reduce((a, b) => a + b, 0) / secs.length;
+    const longest = Math.max(...secs);
+    const line = `${row.name.padEnd(12)}  mean=${mean.toFixed(3)}s longest=${longest.toFixed(3)}s`;
+    lines.push(line);
+    fs.writeFileSync(END_TABLE, lines.join("\n") + "\n");
+    console.log(line);
+  }
+  console.log(lines.join("\n"));
+});
+

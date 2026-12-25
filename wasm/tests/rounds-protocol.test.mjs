@@ -234,7 +234,13 @@ let cheapServedMax = null;
   const servedStrong = strongM[1];
   assert.equal(specPlans(servedStrong), 24, "served Full must parse plans=24");
   assert.match(servedStrong, /rounds=2/);
-  assert.match(servedStrong, /roundw=256/);
+  assert.match(servedStrong, /roundw=32/);
+  assert.match(servedStrong, /nodes=8000/);
+  assert.match(servedStrong, /planw=4/);
+  assert.match(servedStrong, /endw=1024/);
+  assert.match(servedStrong, /endp=12/);
+  assert.match(servedStrong, /endcost=0.001/);
+  assert.match(servedStrong, /endpk=4/);
   assert.match(servedStrong, /roundp=24/);
   assert.match(servedStrong, /roundown=0.4/);
   assert.match(servedStrong, /endpts=h0-endpts-v4/);
@@ -267,10 +273,14 @@ let cheapServedMax = null;
   const servedMax = maxM[1];
   assert.equal(specPlans(servedMax), 24, "served Max must parse plans=24");
   assert.match(servedMax, /rounds=2/);
-  assert.match(servedMax, /roundw=1024/);
-  assert.match(servedMax, /nodes=256000/);
+  assert.match(servedMax, /roundw=32/);
+  assert.match(servedMax, /nodes=64000/);
   assert.match(servedMax, /k=4/);
-  assert.match(servedMax, /endw=512/);
+  assert.match(servedMax, /planw=4/);
+  assert.match(servedMax, /endw=4096/);
+  assert.match(servedMax, /endp=16/);
+  assert.match(servedMax, /endcost=0.0003/);
+  assert.match(servedMax, /endpk=4/);
   assert.match(servedMax, /roundline=1/);
   assert.match(servedMax, /endpts=h0-endpts-v4/);
   assert.match(servedMax, /hand=h0-hand-v2/);
@@ -294,6 +304,8 @@ let cheapServedMax = null;
     plans: "8",
     planw: "4",
     planpol: "2",
+    endw: "16",
+    endp: "2",
     tkill: "0",
     tkroll: "0",
     hbcheck: "0",

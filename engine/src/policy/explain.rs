@@ -355,6 +355,9 @@ pub struct RoundsEndExplain {
     pub worlds: u32,
     /// Why the stage stopped: `one`, `worlds`, or `guard`.
     pub stopped: String,
+    /// The enemy's first answer in these games searched for kills (kill-aware games).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub deep: bool,
 }
 
 /// Per-decision `plans` explain payload.

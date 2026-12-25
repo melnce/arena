@@ -419,10 +419,12 @@ pub fn planadapt_split<'a>(
     plan: &'a [Action],
     me: PlayerId,
     illegal_ends: bool,
+    chance: bool,
 ) -> Option<&'a [Action]> {
     let turn = pos.turn;
     let deck0 = pos.player(me).deck.len();
     for (n, m) in plan.iter().enumerate() {
+        let roll0 = pos.rng.fingerprint();
         if pos.winner.is_some() || matches!(pos.phase, Phase::Terminal) {
             return None;
         }
@@ -458,7 +460,7 @@ pub fn planadapt_split<'a>(
             && !matches!(pos.phase, Phase::Terminal)
             && acting_player(pos) == me
             && pos.turn == turn;
-        if on && pos.player(me).deck.len() < deck0 {
+        if on && (pos.player(me).deck.len() < deck0 || (chance && pos.rng.fingerprint() != roll0)) {
             let more = legal_actions(db, pos)
                 .iter()
                 .any(|a| !matches!(a, Action::EndTurn));
@@ -488,7 +490,14 @@ pub fn apply_plan_adapt(
         apply_plan(db, pos, plan, me, h.plans_sabotage_illegal_ends);
         return false;
     }
-    let Some(rest) = planadapt_split(db, pos, plan, me, h.plans_sabotage_illegal_ends) else {
+    let Some(rest) = planadapt_split(
+        db,
+        pos,
+        plan,
+        me,
+        h.plans_sabotage_illegal_ends,
+        h.planadapt_chance && !h.planadapt_sabotage_no_chance,
+    ) else {
         return false;
     };
     let mut other = pos.clone();

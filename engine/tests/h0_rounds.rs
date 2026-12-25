@@ -9,17 +9,17 @@ use std::time::Instant;
 use arena_engine::policy::SearchStats;
 use arena_engine::{
     acting_player, apply, apply_neutral, apply_plan, apply_plan_adapt, builtin_endpts_quick,
-    builtin_endpts_v2, continuation_value, continuation_value_end, deal_plan_world,
-    deal_round_world, decode_engine_action, endpts_phase, forced_lethal_det, from_neutral, hash,
-    kill_det, kill_roll, legal_actions, load_endpts, mix_seed, new_game, own_part, own_word,
-    pack_end, plan_end_value, plan_seed_from_decision_seed, planadapt_seed, planadapt_split,
-    plans_look_world, play_quick_turn, policy_rng, random_policy_json, rounds_look_world,
-    score_continuation, score_half_turn, take_count_look_adapted_calls, to_neutral, unpack_end,
-    world, Action, AnyPolicy, AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal,
-    GameConfig, H0Job, JobStep, LethalVerdict, NeutralAction, Phase, PlanPair, PlansExplain,
-    PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome, BUILTIN_QUICK_NAME,
-    BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, END_WORLD, H0, MAX_ACTIONS, MAX_TURNS,
-    PLANADAPT_LOOK_SALT, ROUND_CLIP,
+    builtin_endpts_v2, continuation_end_game, continuation_value, continuation_value_end,
+    deal_plan_world, deal_round_world, decode_engine_action, endpts_phase, forced_lethal_det,
+    from_neutral, hash, kill_det, kill_roll, legal_actions, load_endpts, mix_seed, new_game,
+    own_part, own_word, pack_end, plan_end_value, plan_seed_from_decision_seed, planadapt_seed,
+    planadapt_split, plans_look_world, play_quick_turn, policy_rng, random_policy_json,
+    rounds_look_world, score_continuation, score_half_turn, take_count_look_adapted_calls,
+    to_neutral, unpack_end, world, Action, AnyPolicy, AttackTarget, CardDb, CardId, EndptsTable,
+    First, FirstLegal, GameConfig, H0Job, JobStep, LethalVerdict, NeutralAction, Phase, PlanPair,
+    PlansExplain, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
+    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, END_DEEP, END_WORLD, H0,
+    MAX_ACTIONS, MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -287,6 +287,39 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(!def_ok_spec.contains("okcheck="), "{def_ok_spec}");
     assert!(!def_ok_spec.contains("oknodes="), "{def_ok_spec}");
     assert!(!def_ok_spec.contains("oknear="), "{def_ok_spec}");
+    let err = AnyPolicy::parse_spec("h0:endpk=4").unwrap_err();
+    assert!(
+        err.contains("rounds") || err.contains("plans") || err.contains("roundbot"),
+        "{err}"
+    );
+    let err = AnyPolicy::parse_spec(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},endpk=4"
+    ))
+    .unwrap_err();
+    assert!(err.contains("endpk needs a roundbot with pnet="), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endpk=257").unwrap_err();
+    assert!(err.contains("endpk"), "{err}");
+    let on_pk =
+        parse_h0("h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v5,endpk=4");
+    assert_eq!(on_pk.endpk, 4);
+    let printed_pk = AnyPolicy::H0(on_pk).spec();
+    assert!(printed_pk.contains("endpk=4"), "{printed_pk}");
+    let def_pk =
+        parse_h0("h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v5,endpk=0");
+    assert!(!AnyPolicy::H0(def_pk).spec().contains("endpk="));
+    let adapt2 = parse_h0(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v5,planadapt=2",
+    );
+    assert!(adapt2.planadapt);
+    assert!(adapt2.planadapt_chance);
+    let printed_a2 = AnyPolicy::H0(adapt2).spec();
+    assert!(printed_a2.contains("planadapt=2"), "{printed_a2}");
+    let adapt1 = parse_h0(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v5,planadapt=1",
+    );
+    assert!(adapt1.planadapt);
+    assert!(!adapt1.planadapt_chance);
+    assert!(AnyPolicy::H0(adapt1).spec().contains("planadapt=1"));
 }
 
 struct Case {
@@ -561,6 +594,8 @@ fn strip_follow_keys(spec: &str) -> String {
                 && key != "okcheck"
                 && key != "oknodes"
                 && key != "oknear"
+                && key != "endpk"
+                && key != "endcost"
         })
         .collect::<Vec<_>>()
         .join(",")
@@ -2215,9 +2250,15 @@ fn roundk_native_equals_job() {
 /// `cargo test --release --test h0_plan_lines -- --ignored`,
 /// `cargo test --release --test h0_serve_v108 -- --ignored`.
 /// Slow job of the owner position: `okcheck_owner_position_job_agrees` (ignored in CI).
-const SERVED_STRONG_NOW: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32";
+const SERVED_STRONG_NOW: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
 /// `py/serve.py` `DEFAULT_MAX` (same slow-test hand-run note as `SERVED_STRONG_NOW` above).
-const SERVED_MAX_NOW: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8,okcheck=32";
+const SERVED_MAX_NOW: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=4096,endp=16,okcheck=32,endcost=0.0003,endpk=4";
+/// Full strength as served in PR #273 (kill check, no games to the end).
+const FORMER_SERVED_STRONG_OKCHECK: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32";
+/// Max as served in PR #273.
+const FORMER_SERVED_MAX_OKCHECK: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8,okcheck=32";
+/// Full strength as served in PR #267 (policy-network race, no kill check).
+const FORMER_SERVED_STRONG_RACE: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8";
 
 fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
     let spec = spec.trim();
@@ -2271,6 +2312,8 @@ fn cheap_served_rounds() -> String {
         "roundgrow",
         "endw",
         "endp",
+        "endcost",
+        "endpk",
     ] {
         s = drop_h0_key(&s, key);
     }
@@ -2723,7 +2766,7 @@ fn find_drawing_plan(
             for w in 0..8u32 {
                 let mut pos =
                     deal_plan_world(&h, &case.state, me, plan_seed, w, None, false, None, None);
-                if planadapt_split(db, &mut pos, &plan, me, false).is_some() {
+                if planadapt_split(db, &mut pos, &plan, me, false, false).is_some() {
                     return Some((
                         Case {
                             label: case.label.clone(),
@@ -2801,7 +2844,7 @@ fn planadapt_look_matches_formula() {
             None,
         );
         let mut split = pos.clone();
-        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false) else {
+        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false, false) else {
             let mut got = pos.clone();
             let took = apply_plan_adapt(
                 &judge,
@@ -2901,7 +2944,7 @@ fn planadapt_same_prefix_same_b() {
             None,
         );
         let mut split = dealt.clone();
-        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false) else {
+        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false, false) else {
             continue;
         };
         let prefix_len = plan.len() - rest.len();
@@ -2916,7 +2959,7 @@ fn planadapt_same_prefix_same_b() {
         );
         let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
         let mut split_alt = dealt.clone();
-        let some_alt = planadapt_split(&db, &mut split_alt, &plan_alt, me, false);
+        let some_alt = planadapt_split(&db, &mut split_alt, &plan_alt, me, false, false);
         assert!(
             some_alt.is_some(),
             "{} world {w} alt did not split",
@@ -3070,7 +3113,7 @@ fn planadapt_sabotage() {
                     deal_plan_world(&h, &case.state, me, plan_seed, w, None, false, None, None);
                 let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
                 let mut split = dealt.clone();
-                if planadapt_split(&db, &mut split, &plan, me, false).is_none() {
+                if planadapt_split(&db, &mut split, &plan, me, false, false).is_none() {
                     continue;
                 }
                 splits += 1;
@@ -3219,7 +3262,10 @@ fn served_strong_threads_job_agree() {
     assert_eq!(h.determinizations, 4);
     assert_eq!(h.plans, 24);
     assert_eq!(h.roundp, 24);
-    assert_eq!(h.roundw, 256);
+    assert_eq!(h.roundw, 32);
+    assert_eq!(h.endw, 1024);
+    assert_eq!(h.endp, 12);
+    assert_eq!(h.endpk, 4);
     assert!(!h.planadapt);
     assert!(h.roundline);
     assert!(h.planfirst);
@@ -3234,18 +3280,7 @@ fn served_strong_threads_job_agree() {
             continue;
         }
         n += 1;
-        let t1 = decide(spec, &db, case, false, 1);
-        let t8 = decide(spec, &db, case, false, 8);
-        assert_eq!(t8.idx, t1.idx, "{} threads=8", case.label);
-        let native = play_own_turn_indices(spec, &db, &case.state, case.seed, None);
-        assert_eq!(
-            native.first().copied(),
-            Some(t1.idx),
-            "{} native first action",
-            case.label
-        );
-        let job = play_own_turn_indices(spec, &db, &case.state, case.seed, Some(8));
-        assert_eq!(job, native, "{} job vs native turn", case.label);
+        assert_okcheck_native_job(&case.label, spec, &db, &case.state, case.seed);
         if n >= 10 {
             break;
         }
@@ -5494,18 +5529,20 @@ fn one_end_game_vs_continuation_times() {
 /// Cheap string as in PR #267 (`policy_net::cheap_served_policy`): keep `depth=10` so the
 /// look actually runs. `cheap_served_now` sets `depth=1` (OnePly) and skips plans.
 fn cheap_okcheck(spec: &str) -> String {
-    patch_h0_keys(
-        spec,
-        &[
-            ("nodes", "2000"),
-            ("threads", "1"),
-            ("roundw", "16"),
-            ("plans", "8"),
-            ("planw", "4"),
-            ("planpol", "2"),
-            ("okcheck", "32"),
-        ],
-    )
+    let mut pairs = vec![
+        ("nodes", "2000"),
+        ("threads", "1"),
+        ("roundw", "16"),
+        ("plans", "8"),
+        ("planw", "4"),
+        ("planpol", "2"),
+        ("okcheck", "32"),
+    ];
+    if spec.contains("endw=") {
+        pairs.push(("endw", "16"));
+        pairs.push(("endp", "2"));
+    }
+    patch_h0_keys(spec, &pairs)
 }
 
 fn f32_bits_json(v: Option<&Value>) -> Option<u32> {
@@ -5515,6 +5552,7 @@ fn f32_bits_json(v: Option<&Value>) -> Option<u32> {
 type OkcheckFp = (
     Option<(u32, u32, u32, u32)>,
     Vec<(Option<String>, Option<u32>, u32, Option<u32>, u32)>,
+    Option<(u32, u32, String, bool)>,
 );
 
 fn cand_okcheck_fp(pe: &Value) -> OkcheckFp {
@@ -5546,7 +5584,18 @@ fn cand_okcheck_fp(pe: &Value) -> OkcheckFp {
             )
         })
         .collect();
-    (kills, cands)
+    let end = pe.get("rounds").and_then(|r| r.get("end")).map(|e| {
+        (
+            e.get("games").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+            e.get("worlds").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+            e.get("stopped")
+                .and_then(|s| s.as_str())
+                .unwrap_or("")
+                .to_string(),
+            e.get("deep").and_then(|d| d.as_bool()).unwrap_or(false),
+        )
+    });
+    (kills, cands, end)
 }
 
 fn drive_job_explain(
@@ -5801,13 +5850,13 @@ fn unseen_forced_kills(
 fn okcheck_owner_position_avoids_certain_kill() {
     let db = load_db();
     let case = owner_okcheck_case(&db);
-    let off = drop_h0_key(SERVED_STRONG_NOW, "okcheck");
-    let on = patch_h0_keys(SERVED_STRONG_NOW, &[("okcheck", "32")]);
-    let d_off = decide(&off, &db, &case, true, 8);
+    let off = FORMER_SERVED_STRONG_RACE;
+    let on = SERVED_STRONG_NOW;
+    let d_off = decide(off, &db, &case, true, 8);
     let pe_off: Value =
         serde_json::from_str(d_off.plans_json.as_ref().expect("explain")).expect("pe off");
     let plan_off = chosen_plan_actions(&db, &case.state, &pe_off);
-    let h_off = parse_h0(&off);
+    let h_off = parse_h0(off);
     let other = plan_seed_from_decision_seed(case.seed).wrapping_add(1);
     let n_off = unseen_forced_kills(&db, &h_off, &case.state, &plan_off, other, 32);
     assert!(
@@ -5816,11 +5865,11 @@ fn okcheck_owner_position_avoids_certain_kill() {
         case.label
     );
 
-    let d_on = decide(&on, &db, &case, true, 8);
+    let d_on = decide(on, &db, &case, true, 8);
     let pe_on: Value =
         serde_json::from_str(d_on.plans_json.as_ref().expect("explain")).expect("pe on");
     let plan_on = chosen_plan_actions(&db, &case.state, &pe_on);
-    let h_on = parse_h0(&on);
+    let h_on = parse_h0(on);
     let n_on = unseen_forced_kills(&db, &h_on, &case.state, &plan_on, other, 32);
     assert!(
         n_on <= 1,
@@ -5828,7 +5877,7 @@ fn okcheck_owner_position_avoids_certain_kill() {
         case.label
     );
 
-    let mut h_sab = parse_h0(&on);
+    let mut h_sab = parse_h0(on);
     h_sab.okcheck_sabotage_never = true;
     h_sab.threads = 8;
     h_sab.arm_explain();
@@ -5856,6 +5905,450 @@ fn okcheck_owner_position_avoids_certain_kill() {
 fn okcheck_owner_position_job_agrees() {
     let db = load_db();
     let case = owner_okcheck_case(&db);
-    let spec = patch_h0_keys(SERVED_STRONG_NOW, &[("okcheck", "32")]);
-    assert_okcheck_native_job(&case.label, &spec, &db, &case.state, case.seed);
+    let spec = SERVED_STRONG_NOW;
+    assert_okcheck_native_job(&case.label, spec, &db, &case.state, case.seed);
+}
+
+fn capture_first_bot_turn(db: &CardDb, path: &Path, turn: u32) -> Case {
+    let cap = load_json(path);
+    let human = match cap["humanSide"].as_str() {
+        Some("b") | Some("B") => PlayerId::B,
+        _ => PlayerId::A,
+    };
+    let bot = human.opponent();
+    let n_actions = cap["actions"].as_array().expect("actions").len();
+    let mut last_ok = 0usize;
+    let mut mains = Vec::new();
+    for ply in 0..=n_actions {
+        let Some(st) = replay_capture(db, &cap, ply) else {
+            continue;
+        };
+        last_ok = ply;
+        if matches!(st.phase, Phase::Main) && acting_player(&st) == bot {
+            mains.push((ply, st.turn));
+            if st.turn == turn {
+                return Case {
+                    label: format!(
+                        "{}-t{turn}-ply{ply}",
+                        path.file_stem().unwrap().to_string_lossy()
+                    ),
+                    state: st,
+                    seed: policy_seed(&cap, ply),
+                };
+            }
+        }
+    }
+    panic!(
+        "{}: no main-phase bot decision in turn {turn} (last_ok_ply={last_ok}/{n_actions}, bot_mains={mains:?})",
+        path.display()
+    );
+}
+
+fn mean_close(got: f32, want: f32, eps: f32) -> bool {
+    (got - want).abs() <= eps
+}
+
+fn enemy_loss_end_games(
+    spec: &str,
+    db: &CardDb,
+    origin: &State,
+    plan: &[Action],
+    plan_seed: u64,
+    deep: bool,
+    sabotage: bool,
+) -> u32 {
+    let mut judge = parse_h0(spec);
+    judge.end_sabotage_ignore_deep = sabotage;
+    let mut quick = judge.take_nested_roundbot().expect("roundbot");
+    let me = acting_player(origin);
+    let mut n = 0u32;
+    for w in 0..32u32 {
+        let world = END_WORLD + w + if deep { END_DEEP } else { 0 };
+        let (_x, z, ended, _) = continuation_end_game(
+            &judge, &mut quick, db, origin, me, plan, plan_seed, world, None, None,
+        );
+        if ended && z < 0.0 {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// PR #273 Full string (no `endw`): native threads 1 = 8 and job workers 1 = 8.
+#[cfg_attr(debug_assertions, ignore = "release: former okcheck Full native=job")]
+#[test]
+fn former_okcheck_full_native_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    let spec = cheap_okcheck(FORMER_SERVED_STRONG_OKCHECK);
+    let h = parse_h0(&spec);
+    assert_eq!(h.okcheck, 32);
+    assert_eq!(h.endw, 0);
+    assert_eq!(h.endpk, 0);
+    assert!(!h.planadapt_chance);
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        if legal_actions(&db, &case.state).len() < 2 {
+            continue;
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let probe = decide(
+            &spec,
+            &db,
+            &Case {
+                label: case.label.clone(),
+                state: case.state.clone(),
+                seed,
+            },
+            true,
+            1,
+        );
+        let Some(js) = probe.plans_json.as_ref() else {
+            continue;
+        };
+        let pe: Value = serde_json::from_str(js).expect("pe");
+        if pe.get("rounds").is_none() {
+            continue;
+        }
+        n += 1;
+        assert_okcheck_native_job(
+            &format!("former {}", case.label),
+            &spec,
+            &db,
+            &case.state,
+            seed,
+        );
+        if n >= 10 {
+            break;
+        }
+    }
+    assert!(n >= 10, "need 10 recorded positions, got {n}");
+}
+
+#[test]
+fn former_okcheck_strings_parse_without_endpk() {
+    let full = parse_h0(FORMER_SERVED_STRONG_OKCHECK);
+    assert_eq!(full.endw, 0);
+    assert_eq!(full.endpk, 0);
+    assert!(!full.planadapt);
+    assert!(!full.planadapt_chance);
+    assert!(!AnyPolicy::H0(full).spec().contains("endpk="));
+    let max = parse_h0(FORMER_SERVED_MAX_OKCHECK);
+    assert_eq!(max.endw, 512);
+    assert_eq!(max.endp, 8);
+    assert_eq!(max.endpk, 0);
+    assert!(!max.planadapt_chance);
+    assert!(!AnyPolicy::H0(max).spec().contains("endpk="));
+}
+
+/// `planadapt=1` is bit-identical to omitting the key.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt=1 vs off")]
+#[test]
+fn planadapt_1_matches_omitted() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 8);
+    let off = cheap_okcheck(SERVED_STRONG_NOW);
+    let on = patch_h0_keys(&off, &[("planadapt", "1")]);
+    assert!(parse_h0(&on).planadapt);
+    assert!(!parse_h0(&on).planadapt_chance);
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        if legal_actions(&db, &case.state).len() < 2 {
+            continue;
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let a = decide(
+            &off,
+            &db,
+            &Case {
+                label: case.label.clone(),
+                state: case.state.clone(),
+                seed,
+            },
+            true,
+            1,
+        );
+        let b = decide(
+            &on,
+            &db,
+            &Case {
+                label: case.label.clone(),
+                state: case.state.clone(),
+                seed,
+            },
+            true,
+            1,
+        );
+        assert_eq!(a.idx, b.idx, "{} action", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        let pa: Value = serde_json::from_str(a.plans_json.as_ref().expect("pe")).expect("a");
+        let pb: Value = serde_json::from_str(b.plans_json.as_ref().expect("pe")).expect("b");
+        assert_eq!(
+            cand_okcheck_fp(&pa),
+            cand_okcheck_fp(&pb),
+            "{} cands",
+            case.label
+        );
+        n += 1;
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 positions, got {n}");
+}
+
+#[test]
+fn endpk_restores_quick_bot_pk_after_choose() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 4);
+    let spec = cheap_okcheck(SERVED_STRONG_NOW);
+    let mut judge = parse_h0(&spec);
+    assert_eq!(judge.endpk, 4);
+    let mut quick = judge.take_nested_roundbot().expect("roundbot");
+    let pk0 = quick.pk;
+    let case = cases
+        .iter()
+        .find(|c| !matches!(c.state.phase, Phase::Mulligan { .. }))
+        .expect("non-mulligan");
+    let me = acting_player(&case.state);
+    let legal = legal_actions(&db, &case.state);
+    let plan = vec![legal[0].clone()];
+    let _ = continuation_end_game(
+        &judge,
+        &mut quick,
+        &db,
+        &case.state,
+        me,
+        &plan,
+        1,
+        END_WORLD,
+        None,
+        None,
+    );
+    assert_eq!(quick.pk, pk0);
+}
+
+/// New Full + cheap Full: native = job on recorded positions, owner, and kill-aware capture.
+/// `plan_lines_positions.txt` has only four POSITION blocks, so identity uses the same
+/// recorded review fixtures as PR #273.
+#[cfg_attr(debug_assertions, ignore = "release: Full/cheap native=job")]
+#[test]
+fn served_now_cheap_and_full_native_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    let cheap = cheap_okcheck(SERVED_STRONG_NOW);
+    let h = parse_h0(&cheap);
+    assert_eq!(h.roundw, 16);
+    assert_eq!(h.endw, 16);
+    assert_eq!(h.endpk, 4);
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        if legal_actions(&db, &case.state).len() < 2 {
+            continue;
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let probe = decide(
+            &cheap,
+            &db,
+            &Case {
+                label: case.label.clone(),
+                state: case.state.clone(),
+                seed,
+            },
+            true,
+            1,
+        );
+        let Some(js) = probe.plans_json.as_ref() else {
+            continue;
+        };
+        let pe: Value = serde_json::from_str(js).expect("pe");
+        if pe.get("rounds").is_none() {
+            continue;
+        }
+        n += 1;
+        assert_okcheck_native_job(
+            &format!("cheap {}", case.label),
+            &cheap,
+            &db,
+            &case.state,
+            seed,
+        );
+        if n >= 10 {
+            break;
+        }
+    }
+    assert!(n >= 10, "need 10 recorded positions, got {n}");
+}
+
+#[test]
+#[ignore = "kill-aware capture Full/Max native=job"]
+fn end_deep_capture_native_job_and_flag() {
+    let db = load_db();
+    let path = crate_dir().join("tests/data/end_deep_capture.json");
+    let case = capture_first_bot_turn(&db, &path, 8);
+    for spec in [SERVED_STRONG_NOW, SERVED_MAX_NOW] {
+        let d = decide(spec, &db, &case, true, 8);
+        let pe: Value = serde_json::from_str(d.plans_json.as_ref().expect("explain")).expect("pe");
+        let deep = pe
+            .pointer("/rounds/end/deep")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        assert!(deep, "{} {} end.deep", case.label, spec);
+    }
+    assert_okcheck_native_job(&case.label, SERVED_STRONG_NOW, &db, &case.state, case.seed);
+}
+
+/// Dangerous PR #267 line: kill-aware games see the enemy kill; ordinary ones often miss it.
+#[test]
+#[ignore = "kill-aware games on owner line"]
+fn kill_aware_games_see_owner_certain_kill() {
+    let db = load_db();
+    let case = owner_okcheck_case(&db);
+    let d = decide(FORMER_SERVED_STRONG_RACE, &db, &case, true, 8);
+    let pe: Value = serde_json::from_str(d.plans_json.as_ref().expect("explain")).expect("pe");
+    let plan = chosen_plan_actions(&db, &case.state, &pe);
+    let mut h = parse_h0(FORMER_SERVED_STRONG_RACE);
+    h.arm_explain();
+    h.threads = 8;
+    let legal = legal_actions(&db, &case.state);
+    let mut rng = policy_rng(case.seed);
+    let _ = h.choose(&db, &case.state, &legal, &mut rng);
+    let plan_seed = h.last_plan_seed();
+    let n_deep = enemy_loss_end_games(
+        SERVED_STRONG_NOW,
+        &db,
+        &case.state,
+        &plan,
+        plan_seed,
+        true,
+        false,
+    );
+    let n_ord = enemy_loss_end_games(
+        SERVED_STRONG_NOW,
+        &db,
+        &case.state,
+        &plan,
+        plan_seed,
+        false,
+        false,
+    );
+    assert!(
+        n_deep >= 28,
+        "kill-aware: enemy wins in {n_deep}/32 (want ≥28, measured 31)"
+    );
+    assert!(
+        n_ord <= 22,
+        "ordinary: enemy wins in {n_ord}/32 (want ≤22, measured 15)"
+    );
+    let n_sab = enemy_loss_end_games(
+        SERVED_STRONG_NOW,
+        &db,
+        &case.state,
+        &plan,
+        plan_seed,
+        true,
+        true,
+    );
+    assert!(
+        n_sab <= 22,
+        "sabotage ignore END_DEEP: enemy wins in {n_sab}/32 (want ≤22 so the switch is live)"
+    );
+}
+
+/// `planadapt=2` splits after a random-hit missile; `planadapt=1` does not.
+#[test]
+#[ignore = "planadapt=2 missile capture"]
+fn planadapt_2_missile_look_and_race() {
+    let db = load_db();
+    let path = crate_dir().join("tests/data/planadapt_chance_capture.json");
+    let cap = load_json(&path);
+    let st = replay_capture(&db, &cap, 73).expect("replay 73");
+    assert_eq!(st.turn, 7, "turn after 73 actions");
+    assert_eq!(acting_player(&st), PlayerId::A);
+    let case = Case {
+        label: "missile-ply73".into(),
+        state: st,
+        seed: 6,
+    };
+    let spec1 = patch_h0_keys(SERVED_STRONG_NOW, &[("planadapt", "1")]);
+    let spec2 = patch_h0_keys(SERVED_STRONG_NOW, &[("planadapt", "2")]);
+    let d1 = decide(&spec1, &db, &case, true, 8);
+    let d2 = decide(&spec2, &db, &case, true, 8);
+    let pe1: Value = serde_json::from_str(d1.plans_json.as_ref().expect("pe1")).expect("pe1");
+    let pe2: Value = serde_json::from_str(d2.plans_json.as_ref().expect("pe2")).expect("pe2");
+    let c1 = pe1
+        .get("candidates")
+        .and_then(|c| c.as_array())
+        .expect("c1");
+    let c2 = pe2
+        .get("candidates")
+        .and_then(|c| c.as_array())
+        .expect("c2");
+    assert_eq!(c1.len(), 74, "planadapt=1 n cands");
+    assert_eq!(c2.len(), 74, "planadapt=2 n cands");
+    let m1 = c1.get(1).expect("cand 1");
+    let m2 = c2.get(1).expect("cand 1");
+    assert!(
+        m1.to_string().contains("90031310") || m2.to_string().contains("90031310"),
+        "candidate 1 should play a missile"
+    );
+    let look1 = m1.get("mean").and_then(|v| v.as_f64()).expect("look 1") as f32;
+    let look2 = m2.get("mean").and_then(|v| v.as_f64()).expect("look 2") as f32;
+    assert!(
+        mean_close(look1, -80.0, 0.05),
+        "planadapt=1 missile look mean {look1} want -80.0"
+    );
+    assert!(
+        mean_close(look2, -47.7, 0.2),
+        "planadapt=2 missile look mean {look2} want -47.7"
+    );
+    let round2 = m2
+        .get("round_mean")
+        .and_then(|v| v.as_f64())
+        .expect("round 2") as f32;
+    let n2 = m2.get("round_count").and_then(|v| v.as_u64()).unwrap_or(0);
+    assert_eq!(n2, 32, "planadapt=2 round_count");
+    assert!(
+        mean_close(round2, -42.75, 0.2),
+        "planadapt=2 round_mean {round2} want -42.75"
+    );
+
+    let mut h_sab = parse_h0(&spec2);
+    h_sab.planadapt_sabotage_no_chance = true;
+    h_sab.threads = 8;
+    h_sab.arm_explain();
+    let legal = legal_actions(&db, &case.state);
+    let mut rng = policy_rng(case.seed);
+    let _ = h_sab.choose(&db, &case.state, &legal, &mut rng);
+    let pe_sab = serde_json::to_value(
+        h_sab
+            .take_explain()
+            .and_then(|r| r.plans)
+            .expect("sabotage explain"),
+    )
+    .expect("sab json");
+    let c_sab = pe_sab
+        .get("candidates")
+        .and_then(|c| c.as_array())
+        .expect("c sab");
+    let m_sab = c_sab.get(1).expect("sab cand 1");
+    let look_sab = m_sab
+        .get("mean")
+        .and_then(|v| v.as_f64())
+        .expect("look sab") as f32;
+    assert!(
+        mean_close(look_sab, -80.0, 0.05),
+        "sabotage no-chance look mean {look_sab} want -80.0 so the switch is live"
+    );
+
+    assert_okcheck_native_job(&case.label, &spec2, &db, &case.state, case.seed);
 }
