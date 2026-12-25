@@ -3,6 +3,7 @@
 pub(crate) mod bestof;
 pub(crate) mod plans;
 pub(crate) mod planvar;
+pub(crate) mod roundend;
 pub(crate) mod rounds;
 
 use std::collections::HashMap;
@@ -1168,6 +1169,7 @@ pub struct H0Job {
     var_look: Option<plans::JobLook>,
     last_rounds: Option<rounds::RoundsResult>,
     var_chosen: Option<usize>,
+    end: Option<roundend::JobEnd>,
 }
 
 fn encode_plan_lists(plans: &[Vec<Action>]) -> Vec<Vec<String>> {
@@ -1703,6 +1705,22 @@ impl H0Job {
         }
     }
 
+    /// Test sabotage: job end-stage uses race world numbers.
+    #[doc(hidden)]
+    pub fn set_end_sabotage_race_worlds(&mut self, v: bool) {
+        if let Some(h) = self.owned.as_mut() {
+            h.end_sabotage_race_worlds = v;
+        }
+    }
+
+    /// Test sabotage: job end-stage leaves `endsys` out of the gap.
+    #[doc(hidden)]
+    pub fn set_end_sabotage_ignore_sys(&mut self, v: bool) {
+        if let Some(h) = self.owned.as_mut() {
+            h.end_sabotage_ignore_sys = v;
+        }
+    }
+
     pub fn start_skip(
         db: &CardDb,
         state: &State,
@@ -1801,6 +1819,7 @@ impl H0Job {
             var_look: None,
             last_rounds: None,
             var_chosen: None,
+            end: None,
         };
         let step = if needs_kill {
             JobStep::Kill {
@@ -1856,6 +1875,7 @@ impl H0Job {
             var_look: None,
             last_rounds: None,
             var_chosen: None,
+            end: None,
         }
     }
 
@@ -2205,6 +2225,9 @@ impl H0Job {
         if self.var_look.is_some() {
             return self.provide_var_look_tasks(db, values, abort);
         }
+        if self.end.is_some() {
+            return self.provide_end_tasks(db, values, abort);
+        }
         if self.rounds.is_some() {
             return self.provide_round_tasks(db, values, abort);
         }
@@ -2232,6 +2255,9 @@ impl H0Job {
                         return Ok(step);
                     }
                     if let Some(step) = self.try_begin_planvar(db) {
+                        return Ok(step);
+                    }
+                    if let Some(step) = self.try_begin_end_stage() {
                         return Ok(step);
                     }
                 }
@@ -2304,12 +2330,21 @@ impl H0Job {
                 let rr = jr.finish();
                 if self.var_gen > 0 {
                     if rr.is_none() {
-                        return self.finish_look_choice(db, self.last_rounds.clone());
+                        return if abort {
+                            self.finish_look_choice(db, self.last_rounds.clone())
+                        } else {
+                            self.finish_or_end(db)
+                        };
                     }
                     let old = self.var_chosen;
                     self.last_rounds = rr.clone();
                     if rr.as_ref().map(|r| r.chosen) == old {
-                        return self.finish_look_choice(db, rr);
+                        // Native stops generating `planvar` lines but still runs the end stage.
+                        return if abort {
+                            self.finish_look_choice(db, rr)
+                        } else {
+                            self.finish_or_end(db)
+                        };
                     }
                     self.var_chosen = rr.as_ref().map(|r| r.chosen);
                 } else {
@@ -2320,8 +2355,71 @@ impl H0Job {
                     if let Some(step) = self.try_begin_planvar(db) {
                         return Ok(step);
                     }
+                    if let Some(step) = self.try_begin_end_stage() {
+                        return Ok(step);
+                    }
                 }
                 self.finish_look_choice(db, rr)
+            }
+        }
+    }
+
+    fn try_begin_end_stage(&mut self) -> Option<JobStep> {
+        let h = self.owned.as_ref()?;
+        if h.endw == 0 {
+            return None;
+        }
+        let look = self.look.as_ref()?;
+        let rr = self.last_rounds.clone()?;
+        let mut je = roundend::JobEnd::try_from_race(
+            h,
+            &self.state,
+            self.me,
+            look.cands().to_vec(),
+            look.look_result(),
+            look.plan_seed(),
+            rr,
+        )?;
+        let tasks = je.next_tasks();
+        if tasks.is_empty() {
+            self.last_rounds = Some(je.finish());
+            return None;
+        }
+        let plan_seed = je.plan_seed();
+        let plans = encode_plan_lists(&je.plan_actions());
+        self.end = Some(je);
+        Some(Self::encode_tasks(
+            roundend::END_STAGE,
+            plan_seed,
+            plans,
+            tasks,
+        ))
+    }
+
+    fn provide_end_tasks(
+        &mut self,
+        db: &CardDb,
+        values: &[f32],
+        abort: bool,
+    ) -> Result<JobStep, String> {
+        if let Some(h) = self.owned.as_mut() {
+            h.stats.rounds_end_games += values.len() as u64;
+        }
+        let je = self
+            .end
+            .as_mut()
+            .ok_or_else(|| "provide_tasks without an open end stage".to_string())?;
+        match je.provide(values, abort)? {
+            plans::LookAdvance::Tasks { stage, tasks } => {
+                let plan_seed = je.plan_seed();
+                let plans = encode_plan_lists(&je.plan_actions());
+                Ok(Self::encode_tasks(stage, plan_seed, plans, tasks))
+            }
+            plans::LookAdvance::Choose => {
+                let je = self.end.take().unwrap();
+                let rr = je.finish();
+                self.last_rounds = Some(rr.clone());
+                self.finish_look_choice(db, Some(rr))
             }
         }
     }
@@ -2527,7 +2625,7 @@ impl H0Job {
             if let Some(step) = self.try_begin_planvar(db) {
                 return Ok(step);
             }
-            return self.finish_look_choice(db, self.last_rounds.clone());
+            return self.finish_or_end(db);
         }
         let old_chosen = self.var_chosen.unwrap_or(parent_chosen);
         let parents: Vec<usize> = ranked
@@ -2604,10 +2702,10 @@ impl H0Job {
                     return Ok(Self::encode_tasks(stage, plan_seed, plans, tasks));
                 }
                 if planrace {
-                    return self.finish_look_choice(db, self.last_rounds.clone());
+                    return self.finish_or_end(db);
                 }
             } else if planrace {
-                return self.finish_look_choice(db, self.last_rounds.clone());
+                return self.finish_or_end(db);
             }
         }
         let mut best = old_chosen;
@@ -2620,10 +2718,17 @@ impl H0Job {
             }
         }
         if best == old_chosen {
-            return self.finish_look_choice(db, self.last_rounds.clone());
+            return self.finish_or_end(db);
         }
         self.var_chosen = Some(best);
         if let Some(step) = self.try_begin_planvar(db) {
+            return Ok(step);
+        }
+        self.finish_or_end(db)
+    }
+
+    fn finish_or_end(&mut self, db: &CardDb) -> Result<JobStep, String> {
+        if let Some(step) = self.try_begin_end_stage() {
             return Ok(step);
         }
         self.finish_look_choice(db, self.last_rounds.clone())

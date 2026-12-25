@@ -800,6 +800,17 @@ fn keys_parse_print_and_refuse() {
     assert!(printed.contains("roundeps=0.3"), "{printed}");
     assert!(printed.contains("roundgrow=1"), "{printed}");
     assert!(!printed.contains("roundsd="), "{printed}");
+    let err = AnyPolicy::parse_spec("h0:roundavg=3-4").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let avg = parse_h0(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,roundavg=3-4,endw=16",
+    );
+    assert_eq!(avg.roundavg_from, 3);
+    assert_eq!(avg.roundavg_to, 4);
+    assert_eq!(avg.endw, 16);
+    let printed_avg = AnyPolicy::H0(avg).spec();
+    assert!(printed_avg.contains("roundavg=3-4"), "{printed_avg}");
+    assert!(printed_avg.contains("endw=16"), "{printed_avg}");
 }
 
 #[test]
@@ -809,7 +820,7 @@ fn keys_zero_match_today_on_recorded() {
     assert!(!cases.is_empty(), "need recorded cases");
     let base = "h0:nodes=80,k=2,alloc=world,threads=1,horizon=1,tt=0,deal=block,plans=4,planw=4,rounds=1,roundw=4,roundbot=h0-quick-v1";
     let with_zeros = format!(
-        "{base},planfirst=0,planbonus=0,planvar=0,planrace=0,rounddrop=0,roundeps=0,roundgrow=0"
+        "{base},planfirst=0,planbonus=0,planvar=0,planrace=0,rounddrop=0,roundeps=0,roundgrow=0,endw=0"
     );
     for case in &cases {
         let mut a = parse_h0(base);

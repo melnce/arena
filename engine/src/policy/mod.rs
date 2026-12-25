@@ -48,8 +48,8 @@ pub use endpts::{
 };
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
-    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, RoundsExplain, WorldRecord,
-    CHOOSE_PATH_NONE,
+    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, RoundsEndExplain,
+    RoundsExplain, WorldRecord, CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
 pub use h0::bot_turn_still_active;
@@ -67,9 +67,10 @@ pub use h0::job::plans::{
     PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
 pub use h0::job::planvar::{local_plan_lines, plan_legal_in_world0};
+pub use h0::job::roundend::{pack_end, unpack_end, END_WORLD};
 pub use h0::job::rounds::{
     continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
-    rounds_look_world, ROUND_CLIP,
+    rounds_look_world, score_continuation, score_half_turn, ROUND_CLIP,
 };
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
@@ -624,6 +625,30 @@ fn h0_spec(h: &H0) -> String {
     if h.roundown != def.roundown {
         parts.push(format!("roundown={}", h.roundown));
     }
+    if h.roundavg_from != 0 {
+        parts.push(format!("roundavg={}-{}", h.roundavg_from, h.roundavg_to));
+    }
+    if h.endw != def.endw {
+        parts.push(format!("endw={}", h.endw));
+    }
+    if h.endp != def.endp {
+        parts.push(format!("endp={}", h.endp));
+    }
+    if h.endcost != def.endcost {
+        parts.push(format!("endcost={}", h.endcost));
+    }
+    if h.endsys != def.endsys {
+        parts.push(format!("endsys={}", h.endsys));
+    }
+    if h.endsd != def.endsd {
+        parts.push(format!("endsd={}", h.endsd));
+    }
+    if h.endnodes != def.endnodes {
+        parts.push(format!("endnodes={}", h.endnodes));
+    }
+    if h.endcap != def.endcap {
+        parts.push(format!("endcap={}", h.endcap));
+    }
     if h.planadapt {
         parts.push("planadapt=1".to_string());
     }
@@ -772,6 +797,15 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundsd == b.roundsd
         && a.roundgrow == b.roundgrow
         && a.roundown == b.roundown
+        && a.roundavg_from == b.roundavg_from
+        && a.roundavg_to == b.roundavg_to
+        && a.endw == b.endw
+        && a.endp == b.endp
+        && a.endcost == b.endcost
+        && a.endsys == b.endsys
+        && a.endsd == b.endsd
+        && a.endnodes == b.endnodes
+        && a.endcap == b.endcap
         && a.planadapt == b.planadapt
         && a.planfirst == b.planfirst
         && a.planbonus == b.planbonus
@@ -1228,6 +1262,60 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundown = v;
             }
+            "roundavg" => {
+                let (a, b) = parse_roundavg(val)?;
+                h.roundavg_from = a;
+                h.roundavg_to = b;
+            }
+            "endw" => {
+                let v: u32 = parse_num(val)?;
+                if v > 4096 {
+                    return Err(format!("endw out of range '{val}'"));
+                }
+                h.endw = v;
+            }
+            "endp" => {
+                let v: u32 = parse_num(val)?;
+                if !(2..=32).contains(&v) {
+                    return Err(format!("endp out of range '{val}'"));
+                }
+                h.endp = v;
+            }
+            "endcost" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                    return Err(format!("endcost out of range '{val}'"));
+                }
+                h.endcost = v;
+            }
+            "endsys" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=2.0).contains(&v) {
+                    return Err(format!("endsys out of range '{val}'"));
+                }
+                h.endsys = v;
+            }
+            "endsd" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(1.0..=120.0).contains(&v) {
+                    return Err(format!("endsd out of range '{val}'"));
+                }
+                h.endsd = v;
+            }
+            "endnodes" => {
+                let v: u32 = parse_num(val)?;
+                if v > 100_000 {
+                    return Err(format!("endnodes out of range '{val}'"));
+                }
+                h.endnodes = v;
+            }
+            "endcap" => {
+                let v: u32 = parse_num(val)?;
+                if !(3..=60).contains(&v) {
+                    return Err(format!("endcap out of range '{val}'"));
+                }
+                h.endcap = v;
+            }
             "planadapt" => {
                 h.planadapt = match val {
                     "0" => false,
@@ -1565,6 +1653,34 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     if h.roundgrow {
         need_rounds_bot(&h, "roundgrow", "1".into())?;
     }
+    if h.roundavg_from != 0 {
+        need_rounds_bot(
+            &h,
+            "roundavg",
+            format!("{}-{}", h.roundavg_from, h.roundavg_to),
+        )?;
+    }
+    if h.endw != h0::job::roundend::DEFAULT_ENDW {
+        need_rounds_bot(&h, "endw", h.endw.to_string())?;
+    }
+    if h.endp != h0::job::roundend::DEFAULT_ENDP {
+        need_rounds_bot(&h, "endp", h.endp.to_string())?;
+    }
+    if h.endcost != h0::job::roundend::DEFAULT_ENDCOST {
+        need_rounds_bot(&h, "endcost", h.endcost.to_string())?;
+    }
+    if h.endsys != h0::job::roundend::DEFAULT_ENDSYS {
+        need_rounds_bot(&h, "endsys", h.endsys.to_string())?;
+    }
+    if h.endsd != h0::job::roundend::DEFAULT_ENDSD {
+        need_rounds_bot(&h, "endsd", h.endsd.to_string())?;
+    }
+    if h.endnodes != h0::job::roundend::DEFAULT_ENDNODES {
+        need_rounds_bot(&h, "endnodes", h.endnodes.to_string())?;
+    }
+    if h.endcap != h0::job::roundend::DEFAULT_ENDCAP {
+        need_rounds_bot(&h, "endcap", h.endcap.to_string())?;
+    }
     if h.roundown != 0.0 {
         if h.rounds == 0 {
             return Err(format!(
@@ -1598,6 +1714,25 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
 
 fn parse_num<T: std::str::FromStr>(val: &str) -> Result<T, String> {
     val.parse().map_err(|_| format!("bad number '{val}'"))
+}
+
+fn parse_roundavg(val: &str) -> Result<(u8, u8), String> {
+    let mut parts = val.split('-');
+    let a_s = parts
+        .next()
+        .ok_or_else(|| format!("roundavg expects A-B (got '{val}')"))?;
+    let b_s = parts
+        .next()
+        .ok_or_else(|| format!("roundavg expects A-B (got '{val}')"))?;
+    if parts.next().is_some() {
+        return Err(format!("roundavg expects A-B (got '{val}')"));
+    }
+    let a: u32 = parse_num(a_s.trim())?;
+    let b: u32 = parse_num(b_s.trim())?;
+    if a < 1 || b < a || b > 12 {
+        return Err(format!("roundavg out of range '{val}'"));
+    }
+    Ok((a as u8, b as u8))
 }
 
 fn parse_roundshare(val: &str) -> Result<[f32; 5], String> {

@@ -6,6 +6,7 @@ use super::super::{
 };
 use super::bestof::{bot_plan_view_key, mix_seed, own_turn_bot_decision};
 use super::planvar;
+use super::roundend;
 use super::rounds;
 use crate::action::{acting_player, to_neutral, Action};
 use crate::apply::{apply, legal_actions};
@@ -1213,6 +1214,8 @@ fn cand_explain(
                 round_sd: None,
                 round_count: 0,
                 score: None,
+                end_mean: None,
+                end_count: 0,
                 actions,
                 adapted: adapted.get(i).copied().unwrap_or(0),
                 src: if with_src {
@@ -2017,9 +2020,11 @@ pub(super) fn after_search(
             &mut chosen,
         );
     }
-    if let Some(r) = &rr {
+    if let Some(r) = rr.take() {
+        let r = roundend::run_end_stage(h, db, state, me, &cands, plan_seed, &look, r);
         judged = r.score;
         chosen = r.chosen;
+        rr = Some(r);
     } else {
         judged = look.means.get(chosen).copied().unwrap_or(judged);
     }
@@ -2056,6 +2061,8 @@ pub(super) fn after_search(
             c.round_sd = r.sds.get(i).copied().flatten();
             c.round_count = r.counts.get(i).copied().unwrap_or(0);
             c.score = r.scores.get(i).copied().flatten();
+            c.end_mean = r.end_means.get(i).copied().flatten();
+            c.end_count = r.end_counts.get(i).copied().unwrap_or(0);
         }
         h.stats.rounds_continuations +=
             u64::from(pe.rounds.as_ref().map(|x| x.continuations).unwrap_or(0));
@@ -2141,6 +2148,8 @@ pub(super) struct JobLook {
     merged: u32,
     parent_vals: Vec<Vec<f32>>,
     allow_single: bool,
+    /// When `planvar>0`, keep looking even with one live line (native `look_and_choose`).
+    keep_single: bool,
 }
 
 pub(crate) enum LookAdvance {
@@ -2179,6 +2188,7 @@ impl JobLook {
             merged,
             parent_vals: Vec::new(),
             allow_single: false,
+            keep_single: false,
         }
     }
 
@@ -2315,12 +2325,12 @@ impl JobLook {
                 }
             } else {
                 self.live = prune_live(&self.values, &self.live, self.prune_extra);
-                if self.live.len() <= 1 {
+                if self.live.len() <= 1 && !self.keep_single {
                     return Ok(LookAdvance::Choose);
                 }
             }
         }
-        let dead = if self.allow_single {
+        let dead = if self.allow_single || self.keep_single {
             self.live.is_empty()
         } else {
             self.live.len() <= 1
@@ -2638,7 +2648,7 @@ pub(super) fn begin_job_look(
         return Err(ix);
     }
     h.stats.plans_looks += 1;
-    Ok(JobLook::from_cands(
+    let mut look = JobLook::from_cands(
         cands,
         plan_seed,
         search_pick,
@@ -2646,7 +2656,9 @@ pub(super) fn begin_job_look(
         h.planw,
         if h.rounds > 0 { h.roundin } else { 0.0 },
         merged,
-    ))
+    );
+    look.keep_single = h.planvar > 0;
+    Ok(look)
 }
 
 pub(super) fn finish_job_look(
@@ -2702,6 +2714,8 @@ pub(super) fn finish_job_look(
             c.round_sd = rr.sds.get(i).copied().flatten();
             c.round_count = rr.counts.get(i).copied().unwrap_or(0);
             c.score = rr.scores.get(i).copied().flatten();
+            c.end_mean = rr.end_means.get(i).copied().flatten();
+            c.end_count = rr.end_counts.get(i).copied().unwrap_or(0);
         }
         h.stats.rounds_continuations +=
             u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));

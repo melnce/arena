@@ -11,13 +11,14 @@ use arena_engine::{
     acting_player, apply, apply_neutral, apply_plan, apply_plan_adapt, builtin_endpts_quick,
     builtin_endpts_v2, continuation_value, continuation_value_end, deal_plan_world,
     deal_round_world, decode_engine_action, endpts_phase, from_neutral, hash, kill_det, kill_roll,
-    legal_actions, load_endpts, mix_seed, new_game, own_part, own_word, plan_end_value,
+    legal_actions, load_endpts, mix_seed, new_game, own_part, own_word, pack_end, plan_end_value,
     planadapt_seed, planadapt_split, plans_look_world, play_quick_turn, policy_rng,
-    rounds_look_world, take_count_look_adapted_calls, to_neutral, world, Action, AnyPolicy,
-    AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep,
-    NeutralAction, Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State,
-    WorldOutcome, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, H0, MAX_ACTIONS,
-    MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
+    rounds_look_world, score_continuation, score_half_turn, take_count_look_adapted_calls,
+    to_neutral, unpack_end, world, Action, AnyPolicy, AttackTarget, CardDb, CardId, EndptsTable,
+    First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction, Phase, PlanPair, PlansHost,
+    PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome, BUILTIN_QUICK_NAME,
+    BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, END_WORLD, H0, MAX_ACTIONS, MAX_TURNS,
+    PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -195,6 +196,66 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(!def_spec.contains("roundeps="), "{def_spec}");
     assert!(!def_spec.contains("roundsd="), "{def_spec}");
     assert!(!def_spec.contains("roundgrow="), "{def_spec}");
+    let err = AnyPolicy::parse_spec("h0:roundavg=3-4").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endw=64").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundavg=0-3").unwrap_err();
+    assert!(err.contains("roundavg"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundavg=4-3").unwrap_err();
+    assert!(err.contains("roundavg"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundavg=1-13").unwrap_err();
+    assert!(err.contains("roundavg"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endw=4097").unwrap_err();
+    assert!(err.contains("endw"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endp=1").unwrap_err();
+    assert!(err.contains("endp"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endcost=1.1").unwrap_err();
+    assert!(err.contains("endcost"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endsys=2.1").unwrap_err();
+    assert!(err.contains("endsys"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endsd=0").unwrap_err();
+    assert!(err.contains("endsd"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endnodes=100001").unwrap_err();
+    assert!(err.contains("endnodes"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:endcap=2").unwrap_err();
+    assert!(err.contains("endcap"), "{err}");
+    let on_end = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},roundavg=3-4,endw=64,endp=4,endcost=0.002,endsys=0.3,endsd=40,endnodes=100,endcap=12"
+    ));
+    assert_eq!(on_end.roundavg_from, 3);
+    assert_eq!(on_end.roundavg_to, 4);
+    assert_eq!(on_end.endw, 64);
+    assert_eq!(on_end.endp, 4);
+    assert!((on_end.endcost - 0.002).abs() < 1e-6);
+    assert!((on_end.endsys - 0.3).abs() < 1e-6);
+    assert!((on_end.endsd - 40.0).abs() < 1e-6);
+    assert_eq!(on_end.endnodes, 100);
+    assert_eq!(on_end.endcap, 12);
+    let printed_end = AnyPolicy::H0(on_end).spec();
+    assert!(printed_end.contains("roundavg=3-4"), "{printed_end}");
+    assert!(printed_end.contains("endw=64"), "{printed_end}");
+    assert!(printed_end.contains("endp=4"), "{printed_end}");
+    assert!(printed_end.contains("endcost=0.002"), "{printed_end}");
+    assert!(printed_end.contains("endsys=0.3"), "{printed_end}");
+    assert!(printed_end.contains("endsd=40"), "{printed_end}");
+    assert!(printed_end.contains("endnodes=100"), "{printed_end}");
+    assert!(printed_end.contains("endcap=12"), "{printed_end}");
+    let again_end = parse_h0(&printed_end);
+    assert_eq!(again_end.endw, 64);
+    assert_eq!(again_end.roundavg_from, 3);
+    let def_end = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},endw=0,endp=8,endcost=0.003,endsys=0.2,endsd=50,endnodes=0,endcap=40"
+    ));
+    let def_end_spec = AnyPolicy::H0(def_end).spec();
+    assert!(!def_end_spec.contains("roundavg="), "{def_end_spec}");
+    assert!(!def_end_spec.contains("endw="), "{def_end_spec}");
+    assert!(!def_end_spec.contains("endp="), "{def_end_spec}");
+    assert!(!def_end_spec.contains("endcost="), "{def_end_spec}");
+    assert!(!def_end_spec.contains("endsys="), "{def_end_spec}");
+    assert!(!def_end_spec.contains("endsd="), "{def_end_spec}");
+    assert!(!def_end_spec.contains("endnodes="), "{def_end_spec}");
+    assert!(!def_end_spec.contains("endcap="), "{def_end_spec}");
 }
 
 struct Case {
@@ -4488,6 +4549,721 @@ fn served_x29_last_trace_split() {
             look / n,
             rounds / n,
             run as f64 / n
+        );
+    }
+}
+
+fn x32_light() -> String {
+    format!(
+        "{},roundavg=3-4,endw=64,endcost=0.002,endnodes=100,planbonus=1,planvar=1,planvarp=4",
+        light_rounds_spec()
+    )
+}
+
+fn drive_job_end(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+    sabotage_race: bool,
+    sabotage_sys: bool,
+    abort_end: bool,
+) -> (usize, Option<u32>, bool) {
+    drive_job_end_fp(
+        spec,
+        db,
+        st,
+        seed,
+        workers,
+        sabotage_race,
+        sabotage_sys,
+        abort_end,
+    )
+    .0
+}
+
+/// `(idx, value_bits, saw_end)` plus end-stage fingerprint: first world, task count,
+/// packed-value sum, and plan indices of the first batch.
+fn drive_job_end_fp(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+    sabotage_race: bool,
+    sabotage_sys: bool,
+    abort_end: bool,
+) -> (
+    (usize, Option<u32>, bool),
+    (Option<u32>, u32, f64, Vec<u32>),
+) {
+    let (mut job, mut step) =
+        H0Job::start_skip_carried(db, st, spec, seed, 0, None).unwrap_or_else(|e| panic!("{e}"));
+    if sabotage_race {
+        job.set_end_sabotage_race_worlds(true);
+    }
+    if sabotage_sys {
+        job.set_end_sabotage_ignore_sys(true);
+    }
+    let mut saw_end = false;
+    let mut end_world0 = None;
+    let mut n_end = 0u32;
+    let mut pack_sum = 0.0f64;
+    let mut end_plans: Vec<u32> = Vec::new();
+    loop {
+        match step {
+            JobStep::Done { index, value } => {
+                return (
+                    (index as usize, value.map(f32::to_bits), saw_end),
+                    (end_world0, n_end, pack_sum, end_plans),
+                );
+            }
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let outs: Vec<_> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| {
+                        let wo = world(db, st, spec, seed, r, *b).expect("world");
+                        let wo: WorldOutcome =
+                            serde_json::from_str(&serde_json::to_string(&wo).expect("wo json"))
+                                .expect("wo round");
+                        wo
+                    })
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                stage,
+                plan_seed,
+                plans,
+                tasks,
+            } => {
+                let is_end = stage == 100 || tasks.iter().any(|t| t.stage == 100);
+                if is_end {
+                    saw_end = true;
+                    n_end += tasks.len() as u32;
+                    if end_world0.is_none() {
+                        end_world0 = tasks.first().map(|t| t.world);
+                        let mut ps: Vec<u32> = tasks.iter().map(|t| t.plan).collect();
+                        ps.sort_unstable();
+                        ps.dedup();
+                        end_plans = ps;
+                    }
+                }
+                let decoded: Vec<Vec<_>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let values = eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, workers);
+                if is_end {
+                    for &v in &values {
+                        pack_sum += f64::from(v);
+                    }
+                }
+                step = job
+                    .provide_tasks(db, &values, abort_end && is_end)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+#[test]
+fn roundavg_3_3_matches_off_to_the_bit() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 8);
+    let off = light_rounds_spec();
+    let on = format!("{off},roundavg=3-3");
+    let mut n = 0u32;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let Some((_, plan, plan_seed, me)) = first_plan_from(&db, &off, case) else {
+            continue;
+        };
+        let judge_off = parse_h0(&off);
+        let judge_on = parse_h0(&on);
+        let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        quick.threads = 1;
+        for w in 0..4u32 {
+            let (a, _) = continuation_value(
+                &judge_off,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            let (b, _) = continuation_value(
+                &judge_on,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            assert_eq!(
+                a.to_bits(),
+                b.to_bits(),
+                "roundavg=3-3 vs off {} world {w}: {a} vs {b}",
+                case.label
+            );
+        }
+        n += 1;
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(
+        n >= 3,
+        "need 3 positions for roundavg=3-3 identity, got {n}"
+    );
+}
+
+#[test]
+fn roundavg_3_4_first_word_is_today_and_second_matches_hand() {
+    let db = load_recorded_db();
+    let off = light_rounds_spec();
+    let avg34 = format!("{off},roundavg=3-4");
+    let avg33 = format!("{off},roundavg=3-3");
+    let avg44 = format!("{off},roundavg=4-4");
+    let mut open = 0u32;
+    let mut finished = 0u32;
+    // Finished game: lethal plan from the dedicated setup.
+    {
+        let mut st = started(&db, 7);
+        give_pp(&mut st, PlayerId::A, 7, 7);
+        let slot = put_field(&db, &mut st, PlayerId::A, "88001110");
+        st.player_mut(PlayerId::B).leader_defense = 1;
+        let plan = vec![
+            Action::Attack {
+                attacker: Slot(slot),
+                target: AttackTarget::Leader,
+            },
+            Action::EndTurn,
+        ];
+        let judge_off = parse_h0(&off);
+        let judge_34 = parse_h0(&avg34);
+        let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        let (today, _) = continuation_value(
+            &judge_off,
+            &mut quick,
+            &db,
+            &st,
+            PlayerId::A,
+            &plan,
+            99,
+            0,
+            None,
+        );
+        let (v34, _) = continuation_value(
+            &judge_34,
+            &mut quick,
+            &db,
+            &st,
+            PlayerId::A,
+            &plan,
+            99,
+            0,
+            None,
+        );
+        assert_eq!(today.to_bits(), v34.to_bits(), "finished 3-4 mean vs today");
+        assert_eq!(today, judge_off.wv);
+        finished += 1;
+    }
+    let cases = recorded_cases(&db, 12);
+    for case in &cases {
+        let Some((_, plan, plan_seed, me)) = first_plan_from(&db, &off, case) else {
+            continue;
+        };
+        let judge_off = parse_h0(&off);
+        let judge_33 = parse_h0(&avg33);
+        let judge_34 = parse_h0(&avg34);
+        let judge_44 = parse_h0(&avg44);
+        let mut quick = parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot"));
+        quick.threads = 1;
+        for w in 0..2u32 {
+            let (today, _) = continuation_value(
+                &judge_off,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            let (v33, _) = continuation_value(
+                &judge_33,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            let (v34, _, end34) = continuation_value_end(
+                &judge_34,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            let (v44, _, end44) = continuation_value_end(
+                &judge_44,
+                &mut quick,
+                &db,
+                &case.state,
+                me,
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+            assert_eq!(
+                today.to_bits(),
+                v33.to_bits(),
+                "first word {} w={w}",
+                case.label
+            );
+            let mean = (v33 + v44) / 2.0;
+            assert!(
+                (v34 - mean).abs() < 1e-4,
+                "3-4 mean {} w={w}: {v34} vs ({v33}+{v44})/2={mean}",
+                case.label
+            );
+            let ended = end34.winner.is_some() || matches!(end34.phase, Phase::Terminal);
+            if ended {
+                finished += 1;
+                assert!(
+                    (v44 - v33).abs() < 1e-4,
+                    "finished game fills later words {} w={w}",
+                    case.label
+                );
+            } else {
+                open += 1;
+                let mirror = -score_continuation(&judge_44, &quick, &db, &end44, me.opponent());
+                let even = score_half_turn(&judge_44, &quick, &db, &end44, me, 4);
+                assert!(
+                    (even - mirror).abs() < 1e-5,
+                    "even word = -score_continuation(opponent as me) {} w={w}: {even} vs {mirror}",
+                    case.label
+                );
+                assert!(
+                    (v44 - even).abs() < 1e-4,
+                    "4-4 is the even word {} w={w}",
+                    case.label
+                );
+            }
+        }
+        if open >= 1 && finished >= 1 {
+            break;
+        }
+    }
+    assert!(finished >= 1, "need a finished-game 3-4 check");
+    assert!(open >= 1, "need an open 3-4 check");
+}
+
+#[test]
+fn end_game_winners_endcap_and_pack() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 8);
+    let off = light_rounds_spec();
+    let cap3 = format!("{off},endcap=3");
+    let mut n = 0u32;
+    let mut finished = 0u32;
+    for case in &cases {
+        let Some((_, plan, plan_seed, me)) = first_plan_from(&db, &off, case) else {
+            continue;
+        };
+        let judge_off = parse_h0(&off);
+        let mut quick = parse_h0(BUILTIN_QUICK_SPEC);
+        quick.threads = 1;
+        quick.capture_line = true;
+        for w in 0..200u32 {
+            let world = END_WORLD + w;
+            let packed = rounds_look_world(&off, &db, &case.state, &plan, plan_seed, world)
+                .expect("end game");
+            let (x, z) = unpack_end(packed);
+            let (x2, z2) = unpack_end(pack_end(x, z, z.abs() >= 59.5));
+            assert!((x2 - x).abs() < 1e-2, "pack round-trip x");
+            let _ = z2;
+            if z.abs() >= 59.5 {
+                finished += 1;
+            }
+            if w < 8 {
+                let (today, _) = continuation_value(
+                    &judge_off,
+                    &mut quick,
+                    &db,
+                    &case.state,
+                    me,
+                    &plan,
+                    plan_seed,
+                    world,
+                    None,
+                );
+                let p3 = rounds_look_world(&cap3, &db, &case.state, &plan, plan_seed, world)
+                    .expect("endcap=3");
+                let (x3, z3) = unpack_end(p3);
+                assert!(
+                    (x3 - today).abs() < 2e-2,
+                    "endcap=3 x is the race word {} w={w}: {x3} vs {today}",
+                    case.label
+                );
+                let want_z = today.clamp(-60.0, 60.0);
+                assert!(
+                    (z3 - want_z).abs() < 1.1,
+                    "endcap=3 z is the race word clamped to 60 {} w={w}: {z3} vs {want_z} today={today}",
+                    case.label
+                );
+            }
+            n += 1;
+        }
+        break;
+    }
+    assert_eq!(n, 200, "need 200 worlds");
+    assert!(
+        finished + 20 >= 200,
+        "end games should finish in all but a few of 200 worlds (finished={finished})"
+    );
+}
+
+#[test]
+fn end_keys_zero_match_omitted() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 4);
+    let base = light_rounds_spec();
+    let with_zero =
+        format!("{base},endw=0,endp=8,endcost=0.003,endsys=0.2,endsd=50,endnodes=0,endcap=40");
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let a = decide(&base, &db, case, false, 1);
+        let b = decide(&with_zero, &db, case, false, 1);
+        assert_eq!(a.idx, b.idx, "{} move", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        assert!(
+            stats_eq(&a.stats, &b.stats),
+            "{} stats\n{:?}\nvs\n{:?}",
+            case.label,
+            a.stats,
+            b.stats
+        );
+    }
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: x32 threads/job identity")]
+#[test]
+fn roundavg_end_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 16);
+    let spec = x32_light();
+    let h = parse_h0(&spec);
+    assert_eq!(h.roundavg_from, 3);
+    assert_eq!(h.roundavg_to, 4);
+    assert_eq!(h.endw, 64);
+    assert_eq!(h.endnodes, 100);
+    let mut n = 0usize;
+    let mut bonus = false;
+    let mut var_lines = false;
+    for case in cases.iter() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let t1 = decide(&spec, &db, case, true, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, false, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th}", case.label);
+            assert_eq!(
+                got.value_bits, t1.value_bits,
+                "{} value threads={th}",
+                case.label
+            );
+        }
+        let native = play_own_turn_indices(&spec, &db, &case.state, case.seed, None);
+        assert_eq!(
+            native.first().copied(),
+            Some(t1.idx),
+            "{} native first",
+            case.label
+        );
+        for w in [1u32, 3, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, case.seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+        if let Some(js) = &t1.plans_json {
+            if js.contains("\"bonus\"") {
+                bonus = true;
+            }
+            if js.contains("\"var1\"") || js.contains("\"var2\"") {
+                var_lines = true;
+            }
+        }
+        n += 1;
+        if n >= 8 && bonus && var_lines {
+            break;
+        }
+    }
+    assert!(n >= 8, "need 8 positions, got {n}");
+    assert!(bonus, "need a bonus-point position among the eight");
+    assert!(var_lines, "need a planvar line among the eight");
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: x32 job sabotage")]
+#[test]
+fn end_stage_job_sabotage_turns_red() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 12);
+    let spec = x32_light();
+    let mut race_hit = false;
+    let mut sys_hit = false;
+    for case in cases.iter() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let (ok, ok_fp) =
+            drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, false, false, false);
+        if !ok.2 {
+            continue;
+        }
+        let (race, race_fp) =
+            drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, true, false, false);
+        let (sys, sys_fp) =
+            drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, false, true, false);
+        // Race-world sabotage must not use END_WORLD, and packed end values differ.
+        if race_fp.0 != ok_fp.0 || race_fp.2 != ok_fp.2 || race.0 != ok.0 || race.1 != ok.1 {
+            race_hit = true;
+        }
+        // Leaving out endsys changes the drop, the games played, or the decision.
+        if sys.0 != ok.0
+            || sys.1 != ok.1
+            || sys_fp.1 != ok_fp.1
+            || sys_fp.3 != ok_fp.3
+            || (sys_fp.2 - ok_fp.2).abs() > 1e-3
+        {
+            sys_hit = true;
+        }
+        if race_hit && sys_hit {
+            break;
+        }
+    }
+    assert!(
+        race_hit,
+        "job that uses race worlds instead of END_WORLD+w must disagree"
+    );
+    assert!(sys_hit, "job that leaves out endsys must disagree");
+}
+
+#[test]
+fn end_stage_guard_returns_legal_at_once() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 8);
+    let spec = format!(
+        "{},roundavg=3-4,endw=64,endcost=0.002,endnodes=100",
+        light_rounds_spec()
+    );
+    let mut hit = false;
+    for case in cases.iter() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let legal = legal_actions(&db, &case.state);
+        if legal.is_empty() {
+            continue;
+        }
+        let (idx, _, saw_end) =
+            drive_job_end(&spec, &db, &case.state, case.seed, 1, false, false, true);
+        if !saw_end {
+            continue;
+        }
+        assert!(idx < legal.len(), "guard decision must be legal: {idx}");
+        hit = true;
+        break;
+    }
+    assert!(
+        hit,
+        "need a position where the end stage ran so the guard can fire"
+    );
+}
+
+fn x32_s(spec: &str) -> String {
+    patch_h0_keys(
+        spec,
+        &[
+            ("roundshare", "0.9/0.9/0.9/0.9/0.9"),
+            ("rounddrop", "0.1"),
+            ("roundeps", "0.3"),
+            ("roundgrow", "1"),
+            ("planrace", "1"),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "8-worker X32 Forest turn times"]
+fn served_x32_end_times() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    assert!(forest.len() >= 8, "need 8 forest turns");
+    let s = x32_s(SERVED_STRONG_NOW);
+    let rows = [
+        ("Full", SERVED_STRONG_NOW.to_string()),
+        ("S", s.clone()),
+        (
+            "S+avg",
+            patch_h0_keys(&s, &[("roundavg", "3-4"), ("endnodes", "100")]),
+        ),
+        (
+            "S+end128",
+            patch_h0_keys(
+                &s,
+                &[
+                    ("roundavg", "3-4"),
+                    ("endnodes", "100"),
+                    ("endw", "128"),
+                    ("endcost", "0.006"),
+                ],
+            ),
+        ),
+        (
+            "S+end512",
+            patch_h0_keys(
+                &s,
+                &[
+                    ("roundavg", "3-4"),
+                    ("endnodes", "100"),
+                    ("endw", "512"),
+                    ("endcost", "0.002"),
+                ],
+            ),
+        ),
+    ];
+    let take_n = std::env::var("ARENA_TIMING_N")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(8)
+        .min(forest.len());
+    eprintln!("served_x32_end_times: forest[:{take_n}] threads=8");
+    let mut positions: Vec<(String, State, u64)> = Vec::new();
+    for t in forest.iter().take(take_n) {
+        let path = root.join(t["path"].as_str().expect("path"));
+        if !path.exists() {
+            continue;
+        }
+        let cap = load_json(&path);
+        let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+        let turn = t["turn"].as_u64().unwrap_or(0);
+        let Some(st) = replay_capture(&db, &cap, ply) else {
+            continue;
+        };
+        positions.push((format!("t{turn}"), st, cap_seed(&cap)));
+    }
+    for (name, spec) in &rows {
+        let spec8 = patch_h0_keys(spec, &[("threads", "8")]);
+        let mut secs = Vec::new();
+        let mut games = 0u64;
+        let mut conts = 0u64;
+        for (_label, st, seed) in &positions {
+            let (sec, run) = play_own_turn_wall_stats(&spec8, &db, st, *seed);
+            let mut h = parse_h0(&spec8);
+            let dummy = st.clone();
+            let legal = legal_actions(&db, &dummy);
+            if !legal.is_empty() {
+                let mut rng = policy_rng(*seed);
+                let _ = h.choose(&db, &dummy, &legal, &mut rng);
+                games += h.stats.rounds_end_games;
+                conts += h.stats.rounds_continuations_run;
+            }
+            secs.push(sec);
+            let _ = (run, dummy);
+        }
+        let mean = secs.iter().sum::<f64>() / secs.len().max(1) as f64;
+        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        eprintln!(
+            "{name} n={} mean={mean:.3}s longest={longest:.3}s cont/turn={:.1} end-games/turn={:.1}",
+            secs.len(),
+            conts as f64 / secs.len().max(1) as f64,
+            games as f64 / secs.len().max(1) as f64
+        );
+    }
+}
+
+#[test]
+#[ignore = "one end-game vs one continuation timing"]
+fn one_end_game_vs_continuation_times() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 4);
+    let off = light_rounds_spec();
+    let case = cases
+        .iter()
+        .find(|c| !matches!(c.state.phase, Phase::Mulligan { .. }))
+        .expect("position");
+    let Some((_, plan, plan_seed, _me)) = first_plan_from(&db, &off, case) else {
+        panic!("need a plan");
+    };
+    for nodes in [0u32, 100] {
+        let spec = if nodes == 0 {
+            format!("{off},roundavg=3-4,endcap=40")
+        } else {
+            format!("{off},roundavg=3-4,endnodes={nodes},endcap=40")
+        };
+        let t0 = Instant::now();
+        for w in 0..8u32 {
+            let _ = continuation_value(
+                &parse_h0(&spec),
+                &mut parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot")),
+                &db,
+                &case.state,
+                acting_player(&case.state),
+                &plan,
+                plan_seed,
+                w,
+                None,
+            );
+        }
+        let cont = t0.elapsed().as_secs_f64() / 8.0;
+        let t1 = Instant::now();
+        for w in 0..8u32 {
+            let _ = rounds_look_world(&spec, &db, &case.state, &plan, plan_seed, END_WORLD + w)
+                .expect("end");
+        }
+        let end = t1.elapsed().as_secs_f64() / 8.0;
+        eprintln!(
+            "endnodes={nodes} continuation={cont:.4}s end-game={end:.4}s ratio={:.2}",
+            end / cont.max(1e-9)
         );
     }
 }
