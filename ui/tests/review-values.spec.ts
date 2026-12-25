@@ -45,6 +45,10 @@ test("summary names the three largest costs in original order", () => {
   expect(nextRoundsBatch(0, 64)).toBe(8);
   expect(nextRoundsBatch(8, 64)).toBe(8);
   expect(nextRoundsBatch(60, 64)).toBe(4);
+  expect(nextRoundsBatch(0, 192)).toBe(8);
+  expect(nextRoundsBatch(188, 192)).toBe(4);
+  expect(nextRoundsBatch(0, 256)).toBe(8);
+  expect(nextRoundsBatch(252, 256)).toBe(4);
 });
 
 test("summary and marks skip even and better-than-bot turns", () => {

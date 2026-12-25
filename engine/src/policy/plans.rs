@@ -1,8 +1,11 @@
 //! One search per own turn; distinct plans compared in freshly dealt worlds (`plans>`0).
 #![allow(clippy::too_many_arguments)]
 
-use super::super::{root_agg_spread, Deal, SearchStats, WorldSearchResult, H0};
+use super::super::{
+    root_agg_spread, search_world, useful_action, Deal, SearchStats, WorldSearchResult, H0,
+};
 use super::bestof::{bot_plan_view_key, mix_seed, own_turn_bot_decision};
+use super::planvar;
 use super::rounds;
 use crate::action::{acting_player, to_neutral, Action};
 use crate::apply::{apply, legal_actions};
@@ -12,10 +15,14 @@ use crate::ids::PlayerId;
 use crate::policy::explain::{
     actions_to_neutral, ChoosePath, ExplainRecord, PlanCandExplain, PlansExplain,
 };
+use crate::policy::fuse_guard::filter_cand_fuseguard;
+use crate::policy::xrules::filter_cand_xrules_drops;
 use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
 use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 #[allow(dead_code)]
 pub const DEFAULT_PLANW: u32 = 24;
@@ -27,6 +34,34 @@ const FINISH_CAP: u32 = 20;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 1.0;
 pub(crate) const PRUNE_K: f32 = 1.5;
+const PLANFIRST_CAP: usize = 48;
+const PLANVAR_NEW_CAP: usize = 160;
+const PLANFIRST_SALT: u64 = 0x7000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PlanSrc {
+    Search,
+    Bonus,
+    First,
+    Var(u8),
+    Carried,
+}
+
+impl PlanSrc {
+    fn label(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Search => "search",
+            Self::Bonus => "bonus",
+            Self::First => "first",
+            Self::Var(1) => "var1",
+            Self::Var(2) => "var2",
+            Self::Var(3) => "var3",
+            Self::Var(4) => "var4",
+            Self::Var(_) => "var1",
+            Self::Carried => "carried",
+        })
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct PlanStep {
@@ -134,6 +169,8 @@ pub(crate) struct Cand {
     worlds: u32,
     pub(crate) actions: Vec<Action>,
     pub(crate) carried: bool,
+    src: PlanSrc,
+    pub(crate) parent: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -142,6 +179,8 @@ pub(crate) struct LookResult {
     pub means: Vec<f32>,
     pub counts: Vec<u32>,
     pub live: Vec<usize>,
+    pub adapted: Vec<u32>,
+    pub values: Vec<Vec<f32>>,
 }
 
 /// Bot's own actions of a line up to and including `EndTurn`; `None` if the line
@@ -273,6 +312,201 @@ pub fn apply_plan(
     applied
 }
 
+/// Look-stage salt for the `planadapt` quick-bot seed (plan seed + world, not the plan).
+pub const PLANADAPT_LOOK_SALT: u64 = 0x5000;
+/// Rounds-stage salt for the `planadapt` quick-bot seed.
+pub const PLANADAPT_ROUND_SALT: u64 = 0x6000;
+const PLANADAPT_MARGIN: f64 = 1.0e-3;
+
+/// Seed of the `planadapt` quick bot: plan seed, stage, world. Not the plan.
+pub fn planadapt_seed(plan_seed: u64, world: u32, salt: u64) -> u64 {
+    mix_seed(plan_seed, salt.wrapping_add(u64::from(world)))
+}
+
+pub(crate) fn planadapt_seed_of(
+    h: &H0,
+    plan_seed: u64,
+    world: u32,
+    salt: u64,
+    plan_ix: Option<u32>,
+) -> u64 {
+    let mut s = planadapt_seed(plan_seed, world, salt);
+    if h.planadapt_sabotage_mix_plan {
+        if let Some(p) = plan_ix {
+            s = mix_seed(s, u64::from(p));
+        }
+    }
+    s
+}
+
+/// Own side's word on a finished turn (both networks, no search); decides between two ends.
+pub fn own_word(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f64 {
+    if let Some(w) = pos.winner {
+        return if w == me { 1.0e6 } else { -1.0e6 };
+    }
+    let t = |x: f64| (x / 60.0).clamp(-0.9995, 0.9995).atanh();
+    let v = f64::from(rounds::clip_net(h, db, pos, me));
+    match h.endpts_own(db, pos, me) {
+        Some(u) => 0.41 * t(u) + 0.58 * t(v),
+        None => t(v),
+    }
+}
+
+/// Per-worker (b) cache and quick bot. Boxed so the thread-local slot is a
+/// pointer; an `H0` by value overflows static TLS in the Python extension.
+struct AdaptWorker {
+    path: String,
+    quick: H0,
+    cache: HashMap<(u64, u64), State>,
+}
+
+thread_local! {
+    static ADAPT: RefCell<Option<Box<AdaptWorker>>> = const { RefCell::new(None) };
+}
+
+const ADAPT_CACHE_CAP: usize = 256;
+
+fn with_adapt_worker<R>(h: &H0, f: impl FnOnce(&mut AdaptWorker) -> R) -> Option<R> {
+    let q0 = h.roundbot.as_deref()?;
+    let path = h.roundbot_path.clone().unwrap_or_default();
+    ADAPT.with(|slot| {
+        let mut g = slot.borrow_mut();
+        let reuse = g
+            .as_ref()
+            .is_some_and(|w| w.path == path && w.quick.keep_line == q0.keep_line);
+        if !reuse {
+            let mut quick = q0.clone();
+            quick.capture_line = true;
+            quick.threads = 1;
+            *g = Some(Box::new(AdaptWorker {
+                path,
+                quick,
+                cache: HashMap::new(),
+            }));
+        }
+        Some(f(g.as_mut().expect("adapt worker")))
+    })
+}
+
+fn play_adapt_b(h: &H0, db: &CardDb, pos: &mut State, seed: u64) -> bool {
+    with_adapt_worker(h, |w| {
+        let key = (seed, crate::snapshot::hash(pos));
+        if let Some(cached) = w.cache.get(&key) {
+            *pos = cached.clone();
+            return;
+        }
+        rounds::reset_quick(&mut w.quick);
+        rounds::play_quick_turn(db, pos, &mut w.quick, seed);
+        if w.cache.len() >= ADAPT_CACHE_CAP {
+            w.cache.clear();
+        }
+        w.cache.insert(key, pos.clone());
+    })
+    .is_some()
+}
+
+/// Play `plan` on `pos` like [`apply_plan`] until the first own draw that leaves
+/// the turn open with a legal action other than `EndTurn`. On a split, `pos` is
+/// the post-draw position and the return is the remaining actions. `None` means
+/// the whole list (and the usual end-of-turn cleanup) was applied.
+pub fn planadapt_split<'a>(
+    db: &CardDb,
+    pos: &mut State,
+    plan: &'a [Action],
+    me: PlayerId,
+    illegal_ends: bool,
+) -> Option<&'a [Action]> {
+    let turn = pos.turn;
+    let deck0 = pos.player(me).deck.len();
+    for (n, m) in plan.iter().enumerate() {
+        if pos.winner.is_some() || matches!(pos.phase, Phase::Terminal) {
+            return None;
+        }
+        if acting_player(pos) != me || pos.turn != turn {
+            return None;
+        }
+        let legal = legal_actions(db, pos);
+        if legal.is_empty() {
+            return None;
+        }
+        if let Some(ix) = legal.iter().position(|a| a == m) {
+            let a = legal[ix].clone();
+            if apply(db, pos, a).is_err() {
+                return None;
+            }
+        } else if illegal_ends {
+            if let Some(et) = legal.iter().find(|a| matches!(a, Action::EndTurn)).cloned() {
+                let _ = apply(db, pos, et);
+            }
+            return None;
+        } else {
+            let has_end = legal.iter().any(|a| matches!(a, Action::EndTurn));
+            if !is_mainish(&pos.phase) && !has_end {
+                let a = legal[0].clone();
+                if apply(db, pos, a).is_err() {
+                    return None;
+                }
+            } else {
+                continue;
+            }
+        }
+        let on = pos.winner.is_none()
+            && !matches!(pos.phase, Phase::Terminal)
+            && acting_player(pos) == me
+            && pos.turn == turn;
+        if on && pos.player(me).deck.len() < deck0 {
+            let more = legal_actions(db, pos)
+                .iter()
+                .any(|a| !matches!(a, Action::EndTurn));
+            if more {
+                return Some(&plan[n + 1..]);
+            }
+        }
+    }
+    apply_plan(db, pos, &[], me, false);
+    None
+}
+
+/// `planadapt`: apply a plan to a dealt world. After the first own action that
+/// takes a card from the own deck while the turn goes on, the rest is tried two
+/// ways: the plan's list, and the quick bot from the cards it now holds. The own
+/// side's word on the two finished turns decides. Returns whether the quick bot
+/// end was taken.
+pub fn apply_plan_adapt(
+    h: &H0,
+    db: &CardDb,
+    pos: &mut State,
+    plan: &[Action],
+    me: PlayerId,
+    seed: u64,
+) -> bool {
+    if !h.planadapt || h.roundbot.is_none() {
+        apply_plan(db, pos, plan, me, h.plans_sabotage_illegal_ends);
+        return false;
+    }
+    let Some(rest) = planadapt_split(db, pos, plan, me, h.plans_sabotage_illegal_ends) else {
+        return false;
+    };
+    let mut other = pos.clone();
+    apply_plan(db, pos, rest, me, false);
+    if !play_adapt_b(h, db, &mut other, seed) {
+        return false;
+    }
+    let wa = own_word(h, db, pos, me);
+    let wb = own_word(h, db, &other, me);
+    let take_b = if h.planadapt_sabotage_worse {
+        wb < wa - PLANADAPT_MARGIN
+    } else {
+        wb > wa + PLANADAPT_MARGIN
+    };
+    if take_b {
+        *pos = other;
+        true
+    } else {
+        false
+    }
+}
+
 fn look_root_seed(plan_seed: u64, world: u32, mix_plan: Option<u32>) -> u64 {
     let w = mix_seed(plan_seed, u64::from(world).wrapping_add(1));
     match mix_plan {
@@ -375,7 +609,8 @@ fn value_one_world(
     mix_plan: Option<u32>,
     search_root: Option<u64>,
     search_deal: Option<u64>,
-) -> f32 {
+    plan_ix: Option<u32>,
+) -> (f32, bool) {
     let mut pos = deal_plan_world(
         h,
         origin,
@@ -387,8 +622,9 @@ fn value_one_world(
         search_root,
         search_deal,
     );
-    apply_plan(db, &mut pos, plan, me, h.plans_sabotage_illegal_ends);
-    plan_end_value(h, db, &pos, me, origin)
+    let seed = planadapt_seed_of(h, plan_seed, world, PLANADAPT_LOOK_SALT, plan_ix);
+    let adapted = apply_plan_adapt(h, db, &mut pos, plan, me, seed);
+    (plan_end_value(h, db, &pos, me, origin), adapted)
 }
 
 fn prune_live(values: &[Vec<f32>], live: &[usize], extra: f32) -> Vec<usize> {
@@ -439,11 +675,12 @@ fn build_candidates(
     plans_cap: usize,
     carried: Option<&[Action]>,
     legal: &[Action],
+    allow_extreme: bool,
 ) -> Vec<Cand> {
     let Some(sj) = search_j else {
         return Vec::new();
     };
-    if search_v.abs() >= EXTREME {
+    if !allow_extreme && search_v.abs() >= EXTREME {
         return Vec::new();
     }
     let mut by_j: Vec<Vec<&PlanPair>> = vec![Vec::new(); subset.len()];
@@ -499,6 +736,8 @@ fn build_candidates(
                 worlds: c,
                 actions: q,
                 carried: false,
+                src: PlanSrc::Search,
+                parent: None,
             });
         }
     }
@@ -520,6 +759,8 @@ fn build_candidates(
                     worlds: 0,
                     actions: plan.to_vec(),
                     carried: true,
+                    src: PlanSrc::Carried,
+                    parent: None,
                 });
             }
         }
@@ -582,6 +823,7 @@ fn merge_equivalent_plans(
         // still be chosen and judged, but would no longer show as carried.
         if survivor.carried {
             survivor.worlds = 0;
+            survivor.src = PlanSrc::Carried;
         }
         used[i] = true;
         keep.push(survivor);
@@ -603,13 +845,348 @@ fn legal_index(legal: &[Action], a: &Action) -> Option<usize> {
     legal.iter().position(|x| x == a)
 }
 
+fn lines_on(h: &H0) -> bool {
+    h.planfirst || h.planbonus || h.planvar > 0
+}
+
+fn plan_quick(h: &H0) -> Option<&H0> {
+    h.planbot.as_deref().or(h.roundbot.as_deref())
+}
+
+fn unique_first_actions(legal: &[Action]) -> Vec<Action> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for a in legal {
+        if matches!(a, Action::EndTurn) {
+            continue;
+        }
+        let k = action_key(a);
+        if !seen.insert(k) {
+            continue;
+        }
+        out.push(a.clone());
+    }
+    out
+}
+
+fn finish_own_with_quick(
+    h: &H0,
+    db: &CardDb,
+    pos: &mut State,
+    me: PlayerId,
+    seed: u64,
+) -> Vec<Action> {
+    if pos.winner.is_some() || matches!(pos.phase, Phase::Terminal) || acting_player(pos) != me {
+        return Vec::new();
+    }
+    let Some(q0) = plan_quick(h) else {
+        return Vec::new();
+    };
+    let mut bot = q0.clone();
+    bot.capture_line = true;
+    bot.threads = 1;
+    rounds::reset_quick(&mut bot);
+    let (_, played) = rounds::play_quick_turn(db, pos, &mut bot, seed);
+    played
+}
+
+fn planfirst_cands(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    legal: &[Action],
+    plan_seed: u64,
+) -> Vec<Cand> {
+    if !h.planfirst {
+        return Vec::new();
+    }
+    let mut world0 = deal_plan_world(h, origin, me, plan_seed, 0, None, false, None, None);
+    let seed = mix_seed(plan_seed, PLANFIRST_SALT);
+    let mut out = Vec::new();
+    for first in unique_first_actions(legal) {
+        if out.len() >= PLANFIRST_CAP {
+            break;
+        }
+        if matches!(first, Action::BonusPp) {
+            let mut after = world0.clone();
+            if apply(db, &mut after, Action::BonusPp).is_err() {
+                continue;
+            }
+            if acting_player(&after) != me || after.turn != origin.turn {
+                continue;
+            }
+            let second_legal = legal_actions(db, &after);
+            for second in unique_first_actions(&second_legal) {
+                if out.len() >= PLANFIRST_CAP {
+                    break;
+                }
+                let mut pos = after.clone();
+                if apply(db, &mut pos, second.clone()).is_err() {
+                    continue;
+                }
+                let rest = finish_own_with_quick(h, db, &mut pos, me, seed);
+                let mut actions = vec![Action::BonusPp, second];
+                actions.extend(rest);
+                out.push(Cand {
+                    score: 0.0,
+                    j: usize::MAX,
+                    r: u32::MAX,
+                    worlds: 0,
+                    actions,
+                    carried: false,
+                    src: PlanSrc::First,
+                    parent: None,
+                });
+            }
+            continue;
+        }
+        let mut pos = world0.clone();
+        if apply(db, &mut pos, first.clone()).is_err() {
+            continue;
+        }
+        let rest = finish_own_with_quick(h, db, &mut pos, me, seed);
+        let mut actions = vec![first];
+        actions.extend(rest);
+        out.push(Cand {
+            score: 0.0,
+            j: usize::MAX,
+            r: u32::MAX,
+            worlds: 0,
+            actions,
+            carried: false,
+            src: PlanSrc::First,
+            parent: None,
+        });
+        let _ = &mut world0;
+    }
+    out
+}
+
+fn bonus_cands(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    legal: &[Action],
+    leftover: u32,
+    search_states: &[State],
+) -> Vec<Cand> {
+    if !h.planbonus || leftover == 0 {
+        return Vec::new();
+    }
+    if !legal.iter().any(|a| matches!(a, Action::BonusPp)) {
+        return Vec::new();
+    }
+    let mut after = origin.clone();
+    if apply(db, &mut after, Action::BonusPp).is_err() {
+        return Vec::new();
+    }
+    if after.winner.is_some()
+        || matches!(after.phase, Phase::Terminal)
+        || acting_player(&after) != me
+        || after.turn != origin.turn
+    {
+        return Vec::new();
+    }
+    let after_legal = legal_actions(db, &after);
+    let cand: Vec<usize> = after_legal
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| useful_action(&after, me, a, h.bpp1, h.bpp2))
+        .map(|(i, _)| i)
+        .collect();
+    let (cand, _) = filter_cand_fuseguard(db, &after, me, h.fuseguard, &after_legal, cand);
+    let (cand, _) = filter_cand_xrules_drops(&after, me, h.xrules, &after_legal, cand);
+    if cand.is_empty() {
+        return Vec::new();
+    }
+    let subset: Vec<Action> = cand.iter().map(|&i| after_legal[i].clone()).collect();
+    let k = search_states.len().max(1) as u32;
+    let base = leftover / k;
+    let extra = leftover % k;
+    let mut roots = Vec::with_capacity(search_states.len());
+    for st in search_states {
+        let mut r = st.clone();
+        if apply(db, &mut r, Action::BonusPp).is_err() {
+            continue;
+        }
+        roots.push(r);
+    }
+    if roots.is_empty() {
+        return Vec::new();
+    }
+    let root_vocab = h.root_vocab(origin);
+    let eval = h.evaluator(db, &root_vocab);
+    let n_roots = roots.len();
+    let run_world = |r: usize| {
+        let world_budget = base + if (r as u32) < extra { 1 } else { 0 };
+        search_world(
+            db,
+            &roots[r],
+            r,
+            world_budget.max(1),
+            &subset,
+            me,
+            h.depth,
+            h.beam,
+            h.tt,
+            h.info,
+            eval,
+            h.odepth,
+            h.obeam,
+            h.fusemacro,
+            h.horizon,
+            h.hres,
+            false,
+            true,
+        )
+    };
+    let mut world_results: Vec<WorldSearchResult> = Vec::with_capacity(n_roots);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if h.threads > 1 && n_roots > 1 {
+            use std::sync::atomic::{AtomicUsize, Ordering};
+            let slots: Vec<std::sync::Mutex<Option<WorldSearchResult>>> =
+                (0..n_roots).map(|_| std::sync::Mutex::new(None)).collect();
+            let next = AtomicUsize::new(0);
+            let workers = (h.threads as usize).min(n_roots).max(1);
+            std::thread::scope(|s| {
+                for _ in 0..workers {
+                    s.spawn(|| loop {
+                        let r = next.fetch_add(1, Ordering::Relaxed);
+                        if r >= n_roots {
+                            break;
+                        }
+                        let wr = run_world(r);
+                        *slots[r].lock().unwrap() = Some(wr);
+                    });
+                }
+            });
+            for slot in slots {
+                world_results.push(slot.lock().unwrap().take().expect("world"));
+            }
+        } else {
+            for r in 0..n_roots {
+                world_results.push(run_world(r));
+            }
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        for r in 0..n_roots {
+            world_results.push(run_world(r));
+        }
+    }
+    let n_cand = subset.len();
+    let mut acc = vec![0.0f32; n_cand];
+    let mut n = vec![0u32; n_cand];
+    let mut worst = vec![f32::INFINITY; n_cand];
+    let mut best = vec![f32::NEG_INFINITY; n_cand];
+    for wr in &world_results {
+        for j in 0..n_cand {
+            acc[j] += wr.acc[j];
+            if wr.n[j] > 0 && wr.worst[j] < worst[j] {
+                worst[j] = wr.worst[j];
+            }
+            if wr.n[j] > 0 && wr.best[j] > best[j] {
+                best[j] = wr.best[j];
+            }
+            n[j] += wr.n[j];
+        }
+    }
+    let pairs = collect_plan_pairs(&world_results, &acc, &n, &worst, &best, h);
+    let mut search_v = f32::NEG_INFINITY;
+    let mut search_j = 0usize;
+    for j in 0..n_cand {
+        if n[j] == 0 {
+            continue;
+        }
+        let v = root_agg_spread(acc[j], n[j], worst[j], best[j], h.pess, h.spreadpess, h.wv);
+        if v > search_v {
+            search_v = v;
+            search_j = j;
+        }
+    }
+    if !search_v.is_finite() {
+        return Vec::new();
+    }
+    let mut built = build_candidates(
+        &pairs,
+        &subset,
+        Some(search_j),
+        search_v,
+        h.planin,
+        h.plans.max(1) as usize,
+        None,
+        &after_legal,
+        true,
+    );
+    for c in &mut built {
+        c.src = PlanSrc::Bonus;
+        let mut acts = vec![Action::BonusPp];
+        acts.append(&mut c.actions);
+        c.actions = acts;
+    }
+    built
+}
+
+fn cand_end_key(
+    h: &H0,
+    db: &CardDb,
+    worlds: &[State],
+    me: PlayerId,
+    actions: &[Action],
+) -> [u64; MERGE_WORLDS as usize] {
+    let mut hs = [0u64; MERGE_WORLDS as usize];
+    for (w, src) in worlds.iter().enumerate() {
+        let mut pos = src.clone();
+        apply_plan(db, &mut pos, actions, me, h.plans_sabotage_illegal_ends);
+        hs[w] = crate::snapshot::hash(&pos);
+    }
+    hs
+}
+
+fn drop_known_ends(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    have: &[Cand],
+    incoming: Vec<Cand>,
+) -> Vec<Cand> {
+    let worlds: Vec<State> = (0..MERGE_WORLDS)
+        .map(|w| deal_plan_world(h, origin, me, plan_seed, w, None, false, None, None))
+        .collect();
+    let mut known = std::collections::HashSet::new();
+    for c in have {
+        known.insert(cand_end_key(h, db, &worlds, me, &c.actions));
+    }
+    let mut keep = Vec::new();
+    for c in incoming {
+        let k = cand_end_key(h, db, &worlds, me, &c.actions);
+        if known.contains(&k) {
+            continue;
+        }
+        known.insert(k);
+        keep.push(c);
+        if keep.len() >= PLANVAR_NEW_CAP {
+            break;
+        }
+    }
+    keep
+}
+
 fn cand_explain(
     db: Option<&CardDb>,
     world0: Option<&State>,
     state: &State,
     cands: &[Cand],
     means: &[Option<(f32, u32)>],
+    adapted: &[u32],
     _chosen: usize,
+    with_src: bool,
 ) -> Vec<PlanCandExplain> {
     cands
         .iter()
@@ -637,6 +1214,13 @@ fn cand_explain(
                 round_count: 0,
                 score: None,
                 actions,
+                adapted: adapted.get(i).copied().unwrap_or(0),
+                src: if with_src {
+                    c.src.label().map(|s| s.to_string())
+                } else {
+                    None
+                },
+                parent: if with_src { c.parent } else { None },
             }
         })
         .collect()
@@ -669,6 +1253,7 @@ fn look_and_choose(
 ) -> LookResult {
     let n = cands.len();
     let mut values: Vec<Vec<f32>> = vec![Vec::new(); n];
+    let mut adapted: Vec<u32> = vec![0; n];
     let mut live: Vec<usize> = (0..n).collect();
     let planw = h.planw.max(1);
     let mix_plan_flag = h.plans_sabotage_mix_plan;
@@ -679,7 +1264,7 @@ fn look_and_choose(
         let worlds: Vec<u32> = (w..batch_end).collect();
         let n_worlds = worlds.len();
         let n_tasks = live.len() * n_worlds;
-        let mut results = vec![0.0f32; n_tasks];
+        let mut results = vec![(0.0f32, false); n_tasks];
         let task_of = |li: usize, wi: usize| li * n_worlds + wi;
         let run_task = |li: usize, wi: usize| {
             let q = live[li];
@@ -701,13 +1286,14 @@ fn look_and_choose(
                 mix,
                 sroot,
                 if use_search { search_deal } else { None },
+                Some(q as u32),
             )
         };
         #[cfg(not(target_arch = "wasm32"))]
         {
             if h.threads > 1 && n_tasks > 1 {
                 use std::sync::atomic::{AtomicUsize, Ordering};
-                let slots: Vec<std::sync::Mutex<Option<f32>>> =
+                let slots: Vec<std::sync::Mutex<Option<(f32, bool)>>> =
                     (0..n_tasks).map(|_| std::sync::Mutex::new(None)).collect();
                 let next = AtomicUsize::new(0);
                 let workers = (h.threads as usize).min(n_tasks).max(1);
@@ -747,14 +1333,18 @@ fn look_and_choose(
         for li in 0..live.len() {
             let q = live[li];
             for wi in 0..n_worlds {
-                values[q].push(results[task_of(li, wi)]);
+                let (v, took) = results[task_of(li, wi)];
+                values[q].push(v);
+                if took {
+                    adapted[q] += 1;
+                }
             }
         }
         w = batch_end;
         if w < planw && w.is_multiple_of(LOOK_BATCH) {
             let extra = if h.rounds > 0 { h.roundin } else { 0.0 };
             live = prune_live(&values, &live, extra);
-            if live.len() <= 1 {
+            if live.len() <= 1 && h.planvar == 0 {
                 break;
             }
         }
@@ -787,6 +1377,8 @@ fn look_and_choose(
         means: ms,
         counts,
         live,
+        adapted,
+        values,
     }
 }
 
@@ -938,6 +1530,324 @@ pub(super) fn drop_plans_on_shortcut(h: &mut H0) {
     }
 }
 
+fn final_score(i: usize, look: &LookResult, rounds: &Option<rounds::RoundsResult>) -> f32 {
+    if let Some(rr) = rounds {
+        if let Some(Some(s)) = rr.scores.get(i) {
+            return *s;
+        }
+    }
+    look.means.get(i).copied().unwrap_or(0.0)
+}
+
+fn look_new_lines(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    news: &[Cand],
+    parent_vals: &[Vec<f32>],
+    plan_seed: u64,
+) -> (Vec<Vec<f32>>, Vec<usize>) {
+    let n = news.len();
+    let mut values: Vec<Vec<f32>> = vec![Vec::new(); n];
+    let mut live: Vec<usize> = (0..n).collect();
+    let planw = h.planw.max(1);
+    let extra = h.planvarin;
+    let mut w = 0u32;
+    while w < planw {
+        let batch_end = (w + LOOK_BATCH).min(planw);
+        let worlds: Vec<u32> = (w..batch_end).collect();
+        let n_worlds = worlds.len();
+        let n_tasks = live.len() * n_worlds;
+        let mut results = vec![0.0f32; n_tasks];
+        let task_of = |li: usize, wi: usize| li * n_worlds + wi;
+        let run_task = |li: usize, wi: usize| {
+            let q = live[li];
+            let world = worlds[wi];
+            value_one_world(
+                h,
+                db,
+                state,
+                me,
+                &news[q].actions,
+                plan_seed,
+                world,
+                None,
+                None,
+                None,
+                None,
+            )
+            .0
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if h.threads > 1 && n_tasks > 1 {
+                use std::sync::atomic::{AtomicUsize, Ordering};
+                let slots: Vec<std::sync::Mutex<Option<f32>>> =
+                    (0..n_tasks).map(|_| std::sync::Mutex::new(None)).collect();
+                let next = AtomicUsize::new(0);
+                let workers = (h.threads as usize).min(n_tasks).max(1);
+                std::thread::scope(|s| {
+                    for _ in 0..workers {
+                        s.spawn(|| loop {
+                            let t = next.fetch_add(1, Ordering::Relaxed);
+                            if t >= n_tasks {
+                                break;
+                            }
+                            let li = t / n_worlds;
+                            let wi = t % n_worlds;
+                            *slots[t].lock().unwrap() = Some(run_task(li, wi));
+                        });
+                    }
+                });
+                for (t, slot) in slots.into_iter().enumerate() {
+                    results[t] = slot.lock().unwrap().take().expect("task");
+                }
+            } else {
+                for li in 0..live.len() {
+                    for wi in 0..n_worlds {
+                        results[task_of(li, wi)] = run_task(li, wi);
+                    }
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            for li in 0..live.len() {
+                for wi in 0..n_worlds {
+                    results[task_of(li, wi)] = run_task(li, wi);
+                }
+            }
+        }
+        for li in 0..live.len() {
+            let q = live[li];
+            for wi in 0..n_worlds {
+                values[q].push(results[task_of(li, wi)]);
+            }
+        }
+        w = batch_end;
+        if w < planw && w.is_multiple_of(LOOK_BATCH) {
+            live = prune_vs_parent(parent_vals, &values, &live, extra);
+            if live.is_empty() {
+                break;
+            }
+        }
+    }
+    live = prune_vs_parent(parent_vals, &values, &live, extra);
+    (values, live)
+}
+
+fn prune_vs_parent(
+    parent_vals: &[Vec<f32>],
+    values: &[Vec<f32>],
+    live: &[usize],
+    extra: f32,
+) -> Vec<usize> {
+    let mut keep = Vec::new();
+    for &q in live {
+        let child = &values[q];
+        if child.is_empty() {
+            keep.push(q);
+            continue;
+        }
+        let parent = parent_vals.get(q).map(|v| v.as_slice()).unwrap_or(&[]);
+        let n = child.len().min(parent.len()).max(1) as f32;
+        let d: Vec<f32> = parent
+            .iter()
+            .zip(child.iter())
+            .map(|(p, c)| p - c)
+            .collect();
+        if d.is_empty() {
+            keep.push(q);
+            continue;
+        }
+        let md = mean_f32(&d);
+        let sd = sample_sd(&d);
+        let lim = extra + PRUNE_K * (sd + 1.0) / n.sqrt();
+        if md <= lim {
+            keep.push(q);
+        }
+    }
+    keep
+}
+
+pub(super) fn planvar_news(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    cands: &[Cand],
+    look: &LookResult,
+    rounds: &Option<rounds::RoundsResult>,
+    gen: u8,
+) -> Vec<Cand> {
+    if cands.is_empty() {
+        return Vec::new();
+    }
+    let world0 = deal_plan_world(h, state, me, plan_seed, 0, None, false, None, None);
+    let n = cands.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| {
+        final_score(b, look, rounds)
+            .partial_cmp(&final_score(a, look, rounds))
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+    let k = (h.planvarof.max(1) as usize).min(order.len());
+    let mut incoming = Vec::new();
+    for &pi in &order[..k] {
+        let lines = planvar::local_plan_lines(db, &world0, me, &cands[pi].actions);
+        for actions in lines {
+            if actions.is_empty() {
+                continue;
+            }
+            incoming.push(Cand {
+                score: 0.0,
+                j: usize::MAX,
+                r: u32::MAX,
+                worlds: 0,
+                actions,
+                carried: false,
+                src: PlanSrc::Var(gen),
+                parent: Some(pi),
+            });
+        }
+    }
+    drop_known_ends(h, db, state, me, plan_seed, cands, incoming)
+}
+
+fn run_planvar(
+    h: &mut H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    cands: &mut Vec<Cand>,
+    look: &mut LookResult,
+    rounds: &mut Option<rounds::RoundsResult>,
+    chosen: &mut usize,
+) {
+    if h.planvar == 0 || cands.is_empty() {
+        return;
+    }
+    for gen in 1..=h.planvar.min(4) {
+        let incoming = planvar_news(h, db, state, me, plan_seed, cands, look, rounds, gen as u8);
+        if incoming.is_empty() {
+            break;
+        }
+        let parent_vals: Vec<Vec<f32>> = incoming
+            .iter()
+            .map(|c| {
+                c.parent
+                    .and_then(|p| look.values.get(p).cloned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let (new_vals, live) = look_new_lines(h, db, state, me, &incoming, &parent_vals, plan_seed);
+        let mut ranked: Vec<usize> = live;
+        ranked.sort_by(|&a, &b| {
+            let pa = incoming[a]
+                .parent
+                .and_then(|p| look.means.get(p).copied())
+                .unwrap_or(0.0);
+            let pb = incoming[b]
+                .parent
+                .and_then(|p| look.means.get(p).copied())
+                .unwrap_or(0.0);
+            let da = mean_f32(&new_vals[a]) - pa;
+            let d_b = mean_f32(&new_vals[b]) - pb;
+            d_b.partial_cmp(&da)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+        ranked.truncate(h.planvarp.max(1) as usize);
+        if ranked.is_empty() {
+            break;
+        }
+        let old_n = cands.len();
+        let old_chosen = *chosen;
+        let mut parents: Vec<usize> = Vec::new();
+        for &i in &ranked {
+            if let Some(p) = incoming[i].parent {
+                if !parents.contains(&p) {
+                    parents.push(p);
+                }
+            }
+        }
+        for &i in &ranked {
+            cands.push(incoming[i].clone());
+            look.means.push(mean_f32(&new_vals[i]));
+            look.counts.push(new_vals[i].len() as u32);
+            look.values.push(new_vals[i].clone());
+            look.adapted.push(0);
+        }
+        look.live.extend(old_n..cands.len());
+        let mut best2: Vec<usize> = (0..old_n).collect();
+        best2.sort_by(|&a, &b| {
+            final_score(b, look, rounds)
+                .partial_cmp(&final_score(a, look, rounds))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+        best2.truncate(2);
+        let mut held = best2;
+        if !h.planrace {
+            for p in parents {
+                if !held.contains(&p) {
+                    held.push(p);
+                }
+            }
+        }
+        let news_ix: Vec<usize> = (old_n..cands.len()).collect();
+        let news_arg: &[usize] = if h.planrace { &news_ix } else { &[] };
+        let existing = rounds.as_ref().map(|r| r.cont.clone());
+        if h.rounds > 0 {
+            if let Some(rr) = rounds::after_look_held(
+                h,
+                db,
+                state,
+                me,
+                cands,
+                plan_seed,
+                look,
+                &held,
+                existing.as_deref(),
+                true,
+                news_arg,
+            ) {
+                *chosen = rr.chosen;
+                *rounds = Some(rr);
+            } else if !h.planrace {
+                let mut best = old_n;
+                let mut best_m = f32::NEG_INFINITY;
+                for (i, &m) in look.means.iter().enumerate().take(cands.len()).skip(old_n) {
+                    if m > best_m {
+                        best_m = m;
+                        best = i;
+                    }
+                }
+                if best_m > final_score(old_chosen, look, rounds) {
+                    *chosen = best;
+                }
+            }
+        } else {
+            let mut best = *chosen;
+            let mut best_s = final_score(best, look, rounds);
+            for (i, &s) in look.means.iter().enumerate().take(cands.len()).skip(old_n) {
+                if s > best_s {
+                    best_s = s;
+                    best = i;
+                }
+            }
+            *chosen = best;
+        }
+        if *chosen == old_chosen {
+            break;
+        }
+    }
+}
+
 /// After a Search-path decision: compare plans in fresh worlds, or play the search move.
 pub(super) fn after_search(
     h: &mut H0,
@@ -952,6 +1862,8 @@ pub(super) fn after_search(
     cand: &[usize],
     search_roots: &[u64],
     search_deal: Option<u64>,
+    search_states: &[State],
+    leftover: u32,
 ) -> usize {
     if h.plans == 0 {
         return search_pick;
@@ -971,7 +1883,7 @@ pub(super) fn after_search(
     let search_v = h.last_value.unwrap_or(0.0);
     let search_j = cand.iter().position(|&i| i == search_pick);
     let carried = h.plans_runtime.carried.take();
-    let built = build_candidates(
+    let mut built = build_candidates(
         pairs,
         subset,
         search_j,
@@ -980,8 +1892,21 @@ pub(super) fn after_search(
         h.plans.max(1) as usize,
         carried.as_deref(),
         legal,
+        false,
     );
-    let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
+    if search_v.abs() < EXTREME {
+        built.extend(bonus_cands(
+            h,
+            db,
+            state,
+            me,
+            legal,
+            leftover,
+            search_states,
+        ));
+        built.extend(planfirst_cands(h, db, state, me, legal, plan_seed));
+    }
+    let (mut cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
         h.plans_runtime.plan = None;
         h.plans_runtime.last_explain = Some(PlansExplain {
@@ -994,7 +1919,10 @@ pub(super) fn after_search(
         });
         return search_pick;
     }
-    if cands.len() == 1 {
+    let with_src = lines_on(h);
+    let need_look =
+        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && search_v.abs() < EXTREME);
+    if !need_look {
         let chosen = 0usize;
         let first = &cands[0].actions[0];
         let ix = legal_index(legal, first).unwrap_or(search_pick);
@@ -1029,7 +1957,9 @@ pub(super) fn after_search(
                 state,
                 &cands,
                 &[Some((judged, 0))],
+                &[],
                 chosen,
+                with_src,
             ),
             chosen,
             look_changed,
@@ -1041,7 +1971,7 @@ pub(super) fn after_search(
         return ix;
     }
     h.stats.plans_looks += 1;
-    let look = look_and_choose(
+    let mut look = look_and_choose(
         h,
         db,
         state,
@@ -1053,6 +1983,46 @@ pub(super) fn after_search(
     );
     let mut chosen = look.chosen;
     let mut judged = look.means.get(chosen).copied().unwrap_or(search_v);
+    let mut rr = if h.rounds > 0 {
+        rounds::after_look_held(
+            h,
+            db,
+            state,
+            me,
+            &cands,
+            plan_seed,
+            &look,
+            &[],
+            None,
+            cands.len() == 1 || h.planvar > 0,
+            &[],
+        )
+    } else {
+        None
+    };
+    if let Some(r) = &rr {
+        chosen = r.chosen;
+        judged = r.score;
+    }
+    if search_v.abs() < EXTREME {
+        run_planvar(
+            h,
+            db,
+            state,
+            me,
+            plan_seed,
+            &mut cands,
+            &mut look,
+            &mut rr,
+            &mut chosen,
+        );
+    }
+    if let Some(r) = &rr {
+        judged = r.score;
+        chosen = r.chosen;
+    } else {
+        judged = look.means.get(chosen).copied().unwrap_or(judged);
+    }
     let mean_opts: Vec<Option<(f32, u32)>> = look
         .means
         .iter()
@@ -1063,29 +2033,33 @@ pub(super) fn after_search(
     let world0 = look_world0(false, h, state, me, plan_seed);
     let mut pe = PlansExplain {
         followed: false,
-        candidates: cand_explain(Some(db), world0.as_ref(), state, &cands, &mean_opts, chosen),
+        candidates: cand_explain(
+            Some(db),
+            world0.as_ref(),
+            state,
+            &cands,
+            &mean_opts,
+            &look.adapted,
+            chosen,
+            with_src,
+        ),
         chosen,
         look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),
         merged,
         rounds: None,
     };
-    if h.rounds > 0 {
-        if let Some(rr) = rounds::after_look(h, db, state, me, &cands, plan_seed, &look) {
-            chosen = rr.chosen;
-            judged = rr.score;
-            pe.chosen = chosen;
-            pe.rounds = Some(rr.explain);
-            for (i, c) in pe.candidates.iter_mut().enumerate() {
-                c.round_mean = rr.means.get(i).copied().flatten();
-                c.round_sd = rr.sds.get(i).copied().flatten();
-                c.round_count = rr.counts.get(i).copied().unwrap_or(0);
-                c.score = rr.scores.get(i).copied().flatten();
-            }
-            h.stats.rounds_continuations +=
-                u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
-            h.stats.rounds_searches +=
-                u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
+    if let Some(r) = rr {
+        pe.chosen = chosen;
+        pe.rounds = Some(r.explain);
+        for (i, c) in pe.candidates.iter_mut().enumerate() {
+            c.round_mean = r.means.get(i).copied().flatten();
+            c.round_sd = r.sds.get(i).copied().flatten();
+            c.round_count = r.counts.get(i).copied().unwrap_or(0);
+            c.score = r.scores.get(i).copied().flatten();
         }
+        h.stats.rounds_continuations +=
+            u64::from(pe.rounds.as_ref().map(|x| x.continuations).unwrap_or(0));
+        h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|x| x.searches).unwrap_or(0));
     }
     let first = &cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(search_pick);
@@ -1164,11 +2138,18 @@ pub(super) struct JobLook {
     pub stage: u32,
     prune_extra: f32,
     merged: u32,
+    parent_vals: Vec<Vec<f32>>,
+    allow_single: bool,
 }
 
 pub(crate) enum LookAdvance {
     Tasks { stage: u32, tasks: Vec<(u32, u32)> },
     Choose,
+}
+
+/// Look stages 0, 3, 5, …; even stages ≥ 2 are rounds (see [`rounds::is_rounds_look_stage`]).
+pub(crate) fn var_look_stage(gen: u32) -> u32 {
+    2 * gen + 1
 }
 
 impl JobLook {
@@ -1195,7 +2176,35 @@ impl JobLook {
             stage: 0,
             prune_extra,
             merged,
+            parent_vals: Vec::new(),
+            allow_single: false,
         }
+    }
+
+    pub fn for_var_news(
+        cands: Vec<Cand>,
+        plan_seed: u64,
+        search_pick: usize,
+        search_v: f32,
+        planw: u32,
+        prune_extra: f32,
+        merged: u32,
+        stage: u32,
+        parent_vals: Vec<Vec<f32>>,
+    ) -> Self {
+        let mut s = Self::from_cands(
+            cands,
+            plan_seed,
+            search_pick,
+            search_v,
+            planw,
+            prune_extra,
+            merged,
+        );
+        s.stage = stage;
+        s.parent_vals = parent_vals;
+        s.allow_single = true;
+        s
     }
 
     pub fn plan_seed(&self) -> u64 {
@@ -1210,6 +2219,45 @@ impl JobLook {
         &self.cands
     }
 
+    pub fn live(&self) -> &[usize] {
+        &self.live
+    }
+
+    pub fn values(&self) -> &[Vec<f32>] {
+        &self.values
+    }
+
+    pub fn search_pick(&self) -> usize {
+        self.search_pick
+    }
+
+    pub fn search_v(&self) -> f32 {
+        self.search_v
+    }
+
+    pub fn merged(&self) -> u32 {
+        self.merged
+    }
+
+    /// Append ranked news (indices into `news`) and return their new global indices.
+    pub fn absorb_ranked_news(
+        &mut self,
+        news: &[Cand],
+        news_values: &[Vec<f32>],
+        ranked: &[usize],
+    ) -> Vec<usize> {
+        let mut out = Vec::with_capacity(ranked.len());
+        for &i in ranked {
+            let ix = self.cands.len();
+            self.cands.push(news[i].clone());
+            self.values
+                .push(news_values.get(i).cloned().unwrap_or_default());
+            self.live.push(ix);
+            out.push(ix);
+        }
+        out
+    }
+
     pub fn look_result(&self) -> LookResult {
         let (means, counts) = self.means_counts();
         LookResult {
@@ -1217,6 +2265,8 @@ impl JobLook {
             means,
             counts,
             live: self.live.clone(),
+            adapted: vec![0; self.cands.len()],
+            values: self.values.clone(),
         }
     }
 
@@ -1252,12 +2302,29 @@ impl JobLook {
         self.next_world = batch_end;
         self.current.clear();
         if !abort && self.next_world < self.planw && self.next_world.is_multiple_of(LOOK_BATCH) {
-            self.live = prune_live(&self.values, &self.live, self.prune_extra);
-            if self.live.len() <= 1 {
-                return Ok(LookAdvance::Choose);
+            if !self.parent_vals.is_empty() {
+                self.live = prune_vs_parent(
+                    &self.parent_vals,
+                    &self.values,
+                    &self.live,
+                    self.prune_extra,
+                );
+                if self.live.is_empty() {
+                    return Ok(LookAdvance::Choose);
+                }
+            } else {
+                self.live = prune_live(&self.values, &self.live, self.prune_extra);
+                if self.live.len() <= 1 {
+                    return Ok(LookAdvance::Choose);
+                }
             }
         }
-        if abort || self.next_world >= self.planw || self.live.len() <= 1 {
+        let dead = if self.allow_single {
+            self.live.is_empty()
+        } else {
+            self.live.len() <= 1
+        };
+        if abort || self.next_world >= self.planw || dead {
             return Ok(LookAdvance::Choose);
         }
         let tasks = self.next_tasks();
@@ -1304,14 +2371,14 @@ impl JobLook {
 }
 
 thread_local! {
-    static CACHED_SPEC: RefCell<Option<(String, H0)>> = const { RefCell::new(None) };
+    static CACHED_SPEC: RefCell<Option<Box<(String, H0)>>> = const { RefCell::new(None) };
 }
 
 /// Last-used h0 spec, parsed once per distinct string on this thread.
 pub fn cached_h0(spec: &str) -> Result<H0, String> {
     CACHED_SPEC.with(|slot| {
         let mut g = slot.borrow_mut();
-        if let Some((s, h)) = g.as_ref() {
+        if let Some((s, h)) = g.as_deref() {
             if s == spec {
                 return Ok(h.clone());
             }
@@ -1321,9 +2388,45 @@ pub fn cached_h0(spec: &str) -> Result<H0, String> {
             Ok(_) => return Err("requires an h0 spec".into()),
             Err(e) => return Err(e),
         };
-        *g = Some((spec.to_string(), h.clone()));
+        *g = Some(Box::new((spec.to_string(), h.clone())));
         Ok(h)
     })
+}
+
+static COUNT_LOOK_ADAPTED_CALLS: AtomicU32 = AtomicU32::new(0);
+
+/// Test hook: how many times the job/pool host replayed look worlds for `adapted`.
+#[doc(hidden)]
+pub fn take_count_look_adapted_calls() -> u32 {
+    COUNT_LOOK_ADAPTED_CALLS.swap(0, Ordering::Relaxed)
+}
+
+fn count_look_adapted(
+    h: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    cands: &[Cand],
+    plan_seed: u64,
+    counts: &[u32],
+) -> Vec<u32> {
+    COUNT_LOOK_ADAPTED_CALLS.fetch_add(1, Ordering::Relaxed);
+    if !h.planadapt {
+        return vec![0; cands.len()];
+    }
+    let mut out = vec![0u32; cands.len()];
+    for (q, c) in cands.iter().enumerate() {
+        let n = counts.get(q).copied().unwrap_or(0);
+        for w in 0..n {
+            let (_, took) = value_one_world(
+                h, db, origin, me, &c.actions, plan_seed, w, None, None, None, None,
+            );
+            if took {
+                out[q] += 1;
+            }
+        }
+    }
+    out
 }
 
 /// One look world: deal, apply the plan, score the end (`plans` judge).
@@ -1338,8 +2441,9 @@ pub fn plans_look_world(
     let h = cached_h0(spec)?;
     let me = acting_player(origin);
     Ok(value_one_world(
-        &h, db, origin, me, plan, plan_seed, world, None, None, None,
-    ))
+        &h, db, origin, me, plan, plan_seed, world, None, None, None, None,
+    )
+    .0)
 }
 
 /// Whole-turn `plans` host for the browser / job protocol.
@@ -1440,6 +2544,8 @@ pub(super) fn begin_job_look(
     carried: Option<Vec<Action>>,
     search_roots: &[u64],
     search_deal: Option<u64>,
+    search_states: &[State],
+    leftover: u32,
 ) -> Result<JobLook, usize> {
     h.plans_runtime.last_plan_seed = plan_seed;
     h.plans_runtime.last_pairs = pairs.to_vec();
@@ -1447,7 +2553,7 @@ pub(super) fn begin_job_look(
     h.stats.plans_searches += 1;
     let search_v = h.last_value.unwrap_or(0.0);
     let search_j = cand.iter().position(|&i| i == search_pick);
-    let built = build_candidates(
+    let mut built = build_candidates(
         pairs,
         subset,
         search_j,
@@ -1456,7 +2562,20 @@ pub(super) fn begin_job_look(
         h.plans.max(1) as usize,
         carried.as_deref(),
         legal,
+        false,
     );
+    if search_v.abs() < EXTREME {
+        built.extend(bonus_cands(
+            h,
+            db,
+            state,
+            me,
+            legal,
+            leftover,
+            search_states,
+        ));
+        built.extend(planfirst_cands(h, db, state, me, legal, plan_seed));
+    }
     let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
         h.plans_runtime.plan = None;
@@ -1470,7 +2589,9 @@ pub(super) fn begin_job_look(
         });
         return Err(search_pick);
     }
-    if cands.len() == 1 {
+    let need_look =
+        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && search_v.abs() < EXTREME);
+    if !need_look {
         let first = &cands[0].actions[0];
         let ix = legal_index(legal, first).unwrap_or(search_pick);
         let steps = install_from_world0(
@@ -1503,7 +2624,9 @@ pub(super) fn begin_job_look(
                 state,
                 &cands,
                 &[Some((search_v, 0))],
+                &[],
                 0,
+                lines_on(h),
             ),
             chosen: 0,
             look_changed,
@@ -1546,6 +2669,11 @@ pub(super) fn finish_job_look(
         .collect();
     let look_ix = legal_index(legal, &look.cands[chosen].actions[0]).unwrap_or(look.search_pick);
     let world0 = look_world0(false, h, state, me, look.plan_seed);
+    let adapted = if h.explain_armed {
+        count_look_adapted(h, db, state, me, &look.cands, look.plan_seed, &counts)
+    } else {
+        Vec::new()
+    };
     let mut pe = PlansExplain {
         followed: false,
         candidates: cand_explain(
@@ -1554,7 +2682,9 @@ pub(super) fn finish_job_look(
             state,
             &look.cands,
             &mean_opts,
+            &adapted,
             chosen,
+            lines_on(h),
         ),
         chosen,
         look_changed: legal.get(look_ix) != h.plans_runtime.last_search_action.as_ref(),

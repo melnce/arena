@@ -288,6 +288,16 @@ pub struct PlanCandExplain {
     /// Plan actions through `EndTurn` in look world 0, same form as `worlds[].pv`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<NeutralAction>,
+    /// Look worlds in which the rest of the plan was replaced by the quick bot.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub adapted: u32,
+    /// How this plan entered the list (`search`, `bonus`, `first`, `var1`–`var4`,
+    /// `carried`). Left out when `planfirst`, `planbonus`, and `planvar` are all off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub src: Option<String>,
+    /// Index of the plan a `var*` line was made from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<usize>,
 }
 
 /// `rounds>`0 stage summary.

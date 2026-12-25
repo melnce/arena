@@ -4,7 +4,8 @@
 use super::super::{Deal, SearchStats, H0};
 use super::bestof::mix_seed;
 use super::plans::{
-    apply_plan, cached_h0, deal_plan_world, own_part, Cand, LookAdvance, LookResult, PlansRuntime,
+    apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, planadapt_seed_of, Cand,
+    LookAdvance, LookResult, PlansRuntime, PLANADAPT_ROUND_SALT,
 };
 use crate::action::{acting_player, Action};
 use crate::apply::{apply_known_legal, legal_actions};
@@ -23,11 +24,11 @@ pub const DEFAULT_ROUNDP: u32 = 8;
 pub const DEFAULT_ROUNDIN: f32 = 12.0;
 pub const DEFAULT_ROUNDSHARE: [f32; 5] = [0.65, 0.85, 0.45, 0.75, 0.7];
 pub const DEFAULT_ROUNDN0: f32 = 8.0;
+pub const DEFAULT_ROUNDK: f32 = 1.6;
 const FIRST_BATCH: u32 = 8;
 const NEXT_BATCH: u32 = 4;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 2.0;
-const DROP_K: f32 = 1.6;
 pub const ROUND_CLIP: f32 = 80.0;
 const QUICK_ACTION_CAP: u32 = 100;
 
@@ -70,7 +71,7 @@ fn end_value(h: &H0, pos: &State, me: PlayerId) -> Option<f32> {
     None
 }
 
-fn clip_net(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
+pub(crate) fn clip_net(h: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
     h.evaluate(db, pos, me).clamp(-ROUND_CLIP, ROUND_CLIP)
 }
 
@@ -187,7 +188,11 @@ pub fn play_quick_turn(
         played.push(a);
         n += 1;
         if let Some(old) = old {
-            if !is_terminal(pos) && acting_player(pos) == who && gained_a_card(&old, pos, who) {
+            if !is_terminal(pos)
+                && acting_player(pos) == who
+                && gained_a_card(&old, pos, who)
+                && !bot.roundline_sabotage_keep_after_draw
+            {
                 plan.clear();
             }
         }
@@ -271,9 +276,31 @@ pub fn continuation_value_end(
     world: u32,
     mix_plan: Option<u32>,
 ) -> (f32, u32, State) {
+    continuation_value_end_adapt(
+        judge, quick, db, origin, me, plan, plan_seed, world, mix_plan, mix_plan,
+    )
+}
+
+fn continuation_value_end_adapt(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+    mix_plan: Option<u32>,
+    adapt_ix: Option<u32>,
+) -> (f32, u32, State) {
     reset_quick(quick);
     let mut pos = deal_round_world(judge, origin, me, plan_seed, world, mix_plan);
-    apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
+    if judge.planadapt && !judge.planadapt_sabotage_skip_rounds {
+        let seed = planadapt_seed_of(judge, plan_seed, world, PLANADAPT_ROUND_SALT, adapt_ix);
+        apply_plan_adapt(judge, db, &mut pos, plan, me, seed);
+    } else {
+        apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
+    }
     if let Some(v) = maybe_end_value(judge, &pos, me) {
         return (v, 0, pos);
     }
@@ -331,8 +358,9 @@ fn select_round_plans(
     look: &LookResult,
     roundin: f32,
     roundp: usize,
+    allow_single: bool,
 ) -> Vec<usize> {
-    if look.live.len() < 2 {
+    if look.live.len() < 2 && !allow_single {
         return Vec::new();
     }
     let best_l = look
@@ -364,7 +392,7 @@ fn select_round_plans(
             eligible.push(own);
         }
     }
-    if eligible.len() < 2 {
+    if eligible.len() < 2 && !allow_single {
         return Vec::new();
     }
     eligible
@@ -393,7 +421,7 @@ fn run_batch(
         let q = live[li];
         let world = worlds[wi];
         let mix = if mix_plan_flag { Some(q as u32) } else { None };
-        continuation_value(
+        let (v, searches, _) = continuation_value_end_adapt(
             h,
             bot,
             db,
@@ -403,7 +431,9 @@ fn run_batch(
             plan_seed,
             world,
             mix,
-        )
+            Some(q as u32),
+        );
+        (v, searches)
     };
     let mut results = Vec::with_capacity(n_tasks);
     results.resize_with(n_tasks, || TaskOut {
@@ -451,6 +481,7 @@ fn run_batch(
     results
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct RoundsResult {
     pub chosen: usize,
     pub score: f32,
@@ -459,11 +490,15 @@ pub(crate) struct RoundsResult {
     pub counts: Vec<u32>,
     pub sds: Vec<Option<f32>>,
     pub scores: Vec<Option<f32>>,
+    pub cont: Vec<Vec<f32>>,
+    #[allow(dead_code)]
+    pub live: Vec<usize>,
 }
 
 /// Compare surviving look plans by playing them on. `None` = the look decides.
+#[allow(dead_code)]
 pub(crate) fn after_look(
-    h: &H0,
+    h: &mut H0,
     db: &CardDb,
     origin: &State,
     me: PlayerId,
@@ -471,12 +506,46 @@ pub(crate) fn after_look(
     plan_seed: u64,
     look: &LookResult,
 ) -> Option<RoundsResult> {
+    after_look_held(
+        h,
+        db,
+        origin,
+        me,
+        cands,
+        plan_seed,
+        look,
+        &[],
+        None,
+        false,
+        &[],
+    )
+}
+
+pub(crate) fn after_look_held(
+    h: &mut H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    cands: &[Cand],
+    plan_seed: u64,
+    look: &LookResult,
+    held: &[usize],
+    existing_cont: Option<&[Vec<f32>]>,
+    allow_single: bool,
+    news: &[usize],
+) -> Option<RoundsResult> {
     if h.rounds == 0 {
         return None;
     }
     let quick = h.roundbot.as_deref()?;
-    let selected = select_round_plans(cands, look, h.roundin, h.roundp.max(1) as usize);
-    if selected.len() < 2 {
+    let selected = select_round_plans(
+        cands,
+        look,
+        h.roundin,
+        h.roundp.max(1) as usize,
+        allow_single,
+    );
+    if selected.is_empty() || (selected.len() < 2 && !allow_single) {
         return None;
     }
     let phase = endpts_phase(origin, me) as usize;
@@ -488,8 +557,25 @@ pub(crate) fn after_look(
     };
     let roundw = h.roundw.max(1);
     let n_cands = cands.len();
-    let mut cont: Vec<Vec<f32>> = vec![Vec::new(); n_cands];
+    let mut cont: Vec<Vec<f32>> = existing_cont
+        .map(|e| {
+            let mut v = e.to_vec();
+            v.resize(n_cands, Vec::new());
+            v
+        })
+        .unwrap_or_else(|| vec![Vec::new(); n_cands]);
     let mut live = selected;
+    if !news.is_empty() {
+        live.retain(|q| news.contains(q));
+        if live.is_empty() {
+            return None;
+        }
+    }
+    for &q in held {
+        if q < n_cands && !live.contains(&q) {
+            live.push(q);
+        }
+    }
     let mut n_cont = 0u32;
     let mut n_search = 0u32;
     let mut w = 0u32;
@@ -514,17 +600,28 @@ pub(crate) fn after_look(
         };
         let batch_end = (w + batch).min(roundw);
         let worlds: Vec<u32> = (w..batch_end).collect();
-        let n_worlds = worlds.len();
-        let out = run_batch(
-            h, db, origin, me, cands, &live, &worlds, plan_seed, &mut bots,
-        );
-        for li in 0..live.len() {
-            let q = live[li];
-            for wi in 0..n_worlds {
-                let t = &out[li * n_worlds + wi];
-                cont[q].push(t.v);
-                n_cont += 1;
-                n_search += t.searches;
+        let play: Vec<usize> = live
+            .iter()
+            .copied()
+            .filter(|&q| (cont[q].len() as u32) < batch_end)
+            .collect();
+        if !play.is_empty() {
+            let n_worlds = worlds.len();
+            let out = run_batch(
+                h, db, origin, me, cands, &play, &worlds, plan_seed, &mut bots,
+            );
+            for li in 0..play.len() {
+                let q = play[li];
+                for wi in 0..n_worlds {
+                    let world = worlds[wi];
+                    if (cont[q].len() as u32) != world {
+                        continue;
+                    }
+                    let t = &out[li * n_worlds + wi];
+                    cont[q].push(t.v);
+                    n_cont += 1;
+                    n_search += t.searches;
+                }
             }
         }
         w = batch_end;
@@ -532,11 +629,29 @@ pub(crate) fn after_look(
         if w >= roundw || live.len() <= 1 {
             break;
         }
-        live = drop_live(look, &live, &cont, n_cands, share, n0);
+        live = drop_live(
+            look,
+            &live,
+            &cont,
+            n_cands,
+            share,
+            n0,
+            h.roundk,
+            held,
+            h.planvar_sabotage_drop_held,
+        );
+        if !news.is_empty()
+            && !live.iter().any(|q| news.contains(q))
+            && !h.planrace_sabotage_keep_going
+        {
+            h.stats.rounds_continuations_run += u64::from(n_cont);
+            return None;
+        }
         if live.len() <= 1 {
             break;
         }
     }
+    h.stats.rounds_continuations_run += u64::from(n_cont);
     let carried = cands.iter().position(|c| c.carried);
     let fin = finalize_live(&look.means, &cont, &live, carried, share, n0)?;
     Some(RoundsResult {
@@ -552,6 +667,8 @@ pub(crate) fn after_look(
         counts: fin.counts,
         sds: fin.sds,
         scores: fin.scores,
+        cont,
+        live,
     })
 }
 
@@ -635,6 +752,9 @@ fn drop_live(
     n_cands: usize,
     share: f32,
     n0: f32,
+    drop_k: f32,
+    held: &[usize],
+    sabotage_drop_held: bool,
 ) -> Vec<usize> {
     if live.len() <= 1 {
         return live.to_vec();
@@ -655,13 +775,17 @@ fn drop_live(
             keep.push(q);
             continue;
         }
+        if held.contains(&q) && !sabotage_drop_held {
+            keep.push(q);
+            continue;
+        }
         let d: Vec<f32> = cont[top]
             .iter()
             .zip(cont[q].iter())
             .map(|(x, y)| x - y)
             .collect();
         let sd = sample_sd(&d);
-        let lim = DROP_K * c * (sd + 5.0) / n.sqrt();
+        let lim = drop_k * c * (sd + 5.0) / n.sqrt();
         let gap = scores[top].unwrap_or(0.0) - scores[q].unwrap_or(0.0);
         if gap <= lim {
             keep.push(q);
@@ -672,8 +796,16 @@ fn drop_live(
 
 pub(crate) const ROUNDS_STAGE: u32 = 2;
 
+pub(crate) fn is_rounds_look_stage(stage: u32) -> bool {
+    stage >= 2 && stage.is_multiple_of(2)
+}
+
+pub(crate) fn var_rounds_stage(gen: u32) -> u32 {
+    2 * gen + 2
+}
+
 thread_local! {
-    static CACHED_QUICK: RefCell<Option<(String, H0, H0)>> = const { RefCell::new(None) };
+    static CACHED_QUICK: RefCell<Option<Box<(String, H0, H0)>>> = const { RefCell::new(None) };
 }
 
 /// One continuation world: deal, apply the plan, play `rounds`, score.
@@ -687,7 +819,7 @@ pub fn rounds_look_world(
 ) -> Result<f32, String> {
     CACHED_QUICK.with(|slot| {
         let mut g = slot.borrow_mut();
-        if g.as_ref().map(|(s, _, _)| s.as_str()) != Some(spec) {
+        if g.as_ref().map(|b| b.0.as_str()) != Some(spec) {
             let h = cached_h0(spec)?;
             let mut q = h
                 .roundbot
@@ -696,9 +828,9 @@ pub fn rounds_look_world(
                 .clone();
             q.capture_line = true;
             q.threads = 1;
-            *g = Some((spec.to_string(), h, q));
+            *g = Some(Box::new((spec.to_string(), h, q)));
         }
-        let Some((_, h, q)) = g.as_mut() else {
+        let Some((_, h, q)) = g.as_deref_mut() else {
             unreachable!();
         };
         let me = acting_player(origin);
@@ -720,6 +852,13 @@ pub(super) struct JobRounds {
     current: Vec<(u32, u32)>,
     batch_ix: u32,
     n_cont: u32,
+    held: Vec<usize>,
+    news: Vec<usize>,
+    abandoned: bool,
+    stage: u32,
+    sabotage_drop_held: bool,
+    sabotage_keep_going: bool,
+    drop_k: f32,
 }
 
 impl JobRounds {
@@ -730,13 +869,20 @@ impl JobRounds {
         cands: Vec<Cand>,
         look: LookResult,
         plan_seed: u64,
+        allow_single: bool,
     ) -> Option<Self> {
         if h.rounds == 0 {
             return None;
         }
         h.roundbot.as_deref()?;
-        let selected = select_round_plans(&cands, &look, h.roundin, h.roundp.max(1) as usize);
-        if selected.len() < 2 {
+        let selected = select_round_plans(
+            &cands,
+            &look,
+            h.roundin,
+            h.roundp.max(1) as usize,
+            allow_single,
+        );
+        if selected.is_empty() || (selected.len() < 2 && !allow_single) {
             return None;
         }
         let phase = endpts_phase(origin, me) as usize;
@@ -760,7 +906,46 @@ impl JobRounds {
             current: Vec::new(),
             batch_ix: 0,
             n_cont: 0,
+            held: Vec::new(),
+            news: Vec::new(),
+            abandoned: false,
+            stage: ROUNDS_STAGE,
+            sabotage_drop_held: h.planvar_sabotage_drop_held,
+            sabotage_keep_going: h.planrace_sabotage_keep_going,
+            drop_k: h.roundk,
         })
+    }
+
+    pub fn seed_held(
+        &mut self,
+        held: &[usize],
+        existing: Option<&[Vec<f32>]>,
+        stage: u32,
+        news: &[usize],
+    ) {
+        self.stage = stage;
+        self.held = held.to_vec();
+        self.news = news.to_vec();
+        self.abandoned = false;
+        if let Some(e) = existing {
+            let n = self.cands.len();
+            let mut cont = e.to_vec();
+            cont.resize(n, Vec::new());
+            self.cont = cont;
+            self.n_cont = 0;
+        }
+        if !news.is_empty() {
+            self.live.retain(|q| news.contains(q));
+            if self.live.is_empty() {
+                self.abandoned = true;
+                return;
+            }
+        }
+        for &q in held {
+            if q < self.cands.len() && !self.live.contains(&q) {
+                self.live.push(q);
+            }
+        }
     }
 
     pub fn plan_seed(&self) -> u64 {
@@ -772,6 +957,9 @@ impl JobRounds {
     }
 
     pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.abandoned {
+            return Vec::new();
+        }
         let batch = if self.batch_ix == 0 {
             FIRST_BATCH
         } else {
@@ -781,6 +969,9 @@ impl JobRounds {
         let mut tasks = Vec::new();
         for w in self.next_world..end {
             for &q in &self.live {
+                if (self.cont[q].len() as u32) > w {
+                    continue;
+                }
                 tasks.push((q as u32, w));
             }
         }
@@ -801,12 +992,17 @@ impl JobRounds {
             self.cont[qi].push(v);
             self.n_cont += 1;
         }
-        let n_worlds = if self.live.is_empty() {
-            0
+        let batch_end = self
+            .current
+            .iter()
+            .map(|(_, w)| *w + 1)
+            .max()
+            .unwrap_or(self.next_world);
+        self.next_world = if self.current.is_empty() {
+            self.roundw
         } else {
-            self.current.len() as u32 / self.live.len() as u32
+            batch_end.max(self.next_world)
         };
-        self.next_world += n_worlds;
         self.batch_ix += 1;
         self.current.clear();
         if self.live.len() > 1 && self.next_world < self.roundw && !self.live.is_empty() {
@@ -817,9 +1013,22 @@ impl JobRounds {
                 self.cands.len(),
                 self.share,
                 self.n0,
+                self.drop_k,
+                &self.held,
+                self.sabotage_drop_held,
             );
+            if !self.news.is_empty()
+                && !self.live.iter().any(|q| self.news.contains(q))
+                && !self.sabotage_keep_going
+            {
+                self.abandoned = true;
+            }
         }
-        if abort || self.next_world >= self.roundw || self.live.len() <= 1 {
+        if self.abandoned
+            || abort
+            || self.next_world >= self.roundw
+            || (self.live.len() <= 1 && self.held.is_empty())
+        {
             return Ok(LookAdvance::Choose);
         }
         let tasks = self.next_tasks();
@@ -827,12 +1036,19 @@ impl JobRounds {
             return Ok(LookAdvance::Choose);
         }
         Ok(LookAdvance::Tasks {
-            stage: ROUNDS_STAGE,
+            stage: if is_rounds_look_stage(self.stage) {
+                self.stage
+            } else {
+                ROUNDS_STAGE
+            },
             tasks,
         })
     }
 
     pub fn finish(self) -> Option<RoundsResult> {
+        if self.abandoned {
+            return None;
+        }
         let carried = self.cands.iter().position(|c| c.carried);
         let fin = finalize_live(
             &self.look.means,
@@ -855,6 +1071,8 @@ impl JobRounds {
             counts: fin.counts,
             sds: fin.sds,
             scores: fin.scores,
+            cont: self.cont,
+            live: self.live,
         })
     }
 }
@@ -948,5 +1166,78 @@ mod finalize_tests {
             Some(1),
             "old choice keeps carried slack on a dropped plan"
         );
+    }
+
+    fn dummy_look(means: Vec<f32>) -> LookResult {
+        let n = means.len();
+        LookResult {
+            chosen: 0,
+            means,
+            counts: vec![8; n],
+            live: (0..n).collect(),
+            adapted: vec![0; n],
+            values: vec![Vec::new(); n],
+        }
+    }
+
+    #[test]
+    fn held_plans_survive_drop_unless_sabotaged() {
+        // Plan 0 is clearly best; plan 1 is far behind and would drop. Plan 2
+        // is close enough to stay. Holding 1 must keep it, and sabotage must
+        // drop it so a regression turns this red.
+        let look = dummy_look(vec![10.0, 0.0, 9.0]);
+        let cont = vec![vec![10.0; 16], vec![-40.0; 16], vec![9.0; 16]];
+        let live = vec![0usize, 1, 2];
+        let held = [1usize];
+        let kept = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &held, false);
+        assert!(kept.contains(&0), "{kept:?}");
+        assert!(kept.contains(&1), "held plan 1 must stay: {kept:?}");
+        assert_eq!(cont[1].len(), 16, "held plan must not lose worlds");
+        let sabotaged = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &held, true);
+        assert!(
+            !sabotaged.contains(&1),
+            "sabotage flag must drop the held plan so this test can catch a miss: {sabotaged:?}"
+        );
+        assert!(sabotaged.contains(&0), "{sabotaged:?}");
+    }
+
+    #[test]
+    fn larger_roundk_never_drops_more() {
+        let look = dummy_look(vec![10.0, 0.0, 9.0]);
+        let cont = vec![vec![10.0; 16], vec![-40.0; 16], vec![9.0; 16]];
+        let live = vec![0usize, 1, 2];
+        let tight = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &[], false);
+        let loose = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 2.2, &[], false);
+        assert!(tight.contains(&0), "{tight:?}");
+        assert!(!tight.contains(&1), "far line still drops: {tight:?}");
+        assert!(
+            !tight.contains(&2),
+            "close line drops at 1.6 so this case is live: {tight:?}"
+        );
+        assert!(loose.contains(&2), "close line stays at 2.2: {loose:?}");
+        for &q in &tight {
+            assert!(
+                loose.contains(&q),
+                "{q} kept at 1.6 must stay at 2.2: {loose:?}"
+            );
+        }
+        assert!(loose.len() >= tight.len());
+    }
+
+    #[test]
+    fn planrace_news_can_beat_held_on_final_score() {
+        let look = dummy_look(vec![0.0, 0.0, 0.0]);
+        let cont = vec![vec![10.0; 8], vec![9.0; 8], vec![40.0; 8]];
+        let live = vec![0usize, 1, 2];
+        let fin = finalize_live(&look.means, &cont, &live, None, 0.7, 8.0).expect("live");
+        assert_eq!(fin.chosen, 2, "new line with the best score must win");
+        let dropped = drop_live(&look, &live, &cont, 3, 0.7, 8.0, 1.6, &[0, 1], false);
+        assert!(dropped.contains(&0), "{dropped:?}");
+        assert!(dropped.contains(&1), "held stay: {dropped:?}");
+        assert!(dropped.contains(&2), "strong news stays: {dropped:?}");
+        let weak = vec![vec![10.0; 8], vec![9.0; 8], vec![-40.0; 8]];
+        let after = drop_live(&look, &live, &weak, 3, 0.7, 8.0, 1.6, &[0, 1], false);
+        assert!(!after.contains(&2), "hopeless news must drop: {after:?}");
+        assert!(after.contains(&0) && after.contains(&1), "{after:?}");
     }
 }

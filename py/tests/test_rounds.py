@@ -40,6 +40,86 @@ def test_parse_rounds_keys(root):
         "roundbot=h0-quick-v1,endpts=h0-endpts-v3,roundown=0.4"
     )
     assert own is not None
+    with pytest.raises(Exception, match="plans"):
+        arena.Bot("h0:planadapt=1")
+    with pytest.raises(Exception, match="roundbot"):
+        arena.Bot("h0:alloc=world,plans=8,planw=8,planadapt=1")
+    with pytest.raises(Exception, match="planadapt"):
+        arena.Bot("h0:planadapt=2")
+    adapted = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,planadapt=1"
+    )
+    assert adapted is not None
+    with pytest.raises(Exception, match="rounds"):
+        arena.Bot("h0:alloc=world,plans=8,planw=8,planfirst=1")
+    with pytest.raises(Exception, match="roundbot"):
+        arena.Bot("h0:alloc=world,plans=8,planw=8,rounds=2,planbonus=1")
+    with pytest.raises(Exception, match="planvar"):
+        arena.Bot("h0:planvar=5")
+    with pytest.raises(Exception, match="planfirst"):
+        arena.Bot(
+            "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+            "roundbot=h0-quick-v1,planbot=h0-quick-v4"
+        )
+    lines = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,planfirst=1,planbonus=1,planvar=1,"
+        "planvarof=2,planvarp=8,planvarin=6,planrace=1,planbot=h0-quick-v4"
+    )
+    printed = lines.spec()
+    assert "planfirst=1" in printed
+    assert "planbonus=1" in printed
+    assert "planvar=1" in printed
+    assert "planvarof=2" in printed
+    assert "planvarp=8" in printed
+    assert "planvarin=6" in printed
+    assert "planrace=1" in printed
+    assert "planbot=h0-quick-v4" in printed
+    off = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,roundbot=h0-quick-v1"
+    )
+    off_spec = off.spec()
+    assert "planfirst=" not in off_spec
+    assert "planbonus=" not in off_spec
+    assert "planvar=" not in off_spec
+    assert "planrace=" not in off_spec
+    assert "planbot=" not in off_spec
+    with pytest.raises(Exception, match="planvar"):
+        arena.Bot(
+            "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+            "roundbot=h0-quick-v1,planrace=1"
+        )
+    with pytest.raises(Exception, match="rounds"):
+        arena.Bot("h0:roundk=2.2")
+    with pytest.raises(Exception, match="roundk"):
+        arena.Bot("h0:roundk=0.4")
+    with pytest.raises(Exception, match="roundk"):
+        arena.Bot("h0:roundk=6.1")
+    k16 = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,roundk=1.6"
+    )
+    assert "roundk=" not in k16.spec()
+    k22 = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,roundk=2.2"
+    )
+    printed_k = k22.spec()
+    assert "roundk=2.2" in printed_k
+    assert arena.Bot(printed_k).spec() == printed_k
+    with pytest.raises(Exception, match="roundbot"):
+        arena.Bot("h0:roundline=1")
+    with pytest.raises(Exception, match="roundline"):
+        arena.Bot("h0:roundline=2")
+    lined = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,roundline=1"
+    )
+    assert lined is not None
+    printed_line = lined.spec()
+    assert "roundline=1" in printed_line
+    assert arena.Bot(printed_line).spec() == printed_line
 
 
 def test_rounds_zero_omits_stage(db, root):

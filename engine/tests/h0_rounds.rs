@@ -8,14 +8,16 @@ use std::time::Instant;
 
 use arena_engine::policy::SearchStats;
 use arena_engine::{
-    acting_player, apply, apply_neutral, apply_plan, builtin_endpts_quick, builtin_endpts_v2,
-    continuation_value, continuation_value_end, deal_plan_world, deal_round_world,
-    decode_engine_action, endpts_phase, from_neutral, kill_det, kill_roll, legal_actions,
-    load_endpts, mix_seed, new_game, own_part, plan_end_value, plans_look_world, play_quick_turn,
-    policy_rng, rounds_look_world, to_neutral, world, Action, AnyPolicy, AttackTarget, CardDb,
-    CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction, Phase,
-    PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
-    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, H0, MAX_ACTIONS, MAX_TURNS, ROUND_CLIP,
+    acting_player, apply, apply_neutral, apply_plan, apply_plan_adapt, builtin_endpts_quick,
+    builtin_endpts_v2, continuation_value, continuation_value_end, deal_plan_world,
+    deal_round_world, decode_engine_action, endpts_phase, from_neutral, hash, kill_det, kill_roll,
+    legal_actions, load_endpts, mix_seed, new_game, own_part, own_word, plan_end_value,
+    planadapt_seed, planadapt_split, plans_look_world, play_quick_turn, policy_rng,
+    rounds_look_world, take_count_look_adapted_calls, to_neutral, world, Action, AnyPolicy,
+    AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep,
+    NeutralAction, Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State,
+    WorldOutcome, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, H0, MAX_ACTIONS,
+    MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -85,6 +87,7 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert_eq!(h.roundin, 12.0);
     assert_eq!(h.roundshare, [0.65, 0.85, 0.45, 0.75, 0.7]);
     assert_eq!(h.roundn0, 8.0);
+    assert_eq!(h.roundk, 1.6);
     assert_eq!(h.roundbot_path.as_deref(), Some(bot.as_str()));
     let round = AnyPolicy::H0(h).spec();
     assert!(round.contains("roundbot="), "{round}");
@@ -97,12 +100,43 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(err.contains("plans") && err.contains("rounds"), "{err}");
     let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,rounds=2").unwrap_err();
     assert!(err.contains("roundbot"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,planfirst=1").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("roundbot"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:plans=8,alloc=world,rounds=2,planbonus=1").unwrap_err();
+    assert!(err.contains("roundbot"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planvar=5").unwrap_err();
+    assert!(err.contains("planvar"), "{err}");
+    let err = AnyPolicy::parse_spec(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,roundbot=h0-quick-v1,planrace=1",
+    )
+    .unwrap_err();
+    assert!(err.contains("planvar"), "{err}");
     let off = parse_h0("h0:nodes=100");
     assert_eq!(off.rounds, 0);
     assert_eq!(off.roundown, 0.0);
     let off_spec = AnyPolicy::H0(off).spec();
     assert!(!off_spec.contains("rounds="));
     assert!(!off_spec.contains("roundown="));
+    assert!(!off_spec.contains("roundk="));
+    let err = AnyPolicy::parse_spec("h0:roundk=2.2").unwrap_err();
+    assert!(err.contains("rounds") && err.contains("roundk"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundk=0.4").unwrap_err();
+    assert!(err.contains("roundk"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundk=6.1").unwrap_err();
+    assert!(err.contains("roundk"), "{err}");
+    let k16 = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},roundk=1.6"
+    ));
+    assert_eq!(k16.roundk, 1.6);
+    assert!(!AnyPolicy::H0(k16).spec().contains("roundk="));
+    let k22 = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},roundk=2.2"
+    ));
+    assert_eq!(k22.roundk, 2.2);
+    let printed_k = AnyPolicy::H0(k22).spec();
+    assert!(printed_k.contains("roundk=2.2"), "{printed_k}");
+    let again_k = parse_h0(&printed_k);
+    assert_eq!(again_k.roundk, 2.2);
     let named = parse_h0(&format!(
         "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME}"
     ));
@@ -120,6 +154,7 @@ fn keys_parse_print_roundtrip_and_refuse() {
     ));
     assert_eq!(zero.roundown, 0.0);
     assert!(!AnyPolicy::H0(zero).spec().contains("roundown="));
+    assert!(!off_spec.contains("roundline="));
 }
 
 struct Case {
@@ -1598,6 +1633,15 @@ fn light_rounds_spec() -> String {
     format!("{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME}")
 }
 
+fn roundk_light(k: Option<f32>) -> String {
+    let base =
+        format!("{LOOK_BASE},rounds=2,roundw=16,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME}");
+    match k {
+        Some(v) => format!("{base},roundk={v}"),
+        None => base,
+    }
+}
+
 fn eval_stage_tasks(
     spec: &str,
     db: &CardDb,
@@ -1616,7 +1660,7 @@ fn eval_stage_tasks(
     for i in order {
         let t = &tasks[i];
         let plan = &decoded[t.plan as usize];
-        values[i] = if t.stage == 2 {
+        values[i] = if t.stage >= 2 && t.stage.is_multiple_of(2) {
             rounds_look_world(spec, db, st, plan, plan_seed, t.world).expect("rounds look")
         } else {
             plans_look_world(spec, db, st, plan, plan_seed, t.world).expect("plans look")
@@ -1685,6 +1729,71 @@ fn drive_job_rounds(
                     })
                     .collect();
                 let values = eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, workers);
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+/// Count H0 job protocol steps. `dummy_tasks` skips look/rounds eval so a
+/// large `roundw` still finishes in a second (the browser driver loops once
+/// per step; 256 used to abort).
+fn count_job_steps(spec: &str, db: &CardDb, st: &State, seed: u64, dummy_tasks: bool) -> usize {
+    let (mut job, mut step) = H0Job::start(db, st, spec, seed).unwrap_or_else(|e| panic!("{e}"));
+    let mut n = 0usize;
+    loop {
+        n += 1;
+        assert!(
+            n <= 4096,
+            "plans job still running after 4096 steps (n={n})"
+        );
+        match step {
+            JobStep::Done { .. } => return n,
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let outs: Vec<_> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| {
+                        let wo = world(db, st, spec, seed, r, *b).expect("world");
+                        let wo: WorldOutcome =
+                            serde_json::from_str(&serde_json::to_string(&wo).expect("wo json"))
+                                .expect("wo round");
+                        wo
+                    })
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let values = if dummy_tasks {
+                    vec![0.0f32; tasks.len()]
+                } else {
+                    let decoded: Vec<Vec<_>> = plans
+                        .iter()
+                        .map(|p| {
+                            p.iter()
+                                .map(|s| decode_engine_action(s).expect("plan action"))
+                                .collect()
+                        })
+                        .collect();
+                    eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, 1)
+                };
                 step = job
                     .provide_tasks(db, &values, false)
                     .expect("provide_tasks");
@@ -1843,21 +1952,184 @@ fn rounds_native_job_workers_match_on_turns() {
     );
 }
 
-/// `py/serve.py` `DEFAULT_STRONG` (v108 / endpts-v4 / quick-v3).
-const SERVED_STRONG_NOW: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v3";
+#[cfg_attr(debug_assertions, ignore = "release: absent roundk = roundk=1.6")]
+#[test]
+fn roundk_absent_matches_explicit_default_on_recorded() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let omitted = roundk_light(None);
+    let explicit = roundk_light(Some(1.6));
+    let ho = parse_h0(&omitted);
+    let hx = parse_h0(&explicit);
+    assert_eq!(ho.roundk, 1.6);
+    assert_eq!(hx.roundk, 1.6);
+    assert!(!AnyPolicy::H0(ho.clone()).spec().contains("roundk="));
+    assert!(!AnyPolicy::H0(hx.clone()).spec().contains("roundk="));
+    assert_eq!(AnyPolicy::H0(ho), AnyPolicy::H0(hx));
+    let mut n = 0usize;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let a = decide(&omitted, &db, case, false, 1);
+        let b = decide(&explicit, &db, case, false, 1);
+        assert_eq!(a.idx, b.idx, "{} move", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        assert!(
+            stats_eq(&a.stats, &b.stats),
+            "{} stats\n{:?}\nvs\n{:?}",
+            case.label,
+            a.stats,
+            b.stats
+        );
+        if n >= 4 {
+            break;
+        }
+    }
+    assert!(n >= 4, "need 4 non-mulligan positions, got {n}");
+}
+
+#[cfg_attr(
+    debug_assertions,
+    ignore = "release: larger roundk never fewer continuations"
+)]
+#[test]
+fn larger_roundk_never_fewer_continuations_on_recorded() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let tight = roundk_light(Some(1.6));
+    let loose = roundk_light(Some(2.2));
+    let mut n = 0usize;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let a = decide(&tight, &db, case, false, 1);
+        let b = decide(&loose, &db, case, false, 1);
+        assert!(
+            b.stats.rounds_continuations >= a.stats.rounds_continuations,
+            "{} k=2.2 cont {} < k=1.6 {}",
+            case.label,
+            b.stats.rounds_continuations,
+            a.stats.rounds_continuations
+        );
+        if n >= 4 {
+            break;
+        }
+    }
+    assert!(n >= 4, "need 4 non-mulligan positions, got {n}");
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: native = job roundk=2.2")]
+#[test]
+fn roundk_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let spec = roundk_light(Some(2.2));
+    let h = parse_h0(&spec);
+    assert_eq!(h.roundk, 2.2);
+    assert_eq!(h.node_cap, 800);
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
+}
+
+/// `py/serve.py` `DEFAULT_STRONG` (v108 / endpts-v4 / hand-v2 / more plans).
+const SERVED_STRONG_NOW: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=24,planw=16,planin=20,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=12,roundin=20,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundline=1,planfirst=1,planbonus=1,planvar=1,planvarp=8,planbot=h0-quick-v4";
+/// `py/serve.py` `DEFAULT_MAX`.
+const SERVED_MAX_NOW: &str = "h0:nodes=1024000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=192,roundp=32,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundk=2.2,roundline=1,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v4";
+
+fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let mut parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .collect();
+    for &(key, val) in pairs {
+        let mut found = false;
+        for p in &mut parts {
+            if p.split('=').next() == Some(key) {
+                *p = format!("{key}={val}");
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            parts.push(format!("{key}={val}"));
+        }
+    }
+    format!("h0:{}", parts.join(","))
+}
+
+fn drop_h0_key(spec: &str, key: &str) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty() && p.split('=').next() != Some(key))
+        .collect();
+    format!("h0:{}", parts.join(","))
+}
 
 fn cheap_served_rounds() -> String {
-    SERVED_STRONG_NOW
-        .replace("nodes=64000", "nodes=80")
-        .replace("k=16", "k=1")
-        .replace("threads=8", "threads=1")
-        .replace("tkill=10000", "tkill=0")
-        .replace("tkroll=8", "tkroll=0")
-        .replace("hbcheck=2000", "hbcheck=0")
-        .replace("hbk=16", "hbk=0")
-        .replace("okill=15", "okill=0")
-        .replace("lostrank=4000", "lostrank=0")
-        .replace("roundw=64", "roundw=8")
+    // Roundown / planadapt identity stays on the pre-X28d plan list.
+    let mut s = cheap_served_now(SERVED_STRONG_NOW);
+    for key in [
+        "planfirst",
+        "planbonus",
+        "planvar",
+        "planvarp",
+        "planbot",
+        "roundline",
+    ] {
+        s = drop_h0_key(&s, key);
+    }
+    s
+}
+
+fn cheap_served_now(spec: &str) -> String {
+    patch_h0_keys(
+        spec,
+        &[
+            ("nodes", "80"),
+            ("k", "1"),
+            ("threads", "1"),
+            ("tkill", "0"),
+            ("tkroll", "0"),
+            ("hbcheck", "0"),
+            ("hbk", "0"),
+            ("okill", "0"),
+            ("lostrank", "0"),
+            ("plans", "8"),
+            ("planw", "4"),
+            ("planin", "4"),
+            ("roundw", "8"),
+            ("roundp", "8"),
+            ("roundin", "4"),
+            ("beam", "1"),
+            ("depth", "1"),
+        ],
+    )
 }
 
 fn roundown_light() -> String {
@@ -1889,7 +2161,7 @@ fn roundown_zero_equals_parent() {
     let db = load_recorded_db();
     let cases = recorded_cases(&db, 40);
     assert!(cases.len() >= 40, "need 40, got {}", cases.len());
-    let spec = cheap_served_rounds();
+    let spec = cheap_served_rounds().replace(",roundown=0.4", "");
     let zero = format!("{spec},roundown=0");
     for case in &cases {
         let a = decide(&spec, &db, case, false, 1);
@@ -2213,7 +2485,7 @@ fn roundown_timing_twenty() {
     let db = load_recorded_db();
     let cases = recorded_cases(&db, 20);
     assert!(cases.len() >= 20, "need 20, got {}", cases.len());
-    let off = cheap_served_rounds();
+    let off = cheap_served_rounds().replace(",roundown=0.4", "");
     let on = format!("{off},roundown=0.4");
     let mut off_s = 0.0;
     let mut on_s = 0.0;
@@ -2231,4 +2503,1331 @@ fn roundown_timing_twenty() {
         off_s / n,
         on_s / n
     );
+}
+
+fn planadapt_light() -> String {
+    format!(
+        "{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME},planadapt=1"
+    )
+}
+
+fn own_plans_from(h: &H0) -> Vec<Vec<Action>> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for p in h.last_plan_pairs() {
+        let Some(q) = own_part(&p.actions) else {
+            continue;
+        };
+        let k = format!("{q:?}");
+        if seen.insert(k) {
+            out.push(q);
+        }
+    }
+    out
+}
+
+fn find_drawing_plan(
+    db: &CardDb,
+    spec: &str,
+    cases: &[Case],
+) -> Option<(Case, H0, Vec<Action>, u64, PlayerId)> {
+    for case in cases {
+        let legal = legal_actions(db, &case.state);
+        if legal.len() < 2 || matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let mut h = parse_h0(spec);
+        h.threads = 1;
+        h.arm_explain();
+        let mut rng = policy_rng(case.seed);
+        let _ = h.choose(db, &case.state, &legal, &mut rng);
+        let me = acting_player(&case.state);
+        let plan_seed = h.last_plan_seed();
+        if plan_seed == 0 {
+            continue;
+        }
+        for plan in own_plans_from(&h) {
+            for w in 0..8u32 {
+                let mut pos =
+                    deal_plan_world(&h, &case.state, me, plan_seed, w, None, false, None, None);
+                if planadapt_split(db, &mut pos, &plan, me, false).is_some() {
+                    return Some((
+                        Case {
+                            label: case.label.clone(),
+                            state: case.state.clone(),
+                            seed: case.seed,
+                        },
+                        h,
+                        plan,
+                        plan_seed,
+                        me,
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// (a) Without the key, and with `planadapt=0`: identical action, score, counters.
+#[cfg_attr(debug_assertions, ignore = "release: 40 planadapt=0 identity")]
+#[test]
+fn planadapt_zero_equals_parent() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    assert!(cases.len() >= 40, "need 40, got {}", cases.len());
+    let spec = cheap_served_rounds();
+    let zero = format!("{spec},planadapt=0");
+    for case in &cases {
+        let a = decide(&spec, &db, case, false, 1);
+        let b = decide(&zero, &db, case, false, 1);
+        assert_eq!(a.idx, b.idx, "{} move", case.label);
+        assert_eq!(a.value_bits, b.value_bits, "{} value", case.label);
+        assert!(
+            stats_eq(&a.stats, &b.stats),
+            "{} stats\n{:?}\nvs\n{:?}",
+            case.label,
+            a.stats,
+            b.stats
+        );
+    }
+}
+
+/// (b) A drawing plan's look values in worlds 0..=7 match (a)/(b) and the rule.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt look formula")]
+#[test]
+fn planadapt_look_matches_formula() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 24);
+    let spec = planadapt_light();
+    let Some((case, judge, plan, plan_seed, me)) = find_drawing_plan(&db, &spec, &cases) else {
+        panic!("need a plan that draws with play left");
+    };
+    assert!(judge.planadapt);
+    let rec = {
+        let legal = legal_actions(&db, &case.state);
+        let mut h = parse_h0(&spec);
+        h.threads = 1;
+        h.arm_explain();
+        let mut rng = policy_rng(case.seed);
+        let _ = h.choose(&db, &case.state, &legal, &mut rng);
+        h.take_explain()
+    };
+    let mut adapted = 0u32;
+    let mut drew = 0u32;
+    for w in 0..8u32 {
+        let mut pos = deal_plan_world(
+            &judge,
+            &case.state,
+            me,
+            plan_seed,
+            w,
+            None,
+            false,
+            None,
+            None,
+        );
+        let mut split = pos.clone();
+        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false) else {
+            let mut got = pos.clone();
+            let took = apply_plan_adapt(
+                &judge,
+                &db,
+                &mut got,
+                &plan,
+                me,
+                planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT),
+            );
+            assert!(!took, "{} world {w} adapted without a split", case.label);
+            let want = {
+                let mut a = pos;
+                apply_plan(&db, &mut a, &plan, me, false);
+                plan_end_value(&judge, &db, &a, me, &case.state)
+            };
+            let got_v = plan_end_value(&judge, &db, &got, me, &case.state);
+            assert_eq!(
+                got_v.to_bits(),
+                want.to_bits(),
+                "{} world {w} no-split",
+                case.label
+            );
+            continue;
+        };
+        drew += 1;
+        let mut a_pos = split.clone();
+        let mut b_pos = split;
+        apply_plan(&db, &mut a_pos, rest, me, false);
+        let mut quick = parse_h0(BUILTIN_QUICK_SPEC);
+        quick.threads = 1;
+        play_quick_turn(
+            &db,
+            &mut b_pos,
+            &mut quick,
+            planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT),
+        );
+        let wa = own_word(&judge, &db, &a_pos, me);
+        let wb = own_word(&judge, &db, &b_pos, me);
+        let take_b = wb > wa + 1.0e-3;
+        if take_b {
+            adapted += 1;
+        }
+        let end = if take_b { b_pos } else { a_pos };
+        let want = plan_end_value(&judge, &db, &end, me, &case.state);
+        let took = apply_plan_adapt(
+            &judge,
+            &db,
+            &mut pos,
+            &plan,
+            me,
+            planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT),
+        );
+        assert_eq!(took, take_b, "{} world {w} adapted flag", case.label);
+        let got = plan_end_value(&judge, &db, &pos, me, &case.state);
+        assert_eq!(
+            got.to_bits(),
+            want.to_bits(),
+            "{} world {w}: {got} vs {want}",
+            case.label
+        );
+        assert_eq!(hash(&pos), hash(&end), "{} world {w} end hash", case.label);
+    }
+    assert!(drew >= 1, "need a drawing world, got {drew}");
+    if let Some(pe) = rec.as_ref().and_then(|r| r.plans.as_ref()) {
+        let n = pe.candidates.iter().map(|c| c.adapted).sum::<u32>();
+        if n > 0 {
+            assert!(
+                adapted > 0,
+                "{} explain adapted={n} but formula adapted=0",
+                case.label
+            );
+        }
+    }
+}
+
+/// (c) Two plans with the same prefix up to the draw: (b) ends in the same position.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt shared (b)")]
+#[test]
+fn planadapt_same_prefix_same_b() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 24);
+    let spec = planadapt_light();
+    let Some((case, judge, plan, plan_seed, me)) = find_drawing_plan(&db, &spec, &cases) else {
+        panic!("need a drawing plan");
+    };
+    let mut found = false;
+    for w in 0..8u32 {
+        let dealt = deal_plan_world(
+            &judge,
+            &case.state,
+            me,
+            plan_seed,
+            w,
+            None,
+            false,
+            None,
+            None,
+        );
+        let mut split = dealt.clone();
+        let Some(rest) = planadapt_split(&db, &mut split, &plan, me, false) else {
+            continue;
+        };
+        let prefix_len = plan.len() - rest.len();
+        let mut plan_alt = plan[..prefix_len].to_vec();
+        if rest.is_empty() {
+            plan_alt.push(Action::EndTurn);
+        }
+        assert_ne!(
+            plan_alt, plan,
+            "{} world {w} rest was not distinct",
+            case.label
+        );
+        let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
+        let mut split_alt = dealt.clone();
+        let some_alt = planadapt_split(&db, &mut split_alt, &plan_alt, me, false);
+        assert!(
+            some_alt.is_some(),
+            "{} world {w} alt did not split",
+            case.label
+        );
+        assert_eq!(
+            hash(&split),
+            hash(&split_alt),
+            "{} world {w} post-draw",
+            case.label
+        );
+        let mut b1 = split.clone();
+        let mut b2 = split_alt;
+        let mut q1 = parse_h0(BUILTIN_QUICK_SPEC);
+        let mut q2 = parse_h0(BUILTIN_QUICK_SPEC);
+        q1.threads = 1;
+        q2.threads = 1;
+        play_quick_turn(&db, &mut b1, &mut q1, seed);
+        play_quick_turn(&db, &mut b2, &mut q2, seed);
+        assert_eq!(hash(&b1), hash(&b2), "{} world {w} (b) hash", case.label);
+        found = true;
+        break;
+    }
+    assert!(found, "need a drawing world for the shared-(b) check");
+}
+
+/// (d) `planadapt=1` without plans or without roundbot, and `planadapt=2`.
+#[test]
+fn planadapt_parse_errors() {
+    let bot = BUILTIN_QUICK_NAME;
+    let err = AnyPolicy::parse_spec("h0:planadapt=1").unwrap_err();
+    assert!(err.contains("plans") && err.contains("planadapt"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:alloc=world,plans=4,planw=4,planadapt=1").unwrap_err();
+    assert!(
+        err.contains("roundbot") && err.contains("planadapt"),
+        "{err}"
+    );
+    let err = AnyPolicy::parse_spec("h0:planadapt=2").unwrap_err();
+    assert!(err.contains("planadapt"), "{err}");
+    let off = parse_h0("h0:nodes=100");
+    assert!(!off.planadapt);
+    assert!(!AnyPolicy::H0(off).spec().contains("planadapt="));
+    let zero = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={bot},planadapt=0"
+    ));
+    assert!(!zero.planadapt);
+    assert!(!AnyPolicy::H0(zero).spec().contains("planadapt="));
+    let on = parse_h0(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={bot},planadapt=1"
+    ));
+    assert!(on.planadapt);
+    let printed = AnyPolicy::H0(on).spec();
+    assert!(printed.contains("planadapt=1"), "{printed}");
+}
+
+/// (e) `planadapt=1`: threads 1/3/8, job mode, and the look-world pool agree.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt threads/job/pool")]
+#[test]
+fn planadapt_threads_job_pool_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 10);
+    assert!(cases.len() >= 10, "need 10, got {}", cases.len());
+    let spec = planadapt_light();
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let t1 = decide(&spec, &db, case, true, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, true, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th} idx", case.label);
+            assert_eq!(
+                got.value_bits, t1.value_bits,
+                "{} threads={th} value",
+                case.label
+            );
+            assert_eq!(
+                got.plans_json, t1.plans_json,
+                "{} threads={th} explain",
+                case.label
+            );
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+    }
+}
+
+/// A normal (no-explain) pool decision must not replay look worlds for `adapted`.
+#[cfg_attr(debug_assertions, ignore = "release: pool skips look adapted replay")]
+#[test]
+fn planadapt_pool_skips_look_adapted_replay() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let spec = planadapt_light();
+    let _ = take_count_look_adapted_calls();
+    let mut ran = 0u32;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(1));
+        assert!(!job.is_empty(), "{} empty pool turn", case.label);
+        ran += 1;
+        if ran >= 3 {
+            break;
+        }
+    }
+    assert!(ran >= 1, "need a pool decision");
+    assert_eq!(
+        take_count_look_adapted_calls(),
+        0,
+        "normal pool decision must not replay look worlds for adapted"
+    );
+}
+
+/// (f) Sabotage: worse end, seed depends on the plan's number, key ignored in rounds.
+#[cfg_attr(debug_assertions, ignore = "release: planadapt sabotage")]
+#[test]
+fn planadapt_sabotage() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    let spec = planadapt_light();
+    let mut worse_broke = false;
+    let mut mix_broke = false;
+    let mut skip_broke = false;
+    let mut splits = 0u32;
+    let mut searches = 0u32;
+    for case in &cases {
+        let legal = legal_actions(&db, &case.state);
+        if legal.len() < 2 || matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let mut h = parse_h0(&spec);
+        h.threads = 1;
+        let mut rng = policy_rng(case.seed);
+        let _ = h.choose(&db, &case.state, &legal, &mut rng);
+        let me = acting_player(&case.state);
+        let plan_seed = h.last_plan_seed();
+        if plan_seed == 0 {
+            continue;
+        }
+        for plan in own_plans_from(&h) {
+            for w in 0..8u32 {
+                let dealt =
+                    deal_plan_world(&h, &case.state, me, plan_seed, w, None, false, None, None);
+                let seed = planadapt_seed(plan_seed, w, PLANADAPT_LOOK_SALT);
+                let mut split = dealt.clone();
+                if planadapt_split(&db, &mut split, &plan, me, false).is_none() {
+                    continue;
+                }
+                splits += 1;
+                let mut honest = dealt.clone();
+                apply_plan_adapt(&h, &db, &mut honest, &plan, me, seed);
+                h.planadapt_sabotage_worse = true;
+                let mut worse = dealt.clone();
+                apply_plan_adapt(&h, &db, &mut worse, &plan, me, seed);
+                h.planadapt_sabotage_worse = false;
+                if hash(&worse) != hash(&honest) {
+                    worse_broke = true;
+                }
+                let mixed = mix_seed(seed, 3);
+                let mut b_hon = split.clone();
+                let mut b_mix = split;
+                let mut qh = parse_h0(BUILTIN_QUICK_SPEC);
+                let mut qm = parse_h0(BUILTIN_QUICK_SPEC);
+                qh.threads = 1;
+                qm.threads = 1;
+                let (s_h, play_h) = play_quick_turn(&db, &mut b_hon, &mut qh, seed);
+                let (s_m, play_m) = play_quick_turn(&db, &mut b_mix, &mut qm, mixed);
+                searches += s_h + s_m;
+                if play_h != play_m || hash(&b_hon) != hash(&b_mix) {
+                    mix_broke = true;
+                }
+                let mut quick = parse_h0(BUILTIN_QUICK_SPEC);
+                quick.threads = 1;
+                let (honest_c, _, hon_end) = continuation_value_end(
+                    &h,
+                    &mut quick,
+                    &db,
+                    &case.state,
+                    me,
+                    &plan,
+                    plan_seed,
+                    w,
+                    None,
+                );
+                h.planadapt_sabotage_skip_rounds = true;
+                let (skip_c, _, skip_end) = continuation_value_end(
+                    &h,
+                    &mut quick,
+                    &db,
+                    &case.state,
+                    me,
+                    &plan,
+                    plan_seed,
+                    w,
+                    None,
+                );
+                h.planadapt_sabotage_skip_rounds = false;
+                if honest_c.to_bits() != skip_c.to_bits() || hash(&hon_end) != hash(&skip_end) {
+                    skip_broke = true;
+                }
+                if worse_broke && mix_broke && skip_broke {
+                    return;
+                }
+            }
+        }
+    }
+    assert!(worse_broke, "taking the worse end must fail");
+    assert!(
+        mix_broke,
+        "the seed depending on the plan's number must fail (splits={splits} searches={searches})"
+    );
+    assert!(skip_broke, "ignoring the key in the rounds must fail");
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: planadapt timing 20 positions")]
+#[test]
+fn planadapt_timing_twenty() {
+    let db = load_recorded_db();
+    let mut cases = recorded_cases(&db, 28);
+    cases.retain(|c| c.state.turn >= 3);
+    cases.truncate(20);
+    assert!(
+        cases.len() >= 20,
+        "need 20 from turn 3, got {}",
+        cases.len()
+    );
+    let off = cheap_served_rounds();
+    let on = format!("{off},planadapt=1");
+    let fat = format!("{off},plans=32,planin=30,roundin=30,roundp=24");
+    let fat_on = format!("{fat},planadapt=1");
+    let mut off_s = 0.0;
+    let mut on_s = 0.0;
+    let mut fat_s = 0.0;
+    let mut fat_on_s = 0.0;
+    for case in &cases {
+        let t0 = Instant::now();
+        let _ = decide(&off, &db, case, false, 1);
+        off_s += t0.elapsed().as_secs_f64();
+        let t1 = Instant::now();
+        let _ = decide(&on, &db, case, false, 1);
+        on_s += t1.elapsed().as_secs_f64();
+        let t2 = Instant::now();
+        let _ = decide(&fat, &db, case, false, 1);
+        fat_s += t2.elapsed().as_secs_f64();
+        let t3 = Instant::now();
+        let _ = decide(&fat_on, &db, case, false, 1);
+        fat_on_s += t3.elapsed().as_secs_f64();
+    }
+    let n = cases.len() as f64;
+    eprintln!(
+        "planadapt_timing_twenty: {n} positions, threads=1, off={:.4}s/dec, planadapt=1={:.4}s/dec, plans32 off={:.4}s/dec, plans32 on={:.4}s/dec",
+        off_s / n,
+        on_s / n,
+        fat_s / n,
+        fat_on_s / n
+    );
+}
+
+/// Cheap nodes, served plan counts (`plans=40`, `roundp=32`, `roundown=0.4`).
+/// Job mode and native threads agree on one recorded first action.
+#[cfg_attr(debug_assertions, ignore = "release: 40-plan job counts")]
+#[test]
+fn served_plan_counts_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 4);
+    assert!(!cases.is_empty(), "need a recorded position");
+    let spec = patch_h0_keys(&cheap_served_rounds(), &[("plans", "40"), ("roundp", "32")]);
+    let h = parse_h0(&spec);
+    assert_eq!(h.plans, 40);
+    assert_eq!(h.roundp, 32);
+    assert!((h.roundown - 0.4).abs() < 1e-6);
+    let case = cases
+        .iter()
+        .find(|c| !matches!(c.state.phase, Phase::Mulligan { .. }))
+        .expect("non-mulligan");
+    let t1 = decide(&spec, &db, case, false, 1);
+    let t8 = decide(&spec, &db, case, false, 8);
+    assert_eq!(t8.idx, t1.idx, "{} threads=8", case.label);
+    let job = play_own_turn_indices(&spec, &db, &case.state, case.seed, Some(8));
+    assert_eq!(job.first().copied(), Some(t1.idx), "{} job", case.label);
+}
+
+/// New Full strength string: 10 recorded first actions, threads 1/8 and job.
+#[test]
+#[ignore = "served Full: 10 positions threads/job"]
+fn served_strong_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 10);
+    assert!(cases.len() >= 10, "need 10, got {}", cases.len());
+    let spec = SERVED_STRONG_NOW;
+    let h = parse_h0(spec);
+    assert_eq!(h.determinizations, 4);
+    assert_eq!(h.plans, 24);
+    assert_eq!(h.roundp, 12);
+    assert_eq!(h.roundw, 128);
+    assert!(!h.planadapt);
+    assert!(h.roundline);
+    assert!(h.planfirst);
+    assert_eq!(h.planvar, 1);
+    let mut n = 0usize;
+    for case in cases.iter() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let t1 = decide(spec, &db, case, false, 1);
+        let t8 = decide(spec, &db, case, false, 8);
+        assert_eq!(t8.idx, t1.idx, "{} threads=8", case.label);
+        let native = play_own_turn_indices(spec, &db, &case.state, case.seed, None);
+        assert_eq!(
+            native.first().copied(),
+            Some(t1.idx),
+            "{} native first action",
+            case.label
+        );
+        let job = play_own_turn_indices(spec, &db, &case.state, case.seed, Some(8));
+        assert_eq!(job, native, "{} job vs native turn", case.label);
+        if n >= 10 {
+            break;
+        }
+    }
+    assert!(n >= 10, "need 10 non-mulligan positions, got {n}");
+}
+
+/// Whole own-turn wall time at `threads=8` on the same `max-speed-turns`
+/// forest slice as `ui/tests/rounds-speed-turns.spec.ts`.
+#[test]
+#[ignore = "8-worker served turn times for Full/Max labels"]
+fn served_hint_timing_eight() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    assert!(
+        forest.len() >= 8,
+        "need 8 max-speed-turns, got {}",
+        forest.len()
+    );
+    let strong_line = format!("{SERVED_STRONG_NOW},roundline=1");
+    let max_line = format!("{SERVED_MAX_NOW},roundline=1");
+    for (name, spec) in [
+        ("Full", SERVED_STRONG_NOW),
+        ("Full roundline=1", strong_line.as_str()),
+        ("Max", SERVED_MAX_NOW),
+        ("Max roundline=1", max_line.as_str()),
+    ] {
+        let mut secs = Vec::new();
+        for t in forest.iter().take(8) {
+            let path = root.join(t["path"].as_str().expect("path"));
+            let cap = load_json(&path);
+            let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+            let turn = t["turn"].as_u64().unwrap_or(0);
+            let Some(st) = replay_capture(&db, &cap, ply) else {
+                eprintln!("{name} t{turn} skip replay");
+                continue;
+            };
+            if legal_actions(&db, &st).is_empty() {
+                continue;
+            }
+            let seed = policy_seed(&cap, ply);
+            let wall = play_own_turn_wall(spec, &db, &st, seed);
+            eprintln!("{name} t{turn} ply={ply} {wall:.3}s");
+            secs.push(wall);
+        }
+        assert!(
+            secs.len() >= 4,
+            "{name}: need 4 timed turns, got {}",
+            secs.len()
+        );
+        let mean = secs.iter().sum::<f64>() / secs.len() as f64;
+        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        eprintln!(
+            "{name} 8w n={} mean={mean:.3}s longest={longest:.3}s",
+            secs.len()
+        );
+    }
+}
+
+/// `py/serve.py` on `main` today (FORMER_SERVED_*_V108). Saved menus map here.
+const MAIN_STRONG: &str = "h0:nodes=64000,horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v1,plans=16,planw=24,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=64,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v3";
+const MAIN_MAX: &str = "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v3";
+
+/// X28d release strings and the two Full-strength race variants on forest[:8].
+#[test]
+#[ignore = "8-worker X28d release turn times"]
+fn served_x28d_release_times() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    assert!(
+        forest.len() >= 8,
+        "need 8 max-speed-turns, got {}",
+        forest.len()
+    );
+    let k1 = drop_h0_key(
+        &patch_h0_keys(
+            SERVED_STRONG_NOW,
+            &[
+                ("plans", "40"),
+                ("planin", "30"),
+                ("roundin", "30"),
+                ("roundp", "32"),
+                ("roundw", "192"),
+            ],
+        ),
+        "planvarp",
+    );
+    let s5 = patch_h0_keys(
+        &k1,
+        &[
+            ("planw", "8"),
+            ("planhres", "800"),
+            ("planvarp", "8"),
+            ("roundw", "128"),
+        ],
+    );
+    let rows: [(&str, &str); 6] = [
+        ("Full", SERVED_STRONG_NOW),
+        ("Max", SERVED_MAX_NOW),
+        ("main Full", MAIN_STRONG),
+        ("main Max", MAIN_MAX),
+        ("K1", k1.as_str()),
+        ("S5", s5.as_str()),
+    ];
+    for (name, spec) in rows {
+        let h = parse_h0(spec);
+        assert_eq!(h.threads, 8, "{name} threads");
+    }
+    let take_n = std::env::var("ARENA_TIMING_N")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(8)
+        .min(forest.len());
+    eprintln!("served_x28d_release_times: forest[:{take_n}] threads=8");
+    for (name, spec) in rows {
+        let mut secs = Vec::new();
+        for t in forest.iter().take(take_n) {
+            let path = root.join(t["path"].as_str().expect("path"));
+            let cap = load_json(&path);
+            let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+            let turn = t["turn"].as_u64().unwrap_or(0);
+            let Some(st) = replay_capture(&db, &cap, ply) else {
+                eprintln!("{name} t{turn} skip replay");
+                continue;
+            };
+            if legal_actions(&db, &st).is_empty() {
+                continue;
+            }
+            let seed = policy_seed(&cap, ply);
+            let wall = play_own_turn_wall(spec, &db, &st, seed);
+            eprintln!("{name} t{turn} ply={ply} {wall:.3}s");
+            secs.push(wall);
+        }
+        assert!(
+            secs.len() >= take_n.clamp(1, 4),
+            "{name}: need timed turns, got {}",
+            secs.len()
+        );
+        let mean = secs.iter().sum::<f64>() / secs.len() as f64;
+        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        eprintln!(
+            "{name} 8w n={} mean={mean:.3}s longest={longest:.3}s",
+            secs.len()
+        );
+    }
+}
+
+fn play_own_turn_wall(spec: &str, db: &CardDb, start: &State, seed: u64) -> f64 {
+    let mut h = parse_h0(spec);
+    let mut st = start.clone();
+    let me = acting_player(&st);
+    let turn = st.turn;
+    let t0 = Instant::now();
+    let mut n = 0u32;
+    while acting_player(&st) == me
+        && st.turn == turn
+        && st.winner.is_none()
+        && !matches!(st.phase, Phase::Terminal)
+        && n < 24
+    {
+        let legal = legal_actions(db, &st);
+        if legal.is_empty() {
+            break;
+        }
+        let mut rng = policy_rng(seed.wrapping_add(u64::from(n)));
+        let idx = h.choose(db, &st, &legal, &mut rng);
+        if apply(db, &mut st, legal[idx].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    t0.elapsed().as_secs_f64()
+}
+
+fn take_roundbot(spec: &str) -> H0 {
+    let mut h = parse_h0(spec);
+    h.take_nested_roundbot().expect("roundbot")
+}
+
+fn wgp_deck(stem: &str) -> Vec<CardId> {
+    load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")))
+}
+
+fn skip_opening(db: &CardDb, st: &mut State) {
+    let mut n = 0u32;
+    while matches!(st.phase, Phase::Mulligan { .. }) && st.winner.is_none() && n < 16 {
+        let legal = legal_actions(db, st);
+        if legal.is_empty() {
+            break;
+        }
+        if apply(db, st, legal[0].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+}
+
+fn replay_legal(db: &CardDb, start: &State, played: &[Action]) -> bool {
+    let mut st = start.clone();
+    for a in played {
+        let legal = legal_actions(db, &st);
+        if !legal.iter().any(|x| x == a) {
+            return false;
+        }
+        if apply(db, &mut st, a.clone()).is_err() {
+            return false;
+        }
+    }
+    true
+}
+
+fn roundline_parent(on: bool) -> String {
+    if on {
+        format!("h0:roundbot={BUILTIN_QUICK_V3_NAME},roundline=1")
+    } else {
+        format!("h0:roundbot={BUILTIN_QUICK_V3_NAME}")
+    }
+}
+
+fn roundline_light() -> String {
+    format!(
+        "{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={BUILTIN_QUICK_NAME},roundline=1"
+    )
+}
+
+/// `roundline=1` without roundbot, and `roundline=2`. Spec prints only when 1.
+#[test]
+fn roundline_parse_errors() {
+    let bot = BUILTIN_QUICK_NAME;
+    let err = AnyPolicy::parse_spec("h0:roundline=1").unwrap_err();
+    assert!(
+        err.contains("roundbot") && err.contains("roundline"),
+        "{err}"
+    );
+    let err = AnyPolicy::parse_spec("h0:roundline=2").unwrap_err();
+    assert!(err.contains("roundline"), "{err}");
+    let off = parse_h0("h0:nodes=100");
+    assert!(!off.roundline);
+    assert!(!off.keep_line);
+    assert!(!AnyPolicy::H0(off).spec().contains("roundline="));
+    let zero = parse_h0(&format!("h0:roundbot={bot},roundline=0"));
+    assert!(!zero.roundline);
+    assert!(!zero.nested_keep_line());
+    assert!(!AnyPolicy::H0(zero).spec().contains("roundline="));
+    let on = parse_h0(&format!("h0:roundbot={bot},roundline=1"));
+    assert!(on.roundline);
+    assert!(!on.keep_line, "keep_line is on the nested quick bot");
+    assert!(on.nested_keep_line());
+    let printed = AnyPolicy::H0(on).spec();
+    assert!(printed.contains("roundline=1"), "{printed}");
+    assert!(!printed.contains("keep_line"), "{printed}");
+    let again = parse_h0(&printed);
+    assert!(again.roundline);
+    assert!(again.nested_keep_line());
+    assert_eq!(AnyPolicy::H0(again).spec(), printed);
+}
+
+/// Key off: `last_line` stays empty; `roundline=0` matches omitting the key.
+#[test]
+fn roundline_off_last_line_none() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let omitted = take_roundbot(&roundline_parent(false));
+    let zero = take_roundbot(&format!("h0:roundbot={BUILTIN_QUICK_V3_NAME},roundline=0"));
+    assert!(!omitted.keep_line);
+    assert!(!zero.keep_line);
+    let mut ran = 0u32;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let legal = legal_actions(&db, &case.state);
+        if legal.len() < 2 {
+            continue;
+        }
+        for (label, mut bot) in [("omit", omitted.clone()), ("zero", zero.clone())] {
+            bot.capture_line = true;
+            let mut rng = policy_rng(case.seed);
+            let _ = bot.choose(&db, &case.state, &legal, &mut rng);
+            assert!(
+                bot.last_line.is_none(),
+                "{} {}: last_line must stay None with the key off",
+                case.label,
+                label
+            );
+        }
+        ran += 1;
+        if ran >= 3 {
+            break;
+        }
+    }
+    assert!(ran >= 1, "need a branching recorded position");
+}
+
+/// Key on: the nested bot keeps a line after a captured search.
+#[test]
+fn roundline_on_keeps_last_line() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 8);
+    let template = take_roundbot(&roundline_parent(true));
+    assert!(template.keep_line);
+    let mut found = false;
+    for case in &cases {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let legal = legal_actions(&db, &case.state);
+        if legal.len() < 2 {
+            continue;
+        }
+        let mut bot = template.clone();
+        bot.capture_line = true;
+        let mut rng = policy_rng(case.seed);
+        let _ = bot.choose(&db, &case.state, &legal, &mut rng);
+        if bot.last_line.is_some() {
+            found = true;
+            break;
+        }
+    }
+    assert!(found, "roundline=1 must keep last_line after a search");
+}
+
+struct QuickGames {
+    searches: u32,
+    turns: u32,
+    all_legal: bool,
+    any_line: bool,
+    none_line: bool,
+}
+
+fn play_wgp_quick_games(bot: H0, n_games: u32) -> QuickGames {
+    let db = load_recorded_db();
+    let a_deck = wgp_deck("wgp-forest-combo");
+    let b_deck = wgp_deck("wgp-rune-test-subject");
+    let mut searches = 0u32;
+    let mut turns = 0u32;
+    let mut all_legal = true;
+    let mut any_line = false;
+    let mut none_line = true;
+    for g in 0..n_games {
+        let Ok(mut st) = new_game(
+            &db,
+            GameConfig {
+                seed: 24u64.wrapping_add(u64::from(g) * 97),
+                deck_a: a_deck.clone(),
+                deck_b: b_deck.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_opening(&db, &mut st);
+        let mut n = 0u32;
+        while st.winner.is_none() && !matches!(st.phase, Phase::Terminal) && n < MAX_TURNS {
+            let start = st.clone();
+            let mut q = bot.clone();
+            let (s, played) = play_quick_turn(&db, &mut st, &mut q, 1000 + u64::from(n));
+            if q.last_line.is_some() {
+                any_line = true;
+                none_line = false;
+            }
+            if played.is_empty() {
+                let legal = legal_actions(&db, &st);
+                if legal.is_empty() {
+                    break;
+                }
+                if apply(&db, &mut st, legal[0].clone()).is_err() {
+                    break;
+                }
+            } else {
+                searches += s;
+                turns += 1;
+                if !replay_legal(&db, &start, &played) {
+                    all_legal = false;
+                }
+            }
+            n += 1;
+        }
+    }
+    QuickGames {
+        searches,
+        turns,
+        all_legal,
+        any_line,
+        none_line,
+    }
+}
+
+/// Five WGP games: with the key, fewer than 2.5 searches a turn and every action legal.
+#[test]
+fn roundline_on_fewer_searches() {
+    let off = play_wgp_quick_games(take_roundbot(&roundline_parent(false)), 5);
+    let zero = play_wgp_quick_games(
+        take_roundbot(&format!("h0:roundbot={BUILTIN_QUICK_V3_NAME},roundline=0")),
+        5,
+    );
+    let on = play_wgp_quick_games(take_roundbot(&roundline_parent(true)), 5);
+    assert!(off.turns >= 8, "need turns, got {}", off.turns);
+    assert_eq!(off.searches, zero.searches, "roundline=0 must match today");
+    assert_eq!(off.turns, zero.turns);
+    assert!(off.none_line, "key off must leave last_line empty");
+    assert!(on.any_line, "key on must keep a line");
+    assert!(on.all_legal, "every action with roundline=1 must be legal");
+    let avg = on.searches as f64 / on.turns as f64;
+    let off_avg = off.searches as f64 / off.turns as f64;
+    assert!(
+        avg < 2.5,
+        "roundline=1 avg searches/turn {avg:.3} (searches={} turns={}); off was {off_avg:.3}",
+        on.searches,
+        on.turns
+    );
+    assert!(
+        on.searches < off.searches,
+        "on {} searches vs off {}",
+        on.searches,
+        off.searches
+    );
+}
+
+/// After a draw the quick bot searches again. Sabotage keeps the old line.
+#[test]
+fn roundline_researches_after_draw() {
+    let db = load_recorded_db();
+    let a_deck = wgp_deck("wgp-forest-combo");
+    let b_deck = wgp_deck("wgp-rune-test-subject");
+    let honest_t = take_roundbot(&roundline_parent(true));
+    let mut sabotage_t = honest_t.clone();
+    sabotage_t.roundline_sabotage_keep_after_draw = true;
+    let mut found = false;
+    for g in 0..18u32 {
+        let Ok(mut st) = new_game(
+            &db,
+            GameConfig {
+                seed: 24u64.wrapping_add(u64::from(g) * 97),
+                deck_a: a_deck.clone(),
+                deck_b: b_deck.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_opening(&db, &mut st);
+        let mut n = 0u32;
+        while st.winner.is_none() && !matches!(st.phase, Phase::Terminal) && n < MAX_TURNS {
+            let start = st.clone();
+            let mut honest = honest_t.clone();
+            let mut sabotage = sabotage_t.clone();
+            let mut pos_h = start.clone();
+            let mut pos_s = start.clone();
+            let (sh, played_h) = play_quick_turn(&db, &mut pos_h, &mut honest, 1000 + u64::from(n));
+            let (ss, played_s) =
+                play_quick_turn(&db, &mut pos_s, &mut sabotage, 1000 + u64::from(n));
+            assert!(replay_legal(&db, &start, &played_h), "honest illegal g={g}");
+            if sh > ss {
+                found = true;
+            }
+            st = pos_h;
+            if played_h.is_empty() {
+                let legal = legal_actions(&db, &st);
+                if legal.is_empty() {
+                    break;
+                }
+                if apply(&db, &mut st, legal[0].clone()).is_err() {
+                    break;
+                }
+            }
+            let _ = played_s;
+            n += 1;
+        }
+        if found {
+            break;
+        }
+    }
+    assert!(
+        found,
+        "need a turn where keeping the old line after a draw skips a re-search"
+    );
+}
+
+/// Cheap spec + `roundline=1`: threads 1/3/8, job, and the look-world pool agree.
+#[cfg_attr(debug_assertions, ignore = "release: roundline threads/job/pool")]
+#[test]
+fn roundline_threads_job_pool_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    assert!(!cases.is_empty(), "need a recorded position");
+    let spec = roundline_light();
+    let h = parse_h0(&spec);
+    assert!(h.roundline);
+    assert!(h.nested_keep_line());
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let t1 = decide(&spec, &db, case, false, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, false, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th}", case.label);
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert!(!native.is_empty(), "{} empty native turn", case.label);
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
+}
+
+/// Served Full + `roundline=1`: 3 recorded first actions, threads 1/3/8, job, pool.
+#[test]
+#[ignore = "served Full + roundline=1: 3 positions threads/job/pool"]
+fn served_strong_roundline_threads_job_pool_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    let spec = format!("{SERVED_STRONG_NOW},roundline=1");
+    let h = parse_h0(&spec);
+    assert!(h.roundline);
+    assert!(h.nested_keep_line());
+    assert!(!h.keep_line);
+    let mut n = 0usize;
+    for (i, case) in cases.iter().enumerate() {
+        if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        n += 1;
+        let t1 = decide(&spec, &db, case, false, 1);
+        for th in [3u32, 8] {
+            let got = decide(&spec, &db, case, false, th);
+            assert_eq!(got.idx, t1.idx, "{} threads={th}", case.label);
+        }
+        let seed = case.seed.wrapping_add(i as u64);
+        let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+        assert_eq!(
+            native.first().copied(),
+            Some(t1.idx),
+            "{} native first action",
+            case.label
+        );
+        for w in [1u32, 8] {
+            let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+            assert_eq!(job, native, "{} job workers={w}", case.label);
+        }
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
+}
+
+/// A small string with a large `roundw` needs more than 256 job steps (each
+/// rounds batch is 8 then 4 worlds). Dummy look values keep it under a few
+/// seconds; the browser driver used to abort at 256.
+#[test]
+fn plans_job_many_round_batches_exceed_256_steps() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 4);
+    let case = cases
+        .iter()
+        .find(|c| !matches!(c.state.phase, Phase::Mulligan { .. }))
+        .expect("non-mulligan");
+    let spec = "h0:nodes=80,k=1,alloc=world,threads=1,horizon=1,tt=0,deal=block,plans=2,planw=2,planin=4,rounds=2,roundw=1100,roundp=2,roundin=4,roundbot=h0-quick-v1,roundline=1,planfirst=1,planbonus=1,planvar=1,planvarp=4,planbot=h0-quick-v1";
+    let n = count_job_steps(spec, &db, &case.state, case.seed, true);
+    assert!(
+        n > 256,
+        "expected more than 256 job steps with roundw=1100, got {n}"
+    );
+    assert!(
+        n <= 4096,
+        "job should finish within the new 4096 guard, got {n}"
+    );
+}
+
+/// Cheapened new Full / Max: native threads 1/3/8 and job workers 1/8 agree
+/// on recorded first actions (the part-B positions).
+#[cfg_attr(debug_assertions, ignore = "release: cheap served identity")]
+#[test]
+fn served_x28d_cheap_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    assert!(!cases.is_empty(), "need a recorded position");
+    let specs = [
+        ("Full", cheap_served_now(SERVED_STRONG_NOW)),
+        ("Max", cheap_served_now(SERVED_MAX_NOW)),
+    ];
+    for (name, spec) in specs {
+        let h = parse_h0(&spec);
+        assert_eq!(h.determinizations, 1, "{name} cheap k");
+        assert!(h.roundline, "{name} roundline");
+        assert!(h.planfirst, "{name} planfirst");
+        assert_eq!(h.planvar, 1, "{name} planvar");
+        let mut n = 0usize;
+        for (i, case) in cases.iter().enumerate() {
+            if matches!(case.state.phase, Phase::Mulligan { .. }) {
+                continue;
+            }
+            n += 1;
+            let t1 = decide(&spec, &db, case, false, 1);
+            for th in [3u32, 8] {
+                let got = decide(&spec, &db, case, false, th);
+                assert_eq!(got.idx, t1.idx, "{name} {} threads={th}", case.label);
+            }
+            let seed = case.seed.wrapping_add(i as u64);
+            let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+            assert_eq!(
+                native.first().copied(),
+                Some(t1.idx),
+                "{name} {} native first",
+                case.label
+            );
+            for w in [1u32, 8] {
+                let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+                assert_eq!(job, native, "{name} {} job workers={w}", case.label);
+            }
+            if n >= 3 {
+                break;
+            }
+        }
+        assert!(n >= 3, "{name}: need 3 non-mulligan positions, got {n}");
+    }
+}
+
+/// Cheapened Full/Max with `planrace=1`: native 1/3/8 and job 1/8 agree.
+#[cfg_attr(debug_assertions, ignore = "release: cheap planrace identity")]
+#[test]
+fn served_x28e_cheap_planrace_threads_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 6);
+    assert!(!cases.is_empty(), "need a recorded position");
+    let specs = [
+        (
+            "Full",
+            format!("{},planrace=1", cheap_served_now(SERVED_STRONG_NOW)),
+        ),
+        (
+            "Max",
+            format!("{},planrace=1", cheap_served_now(SERVED_MAX_NOW)),
+        ),
+    ];
+    for (name, spec) in specs {
+        let h = parse_h0(&spec);
+        assert!(h.planrace, "{name} planrace");
+        assert_eq!(h.planvar, 1, "{name} planvar");
+        let mut n = 0usize;
+        for (i, case) in cases.iter().enumerate() {
+            if matches!(case.state.phase, Phase::Mulligan { .. }) {
+                continue;
+            }
+            n += 1;
+            let t1 = decide(&spec, &db, case, false, 1);
+            for th in [3u32, 8] {
+                let got = decide(&spec, &db, case, false, th);
+                assert_eq!(got.idx, t1.idx, "{name} {} threads={th}", case.label);
+            }
+            let seed = case.seed.wrapping_add(i as u64);
+            let native = play_own_turn_indices(&spec, &db, &case.state, seed, None);
+            assert_eq!(
+                native.first().copied(),
+                Some(t1.idx),
+                "{name} {} native first",
+                case.label
+            );
+            for w in [1u32, 8] {
+                let job = play_own_turn_indices(&spec, &db, &case.state, seed, Some(w));
+                assert_eq!(job, native, "{name} {} job workers={w}", case.label);
+            }
+            if n >= 3 {
+                break;
+            }
+        }
+        assert!(n >= 3, "{name}: need 3 non-mulligan positions, got {n}");
+    }
+}
+
+/// X28e: K1 and Max with `planrace=1,planvarp=8` on forest[:8].
+#[test]
+#[ignore = "8-worker X28e planrace turn times"]
+fn served_x28e_planrace_times() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    assert!(
+        forest.len() >= 8,
+        "need 8 max-speed-turns, got {}",
+        forest.len()
+    );
+    let k1 = drop_h0_key(
+        &patch_h0_keys(
+            SERVED_STRONG_NOW,
+            &[
+                ("plans", "40"),
+                ("planin", "30"),
+                ("roundin", "30"),
+                ("roundp", "32"),
+                ("roundw", "192"),
+            ],
+        ),
+        "planvarp",
+    );
+    let k1_race = format!("{k1},planrace=1,planvarp=8");
+    let max_race = format!("{},planrace=1,planvarp=8", SERVED_MAX_NOW);
+    let rows: [(&str, &str); 2] = [
+        ("K1 planrace=1", k1_race.as_str()),
+        ("Max planrace=1 planvarp=8", max_race.as_str()),
+    ];
+    for (name, spec) in rows {
+        let h = parse_h0(spec);
+        assert!(h.planrace, "{name} planrace");
+        assert_eq!(h.planvarp, 8, "{name} planvarp");
+        assert_eq!(h.threads, 8, "{name} threads");
+    }
+    let take_n = std::env::var("ARENA_TIMING_N")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(8)
+        .min(forest.len());
+    eprintln!("served_x28e_planrace_times: forest[:{take_n}] threads=8");
+    for (name, spec) in rows {
+        let mut secs = Vec::new();
+        for t in forest.iter().take(take_n) {
+            let path = root.join(t["path"].as_str().expect("path"));
+            let cap = load_json(&path);
+            let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+            let turn = t["turn"].as_u64().unwrap_or(0);
+            let Some(st) = replay_capture(&db, &cap, ply) else {
+                eprintln!("{name} t{turn} skip replay");
+                continue;
+            };
+            if legal_actions(&db, &st).is_empty() {
+                continue;
+            }
+            let seed = policy_seed(&cap, ply);
+            let wall = play_own_turn_wall(spec, &db, &st, seed);
+            eprintln!("{name} t{turn} ply={ply} {wall:.3}s");
+            secs.push(wall);
+        }
+        assert!(
+            secs.len() >= 4,
+            "{name}: need 4 timed turns, got {}",
+            secs.len()
+        );
+        let mean = secs.iter().sum::<f64>() / secs.len() as f64;
+        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        eprintln!(
+            "{name} 8w n={} mean={mean:.3}s longest={longest:.3}s",
+            secs.len()
+        );
+    }
 }
