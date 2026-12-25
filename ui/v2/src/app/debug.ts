@@ -37,10 +37,11 @@ function hooks({ match, settings, screen, review }: App) {
       match.undo();
       match.redo();
     },
-    /** Reviews with a quick look at each turn instead of the bot's full strength. */
+    /** Reviews with a quick look at each decision instead of the bot's full strength. */
     quickReviews: () => {
       setReviewSpecForTest(TEST_REVIEW_SPEC);
       setReviewCoresForTest(1);
+      review.effort = { cores: 1, deals: 32 };
     },
   };
 }

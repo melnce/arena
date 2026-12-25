@@ -1,0 +1,116 @@
+/** "Review my turns": each decision of yours beside the bot's, and the way to one of them and back. */
+import { lookupText } from "../../../src/catalog.ts";
+import { backToReview, replayTurn } from "../app/replay.ts";
+import { useStore } from "../lib/store.ts";
+import { MULLIGAN, reviewTable, swapText, type ReviewRow, type Swap } from "../model/review.ts";
+import { CardImage } from "./art.tsx";
+import { useApp } from "./context.ts";
+import { Icon } from "./glyphs.tsx";
+
+export function ReviewPanel() {
+  const { review } = useApp();
+  const { open, mulligan, turns, opened } = useStore(review.state, (s) => s);
+  if (!open) return null;
+  const { heading, rows } = reviewTable(mulligan, turns?.rows ?? []);
+  return (
+    <div class="dialog" role="dialog" aria-label="Review my turns">
+      <div class="dialog-body dialog-body--wide review">
+        <h2>{heading}</h2>
+        <p class="review-progress">
+          {mulligan?.cost == null
+            ? "Looking at the mulligan"
+            : !turns
+              ? "Reading the game…"
+              : turns.running
+                ? `Looking at turn ${Math.min(turns.done + 1, turns.total)} of ${turns.total}`
+                : `${turns.done} of ${turns.total} turns`}
+        </p>
+        <div class="review-rows">
+          <table>
+            <thead>
+              <tr>
+                <th>Turn</th>
+                <th>Win chance</th>
+                <th>You played</th>
+                <th>The bot would play</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <Decision key={row.turn} row={row} opened={row.turn === opened} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button" onClick={() => review.close()}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Coming back, the list opens where it was left. */
+const intoView = (row: HTMLElement | null) => row?.scrollIntoView({ block: "nearest" });
+
+function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
+  const app = useApp();
+  return (
+    <tr
+      ref={opened ? intoView : undefined}
+      data-expensive={row.expensive || undefined}
+      aria-current={opened || undefined}
+    >
+      <td>
+        {row.turn === MULLIGAN ? (
+          "Mulligan"
+        ) : (
+          <>
+            <span class="review-turn">Turn </span>
+            {row.turn}
+          </>
+        )}
+      </td>
+      <td>
+        {row.cost}
+        {row.note && <small>{row.note}</small>}
+      </td>
+      <td>{"hand" in row ? <OpeningCards cards={row.hand.cards} swap={row.hand.yours} /> : row.you}</td>
+      <td>{"hand" in row ? <OpeningCards cards={row.hand.cards} swap={row.hand.bots} /> : row.better}</td>
+      <td>
+        <button type="button" class="button" onClick={() => replayTurn(app, row)}>
+          Open
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+/** The opening hand, small, marked as in the opening hand itself: dark and with arrows is sent back. */
+function OpeningCards({ cards, swap }: { cards: string[]; swap: Swap }) {
+  return (
+    <span class="dealt" role="img" aria-label={swapText(cards.map((card) => lookupText(card).name), swap)}>
+      {cards.map((card, i) => (
+        <span key={i} class="dealt-card" data-back={swap[i] || undefined} data-read={card}>
+          <CardImage card={card} />
+          {swap[i] && <Icon name="swap" />}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Shown while a turn of a finished match is on the table again. */
+export function BackToReview({ look = "" }: { look?: string }) {
+  const app = useApp();
+  const replaying = useStore(app.match.state, (s) => s.replaying);
+  if (!replaying) return null;
+  return (
+    <button type="button" class={`button ${look}`} onClick={() => backToReview(app)}>
+      Back to review
+    </button>
+  );
+}

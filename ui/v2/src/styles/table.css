@@ -101,6 +101,10 @@
   flex-wrap: wrap;
   gap: calc(0.8 * var(--u));
 }
+/* The opening hand covers the table, but not the way to the settings or back to the review. */
+.table[data-opening] .menu {
+  z-index: 61;
+}
 .table--setup .menu {
   position: absolute;
   inset: calc(1.6 * var(--u)) auto auto calc(1.6 * var(--u));

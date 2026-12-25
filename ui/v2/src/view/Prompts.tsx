@@ -68,7 +68,7 @@ export function Choice({ dialog }: { dialog: ChoiceDialog }) {
 
 export function OpeningHand({ mulligan }: { mulligan: NonNullable<TableView["mulligan"]> }) {
   const { match } = useApp();
-  const canUndo = useStore(match.state, (s) => s.canUndo);
+  const canUndo = useStore(match.state, (s) => s.canUndo && !s.replaying);
   const { hand, swaps, goesFirst, name } = mulligan;
   return (
     <div class="dialog dialog--hand" role="dialog" aria-label="Opening hand">
