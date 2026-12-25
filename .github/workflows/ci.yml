@@ -10,18 +10,10 @@ jobs:
     # ubuntu-24.04, not -latest: the exact pins (h0_exact_pins, h0_exact_games, …) were made on its glibc; 26.04's
     # float maths differs in the last bit (brief YT, 2026-11-09). Move only together with a deliberate re-pin.
     runs-on: ubuntu-24.04
-    # Debug `cargo test` is ~16–31 min on GHA (endpts + set10 dominate). Release
-    # h0 suites add ~8–17 min and soak ~3 min. A slow runner used to hit 50 m
-    # during soak (#247, #248) even after cheapening served-string follow keys.
-    # 60 m leaves headroom after #249's ~1.15× engine.
+    # Debug `cargo test` is ~16–42 min on GHA (endpts + set10 dominate; ~42 min
+    # on #266 after #265). Release suites run in the `release` job. 60 m leaves
+    # headroom after #249's ~1.15× engine.
     timeout-minutes: 60
-    # Thin LTO + codegen-units = 1 (root Cargo.toml) are for the Python extension, the wasm bot and the slow
-    # suites. This job builds ~90 release test binaries (the soak step's name filter); with that profile it
-    # compiled 15 min longer and hit timeout-minutes (PR #160, run 39334304322). Decisions do not depend on the
-    # profile (the h0_exact pins pass with and without it), so this job keeps Cargo's default release codegen.
-    env:
-      CARGO_PROFILE_RELEASE_LTO: "false"
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,34 +53,6 @@ jobs:
 
       - name: cargo test
         run: cargo test
-
-      - name: h0 search suites (release)
-        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv --test h0_bestof_protocol --test h0_ocut --test h0_hand --test h0_plans --test h0_rounds
-
-      - name: soak 100 games
-        # Fixture-deck soak (`soak.rs`) and the class-matrix random-deck gate
-        # (`soak_random.rs`) share ARENA_SOAK_GAMES. Default N is 0 / 20;
-        # CI uses 100 for both.
-        run: ARENA_SOAK_GAMES=100 cargo test --release soak -- --nocapture
-
-      - name: set10 identity golden
-        # Bit-identical hashes/encodings/legal lists on a frozen schedule of
-        # POOLS.json pool "all" decks (inputs frozen inside golden.json).
-        run: cargo test --release --test set10_identity -- --nocapture
-
-      - name: meta-deck soak
-        run: ARENA_META_SOAK_GAMES=1 cargo test --release --test meta_soak -- --nocapture
-
-      - name: throughput floor
-        # Three benches in one binary; run them one at a time so they do not
-        # share a CI core and miss the 800 games/s floor.
-        run: ARENA_BENCH_MIN_GAMES_PER_SEC=800 cargo test --release --test throughput -- --nocapture --test-threads=1
-
-      - name: oracle traces
-        run: cargo test --release --test oracle -- --nocapture
-
-      - name: m5a fixtures (release, including ignored)
-        run: cargo test --release --test m5a -- --include-ignored --nocapture
 
       - name: engine crate has no web/wasm deps
         run: |
@@ -132,6 +96,73 @@ jobs:
       - name: schema-only oracle card overlay
         working-directory: tools
         run: node validate.mjs --schema-only ../oracle/cards-as-recorded
+
+  release:
+    # ubuntu-24.04, not -latest: the exact pins (h0_exact_pins, h0_exact_games, …) were made on its glibc; 26.04's
+    # float maths differs in the last bit (brief YT, 2026-11-09). Move only together with a deliberate re-pin.
+    runs-on: ubuntu-24.04
+    # Release h0 suites ~8–17 min and soak ~3 min. A slow runner used to hit 50 m
+    # during soak (#247, #248) even after cheapening served-string follow keys —
+    # that was when this work followed debug `cargo test` in the same 60 m job.
+    timeout-minutes: 60
+    # Thin LTO + codegen-units = 1 (root Cargo.toml) are for the Python extension, the wasm bot and the slow
+    # suites. This job builds ~90 release test binaries (the soak step's name filter); with that profile it
+    # compiled 15 min longer and hit timeout-minutes (PR #160, run 39334304322). Decisions do not depend on the
+    # profile (the h0_exact pins pass with and without it), so this job keeps Cargo's default release codegen.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: fetch browser captures
+        run: |
+          git fetch origin captures --depth=1
+          git checkout origin/captures -- captures/
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-
+
+      - name: h0 search suites (release)
+        run: cargo test --release --test h0_order --test h0_job --test h0_exact --test h0_zb_equiv --test h0_bestof_protocol --test h0_ocut --test h0_hand --test h0_plans --test h0_rounds
+
+      - name: soak 100 games
+        # Fixture-deck soak (`soak.rs`) and the class-matrix random-deck gate
+        # (`soak_random.rs`) share ARENA_SOAK_GAMES. Default N is 0 / 20;
+        # CI uses 100 for both.
+        run: ARENA_SOAK_GAMES=100 cargo test --release soak -- --nocapture
+
+      - name: set10 identity golden
+        # Bit-identical hashes/encodings/legal lists on a frozen schedule of
+        # POOLS.json pool "all" decks (inputs frozen inside golden.json).
+        run: cargo test --release --test set10_identity -- --nocapture
+
+      - name: meta-deck soak
+        run: ARENA_META_SOAK_GAMES=1 cargo test --release --test meta_soak -- --nocapture
+
+      - name: throughput floor
+        # Three benches in one binary; run them one at a time so they do not
+        # share a CI core and miss the 800 games/s floor.
+        run: ARENA_BENCH_MIN_GAMES_PER_SEC=800 cargo test --release --test throughput -- --nocapture --test-threads=1
+
+      - name: oracle traces
+        run: cargo test --release --test oracle -- --nocapture
+
+      - name: m5a fixtures (release, including ignored)
+        run: cargo test --release --test m5a -- --include-ignored --nocapture
 
   wasm:
     runs-on: ubuntu-24.04
