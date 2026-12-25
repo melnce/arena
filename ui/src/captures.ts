@@ -1,6 +1,6 @@
 import { version } from "../pkg/arena_wasm.js";
 import type { Session } from "./session.ts";
-import type { LogStep, SessionConfig } from "./types.ts";
+import type { LogStep, NeutralAction, SessionConfig } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 
 const DB_NAME = "arena-captures";
@@ -17,6 +17,32 @@ export type BotMetaEntry = {
   ms: number | null;
   value: number | null;
   error?: string;
+};
+
+/** What "Review my turns" made of the human's decisions, for whoever improves the bot. */
+export type CaptureReview = {
+  /** The bot that judged them. */
+  policy: string;
+  created: string;
+  /** Turns the human had. `turns` holds those looked at so far. */
+  total: number;
+  /** Where the human did better than the bot: numbers of turns, 0 is the opening hand. */
+  better: number[];
+  /** Null until it has been looked at. */
+  mulligan: { at: number; cost: number; human: boolean[]; bot: boolean[] } | null;
+  turns: ReviewedTurn[];
+};
+
+export type ReviewedTurn = {
+  turn: number;
+  /** Where in `actions` it begins. */
+  at: number;
+  /** Win chance lost to the bot's turn, 0.05 for 5 %. Below 0 the human's was better. */
+  cost: number;
+  human: LogStep[];
+  bot: NeutralAction[];
+  human_text: string[];
+  bot_text: string[];
 };
 
 export type GameCapture = {
@@ -40,6 +66,7 @@ export type GameCapture = {
   session_id: string;
   bot_meta: BotMetaEntry[];
   device: { cores: number; standalone: boolean; ua: string };
+  review?: CaptureReview;
 };
 
 type StoredRecord = {
@@ -51,6 +78,7 @@ type StoredRecord = {
   storedAt: string;
   lastUploadedActionsLen: number | null;
   lastUploadedFinal: boolean | null;
+  lastUploadedReviewed?: number;
 };
 
 type SessionSnapshot = {
@@ -68,6 +96,7 @@ let uploadRejected = false;
 let lastError: string | null = null;
 let lastUploadAt: string | null = null;
 let uploadInFlight = false;
+let uploadAgain = false;
 const uploadKeyInFlight = new Set<string>();
 let uploadTimer: number | null = null;
 
@@ -373,6 +402,34 @@ async function idbPut(record: StoredRecord): Promise<void> {
   }
 }
 
+/** Changes a stored record in one transaction, so that two changes cannot undo each other. */
+async function idbUpdate(
+  key: string,
+  change: (record: StoredRecord) => StoredRecord | null,
+): Promise<StoredRecord | null> {
+  const db = await openDb();
+  if (!db) return null;
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const req = store.get(key);
+      let changed: StoredRecord | null = null;
+      req.onsuccess = () => {
+        changed = req.result ? change(req.result as StoredRecord) : null;
+        if (changed) store.put({ ...changed, uploadedFlag: changed.uploaded ? 1 : 0 });
+      };
+      tx.oncomplete = () => resolve(changed);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    idbAvailable = false;
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
 async function idbGet(key: string): Promise<StoredRecord | null> {
   const db = await openDb();
   if (!db) return null;
@@ -447,6 +504,11 @@ async function idbCountByUploaded(flag: 0 | 1): Promise<number> {
 
 function captureActionsLen(capture: GameCapture): number {
   return capture.actions.length;
+}
+
+/** How many decisions its review has looked at. */
+function captureReviewed({ review }: GameCapture): number {
+  return review ? review.turns.length + (review.mulligan ? 1 : 0) : 0;
 }
 
 async function pruneRecords(): Promise<void> {
@@ -575,6 +637,32 @@ export function onGameEnd(s: Session): void {
   void storeCaptureFromSession(s);
 }
 
+/** Tells the match being recorded from others with the same cards and seed. */
+export function captureSessionId(): string | null {
+  return activeSessionId;
+}
+
+/** Puts the review of a recorded match beside it, unless a fuller one is there. It goes up with the next upload. */
+export async function storeReview(
+  s: Session,
+  sessionId: string,
+  review: CaptureReview,
+  sendNow: boolean,
+): Promise<void> {
+  const { seed, deckA, deckB, first } = s.cfg;
+  const actions = s.actions.slice();
+  const key = `${await makeGameId(seed.toString(), deckA, deckB, first)}-${sessionId}`;
+  await idbUpdate(key, (record) => {
+    const reviewed = record.capture.actions;
+    const same = reviewed.length === actions.length && reviewed.every((step, i) => stepsMatch(step, actions[i]!));
+    const capture = { ...record.capture, review };
+    if (!same || captureReviewed(capture) <= captureReviewed(record.capture)) return null;
+    return { ...record, capture, uploaded: false };
+  });
+  refreshCaptureStatusUi();
+  if (sendNow) await scheduleUploadDrain();
+}
+
 let cachedStats = { waiting: 0, uploaded: 0, lastError: null as string | null };
 
 export function captureQueueStats(): { waiting: number; uploaded: number; lastError: string | null } {
@@ -595,6 +683,7 @@ function shouldSkipUpload(record: StoredRecord): boolean {
   if (!record.uploaded) return false;
   if (len > prevLen) return false;
   if (record.capture.final && !prevFinal) return false;
+  if (captureReviewed(record.capture) > (record.lastUploadedReviewed ?? 0)) return false;
   return true;
 }
 
@@ -604,11 +693,12 @@ async function uploadOne(record: StoredRecord): Promise<boolean> {
   const key = captureKey();
   if (!key || !uploadsEnabled() || uploadRejected) return false;
   uploadKeyInFlight.add(record.key);
+  const sent = record.capture;
   try {
     const res = await fetch("/api/capture", {
       method: "POST",
       headers: { "content-type": "application/json", "x-capture-key": key },
-      body: JSON.stringify(record.capture),
+      body: JSON.stringify(sent),
     });
     if (res.status === 401) {
       uploadRejected = true;
@@ -621,13 +711,20 @@ async function uploadOne(record: StoredRecord): Promise<boolean> {
       refreshCaptureStatusUi();
       return false;
     }
-    record.uploaded = true;
-    record.uploadedFlag = 1;
-    record.uploadedAt = new Date().toISOString();
-    record.lastUploadedActionsLen = captureActionsLen(record.capture);
-    record.lastUploadedFinal = record.capture.final;
-    await idbPut(record);
-    lastUploadAt = record.uploadedAt;
+    const uploadedAt = new Date().toISOString();
+    // Meanwhile the match may have gone on or been reviewed. Then there is more to send.
+    await idbUpdate(record.key, (current) => {
+      const updated: StoredRecord = {
+        ...current,
+        uploaded: true,
+        uploadedAt,
+        lastUploadedActionsLen: captureActionsLen(sent),
+        lastUploadedFinal: sent.final,
+        lastUploadedReviewed: captureReviewed(sent),
+      };
+      return { ...updated, uploaded: shouldSkipUpload(updated) };
+    });
+    lastUploadAt = uploadedAt;
     lastError = null;
     refreshCaptureStatusUi();
     return true;
@@ -642,7 +739,10 @@ async function uploadOne(record: StoredRecord): Promise<boolean> {
 
 export async function flushCaptures(): Promise<void> {
   if (!captureKey() || !uploadsEnabled() || uploadRejected) return;
-  if (uploadInFlight) return;
+  if (uploadInFlight) {
+    uploadAgain = true;
+    return;
+  }
   uploadInFlight = true;
   try {
     const all = await idbGetAll();
@@ -662,6 +762,10 @@ export async function flushCaptures(): Promise<void> {
   } finally {
     uploadInFlight = false;
     void refreshQueueStats().then(() => refreshCaptureStatusUi());
+    if (uploadAgain) {
+      uploadAgain = false;
+      void flushCaptures();
+    }
   }
 }
 
