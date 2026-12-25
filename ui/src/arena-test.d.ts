@@ -179,6 +179,7 @@ declare global {
       setTestGuardAfterPlanSteps(n: number): void;
       setLookAheadEnabled(on: boolean): void;
       setSabotageLookAhead(on: boolean): void;
+      setSabotageSharedLookEpoch(on: boolean): void;
       lastLookAhead(): { ahead: number; aheadUsed: number };
       runLookAheadFakePool(opts: {
         W: number;

@@ -92,17 +92,14 @@ let failOnceArmed = false;
 let thinking = false;
 let poolBusy = 0;
 
-/** Invalidates in-flight look-ahead so late answers cannot leak into the next decision. */
-let lookEpoch = 0;
 let lookAheadEnabledFlag = true;
 let sabotageLookAheadFlag = false;
+/** Test-only: restore the old module-level epoch that makes a second drain stale the first. */
+let sabotageSharedLookEpochFlag = false;
+let sharedLookEpoch = 0;
 export type LookAheadStats = { ahead: number; aheadUsed: number };
 
 let lastLookAheadStats: LookAheadStats = { ahead: 0, aheadUsed: 0 };
-
-function abandonLookAhead(): void {
-  lookEpoch += 1;
-}
 
 export function setLookAheadEnabled(on: boolean): void {
   lookAheadEnabledFlag = on;
@@ -110,6 +107,11 @@ export function setLookAheadEnabled(on: boolean): void {
 
 export function setSabotageLookAhead(on: boolean): void {
   sabotageLookAheadFlag = on;
+}
+
+export function setSabotageSharedLookEpoch(on: boolean): void {
+  sabotageSharedLookEpochFlag = on;
+  if (on) sharedLookEpoch = 0;
 }
 
 export function lastLookAhead(): LookAheadStats {
@@ -276,7 +278,6 @@ export function resetBotWorkerGameState(): void {
   permanentError = null;
   consecutiveWorkerDecisionFailures = 0;
   failOnceArmed = botWorkerQueryFlag() === "failonce";
-  abandonLookAhead();
   resetBestofDriver();
   resetPlansDriver();
 }
@@ -352,7 +353,6 @@ export function prewarmBotWorker(): void {
 }
 
 export function terminateBotWorker(): void {
-  abandonLookAhead();
   const gamePool = workers;
   for (const w of gamePool) {
     w?.terminate();
@@ -832,12 +832,16 @@ type DrainLookCoreOpts = {
 async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobResult> {
   const W = Math.max(1, opts.W);
   const home = Math.max(0, opts.home) % W;
-  const epoch = ++lookEpoch;
+  const epoch = sabotageSharedLookEpochFlag ? ++sharedLookEpoch : 0;
   const cache = new Map<string, LookCacheEntry>();
   const stats: LookAheadStats = { ahead: 0, aheadUsed: 0 };
   let decisionDone = false;
   let lookMs = 0;
   let roundsMs = 0;
+
+  function stale(): boolean {
+    return sabotageSharedLookEpochFlag && epoch !== sharedLookEpoch;
+  }
 
   type Batch = {
     plans: unknown[][];
@@ -899,7 +903,7 @@ async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobRes
       try {
         opts.onStart?.({ worker, kind, world, planJson, planSeed, ahead });
         let v = await opts.runLook(worker, kind, planJson, planSeed, world, ahead);
-        if (epoch !== lookEpoch) throw new Error("look stale");
+        if (stale()) throw new Error("look stale");
         if (ahead && sabotageLookAheadFlag) v = sabotageAheadValue(v);
         entry.status = "ok";
         entry.value = v;
@@ -932,6 +936,19 @@ async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobRes
       batch.resolve();
       wake();
     }
+  }
+
+  function failBatch(err: unknown): void {
+    const batch = current;
+    if (decisionDone) return;
+    if (!batch || batch.failed) return;
+    batch.failed = err;
+    batch.allowAhead = false;
+    if (!batch.finished) {
+      batch.finished = true;
+      batch.reject(err);
+    }
+    wake();
   }
 
   function attachPending(batch: Batch, i: number, entry: LookCacheEntry, key: string): void {
@@ -980,18 +997,17 @@ async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobRes
           }
           try {
             const v = await startLook(k, kind, planJson, batch.planSeed, t.world, false, key);
-            if (decisionDone || epoch !== lookEpoch || batch.failed) return;
-            batch.values[i] = v;
-            onFilled(batch);
-          } catch (err) {
-            if (decisionDone || epoch !== lookEpoch) return;
-            if (!batch.failed) {
-              batch.failed = err;
-              batch.allowAhead = false;
-              batch.finished = true;
-              batch.reject(err);
-              wake();
+            if (decisionDone) return;
+            if (stale()) return;
+            if (batch.failed) return;
+            if (!batch.finished) {
+              batch.values[i] = v;
+              onFilled(batch);
             }
+          } catch (err) {
+            if (decisionDone) return;
+            if (stale()) return;
+            failBatch(err);
             return;
           }
           continue;
@@ -1036,7 +1052,11 @@ async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobRes
       }
     })(),
   );
-  for (const loop of loops) void loop.catch(() => {});
+  for (const loop of loops) {
+    void loop.catch((err) => {
+      failBatch(err);
+    });
+  }
 
   try {
     let step = opts.first;
@@ -1113,7 +1133,6 @@ async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobRes
       const abort = opts.abort();
       const provided = await opts.provide(batch.values, abort);
       if (provided.kind === "decided") {
-        lastLookAheadStats = stats;
         return {
           action: provided.action,
           engineAction: provided.engineAction,
@@ -1139,10 +1158,13 @@ async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobRes
     if (current && !current.finished) {
       current.allowAhead = false;
       current.finished = true;
+      if (!current.failed) {
+        current.failed = new Error("look drain ended");
+        current.reject(current.failed);
+      }
     }
     wake();
-    if (lookEpoch === epoch) lookEpoch += 1;
-    lastLookAheadStats = stats;
+    lastLookAheadStats = { ahead: stats.ahead, aheadUsed: stats.aheadUsed };
   }
 }
 
@@ -1396,13 +1418,16 @@ async function drivePreparedH0Job(
   allocId: () => number,
   target?: JobTarget,
 ): Promise<BestofJobResult> {
-  lastLookAheadStats = { ahead: 0, aheadUsed: 0 };
   const t0 = performance.now();
   const fields = targetFields(target);
   const home = homeWorkerFor(fields, W);
   const phase = await jobUntilWorlds(pool, home, W, allocId, fields, t0);
   if (phase.kind === "done") {
     void phase.pendingKillRoll;
+    lastLookAheadStats = {
+      ahead: phase.result.ahead ?? 0,
+      aheadUsed: phase.result.aheadUsed ?? 0,
+    };
     return phase.result;
   }
   const tasks = phase.budgets.map((budget, r) => ({
@@ -1415,7 +1440,7 @@ async function drivePreparedH0Job(
   for (let r = 0; r < phase.budgets.length; r++) {
     if (worlds.outcomes[0]?.[r] == null) throw new Error(`missing world ${r}`);
   }
-  return finishJob(
+  const result = await finishJob(
     pool,
     home,
     allocId,
@@ -1429,6 +1454,8 @@ async function drivePreparedH0Job(
     W,
     phase.pendingKillRoll,
   );
+  lastLookAheadStats = { ahead: result.ahead ?? 0, aheadUsed: result.aheadUsed ?? 0 };
+  return result;
 }
 
 async function driveConcurrentH0Jobs(
