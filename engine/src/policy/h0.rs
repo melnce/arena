@@ -43,12 +43,7 @@ use crate::trace::{ChooseOptionJson, NeutralAction};
 use super::prof::{self, DupKind, Zone, ZoneGuard};
 
 thread_local! {
-    static ENC: RefCell<Observation> = const {
-        RefCell::new(Observation {
-            features: Vec::new(),
-            ids: Vec::new(),
-        })
-    };
+    static ENC: RefCell<Option<Box<Observation>>> = const { RefCell::new(None) };
 }
 
 /// Drop per-decision encode scratch. Call at each search.
@@ -63,7 +58,13 @@ fn with_encoded_obs<R>(
     f: impl FnOnce(&Observation) -> R,
 ) -> R {
     ENC.with(|cell| {
-        let mut obs = cell.borrow_mut();
+        let mut slot = cell.borrow_mut();
+        let obs = slot.get_or_insert_with(|| {
+            Box::new(Observation {
+                features: Vec::new(),
+                ids: Vec::new(),
+            })
+        });
         let feat_len = encoding.feature_len();
         let ids_len = encoding.ids_len();
         if obs.features.len() != feat_len {
@@ -82,10 +83,10 @@ fn with_encoded_obs<R>(
         }
         {
             let _z = ZoneGuard::enter(Zone::LeafEncode);
-            let Observation { features, ids } = &mut *obs;
+            let Observation { features, ids } = &mut **obs;
             encode_into(state, me, vocab, encoding, db, features, ids);
         }
-        f(&obs)
+        f(obs)
     })
 }
 
@@ -1091,6 +1092,9 @@ pub struct SearchStats {
     /// Plan×world continuations scored (`rounds>`0).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_continuations: u64,
+    /// Continuations actually played, including a `planrace` race that then aborted.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub rounds_continuations_run: u64,
     /// Quick-bot searches inside those continuations.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_searches: u64,
@@ -1210,6 +1214,7 @@ impl SearchStats {
         self.plans_looks += other.plans_looks;
         self.plans_followed += other.plans_followed;
         self.rounds_continuations += other.rounds_continuations;
+        self.rounds_continuations_run += other.rounds_continuations_run;
         self.rounds_searches += other.rounds_searches;
         self.xrules_thestae1 += other.xrules_thestae1;
         self.xrules_pp4 += other.xrules_pp4;
@@ -1510,12 +1515,42 @@ pub struct H0 {
     pub roundshare: [f32; 5],
     /// Blend prior count. Default 8.
     pub roundn0: f32,
+    /// Drop-rule multiplier in the rounds. Default 1.6.
+    pub roundk: f32,
     /// Mix the opponent-view own-side net into the last-round leaf (`0` = off).
     pub roundown: f32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
     pub roundbot_path: Option<String>,
     /// Parsed quick bot (`rounds>`0). Not in `spec()`.
     pub(crate) roundbot: Option<Box<H0>>,
+    /// `planadapt=1`: after a plan draws, finish the turn with the new cards when that is better.
+    pub planadapt: bool,
+    /// Extra plans: each legal first action, then the quick bot finishes (`0` = off).
+    pub planfirst: bool,
+    /// Extra plans: a second search after `BonusPp` (`0` = off).
+    pub planbonus: bool,
+    /// After rounds, this many generations of one-step-away lines (`0`–`4`, default `0`).
+    pub planvar: u32,
+    /// How many top plans seed each `planvar` generation. Default `1`.
+    pub planvarof: u32,
+    /// How many new lines go on to rounds each generation. Default `24`.
+    pub planvarp: u32,
+    /// Look-mean window behind the parent for a `planvar` line. Default `12`.
+    pub planvarin: f32,
+    /// `planrace=1`: the `planvar` race is new lines plus the two best old ones.
+    pub planrace: bool,
+    /// Spec path / name printed by `spec()` (`planbot=`). Default: the `roundbot`.
+    pub planbot_path: Option<String>,
+    /// Quick bot used to finish `planfirst` lines. Not in `spec()`.
+    pub(crate) planbot: Option<Box<H0>>,
+    /// Test sabotage: drop held `planvar` plans between rounds batches. Not in `spec()`.
+    pub planvar_sabotage_drop_held: bool,
+    /// Test sabotage: keep racing after every `planvar` new line has dropped. Not in `spec()`.
+    pub planrace_sabotage_keep_going: bool,
+    /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
+    pub roundline: bool,
+    /// Set on the quick bot by `roundline=1`. Not in `spec()`.
+    pub keep_line: bool,
     /// Keep the chosen world's PV without a full explain record. Not in `spec()`.
     pub capture_line: bool,
     /// Chosen candidate's search line when [`capture_line`] ran.
@@ -1532,6 +1567,14 @@ pub struct H0 {
     pub rounds_sabotage_own_sign: bool,
     /// Test sabotage: apply the `roundown` mix to won/lost/drawn games too.
     pub rounds_sabotage_mix_won: bool,
+    /// Test sabotage: take the worse of the two `planadapt` ends. Not in `spec()`.
+    pub planadapt_sabotage_worse: bool,
+    /// Test sabotage: mix the plan index into the `planadapt` quick-bot seed. Not in `spec()`.
+    pub planadapt_sabotage_mix_plan: bool,
+    /// Test sabotage: leave `planadapt` off in the rounds stage. Not in `spec()`.
+    pub planadapt_sabotage_skip_rounds: bool,
+    /// Test sabotage: keep the old line after a draw (`roundline`). Not in `spec()`.
+    pub roundline_sabotage_keep_after_draw: bool,
     /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
     pub(crate) plans_runtime: job::plans::PlansRuntime,
     /// Lost-rerank decided this call: skip the look and drop the plan.
@@ -1652,9 +1695,24 @@ impl Default for H0 {
             roundin: job::rounds::DEFAULT_ROUNDIN,
             roundshare: job::rounds::DEFAULT_ROUNDSHARE,
             roundn0: job::rounds::DEFAULT_ROUNDN0,
+            roundk: job::rounds::DEFAULT_ROUNDK,
             roundown: 0.0,
             roundbot_path: None,
             roundbot: None,
+            planadapt: false,
+            planfirst: false,
+            planbonus: false,
+            planvar: 0,
+            planvarof: 1,
+            planvarp: 24,
+            planvarin: 12.0,
+            planrace: false,
+            planbot_path: None,
+            planbot: None,
+            planvar_sabotage_drop_held: false,
+            planrace_sabotage_keep_going: false,
+            roundline: false,
+            keep_line: false,
             capture_line: false,
             last_line: None,
             rounds_sabotage_mix_plan: false,
@@ -1663,6 +1721,10 @@ impl Default for H0 {
             rounds_sabotage_own_view: false,
             rounds_sabotage_own_sign: false,
             rounds_sabotage_mix_won: false,
+            planadapt_sabotage_worse: false,
+            planadapt_sabotage_mix_plan: false,
+            planadapt_sabotage_skip_rounds: false,
+            roundline_sabotage_keep_after_draw: false,
             plans_runtime: job::plans::PlansRuntime::default(),
             plans_block_look: false,
             plans_sabotage_ignore_view_key: false,
@@ -1711,6 +1773,25 @@ impl H0 {
 
     fn k(&self) -> u32 {
         self.determinizations.max(1)
+    }
+
+    /// Keep per-candidate PVs: `plans>0` (today), or the quick bot's `roundline` line.
+    /// `plans>0` short-circuits so the default path does no extra work.
+    #[inline]
+    pub(crate) fn keep_world_plans(&self) -> bool {
+        self.plans > 0 || (self.capture_line && self.keep_line)
+    }
+
+    /// Nested quick bot's `keep_line`. Integration tests cannot see `roundbot`.
+    #[doc(hidden)]
+    pub fn nested_keep_line(&self) -> bool {
+        self.roundbot.as_ref().is_some_and(|q| q.keep_line)
+    }
+
+    /// Take the nested quick bot. Integration tests cannot see `roundbot`.
+    #[doc(hidden)]
+    pub fn take_nested_roundbot(&mut self) -> Option<H0> {
+        self.roundbot.take().map(|b| *b)
     }
 
     fn evaluator<'a>(&'a self, db: &'a CardDb, root_vocab: &'a [CardId]) -> Evaluator<'a> {

@@ -4,6 +4,11 @@ import { PlansHost, type Game } from "../pkg/arena_wasm.js";
 import type { NeutralAction } from "./types.ts";
 import type { BestofJobResult, BestofPool } from "./bestof-driver.ts";
 
+/** Even stages ≥ 2 are continuation rounds (2, 4, 6, …). Look is 0, 3, 5, … */
+export function isRoundsLookStage(stage: number | undefined): boolean {
+  return stage != null && stage >= 2 && stage % 2 === 0;
+}
+
 export function specPlans(spec: string): number {
   if (spec !== "h0" && !spec.startsWith("h0:")) return 0;
   const m = /(?:^|,)plans=(\d+)/.exec(spec.startsWith("h0:") ? spec.slice(3) : "");
@@ -90,7 +95,7 @@ export function drivePlansJobOnGame(
   abort = false,
 ): BestofJobResult {
   let stepJson = game.h0JobStart(spec, seed, undefined, undefined, carriedPlan);
-  for (let guard = 0; guard < 64; guard++) {
+  for (let guard = 0; guard < 4096; guard++) {
     const step = JSON.parse(stepJson) as {
       step: string;
       roll?: boolean;
@@ -140,7 +145,7 @@ export function drivePlansJobOnGame(
       const values = step.tasks.map((t) => {
         const planJson = JSON.stringify(step.plans![t.plan] ?? []);
         const seed = String(step.plan_seed ?? "0");
-        if ((t.stage ?? step.stage) === 2) {
+        if (isRoundsLookStage(t.stage ?? step.stage)) {
           return game.roundsLookWorld(spec, planJson, seed, t.world);
         }
         return game.plansLookWorld(spec, planJson, seed, t.world);

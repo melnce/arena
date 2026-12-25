@@ -47,7 +47,8 @@ pub use encode::{
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
 pub use hand::{
-    builtin_hand, load_hand, pp_column, HandDeal, HandOpts, HandTable, BUILTIN_HAND_NAME,
+    builtin_hand, builtin_hand_v2, load_hand, pp_column, HandDeal, HandOpts, HandTable,
+    BUILTIN_HAND_NAME, BUILTIN_HAND_V2_NAME,
 };
 pub use ids::{AttackTarget, First, PlayerId, Slot};
 pub use info::{
@@ -68,35 +69,38 @@ pub use policy::{
     builtin_endpts_quick_v3, builtin_endpts_v2, builtin_endpts_v4, builtin_mullcards,
     builtin_mullcards_v3, builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order,
     builtin_order_by_name, builtin_order_v59, builtin_own_v1, builtin_own_v3, builtin_quick,
-    builtin_quick_v2, builtin_quick_v3, builtin_value_v106, builtin_value_v108, by_name,
-    combo3_applies, deck_fingerprint_counts, deck_fingerprint_player, endpts_phase, endpts_report,
-    filter_cand_xrules, filter_cand_xrules_drops, fingerprint_starting, fuse_is_noop,
-    keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts, load_mullcards,
-    mix_combine, mulligan_seat, names, numbers as endpts_numbers, own_turn as endpts_own_turn,
-    phase_from_t, pp4_applies, score_hand, thestae1_applies, world, world_skip, AnyPolicy,
-    CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, EndptsOpts, EndptsReport, EndptsTable,
-    ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome, KillRollOutcome, MullCardsDeck,
-    MullCardsTable, MullCardsTerms, MullMode, MulliganTable, NeedsTable, NetArch, Policy, PvEnd,
-    PvLeaf, Random, Recorder, Sample, SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome,
-    WorldRecord, XRules, XRulesDrops, BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME,
-    BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V4_NAME,
-    BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V3_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
-    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME,
-    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC,
-    BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME,
+    builtin_quick_v2, builtin_quick_v3, builtin_quick_v4, builtin_value_v106, builtin_value_v108,
+    by_name, combo3_applies, deck_fingerprint_counts, deck_fingerprint_player, endpts_phase,
+    endpts_report, filter_cand_xrules, filter_cand_xrules_drops, fingerprint_starting,
+    fuse_is_noop, keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts,
+    load_mullcards, mix_combine, mulligan_seat, names, numbers as endpts_numbers,
+    own_turn as endpts_own_turn, phase_from_t, pp4_applies, score_hand, thestae1_applies, world,
+    world_skip, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, EndptsOpts,
+    EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome,
+    KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode, MulliganTable,
+    NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample, SkippedAmount, ValueNet,
+    ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops, BUILTIN_ENDPTS_NAME,
+    BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V2_NAME,
+    BUILTIN_ENDPTS_V4_NAME, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V3_NAME,
+    BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
+    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC,
+    BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC, BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC,
+    BUILTIN_QUICK_V4_NAME, BUILTIN_QUICK_V4_SPEC, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME,
     H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
 };
 pub use policy::{
-    apply_plan, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, continuation_value,
-    continuation_value_end, deal_plan_world, deal_round_world, decode_engine_action,
-    encode_engine_action, follow_index, judge_deal_seed, judge_end_value_at, judge_plan_end,
-    judge_plan_reduce, judge_plan_terminal, judge_plan_world, judge_world_seed, mix_seed, own_part,
-    own_turn_bot_decision, parse_h0_policy, plan_base_from_spec, plan_deal_base, plan_end_value,
-    plan_seed_from_decision_seed, plans_look_world, play_quick_turn, refuse_bestof,
-    rollout_continues, rollout_decision_seed, rollout_search_base, rollout_spec, rounds_look_world,
-    strip_bestof_keys, BestofCounters, BestofHost, BestofOutcome, PlanCandExplain, PlanPair,
-    PlanTask, PlansExplain, PlansHost, PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT,
-    ROLLOUT_SEED_BUMP, ROUND_CLIP,
+    apply_plan, apply_plan_adapt, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active,
+    continuation_value, continuation_value_end, deal_plan_world, deal_round_world,
+    decode_engine_action, encode_engine_action, follow_index, judge_deal_seed, judge_end_value_at,
+    judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world, judge_world_seed,
+    local_plan_lines, mix_seed, own_part, own_turn_bot_decision, own_word, parse_h0_policy,
+    plan_base_from_spec, plan_deal_base, plan_end_value, plan_legal_in_world0,
+    plan_seed_from_decision_seed, planadapt_seed, planadapt_split, plans_look_world,
+    play_quick_turn, refuse_bestof, rollout_continues, rollout_decision_seed, rollout_search_base,
+    rollout_spec, rounds_look_world, strip_bestof_keys, take_count_look_adapted_calls,
+    BestofCounters, BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain,
+    PlansHost, PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT, PLANADAPT_LOOK_SALT,
+    PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{
@@ -122,8 +126,9 @@ pub use state::{
 pub use support::m1_unsupported_list;
 pub use trace::{
     json_eq_first_diff, legal_divergence_parts, neutral_json, picks_from_trace_rng,
-    replay_compare_legal, replay_state_diff, sort_json, ActionLine, NeutralAction,
-    OpeningHandsJson, Pick, PickChose, PickWhat, TraceHeader,
+    replay_compare_legal, replay_state_diff, sort_json, ActionLine, AttackTargetJson,
+    ChooseOptionJson, LeaderWord, NeutralAction, OpeningHandsJson, Pick, PickChose, PickWhat,
+    TraceHeader,
 };
 
 /// Re-export used by bins that only need to list legal actions as NeutralAction.

@@ -435,6 +435,10 @@ fn set10_identity_golden() {
         golden.main_sha,
         elapsed
     );
+    // Debug `cargo test` also runs this binary; the 60s gate is the release
+    // step in ci.yml. Three tests in this file share the runner, so debug
+    // wall time can cross 60s with the identity hashes still matching.
+    #[cfg(not(debug_assertions))]
     assert!(
         elapsed < 60.0,
         "set10_identity exceeded 60s release budget: {elapsed:.2}s"

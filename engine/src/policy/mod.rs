@@ -30,7 +30,10 @@ use std::sync::OnceLock;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
-pub use crate::hand::{builtin_hand, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME};
+pub use crate::hand::{
+    builtin_hand, builtin_hand_v2, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME,
+    BUILTIN_HAND_V2_NAME,
+};
 pub use endpts::{
     builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v3, builtin_endpts_v2,
     builtin_endpts_v4, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
@@ -59,9 +62,11 @@ pub use h0::job::bestof::{
     BestofCounters, BestofHost, BestofOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
 };
 pub use h0::job::plans::{
-    apply_plan, cached_h0, deal_plan_world, own_part, plan_end_value, plans_look_world, PlanPair,
-    PlansHost, PlansHostOutcome,
+    apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, own_word, plan_end_value,
+    planadapt_seed, planadapt_split, plans_look_world, take_count_look_adapted_calls, PlanPair,
+    PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
+pub use h0::job::planvar::{local_plan_lines, plan_legal_in_world0};
 pub use h0::job::rounds::{
     continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
     rounds_look_world, ROUND_CLIP,
@@ -302,7 +307,7 @@ impl AnyPolicy {
     /// bot's own turn, default off, only with a network value; built-in name
     /// `h0-endpts-v1`; optional table `mix.cut` / `mix.own` / `mix.own_net`),
     /// `hand=<name|path>` (weighted opponent-hand deal; default off = uniform
-    /// as today; built-in name `h0-hand-v1`; refused with `hread=on`; no
+    /// as today; built-in names `h0-hand-v1`, `h0-hand-v2`; refused with `hread=on`; no
     /// effect under `info=all`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
@@ -601,11 +606,44 @@ fn h0_spec(h: &H0) -> String {
     if h.roundn0 != def.roundn0 {
         parts.push(format!("roundn0={}", h.roundn0));
     }
+    if h.roundk != def.roundk {
+        parts.push(format!("roundk={}", h.roundk));
+    }
     if h.roundown != def.roundown {
         parts.push(format!("roundown={}", h.roundown));
     }
+    if h.planadapt {
+        parts.push("planadapt=1".to_string());
+    }
+    if h.planfirst {
+        parts.push("planfirst=1".to_string());
+    }
+    if h.planbonus {
+        parts.push("planbonus=1".to_string());
+    }
+    if h.planvar != def.planvar {
+        parts.push(format!("planvar={}", h.planvar));
+    }
+    if h.planvarof != def.planvarof {
+        parts.push(format!("planvarof={}", h.planvarof));
+    }
+    if h.planvarp != def.planvarp {
+        parts.push(format!("planvarp={}", h.planvarp));
+    }
+    if h.planvarin != def.planvarin {
+        parts.push(format!("planvarin={}", h.planvarin));
+    }
+    if h.planrace {
+        parts.push("planrace=1".to_string());
+    }
+    if h.roundline {
+        parts.push("roundline=1".to_string());
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
+    }
+    if let Some(path) = &h.planbot_path {
+        parts.push(format!("planbot={path}"));
     }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
@@ -716,8 +754,19 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundin == b.roundin
         && a.roundshare == b.roundshare
         && a.roundn0 == b.roundn0
+        && a.roundk == b.roundk
         && a.roundown == b.roundown
+        && a.planadapt == b.planadapt
+        && a.planfirst == b.planfirst
+        && a.planbonus == b.planbonus
+        && a.planvar == b.planvar
+        && a.planvarof == b.planvarof
+        && a.planvarp == b.planvarp
+        && a.planvarin == b.planvarin
+        && a.planrace == b.planrace
+        && a.roundline == b.roundline
         && a.roundbot_path == b.roundbot_path
+        && a.planbot_path == b.planbot_path
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -1121,12 +1170,90 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundn0 = v;
             }
+            "roundk" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.5..=6.0).contains(&v) {
+                    return Err(format!("roundk out of range '{val}'"));
+                }
+                h.roundk = v;
+            }
             "roundown" => {
                 let v: f32 = parse_num(val)?;
                 if !v.is_finite() || !(0.0..=1.0).contains(&v) {
                     return Err(format!("roundown out of range '{val}'"));
                 }
                 h.roundown = v;
+            }
+            "planadapt" => {
+                h.planadapt = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planadapt out of range '{other}'")),
+                };
+            }
+            "planfirst" => {
+                h.planfirst = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planfirst out of range '{other}'")),
+                };
+            }
+            "planbonus" => {
+                h.planbonus = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planbonus out of range '{other}'")),
+                };
+            }
+            "planvar" => {
+                let v: u32 = parse_num(val)?;
+                if v > 4 {
+                    return Err(format!("planvar out of range '{val}'"));
+                }
+                h.planvar = v;
+            }
+            "planvarof" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planvarof out of range '{val}'"));
+                }
+                h.planvarof = v;
+            }
+            "planvarp" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planvarp out of range '{val}'"));
+                }
+                h.planvarp = v;
+            }
+            "planvarin" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("planvarin out of range '{val}'"));
+                }
+                h.planvarin = v;
+            }
+            "planrace" => {
+                h.planrace = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planrace out of range '{other}'")),
+                };
+            }
+            "planbot" => {
+                if val.is_empty() {
+                    return Err("missing key 'planbot'".to_string());
+                }
+                let (path, bot) = load_roundbot(val)?;
+                h.planbot_path = Some(path);
+                h.planbot = Some(bot);
+            }
+            "roundline" => {
+                h.roundline = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("roundline out of range '{other}'")),
+                };
             }
             "roundbot" => {
                 if val.is_empty() {
@@ -1302,6 +1429,86 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             h.rounds
         ));
     }
+    if h.planadapt {
+        if h.plans == 0 {
+            return Err("planadapt needs plans>0 (got planadapt=1, plans=0)".to_string());
+        }
+        if h.roundbot.is_none() {
+            return Err("planadapt needs roundbot= (got planadapt=1)".to_string());
+        }
+    }
+    fn need_rounds_bot(h: &H0, key: &str, val: String) -> Result<(), String> {
+        if h.plans == 0 {
+            return Err(format!("{key} needs plans>0 (got {key}={val}, plans=0)"));
+        }
+        if h.rounds == 0 {
+            return Err(format!("{key} needs rounds>0 (got {key}={val}, rounds=0)"));
+        }
+        if h.roundbot.is_none() {
+            return Err(format!("{key} needs roundbot= (got {key}={val})"));
+        }
+        Ok(())
+    }
+    if h.planfirst {
+        need_rounds_bot(&h, "planfirst", "1".into())?;
+    }
+    if h.planbonus {
+        need_rounds_bot(&h, "planbonus", "1".into())?;
+    }
+    if h.planvar > 0 {
+        need_rounds_bot(&h, "planvar", h.planvar.to_string())?;
+    }
+    if h.planvarof != 1 {
+        need_rounds_bot(&h, "planvarof", h.planvarof.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarof needs planvar>0 (got planvarof={}, planvar=0)",
+                h.planvarof
+            ));
+        }
+    }
+    if h.planvarp != 24 {
+        need_rounds_bot(&h, "planvarp", h.planvarp.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarp needs planvar>0 (got planvarp={}, planvar=0)",
+                h.planvarp
+            ));
+        }
+    }
+    if h.planvarin != 12.0 {
+        need_rounds_bot(&h, "planvarin", h.planvarin.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarin needs planvar>0 (got planvarin={}, planvar=0)",
+                h.planvarin
+            ));
+        }
+    }
+    if h.planrace {
+        need_rounds_bot(&h, "planrace", "1".into())?;
+        if h.planvar == 0 {
+            return Err("planrace needs planvar>0 (got planrace=1, planvar=0)".to_string());
+        }
+    }
+    if h.planbot.is_some() {
+        need_rounds_bot(&h, "planbot", h.planbot_path.clone().unwrap_or_default())?;
+        if !h.planfirst {
+            return Err("planbot needs planfirst=1 (got planfirst=0)".to_string());
+        }
+    }
+    if h.roundline {
+        match h.roundbot.as_mut() {
+            Some(q) => q.keep_line = true,
+            None => return Err("roundline needs roundbot= (got roundline=1)".to_string()),
+        }
+    }
+    if h.roundk != h0::job::rounds::DEFAULT_ROUNDK && h.rounds == 0 {
+        return Err(format!(
+            "roundk needs rounds>0 (got roundk={}, rounds=0)",
+            h.roundk
+        ));
+    }
     if h.roundown != 0.0 {
         if h.rounds == 0 {
             return Err(format!(
@@ -1373,6 +1580,12 @@ pub const BUILTIN_QUICK_V3_NAME: &str = "h0-quick-v3";
 pub const BUILTIN_QUICK_V3_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
 static BUILTIN_QUICK_V3: OnceLock<H0> = OnceLock::new();
 
+/// Committed name of the v4 quick bot (`roundbot=h0-quick-v4`).
+pub const BUILTIN_QUICK_V4_NAME: &str = "h0-quick-v4";
+/// Spec body stored under [`BUILTIN_QUICK_V4_NAME`]: [`BUILTIN_QUICK_V3_SPEC`] with `nodes=300`, `beam=2`.
+pub const BUILTIN_QUICK_V4_SPEC: &str = "h0:nodes=300,horizon=3,k=1,beam=2,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
+static BUILTIN_QUICK_V4: OnceLock<H0> = OnceLock::new();
+
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
     BUILTIN_QUICK
@@ -1409,6 +1622,18 @@ pub fn builtin_quick_v3() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-quick-v4` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v4() -> H0 {
+    BUILTIN_QUICK_V4
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V4_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v4 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v4 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
@@ -1418,6 +1643,9 @@ fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     }
     if val == BUILTIN_QUICK_V3_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v3())));
+    }
+    if val == BUILTIN_QUICK_V4_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v4())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()

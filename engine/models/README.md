@@ -878,6 +878,24 @@ Log-weight table for sampling an unknown opponent hand (`hand=h0-hand-v1`).
 
 sha256 `302f3106144fccfb24172fce3499defaa82e698267a4b05b2cf1b9a3e2020310`
 
+# `h0-hand-v2`
+
+Log-weight table for sampling an unknown opponent hand (`hand=h0-hand-v2`).
+`kind` is `hand`. `cards[<card id>]` is 10 numbers (play-point columns 0..9);
+`cost[<base cost 0..10>]` is 10 numbers for ids not in `cards`. Column =
+`min(10, opponent pp_max + 1) - 1`. Fitted on 40 400 practice games of
+2026-12-24 (played by the networks of v108 and two sisters) between the 60
+lists of the World Grand Prix 2026 and the other five menu decks, 546 cards.
+Log-loss per hidden card on unused games 0.3785, against 0.4023 with
+`h0-hand-v1` (which has no row for a third of the hidden cards of these decks)
+and 0.4192 when every unseen card is equally likely. Copied byte-for-byte from
+`results/endpts/h0-hand-v2.json`.
+
+sha256 `a8f2cd606f60a09b47e96b7646a34e72d5e5c9a04450e726b6a64461d315bf02`
+
+Reach it with `hand=h0-hand-v2`. Named by the served Full strength and Max
+bots since follow-up X25.
+
 ## Optional race block
 
 Linear models may include an optional `"race"` block (twelve HP / board-attack

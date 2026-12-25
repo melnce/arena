@@ -6,9 +6,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use arena_engine::determinize::{determinize_block, determinize_block_hand, Info};
-use arena_engine::hand::{pp_column, HandDeal, HandOpts, HandTable, BUILTIN_HAND_NAME};
+use arena_engine::hand::{
+    pp_column, HandDeal, HandOpts, HandTable, BUILTIN_HAND_NAME, BUILTIN_HAND_V2_NAME,
+};
 use arena_engine::{
-    apply, builtin_hand, kill_det, kill_roll, legal_actions, new_game, policy_rng,
+    apply, builtin_hand, builtin_hand_v2, kill_det, kill_roll, legal_actions, new_game, policy_rng,
     weighted_hand_inclusion_probs, world, AnyPolicy, CardDb, CardId, CardInstance, First,
     GameConfig, H0Job, JobStep, KillDetOutcome, KillRollOutcome, Phase, PlayerId, Policy,
     WorldOutcome, Xoshiro256ss, H0,
@@ -260,6 +262,33 @@ fn builtin_table_parses() {
     assert_eq!(pp_column(9), 9);
     assert_eq!(pp_column(10), 9);
     assert_eq!(pp_column(-3), 0);
+}
+
+#[test]
+fn hand_v2_has_a_row_for_every_wgp_card() {
+    let t = builtin_hand_v2();
+    assert_eq!(t.path, BUILTIN_HAND_V2_NAME);
+    assert_eq!(t.card_count(), 546);
+    let text = std::fs::read_to_string(repo_root().join("oracle/decks/POOLS.json")).expect("POOLS");
+    let pools: serde_json::Value = serde_json::from_str(&text).expect("pools json");
+    let stems = pools["wgp"]
+        .as_array()
+        .expect("wgp pool")
+        .iter()
+        .map(|v| v.as_str().expect("stem").to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(stems.len(), 14, "World Grand Prix pool");
+    for stem in &stems {
+        let deck = load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")));
+        assert!(!deck.is_empty(), "{stem} empty");
+        let mut seen = BTreeSet::new();
+        for id in &deck {
+            if !seen.insert(*id) {
+                continue;
+            }
+            assert!(t.has_card(*id), "{stem} card {id:?} has no h0-hand-v2 row");
+        }
+    }
 }
 
 #[test]

@@ -777,6 +777,11 @@ impl PyBot {
             }
         }
     }
+
+    /// Canonical `h0:` string of this bot (`AnyPolicy::spec`).
+    fn spec(&self) -> String {
+        self.policy.spec()
+    }
 }
 
 fn parse_player(s: &str) -> PyResult<PlayerId> {
