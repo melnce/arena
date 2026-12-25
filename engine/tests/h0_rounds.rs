@@ -4591,6 +4591,16 @@ fn x32_light() -> String {
     )
 }
 
+struct EndDrive {
+    idx: usize,
+    value_bits: Option<u32>,
+    saw_end: bool,
+    world0: Option<u32>,
+    n_end: u32,
+    pack_sum: f64,
+    plans: Vec<u32>,
+}
+
 fn drive_job_end(
     spec: &str,
     db: &CardDb,
@@ -4601,7 +4611,7 @@ fn drive_job_end(
     sabotage_sys: bool,
     abort_end: bool,
 ) -> (usize, Option<u32>, bool) {
-    drive_job_end_fp(
+    let d = drive_job_end_fp(
         spec,
         db,
         st,
@@ -4610,12 +4620,12 @@ fn drive_job_end(
         sabotage_race,
         sabotage_sys,
         abort_end,
-    )
-    .0
+    );
+    (d.idx, d.value_bits, d.saw_end)
 }
 
-/// `(idx, value_bits, saw_end)` plus end-stage fingerprint: first world, task count,
-/// packed-value sum, and plan indices of the first batch.
+/// Decision plus end-stage fingerprint: first world, task count, packed-value
+/// sum, and plan indices of the first batch.
 fn drive_job_end_fp(
     spec: &str,
     db: &CardDb,
@@ -4625,10 +4635,7 @@ fn drive_job_end_fp(
     sabotage_race: bool,
     sabotage_sys: bool,
     abort_end: bool,
-) -> (
-    (usize, Option<u32>, bool),
-    (Option<u32>, u32, f64, Vec<u32>),
-) {
+) -> EndDrive {
     let (mut job, mut step) =
         H0Job::start_skip_carried(db, st, spec, seed, 0, None).unwrap_or_else(|e| panic!("{e}"));
     if sabotage_race {
@@ -4645,10 +4652,15 @@ fn drive_job_end_fp(
     loop {
         match step {
             JobStep::Done { index, value } => {
-                return (
-                    (index as usize, value.map(f32::to_bits), saw_end),
-                    (end_world0, n_end, pack_sum, end_plans),
-                );
+                return EndDrive {
+                    idx: index as usize,
+                    value_bits: value.map(f32::to_bits),
+                    saw_end,
+                    world0: end_world0,
+                    n_end,
+                    pack_sum,
+                    plans: end_plans,
+                };
             }
             JobStep::Kill { roll } => {
                 if roll {
@@ -5083,25 +5095,26 @@ fn end_stage_job_sabotage_turns_red() {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {
             continue;
         }
-        let (ok, ok_fp) =
-            drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, false, false, false);
-        if !ok.2 {
+        let ok = drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, false, false, false);
+        if !ok.saw_end {
             continue;
         }
-        let (race, race_fp) =
-            drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, true, false, false);
-        let (sys, sys_fp) =
-            drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, false, true, false);
+        let race = drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, true, false, false);
+        let sys = drive_job_end_fp(&spec, &db, &case.state, case.seed, 1, false, true, false);
         // Race-world sabotage must not use END_WORLD, and packed end values differ.
-        if race_fp.0 != ok_fp.0 || race_fp.2 != ok_fp.2 || race.0 != ok.0 || race.1 != ok.1 {
+        if race.world0 != ok.world0
+            || race.pack_sum != ok.pack_sum
+            || race.idx != ok.idx
+            || race.value_bits != ok.value_bits
+        {
             race_hit = true;
         }
         // Leaving out endsys changes the drop, the games played, or the decision.
-        if sys.0 != ok.0
-            || sys.1 != ok.1
-            || sys_fp.1 != ok_fp.1
-            || sys_fp.3 != ok_fp.3
-            || (sys_fp.2 - ok_fp.2).abs() > 1e-3
+        if sys.idx != ok.idx
+            || sys.value_bits != ok.value_bits
+            || sys.n_end != ok.n_end
+            || sys.plans != ok.plans
+            || (sys.pack_sum - ok.pack_sum).abs() > 1e-3
         {
             sys_hit = true;
         }

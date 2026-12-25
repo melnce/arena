@@ -1134,7 +1134,7 @@ mod tests {
             );
         }
         assert_eq!(expected_info(4.0, 0.0), 0.0);
-        assert!((expected_info(0.0, 1.0) - 0.39894228).abs() < 1e-3);
+        assert!((expected_info(0.0, 1.0) - 0.398_942_3).abs() < 1e-3);
     }
 
     #[test]
