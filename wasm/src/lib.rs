@@ -144,6 +144,26 @@ impl Game {
             .map_err(JsValue::from)
     }
 
+    /// Inject a JSON model into an h0 spec (no `pnet=` file). Returns `{action, value}`.
+    /// Extra keys stay off the spec so parse does not demand a nested `pnet=` path.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = pnetInjectChoose)]
+    pub fn pnet_inject_choose(
+        &self,
+        model_json: String,
+        spec: String,
+        seed: JsValue,
+        pk: u32,
+        planpol: u32,
+        planpoln: u32,
+        planpolk: u32,
+    ) -> Result<String, JsValue> {
+        let seed = seed_from_js(&seed)?;
+        self.inner
+            .pnet_inject_choose(&model_json, &spec, seed, pk, planpol, planpoln, planpolk)
+            .map_err(JsValue::from)
+    }
+
     /// `HandCardInfo[]` JSON for `player` (`"a"` / `"b"`).
     #[wasm_bindgen(js_name = handInfo)]
     pub fn hand_info(&self, player: String) -> Result<String, JsValue> {

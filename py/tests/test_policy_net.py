@@ -212,10 +212,20 @@ def test_parse_errors_and_search_explain(db, root: Path):
         arena.Bot(f"h0:pnet={tiny}")
     with pytest.raises(Exception, match="endpts|mix"):
         arena.Bot(f"h0:k=1,pnet={tiny}")
-    with pytest.raises(Exception, match="plans"):
+    with pytest.raises(Exception, match="alloc"):
         arena.Bot(
             f"h0:k=1,pnet={tiny},endpts=h0-endpts-quick-v3,plans=2"
         )
+    with pytest.raises(Exception, match="pnet"):
+        arena.Bot(
+            "h0:k=2,alloc=world,plans=2,rounds=1,"
+            f"roundbot=h0-quick-v1,planpol=2,pnet={tiny},endpts=h0-endpts-quick-v3"
+        )
+    plans = arena.Bot(
+        f"h0:k=2,alloc=world,pnet={tiny},endpts=h0-endpts-quick-v3,plans=2"
+    )
+    assert "pnet=" in plans.spec()
+    assert "plans=2" in plans.spec()
     spec = f"h0:k=1,pnet={tiny},endpts=h0-endpts-quick-v3,pk=4"
     bot = arena.Bot(spec)
     assert "pnet=" in bot.spec()

@@ -130,3 +130,37 @@ fn pnet_parse_errors_and_round_trip() {
     assert!(AnyPolicy::parse_spec("h0:ptemp=0").is_err());
     assert!(AnyPolicy::parse_spec("h0:ptemp=6").is_err());
 }
+
+#[test]
+fn planpol_parse_errors() {
+    let err = AnyPolicy::parse_spec("h0:planpol=33").unwrap_err();
+    assert!(err.contains("planpol"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planpoln=0").unwrap_err();
+    assert!(err.contains("planpoln"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planpoln=33").unwrap_err();
+    assert!(err.contains("planpoln"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planpolk=0").unwrap_err();
+    assert!(err.contains("planpolk"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planpolk=257").unwrap_err();
+    assert!(err.contains("planpolk"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:planpol=2").unwrap_err();
+    assert!(err.contains("plans") || err.contains("rounds"), "{err}");
+    let err =
+        AnyPolicy::parse_spec("h0:alloc=world,plans=4,rounds=2,roundbot=h0-quick-v1,planpol=2")
+            .unwrap_err();
+    assert!(err.contains("pnet"), "{err}");
+    let err =
+        AnyPolicy::parse_spec("h0:alloc=world,plans=4,rounds=2,roundbot=h0-quick-v1,planpoln=3")
+            .unwrap_err();
+    assert!(err.contains("planpol"), "{err}");
+    let err =
+        AnyPolicy::parse_spec("h0:alloc=world,plans=4,rounds=2,roundbot=h0-quick-v1,planpolk=8")
+            .unwrap_err();
+    assert!(err.contains("planpol"), "{err}");
+    let off =
+        AnyPolicy::parse_spec("h0:alloc=world,plans=4,rounds=2,roundbot=h0-quick-v1").unwrap();
+    let s = off.spec();
+    assert!(!s.contains("planpol="), "{s}");
+    assert!(!s.contains("planpoln="), "{s}");
+    assert!(!s.contains("planpolk="), "{s}");
+}

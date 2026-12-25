@@ -662,6 +662,15 @@ fn h0_spec(h: &H0) -> String {
     if h.planbonus {
         parts.push("planbonus=1".to_string());
     }
+    if h.planpol != def.planpol {
+        parts.push(format!("planpol={}", h.planpol));
+    }
+    if h.planpoln != def.planpoln {
+        parts.push(format!("planpoln={}", h.planpoln));
+    }
+    if h.planpolk != def.planpolk {
+        parts.push(format!("planpolk={}", h.planpolk));
+    }
     if h.planvar != def.planvar {
         parts.push(format!("planvar={}", h.planvar));
     }
@@ -822,6 +831,9 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.planadapt == b.planadapt
         && a.planfirst == b.planfirst
         && a.planbonus == b.planbonus
+        && a.planpol == b.planpol
+        && a.planpoln == b.planpoln
+        && a.planpolk == b.planpolk
         && a.planvar == b.planvar
         && a.planvarof == b.planvarof
         && a.planvarp == b.planvarp
@@ -1356,6 +1368,27 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     other => return Err(format!("planbonus out of range '{other}'")),
                 };
             }
+            "planpol" => {
+                let v: u32 = parse_num(val)?;
+                if v > 32 {
+                    return Err(format!("planpol out of range '{val}'"));
+                }
+                h.planpol = v;
+            }
+            "planpoln" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=32).contains(&v) {
+                    return Err(format!("planpoln out of range '{val}'"));
+                }
+                h.planpoln = v;
+            }
+            "planpolk" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=256).contains(&v) {
+                    return Err(format!("planpolk out of range '{val}'"));
+                }
+                h.planpolk = v;
+            }
             "planvar" => {
                 let v: u32 = parse_num(val)?;
                 if v > 4 {
@@ -1628,6 +1661,34 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     if h.planbonus {
         need_rounds_bot(&h, "planbonus", "1".into())?;
     }
+    if h.planpol > 0 {
+        need_rounds_bot(&h, "planpol", h.planpol.to_string())?;
+        let bot = h.planbot.as_deref().or(h.roundbot.as_deref());
+        if bot.is_none_or(|b| b.pnet.is_none()) {
+            return Err(format!(
+                "planpol needs planbot= or roundbot= with pnet= (got planpol={})",
+                h.planpol
+            ));
+        }
+    }
+    if h.planpoln != 6 {
+        if h.planpol == 0 {
+            return Err(format!(
+                "planpoln needs planpol>0 (got planpoln={}, planpol=0)",
+                h.planpoln
+            ));
+        }
+        need_rounds_bot(&h, "planpoln", h.planpoln.to_string())?;
+    }
+    if h.planpolk != 32 {
+        if h.planpol == 0 {
+            return Err(format!(
+                "planpolk needs planpol>0 (got planpolk={}, planpol=0)",
+                h.planpolk
+            ));
+        }
+        need_rounds_bot(&h, "planpolk", h.planpolk.to_string())?;
+    }
     if h.planvar > 0 {
         need_rounds_bot(&h, "planvar", h.planvar.to_string())?;
     }
@@ -1753,14 +1814,8 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     if let Some(path) = pnet_val {
         h.pnet = Some(pnet::PolicyNet::load_named(&path)?);
         h.pnet_path = Some(path);
-        if h.determinizations.max(1) != 1 {
+        if h.plans == 0 && h.determinizations.max(1) != 1 {
             return Err(format!("pnet requires k=1 (got k={})", h.determinizations));
-        }
-        if h.plans > 0 {
-            return Err(format!(
-                "pnet cannot be combined with plans (got plans={})",
-                h.plans
-            ));
         }
         let Some(table) = h.endpts.as_ref() else {
             return Err("pnet needs endpts= whose mix.value is all 0".to_string());

@@ -401,8 +401,7 @@ impl GameInner {
     pub fn pnet_choose(&self, model_json: &str, pk: u32, seed: u64) -> Result<String, String> {
         let net = PolicyNet::from_json(model_json)?;
         let mut h = parse_h0_policy("h0:k=1,endpts=h0-endpts-quick-v3,tkill=0")?;
-        h.pnet = Some(net);
-        h.pnet_path = Some("<json>".into());
+        h.inject_pnet(net, false);
         h.pk = pk.clamp(1, 256);
         let legal = legal_actions(self.db, &self.state);
         if legal.is_empty() {
@@ -414,6 +413,54 @@ impl GameInner {
             return Err(format!("pnet chose {idx} past legal_len={}", legal.len()));
         }
         serde_json::to_string(&to_neutral(&self.state, &legal[idx])).map_err(|e| e.to_string())
+    }
+
+    /// Inject a JSON policy model into an h0 spec (no filesystem). Used for
+    /// `planpol` / `pnet`+`plans` wasm identity; the job protocol cannot carry a file.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pnet_inject_choose(
+        &self,
+        model_json: &str,
+        spec: &str,
+        seed: u64,
+        pk: u32,
+        planpol: u32,
+        planpoln: u32,
+        planpolk: u32,
+    ) -> Result<String, String> {
+        let net = PolicyNet::from_json(model_json)?;
+        let mut h = parse_h0_policy(spec)?;
+        if pk > 0 {
+            h.pk = pk;
+        }
+        if planpol > 0 {
+            h.planpol = planpol;
+            if planpoln > 0 {
+                h.planpoln = planpoln;
+            }
+            if planpolk > 0 {
+                h.planpolk = planpolk;
+            }
+        }
+        h.inject_pnet(net, planpol > 0);
+        let legal = legal_actions(self.db, &self.state);
+        if legal.is_empty() {
+            return Err("no legal actions".into());
+        }
+        let mut rng = policy_rng(seed);
+        let idx = Policy::choose(&mut h, self.db, &self.state, &legal, &mut rng);
+        if idx >= legal.len() {
+            return Err(format!("pnet chose {idx} past legal_len={}", legal.len()));
+        }
+        let action = serde_json::to_value(to_neutral(&self.state, &legal[idx]))
+            .map_err(|e| e.to_string())?;
+        let value = h
+            .last_value
+            .filter(|v| v.is_finite())
+            .map(serde_json::Value::from)
+            .unwrap_or(serde_json::Value::Null);
+        serde_json::to_string(&serde_json::json!({ "action": action, "value": value }))
+            .map_err(|e| e.to_string())
     }
 
     pub fn hand_info(&self, player: &str) -> Result<String, String> {

@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use crate::action::Action;
+use crate::card::CardId;
 use crate::db::CardDb;
 use crate::encode::{
     encode_sparse, vocab, SparseObs, VocabTable, BOARD_WIDTH, IDS_LEN_V3, IDS_OPP_BOARD,
@@ -558,7 +559,21 @@ impl PolicyNet {
         last: u32,
         legal: &[Action],
     ) -> (Vec<f32>, Vec<ActionRow>, Vec<usize>, Vec<Action>) {
-        self.with_position(db, state, who, |st, ids, feats| {
+        let v = vocab(state);
+        self.unique_rows_vocab(db, state, who, last, legal, &v)
+    }
+
+    /// Same as [`Self::unique_rows`] with names given by the caller (one bind per search).
+    pub fn unique_rows_vocab(
+        &self,
+        db: &CardDb,
+        state: &State,
+        who: PlayerId,
+        last: u32,
+        legal: &[Action],
+        names: &[CardId],
+    ) -> (Vec<f32>, Vec<ActionRow>, Vec<usize>, Vec<Action>) {
+        self.with_position_opts(db, state, who, true, Some(names), |st, ids, feats| {
             let mut rows = Vec::new();
             let mut logits = Vec::new();
             let mut first_ix = Vec::new();
@@ -593,7 +608,7 @@ impl PolicyNet {
         if legal.is_empty() {
             return;
         }
-        self.with_position_opts(db, state, who, false, |st, ids, feats| {
+        self.with_position_opts(db, state, who, false, None, |st, ids, feats| {
             for (i, a) in legal.iter().enumerate() {
                 let row = self.row(state, who, a, last, feats, ids);
                 out[i] = self.action_logit(st, &row);
@@ -608,7 +623,7 @@ impl PolicyNet {
         who: PlayerId,
         f: impl FnOnce(&[f32], &[u16], &[f32]) -> R,
     ) -> R {
-        self.with_position_opts(db, state, who, true, f)
+        self.with_position_opts(db, state, who, true, None, f)
     }
 
     fn with_position_opts<R>(
@@ -617,13 +632,21 @@ impl PolicyNet {
         state: &State,
         who: PlayerId,
         fill_count_vocab: bool,
+        names: Option<&[CardId]>,
         f: impl FnOnce(&[f32], &[u16], &[f32]) -> R,
     ) -> R {
         SCRATCH.with(|cell| {
             let mut slot = cell.borrow_mut();
             let s = slot.get_or_insert_with(eval_scratch);
-            let v = vocab(state);
-            if s.table.bind(&v) {
+            let owned;
+            let v: &[CardId] = match names {
+                Some(n) => n,
+                None => {
+                    owned = vocab(state);
+                    &owned
+                }
+            };
+            if s.table.bind(v) {
                 s.maps.clear();
             }
             encode_sparse(state, who, &s.table, db, &mut s.obs);

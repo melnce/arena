@@ -2,12 +2,14 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use arena_engine::{
-    acting_player, apply, apply_known_legal, legal_actions, play_quick_turn, policy_rng,
-    random_policy_json, random_policy_json_with_vocab, to_neutral, vocab, Action, AnyPolicy,
-    AttackTarget, CardId, ChoiceNode, ChoosePath, First, GameConfig, PendingKind, Phase, PlayerId,
-    Policy, PolicyNet, Slot, State, TargetOpt, BUILTIN_POLICY_NAME, H0,
+    acting_player, apply, apply_known_legal, deal_plan_world, decode_engine_action, kill_det,
+    kill_roll, legal_actions, play_quick_turn, policy_rng, random_policy_json,
+    random_policy_json_with_vocab, to_neutral, vocab, world, Action, AnyPolicy, AttackTarget,
+    CardId, ChoiceNode, ChoosePath, First, GameConfig, H0Job, JobStep, PendingKind, Phase,
+    PlayerId, Policy, PolicyNet, Slot, State, TargetOpt, WorldOutcome, BUILTIN_POLICY_NAME, H0,
 };
 
 mod common;
@@ -631,16 +633,18 @@ fn policy_net_times() {
         eprintln!("pnet search real pk={pk}: {ms:.2} ms");
     }
 
-    let mut pnet_bot = parse_h0(&pnet_spec(&path_s, 24));
-    pnet_bot.keep_line = true;
-    let t0 = Instant::now();
-    let n = 6u32;
-    for i in 0..n {
-        let mut pos = st.clone();
-        let _ = play_quick_turn(&db, &mut pos, &mut pnet_bot, 50 + u64::from(i));
+    for pk in [8u32, 24] {
+        let mut pnet_bot = parse_h0(&pnet_spec(&path_s, pk));
+        pnet_bot.keep_line = true;
+        let t0 = Instant::now();
+        let n = 6u32;
+        for i in 0..n {
+            let mut pos = st.clone();
+            let _ = play_quick_turn(&db, &mut pos, &mut pnet_bot, 50 + u64::from(i));
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1e3 / f64::from(n);
+        eprintln!("play_quick_turn pnet pk={pk}: {ms:.2} ms");
     }
-    let ms = t0.elapsed().as_secs_f64() * 1e3 / f64::from(n);
-    eprintln!("play_quick_turn pnet pk=24: {ms:.2} ms");
 
     let mut quick = arena_engine::builtin_quick_v4();
     let t0 = Instant::now();
@@ -668,4 +672,659 @@ fn policy_net_times() {
         "legal_actions: {:.2} µs",
         t0.elapsed().as_secs_f64() * 1e6 / f64::from(n)
     );
+
+    let (model, bot) = write_pnet_bot(8);
+    let model_s = model.display().to_string();
+    let bot_s = bot.display().to_string();
+    let part_c = format!(
+        "h0:k=4,alloc=world,threads=1,tt=0,deal=block,pnet={model_s},endpts=h0-endpts-quick-v3,pk=24,tkill=0,plans=12,planw=4,planin=12,rounds=2,roundw=32,roundp=8,roundin=12,roundbot={bot_s}"
+    );
+    let mut total = 0.0f64;
+    let npos = 10u32;
+    for i in 0..npos {
+        let st = midgame(&db, 100 + u64::from(i) * 17);
+        let legal = legal_actions(&db, &st);
+        if legal.len() < 2 {
+            continue;
+        }
+        let mut h = parse_h0(&part_c);
+        let t0 = Instant::now();
+        let _ = h.choose(&db, &st, &legal, &mut policy_rng(9));
+        total += t0.elapsed().as_secs_f64();
+        eprintln!(
+            "part C pos {i}: {:.1} ms  rounds_searches={} plans_looks={}",
+            t0.elapsed().as_secs_f64() * 1e3,
+            h.stats.rounds_searches,
+            h.stats.plans_looks
+        );
+    }
+    eprintln!(
+        "part C total (up to {npos} midgames): {:.1} ms",
+        total * 1e3
+    );
+}
+
+fn write_pnet_bot(pk: u32) -> (PathBuf, PathBuf) {
+    let model = write_tiny();
+    let dir = std::env::temp_dir().join(format!("arena-pnet-botfile-{}", std::process::id()));
+    let _ = fs::create_dir_all(&dir);
+    let bot = dir.join("pnet-bot.txt");
+    fs::write(&bot, pnet_spec(&model.display().to_string(), pk)).expect("write bot");
+    (model, bot)
+}
+
+fn bonus_active(db: &arena_engine::CardDb, seed: u64) -> State {
+    let mut st = started(db, seed);
+    let me = acting_player(&st);
+    {
+        let p = st.player_mut(me);
+        p.is_second = true;
+        p.turns_taken = 2;
+        p.bonus_pp.early_charge = true;
+        p.bonus_pp.active = true;
+        p.bonus_pp.locked = false;
+    }
+    st
+}
+
+fn count_bonus_pp(line: &[Action]) -> usize {
+    line.iter().filter(|a| matches!(a, Action::BonusPp)).count()
+}
+
+fn pol_line_legal(
+    db: &arena_engine::CardDb,
+    world: &State,
+    who: PlayerId,
+    acts: &[arena_engine::NeutralAction],
+) -> bool {
+    let turn = world.turn;
+    let mut x = world.clone();
+    for n in acts {
+        if x.winner.is_some() || matches!(x.phase, Phase::Terminal) {
+            return true;
+        }
+        if acting_player(&x) != who || x.turn != turn {
+            return matches!(n, arena_engine::NeutralAction::EndTurn { .. });
+        }
+        if arena_engine::apply_neutral(db, &mut x, n).is_err() {
+            return false;
+        }
+    }
+    true
+}
+
+fn drive_job_pnet(
+    spec: &str,
+    db: &arena_engine::CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+) -> (usize, Option<f32>) {
+    let (mut job, mut step) = H0Job::start(db, st, spec, seed).unwrap_or_else(|e| panic!("{e}"));
+    loop {
+        match step {
+            JobStep::Done { index, value } => return (index as usize, value),
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let mut outs: Vec<WorldOutcome> = Vec::with_capacity(budgets.len());
+                let order: Vec<usize> = if workers > 1 {
+                    let mut o: Vec<usize> = (0..budgets.len()).collect();
+                    o.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+                    o
+                } else {
+                    (0..budgets.len()).collect()
+                };
+                let mut by_r = vec![None; budgets.len()];
+                for r in order {
+                    by_r[r] = Some(world(db, st, spec, seed, r, budgets[r]).expect("world"));
+                }
+                for slot in by_r {
+                    outs.push(slot.expect("world r"));
+                }
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let decoded: Vec<Vec<Action>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let n = tasks.len();
+                let mut values = vec![0.0f32; n];
+                let mut order: Vec<usize> = (0..n).collect();
+                if workers > 1 {
+                    order.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+                }
+                for i in order {
+                    let t = &tasks[i];
+                    let plan = &decoded[t.plan as usize];
+                    values[i] = if t.stage >= 2 && t.stage % 2 == 0 {
+                        arena_engine::rounds_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("rounds look")
+                    } else {
+                        arena_engine::plans_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("plans look")
+                    };
+                }
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+fn drive_job_pnet_explain(
+    spec: &str,
+    db: &arena_engine::CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+    net: Arc<PolicyNet>,
+) -> (usize, Option<f32>, Option<arena_engine::ExplainRecord>) {
+    let (mut job, mut step) = H0Job::start(db, st, spec, seed).unwrap_or_else(|e| panic!("{e}"));
+    job.inject_pnet(net, true);
+    job.arm_explain();
+    loop {
+        match step {
+            JobStep::Done { index, value } => {
+                let rec = job.take_explain();
+                return (index as usize, value, rec);
+            }
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let mut outs: Vec<WorldOutcome> = Vec::with_capacity(budgets.len());
+                let order: Vec<usize> = if workers > 1 {
+                    let mut o: Vec<usize> = (0..budgets.len()).collect();
+                    o.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+                    o
+                } else {
+                    (0..budgets.len()).collect()
+                };
+                let mut by_r = vec![None; budgets.len()];
+                for r in order {
+                    by_r[r] = Some(world(db, st, spec, seed, r, budgets[r]).expect("world"));
+                }
+                for slot in by_r {
+                    outs.push(slot.expect("world r"));
+                }
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let decoded: Vec<Vec<Action>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let n = tasks.len();
+                let mut values = vec![0.0f32; n];
+                let mut order: Vec<usize> = (0..n).collect();
+                if workers > 1 {
+                    order.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+                }
+                for i in order {
+                    let t = &tasks[i];
+                    let plan = &decoded[t.plan as usize];
+                    values[i] = if t.stage >= 2 && t.stage % 2 == 0 {
+                        arena_engine::rounds_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("rounds look")
+                    } else {
+                        arena_engine::plans_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("plans look")
+                    };
+                }
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+fn recorded_positions(db: &arena_engine::CardDb, want: usize) -> Vec<(String, State, u64)> {
+    let moments: &[(&str, &str, usize)] = &[
+        ("review13", "4984932781931433298-b4973563.json", 27),
+        ("review13", "4984932781931433298-b4973563.json", 45),
+        ("review14", "14600367900189587136-d90f8eb2.json", 69),
+        ("review14", "14600367900189587136-d90f8eb2.json", 40),
+        ("review14", "6598261483642061665-d90f8eb2.json", 27),
+        ("review14", "6598261483642061665-d90f8eb2.json", 52),
+        ("review14", "6598261483642061665-d90f8eb2.json", 91),
+        ("review14", "12644260486301391828-d90f8eb2.json", 15),
+        ("review11", "3505567890135518157-104cf827.json", 20),
+        ("review12", "4280399497766595080-104cf827.json", 20),
+        ("review5", "10436817046835498199-5ce21003.json", 20),
+    ];
+    let mut out = Vec::new();
+    for &(review, name, ply) in moments {
+        if out.len() >= want {
+            break;
+        }
+        let root = repo_root().join("py/tests/fixtures").join(review);
+        let nested = root.join("games").join(name);
+        let path = if nested.exists() {
+            nested
+        } else {
+            root.join(name)
+        };
+        if !path.exists() {
+            continue;
+        }
+        let cap: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read")).expect("json");
+        let Ok(st) = replay_capture_to_ply(db, &cap, ply) else {
+            continue;
+        };
+        if matches!(st.phase, Phase::Mulligan { .. } | Phase::Terminal) {
+            continue;
+        }
+        if legal_actions(db, &st).len() < 2 {
+            continue;
+        }
+        let seed = cap["seed"]
+            .as_u64()
+            .or_else(|| cap["seed"].as_str().and_then(|s| s.parse().ok()))
+            .unwrap_or(1);
+        out.push((format!("{review}/{name}@{ply}"), st, seed));
+    }
+    out
+}
+
+#[test]
+fn drawn_turn_skips_cancel_bonus_pp() {
+    let db = load_db();
+    let path = write_tiny();
+    let path_s = path.display().to_string();
+    let st = bonus_active(&db, 9);
+    let me = acting_player(&st);
+    let legal = legal_actions(&db, &st);
+    assert!(
+        legal.iter().any(|a| matches!(a, Action::BonusPp)),
+        "active bonus must still be legal to toggle, got {legal:?}"
+    );
+    let mut h = parse_h0(&pnet_spec(&path_s, 24));
+    h.arm_explain();
+    let _ = h.choose(&db, &st, &legal, &mut policy_rng(3));
+    if let Some(line) = h.last_line.as_ref() {
+        assert!(
+            count_bonus_pp(line) <= 1,
+            "drawn line toggled BonusPp twice: {line:?}"
+        );
+    }
+    if let Some(rec) = h.take_explain() {
+        if let Some(d) = rec.drawn {
+            let n = d
+                .line
+                .iter()
+                .filter(|a| matches!(a, arena_engine::NeutralAction::BonusPp { .. }))
+                .count();
+            assert!(n <= 1, "drawn explain toggled BonusPp twice");
+        }
+    }
+    let mut pos = st.clone();
+    let mut bot = parse_h0(&pnet_spec(&path_s, 24));
+    let (_, played) = play_quick_turn(&db, &mut pos, &mut bot, 11);
+    assert!(
+        played.len() < 100,
+        "play_quick_turn did not end ({} actions)",
+        played.len()
+    );
+    assert!(
+        count_bonus_pp(&played) <= 1,
+        "quick turn toggled BonusPp twice: {played:?}"
+    );
+    let _ = me;
+}
+
+#[test]
+fn planpol_lines_in_list() {
+    let db = load_db();
+    let (model, bot) = write_pnet_bot(8);
+    let bot_s = bot.display().to_string();
+    let model_s = model.display().to_string();
+    let base = format!(
+        "h0:nodes=80,k=2,alloc=world,threads=1,tt=0,deal=block,plans=4,planw=2,planin=4,rounds=1,roundw=4,roundp=2,roundin=4,roundbot={bot_s}"
+    );
+    let on = format!("{base},planpol=2,planpoln=4,planpolk=8");
+    let h_on = parse_h0(&on);
+    assert_eq!(h_on.planpol, 2);
+    assert_eq!(h_on.planpoln, 4);
+    assert_eq!(h_on.planpolk, 8);
+    let printed = AnyPolicy::H0(h_on.clone()).spec();
+    assert!(printed.contains("planpol=2"), "{printed}");
+    assert!(printed.contains("planpoln=4"), "{printed}");
+    assert!(printed.contains("planpolk=8"), "{printed}");
+    let off = parse_h0(&format!("{base},planpol=0"));
+    assert!(!AnyPolicy::H0(off).spec().contains("planpol="));
+
+    let mut saw_pol = false;
+    for seed in 21u64..40 {
+        let st = midgame(&db, seed);
+        let legal = legal_actions(&db, &st);
+        if legal.len() < 2
+            || !matches!(st.phase, Phase::Main | Phase::Combat | Phase::Choice { .. })
+        {
+            continue;
+        }
+        let mut a = parse_h0(&on);
+        let mut b = parse_h0(&base);
+        a.arm_explain();
+        let ia = a.choose(&db, &st, &legal, &mut policy_rng(7));
+        let ib = b.choose(&db, &st, &legal, &mut policy_rng(7));
+        let _ = (ia, ib);
+        let me = acting_player(&st);
+        let plan_seed = a.last_plan_seed();
+        if let Some(rec) = a.take_explain() {
+            if let Some(pe) = rec.plans {
+                let mut seen = std::collections::HashSet::new();
+                for c in &pe.candidates {
+                    if c.src.as_deref() != Some("pol") {
+                        continue;
+                    }
+                    saw_pol = true;
+                    let key = format!("{:?}", c.actions);
+                    assert!(seen.insert(key), "duplicate pol line");
+                    let bpp = c
+                        .actions
+                        .iter()
+                        .filter(|n| matches!(n, arena_engine::NeutralAction::BonusPp { .. }))
+                        .count();
+                    assert!(bpp <= 1, "pol line toggled BonusPp twice");
+                    let mut ok = false;
+                    for w in 0..2u32 {
+                        let world = deal_plan_world(
+                            &a,
+                            &st,
+                            me,
+                            plan_seed,
+                            5000 + w,
+                            None,
+                            false,
+                            None,
+                            None,
+                        );
+                        if pol_line_legal(&db, &world, me, &c.actions) {
+                            ok = true;
+                            break;
+                        }
+                    }
+                    assert!(ok, "pol line illegal in its worlds: {:?}", c.actions);
+                }
+            }
+        }
+        let mut shuffled = st.clone();
+        {
+            let opp = me.opponent();
+            let p = shuffled.player_mut(opp);
+            p.hand.reverse();
+            p.deck.reverse();
+        }
+        let mut ha = parse_h0(&on);
+        let mut hb = parse_h0(&on);
+        let ia = ha.choose(&db, &st, &legal, &mut policy_rng(101));
+        let ib = hb.choose(
+            &db,
+            &shuffled,
+            &legal_actions(&db, &shuffled),
+            &mut policy_rng(101),
+        );
+        assert_eq!(
+            to_neutral(&st, &legal[ia]),
+            to_neutral(&shuffled, &legal_actions(&db, &shuffled)[ib]),
+            "hidden cards must not change the planpol choice"
+        );
+        if saw_pol {
+            break;
+        }
+    }
+    assert!(saw_pol, "no pol lines in the list");
+    let _ = model_s;
+}
+
+#[test]
+fn pnet_plans_native_job_threads_kill_and_bonus() {
+    let db = load_db();
+    let (model, bot) = write_pnet_bot(8);
+    let model_s = model.display().to_string();
+    let bot_s = bot.display().to_string();
+    let spec = format!(
+        "h0:k=2,alloc=world,threads=1,tt=0,deal=block,pnet={model_s},endpts=h0-endpts-quick-v3,pk=8,tkill=0,plans=4,planw=2,planin=4,rounds=1,roundw=4,roundp=2,roundin=4,roundbot={bot_s}"
+    );
+    let spec4 = spec.replace("threads=1", "threads=4");
+    let mut matched = 0u32;
+    for seed in 21u64..45 {
+        let st = midgame(&db, seed);
+        let legal = legal_actions(&db, &st);
+        if legal.len() < 2
+            || !matches!(st.phase, Phase::Main | Phase::Combat | Phase::Choice { .. })
+        {
+            continue;
+        }
+        let mut h1 = parse_h0(&spec);
+        h1.arm_explain();
+        let n1 = h1.choose(&db, &st, &legal, &mut policy_rng(9));
+        let v1 = h1.last_value();
+        if let Some(line) = h1.last_line.as_ref() {
+            assert!(count_bonus_pp(line) <= 1, "line toggled BonusPp twice");
+        }
+        if let Some(rec) = h1.take_explain() {
+            if let Some(pe) = rec.plans {
+                for c in pe.candidates {
+                    let n = c
+                        .actions
+                        .iter()
+                        .filter(|a| matches!(a, arena_engine::NeutralAction::BonusPp { .. }))
+                        .count();
+                    assert!(n <= 1, "plan toggled BonusPp twice");
+                }
+            }
+        }
+        let mut h4 = parse_h0(&spec4);
+        let n4 = h4.choose(&db, &st, &legal, &mut policy_rng(9));
+        assert_eq!(n1, n4, "threads 1 vs 4");
+        assert_eq!(v1.map(f32::to_bits), h4.last_value().map(f32::to_bits));
+        let (j1, jv1) = drive_job_pnet(&spec, &db, &st, 9, 1);
+        let (j4, jv4) = drive_job_pnet(&spec, &db, &st, 9, 4);
+        assert_eq!(j1, n1, "job 1 vs native");
+        assert_eq!(j4, n1, "job 4 vs native");
+        assert_eq!(jv1.map(f32::to_bits), v1.map(f32::to_bits));
+        assert_eq!(jv4.map(f32::to_bits), v1.map(f32::to_bits));
+        matched += 1;
+        if matched >= 3 {
+            break;
+        }
+    }
+    assert!(matched >= 1, "no midgame position for part C identity");
+
+    let mut win = started(&db, 4);
+    let me = PlayerId::A;
+    let opp = PlayerId::B;
+    win.player_mut(me).hand.clear();
+    put_field(&db, &mut win, me, "88001110");
+    win.player_mut(opp).leader_defense = 1;
+    give_pp(&mut win, me, 0, 1);
+    let legal = legal_actions(&db, &win);
+    let kill_spec = format!(
+        "h0:k=2,alloc=world,threads=1,tt=0,deal=block,pnet={model_s},endpts=h0-endpts-quick-v3,pk=8,tkill=50,plans=4,planw=2,rounds=1,roundw=4,roundp=2,roundbot={bot_s}"
+    );
+    let mut h = parse_h0(&kill_spec);
+    let idx = h.choose(&db, &win, &legal, &mut policy_rng(2));
+    assert!(
+        matches!(
+            legal[idx],
+            Action::Attack {
+                target: AttackTarget::Leader,
+                ..
+            }
+        ),
+        "kill search must still take the win, got {:?}",
+        legal[idx]
+    );
+}
+
+#[test]
+fn play_quick_turn_pnet_games_end() {
+    let db = load_db();
+    let path = write_tiny();
+    let spec = pnet_spec(&path.display().to_string(), 8);
+    let a = meta_deck("meta-rune-test-subject");
+    let b = meta_deck("meta-sword-rally");
+    for seed in 1u64..=200 {
+        let Ok(mut st) = arena_engine::new_game(
+            &db,
+            GameConfig {
+                seed,
+                deck_a: a.clone(),
+                deck_b: b.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_mull(&db, &mut st);
+        let mut half = 0u32;
+        while st.winner.is_none() && half < 400 {
+            if matches!(st.phase, Phase::Mulligan { .. }) {
+                let legal = legal_actions(&db, &st);
+                if legal.is_empty() {
+                    break;
+                }
+                let _ = apply(&db, &mut st, legal[0].clone());
+                continue;
+            }
+            let mut bot = parse_h0(&spec);
+            let (_, played) = play_quick_turn(
+                &db,
+                &mut st,
+                &mut bot,
+                seed.wrapping_mul(3) + u64::from(half),
+            );
+            assert!(
+                played.len() < 100,
+                "seed {seed} half {half}: turn did not end ({} actions)",
+                played.len()
+            );
+            assert!(
+                count_bonus_pp(&played) <= 1,
+                "seed {seed} half {half}: BonusPp twice"
+            );
+            half += 1;
+        }
+        assert!(
+            half < 400,
+            "seed {seed}: game reached 400 half-turns without ending"
+        );
+    }
+}
+
+#[test]
+fn pnet_plans_end_planpol_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_positions(&db, 8);
+    assert!(
+        cases.len() >= 3,
+        "need recorded positions, got {}",
+        cases.len()
+    );
+    let (model, bot) = write_pnet_bot(8);
+    let model_s = model.display().to_string();
+    let bot_s = bot.display().to_string();
+    let spec = format!(
+        "h0:k=2,alloc=world,threads=1,tt=0,deal=block,pnet={model_s},endpts=h0-endpts-quick-v3,pk=8,tkill=0,plans=4,planw=2,planin=4,rounds=1,roundw=4,roundp=2,roundin=4,roundbot={bot_s},planpol=2,endw=16,endp=2"
+    );
+    let net = PolicyNet::from_json(&tiny_json()).expect("net");
+    let mut n = 0u32;
+    for (label, st, seed) in &cases {
+        let legal = legal_actions(&db, st);
+        if legal.len() < 2 || matches!(st.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let mut h = parse_h0(&spec);
+        h.inject_pnet(net.clone(), true);
+        h.arm_explain();
+        let idx = h.choose(&db, st, &legal, &mut policy_rng(*seed));
+        let v = h.last_value();
+        let rec = h.take_explain().expect("native explain");
+        let pe = rec.plans.expect("native plans");
+        let (jidx, jv, jrec) = drive_job_pnet_explain(&spec, &db, st, *seed, 1, net.clone());
+        assert_eq!(jidx, idx, "{label} action");
+        assert_eq!(jv.map(f32::to_bits), v.map(f32::to_bits), "{label} value");
+        let jpe = jrec.expect("job explain").plans.expect("job plans");
+        assert_eq!(
+            jpe.candidates.len(),
+            pe.candidates.len(),
+            "{label} n cands native={} job={}",
+            pe.candidates.len(),
+            jpe.candidates.len()
+        );
+        for (i, (a, b)) in pe.candidates.iter().zip(jpe.candidates.iter()).enumerate() {
+            assert_eq!(a.src, b.src, "{label} cand[{i}] src");
+            assert_eq!(
+                a.round_mean.map(f32::to_bits),
+                b.round_mean.map(f32::to_bits),
+                "{label} cand[{i}] round_mean"
+            );
+            assert_eq!(
+                a.round_count, b.round_count,
+                "{label} cand[{i}] round_count"
+            );
+            assert_eq!(
+                a.end_mean.map(f32::to_bits),
+                b.end_mean.map(f32::to_bits),
+                "{label} cand[{i}] end_mean"
+            );
+            assert_eq!(a.end_count, b.end_count, "{label} cand[{i}] end_count");
+        }
+        let nend = pe.rounds.as_ref().and_then(|r| r.end.as_ref());
+        let jend = jpe.rounds.as_ref().and_then(|r| r.end.as_ref());
+        match (nend, jend) {
+            (None, None) => {}
+            (Some(a), Some(b)) => {
+                assert_eq!(a.games, b.games, "{label} end games");
+                assert_eq!(a.worlds, b.worlds, "{label} end worlds");
+                assert_eq!(a.stopped, b.stopped, "{label} end stopped");
+            }
+            (a, b) => panic!("{label} end stage native={a:?} job={b:?}"),
+        }
+        n += 1;
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 recorded positions, got {n}");
 }

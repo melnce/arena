@@ -312,8 +312,8 @@ pub struct PlanCandExplain {
     /// Look worlds in which the rest of the plan was replaced by the quick bot.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub adapted: u32,
-    /// How this plan entered the list (`search`, `bonus`, `first`, `var1`–`var4`,
-    /// `carried`). Left out when `planfirst`, `planbonus`, and `planvar` are all off.
+    /// How this plan entered the list (`search`, `bonus`, `first`, `pol`, `var1`–`var4`,
+    /// `carried`). Left out when `planfirst`, `planbonus`, `planpol`, and `planvar` are all off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub src: Option<String>,
     /// Index of the plan a `var*` line was made from.

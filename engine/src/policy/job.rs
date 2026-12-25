@@ -7,6 +7,7 @@ pub(crate) mod roundend;
 pub(crate) mod rounds;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -31,7 +32,7 @@ use super::try_take_kill_parallel;
 
 use super::{
     all_cands_lost, consensus_lethal, finite, kill_det_on_roots, kill_roll_on_roots, line_key,
-    one_ply, own_fuse_partners, root_agg, root_agg_spread, search_own, search_world,
+    one_ply, own_fuse_partners, root_agg, root_agg_spread, search_or_draw_world, search_own,
     tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade, try_lost_rerank,
     try_take_kill, useful_action, Alloc, Deal, Info, PairCut, SearchStats, WorldSearchResult, H0,
 };
@@ -682,23 +683,17 @@ pub(super) fn run_h0_decision_mode(
                 world_results.reserve(roots.len());
                 let run_world = |r: usize| {
                     let world_budget = base + if (r as u32) < extra { 1 } else { 0 };
-                    search_world(
+                    search_or_draw_world(
+                        h,
                         db,
                         &roots[r],
                         r,
                         world_budget,
                         &subset,
                         me,
-                        h.depth,
-                        h.beam,
-                        h.tt,
-                        h.info,
                         eval,
                         odepth,
                         obeam,
-                        h.fusemacro,
-                        h.horizon,
-                        h.hres,
                         recording,
                         h.keep_world_plans(),
                     )
@@ -900,7 +895,7 @@ pub(super) fn run_h0_decision_mode(
                 }
             }
             let pairs_skipped_add = if nodes_after_lethal < h.node_cap {
-                total_pairs - attempted
+                total_pairs.saturating_sub(attempted)
             } else {
                 0
             };
@@ -1582,23 +1577,17 @@ pub fn world_skip(
     }
     let root_vocab = h.root_vocab(state);
     let eval = h.evaluator(db, &root_vocab);
-    let wr = search_world(
+    let wr = search_or_draw_world(
+        &h,
         db,
         &prep.roots[r],
         r,
         budget,
         &prep.subset,
         prep.me,
-        h.depth,
-        h.beam,
-        h.tt,
-        h.info,
         eval,
         h.odepth,
         h.obeam,
-        h.fusemacro,
-        h.horizon,
-        h.hres,
         h.explain_armed,
         h.keep_world_plans(),
     );
@@ -1683,6 +1672,28 @@ impl H0Job {
             .as_ref()
             .map(|h| h.stats.clone())
             .unwrap_or_else(|| self.dec_stats.clone())
+    }
+
+    /// Attach a JSON policy net to the job's H0. Tests cannot see `owned`.
+    #[doc(hidden)]
+    pub fn inject_pnet(&mut self, net: Arc<crate::policy::PolicyNet>, nested: bool) {
+        if let Some(h) = self.owned.as_mut() {
+            h.inject_pnet(net, nested);
+        }
+    }
+
+    /// Arm explain after `start`, before driving. Tests cannot see `owned`.
+    #[doc(hidden)]
+    pub fn arm_explain(&mut self) {
+        if let Some(h) = self.owned.as_mut() {
+            h.arm_explain();
+        }
+    }
+
+    /// Take the explain record of the job's last decision.
+    #[doc(hidden)]
+    pub fn take_explain(&mut self) -> Option<ExplainRecord> {
+        self.owned.as_mut().and_then(|h| h.take_explain())
     }
 
     pub fn start(
@@ -2064,7 +2075,7 @@ impl H0Job {
         let nodes = self.nodes_after_lethal + world_nodes_sum;
         let total_pairs = u64::from(self.k) * subset_len as u64;
         let pairs_skipped_add = if self.nodes_after_lethal < h.node_cap {
-            total_pairs - attempted
+            total_pairs.saturating_sub(attempted)
         } else {
             0
         };

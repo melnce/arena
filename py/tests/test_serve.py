@@ -135,6 +135,7 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "endw=" not in stripped_strong
     assert "endnodes=" not in stripped_strong
     assert "planbot=" not in stripped_strong
+    assert "planpol=" not in stripped_strong
     assert stripped_strong == (
         "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
         "okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,"
