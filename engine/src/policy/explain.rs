@@ -340,6 +340,9 @@ pub struct RoundsExplain {
     /// Why the last deciding race stopped: `gain`, `one`, or `worlds`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stopped: Option<String>,
+    /// Kill check of the leaders (`okcheck>`0): lines, searches, lines with an unseen kill, kills.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kills: Option<(u32, u32, u32, u32)>,
     /// End-of-game stage (`endw>`0).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end: Option<RoundsEndExplain>,

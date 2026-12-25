@@ -118,6 +118,7 @@ test("served Max parses in the browser (built-ins, plans, rounds)", async ({ pag
   expect(served).toContain("planvar=1");
   expect(served).toContain("planbot=h0-quick-v5");
   expect(served).toContain("planpol=8");
+  expect(served).toContain("okcheck=32");
   expect(served).toContain("planrace=1");
   expect(served.includes("roundk=")).toBe(false);
   expect(served.includes("planadapt")).toBe(false);

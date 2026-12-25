@@ -28,6 +28,13 @@ pub const DEFAULT_ROUNDK: f32 = 1.6;
 pub const DEFAULT_ROUNDEPS: f32 = 0.0;
 pub const DEFAULT_ROUNDDROP: f32 = 0.0;
 pub const DEFAULT_ROUNDSD: f32 = 18.0;
+/// Nodes of one search for a certain kill of the enemy (`okcheck`).
+pub const DEFAULT_OKNODES: u32 = 10_000;
+pub const DEFAULT_OKNEAR: u32 = 9;
+/// Worlds of a line that the first look at it takes; every further look goes to four times as many.
+pub(crate) const OK_FIRST: u32 = 8;
+/// A line with an unseen kill may be searched in this many times `okcheck` worlds.
+pub(crate) const OK_DEEP: u32 = 4;
 const FIRST_BATCH: u32 = 8;
 const NEXT_BATCH: u32 = 4;
 const GROW_AT: &[u32] = &[8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
@@ -379,6 +386,327 @@ fn with_end_bot<R>(
         r
     } else {
         f(quick)
+    }
+}
+
+/// What the kill check knows about the worlds of the race (`okcheck>0`), one entry per line.
+///
+/// The quick bot of the race overlooks some certain kills of the enemy, and the race then likes
+/// exactly the lines whose danger it overlooks. So the leader of every batch is searched: a big
+/// kill search ([`crate::lethal::forced_lethal_det`], `oknodes`) at the start of the enemy's turn
+/// in some of its worlds. A world with a kill counts as lost, and the mean correction of the
+/// searched worlds goes to the others.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct KillState {
+    /// Values as raced by the quick bot.
+    raw: Vec<Vec<f32>>,
+    /// 0 = not searched, 1 = no kill that the race had not seen, 2 = such a kill.
+    seen: Vec<Vec<u8>>,
+    lines: u32,
+    searches: u32,
+    fallen: u32,
+    kills: u32,
+}
+
+impl KillState {
+    /// Take over values from the race: new worlds, new lines, lines given up in between.
+    pub(crate) fn sync(&mut self, cont: &[Vec<f32>]) {
+        self.raw.resize(cont.len(), Vec::new());
+        self.seen.resize(cont.len(), Vec::new());
+        for (q, c) in cont.iter().enumerate() {
+            self.raw[q].truncate(c.len());
+            self.seen[q].truncate(c.len());
+            for &v in &c[self.raw[q].len()..] {
+                self.raw[q].push(v);
+                self.seen[q].push(0);
+            }
+        }
+    }
+
+    /// Lines searched, searches, lines with an unseen kill, unseen kills.
+    pub(crate) fn counts(&self) -> (u32, u32, u32, u32) {
+        (self.lines, self.searches, self.fallen, self.kills)
+    }
+
+    pub(crate) fn unseen_kill(&self, q: usize) -> bool {
+        self.seen.get(q).is_some_and(|s| s.contains(&2))
+    }
+
+    /// Worlds of line `q` to search next: up to 8, then 32, 128, ... of them, at most `most`
+    /// without an unseen kill and `OK_DEEP × most` with one. Empty = nothing left to search.
+    pub(crate) fn next(&self, q: usize, most: u32) -> Vec<usize> {
+        let s = &self.seen[q];
+        let done = s.iter().filter(|&&x| x > 0).count();
+        let mut want = OK_FIRST as usize;
+        while want <= done {
+            want *= 4;
+        }
+        let cap = if self.unseen_kill(q) { OK_DEEP } else { 1 };
+        want = want.min((most * cap) as usize);
+        let open = (0..s.len()).filter(|&w| s[w] == 0);
+        open.take(want.saturating_sub(done)).collect()
+    }
+
+    pub(crate) fn holds(&self, q: usize, most: u32) -> bool {
+        self.next(q, most).is_empty()
+    }
+
+    /// Values of line `q` with the kills found so far.
+    fn values(&self, q: usize, lost: f32) -> Vec<f32> {
+        let (raw, seen) = (&self.raw[q], &self.seen[q]);
+        let n = seen.iter().filter(|&&x| x > 0).count().max(1);
+        let d: f32 = raw
+            .iter()
+            .zip(seen)
+            .filter(|(_, &x)| x == 2)
+            .map(|(&v, _)| lost - v)
+            .sum();
+        let d = d / n as f32;
+        raw.iter()
+            .zip(seen)
+            .map(|(&v, &x)| match x {
+                0 => (v + d).max(lost),
+                1 => v,
+                _ => lost,
+            })
+            .collect()
+    }
+
+    /// Enter the results of the searches and correct the values of their lines. Worlds that the
+    /// race has lost anyway need no search: they come without a result.
+    pub(crate) fn enter(
+        &mut self,
+        tasks: &[(usize, usize)],
+        hits: &[Option<bool>],
+        cont: &mut [Vec<f32>],
+        lost: f32,
+    ) {
+        let mut lines: Vec<usize> = tasks.iter().map(|t| t.0).collect();
+        lines.sort_unstable();
+        lines.dedup();
+        for q in lines {
+            let before = self.unseen_kill(q);
+            self.lines += u32::from(self.seen[q].iter().all(|&x| x == 0));
+            for (&(p, w), &hit) in tasks.iter().zip(hits) {
+                if p == q {
+                    self.seen[q][w] = 1 + u8::from(hit == Some(true));
+                    self.searches += u32::from(hit.is_some());
+                    self.kills += u32::from(hit == Some(true));
+                }
+            }
+            if self.unseen_kill(q) {
+                self.fallen += u32::from(!before);
+                cont[q] = self.values(q, lost);
+            }
+        }
+    }
+
+    /// Race value of world `w` of line `q` is already a loss: no search needed.
+    pub(crate) fn already_lost(&self, q: usize, w: usize, lost: f32) -> bool {
+        self.raw[q][w] <= lost + 0.01
+    }
+}
+
+/// Has the enemy a certain kill at the start of the turn after line `plan` in this race world?
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn enemy_kill(
+    h: &H0,
+    bot: &mut H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+    adapt_ix: Option<u32>,
+) -> bool {
+    if h.okcheck_sabotage_never {
+        return false;
+    }
+    let mut pos = deal_and_apply(h, db, origin, me, plan, plan_seed, world, None, adapt_ix);
+    if is_terminal(&pos) || acting_player(&pos) == me {
+        return false;
+    }
+    let seed = mix_seed(continuation_seed(plan_seed, world, None), 0);
+    let (who, turn) = (acting_player(&pos), pos.turn);
+    reset_quick(bot);
+    bot.pnet_last = 0;
+    for n in 0..QUICK_ACTION_CAP {
+        if is_terminal(&pos) || acting_player(&pos) != who || pos.turn != turn {
+            return pos.winner == Some(who);
+        }
+        let legal = legal_actions(db, &pos);
+        if legal.len() > 1 {
+            reset_quick(bot);
+            let saved = (bot.tkill, bot.tknear);
+            bot.tkill = h.oknodes;
+            bot.tknear = h.oknear;
+            let mut rng = policy_rng(mix_seed(seed, u64::from(n)));
+            let _ = bot.choose(db, &pos, &legal, &mut rng);
+            (bot.tkill, bot.tknear) = saved;
+            return bot.last_path == Some(ChoosePath::TakeKill);
+        }
+        let Some(a) = legal.first().cloned() else {
+            return false;
+        };
+        if let Some(net) = bot.pnet.as_ref() {
+            bot.pnet_last = net.acted(&pos, who, &a, bot.pnet_last);
+        }
+        if apply_known_legal(db, &mut pos, a).is_err() {
+            return false;
+        }
+    }
+    false
+}
+
+/// Everything a kill check needs beside the values.
+pub(crate) struct KillCheck<'a> {
+    pub h: &'a H0,
+    pub db: &'a CardDb,
+    pub origin: &'a State,
+    pub me: PlayerId,
+    pub cands: &'a [Cand],
+    pub plan_seed: u64,
+}
+
+impl KillCheck<'_> {
+    /// Search the leader until it holds. `leader` names it for the values so far.
+    fn leader(
+        &self,
+        ks: &mut KillState,
+        cont: &mut [Vec<f32>],
+        bots: &mut [H0],
+        leader: impl Fn(&[Vec<f32>]) -> Option<usize>,
+    ) {
+        while let Some(q) = leader(cont) {
+            let tasks: Vec<(usize, usize)> = ks
+                .next(q, self.h.okcheck)
+                .into_iter()
+                .map(|w| (q, w))
+                .collect();
+            if tasks.is_empty() {
+                return;
+            }
+            self.search(ks, cont, bots, &tasks);
+        }
+    }
+
+    /// One look at each of the given lines.
+    pub(crate) fn lines(
+        &self,
+        ks: &mut KillState,
+        cont: &mut [Vec<f32>],
+        bots: &mut [H0],
+        lines: &[usize],
+        most: u32,
+    ) {
+        let tasks: Vec<(usize, usize)> = lines
+            .iter()
+            .flat_map(|&q| ks.next(q, most).into_iter().map(move |w| (q, w)))
+            .collect();
+        if !tasks.is_empty() {
+            self.search(ks, cont, bots, &tasks);
+        }
+    }
+
+    fn search(
+        &self,
+        ks: &mut KillState,
+        cont: &mut [Vec<f32>],
+        bots: &mut [H0],
+        tasks: &[(usize, usize)],
+    ) {
+        let lost = -self.h.wv;
+        let open: Vec<bool> = tasks
+            .iter()
+            .map(|&(q, w)| ks.raw[q][w] > lost + 0.01)
+            .collect();
+        let one = |bot: &mut H0, t: usize| {
+            let (q, w) = tasks[t];
+            open[t].then(|| {
+                enemy_kill(
+                    self.h,
+                    bot,
+                    self.db,
+                    self.origin,
+                    self.me,
+                    &self.cands[q].actions,
+                    self.plan_seed,
+                    w as u32,
+                    Some(q as u32),
+                )
+            })
+        };
+        let hits = on_bots(bots, tasks.len(), &one);
+        ks.enter(tasks, &hits, cont, lost);
+    }
+}
+
+/// `one(bot, 0..n)` on all bots (threads), results in order.
+fn on_bots<T: Send>(
+    bots: &mut [H0],
+    n: usize,
+    one: &(impl Fn(&mut H0, usize) -> T + Sync),
+) -> Vec<T> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if bots.len() > 1 && n > 1 {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let next = AtomicUsize::new(0);
+        let mut got: Vec<(usize, T)> = std::thread::scope(|s| {
+            let hs: Vec<_> = bots
+                .iter_mut()
+                .take(n)
+                .map(|bot| {
+                    let next = &next;
+                    s.spawn(move || {
+                        let mut v = Vec::new();
+                        loop {
+                            let t = next.fetch_add(1, Ordering::Relaxed);
+                            if t >= n {
+                                return v;
+                            }
+                            v.push((t, one(bot, t)));
+                        }
+                    })
+                })
+                .collect();
+            hs.into_iter()
+                .flat_map(|x| x.join().expect("kill check"))
+                .collect()
+        });
+        got.sort_by_key(|x| x.0);
+        return got.into_iter().map(|x| x.1).collect();
+    }
+    let bot = bots.first_mut().expect("quick bot");
+    (0..n).map(|t| one(bot, t)).collect()
+}
+
+/// Quick bots for the race, one per thread.
+pub(crate) fn race_bots(quick: &H0, n: usize) -> Vec<H0> {
+    (0..n.max(1))
+        .map(|_| {
+            let mut b = quick.clone();
+            b.capture_line = true;
+            b.threads = 1;
+            b
+        })
+        .collect()
+}
+
+/// Means and scores of the race after corrected values.
+pub(crate) fn rescore(rr: &mut RoundsResult, look: &LookResult, share: f32, n0: f32) {
+    for (q, xs) in rr.cont.iter().enumerate() {
+        if xs.is_empty() {
+            continue;
+        }
+        let m = mean_f32(xs);
+        let c = share_c(share, xs.len() as f32, n0);
+        rr.means[q] = Some(m);
+        rr.sds[q] = (xs.len() >= 2).then(|| sample_sd(xs));
+        rr.scores[q] = Some(score_of(c, look.means.get(q).copied().unwrap_or(0.0), m));
+    }
+    if let Some(s) = rr.scores.get(rr.chosen).copied().flatten() {
+        rr.score = s;
     }
 }
 
@@ -1130,14 +1458,8 @@ pub(crate) fn after_look_held(
     let n_workers = (h.threads as usize).max(1);
     #[cfg(target_arch = "wasm32")]
     let n_workers = 1usize;
-    let mut bots: Vec<H0> = (0..n_workers)
-        .map(|_| {
-            let mut b = quick.clone();
-            b.capture_line = true;
-            b.threads = 1;
-            b
-        })
-        .collect();
+    let mut bots = race_bots(quick, n_workers);
+    let mut ks = std::mem::take(&mut h.plans_runtime.kills);
     while w < roundw {
         let end = batch_end(w, batch_ix, h.roundgrow, roundw);
         if end <= w {
@@ -1170,6 +1492,20 @@ pub(crate) fn after_look_held(
         }
         w = end;
         batch_ix += 1;
+        if h.okcheck > 0 {
+            ks.sync(&cont);
+            let kc = KillCheck {
+                h,
+                db,
+                origin,
+                me,
+                cands,
+                plan_seed,
+            };
+            kc.leader(&mut ks, &mut cont, &mut bots, |c| {
+                Some(race_base_leader(look, &live, c, share, n0).1)
+            });
+        }
         if live.len() <= 1 {
             stopped = RaceStop::One;
             break;
@@ -1208,6 +1544,7 @@ pub(crate) fn after_look_held(
             && !h.planrace_sabotage_keep_going
         {
             h.stats.rounds_continuations_run += u64::from(n_cont);
+            h.plans_runtime.kills = ks;
             return None;
         }
         if live.len() <= 1 {
@@ -1221,15 +1558,26 @@ pub(crate) fn after_look_held(
     }
     h.stats.rounds_continuations_run += u64::from(n_cont);
     let carried = cands.iter().position(|c| c.carried);
-    let fin = finalize_live(
-        &look.means,
-        &cont,
-        &live,
-        carried,
-        share,
-        n0,
-        paired_rule(h),
-    )?;
+    let paired = paired_rule(h);
+    let choose = |c: &[Vec<f32>]| finalize_live(&look.means, c, &live, carried, share, n0, paired);
+    if h.okcheck > 0 {
+        // The line that is played has to hold, too: the carried one can win by its margin.
+        let kc = KillCheck {
+            h,
+            db,
+            origin,
+            me,
+            cands,
+            plan_seed,
+        };
+        kc.leader(&mut ks, &mut cont, &mut bots, |c| {
+            choose(c).map(|f| f.chosen)
+        });
+    }
+    let fin = choose(&cont);
+    let kills = (h.okcheck > 0).then(|| ks.counts());
+    h.plans_runtime.kills = ks;
+    let fin = fin?;
     Some(RoundsResult {
         chosen: fin.chosen,
         score: fin.score,
@@ -1240,6 +1588,7 @@ pub(crate) fn after_look_held(
             searches: n_search,
             run: None,
             stopped: extra_rounds_fields(h).then(|| stopped.as_str().to_string()),
+            kills,
             end: None,
         },
         means: fin.means,
@@ -1460,6 +1809,11 @@ pub fn rounds_look_world(
             unreachable!();
         };
         let me = acting_player(origin);
+        if world & super::roundend::KILL_WORLD != 0 {
+            let w = world & !super::roundend::KILL_WORLD;
+            let hit = enemy_kill(h, q, db, origin, me, plan, plan_seed, w, None);
+            return Ok(if hit { 1.0 } else { 0.0 });
+        }
         if world >= super::roundend::END_WORLD {
             let (x, z, ended, _) =
                 continuation_end_game(h, q, db, origin, me, plan, plan_seed, world, None, None);
@@ -1468,6 +1822,10 @@ pub fn rounds_look_world(
         let (v, _) = continuation_value(h, q, db, origin, me, plan, plan_seed, world, None);
         Ok(v)
     })
+}
+
+pub(crate) fn pack_kill_task(q: usize, w: usize) -> (u32, u32) {
+    (q as u32, super::roundend::KILL_WORLD | w as u32)
 }
 
 pub(super) struct JobRounds {
@@ -1496,6 +1854,11 @@ pub(super) struct JobRounds {
     roundeps: f32,
     roundsd: f32,
     stopped: RaceStop,
+    kills: KillState,
+    okcheck: u32,
+    lost: f32,
+    kill_tasks: Vec<(usize, usize)>,
+    kill_final: bool,
 }
 
 impl JobRounds {
@@ -1556,6 +1919,11 @@ impl JobRounds {
             roundeps: h.roundeps,
             roundsd: h.roundsd,
             stopped: RaceStop::Worlds,
+            kills: h.plans_runtime.kills.clone(),
+            okcheck: h.okcheck,
+            lost: -h.wv,
+            kill_tasks: Vec::new(),
+            kill_final: false,
         })
     }
 
@@ -1576,6 +1944,7 @@ impl JobRounds {
             cont.resize(n, Vec::new());
             self.cont = cont;
             self.n_cont = 0;
+            self.kills.sync(&self.cont);
         }
         if !news.is_empty() {
             self.live.retain(|q| news.contains(q));
@@ -1603,50 +1972,118 @@ impl JobRounds {
         self.cands.iter().map(|c| c.actions.clone()).collect()
     }
 
-    pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
-        if self.abandoned {
-            return Vec::new();
-        }
-        let end = batch_end(self.next_world, self.batch_ix, self.roundgrow, self.roundw);
-        let mut tasks = Vec::new();
-        for w in self.next_world..end {
-            for &q in &self.live {
-                if (self.cont[q].len() as u32) > w {
-                    continue;
-                }
-                tasks.push((q as u32, w));
-            }
-        }
-        self.current = tasks.clone();
-        tasks
+    pub fn copy_kills(&self) -> KillState {
+        self.kills.clone()
     }
 
-    pub fn provide(&mut self, values: &[f32], abort: bool) -> Result<LookAdvance, String> {
-        if values.len() != self.current.len() {
-            return Err(format!(
-                "rounds provide {} values for {} tasks",
-                values.len(),
-                self.current.len()
-            ));
-        }
-        for ((q, _), &v) in self.current.iter().zip(values.iter()) {
-            let qi = *q as usize;
-            self.cont[qi].push(v);
-            self.n_cont += 1;
-        }
-        let batch_end = self
-            .current
-            .iter()
-            .map(|(_, w)| *w + 1)
-            .max()
-            .unwrap_or(self.next_world);
-        self.next_world = if self.current.is_empty() {
-            self.roundw
+    pub fn pending_kill(&self) -> bool {
+        !self.kill_tasks.is_empty()
+    }
+
+    fn stage_now(&self) -> u32 {
+        if is_rounds_look_stage(self.stage) {
+            self.stage
         } else {
-            batch_end.max(self.next_world)
+            ROUNDS_STAGE
+        }
+    }
+
+    fn tasks_out(&self, tasks: Vec<(u32, u32)>) -> LookAdvance {
+        LookAdvance::Tasks {
+            stage: self.stage_now(),
+            tasks,
+        }
+    }
+
+    /// Unsearched worlds of line `q` that still need a worker; already-lost worlds are entered.
+    fn open_kill_worlds(&mut self, q: usize) -> Vec<usize> {
+        loop {
+            let worlds = self.kills.next(q, self.okcheck);
+            if worlds.is_empty() {
+                return Vec::new();
+            }
+            let mut skip = Vec::new();
+            let mut open = Vec::new();
+            for w in worlds {
+                if self.kills.already_lost(q, w, self.lost) {
+                    skip.push(w);
+                } else {
+                    open.push(w);
+                }
+            }
+            if !skip.is_empty() {
+                let tasks: Vec<(usize, usize)> = skip.iter().map(|&w| (q, w)).collect();
+                let hits = vec![None; tasks.len()];
+                self.kills.enter(&tasks, &hits, &mut self.cont, self.lost);
+            }
+            if !open.is_empty() {
+                return open;
+            }
+        }
+    }
+
+    fn leader_kill_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.okcheck == 0 || self.live.is_empty() {
+            return Vec::new();
+        }
+        self.kills.sync(&self.cont);
+        let q = race_base_leader(&self.look, &self.live, &self.cont, self.share, self.n0).1;
+        let open = self.open_kill_worlds(q);
+        if open.is_empty() {
+            return Vec::new();
+        }
+        self.kill_tasks = open.iter().map(|&w| (q, w)).collect();
+        self.kill_final = false;
+        self.kill_tasks
+            .iter()
+            .map(|&(p, w)| pack_kill_task(p, w))
+            .collect()
+    }
+
+    fn final_kill_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.okcheck == 0 || self.abandoned || self.live.is_empty() {
+            return Vec::new();
+        }
+        self.kills.sync(&self.cont);
+        let carried = self.cands.iter().position(|c| c.carried);
+        let paired = self.rounddrop > 0.0 || self.roundeps > 0.0;
+        let Some(fin) = finalize_live(
+            &self.look.means,
+            &self.cont,
+            &self.live,
+            carried,
+            self.share,
+            self.n0,
+            paired,
+        ) else {
+            return Vec::new();
         };
-        self.batch_ix += 1;
-        self.current.clear();
+        let q = fin.chosen;
+        let open = self.open_kill_worlds(q);
+        if open.is_empty() {
+            return Vec::new();
+        }
+        self.kill_tasks = open.iter().map(|&w| (q, w)).collect();
+        self.kill_final = true;
+        self.kill_tasks
+            .iter()
+            .map(|&(p, w)| pack_kill_task(p, w))
+            .collect()
+    }
+
+    fn choose_or_final(&mut self, abort: bool) -> LookAdvance {
+        if abort || self.abandoned {
+            return LookAdvance::Choose;
+        }
+        let more = self.final_kill_tasks();
+        if more.is_empty() {
+            LookAdvance::Choose
+        } else {
+            self.tasks_out(more)
+        }
+    }
+
+    fn after_leader_holds(&mut self, abort: bool) -> LookAdvance {
         if self.live.len() > 1 && self.next_world < self.roundw && !self.live.is_empty() {
             self.live = if self.rounddrop > 0.0 {
                 drop_live_gain(
@@ -1690,7 +2127,7 @@ impl JobRounds {
             } else {
                 RaceStop::Worlds
             };
-            return Ok(LookAdvance::Choose);
+            return self.choose_or_final(abort);
         }
         if self.live.len() > 1
             && self.roundeps > 0.0
@@ -1705,20 +2142,98 @@ impl JobRounds {
             ) < self.roundeps
         {
             self.stopped = RaceStop::Gain;
-            return Ok(LookAdvance::Choose);
+            return self.choose_or_final(abort);
         }
         let tasks = self.next_tasks();
         if tasks.is_empty() {
+            return self.choose_or_final(abort);
+        }
+        self.tasks_out(tasks)
+    }
+
+    fn provide_kill(&mut self, values: &[f32], abort: bool) -> Result<LookAdvance, String> {
+        if values.len() != self.kill_tasks.len() {
+            return Err(format!(
+                "rounds kill provide {} values for {} tasks",
+                values.len(),
+                self.kill_tasks.len()
+            ));
+        }
+        let hits: Vec<Option<bool>> = values.iter().map(|&v| Some(v > 0.5)).collect();
+        let tasks = std::mem::take(&mut self.kill_tasks);
+        self.kills.enter(&tasks, &hits, &mut self.cont, self.lost);
+        if abort {
             return Ok(LookAdvance::Choose);
         }
-        Ok(LookAdvance::Tasks {
-            stage: if is_rounds_look_stage(self.stage) {
-                self.stage
-            } else {
-                ROUNDS_STAGE
-            },
-            tasks,
-        })
+        if self.kill_final {
+            let more = self.final_kill_tasks();
+            if more.is_empty() {
+                return Ok(LookAdvance::Choose);
+            }
+            return Ok(self.tasks_out(more));
+        }
+        let more = self.leader_kill_tasks();
+        if more.is_empty() {
+            return Ok(self.after_leader_holds(false));
+        }
+        Ok(self.tasks_out(more))
+    }
+
+    pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.abandoned {
+            return Vec::new();
+        }
+        let end = batch_end(self.next_world, self.batch_ix, self.roundgrow, self.roundw);
+        let mut tasks = Vec::new();
+        for w in self.next_world..end {
+            for &q in &self.live {
+                if (self.cont[q].len() as u32) > w {
+                    continue;
+                }
+                tasks.push((q as u32, w));
+            }
+        }
+        self.current = tasks.clone();
+        tasks
+    }
+
+    pub fn provide(&mut self, values: &[f32], abort: bool) -> Result<LookAdvance, String> {
+        if !self.kill_tasks.is_empty() {
+            return self.provide_kill(values, abort);
+        }
+        if values.len() != self.current.len() {
+            return Err(format!(
+                "rounds provide {} values for {} tasks",
+                values.len(),
+                self.current.len()
+            ));
+        }
+        for ((q, _), &v) in self.current.iter().zip(values.iter()) {
+            let qi = *q as usize;
+            self.cont[qi].push(v);
+            self.n_cont += 1;
+        }
+        let batch_end = self
+            .current
+            .iter()
+            .map(|(_, w)| *w + 1)
+            .max()
+            .unwrap_or(self.next_world);
+        self.next_world = if self.current.is_empty() {
+            self.roundw
+        } else {
+            batch_end.max(self.next_world)
+        };
+        self.batch_ix += 1;
+        self.current.clear();
+        if abort {
+            return Ok(self.after_leader_holds(true));
+        }
+        let more = self.leader_kill_tasks();
+        if !more.is_empty() {
+            return Ok(self.tasks_out(more));
+        }
+        Ok(self.after_leader_holds(false))
     }
 
     pub fn finish(self) -> Option<RoundsResult> {
@@ -1745,6 +2260,7 @@ impl JobRounds {
                 searches: 0,
                 run: None,
                 stopped: Some(self.stopped.as_str().to_string()),
+                kills: (self.okcheck > 0).then(|| self.kills.counts()),
                 end: None,
             },
             means: fin.means,
@@ -2070,5 +2586,110 @@ mod finalize_tests {
         }
         assert_eq!(batch_end(8, 0, true, 10), 8);
         assert_eq!(batch_end(8, 1, true, 10), 10);
+    }
+
+    #[test]
+    fn kill_state_next_without_kill_caps_at_okcheck() {
+        let mut ks = super::KillState::default();
+        let raw = vec![1.0f32; 40];
+        ks.sync(std::slice::from_ref(&raw));
+        assert_eq!(ks.next(0, 32), (0..8).collect::<Vec<_>>());
+        let tasks: Vec<(usize, usize)> = (0..8).map(|w| (0, w)).collect();
+        let hits = vec![Some(false); 8];
+        let mut cont = vec![raw.clone()];
+        ks.enter(&tasks, &hits, &mut cont, -80.0);
+        assert!(!ks.unseen_kill(0));
+        assert_eq!(ks.next(0, 32), (8..32).collect::<Vec<_>>());
+        let tasks: Vec<(usize, usize)> = (8..32).map(|w| (0, w)).collect();
+        let hits = vec![Some(false); 24];
+        ks.enter(&tasks, &hits, &mut cont, -80.0);
+        assert!(ks.holds(0, 32), "without a kill, stop at okcheck");
+        assert!(ks.next(0, 32).is_empty());
+        assert_eq!(ks.next(0, 8), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn kill_state_next_with_kill_grows_8_32_128() {
+        let mut ks = super::KillState::default();
+        let raw = vec![10.0f32; 200];
+        ks.sync(std::slice::from_ref(&raw));
+        let mut cont = vec![raw.clone()];
+        let t8: Vec<(usize, usize)> = (0..8).map(|w| (0, w)).collect();
+        let mut hits = vec![Some(false); 8];
+        hits[3] = Some(true);
+        ks.enter(&t8, &hits, &mut cont, -80.0);
+        assert!(ks.unseen_kill(0));
+        assert_eq!(ks.next(0, 8), (8..32).collect::<Vec<_>>());
+        let t32: Vec<(usize, usize)> = (8..32).map(|w| (0, w)).collect();
+        ks.enter(&t32, &[Some(false); 24], &mut cont, -80.0);
+        assert!(
+            ks.holds(0, 8),
+            "with a kill, stop at OK_DEEP × okcheck (32 when most=8)"
+        );
+        assert!(ks.next(0, 8).is_empty());
+    }
+
+    #[test]
+    fn kill_state_next_with_kill_caps_at_ok_deep_times_okcheck() {
+        let mut ks = super::KillState::default();
+        let raw = vec![10.0f32; 1024];
+        ks.sync(std::slice::from_ref(&raw));
+        let mut cont = vec![raw.clone()];
+        let mut handed = 0usize;
+        for (step, n) in [(8usize, 8), (24, 32), (96, 128)] {
+            let worlds = ks.next(0, 32);
+            assert_eq!(worlds.len(), step, "step of {step} worlds");
+            assert_eq!(worlds, (handed..handed + step).collect::<Vec<_>>());
+            let tasks: Vec<(usize, usize)> = worlds.iter().map(|&w| (0, w)).collect();
+            let hits: Vec<Option<bool>> = worlds.iter().map(|&w| Some(w % 4 == 3)).collect();
+            ks.enter(&tasks, &hits, &mut cont, -80.0);
+            handed = n;
+        }
+        assert!(ks.unseen_kill(0));
+        assert_eq!(handed, 128);
+        assert!(
+            ks.holds(0, 32),
+            "with a kill, never more than OK_DEEP × okcheck (128 when most=32)"
+        );
+        assert!(ks.next(0, 32).is_empty());
+    }
+
+    #[test]
+    fn kill_state_values_correct_searched_and_unsearched() {
+        let mut ks = super::KillState::default();
+        let raw = vec![10.0f32, 20.0, 30.0, 40.0, 50.0];
+        ks.sync(std::slice::from_ref(&raw));
+        let mut cont = vec![raw.clone()];
+        ks.enter(
+            &[(0, 0), (0, 1)],
+            &[Some(false), Some(true)],
+            &mut cont,
+            -80.0,
+        );
+        // n=2 searched, d = (-80 - 20) / 2 = -50
+        let got = ks.values(0, -80.0);
+        assert_eq!(
+            got[0], 10.0,
+            "searched, no unseen kill keeps the race value"
+        );
+        assert_eq!(got[1], -80.0, "unseen kill is a loss");
+        assert_eq!(got[2], -20.0);
+        assert_eq!(got[3], -10.0);
+        assert_eq!(got[4], 0.0);
+        assert_eq!(cont[0], got, "enter writes the corrected line");
+    }
+
+    #[test]
+    fn kill_state_sync_takes_over_existing_values() {
+        let mut ks = super::KillState::default();
+        ks.sync(&[vec![1.0, 2.0]]);
+        let mut cont = vec![vec![1.0, 2.0]];
+        ks.enter(&[(0, 0)], &[Some(false)], &mut cont, -80.0);
+        ks.sync(&[vec![1.0, 2.0, 3.0], vec![9.0, 8.0]]);
+        assert_eq!(ks.next(0, 32), vec![1, 2]);
+        assert_eq!(ks.next(1, 32), vec![0, 1]);
+        ks.sync(&[vec![1.0]]);
+        assert_eq!(ks.next(0, 32), Vec::<usize>::new());
+        assert!(ks.seen.get(1).is_none() || ks.seen.get(1).is_some_and(|s| s.is_empty()));
     }
 }

@@ -10,15 +10,16 @@ use arena_engine::policy::SearchStats;
 use arena_engine::{
     acting_player, apply, apply_neutral, apply_plan, apply_plan_adapt, builtin_endpts_quick,
     builtin_endpts_v2, continuation_value, continuation_value_end, deal_plan_world,
-    deal_round_world, decode_engine_action, endpts_phase, from_neutral, hash, kill_det, kill_roll,
-    legal_actions, load_endpts, mix_seed, new_game, own_part, own_word, pack_end, plan_end_value,
-    planadapt_seed, planadapt_split, plans_look_world, play_quick_turn, policy_rng,
-    random_policy_json, rounds_look_world, score_continuation, score_half_turn,
-    take_count_look_adapted_calls, to_neutral, unpack_end, world, Action, AnyPolicy, AttackTarget,
-    CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction,
-    Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
-    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, END_WORLD, H0, MAX_ACTIONS,
-    MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
+    deal_round_world, decode_engine_action, endpts_phase, forced_lethal_det, from_neutral, hash,
+    kill_det, kill_roll, legal_actions, load_endpts, mix_seed, new_game, own_part, own_word,
+    pack_end, plan_end_value, plan_seed_from_decision_seed, planadapt_seed, planadapt_split,
+    plans_look_world, play_quick_turn, policy_rng, random_policy_json, rounds_look_world,
+    score_continuation, score_half_turn, take_count_look_adapted_calls, to_neutral, unpack_end,
+    world, Action, AnyPolicy, AttackTarget, CardDb, CardId, EndptsTable, First, FirstLegal,
+    GameConfig, H0Job, JobStep, LethalVerdict, NeutralAction, Phase, PlanPair, PlansExplain,
+    PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome, BUILTIN_QUICK_NAME,
+    BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, END_WORLD, H0, MAX_ACTIONS, MAX_TURNS,
+    PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -256,6 +257,36 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(!def_end_spec.contains("endsd="), "{def_end_spec}");
     assert!(!def_end_spec.contains("endnodes="), "{def_end_spec}");
     assert!(!def_end_spec.contains("endcap="), "{def_end_spec}");
+    let err = AnyPolicy::parse_spec("h0:okcheck=32").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let err = AnyPolicy::parse_spec(&format!(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},okcheck=32"
+    ))
+    .unwrap_err();
+    assert!(err.contains("okcheck needs a roundbot with pnet="), "{err}");
+    let err = AnyPolicy::parse_spec("h0:okcheck=4097").unwrap_err();
+    assert!(err.contains("okcheck"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:oknodes=0").unwrap_err();
+    assert!(err.contains("oknodes"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:oknear=41").unwrap_err();
+    assert!(err.contains("oknear"), "{err}");
+    let on_ok = parse_h0(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v5,okcheck=32,oknodes=2000,oknear=6",
+    );
+    assert_eq!(on_ok.okcheck, 32);
+    assert_eq!(on_ok.oknodes, 2000);
+    assert_eq!(on_ok.oknear, 6);
+    let printed_ok = AnyPolicy::H0(on_ok).spec();
+    assert!(printed_ok.contains("okcheck=32"), "{printed_ok}");
+    assert!(printed_ok.contains("oknodes=2000"), "{printed_ok}");
+    assert!(printed_ok.contains("oknear=6"), "{printed_ok}");
+    let def_ok = parse_h0(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v5,okcheck=0,oknodes=10000,oknear=9",
+    );
+    let def_ok_spec = AnyPolicy::H0(def_ok).spec();
+    assert!(!def_ok_spec.contains("okcheck="), "{def_ok_spec}");
+    assert!(!def_ok_spec.contains("oknodes="), "{def_ok_spec}");
+    assert!(!def_ok_spec.contains("oknear="), "{def_ok_spec}");
 }
 
 struct Case {
@@ -524,7 +555,12 @@ fn strip_follow_keys(spec: &str) -> String {
     spec.split(',')
         .filter(|p| {
             let key = p.split('=').next().unwrap_or("");
-            !key.starts_with("plan") && !key.starts_with("round") && !key.starts_with("bestof")
+            !key.starts_with("plan")
+                && !key.starts_with("round")
+                && !key.starts_with("bestof")
+                && key != "okcheck"
+                && key != "oknodes"
+                && key != "oknear"
         })
         .collect::<Vec<_>>()
         .join(",")
@@ -2178,9 +2214,10 @@ fn roundk_native_equals_job() {
 /// `cargo test --release --test h0_rounds served_strong -- --ignored`,
 /// `cargo test --release --test h0_plan_lines -- --ignored`,
 /// `cargo test --release --test h0_serve_v108 -- --ignored`.
-const SERVED_STRONG_NOW: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8";
+/// Slow job of the owner position: `okcheck_owner_position_job_agrees` (ignored in CI).
+const SERVED_STRONG_NOW: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32";
 /// `py/serve.py` `DEFAULT_MAX` (same slow-test hand-run note as `SERVED_STRONG_NOW` above).
-const SERVED_MAX_NOW: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8";
+const SERVED_MAX_NOW: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8,okcheck=32";
 
 fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
     let spec = spec.trim();
@@ -3188,6 +3225,7 @@ fn served_strong_threads_job_agree() {
     assert!(h.planfirst);
     assert_eq!(h.planvar, 1);
     assert_eq!(h.planpol, 8);
+    assert_eq!(h.okcheck, 32);
     assert!(h.planrace);
     assert_eq!(h.roundbot_path.as_deref(), Some("h0-quick-v5"));
     let mut n = 0usize;
@@ -3266,6 +3304,70 @@ fn served_hint_timing_eight() {
             "{name} 8w n={} mean={mean:.3}s longest={longest:.3}s",
             secs.len()
         );
+    }
+}
+
+/// Full / Max with and without `okcheck=32` on the same forest turns as
+/// `served_hint_timing_eight`, plus the owner position of test 3. Native
+/// `threads=8` (this machine: `nproc`).
+#[test]
+#[ignore = "8-worker Full/Max ±okcheck turn times"]
+fn okcheck_timing_eight() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    assert!(
+        forest.len() >= 8,
+        "need 8 max-speed-turns, got {}",
+        forest.len()
+    );
+    let off_strong = drop_h0_key(SERVED_STRONG_NOW, "okcheck");
+    let off_max = drop_h0_key(SERVED_MAX_NOW, "okcheck");
+    for (name, spec) in [
+        ("Full off", off_strong.as_str()),
+        ("Full okcheck=32", SERVED_STRONG_NOW),
+        ("Max off", off_max.as_str()),
+        ("Max okcheck=32", SERVED_MAX_NOW),
+    ] {
+        let mut secs = Vec::new();
+        for t in forest.iter().take(8) {
+            let path = root.join(t["path"].as_str().expect("path"));
+            let cap = load_json(&path);
+            let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+            let turn = t["turn"].as_u64().unwrap_or(0);
+            let Some(st) = replay_capture(&db, &cap, ply) else {
+                eprintln!("{name} t{turn} skip replay");
+                continue;
+            };
+            if legal_actions(&db, &st).is_empty() {
+                continue;
+            }
+            let seed = policy_seed(&cap, ply);
+            let wall = play_own_turn_wall(spec, &db, &st, seed);
+            eprintln!("{name} t{turn} ply={ply} {wall:.3}s");
+            secs.push(wall);
+        }
+        assert!(
+            secs.len() >= 4,
+            "{name}: need 4 timed turns, got {}",
+            secs.len()
+        );
+        let mean = secs.iter().sum::<f64>() / secs.len() as f64;
+        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        eprintln!(
+            "{name} 8w n={} mean={mean:.3}s longest={longest:.3}s",
+            secs.len()
+        );
+    }
+    let live = load_db();
+    let owner = owner_okcheck_case(&live);
+    for (name, spec) in [
+        ("owner Full off", off_strong.as_str()),
+        ("owner Full okcheck=32", SERVED_STRONG_NOW),
+    ] {
+        let wall = play_own_turn_wall(spec, &live, &owner.state, owner.seed);
+        eprintln!("{name} {wall:.3}s");
     }
 }
 
@@ -5387,4 +5489,373 @@ fn one_end_game_vs_continuation_times() {
             end / cont.max(1e-9)
         );
     }
+}
+
+/// Cheap string as in PR #267 (`policy_net::cheap_served_policy`): keep `depth=10` so the
+/// look actually runs. `cheap_served_now` sets `depth=1` (OnePly) and skips plans.
+fn cheap_okcheck(spec: &str) -> String {
+    patch_h0_keys(
+        spec,
+        &[
+            ("nodes", "2000"),
+            ("threads", "1"),
+            ("roundw", "16"),
+            ("plans", "8"),
+            ("planw", "4"),
+            ("planpol", "2"),
+            ("okcheck", "32"),
+        ],
+    )
+}
+
+fn f32_bits_json(v: Option<&Value>) -> Option<u32> {
+    v.and_then(|x| x.as_f64()).map(|f| (f as f32).to_bits())
+}
+
+type OkcheckFp = (
+    Option<(u32, u32, u32, u32)>,
+    Vec<(Option<String>, Option<u32>, u32, Option<u32>, u32)>,
+);
+
+fn cand_okcheck_fp(pe: &Value) -> OkcheckFp {
+    let kills = pe
+        .get("rounds")
+        .and_then(|r| r.get("kills"))
+        .and_then(|k| k.as_array())
+        .map(|a| {
+            (
+                a.first().and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+                a.get(1).and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+                a.get(2).and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+                a.get(3).and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+            )
+        });
+    let empty = Vec::new();
+    let cands = pe
+        .get("candidates")
+        .and_then(|c| c.as_array())
+        .unwrap_or(&empty)
+        .iter()
+        .map(|c| {
+            (
+                c.get("src").and_then(|s| s.as_str()).map(str::to_string),
+                f32_bits_json(c.get("round_mean")),
+                c.get("round_count").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+                f32_bits_json(c.get("end_mean")),
+                c.get("end_count").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+            )
+        })
+        .collect();
+    (kills, cands)
+}
+
+fn drive_job_explain(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+) -> (usize, Option<u32>, Option<PlansExplain>) {
+    let (mut job, mut step) =
+        H0Job::start_skip_carried(db, st, spec, seed, 0, None).unwrap_or_else(|e| panic!("{e}"));
+    job.arm_explain();
+    loop {
+        match step {
+            JobStep::Done { index, value } => {
+                let pe = job.take_explain().and_then(|r| r.plans);
+                return (index as usize, value.map(f32::to_bits), pe);
+            }
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let outs: Vec<_> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| {
+                        let wo = world(db, st, spec, seed, r, *b).expect("world");
+                        let wo: WorldOutcome =
+                            serde_json::from_str(&serde_json::to_string(&wo).expect("wo json"))
+                                .expect("wo round");
+                        wo
+                    })
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let decoded: Vec<Vec<_>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let values = eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, workers);
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+fn assert_okcheck_native_job(label: &str, spec: &str, db: &CardDb, st: &State, seed: u64) {
+    let case = Case {
+        label: label.to_string(),
+        state: st.clone(),
+        seed,
+    };
+    let t1 = decide(spec, db, &case, true, 1);
+    let th = 8u32;
+    let got = decide(spec, db, &case, true, th);
+    assert_eq!(got.idx, t1.idx, "{label} threads={th} action");
+    assert_eq!(got.value_bits, t1.value_bits, "{label} threads={th} value");
+    let pe1: Value = serde_json::from_str(t1.plans_json.as_ref().expect("explain")).expect("pe1");
+    let pe: Value = serde_json::from_str(got.plans_json.as_ref().expect("explain")).expect("pe");
+    assert_eq!(
+        cand_okcheck_fp(&pe),
+        cand_okcheck_fp(&pe1),
+        "{label} threads={th} cands/kills"
+    );
+    for w in [1u32, 8] {
+        let (idx, value, pe) = drive_job_explain(spec, db, st, seed, w);
+        assert_eq!(idx, t1.idx, "{label} job workers={w} action");
+        assert_eq!(value, t1.value_bits, "{label} job workers={w} value");
+        let pe = serde_json::to_value(pe.expect("job explain")).expect("pe json");
+        assert_eq!(
+            cand_okcheck_fp(&pe),
+            cand_okcheck_fp(&pe1),
+            "{label} job workers={w} cands/kills"
+        );
+    }
+}
+
+/// Native threads 1 = 8 and job workers 1 = 8 with `okcheck=32`.
+/// `plan_lines_positions.txt` has only four POSITION blocks, so identity uses the same
+/// recorded review fixtures as PR #267 (`collect_review`).
+#[cfg_attr(debug_assertions, ignore = "release: okcheck native = job")]
+#[test]
+fn okcheck_cheap_native_job_agree() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 40);
+    let specs = [
+        ("cheap", cheap_okcheck(SERVED_STRONG_NOW)),
+        (
+            "cheap-endw16",
+            patch_h0_keys(&cheap_okcheck(SERVED_STRONG_NOW), &[("endw", "16")]),
+        ),
+    ];
+    for (name, spec) in specs {
+        let h = parse_h0(&spec);
+        assert_eq!(h.okcheck, 32, "{name} okcheck");
+        assert_eq!(h.depth, 10, "{name} depth");
+        let mut n = 0usize;
+        for (i, case) in cases.iter().enumerate() {
+            if matches!(case.state.phase, Phase::Mulligan { .. }) {
+                continue;
+            }
+            if legal_actions(&db, &case.state).len() < 2 {
+                continue;
+            }
+            let seed = case.seed.wrapping_add(i as u64);
+            let probe = decide(
+                &spec,
+                &db,
+                &Case {
+                    label: case.label.clone(),
+                    state: case.state.clone(),
+                    seed,
+                },
+                true,
+                1,
+            );
+            let Some(js) = probe.plans_json.as_ref() else {
+                continue;
+            };
+            let pe: Value = serde_json::from_str(js).expect("pe");
+            if pe.get("rounds").is_none() {
+                continue;
+            }
+            n += 1;
+            assert_okcheck_native_job(
+                &format!("{name} {}", case.label),
+                &spec,
+                &db,
+                &case.state,
+                seed,
+            );
+            if n >= 10 {
+                break;
+            }
+        }
+        assert!(n >= 10, "{name}: need 10 recorded positions, got {n}");
+    }
+}
+
+fn owner_okcheck_case(db: &CardDb) -> Case {
+    let path = crate_dir().join("tests/data/okcheck_owner.json");
+    let cap = load_json(&path);
+    let human = match cap["humanSide"].as_str() {
+        Some("b") | Some("B") => PlayerId::B,
+        _ => PlayerId::A,
+    };
+    let bot = human.opponent();
+    let n_actions = cap["actions"].as_array().expect("actions").len();
+    let mut last_ok = 0usize;
+    let mut mains = Vec::new();
+    for ply in 0..=n_actions {
+        let Some(st) = replay_capture(db, &cap, ply) else {
+            continue;
+        };
+        last_ok = ply;
+        if matches!(st.phase, Phase::Main) && acting_player(&st) == bot {
+            mains.push((ply, st.turn));
+            if st.turn == 9 {
+                return Case {
+                    label: format!("owner-t9-ply{ply}"),
+                    state: st,
+                    seed: 5,
+                };
+            }
+        }
+    }
+    panic!(
+        "owner fixture: no main-phase bot decision in turn 9 (last_ok_ply={last_ok}/{n_actions}, bot_mains={mains:?})"
+    );
+}
+
+fn chosen_plan_actions(db: &CardDb, origin: &State, pe: &Value) -> Vec<Action> {
+    let me = acting_player(origin);
+    let mut walk = origin.clone();
+    let mut acts = Vec::new();
+    let chosen = pe.get("chosen").and_then(|c| c.as_u64()).unwrap_or(0) as usize;
+    let actions = pe
+        .get("candidates")
+        .and_then(|c| c.as_array())
+        .and_then(|c| c.get(chosen))
+        .and_then(|c| c.get("actions"))
+        .cloned()
+        .unwrap_or(Value::Array(Vec::new()));
+    let neus: Vec<NeutralAction> = serde_json::from_value(actions).expect("chosen plan actions");
+    for neu in &neus {
+        let Some(a) = from_neutral(&walk, neu) else {
+            break;
+        };
+        let _ = apply(db, &mut walk, a.clone());
+        acts.push(a);
+        if acting_player(&walk) != me {
+            break;
+        }
+    }
+    acts
+}
+
+fn unseen_forced_kills(
+    db: &CardDb,
+    h: &H0,
+    origin: &State,
+    plan: &[Action],
+    deal_seed: u64,
+    worlds: u32,
+) -> u32 {
+    let me = acting_player(origin);
+    let mut n = 0u32;
+    for w in 0..worlds {
+        let mut pos = deal_round_world(h, origin, me, deal_seed, w, None);
+        apply_plan(db, &mut pos, plan, me, false);
+        if pos.winner.is_some() || matches!(pos.phase, Phase::Terminal) {
+            continue;
+        }
+        if acting_player(&pos) == me {
+            continue;
+        }
+        if matches!(
+            forced_lethal_det(db, &pos, 30_000),
+            LethalVerdict::Lethal { .. }
+        ) {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// Owner's game: without `okcheck` the race plays a line with a certain enemy
+/// kill in most dealt worlds; with `okcheck=32` it does not.
+/// Slow job (workers=8) is ignored in CI when it exceeds ~60 s; see
+/// `SERVED_STRONG_NOW`.
+#[cfg_attr(debug_assertions, ignore = "release: owner okcheck Full strength")]
+#[test]
+fn okcheck_owner_position_avoids_certain_kill() {
+    let db = load_db();
+    let case = owner_okcheck_case(&db);
+    let off = drop_h0_key(SERVED_STRONG_NOW, "okcheck");
+    let on = patch_h0_keys(SERVED_STRONG_NOW, &[("okcheck", "32")]);
+    let d_off = decide(&off, &db, &case, true, 8);
+    let pe_off: Value =
+        serde_json::from_str(d_off.plans_json.as_ref().expect("explain")).expect("pe off");
+    let plan_off = chosen_plan_actions(&db, &case.state, &pe_off);
+    let h_off = parse_h0(&off);
+    let other = plan_seed_from_decision_seed(case.seed).wrapping_add(1);
+    let n_off = unseen_forced_kills(&db, &h_off, &case.state, &plan_off, other, 32);
+    assert!(
+        n_off >= 28,
+        "{} without okcheck: certain kill in {n_off}/32 worlds (want ≥28)",
+        case.label
+    );
+
+    let d_on = decide(&on, &db, &case, true, 8);
+    let pe_on: Value =
+        serde_json::from_str(d_on.plans_json.as_ref().expect("explain")).expect("pe on");
+    let plan_on = chosen_plan_actions(&db, &case.state, &pe_on);
+    let h_on = parse_h0(&on);
+    let n_on = unseen_forced_kills(&db, &h_on, &case.state, &plan_on, other, 32);
+    assert!(
+        n_on <= 1,
+        "{} with okcheck=32: certain kill in {n_on}/32 worlds (want ≤1)",
+        case.label
+    );
+
+    let mut h_sab = parse_h0(&on);
+    h_sab.okcheck_sabotage_never = true;
+    h_sab.threads = 8;
+    h_sab.arm_explain();
+    let legal = legal_actions(&db, &case.state);
+    let mut rng = policy_rng(case.seed);
+    let _ = h_sab.choose(&db, &case.state, &legal, &mut rng);
+    let pe_sab = serde_json::to_value(
+        h_sab
+            .take_explain()
+            .and_then(|r| r.plans)
+            .expect("sabotage explain"),
+    )
+    .expect("sabotage json");
+    let plan_sab = chosen_plan_actions(&db, &case.state, &pe_sab);
+    let n_sab = unseen_forced_kills(&db, &h_sab, &case.state, &plan_sab, other, 32);
+    assert!(
+        n_sab >= 28,
+        "{} sabotage never-kill: certain kill in {n_sab}/32 (want ≥28 so the switch is live)",
+        case.label
+    );
+}
+
+#[test]
+#[ignore = "slow job: owner okcheck Full strength, workers 8"]
+fn okcheck_owner_position_job_agrees() {
+    let db = load_db();
+    let case = owner_okcheck_case(&db);
+    let spec = patch_h0_keys(SERVED_STRONG_NOW, &[("okcheck", "32")]);
+    assert_okcheck_native_job(&case.label, &spec, &db, &case.state, case.seed);
 }

@@ -168,6 +168,15 @@ def test_parse_rounds_keys(root):
     with pytest.raises(Exception, match="roundavg"):
         arena.Bot("h0:roundavg=4-3")
     with pytest.raises(Exception, match="rounds|plans"):
+        arena.Bot("h0:okcheck=32")
+    with pytest.raises(Exception, match="okcheck needs a roundbot with pnet="):
+        arena.Bot(
+            "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+            "roundbot=h0-quick-v1,okcheck=32"
+        )
+    with pytest.raises(Exception, match="okcheck"):
+        arena.Bot("h0:okcheck=4097")
+    with pytest.raises(Exception, match="rounds|plans"):
         arena.Bot("h0:endw=64")
     with pytest.raises(Exception, match="endw"):
         arena.Bot("h0:endw=4097")

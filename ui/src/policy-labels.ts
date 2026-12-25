@@ -63,6 +63,12 @@ export const FORMER_SERVED_STRONG_PLANS =
 /** Spec served as Max with more plans / hand-v2 / h0-quick-v4 until the policy-network race. */
 export const FORMER_SERVED_MAX_PLANS =
   "h0:nodes=1024000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=192,roundp=32,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundk=2.2,roundline=1,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v4";
+/** Spec served as Full strength with the policy-network race until the kill check. */
+export const FORMER_SERVED_STRONG_RACE =
+  "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8";
+/** Spec served as Max with the policy-network race until the kill check. */
+export const FORMER_SERVED_MAX_RACE =
+  "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
@@ -81,7 +87,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_STRONG_ROUNDS ||
     stored === FORMER_SERVED_STRONG_V107 ||
     stored === FORMER_SERVED_STRONG_V108 ||
-    stored === FORMER_SERVED_STRONG_PLANS
+    stored === FORMER_SERVED_STRONG_PLANS ||
+    stored === FORMER_SERVED_STRONG_RACE
   ) {
     return servedStrong;
   }
@@ -91,7 +98,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_MAX_ROUNDS ||
     stored === FORMER_SERVED_MAX_V107 ||
     stored === FORMER_SERVED_MAX_V108 ||
-    stored === FORMER_SERVED_MAX_PLANS
+    stored === FORMER_SERVED_MAX_PLANS ||
+    stored === FORMER_SERVED_MAX_RACE
   ) {
     return servedMax;
   }
@@ -177,6 +185,9 @@ const PLAN_FOLLOW_KEYS = new Set([
   "planbot",
   "roundline",
   "roundbot",
+  "okcheck",
+  "oknodes",
+  "oknear",
 ]);
 
 /** Drop `bestof*` / `plans*` / `rounds*` so a fallback stays a plain search. Same keys as `py/serve.py`. */

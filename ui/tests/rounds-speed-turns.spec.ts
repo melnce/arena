@@ -6,8 +6,10 @@ import { expect, test } from "@playwright/test";
 import {
   FORMER_SERVED_MAX_BESTOF,
   FORMER_SERVED_MAX_PLANS,
+  FORMER_SERVED_MAX_RACE,
   FORMER_SERVED_STRONG_OCUT,
   FORMER_SERVED_STRONG_PLANS,
+  FORMER_SERVED_STRONG_RACE,
 } from "../src/policy-labels.ts";
 import { bodyFromLog, readServeSpecs } from "./pool-determinism-helpers.ts";
 
@@ -435,6 +437,82 @@ test("X36 8-worker Full/Max times: former plans vs policy-net race", async ({ pa
     const line = `${row.name.padEnd(12)}  ${mean.toFixed(3)} / ${longest.toFixed(3)}  ${perTurn}  serial=${((100 * serialMs) / den).toFixed(0)}% worlds=${((100 * worldsMs) / den).toFixed(0)}% look=${((100 * lookMs) / den).toFixed(0)}% rounds=${((100 * roundsMs) / den).toFixed(0)}% end=${((100 * endMs) / den).toFixed(0)}% residual=${((100 * residual) / den).toFixed(0)}%`;
     lines.push(line);
     fs.writeFileSync(X36_TABLE, lines.join("\n") + "\n");
+    console.log(line);
+  }
+  console.log(lines.join("\n"));
+});
+
+const okcheckTimes = process.env.OKCHECK_TIMES === "1";
+const OKCHECK_TABLE = "/tmp/okcheck-times/table.txt";
+const OKCHECK_LOG = "/tmp/okcheck-times/rows.jsonl";
+
+test("okcheck ± browser 8-worker times (Full/Max)", async ({ page }) => {
+  test.skip(!okcheckTimes, "set OKCHECK_TIMES=1");
+  test.setTimeout(14_400_000);
+  const { strong, max } = readServeSpecs();
+  const rows: Array<{ name: string; policy: string }> = [
+    { name: "Full off", policy: FORMER_SERVED_STRONG_RACE },
+    { name: "Full on", policy: strong },
+    { name: "Max off", policy: FORMER_SERVED_MAX_RACE },
+    { name: "Max on", policy: max },
+  ].filter((row) => {
+    const want = process.env.OKCHECK_SPECS;
+    if (!want) return true;
+    return want
+      .split(",")
+      .map((s) => s.trim())
+      .includes(row.name);
+  });
+  const sample = loadTurns()
+    .map((t) => ({ t, cap: loadCap(t) }))
+    .filter((x): x is { t: Turn; cap: NonNullable<ReturnType<typeof loadCap>> } => x.cap != null)
+    .slice(0, 8);
+  expect(sample.length, "need 8 max-speed-turns captures").toBeGreaterThanOrEqual(8);
+  fs.mkdirSync("/tmp/okcheck-times", { recursive: true });
+  fs.writeFileSync(OKCHECK_LOG, "");
+  const lines: string[] = [
+    `okcheck browser 8w (${sample.length} forest turns, nproc=${os.cpus().length}): s/turn mean/longest`,
+  ];
+  await bootLive(page, 8);
+  await page.evaluate(() => {
+    window.__arena!.resetMaxTurnGuard();
+    const t0 = Date.now();
+    window.__arena!.setMaxTurnGuardClock(() => t0);
+  });
+  for (const row of rows) {
+    const secs: number[] = [];
+    for (const { t, cap } of sample) {
+      const pos = {
+        seed: String(cap.seed),
+        deckA: cap.deckA,
+        deckB: cap.deckB,
+        first: cap.first,
+        actions: (cap.actions as unknown[]).slice(0, t.start_ply),
+        botSeed: botSeedAtPly(cap, t.bot, t.start_ply),
+      };
+      const body = await bodyFromLog(page, pos);
+      const out = await page.evaluate(
+        async ({ body: b, policy: pol, seed, side }) => {
+          const t0 = performance.now();
+          const played = await window.__arena!.benchPlayBotTurn(b, pol, seed, 8, side);
+          return { ms: performance.now() - t0, n: played.decisions.length };
+        },
+        { body, policy: row.policy, seed: pos.botSeed, side: t.bot },
+      );
+      expect(out.n, `${row.name} ${t.path} t${t.turn} decisions`).toBeGreaterThan(0);
+      const s = out.ms / 1000;
+      secs.push(s);
+      fs.appendFileSync(
+        OKCHECK_LOG,
+        JSON.stringify({ spec: row.name, path: t.path, turn: t.turn, decisions: out.n, s }) + "\n",
+      );
+      console.log(`${row.name} t${t.turn} ${out.n}ply ${s.toFixed(3)}s`);
+    }
+    const mean = secs.reduce((a, b) => a + b, 0) / secs.length;
+    const longest = Math.max(...secs);
+    const line = `${row.name.padEnd(12)}  mean=${mean.toFixed(3)}s longest=${longest.toFixed(3)}s`;
+    lines.push(line);
+    fs.writeFileSync(OKCHECK_TABLE, lines.join("\n") + "\n");
     console.log(line);
   }
   console.log(lines.join("\n"));

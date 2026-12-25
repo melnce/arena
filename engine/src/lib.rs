@@ -102,8 +102,8 @@ pub use policy::{
     rollout_spec, rounds_look_world, score_continuation, score_half_turn, strip_bestof_keys,
     take_count_look_adapted_calls, unpack_end, BestofCounters, BestofHost, BestofOutcome,
     PlanCandExplain, PlanPair, PlanTask, PlansExplain, PlansHost, PlansHostOutcome,
-    RoundsEndExplain, RoundsExplain, END_WORLD, JUDGE_DEAL_SEED_SALT, PLANADAPT_LOOK_SALT,
-    PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
+    RoundsEndExplain, RoundsExplain, END_WORLD, JUDGE_DEAL_SEED_SALT, KILL_WORLD,
+    PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{

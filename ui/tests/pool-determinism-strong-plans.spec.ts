@@ -117,6 +117,7 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("planvarp=8");
   expect(served).toContain("planbot=h0-quick-v5");
   expect(served).toContain("planpol=8");
+  expect(served).toContain("okcheck=32");
   expect(served).toContain("planrace=1");
   expect(served.includes("planadapt")).toBe(false);
   expect(served.includes(".json")).toBe(false);
