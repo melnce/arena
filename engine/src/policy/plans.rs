@@ -21,9 +21,8 @@ use crate::policy::xrules::filter_cand_xrules_drops;
 use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 use crate::trace::NeutralAction;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 #[allow(dead_code)]
 pub const DEFAULT_PLANW: u32 = 24;
@@ -2448,12 +2447,16 @@ pub fn cached_h0(spec: &str) -> Result<H0, String> {
     })
 }
 
-static COUNT_LOOK_ADAPTED_CALLS: AtomicU32 = AtomicU32::new(0);
+thread_local! {
+    /// Per-thread: cargo test runs this file's tests side by side; a process-wide
+    /// count would include other tests that arm explain with `planadapt=1`.
+    static COUNT_LOOK_ADAPTED_CALLS: Cell<u32> = const { Cell::new(0) };
+}
 
 /// Test hook: how many times the job/pool host replayed look worlds for `adapted`.
 #[doc(hidden)]
 pub fn take_count_look_adapted_calls() -> u32 {
-    COUNT_LOOK_ADAPTED_CALLS.swap(0, Ordering::Relaxed)
+    COUNT_LOOK_ADAPTED_CALLS.with(|c| c.replace(0))
 }
 
 fn count_look_adapted(
@@ -2465,7 +2468,7 @@ fn count_look_adapted(
     plan_seed: u64,
     counts: &[u32],
 ) -> Vec<u32> {
-    COUNT_LOOK_ADAPTED_CALLS.fetch_add(1, Ordering::Relaxed);
+    COUNT_LOOK_ADAPTED_CALLS.with(|c| c.set(c.get() + 1));
     if !h.planadapt {
         return vec![0; cands.len()];
     }
