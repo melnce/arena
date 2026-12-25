@@ -2,7 +2,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use super::super::{
-    root_agg_spread, search_world, useful_action, Deal, SearchStats, WorldSearchResult, H0,
+    root_agg_spread, search_or_draw_world, useful_action, Deal, SearchStats, WorldSearchResult, H0,
 };
 use super::bestof::{bot_plan_view_key, mix_seed, own_turn_bot_decision};
 use super::planvar;
@@ -43,6 +43,7 @@ pub(crate) enum PlanSrc {
     Search,
     Bonus,
     First,
+    Pol,
     Var(u8),
     Carried,
 }
@@ -53,6 +54,7 @@ impl PlanSrc {
             Self::Search => "search",
             Self::Bonus => "bonus",
             Self::First => "first",
+            Self::Pol => "pol",
             Self::Var(1) => "var1",
             Self::Var(2) => "var2",
             Self::Var(3) => "var3",
@@ -846,7 +848,7 @@ fn legal_index(legal: &[Action], a: &Action) -> Option<usize> {
 }
 
 fn lines_on(h: &H0) -> bool {
-    h.planfirst || h.planbonus || h.planvar > 0
+    h.planfirst || h.planbonus || h.planvar > 0 || h.planpol > 0
 }
 
 fn plan_quick(h: &H0) -> Option<&H0> {
@@ -963,6 +965,41 @@ fn planfirst_cands(
     out
 }
 
+fn planpol_cands(h: &H0, db: &CardDb, origin: &State, me: PlayerId, plan_seed: u64) -> Vec<Cand> {
+    let mut out: Vec<Cand> = Vec::new();
+    let Some(bot) = plan_quick(h).filter(|_| h.planpol > 0) else {
+        return out;
+    };
+    for w in 0..h.planpol {
+        // Own worlds: a line must not be judged in the world it was drawn in.
+        let root = deal_plan_world(h, origin, me, plan_seed, 5000 + w, None, false, None, None);
+        let lines = super::super::psearch::draw_lines(
+            bot,
+            db,
+            &root,
+            me,
+            h.planpolk,
+            mix_seed(plan_seed, 0x7100 + u64::from(w)),
+        );
+        for (_, actions) in lines.into_iter().take(h.planpoln as usize) {
+            if out.iter().any(|c| c.actions == actions) {
+                continue;
+            }
+            out.push(Cand {
+                score: 0.0,
+                j: usize::MAX,
+                r: u32::MAX,
+                worlds: 0,
+                actions,
+                carried: false,
+                src: PlanSrc::Pol,
+                parent: None,
+            });
+        }
+    }
+    out
+}
+
 fn bonus_cands(
     h: &H0,
     db: &CardDb,
@@ -1021,23 +1058,17 @@ fn bonus_cands(
     let n_roots = roots.len();
     let run_world = |r: usize| {
         let world_budget = base + if (r as u32) < extra { 1 } else { 0 };
-        search_world(
+        search_or_draw_world(
+            h,
             db,
             &roots[r],
             r,
             world_budget.max(1),
             &subset,
             me,
-            h.depth,
-            h.beam,
-            h.tt,
-            h.info,
             eval,
             h.odepth,
             h.obeam,
-            h.fusemacro,
-            h.horizon,
-            h.hres,
             false,
             true,
         )
@@ -1905,6 +1936,7 @@ pub(super) fn after_search(
             search_states,
         ));
         built.extend(planfirst_cands(h, db, state, me, legal, plan_seed));
+        built.extend(planpol_cands(h, db, state, me, plan_seed));
     }
     let (mut cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {
@@ -2576,6 +2608,7 @@ pub(super) fn begin_job_look(
             search_states,
         ));
         built.extend(planfirst_cands(h, db, state, me, legal, plan_seed));
+        built.extend(planpol_cands(h, db, state, me, plan_seed));
     }
     let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
     if cands.is_empty() {

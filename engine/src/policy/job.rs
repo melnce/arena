@@ -30,7 +30,7 @@ use super::try_take_kill_parallel;
 
 use super::{
     all_cands_lost, consensus_lethal, finite, kill_det_on_roots, kill_roll_on_roots, line_key,
-    one_ply, own_fuse_partners, root_agg, root_agg_spread, search_own, search_world,
+    one_ply, own_fuse_partners, root_agg, root_agg_spread, search_or_draw_world, search_own,
     tie_set_search, try_apply_legal, try_holdback_resample, try_holdback_trade, try_lost_rerank,
     try_take_kill, useful_action, Alloc, Deal, Info, PairCut, SearchStats, WorldSearchResult, H0,
 };
@@ -681,23 +681,17 @@ pub(super) fn run_h0_decision_mode(
                 world_results.reserve(roots.len());
                 let run_world = |r: usize| {
                     let world_budget = base + if (r as u32) < extra { 1 } else { 0 };
-                    search_world(
+                    search_or_draw_world(
+                        h,
                         db,
                         &roots[r],
                         r,
                         world_budget,
                         &subset,
                         me,
-                        h.depth,
-                        h.beam,
-                        h.tt,
-                        h.info,
                         eval,
                         odepth,
                         obeam,
-                        h.fusemacro,
-                        h.horizon,
-                        h.hres,
                         recording,
                         h.keep_world_plans(),
                     )
@@ -899,7 +893,7 @@ pub(super) fn run_h0_decision_mode(
                 }
             }
             let pairs_skipped_add = if nodes_after_lethal < h.node_cap {
-                total_pairs - attempted
+                total_pairs.saturating_sub(attempted)
             } else {
                 0
             };
@@ -1580,23 +1574,17 @@ pub fn world_skip(
     }
     let root_vocab = h.root_vocab(state);
     let eval = h.evaluator(db, &root_vocab);
-    let wr = search_world(
+    let wr = search_or_draw_world(
+        &h,
         db,
         &prep.roots[r],
         r,
         budget,
         &prep.subset,
         prep.me,
-        h.depth,
-        h.beam,
-        h.tt,
-        h.info,
         eval,
         h.odepth,
         h.obeam,
-        h.fusemacro,
-        h.horizon,
-        h.hres,
         h.explain_armed,
         h.keep_world_plans(),
     );
@@ -2044,7 +2032,7 @@ impl H0Job {
         let nodes = self.nodes_after_lethal + world_nodes_sum;
         let total_pairs = u64::from(self.k) * subset_len as u64;
         let pairs_skipped_add = if self.nodes_after_lethal < h.node_cap {
-            total_pairs - attempted
+            total_pairs.saturating_sub(attempted)
         } else {
             0
         };

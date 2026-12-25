@@ -85,10 +85,18 @@ def test_parse_rounds_keys(root):
     assert "planvar=" not in off_spec
     assert "planrace=" not in off_spec
     assert "planbot=" not in off_spec
+    assert "planpol=" not in off_spec
     with pytest.raises(Exception, match="planvar"):
         arena.Bot(
             "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
             "roundbot=h0-quick-v1,planrace=1"
+        )
+    with pytest.raises(Exception, match="planpol"):
+        arena.Bot("h0:planpol=33")
+    with pytest.raises(Exception, match="pnet"):
+        arena.Bot(
+            "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+            "roundbot=h0-quick-v1,planpol=2"
         )
     with pytest.raises(Exception, match="rounds"):
         arena.Bot("h0:roundk=2.2")

@@ -416,6 +416,62 @@ impl GameInner {
         serde_json::to_string(&to_neutral(&self.state, &legal[idx])).map_err(|e| e.to_string())
     }
 
+    /// Inject a JSON policy model into an h0 spec (no filesystem). Used for
+    /// `planpol` / `pnet`+`plans` wasm identity; the job protocol cannot carry a file.
+    pub fn pnet_inject_choose(
+        &self,
+        model_json: &str,
+        spec: &str,
+        seed: u64,
+        pk: u32,
+        planpol: u32,
+        planpoln: u32,
+        planpolk: u32,
+    ) -> Result<String, String> {
+        let net = PolicyNet::from_json(model_json)?;
+        let mut h = parse_h0_policy(spec)?;
+        h.pnet = Some(net.clone());
+        h.pnet_path = Some("<json>".into());
+        if pk > 0 {
+            h.pk = pk;
+        }
+        if planpol > 0 {
+            h.planpol = planpol;
+            if planpoln > 0 {
+                h.planpoln = planpoln;
+            }
+            if planpolk > 0 {
+                h.planpolk = planpolk;
+            }
+            if let Some(bot) = h.planbot.as_mut() {
+                bot.pnet = Some(net.clone());
+                bot.pnet_path = Some("<json>".into());
+            }
+            if let Some(bot) = h.roundbot.as_mut() {
+                bot.pnet = Some(net.clone());
+                bot.pnet_path = Some("<json>".into());
+            }
+        }
+        let legal = legal_actions(self.db, &self.state);
+        if legal.is_empty() {
+            return Err("no legal actions".into());
+        }
+        let mut rng = policy_rng(seed);
+        let idx = Policy::choose(&mut h, self.db, &self.state, &legal, &mut rng);
+        if idx >= legal.len() {
+            return Err(format!("pnet chose {idx} past legal_len={}", legal.len()));
+        }
+        let action = serde_json::to_value(to_neutral(&self.state, &legal[idx]))
+            .map_err(|e| e.to_string())?;
+        let value = h
+            .last_value
+            .filter(|v| v.is_finite())
+            .map(serde_json::Value::from)
+            .unwrap_or(serde_json::Value::Null);
+        serde_json::to_string(&serde_json::json!({ "action": action, "value": value }))
+            .map_err(|e| e.to_string())
+    }
+
     pub fn hand_info(&self, player: &str) -> Result<String, String> {
         let who = parse_player(player)?;
         serde_json::to_string(&hand_info(self.db, &self.state, who)).map_err(|e| e.to_string())

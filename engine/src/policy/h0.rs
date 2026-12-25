@@ -1604,6 +1604,12 @@ pub struct H0 {
     pub planfirst: bool,
     /// Extra plans: a second search after `BonusPp` (`0` = off).
     pub planbonus: bool,
+    /// Dealt worlds in which policy-network lines are drawn (`planpol=`; 0 = off).
+    pub planpol: u32,
+    /// Best lines taken from each `planpol` world (`planpoln=`; default 6).
+    pub planpoln: u32,
+    /// Turns drawn in each `planpol` world (`planpolk=`; default 32).
+    pub planpolk: u32,
     /// After rounds, this many generations of one-step-away lines (`0`–`4`, default `0`).
     pub planvar: u32,
     /// How many top plans seed each `planvar` generation. Default `1`.
@@ -1794,6 +1800,9 @@ impl Default for H0 {
             planadapt: false,
             planfirst: false,
             planbonus: false,
+            planpol: 0,
+            planpoln: 6,
+            planpolk: 32,
             planvar: 0,
             planvarof: 1,
             planvarp: 24,
@@ -2402,7 +2411,7 @@ impl Policy for H0 {
         legal: &[Action],
         rng: &mut Xoshiro256ss,
     ) -> usize {
-        if self.pnet.is_some() {
+        if self.pnet.is_some() && self.plans == 0 {
             return psearch::choose(self, db, state, legal, rng);
         }
         self::job::choose_sync(self, db, state, legal, rng)
@@ -2872,6 +2881,47 @@ struct WorldSearchResult {
     skipped_worlds: u64,
     explain: Vec<Vec<WorldRecord>>,
     plan_pvs: Vec<Option<Vec<Action>>>,
+}
+
+/// Search one dealt world, or draw `pk` turns in it when `pnet` is set on a `plans>`0 bot.
+#[allow(clippy::too_many_arguments)]
+fn search_or_draw_world(
+    h: &H0,
+    db: &CardDb,
+    root: &State,
+    r: usize,
+    world_budget: u32,
+    subset: &[Action],
+    me: PlayerId,
+    eval: Evaluator<'_>,
+    odepth: u32,
+    obeam: usize,
+    recording: bool,
+    keep_plans: bool,
+) -> WorldSearchResult {
+    if h.pnet.is_some() && h.plans > 0 {
+        return psearch::draw_world(h, db, root, r, subset, me);
+    }
+    search_world(
+        db,
+        root,
+        r,
+        world_budget,
+        subset,
+        me,
+        h.depth,
+        h.beam,
+        h.tt,
+        h.info,
+        eval,
+        odepth,
+        obeam,
+        h.fusemacro,
+        h.horizon,
+        h.hres,
+        recording,
+        keep_plans,
+    )
 }
 
 fn fair_world_pair_cap(remaining: u32, pairs_left: usize, nodes_so_far: u32, hard_cap: u32) -> u32 {

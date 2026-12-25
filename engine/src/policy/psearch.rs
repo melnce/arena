@@ -16,7 +16,8 @@ use crate::rng::Xoshiro256ss;
 use crate::state::{Phase, State};
 
 use super::{
-    bot_turn_still_active, reset_eval_scratch, try_take_kill, useful_action, Deal, Info, H0,
+    bot_turn_still_active, reset_eval_scratch, try_take_kill, useful_action, Deal, Info,
+    SearchStats, WorldSearchResult, H0,
 };
 
 const MAX_WALK: u32 = 60;
@@ -204,8 +205,9 @@ pub(super) fn choose(
     }
 
     let last = h.pnet_last;
+    let vocab = h.root_vocab(&root_state);
     let mut nodes: Vec<Node> = Vec::new();
-    let root_id = make_node(&net, db, root_state, me, last, h.ptemp);
+    let root_id = make_node(&net, db, root_state, me, last, h, &vocab);
     nodes.push(root_id);
 
     let pk = h.pk.max(1);
@@ -223,7 +225,7 @@ pub(super) fn choose(
             break;
         }
         let greedy = walk == 0;
-        let (line, value) = walk_once(&mut nodes, 0, greedy, rng, &net, db, h, me);
+        let (line, value, _) = walk_once(&mut nodes, 0, greedy, rng, &net, db, h, me, &vocab);
         n_drawn += 1;
         if value > best_v {
             best_v = value;
@@ -269,10 +271,23 @@ fn make_node(
     state: State,
     me: PlayerId,
     last: u32,
-    ptemp: f32,
+    h: &H0,
+    vocab: &[crate::card::CardId],
 ) -> Node {
-    let legal = legal_actions(db, &state);
-    let (logits, _rows, legal_ix, actions) = net.unique_rows(db, &state, me, last, &legal);
+    let ptemp = h.ptemp;
+    let mut legal = legal_actions(db, &state);
+    // As at the root of every search: never switch the bonus point off again, no fusion without effect.
+    if legal.len() > 1 {
+        let keep: Vec<usize> = (0..legal.len())
+            .filter(|&i| useful_action(&state, me, &legal[i], h.bpp1, h.bpp2))
+            .collect();
+        let (keep, _) = filter_cand_fuseguard(db, &state, me, h.fuseguard, &legal, keep);
+        if !keep.is_empty() && keep.len() < legal.len() {
+            legal = keep.into_iter().map(|i| legal[i].clone()).collect();
+        }
+    }
+    let (logits, _rows, legal_ix, actions) =
+        net.unique_rows_vocab(db, &state, me, last, &legal, vocab);
     let p = softmax(&logits, ptemp);
     let n = actions.len();
     Node {
@@ -305,6 +320,12 @@ fn softmax(logits: &[f32], temp: f32) -> Vec<f32> {
     p
 }
 
+fn turn_over(state: &State, me: PlayerId) -> bool {
+    !bot_turn_still_active(state, me)
+        || state.winner.is_some()
+        || matches!(state.phase, Phase::Terminal)
+}
+
 fn walk_once(
     nodes: &mut Vec<Node>,
     root: usize,
@@ -314,7 +335,8 @@ fn walk_once(
     db: &CardDb,
     h: &H0,
     me: PlayerId,
-) -> (Vec<Action>, f32) {
+    vocab: &[crate::card::CardId],
+) -> (Vec<Action>, f32, bool) {
     let mut path: Vec<(usize, usize)> = Vec::new();
     let mut node = root;
     let mut line: Vec<Action> = Vec::new();
@@ -355,35 +377,141 @@ fn walk_once(
             if apply_known_legal(db, &mut next, a).is_err() {
                 break;
             }
-            let over = !bot_turn_still_active(&next, me)
-                || next.winner.is_some()
-                || matches!(next.phase, Phase::Terminal)
-                || steps >= MAX_WALK;
+            let finished = turn_over(&next, me);
+            let over = finished || steps >= MAX_WALK;
             if over {
                 let v = h.pnet_turn_value(db, &nodes[root].state, &next, me);
                 bubble_r(nodes, &path);
-                return (line, v);
+                return (line, v, finished);
             }
-            let child = make_node(net, db, next, me, last, h.ptemp);
+            let child = make_node(net, db, next, me, last, h, vocab);
             let id = nodes.len();
             nodes[node].children[j] = Some(id);
             nodes.push(child);
             node = id;
             continue;
         }
-        let over = !bot_turn_still_active(&nodes[node].state, me)
-            || nodes[node].state.winner.is_some()
-            || matches!(nodes[node].state.phase, Phase::Terminal)
-            || steps >= MAX_WALK;
+        let finished = turn_over(&nodes[node].state, me);
+        let over = finished || steps >= MAX_WALK;
         if over {
             let v = h.pnet_turn_value(db, &nodes[root].state, &nodes[node].state, me);
             bubble_r(nodes, &path);
-            return (line, v);
+            return (line, v, finished);
         }
     }
+    let finished = turn_over(&nodes[node].state, me);
     let v = h.pnet_turn_value(db, &nodes[root].state, &nodes[node].state, me);
     bubble_r(nodes, &path);
-    (line, v)
+    (line, v, finished)
+}
+
+/// Walks of `choose` in a given world: finished turns with their values, best first (stable).
+/// A line that ends the game counts; a line without `EndTurn` that hit the 60-action limit is left out.
+pub(super) fn draw_lines(
+    bot: &H0,
+    db: &CardDb,
+    root: &State,
+    me: PlayerId,
+    k: u32,
+    seed: u64,
+) -> Vec<(f32, Vec<Action>)> {
+    let Some(net) = bot.pnet.clone() else {
+        return Vec::new();
+    };
+    let mut rng = Xoshiro256ss::from_seed(seed);
+    let vocab = bot.root_vocab(root);
+    let mut nodes: Vec<Node> = vec![make_node(&net, db, root.clone(), me, 0, bot, &vocab)];
+    let mut out: Vec<(f32, Vec<Action>)> = Vec::new();
+    for walk in 0..k.max(1) {
+        let mass: f32 = nodes[0]
+            .p
+            .iter()
+            .zip(nodes[0].r.iter())
+            .map(|(p, r)| p * r)
+            .sum();
+        if mass < MASS_EPS {
+            break;
+        }
+        let (line, value, finished) = walk_once(
+            &mut nodes,
+            0,
+            walk == 0,
+            &mut rng,
+            &net,
+            db,
+            bot,
+            me,
+            &vocab,
+        );
+        if finished && !line.is_empty() {
+            out.push((value, line));
+        }
+    }
+    out.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    out
+}
+
+/// The drawn turns of one dealt world in the form of `search_world`:
+/// for every first action the finished turn with the best value.
+pub(super) fn draw_world(
+    h: &H0,
+    db: &CardDb,
+    root: &State,
+    r: usize,
+    subset: &[Action],
+    me: PlayerId,
+) -> WorldSearchResult {
+    let n_cand = subset.len();
+    let mut out = WorldSearchResult {
+        r,
+        acc: vec![0.0; n_cand],
+        n: vec![0; n_cand],
+        worst: vec![f32::INFINITY; n_cand],
+        best: vec![f32::NEG_INFINITY; n_cand],
+        nodes_spent: 0,
+        stats: SearchStats::default(),
+        attempted: 0,
+        skipped_worlds: 0,
+        explain: Vec::new(),
+        plan_pvs: vec![None; n_cand],
+    };
+    let net = h.pnet.clone().expect("pnet");
+    let mut rng = Xoshiro256ss::from_seed(
+        crate::snapshot::hash(root) ^ (r as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15),
+    );
+    let vocab = h.root_vocab(root);
+    let mut nodes: Vec<Node> = vec![make_node(&net, db, root.clone(), me, 0, h, &vocab)];
+    for walk in 0..h.pk.max(1) {
+        let mass: f32 = nodes[0]
+            .p
+            .iter()
+            .zip(nodes[0].r.iter())
+            .map(|(p, r)| p * r)
+            .sum();
+        if mass < MASS_EPS {
+            break;
+        }
+        let (line, value, finished) =
+            walk_once(&mut nodes, 0, walk == 0, &mut rng, &net, db, h, me, &vocab);
+        if !finished {
+            continue;
+        }
+        let Some(first) = line.first() else { break };
+        let Some(j) = subset.iter().position(|a| a == first) else {
+            continue;
+        };
+        let v = value.clamp(-h.wv, h.wv);
+        out.attempted += 1;
+        if v > out.best[j] {
+            out.acc[j] = v;
+            out.n[j] = 1;
+            out.worst[j] = v;
+            out.best[j] = v;
+            out.plan_pvs[j] = Some(line);
+        }
+    }
+    out.nodes_spent = nodes.len() as u32;
+    out
 }
 
 fn bubble_r(nodes: &mut [Node], path: &[(usize, usize)]) {
