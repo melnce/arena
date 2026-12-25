@@ -451,6 +451,14 @@ impl EndptsTable {
         self.mix.is_some()
     }
 
+    /// Every `mix.value[p]` is 0. Missing mix is not.
+    pub fn mix_value_all_zero(&self) -> bool {
+        match &self.mix {
+            Some(m) => m.value.iter().all(|&v| v == 0.0),
+            None => false,
+        }
+    }
+
     /// Override leaf for the static mix term, if `mix.net` was set.
     pub(crate) fn mix_net(&self) -> Option<&ValueNet> {
         self.mix.as_ref().and_then(|m| m.net.as_deref())

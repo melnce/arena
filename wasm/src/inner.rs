@@ -11,7 +11,7 @@ use arena_engine::{
     legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision,
     parse_h0_policy, plan_base_from_spec, player_info, policy_rng, refuse_bestof,
     rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First, GameConfig, H0Job,
-    NeutralAction, PlayerId, Policy, State,
+    NeutralAction, PlayerId, Policy, PolicyNet, State,
 };
 
 use crate::bundle::card_db;
@@ -385,6 +385,35 @@ impl GameInner {
     pub fn bot_action(&self, policy: &str, seed: u64) -> Result<String, String> {
         let chosen = pick_bot_action(self, policy, seed)?;
         serde_json::to_string(&chosen).map_err(|e| e.to_string())
+    }
+
+    /// Policy-network logits for the acting player (one per engine legal action).
+    pub fn policy_logits(&self, model_json: &str, last: u32) -> Result<Vec<f32>, String> {
+        let net = PolicyNet::from_json(model_json)?;
+        let who = acting_player(&self.state);
+        let legal = legal_actions(self.db, &self.state);
+        let mut out = Vec::new();
+        net.logits(self.db, &self.state, who, last, &legal, &mut out);
+        Ok(out)
+    }
+
+    /// `pnet=` choose with a JSON model (no filesystem). Same RNG as native `choose`.
+    pub fn pnet_choose(&self, model_json: &str, pk: u32, seed: u64) -> Result<String, String> {
+        let net = PolicyNet::from_json(model_json)?;
+        let mut h = parse_h0_policy("h0:k=1,endpts=h0-endpts-quick-v3,tkill=0")?;
+        h.pnet = Some(net);
+        h.pnet_path = Some("<json>".into());
+        h.pk = pk.clamp(1, 256);
+        let legal = legal_actions(self.db, &self.state);
+        if legal.is_empty() {
+            return Err("no legal actions".into());
+        }
+        let mut rng = policy_rng(seed);
+        let idx = Policy::choose(&mut h, self.db, &self.state, &legal, &mut rng);
+        if idx >= legal.len() {
+            return Err(format!("pnet chose {idx} past legal_len={}", legal.len()));
+        }
+        serde_json::to_string(&to_neutral(&self.state, &legal[idx])).map_err(|e| e.to_string())
     }
 
     pub fn hand_info(&self, player: &str) -> Result<String, String> {

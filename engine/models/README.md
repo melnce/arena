@@ -902,3 +902,12 @@ Linear models may include an optional `"race"` block (twelve HP / board-attack
 inputs; see `docs/engine-api.md` "Optional race block"). The committed defaults
 (`h0-linear-v1` … `h0-linear-v4`) have no race block. Train one with
 `py/train_value.py --race` on a linear export; gate in play comes after merge.
+
+# `arena-policy-v1`
+
+Placeholder for the committed policy network (`pnet=arena-policy-v1`). The file
+is not in this tree yet; reach a local copy with `pnet=<path>`. Format
+`arena-policy-v1`: vocab, encoding-3 zones, `feat_mean` / `feat_std` (clip 5),
+`dead_inputs`, and arrays as base64 little-endian f16. The engine expands
+`C[card] @ M[zone]` at load. A follow-up commits the trained weights and a
+quick-bot name that uses them.

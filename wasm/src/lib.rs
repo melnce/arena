@@ -118,6 +118,32 @@ impl Game {
         self.inner.bot_action(&policy, seed).map_err(JsValue::from)
     }
 
+    /// Policy-network logits from a JSON model (one number per engine legal).
+    #[wasm_bindgen(js_name = policyLogitsFromJson)]
+    pub fn policy_logits_from_json(
+        &self,
+        model_json: String,
+        last: u32,
+    ) -> Result<Vec<f32>, JsValue> {
+        self.inner
+            .policy_logits(&model_json, last)
+            .map_err(JsValue::from)
+    }
+
+    /// `pnet=` choose with a JSON model. Same seed as native `H0::choose`.
+    #[wasm_bindgen(js_name = pnetChoose)]
+    pub fn pnet_choose(
+        &self,
+        model_json: String,
+        pk: u32,
+        seed: JsValue,
+    ) -> Result<String, JsValue> {
+        let seed = seed_from_js(&seed)?;
+        self.inner
+            .pnet_choose(&model_json, pk, seed)
+            .map_err(JsValue::from)
+    }
+
     /// `HandCardInfo[]` JSON for `player` (`"a"` / `"b"`).
     #[wasm_bindgen(js_name = handInfo)]
     pub fn hand_info(&self, player: String) -> Result<String, JsValue> {
@@ -188,6 +214,12 @@ pub fn bundle_info() -> String {
 #[wasm_bindgen]
 pub fn version() -> String {
     crate::bundle::version().to_string()
+}
+
+/// Seeded tiny policy model (`h=16,e=8,m=12,a=10,o=6`) for tests.
+#[wasm_bindgen(js_name = randomPolicyJson)]
+pub fn random_policy_json_tiny(seed: u32) -> String {
+    arena_engine::random_policy_json(u64::from(seed), 16, 8, 12, 10, 6, 32, 4)
 }
 
 /// simd128 vs scalar of `accumulate` (hidden 7/8/32/64/65, lists of 0/1/300).

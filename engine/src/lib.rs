@@ -75,18 +75,18 @@ pub use policy::{
     fuse_is_noop, keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts,
     load_mullcards, mix_combine, mulligan_seat, names, numbers as endpts_numbers,
     own_turn as endpts_own_turn, phase_from_t, pp4_applies, score_hand, thestae1_applies, world,
-    world_skip, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, EndptsOpts,
-    EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome,
-    KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode, MulliganTable,
-    NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample, SkippedAmount, ValueNet,
-    ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops, BUILTIN_ENDPTS_NAME,
-    BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V2_NAME,
-    BUILTIN_ENDPTS_V4_NAME, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V3_NAME,
-    BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
-    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC,
-    BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC, BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC,
-    BUILTIN_QUICK_V4_NAME, BUILTIN_QUICK_V4_SPEC, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME,
-    H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
+    world_skip, ActionRow, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan,
+    DrawnExplain, EndptsOpts, EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep,
+    KillDetOutcome, KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode,
+    MulliganTable, NeedsTable, NetArch, Policy, PolicyNet, PvEnd, PvLeaf, Random, Recorder, Sample,
+    SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops,
+    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME,
+    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V4_NAME, BUILTIN_MULLCARDS_NAME,
+    BUILTIN_MULLCARDS_V3_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME,
+    BUILTIN_ORDER_V59_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_POLICY_NAME,
+    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC,
+    BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC, BUILTIN_QUICK_V4_NAME, BUILTIN_QUICK_V4_SPEC,
+    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME, H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
 };
 pub use policy::{
     apply_plan, apply_plan_adapt, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active,
@@ -116,6 +116,8 @@ pub use policy::{
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
+#[doc(hidden)]
+pub use policy::{random_policy_json, random_policy_json_with_vocab};
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
 pub use snapshot::{hash, public_id, snapshot, snapshot_json};
