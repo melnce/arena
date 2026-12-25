@@ -1162,6 +1162,9 @@ pub struct SearchStats {
     /// Continuations actually played, including a `planrace` race that then aborted.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_continuations_run: u64,
+    /// End-of-game stage simulations (`endw>`0).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub rounds_end_games: u64,
     /// Quick-bot searches inside those continuations.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_searches: u64,
@@ -1282,6 +1285,7 @@ impl SearchStats {
         self.plans_followed += other.plans_followed;
         self.rounds_continuations += other.rounds_continuations;
         self.rounds_continuations_run += other.rounds_continuations_run;
+        self.rounds_end_games += other.rounds_end_games;
         self.rounds_searches += other.rounds_searches;
         self.xrules_thestae1 += other.xrules_thestae1;
         self.xrules_pp4 += other.xrules_pp4;
@@ -1594,6 +1598,25 @@ pub struct H0 {
     pub roundgrow: bool,
     /// Mix the opponent-view own-side net into the last-round leaf (`0` = off).
     pub roundown: f32,
+    /// First half-turn included in the continuation mean (`0` = off). `roundavg=A-B`.
+    pub roundavg_from: u8,
+    /// Last half-turn included in the continuation mean (`0` = off).
+    pub roundavg_to: u8,
+    /// Most worlds of the end-of-game stage (`0` = no stage).
+    pub endw: u32,
+    /// Most lines in the end-of-game stage. Default 8.
+    pub endp: u32,
+    /// What one further end-stage world has to be worth. Default 0.003.
+    pub endcost: f32,
+    /// Network error in units of the world-to-world spread. Default 0.2.
+    pub endsys: f32,
+    /// Prior spread of a difference of two results in one world. Default 50.
+    pub endsd: f32,
+    /// `nodes=` of the quick bot after the first `2*rounds-1` half-turns (`0` = as in `roundbot`).
+    /// Changes only `node_cap`, so it does nothing when the race's quick bot is a `pnet` bot.
+    pub endnodes: u32,
+    /// Half-turns after which a still-going game is judged by the networks. Default 40.
+    pub endcap: u32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
     pub roundbot_path: Option<String>,
     /// Parsed quick bot (`rounds>`0). Not in `spec()`.
@@ -1624,6 +1647,10 @@ pub struct H0 {
     pub planrace_sabotage_keep_going: bool,
     /// Test sabotage: job path ignores `roundeps` (native still stops). Not in `spec()`.
     pub roundeps_sabotage_ignore: bool,
+    /// Test sabotage: job end-stage uses race world numbers instead of `END_WORLD+w`.
+    pub end_sabotage_race_worlds: bool,
+    /// Test sabotage: job end-stage leaves `endsys` out of the gap formula.
+    pub end_sabotage_ignore_sys: bool,
     /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
     pub roundline: bool,
     /// Set on the quick bot by `roundline=1`. Not in `spec()`.
@@ -1789,6 +1816,15 @@ impl Default for H0 {
             roundsd: job::rounds::DEFAULT_ROUNDSD,
             roundgrow: false,
             roundown: 0.0,
+            roundavg_from: 0,
+            roundavg_to: 0,
+            endw: job::roundend::DEFAULT_ENDW,
+            endp: job::roundend::DEFAULT_ENDP,
+            endcost: job::roundend::DEFAULT_ENDCOST,
+            endsys: job::roundend::DEFAULT_ENDSYS,
+            endsd: job::roundend::DEFAULT_ENDSD,
+            endnodes: job::roundend::DEFAULT_ENDNODES,
+            endcap: job::roundend::DEFAULT_ENDCAP,
             roundbot_path: None,
             roundbot: None,
             planadapt: false,
@@ -1804,6 +1840,8 @@ impl Default for H0 {
             planvar_sabotage_drop_held: false,
             planrace_sabotage_keep_going: false,
             roundeps_sabotage_ignore: false,
+            end_sabotage_race_worlds: false,
+            end_sabotage_ignore_sys: false,
             roundline: false,
             keep_line: false,
             capture_line: false,

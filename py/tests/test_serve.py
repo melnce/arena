@@ -99,7 +99,7 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
         serve.strip_bestof_keys(
             "h0:nodes=100,plans=8,planw=4,planin=12,planoopen=3,planhres=1600,"
             "rounds=2,roundw=8,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,"
-            "roundn0=8,roundk=2.2,rounddrop=0.1,roundeps=0.3,roundsd=6,roundgrow=1,roundown=0.4,planadapt=1,roundline=1,planrace=1,roundbot=h0-quick-v1,k=4"
+            "roundn0=8,roundk=2.2,rounddrop=0.1,roundeps=0.3,roundsd=6,roundgrow=1,roundown=0.4,roundavg=3-4,endw=64,endp=4,endcost=0.002,endsys=0.3,endsd=40,endnodes=100,endcap=12,planadapt=1,roundline=1,planrace=1,roundbot=h0-quick-v1,k=4"
         )
         == "h0:nodes=100,k=4"
     )
@@ -131,6 +131,9 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "roundeps=" not in stripped_strong
     assert "rounddrop=" not in stripped_strong
     assert "roundgrow=" not in stripped_strong
+    assert "roundavg=" not in stripped_strong
+    assert "endw=" not in stripped_strong
+    assert "endnodes=" not in stripped_strong
     assert "planbot=" not in stripped_strong
     assert stripped_strong == (
         "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"

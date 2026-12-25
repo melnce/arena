@@ -33,7 +33,7 @@ const NEXT_BATCH: u32 = 4;
 const GROW_AT: &[u32] = &[8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
 const GROW_AFTER: u32 = 256;
 const EXTREME: f32 = 70.0;
-const CARRIED_SLACK: f32 = 2.0;
+pub(crate) const CARRIED_SLACK: f32 = 2.0;
 pub const ROUND_CLIP: f32 = 80.0;
 const QUICK_ACTION_CAP: u32 = 100;
 
@@ -224,7 +224,7 @@ fn maybe_end_value(judge: &H0, pos: &State, me: PlayerId) -> Option<f32> {
     end_value(judge, pos, me)
 }
 
-fn score_continuation(judge: &H0, quick: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
+pub fn score_continuation(judge: &H0, quick: &H0, db: &CardDb, pos: &State, me: PlayerId) -> f32 {
     if judge.rounds_sabotage_search_value {
         return quick
             .last_value
@@ -290,6 +290,213 @@ pub fn continuation_value_end(
     )
 }
 
+pub(crate) fn race_half_turns(h: &H0) -> u32 {
+    h.rounds.max(1) * 2 - 1
+}
+
+pub(crate) fn avg_range(h: &H0) -> Option<(u32, u32)> {
+    if h.roundavg_from == 0 {
+        None
+    } else {
+        Some((u32::from(h.roundavg_from), u32::from(h.roundavg_to)))
+    }
+}
+
+/// Word after `half` half-turns (1-based). Odd: today's `score_continuation`.
+/// Even: its mirror (`−score_continuation` with the opponent as `me`).
+pub fn score_half_turn(
+    judge: &H0,
+    quick: &H0,
+    db: &CardDb,
+    pos: &State,
+    me: PlayerId,
+    half: u32,
+) -> f32 {
+    if let Some(v) = maybe_end_value(judge, pos, me) {
+        return v;
+    }
+    if half % 2 == 1 {
+        score_continuation(judge, quick, db, pos, me)
+    } else {
+        -score_continuation(judge, quick, db, pos, me.opponent())
+    }
+}
+
+fn finished_z(pos: &State, me: PlayerId) -> Option<f32> {
+    if let Some(w) = pos.winner {
+        return Some(if w == me {
+            super::roundend::END_Z
+        } else {
+            -super::roundend::END_Z
+        });
+    }
+    if matches!(pos.phase, Phase::Terminal) {
+        return Some(0.0);
+    }
+    None
+}
+
+fn deal_and_apply(
+    judge: &H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+    mix_plan: Option<u32>,
+    adapt_ix: Option<u32>,
+) -> State {
+    let mut pos = deal_round_world(judge, origin, me, plan_seed, world, mix_plan);
+    if judge.planadapt && !judge.planadapt_sabotage_skip_rounds {
+        let seed = planadapt_seed_of(judge, plan_seed, world, PLANADAPT_ROUND_SALT, adapt_ix);
+        apply_plan_adapt(judge, db, &mut pos, plan, me, seed);
+    } else {
+        apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
+    }
+    pos
+}
+
+fn with_end_bot<R>(
+    quick: &mut H0,
+    endnodes: u32,
+    use_end: bool,
+    f: impl FnOnce(&mut H0) -> R,
+) -> R {
+    if use_end && endnodes > 0 && endnodes != quick.node_cap {
+        let saved = quick.node_cap;
+        quick.node_cap = endnodes;
+        let r = f(quick);
+        quick.node_cap = saved;
+        r
+    } else {
+        f(quick)
+    }
+}
+
+/// Play half-turns 1..=`max_half` (or until the game is over). Returns searches and
+/// `(half, word)` after each completed 1-based half-turn. Seeds for the first
+/// `2*rounds-1` half-turns match today (`turn_ix`).
+fn play_half_turns(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    pos: &mut State,
+    me: PlayerId,
+    cont_seed: u64,
+    max_half: u32,
+) -> (u32, Vec<(u32, f32)>) {
+    let race_ht = race_half_turns(judge);
+    let rounds = judge.rounds.max(1);
+    let mut turn_ix = 0u64;
+    let mut searches = 0u32;
+    let mut half = 0u32;
+    let mut words = Vec::new();
+    let mark = |quick: &H0, pos: &State, half: u32, words: &mut Vec<(u32, f32)>| {
+        words.push((half, score_half_turn(judge, quick, db, pos, me, half)));
+    };
+    for k in 0..rounds {
+        if half >= max_half {
+            return (searches, words);
+        }
+        if !is_terminal(pos) && acting_player(pos) != me {
+            let h = half + 1;
+            let use_end = h > race_ht;
+            let (s, _) = with_end_bot(quick, judge.endnodes, use_end, |bot| {
+                play_quick_turn(db, pos, bot, mix_seed(cont_seed, turn_ix))
+            });
+            searches += s;
+            turn_ix += 1;
+            half = h;
+            mark(quick, pos, half, &mut words);
+        }
+        if is_terminal(pos) || half >= max_half {
+            return (searches, words);
+        }
+        if k + 1 < rounds {
+            if !is_terminal(pos) && acting_player(pos) == me {
+                let h = half + 1;
+                let use_end = h > race_ht;
+                let (s, _) = with_end_bot(quick, judge.endnodes, use_end, |bot| {
+                    play_quick_turn(db, pos, bot, mix_seed(cont_seed, turn_ix))
+                });
+                searches += s;
+                turn_ix += 1;
+                half = h;
+                mark(quick, pos, half, &mut words);
+            }
+            if is_terminal(pos) || half >= max_half {
+                return (searches, words);
+            }
+        }
+    }
+    // Today's loop may skip a side that is not to move. The word after
+    // `2*rounds-1` is still the score at that position, so `roundavg=3-3`
+    // with `rounds=2` matches off. Extra half-turns start after that.
+    if half < race_ht && half < max_half && !is_terminal(pos) {
+        mark(quick, pos, race_ht, &mut words);
+        half = race_ht;
+    }
+    while half < max_half && !is_terminal(pos) {
+        let h = half + 1;
+        let use_end = h > race_ht;
+        let (s, played) = with_end_bot(quick, judge.endnodes, use_end, |bot| {
+            play_quick_turn(db, pos, bot, mix_seed(cont_seed, turn_ix))
+        });
+        searches += s;
+        if played.is_empty() && !is_terminal(pos) {
+            break;
+        }
+        turn_ix += 1;
+        half = h;
+        mark(quick, pos, half, &mut words);
+    }
+    (searches, words)
+}
+
+fn mean_words(words: &[f32]) -> f32 {
+    if words.is_empty() {
+        return 0.0;
+    }
+    let mut s = 0.0f32;
+    for &x in words {
+        s += x;
+    }
+    s / words.len() as f32
+}
+
+fn collect_avg_value(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    pos: &mut State,
+    me: PlayerId,
+    cont_seed: u64,
+    a: u32,
+    b: u32,
+) -> (f32, u32) {
+    let (searches, scored) = play_half_turns(judge, quick, db, pos, me, cont_seed, b);
+    let mut words: Vec<f32> = scored
+        .iter()
+        .filter(|(h, _)| *h >= a && *h <= b)
+        .map(|(_, v)| *v)
+        .collect();
+    let need = (b + 1 - a) as usize;
+    if let Some(v) = maybe_end_value(judge, pos, me) {
+        while words.len() < need {
+            words.push(v);
+        }
+    } else if let Some((_, last)) = scored.last() {
+        while words.len() < need {
+            words.push(*last);
+        }
+    }
+    if words.is_empty() {
+        words.push(score_half_turn(judge, quick, db, pos, me, b.max(1)));
+    }
+    (mean_words(&words), searches)
+}
+
 fn continuation_value_end_adapt(
     judge: &H0,
     quick: &mut H0,
@@ -303,31 +510,19 @@ fn continuation_value_end_adapt(
     adapt_ix: Option<u32>,
 ) -> (f32, u32, State) {
     reset_quick(quick);
-    let mut pos = deal_round_world(judge, origin, me, plan_seed, world, mix_plan);
-    if judge.planadapt && !judge.planadapt_sabotage_skip_rounds {
-        let seed = planadapt_seed_of(judge, plan_seed, world, PLANADAPT_ROUND_SALT, adapt_ix);
-        apply_plan_adapt(judge, db, &mut pos, plan, me, seed);
-    } else {
-        apply_plan(db, &mut pos, plan, me, judge.plans_sabotage_illegal_ends);
-    }
-    if let Some(v) = maybe_end_value(judge, &pos, me) {
-        return (v, 0, pos);
-    }
-    let cont_seed = continuation_seed(plan_seed, world, mix_plan);
-    let mut turn_ix = 0u64;
-    let mut searches = 0u32;
-    let rounds = judge.rounds.max(1);
-    for k in 0..rounds {
-        if !is_terminal(&pos) && acting_player(&pos) != me {
-            let (s, _) = play_quick_turn(db, &mut pos, quick, mix_seed(cont_seed, turn_ix));
-            searches += s;
-            turn_ix += 1;
-        }
+    let mut pos = deal_and_apply(
+        judge, db, origin, me, plan, plan_seed, world, mix_plan, adapt_ix,
+    );
+    if judge.roundavg_from == 0 {
         if let Some(v) = maybe_end_value(judge, &pos, me) {
-            return (v, searches, pos);
+            return (v, 0, pos);
         }
-        if k + 1 < rounds {
-            if !is_terminal(&pos) && acting_player(&pos) == me {
+        let cont_seed = continuation_seed(plan_seed, world, mix_plan);
+        let mut turn_ix = 0u64;
+        let mut searches = 0u32;
+        let rounds = judge.rounds.max(1);
+        for k in 0..rounds {
+            if !is_terminal(&pos) && acting_player(&pos) != me {
                 let (s, _) = play_quick_turn(db, &mut pos, quick, mix_seed(cont_seed, turn_ix));
                 searches += s;
                 turn_ix += 1;
@@ -335,10 +530,82 @@ fn continuation_value_end_adapt(
             if let Some(v) = maybe_end_value(judge, &pos, me) {
                 return (v, searches, pos);
             }
+            if k + 1 < rounds {
+                if !is_terminal(&pos) && acting_player(&pos) == me {
+                    let (s, _) = play_quick_turn(db, &mut pos, quick, mix_seed(cont_seed, turn_ix));
+                    searches += s;
+                    turn_ix += 1;
+                }
+                if let Some(v) = maybe_end_value(judge, &pos, me) {
+                    return (v, searches, pos);
+                }
+            }
+        }
+        let v = score_continuation(judge, quick, db, &pos, me);
+        return (v, searches, pos);
+    }
+    if let Some(v) = maybe_end_value(judge, &pos, me) {
+        return (v, 0, pos);
+    }
+    let (a, b) = avg_range(judge).unwrap_or((race_half_turns(judge), race_half_turns(judge)));
+    let cont_seed = continuation_seed(plan_seed, world, mix_plan);
+    let (v, searches) = collect_avg_value(judge, quick, db, &mut pos, me, cont_seed, a, b);
+    (v, searches, pos)
+}
+
+/// Play the race continuation, then on to a winner or `endcap`. Returns `(x, z, ended, searches)`.
+pub(crate) fn continuation_end_game(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+    mix_plan: Option<u32>,
+    adapt_ix: Option<u32>,
+) -> (f32, f32, bool, u32) {
+    reset_quick(quick);
+    let mut pos = deal_and_apply(
+        judge, db, origin, me, plan, plan_seed, world, mix_plan, adapt_ix,
+    );
+    let race_ht = race_half_turns(judge);
+    let (a, b) = avg_range(judge).unwrap_or((race_ht, race_ht));
+    let cap = judge.endcap.max(3);
+    let play_to = b.max(cap);
+    let cont_seed = continuation_seed(plan_seed, world, mix_plan);
+    let (searches, scored) = play_half_turns(judge, quick, db, &mut pos, me, cont_seed, play_to);
+    let need = (b + 1 - a) as usize;
+    let mut avg_words: Vec<f32> = scored
+        .iter()
+        .filter(|(h, _)| *h >= a && *h <= b)
+        .map(|(_, v)| *v)
+        .collect();
+    if let Some(v) = maybe_end_value(judge, &pos, me) {
+        while avg_words.len() < need {
+            avg_words.push(v);
+        }
+    } else if let Some((_, last)) = scored.last() {
+        while avg_words.len() < need {
+            avg_words.push(*last);
         }
     }
-    let v = score_continuation(judge, quick, db, &pos, me);
-    (v, searches, pos)
+    if avg_words.is_empty() {
+        avg_words.push(score_half_turn(judge, quick, db, &pos, me, b.max(1)));
+    }
+    let x = mean_words(&avg_words);
+    if let Some(z) = finished_z(&pos, me) {
+        return (x, z, true, searches);
+    }
+    let word_at = scored
+        .iter()
+        .rev()
+        .find(|(h, _)| *h <= cap)
+        .map(|(_, v)| *v)
+        .unwrap_or_else(|| score_half_turn(judge, quick, db, &pos, me, cap));
+    let z = word_at.clamp(-super::roundend::END_Z, super::roundend::END_Z);
+    (x, z, false, searches)
 }
 
 fn score_of(c: f32, look: f32, cont: f32) -> f32 {
@@ -761,6 +1028,8 @@ pub(crate) struct RoundsResult {
     pub cont: Vec<Vec<f32>>,
     #[allow(dead_code)]
     pub live: Vec<usize>,
+    pub end_means: Vec<Option<f32>>,
+    pub end_counts: Vec<u32>,
 }
 
 /// Compare surviving look plans by playing them on. `None` = the look decides.
@@ -963,6 +1232,7 @@ pub(crate) fn after_look_held(
             searches: n_search,
             run: None,
             stopped: extra_rounds_fields(h).then(|| stopped.as_str().to_string()),
+            end: None,
         },
         means: fin.means,
         counts: fin.counts,
@@ -970,6 +1240,8 @@ pub(crate) fn after_look_held(
         scores: fin.scores,
         cont,
         live,
+        end_means: Vec::new(),
+        end_counts: Vec::new(),
     })
 }
 
@@ -1180,6 +1452,11 @@ pub fn rounds_look_world(
             unreachable!();
         };
         let me = acting_player(origin);
+        if world >= super::roundend::END_WORLD {
+            let (x, z, ended, _) =
+                continuation_end_game(h, q, db, origin, me, plan, plan_seed, world, None, None);
+            return Ok(super::roundend::pack_end(x, z, ended));
+        }
         let (v, _) = continuation_value(h, q, db, origin, me, plan, plan_seed, world, None);
         Ok(v)
     })
@@ -1460,6 +1737,7 @@ impl JobRounds {
                 searches: 0,
                 run: None,
                 stopped: Some(self.stopped.as_str().to_string()),
+                end: None,
             },
             means: fin.means,
             counts: fin.counts,
@@ -1467,6 +1745,8 @@ impl JobRounds {
             scores: fin.scores,
             cont: self.cont,
             live: self.live,
+            end_means: Vec::new(),
+            end_counts: Vec::new(),
         })
     }
 }

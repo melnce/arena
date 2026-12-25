@@ -300,6 +300,12 @@ pub struct PlanCandExplain {
     /// Blended look/continuation score when `rounds>`0 valued this plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub score: Option<f32>,
+    /// Mean of end-stage results `z` when `endw>`0 valued this plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_mean: Option<f32>,
+    /// Worlds scored by the end-of-game stage.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub end_count: u32,
     /// Plan actions through `EndTurn` in look world 0, same form as `worlds[].pv`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<NeutralAction>,
@@ -334,6 +340,18 @@ pub struct RoundsExplain {
     /// Why the last deciding race stopped: `gain`, `one`, or `worlds`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stopped: Option<String>,
+    /// End-of-game stage (`endw>`0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<RoundsEndExplain>,
+}
+
+/// End-of-game stage summary (`endw>`0).
+#[derive(Clone, Debug, Serialize)]
+pub struct RoundsEndExplain {
+    pub games: u32,
+    pub worlds: u32,
+    /// Why the stage stopped: `one`, `worlds`, or `guard`.
+    pub stopped: String,
 }
 
 /// Per-decision `plans` explain payload.

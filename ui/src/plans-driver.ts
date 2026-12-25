@@ -9,6 +9,11 @@ export function isRoundsLookStage(stage: number | undefined): boolean {
   return stage != null && stage >= 2 && stage % 2 === 0;
 }
 
+/** End-of-game stage after the last race (`END_STAGE = 100`). */
+export function isEndLookStage(stage: number | undefined): boolean {
+  return stage === 100;
+}
+
 export function specPlans(spec: string): number {
   if (spec !== "h0" && !spec.startsWith("h0:")) return 0;
   const m = /(?:^|,)plans=(\d+)/.exec(spec.startsWith("h0:") ? spec.slice(3) : "");
@@ -29,6 +34,7 @@ export type PlansDecisionTrace = {
   worldsMs?: number;
   lookMs?: number;
   roundsMs?: number;
+  endMs?: number;
 };
 
 let lastTrace: PlansDecisionTrace | null = null;
@@ -178,6 +184,7 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
       worldsMs: r.worldsMs,
       lookMs: r.lookMs,
       roundsMs: r.roundsMs,
+      endMs: r.endMs,
     };
     return r.action;
   }
@@ -197,6 +204,7 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
     worldsMs: r.worldsMs,
     lookMs: r.lookMs,
     roundsMs: r.roundsMs,
+    endMs: r.endMs,
   };
   return r.action;
 }
