@@ -4194,6 +4194,37 @@ fn play_own_turn_wall_stats(spec: &str, db: &CardDb, start: &State, seed: u64) -
     (t0.elapsed().as_secs_f64(), h.stats.rounds_continuations_run)
 }
 
+fn play_own_turn_wall_end(spec: &str, db: &CardDb, start: &State, seed: u64) -> (f64, u64, u64) {
+    let mut h = parse_h0(spec);
+    let mut st = start.clone();
+    let me = acting_player(&st);
+    let turn = st.turn;
+    let t0 = Instant::now();
+    let mut n = 0u32;
+    while acting_player(&st) == me
+        && st.turn == turn
+        && st.winner.is_none()
+        && !matches!(st.phase, Phase::Terminal)
+        && n < 24
+    {
+        let legal = legal_actions(db, &st);
+        if legal.is_empty() {
+            break;
+        }
+        let mut rng = policy_rng(seed.wrapping_add(u64::from(n)));
+        let idx = h.choose(db, &st, &legal, &mut rng);
+        if apply(db, &mut st, legal[idx].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    (
+        t0.elapsed().as_secs_f64(),
+        h.stats.rounds_continuations_run,
+        h.stats.rounds_end_games,
+    )
+}
+
 fn x29b_a(spec: &str) -> String {
     patch_h0_keys(
         spec,
@@ -5176,11 +5207,12 @@ fn served_x32_end_times() {
         .and_then(|s| s.parse::<usize>().ok())
         .unwrap_or(8)
         .min(forest.len());
-    eprintln!("served_x32_end_times: forest[:{take_n}] threads=8");
+    eprintln!("served_x32_end_times: forest[:{take_n}] native 8 threads and job 8 workers");
     let mut positions: Vec<(String, State, u64)> = Vec::new();
     for t in forest.iter().take(take_n) {
         let path = root.join(t["path"].as_str().expect("path"));
         if !path.exists() {
+            eprintln!("missing {}", path.display());
             continue;
         }
         let cap = load_json(&path);
@@ -5189,34 +5221,59 @@ fn served_x32_end_times() {
         let Some(st) = replay_capture(&db, &cap, ply) else {
             continue;
         };
-        positions.push((format!("t{turn}"), st, cap_seed(&cap)));
+        if legal_actions(&db, &st).is_empty() {
+            continue;
+        }
+        positions.push((format!("t{turn}"), st, policy_seed(&cap, ply)));
     }
+    if positions.len() < 4 {
+        eprintln!(
+            "forest captures missing ({} found); falling back to recorded review cases",
+            positions.len()
+        );
+        for case in recorded_cases(&db, take_n) {
+            if matches!(case.state.phase, Phase::Mulligan { .. }) {
+                continue;
+            }
+            if legal_actions(&db, &case.state).is_empty() {
+                continue;
+            }
+            positions.push((case.label.clone(), case.state.clone(), case.seed));
+            if positions.len() >= take_n {
+                break;
+            }
+        }
+    }
+    assert!(
+        positions.len() >= 4,
+        "need 4 timed turns, got {}",
+        positions.len()
+    );
     for (name, spec) in &rows {
         let spec8 = patch_h0_keys(spec, &[("threads", "8")]);
-        let mut secs = Vec::new();
+        let mut native_secs = Vec::new();
+        let mut job_secs = Vec::new();
         let mut games = 0u64;
         let mut conts = 0u64;
         for (_label, st, seed) in &positions {
-            let (sec, run) = play_own_turn_wall_stats(&spec8, &db, st, *seed);
-            let mut h = parse_h0(&spec8);
-            let dummy = st.clone();
-            let legal = legal_actions(&db, &dummy);
-            if !legal.is_empty() {
-                let mut rng = policy_rng(*seed);
-                let _ = h.choose(&db, &dummy, &legal, &mut rng);
-                games += h.stats.rounds_end_games;
-                conts += h.stats.rounds_continuations_run;
-            }
-            secs.push(sec);
-            let _ = (run, dummy);
+            let (sec, cont, endg) = play_own_turn_wall_end(&spec8, &db, st, *seed);
+            native_secs.push(sec);
+            conts += cont;
+            games += endg;
+            let t0 = Instant::now();
+            let _ = play_own_turn_indices(spec, &db, st, *seed, Some(8));
+            job_secs.push(t0.elapsed().as_secs_f64());
         }
-        let mean = secs.iter().sum::<f64>() / secs.len().max(1) as f64;
-        let longest = secs.iter().copied().fold(0.0_f64, f64::max);
+        let n = native_secs.len().max(1) as f64;
+        let nmean = native_secs.iter().sum::<f64>() / n;
+        let nlong = native_secs.iter().copied().fold(0.0_f64, f64::max);
+        let jmean = job_secs.iter().sum::<f64>() / n;
+        let jlong = job_secs.iter().copied().fold(0.0_f64, f64::max);
         eprintln!(
-            "{name} n={} mean={mean:.3}s longest={longest:.3}s cont/turn={:.1} end-games/turn={:.1}",
-            secs.len(),
-            conts as f64 / secs.len().max(1) as f64,
-            games as f64 / secs.len().max(1) as f64
+            "{name} n={} native mean={nmean:.3}s longest={nlong:.3}s job8 mean={jmean:.3}s longest={jlong:.3}s cont/turn={:.1} end-games/turn={:.1}",
+            native_secs.len(),
+            conts as f64 / n,
+            games as f64 / n
         );
     }
 }
@@ -5242,17 +5299,7 @@ fn one_end_game_vs_continuation_times() {
         };
         let t0 = Instant::now();
         for w in 0..8u32 {
-            let _ = continuation_value(
-                &parse_h0(&spec),
-                &mut parse_h0(&fs::read_to_string(roundbot_path()).expect("roundbot")),
-                &db,
-                &case.state,
-                acting_player(&case.state),
-                &plan,
-                plan_seed,
-                w,
-                None,
-            );
+            let _ = rounds_look_world(&spec, &db, &case.state, &plan, plan_seed, w).expect("cont");
         }
         let cont = t0.elapsed().as_secs_f64() / 8.0;
         let t1 = Instant::now();
