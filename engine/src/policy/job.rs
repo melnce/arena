@@ -7,6 +7,7 @@ pub(crate) mod roundend;
 pub(crate) mod rounds;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -1671,6 +1672,28 @@ impl H0Job {
             .as_ref()
             .map(|h| h.stats.clone())
             .unwrap_or_else(|| self.dec_stats.clone())
+    }
+
+    /// Attach a JSON policy net to the job's H0. Tests cannot see `owned`.
+    #[doc(hidden)]
+    pub fn inject_pnet(&mut self, net: Arc<crate::policy::PolicyNet>, nested: bool) {
+        if let Some(h) = self.owned.as_mut() {
+            h.inject_pnet(net, nested);
+        }
+    }
+
+    /// Arm explain after `start`, before driving. Tests cannot see `owned`.
+    #[doc(hidden)]
+    pub fn arm_explain(&mut self) {
+        if let Some(h) = self.owned.as_mut() {
+            h.arm_explain();
+        }
+    }
+
+    /// Take the explain record of the job's last decision.
+    #[doc(hidden)]
+    pub fn take_explain(&mut self) -> Option<ExplainRecord> {
+        self.owned.as_mut().and_then(|h| h.take_explain())
     }
 
     pub fn start(

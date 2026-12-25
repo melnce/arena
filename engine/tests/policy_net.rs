@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use arena_engine::{
     acting_player, apply, apply_known_legal, deal_plan_world, decode_engine_action, kill_det,
@@ -830,6 +831,139 @@ fn drive_job_pnet(
     }
 }
 
+fn drive_job_pnet_explain(
+    spec: &str,
+    db: &arena_engine::CardDb,
+    st: &State,
+    seed: u64,
+    workers: u32,
+    net: Arc<PolicyNet>,
+) -> (usize, Option<f32>, Option<arena_engine::ExplainRecord>) {
+    let (mut job, mut step) = H0Job::start(db, st, spec, seed).unwrap_or_else(|e| panic!("{e}"));
+    job.inject_pnet(net, true);
+    job.arm_explain();
+    loop {
+        match step {
+            JobStep::Done { index, value } => {
+                let rec = job.take_explain();
+                return (index as usize, value, rec);
+            }
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let mut outs: Vec<WorldOutcome> = Vec::with_capacity(budgets.len());
+                let order: Vec<usize> = if workers > 1 {
+                    let mut o: Vec<usize> = (0..budgets.len()).collect();
+                    o.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+                    o
+                } else {
+                    (0..budgets.len()).collect()
+                };
+                let mut by_r = vec![None; budgets.len()];
+                for r in order {
+                    by_r[r] = Some(world(db, st, spec, seed, r, budgets[r]).expect("world"));
+                }
+                for slot in by_r {
+                    outs.push(slot.expect("world r"));
+                }
+                step = job.finish(db, &outs).expect("finish");
+            }
+            JobStep::Tasks {
+                plan_seed,
+                plans,
+                tasks,
+                ..
+            } => {
+                let decoded: Vec<Vec<Action>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let n = tasks.len();
+                let mut values = vec![0.0f32; n];
+                let mut order: Vec<usize> = (0..n).collect();
+                if workers > 1 {
+                    order.sort_by_key(|&i| (i % workers as usize, usize::MAX - i));
+                }
+                for i in order {
+                    let t = &tasks[i];
+                    let plan = &decoded[t.plan as usize];
+                    values[i] = if t.stage >= 2 && t.stage % 2 == 0 {
+                        arena_engine::rounds_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("rounds look")
+                    } else {
+                        arena_engine::plans_look_world(spec, db, st, plan, plan_seed, t.world)
+                            .expect("plans look")
+                    };
+                }
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+            }
+        }
+    }
+}
+
+fn recorded_positions(db: &arena_engine::CardDb, want: usize) -> Vec<(String, State, u64)> {
+    let moments: &[(&str, &str, usize)] = &[
+        ("review13", "4984932781931433298-b4973563.json", 27),
+        ("review13", "4984932781931433298-b4973563.json", 45),
+        ("review14", "14600367900189587136-d90f8eb2.json", 69),
+        ("review14", "14600367900189587136-d90f8eb2.json", 40),
+        ("review14", "6598261483642061665-d90f8eb2.json", 27),
+        ("review14", "6598261483642061665-d90f8eb2.json", 52),
+        ("review14", "6598261483642061665-d90f8eb2.json", 91),
+        ("review14", "12644260486301391828-d90f8eb2.json", 15),
+        ("review11", "3505567890135518157-104cf827.json", 20),
+        ("review12", "4280399497766595080-104cf827.json", 20),
+        ("review5", "10436817046835498199-5ce21003.json", 20),
+    ];
+    let mut out = Vec::new();
+    for &(review, name, ply) in moments {
+        if out.len() >= want {
+            break;
+        }
+        let root = repo_root().join("py/tests/fixtures").join(review);
+        let nested = root.join("games").join(name);
+        let path = if nested.exists() {
+            nested
+        } else {
+            root.join(name)
+        };
+        if !path.exists() {
+            continue;
+        }
+        let cap: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("read")).expect("json");
+        let Ok(st) = replay_capture_to_ply(db, &cap, ply) else {
+            continue;
+        };
+        if matches!(st.phase, Phase::Mulligan { .. } | Phase::Terminal) {
+            continue;
+        }
+        if legal_actions(db, &st).len() < 2 {
+            continue;
+        }
+        let seed = cap["seed"]
+            .as_u64()
+            .or_else(|| cap["seed"].as_str().and_then(|s| s.parse().ok()))
+            .unwrap_or(1);
+        out.push((format!("{review}/{name}@{ply}"), st, seed));
+    }
+    out
+}
+
 #[test]
 fn drawn_turn_skips_cancel_bonus_pp() {
     let db = load_db();
@@ -1116,4 +1250,81 @@ fn play_quick_turn_pnet_games_end() {
             "seed {seed}: game reached 400 half-turns without ending"
         );
     }
+}
+
+#[test]
+fn pnet_plans_end_planpol_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_positions(&db, 8);
+    assert!(
+        cases.len() >= 3,
+        "need recorded positions, got {}",
+        cases.len()
+    );
+    let (model, bot) = write_pnet_bot(8);
+    let model_s = model.display().to_string();
+    let bot_s = bot.display().to_string();
+    let spec = format!(
+        "h0:k=2,alloc=world,threads=1,tt=0,deal=block,pnet={model_s},endpts=h0-endpts-quick-v3,pk=8,tkill=0,plans=4,planw=2,planin=4,rounds=1,roundw=4,roundp=2,roundin=4,roundbot={bot_s},planpol=2,endw=16,endp=2"
+    );
+    let net = PolicyNet::from_json(&tiny_json()).expect("net");
+    let mut n = 0u32;
+    for (label, st, seed) in &cases {
+        let legal = legal_actions(&db, st);
+        if legal.len() < 2 || matches!(st.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        let mut h = parse_h0(&spec);
+        h.inject_pnet(net.clone(), true);
+        h.arm_explain();
+        let idx = h.choose(&db, st, &legal, &mut policy_rng(*seed));
+        let v = h.last_value();
+        let rec = h.take_explain().expect("native explain");
+        let pe = rec.plans.expect("native plans");
+        let (jidx, jv, jrec) = drive_job_pnet_explain(&spec, &db, st, *seed, 1, net.clone());
+        assert_eq!(jidx, idx, "{label} action");
+        assert_eq!(jv.map(f32::to_bits), v.map(f32::to_bits), "{label} value");
+        let jpe = jrec.expect("job explain").plans.expect("job plans");
+        assert_eq!(
+            jpe.candidates.len(),
+            pe.candidates.len(),
+            "{label} n cands native={} job={}",
+            pe.candidates.len(),
+            jpe.candidates.len()
+        );
+        for (i, (a, b)) in pe.candidates.iter().zip(jpe.candidates.iter()).enumerate() {
+            assert_eq!(a.src, b.src, "{label} cand[{i}] src");
+            assert_eq!(
+                a.round_mean.map(f32::to_bits),
+                b.round_mean.map(f32::to_bits),
+                "{label} cand[{i}] round_mean"
+            );
+            assert_eq!(
+                a.round_count, b.round_count,
+                "{label} cand[{i}] round_count"
+            );
+            assert_eq!(
+                a.end_mean.map(f32::to_bits),
+                b.end_mean.map(f32::to_bits),
+                "{label} cand[{i}] end_mean"
+            );
+            assert_eq!(a.end_count, b.end_count, "{label} cand[{i}] end_count");
+        }
+        let nend = pe.rounds.as_ref().and_then(|r| r.end.as_ref());
+        let jend = jpe.rounds.as_ref().and_then(|r| r.end.as_ref());
+        match (nend, jend) {
+            (None, None) => {}
+            (Some(a), Some(b)) => {
+                assert_eq!(a.games, b.games, "{label} end games");
+                assert_eq!(a.worlds, b.worlds, "{label} end worlds");
+                assert_eq!(a.stopped, b.stopped, "{label} end stopped");
+            }
+            (a, b) => panic!("{label} end stage native={a:?} job={b:?}"),
+        }
+        n += 1;
+        if n >= 3 {
+            break;
+        }
+    }
+    assert!(n >= 3, "need 3 recorded positions, got {n}");
 }
