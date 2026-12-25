@@ -6294,7 +6294,17 @@ fn planadapt_2_missile_look_and_race() {
         .and_then(|c| c.as_array())
         .expect("c2");
     assert_eq!(c1.len(), 74, "planadapt=1 n cands");
-    assert_eq!(c2.len(), 74, "planadapt=2 n cands");
+    assert_eq!(
+        pe1.get("merged").and_then(|m| m.as_u64()).unwrap_or(0),
+        2,
+        "planadapt=1 merged"
+    );
+    assert_eq!(c2.len(), 66, "planadapt=2 n cands");
+    assert_eq!(
+        pe2.get("merged").and_then(|m| m.as_u64()).unwrap_or(0),
+        10,
+        "planadapt=2 merged"
+    );
     let m1 = c1.get(1).expect("cand 1");
     let m2 = c2.get(1).expect("cand 1");
     assert!(
@@ -6351,4 +6361,166 @@ fn planadapt_2_missile_look_and_race() {
     );
 
     assert_okcheck_native_job(&case.label, &spec2, &db, &case.state, case.seed);
+}
+
+fn missile_ply73(db: &CardDb) -> Case {
+    let path = crate_dir().join("tests/data/planadapt_chance_capture.json");
+    let cap = load_json(&path);
+    let st = replay_capture(db, &cap, 73).expect("replay 73");
+    Case {
+        label: "missile-ply73".into(),
+        state: st,
+        seed: 6,
+    }
+}
+
+fn cand_actions(cands: &[Value]) -> Vec<Vec<Value>> {
+    cands
+        .iter()
+        .map(|c| {
+            c.get("actions")
+                .and_then(|a| a.as_array())
+                .cloned()
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
+fn shared_prefix_len(a: &[Value], b: &[Value]) -> usize {
+    a.iter().zip(b.iter()).take_while(|(x, y)| x == y).count()
+}
+
+/// An action that uses the generator but has only one possible result does not split.
+#[test]
+fn planadapt_2_certain_rng_does_not_split() {
+    let db = load_db();
+    let case = missile_ply73(&db);
+    let me = acting_player(&case.state);
+    let opp = me.opponent();
+    let mut pos = case.state.clone();
+    let mut seen = false;
+    for slot in pos.player_mut(opp).field.iter_mut() {
+        if slot.is_some() {
+            if seen {
+                *slot = None;
+            } else {
+                seen = true;
+            }
+        }
+    }
+    assert_eq!(pos.player(opp).field_count(), 1, "one enemy follower");
+    let mut found = false;
+    for a in legal_actions(&db, &pos) {
+        if matches!(a, Action::EndTurn) {
+            continue;
+        }
+        let before = pos.clone();
+        let mut after = pos.clone();
+        if apply(&db, &mut after, a.clone()).is_err() {
+            continue;
+        }
+        if after.rng.fingerprint() == before.rng.fingerprint() {
+            continue;
+        }
+        if after.player(me).deck.len() < before.player(me).deck.len() {
+            continue;
+        }
+        let got = hash(&after);
+        let varies = (1u64..=6).any(|s| {
+            let mut p = before.clone();
+            p.reseed(s);
+            apply(&db, &mut p, a.clone()).is_ok() && hash(&p) != got
+        });
+        if varies {
+            continue;
+        }
+        if after.winner.is_some() || matches!(after.phase, Phase::Terminal) {
+            continue;
+        }
+        if acting_player(&after) != me || after.turn != pos.turn {
+            continue;
+        }
+        let more = legal_actions(&db, &after)
+            .into_iter()
+            .find(|x| !matches!(x, Action::EndTurn));
+        let Some(next) = more else {
+            continue;
+        };
+        let plan = vec![a.clone(), next, Action::EndTurn];
+        let mut probe = before.clone();
+        let rest = planadapt_split(&db, &mut probe, &plan, me, false, true);
+        assert!(
+            rest != Some(&plan[1..]),
+            "certain rng action {a:?} split after itself"
+        );
+        let roll0 = before.rng.fingerprint();
+        let mut used = before;
+        apply(&db, &mut used, a).expect("apply");
+        assert_ne!(
+            used.rng.fingerprint(),
+            roll0,
+            "the action uses the generator"
+        );
+        found = true;
+        break;
+    }
+    assert!(
+        found,
+        "need an action that uses the generator with only one possible result"
+    );
+}
+
+/// Two lines that differ only after a random hit are merged with `planadapt=2` and not with 1.
+#[test]
+#[ignore = "planadapt=2 missile capture"]
+fn planadapt_2_merges_lines_after_random_hit() {
+    let db = load_db();
+    let case = missile_ply73(&db);
+    let spec1 = patch_h0_keys(SERVED_STRONG_NOW, &[("planadapt", "1")]);
+    let spec2 = patch_h0_keys(SERVED_STRONG_NOW, &[("planadapt", "2")]);
+    let d1 = decide(&spec1, &db, &case, true, 8);
+    let d2 = decide(&spec2, &db, &case, true, 8);
+    let pe1: Value = serde_json::from_str(d1.plans_json.as_ref().expect("pe1")).expect("pe1");
+    let pe2: Value = serde_json::from_str(d2.plans_json.as_ref().expect("pe2")).expect("pe2");
+    let c1 = pe1
+        .get("candidates")
+        .and_then(|c| c.as_array())
+        .expect("c1");
+    let c2 = pe2
+        .get("candidates")
+        .and_then(|c| c.as_array())
+        .expect("c2");
+    let a1 = cand_actions(c1);
+    let a2 = cand_actions(c2);
+    let mut pair: Option<(usize, usize, usize)> = None;
+    for i in 0..a1.len() {
+        for j in i + 1..a1.len() {
+            let n = shared_prefix_len(&a1[i], &a1[j]);
+            if n == 0 || n >= a1[i].len() || n >= a1[j].len() {
+                continue;
+            }
+            let prefix = a1[i][..n]
+                .iter()
+                .map(ToString::to_string)
+                .collect::<String>();
+            if !prefix.contains("90031310") {
+                continue;
+            }
+            pair = Some((i, j, n));
+            break;
+        }
+        if pair.is_some() {
+            break;
+        }
+    }
+    let (i, j, n) = pair.expect("planadapt=1: two lines that differ after a missile");
+    assert!(
+        a1.iter().any(|a| a == &a1[i]) && a1.iter().any(|a| a == &a1[j]),
+        "planadapt=1 keeps both lines after shared prefix {n}"
+    );
+    let both_kept = a2.iter().any(|a| a == &a1[i]) && a2.iter().any(|a| a == &a1[j]);
+    assert!(
+        !both_kept,
+        "planadapt=2 should merge lines {i} and {j} that differ after a missile (prefix {n})"
+    );
 }
