@@ -1901,6 +1901,25 @@ impl H0 {
         self.roundbot.take().map(|b| *b)
     }
 
+    /// Attach a policy net loaded from JSON (no filesystem). Wasm cannot
+    /// pass a path; this sets the parent and, when `nested`, the `planbot`
+    /// / `roundbot`. Those fields stay crate-private.
+    #[doc(hidden)]
+    pub fn inject_pnet(&mut self, net: Arc<super::pnet::PolicyNet>, nested: bool) {
+        self.pnet = Some(net.clone());
+        self.pnet_path = Some("<json>".into());
+        if nested {
+            if let Some(bot) = self.planbot.as_mut() {
+                bot.pnet = Some(net.clone());
+                bot.pnet_path = Some("<json>".into());
+            }
+            if let Some(bot) = self.roundbot.as_mut() {
+                bot.pnet = Some(net);
+                bot.pnet_path = Some("<json>".into());
+            }
+        }
+    }
+
     fn evaluator<'a>(&'a self, db: &'a CardDb, root_vocab: &'a [CardId]) -> Evaluator<'a> {
         Evaluator {
             db,

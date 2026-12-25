@@ -401,8 +401,7 @@ impl GameInner {
     pub fn pnet_choose(&self, model_json: &str, pk: u32, seed: u64) -> Result<String, String> {
         let net = PolicyNet::from_json(model_json)?;
         let mut h = parse_h0_policy("h0:k=1,endpts=h0-endpts-quick-v3,tkill=0")?;
-        h.pnet = Some(net);
-        h.pnet_path = Some("<json>".into());
+        h.inject_pnet(net, false);
         h.pk = pk.clamp(1, 256);
         let legal = legal_actions(self.db, &self.state);
         if legal.is_empty() {
@@ -418,6 +417,7 @@ impl GameInner {
 
     /// Inject a JSON policy model into an h0 spec (no filesystem). Used for
     /// `planpol` / `pnet`+`plans` wasm identity; the job protocol cannot carry a file.
+    #[allow(clippy::too_many_arguments)]
     pub fn pnet_inject_choose(
         &self,
         model_json: &str,
@@ -430,8 +430,6 @@ impl GameInner {
     ) -> Result<String, String> {
         let net = PolicyNet::from_json(model_json)?;
         let mut h = parse_h0_policy(spec)?;
-        h.pnet = Some(net.clone());
-        h.pnet_path = Some("<json>".into());
         if pk > 0 {
             h.pk = pk;
         }
@@ -443,15 +441,8 @@ impl GameInner {
             if planpolk > 0 {
                 h.planpolk = planpolk;
             }
-            if let Some(bot) = h.planbot.as_mut() {
-                bot.pnet = Some(net.clone());
-                bot.pnet_path = Some("<json>".into());
-            }
-            if let Some(bot) = h.roundbot.as_mut() {
-                bot.pnet = Some(net.clone());
-                bot.pnet_path = Some("<json>".into());
-            }
         }
+        h.inject_pnet(net, planpol > 0);
         let legal = legal_actions(self.db, &self.state);
         if legal.is_empty() {
             return Err("no legal actions".into());

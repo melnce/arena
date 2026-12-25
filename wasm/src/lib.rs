@@ -145,6 +145,8 @@ impl Game {
     }
 
     /// Inject a JSON model into an h0 spec (no `pnet=` file). Returns `{action, value}`.
+    /// Extra keys stay off the spec so parse does not demand a nested `pnet=` path.
+    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = pnetInjectChoose)]
     pub fn pnet_inject_choose(
         &self,
