@@ -50,6 +50,10 @@ import {
   setSabotageSwapPlanSeeds,
   setForceSerialBestof,
   setTestGuardAfterPlanSteps,
+  setLookAheadEnabled,
+  setSabotageLookAhead,
+  lastLookAhead,
+  runLookAheadFakePool,
   benchDecideAtPosition,
   benchPlayBotTurn,
   shouldUseBotWorker,
@@ -426,6 +430,10 @@ function exposeArena(): void {
     setSabotageSwapPlanSeeds,
     setForceSerialBestof,
     setTestGuardAfterPlanSteps,
+    setLookAheadEnabled,
+    setSabotageLookAhead,
+    lastLookAhead,
+    runLookAheadFakePool,
     autoBotCores,
     benchDecideAtPosition: (body, policy, botSeed, cores, opts) =>
       benchDecideAtPosition(

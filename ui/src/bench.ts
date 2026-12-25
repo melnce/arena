@@ -4,6 +4,7 @@ import {
   autoBotCores,
   benchDecideAtPosition,
   configuredBotCores,
+  lastLookAhead,
 } from "./bot-client.ts";
 import { decks, parseDeckJson } from "./catalog.ts";
 import { publicUrl } from "./base.ts";
@@ -162,8 +163,10 @@ async function runBenchLines(
   cores: number,
   onProgress: (current: number, total: number) => void,
   signal: AbortSignal,
-): Promise<BenchLine[]> {
+): Promise<{ lines: BenchLine[]; ahead: number; aheadUsed: number }> {
   const lines: BenchLine[] = [];
+  let ahead = 0;
+  let aheadUsed = 0;
   const total = prepared.length;
   for (let idx = 0; idx < total; idx++) {
     if (signal.aborted) throw new Error("aborted");
@@ -181,6 +184,9 @@ async function runBenchLines(
       continue;
     }
     const decided = await benchDecideAtPosition(pos.body, spec, pos.botSeed, cores);
+    const look = lastLookAhead();
+    ahead += look.ahead;
+    aheadUsed += look.aheadUsed;
     lines.push({
       i: pos.i,
       deckA: pos.deckAId,
@@ -190,7 +196,7 @@ async function runBenchLines(
       actionJson: decided.actionJson,
     });
   }
-  return lines;
+  return { lines, ahead, aheadUsed };
 }
 
 function statsFromLines(lines: BenchLine[]): { med: number; max: number; total: number } {
@@ -289,12 +295,14 @@ export function initBenchUi(): void {
 }
 
 async function formatBenchResult(
-  lines1: BenchLine[],
-  linesPool: BenchLine[],
+  run1: { lines: BenchLine[]; ahead: number; aheadUsed: number },
+  runPool: { lines: BenchLine[]; ahead: number; aheadUsed: number },
   spec: string,
   wasmVersion: string,
   poolCores: number,
 ): Promise<string> {
+  const lines1 = run1.lines;
+  const linesPool = runPool.lines;
   const s1 = statsFromLines(lines1);
   const sPool = statsFromLines(linesPool);
   const fp1 = await fingerprint(lines1);
@@ -302,6 +310,8 @@ async function formatBenchResult(
   const sameMoves = fp1 === fpPool;
   const speedUp = s1.med > 0 ? sPool.med > 0 ? s1.med / sPool.med : 0 : 0;
   const cores = navigator.hardwareConcurrency ?? 0;
+  const aheadShare =
+    runPool.ahead > 0 ? `${runPool.aheadUsed}/${runPool.ahead} used` : "0/0 used";
 
   const rowLines = linesPool.map((l) => {
     if (l.turn === "ended") {
@@ -315,11 +325,27 @@ async function formatBenchResult(
     wasmVersion,
     cores,
     poolCores,
-    oneCore: { medianMs: s1.med, maxMs: s1.max, totalSec: s1.total, fingerprint: fp1 },
-    pool: { medianMs: sPool.med, maxMs: sPool.max, totalSec: sPool.total, fingerprint: fpPool },
+    oneCore: {
+      medianMs: s1.med,
+      maxMs: s1.max,
+      totalSec: s1.total,
+      fingerprint: fp1,
+      ahead: run1.ahead,
+      aheadUsed: run1.aheadUsed,
+    },
+    pool: {
+      medianMs: sPool.med,
+      maxMs: sPool.max,
+      totalSec: sPool.total,
+      fingerprint: fpPool,
+      ahead: runPool.ahead,
+      aheadUsed: runPool.aheadUsed,
+    },
     speedUp,
     sameMoves,
     fingerprint: fp1,
+    ahead: runPool.ahead,
+    aheadUsed: runPool.aheadUsed,
     lines: linesPool.map((l) => ({
       ...l,
       action: l.actionJson === "ended" ? "ended" : JSON.parse(l.actionJson),
@@ -336,6 +362,7 @@ async function formatBenchResult(
     `1 core — median: ${s1.med.toFixed(1)} ms, max: ${s1.max.toFixed(1)} ms, total: ${s1.total.toFixed(2)} s`,
     `pool (${poolCores}) — median: ${sPool.med.toFixed(1)} ms, max: ${sPool.max.toFixed(1)} ms, total: ${sPool.total.toFixed(2)} s`,
     `speed-up: ${speedUp.toFixed(2)}×`,
+    `ahead: ${aheadShare}`,
     `cores: ${cores} (auto ${autoBotCores()}, pool ${poolCores})`,
     `wasm: ${wasmVersion}`,
     `spec: ${spec}`,
