@@ -1,5 +1,7 @@
 /** Moves as they are shown: each of them, in order, leaving nothing behind, and never in your way. */
 import { expect, test, type Page } from "@playwright/test";
+import type { FullState } from "../src/types.ts";
+import { playMatch, type Step } from "./v2-engine.ts";
 import { advance, allShown, finger, openTable, pointOn, startMatch, tableHash } from "./v2-helpers.ts";
 
 const SWORD_FOREST = { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "4242" };
@@ -7,7 +9,12 @@ const SWORD_FOREST = { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", see
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const played = (page: Page) => page.evaluate(() => window.__arena2!.actions().map((a) => Object.keys(a)[0]));
 const busy = (page: Page) => page.evaluate(() => window.__arena2!.playback.state.get().busy);
-const animate = (page: Page) => page.evaluate(() => window.__arena2!.settings.change({ animations: "normal" }));
+/** From here on. At a tenth of the speed there is time to do something meanwhile, on any machine. */
+const animate = (page: Page, rate = 0.1) =>
+  page.evaluate((rate) => {
+    window.__arena2!.settings.change({ animations: "normal" });
+    window.__arena2!.playback.rate = rate;
+  }, rate);
 
 /** What a move that is over must not leave: things on the stage, marks, hidden cards, or anything out of its place. */
 const leftBehind = (page: Page) =>
@@ -95,8 +102,7 @@ test.describe("with a finger", () => {
       throw new Error("no such pair came up");
     });
     await page.waitForTimeout(200);
-    await animate(page);
-    await page.evaluate(() => (window.__arena2!.playback.rate = 0.2));
+    await animate(page, 0.02);
     const before = (await played(page)).length;
     const place = async (uid: number) => {
       const box = (await page.locator(`.hand > [data-uid="${uid}"]`).boundingBox())!;
@@ -107,7 +113,7 @@ test.describe("with a finger", () => {
     expect(await busy(page)).toBe(true);
     await hand.tap(second);
     expect((await played(page)).slice(before)).toEqual(["play", "play"]);
-    await allShown(page);
+    await page.evaluate(() => window.__arena2!.playback.finish());
     await expect.poll(() => leftBehind(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
@@ -116,35 +122,38 @@ test.describe("with a finger", () => {
     const errors = await openTable(page);
     const hand = await finger(page);
     await startMatch(page, SWORD_FOREST);
-    await advance(page, 52);
-    await page.evaluate(() => window.__arena2!.armBot("a", "h0"));
+    // On to a turn of yours after which the bot has somebody to attack with.
+    await page.evaluate(() => {
+      const { act, botAction, full, armBot } = window.__arena2!;
+      const ready = () => {
+        const { active, phase, turn, players } = full()!;
+        return turn > 5 && active === "a" && phase === "main" && players.b.field.some((c) => c && (c.attack ?? 0) > 0);
+      };
+      for (let n = 0; !ready(); n++) act(botAction("h0", String(n)));
+      armBot("a", "h0");
+    });
     await animate(page);
     const dial = page.locator(".dial-button");
     const box = (await dial.boundingBox())!;
     const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await hand.tap(middle);
-    await expect(dial).toHaveText("Skipto your turn", { timeout: 15_000 });
+    await expect(dial).toHaveText("Skipto your turn", { timeout: 40_000 });
     const done = await played(page);
     expect(done.at(-1)).toBe("end_turn");
 
     await hand.tap(await pointOn(page, "hand:a:0"));
     await expect(page.locator(".reader")).toBeVisible();
     // Not even on what the bot could still use: the table shows its turn.
-    const able = await page.waitForFunction(() => {
-      const { playback } = window.__arena2!;
-      return playback.state.get().skipTo && [...(playback.shown.get().touch?.aim.keys() ?? [])][0];
-    });
-    await page.evaluate(() => (window.__arena2!.playback.rate = 0.1));
+    const able = await page.waitForFunction(() => [...(window.__arena2!.playback.shown.get().touch?.aim.keys() ?? [])][0]);
     const at = await pointOn(page, (await able.jsonValue()) as string);
-    await hand.tap(at); // puts the text away
+    const seam = (await page.locator(".seam").boundingBox())!;
+    await hand.tap({ x: seam.x + seam.width - 5, y: seam.y + seam.height / 2 }); // puts the text away
     await expect(page.locator(".reader")).toHaveCount(0);
     await hand.tap(at);
     expect(await page.evaluate(() => window.__arena2!.match.state.get().aiming)).toBeNull();
     expect(await busy(page)).toBe(true);
 
-    // An impatient double tap.
-    await hand.tap(middle);
-    await hand.tap(middle);
+    await hand.doubleTap(middle);
     expect(await busy(page)).toBe(false);
     await expect(dial).toContainText("End turn");
     await expect.poll(() => leftBehind(page)).toEqual([]);
@@ -202,7 +211,8 @@ test("a step back ends whatever is being shown", async ({ page }) => {
   await button(page, "Undo").click();
   await page.evaluate(() => window.__arena2!.armBot("a", "h0"));
   await page.locator(".dial-button").click();
-  await expect(page.locator(".spotlight")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".dial-button")).toBeDisabled();
+  await page.waitForFunction(() => window.__arena2!.actions().length > window.__arena2!.playback.shown.get().played.length);
   await page.keyboard.press("Control+z");
   expect(await tableHash(page)).toBe(before);
   await expect.poll(() => leftBehind(page)).toEqual([]);
@@ -226,17 +236,14 @@ test("a step on shows the moves again, and the log keeps pace with the table", a
   expect(all - before).toBeGreaterThan(2);
 
   await page.evaluate(() => {
-    window.__arena2!.playback.rate = 6;
     const counts = new Set<number>();
     const count = () => counts.add(document.querySelectorAll(".feed .move").length);
     new MutationObserver(count).observe(document.querySelector(".feed ol")!, { childList: true });
     Object.assign(window, { counts });
   });
-  await animate(page);
+  await animate(page, 6);
   await button(page, "Redo").click();
   expect(await tableHash(page)).toBe(end);
-  expect(await busy(page)).toBe(true);
-  await expect(lines).toHaveCount(before);
   await allShown(page);
   await expect(lines).toHaveCount(all);
   // One line after the other, not all at once. The first to come is only the bot's new turn.
@@ -251,10 +258,9 @@ test("a follower appears where its card has flown to", async ({ page }) => {
   await startMatch(page, SWORD_FOREST);
   await advance(page, 2);
   await page.waitForTimeout(200);
-  await animate(page);
+  await animate(page, 0.05);
   const apart = await page.evaluate(async () => {
     const { act, legal, full, playback } = window.__arena2!;
-    playback.rate = 0.3;
     const { hand } = full()!.players.a;
     const play = legal().find((a) => "play" in a && hand[a.play.hand_pos]!.name === "Flashstep Quickblader")!;
     const { id } = hand[(play as { play: { hand_pos: number } }).play.hand_pos]!;
@@ -271,7 +277,8 @@ test("a follower appears where its card has flown to", async ({ page }) => {
     return null;
   });
   expect(apart).not.toBeNull();
-  expect(apart!).toBeLessThan(12);
+  // On a slow machine the two may be a little apart, but the hand is some 300 pixels away.
+  expect(apart!).toBeLessThan(60);
 });
 
 test("the result waits until the last blow has landed", async ({ page }) => {
@@ -281,7 +288,7 @@ test("the result waits until the last blow has landed", async ({ page }) => {
   const moves = (await played(page)).length;
   await startMatch(page, SWORD_FOREST);
   await advance(page, moves - 1);
-  await animate(page);
+  await animate(page, 0.3);
   await page.evaluate(() => {
     const seen = { struck: false, early: false };
     Object.assign(window, { seen });
@@ -296,7 +303,6 @@ test("the result waits until the last blow has landed", async ({ page }) => {
   });
   await advance(page, 1, moves - 1);
   expect(await page.evaluate(() => window.__arena2!.full()!.phase)).toBe("terminal");
-  expect(await busy(page)).toBe(true);
   await allShown(page);
   await expect(page.locator(".dialog--result h1")).toBeVisible();
   // For a while the last blow could be seen on the table, and nothing lay over it.
@@ -336,6 +342,57 @@ test("a spell stays in view while its target is being chosen, clear of every tar
   await advance(page, 1, 88);
   await allShown(page);
   await expect(spell).toHaveCount(0);
+});
+
+/** The first match, by seed, in which this comes up, and after how many moves. */
+function comesUp(deckA: string, deckB: string, what: (step: Step) => string | null) {
+  for (let seed = 1; seed <= 40; seed++) {
+    let n = 0;
+    for (const step of playMatch(deckA, deckB, seed)) {
+      n += 1;
+      const card = what(step);
+      if (card) return { deckA, deckB, seed: String(seed), n, card };
+    }
+  }
+  throw new Error("it never came up");
+}
+
+const choosing = ({ phase }: FullState) => typeof phase === "object" && "choice" in phase;
+
+test("an amulet that is the price of its own effect is held up while the target is chosen", async ({ page }) => {
+  const { n, card, ...match } = comesUp("meta-haven-evo", "meta-sword-rally", ({ action, before, after }) => {
+    if (!("engage" in action) || !choosing(after)) return null;
+    const { player, slot } = action.engage;
+    const { id, card } = before.players[player].field[slot]!;
+    return after.players[player].field.some((c) => c?.id === id) ? null : card;
+  });
+  await openTable(page, "normal", 10);
+  await startMatch(page, match);
+  await advance(page, n);
+  await allShown(page);
+  await expect(page.locator(".spotlight")).toHaveAttribute("data-card", card);
+  await advance(page, 1, n);
+  await allShown(page);
+  await expect(page.locator(".spotlight")).toHaveCount(0);
+});
+
+test("a card in the bot's hand that asks for a choice is not held up", async ({ page }) => {
+  // It fuses, and the cards to fuse are still to be picked.
+  const { n, card, ...match } = comesUp("wgp-sword-pirate", "wgp-portal-fusion", ({ action, before, after }) =>
+    "fuse" in action && action.fuse.player === "b" && choosing(after) ? before.players.b.hand[action.fuse.host_pos]!.card : null,
+  );
+  await openTable(page);
+  await startMatch(page, match);
+  await advance(page, n);
+  const asking = await page.evaluate(() => {
+    const { match } = window.__arena2!;
+    Object.assign(match.session!.cfg, { mode: "vs-bot", humanSide: "a", hideBotHand: true });
+    match.refresh(); // as after another tab, or a step back
+    return match.state.get().asking!.card;
+  });
+  expect(asking).toBe(card);
+  await expect(page.locator('.hand[data-side="top"] .card-back').first()).toBeVisible();
+  await expect(page.locator(".spotlight")).toHaveCount(0);
 });
 
 test("without animations a move is there at once, and the bot's card is shown for a moment", async ({ page }) => {

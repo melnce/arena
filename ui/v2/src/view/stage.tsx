@@ -94,10 +94,10 @@ export class Stage implements Performer {
     this.holdAsking(state);
   }
 
-  /** A spell whose effect is still being chosen lies nowhere on the table, so it is held up. */
-  private holdAsking({ asking, snap }: MatchState): void {
+  private holdAsking(state: MatchState): void {
     this.drop();
-    if (asking && snap && !this.find(asking.uid)) this.hold(asking.card, null);
+    const card = askerInTheAir(state);
+    if (card) this.hold(card, null);
   }
 
   get layer(): HTMLElement | null {
@@ -371,6 +371,7 @@ class Act {
     const { move, hits, destroyed } = scene;
     const actor = move?.by?.uid;
     const flyer = this.stage.heldCard;
+    const asks = askerInTheAir(to);
     const ends: number[] = [0];
 
     // Hits come first, on whoever stood there.
@@ -426,7 +427,10 @@ class Act {
       const name = seatName(to.session, scene.turn.seat);
       this.stage.banner(name === "You" ? "Your turn" : `${name}’s turn`);
     }
-    if (flyer && !(to.asking && to.asking.uid === actor && !after.has(actor))) {
+    if (asks && !flyer) {
+      this.fly(this.stage.hold(asks, null), before.get(to.asking!.uid)?.box ?? null, null, 260);
+      ends.push(260);
+    } else if (flyer && !asks) {
       const stays = actor != null && after.get(actor)?.zone === "field";
       this.take.animate(flyer, [{ opacity: 1 }, { opacity: 0, transform: stays ? undefined : "scale(1.12)" } as Keyframe], {
         ms: stays ? 130 : 260,
@@ -619,6 +623,17 @@ class Act {
     this.take.onEnd(() => arrow.el.remove());
     return arrow.el;
   }
+}
+
+/**
+ * The card whose effect is being chosen, when it lies nowhere: a spell, or an amulet that was the price of its
+ * own effect. One in a hand stays there; it may be nobody else's business.
+ */
+function askerInTheAir({ asking, snap }: MatchState): string | null {
+  if (!asking || !snap) return null;
+  const { a, b } = snap.full.players;
+  const lies = [a.field, b.field, a.hand, b.hand].some((cards) => cards.some((c) => c?.id === asking.uid));
+  return lies ? null : asking.card;
 }
 
 const known = (table: Table, piece: Piece) => [...table.values()].some((p) => p.el === piece.el);
