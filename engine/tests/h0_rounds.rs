@@ -4158,24 +4158,50 @@ fn served_x29_roundeps_times() {
         .unwrap_or(8)
         .min(forest.len());
     eprintln!("served_x29_roundeps_times: forest[:{take_n}] threads=8");
+    let mut positions: Vec<(String, State, u64)> = Vec::new();
+    for t in forest.iter().take(take_n) {
+        let path = root.join(t["path"].as_str().expect("path"));
+        if !path.exists() {
+            eprintln!("missing {}", path.display());
+            continue;
+        }
+        let cap = load_json(&path);
+        let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+        let turn = t["turn"].as_u64().unwrap_or(0);
+        let Some(st) = replay_capture(&db, &cap, ply) else {
+            eprintln!("t{turn} skip replay");
+            continue;
+        };
+        if legal_actions(&db, &st).is_empty() {
+            continue;
+        }
+        let seed = policy_seed(&cap, ply);
+        positions.push((format!("forest t{turn} ply={ply}"), st, seed));
+    }
+    if positions.len() < 4 {
+        eprintln!(
+            "forest captures missing ({} found); falling back to recorded review cases",
+            positions.len()
+        );
+        for case in recorded_cases(&db, take_n) {
+            if matches!(case.state.phase, Phase::Mulligan { .. }) {
+                continue;
+            }
+            if legal_actions(&db, &case.state).is_empty() {
+                continue;
+            }
+            positions.push((case.label.clone(), case.state.clone(), case.seed));
+            if positions.len() >= take_n {
+                break;
+            }
+        }
+    }
     for (name, spec) in rows {
         let mut secs = Vec::new();
         let mut runs = Vec::new();
-        for t in forest.iter().take(take_n) {
-            let path = root.join(t["path"].as_str().expect("path"));
-            let cap = load_json(&path);
-            let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
-            let turn = t["turn"].as_u64().unwrap_or(0);
-            let Some(st) = replay_capture(&db, &cap, ply) else {
-                eprintln!("{name} t{turn} skip replay");
-                continue;
-            };
-            if legal_actions(&db, &st).is_empty() {
-                continue;
-            }
-            let seed = policy_seed(&cap, ply);
-            let (wall, run) = play_own_turn_wall_stats(spec, &db, &st, seed);
-            eprintln!("{name} t{turn} ply={ply} {wall:.3}s run={run}");
+        for (label, st, seed) in &positions {
+            let (wall, run) = play_own_turn_wall_stats(spec, &db, st, *seed);
+            eprintln!("{name} {label} {wall:.3}s run={run}");
             secs.push(wall);
             runs.push(run);
         }
