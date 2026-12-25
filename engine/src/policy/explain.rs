@@ -313,7 +313,7 @@ pub struct RoundsExplain {
     pub continuations: u32,
     pub searches: u32,
     /// Continuations played in every race of this decision (`rounds_continuations_run`).
-    /// Present when `roundeps>0`, `roundgrow=1`, or `planrace=1`.
+    /// Present when `rounddrop>0`, `roundeps>0`, `roundgrow=1`, or `planrace=1`.
     #[serde(skip_serializing_if = "is_none_u64")]
     pub run: Option<u64>,
     /// Why the last deciding race stopped: `gain`, `one`, or `worlds`.

@@ -92,6 +92,7 @@ _PLAN_FOLLOW_STRIP_KEYS = frozenset(
         "roundshare",
         "roundn0",
         "roundk",
+        "rounddrop",
         "roundeps",
         "roundsd",
         "roundgrow",

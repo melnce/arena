@@ -1517,9 +1517,11 @@ pub struct H0 {
     pub roundn0: f32,
     /// Drop-rule multiplier in the rounds. Default 1.6.
     pub roundk: f32,
+    /// Drop a non-leader when `gain(j over leader)` is below this (`0` = old `roundk`).
+    pub rounddrop: f32,
     /// Stop the race when expected gain of going on is below this (`0` = off).
     pub roundeps: f32,
-    /// Extra spread in `race_gain` (`sd + roundsd`). Default 5.
+    /// Prior spread in paired `tau` (weight of four worlds). Default 18.
     pub roundsd: f32,
     /// Growing batch schedule (8, 12, 16, …) instead of 8 then every 4.
     pub roundgrow: bool,
@@ -1704,6 +1706,7 @@ impl Default for H0 {
             roundshare: job::rounds::DEFAULT_ROUNDSHARE,
             roundn0: job::rounds::DEFAULT_ROUNDN0,
             roundk: job::rounds::DEFAULT_ROUNDK,
+            rounddrop: job::rounds::DEFAULT_ROUNDDROP,
             roundeps: job::rounds::DEFAULT_ROUNDEPS,
             roundsd: job::rounds::DEFAULT_ROUNDSD,
             roundgrow: false,

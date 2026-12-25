@@ -785,14 +785,18 @@ fn keys_parse_print_and_refuse() {
     assert!(!AnyPolicy::H0(zeros).spec().contains("planfirst="));
     let err = AnyPolicy::parse_spec("h0:roundeps=0.3").unwrap_err();
     assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:rounddrop=0.1").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
     let err = AnyPolicy::parse_spec("h0:roundgrow=2").unwrap_err();
     assert!(err.contains("roundgrow"), "{err}");
     let eps = parse_h0(
-        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,roundeps=0.3,roundgrow=1",
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,rounddrop=0.1,roundeps=0.3,roundgrow=1",
     );
+    assert_eq!(eps.rounddrop, 0.1);
     assert_eq!(eps.roundeps, 0.3);
     assert!(eps.roundgrow);
     let printed = AnyPolicy::H0(eps).spec();
+    assert!(printed.contains("rounddrop=0.1"), "{printed}");
     assert!(printed.contains("roundeps=0.3"), "{printed}");
     assert!(printed.contains("roundgrow=1"), "{printed}");
     assert!(!printed.contains("roundsd="), "{printed}");
@@ -804,8 +808,9 @@ fn keys_zero_match_today_on_recorded() {
     let cases = collect_recorded(&db, 2);
     assert!(!cases.is_empty(), "need recorded cases");
     let base = "h0:nodes=80,k=2,alloc=world,threads=1,horizon=1,tt=0,deal=block,plans=4,planw=4,rounds=1,roundw=4,roundbot=h0-quick-v1";
-    let with_zeros =
-        format!("{base},planfirst=0,planbonus=0,planvar=0,planrace=0,roundeps=0,roundgrow=0");
+    let with_zeros = format!(
+        "{base},planfirst=0,planbonus=0,planvar=0,planrace=0,rounddrop=0,roundeps=0,roundgrow=0"
+    );
     for case in &cases {
         let mut a = parse_h0(base);
         let mut b = parse_h0(&with_zeros);

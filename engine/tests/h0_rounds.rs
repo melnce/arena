@@ -161,27 +161,37 @@ fn keys_parse_print_roundtrip_and_refuse() {
     assert!(err.contains("rounds") || err.contains("roundbot"), "{err}");
     let err = AnyPolicy::parse_spec("h0:roundeps=11").unwrap_err();
     assert!(err.contains("roundeps"), "{err}");
-    let err = AnyPolicy::parse_spec("h0:roundsd=51").unwrap_err();
+    let err = AnyPolicy::parse_spec("h0:rounddrop=11").unwrap_err();
+    assert!(err.contains("rounddrop"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:rounddrop=0.1").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundsd=61").unwrap_err();
+    assert!(err.contains("roundsd"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundsd=0").unwrap_err();
     assert!(err.contains("roundsd"), "{err}");
     let err = AnyPolicy::parse_spec("h0:roundgrow=2").unwrap_err();
     assert!(err.contains("roundgrow"), "{err}");
     let err = AnyPolicy::parse_spec("h0:roundgrow=1").unwrap_err();
     assert!(err.contains("rounds") || err.contains("plans"), "{err}");
     let on = parse_h0(&format!(
-        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},roundeps=0.3,roundsd=6,roundgrow=1"
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},rounddrop=0.1,roundeps=0.3,roundsd=6,roundgrow=1"
     ));
+    assert_eq!(on.rounddrop, 0.1);
     assert_eq!(on.roundeps, 0.3);
     assert_eq!(on.roundsd, 6.0);
     assert!(on.roundgrow);
     let printed = AnyPolicy::H0(on).spec();
+    assert!(printed.contains("rounddrop=0.1"), "{printed}");
     assert!(printed.contains("roundeps=0.3"), "{printed}");
     assert!(printed.contains("roundsd=6"), "{printed}");
     assert!(printed.contains("roundgrow=1"), "{printed}");
     assert_eq!(parse_h0(&printed).roundeps, 0.3);
+    assert_eq!(parse_h0(&printed).rounddrop, 0.1);
     let def = parse_h0(&format!(
-        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},roundeps=0,roundsd=5,roundgrow=0"
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot={BUILTIN_QUICK_NAME},rounddrop=0,roundeps=0,roundsd=18,roundgrow=0"
     ));
     let def_spec = AnyPolicy::H0(def).spec();
+    assert!(!def_spec.contains("rounddrop="), "{def_spec}");
     assert!(!def_spec.contains("roundeps="), "{def_spec}");
     assert!(!def_spec.contains("roundsd="), "{def_spec}");
     assert!(!def_spec.contains("roundgrow="), "{def_spec}");
@@ -3883,7 +3893,16 @@ fn served_x28e_planrace_times() {
 }
 
 fn x29_keys(spec: &str) -> String {
-    format!("{spec},roundeps=0.3,roundgrow=1,planrace=1")
+    patch_h0_keys(
+        spec,
+        &[
+            ("roundshare", "0.9/0.9/0.9/0.9/0.9"),
+            ("rounddrop", "0.1"),
+            ("roundeps", "0.2"),
+            ("roundgrow", "1"),
+            ("planrace", "1"),
+        ],
+    )
 }
 
 fn x29_cheap(spec: &str) -> String {
@@ -3896,7 +3915,7 @@ fn roundeps_zero_matches_omitted_on_recorded() {
     let cases = recorded_cases(&db, 4);
     assert!(!cases.is_empty());
     let base = light_rounds_spec();
-    let with_zero = format!("{base},roundeps=0,roundgrow=0");
+    let with_zero = format!("{base},rounddrop=0,roundeps=0,roundgrow=0");
     for case in &cases {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {
             continue;
@@ -4032,7 +4051,13 @@ fn served_x29_cheap_roundeps_threads_job_agree() {
         let h = parse_h0(&spec);
         assert!(h.planrace, "{name} planrace");
         assert!(h.roundgrow, "{name} roundgrow");
-        assert!((h.roundeps - 0.3).abs() < 1e-6, "{name} roundeps");
+        assert!((h.rounddrop - 0.1).abs() < 1e-6, "{name} rounddrop");
+        assert!((h.roundeps - 0.2).abs() < 1e-6, "{name} roundeps");
+        assert!(
+            h.roundshare.iter().all(|&x| (x - 0.9).abs() < 1e-6),
+            "{name} roundshare={:?}",
+            h.roundshare
+        );
         let mut n = 0usize;
         for case in cases.iter() {
             if matches!(case.state.phase, Phase::Mulligan { .. }) {

@@ -136,6 +136,7 @@ const PLAN_FOLLOW_KEYS = new Set([
   "roundshare",
   "roundn0",
   "roundk",
+  "rounddrop",
   "roundeps",
   "roundsd",
   "roundgrow",
