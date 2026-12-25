@@ -5,9 +5,9 @@ use std::path::PathBuf;
 
 use arena_engine::{
     acting_player, apply, apply_known_legal, legal_actions, play_quick_turn, policy_rng,
-    random_policy_json, to_neutral, Action, AnyPolicy, AttackTarget, CardId, ChoiceNode,
-    ChoosePath, First, GameConfig, PendingKind, Phase, PlayerId, Policy, PolicyNet, Slot, State,
-    TargetOpt, BUILTIN_POLICY_NAME, H0,
+    random_policy_json, random_policy_json_with_vocab, to_neutral, vocab, Action, AnyPolicy,
+    AttackTarget, CardId, ChoiceNode, ChoosePath, First, GameConfig, PendingKind, Phase, PlayerId,
+    Policy, PolicyNet, Slot, State, TargetOpt, BUILTIN_POLICY_NAME, H0,
 };
 
 mod common;
@@ -455,6 +455,49 @@ fn roundbot_file_accepts_pnet_spec() {
     assert!(h.roundbot_path.is_some());
 }
 
+fn midgame_model_vocab(st: &State, vlen: usize) -> Vec<u32> {
+    let mut ids: Vec<u32> = std::iter::once(0)
+        .chain(vocab(st).into_iter().map(|c| c.0).filter(|&id| id != 0))
+        .collect();
+    ids.truncate(vlen);
+    let mut next = ids.last().copied().unwrap_or(0).saturating_add(1);
+    while ids.len() < vlen {
+        ids.push(next);
+        next = next.saturating_add(1);
+    }
+    ids
+}
+
+/// The reference fills count-zone names from the encode vocab. Without that fill,
+/// a random model on a mid-game position disagrees (deck / pool / entered / cemetery
+/// all add to card 0).
+#[test]
+fn count_zone_vocab_changes_logits() {
+    let db = load_db();
+    let st = midgame(&db, 5);
+    let who = acting_player(&st);
+    let legal = legal_actions(&db, &st);
+    assert!(!legal.is_empty(), "midgame should have legal actions");
+    let ids = midgame_model_vocab(&st, vocab(&st).len().max(8));
+    let net = PolicyNet::from_json(&random_policy_json_with_vocab(
+        1, 256, 32, 128, 96, 48, 16, &ids,
+    ))
+    .expect("real-size");
+    let mut with = Vec::new();
+    let mut without = Vec::new();
+    net.logits(&db, &st, who, 0, &legal, &mut with);
+    net.logits_without_count_vocab(&db, &st, who, 0, &legal, &mut without);
+    let max = with
+        .iter()
+        .zip(&without)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f32, f32::max);
+    assert!(
+        max > 1e-3,
+        "count-zone names should change logits on a mid-game position (max |Δ|={max}); with={with:?} without={without:?}"
+    );
+}
+
 #[test]
 fn logits_are_finite_on_a_real_position() {
     let db = load_db();
@@ -573,6 +616,20 @@ fn policy_net_times() {
         "pnet forward real (h=256,e=32): {us:.1} µs  (legal={})",
         legal.len()
     );
+
+    for pk in [8u32, 24, 64] {
+        let mut h = parse_h0("h0:k=1,endpts=h0-endpts-quick-v3,tkill=0");
+        h.pnet = Some(real.clone());
+        h.pnet_path = Some("<json>".into());
+        h.pk = pk;
+        let t0 = Instant::now();
+        let n = 8u32;
+        for i in 0..n {
+            let _ = h.choose(&db, &st, &legal, &mut policy_rng(1000 + u64::from(i)));
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1e3 / f64::from(n);
+        eprintln!("pnet search real pk={pk}: {ms:.2} ms");
+    }
 
     let mut pnet_bot = parse_h0(&pnet_spec(&path_s, 24));
     pnet_bot.keep_line = true;

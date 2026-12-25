@@ -205,7 +205,7 @@ pub(super) fn choose(
 
     let last = h.pnet_last;
     let mut nodes: Vec<Node> = Vec::new();
-    let root_id = make_node(&net, db, &root_state, me, last, h.ptemp);
+    let root_id = make_node(&net, db, root_state, me, last, h.ptemp);
     nodes.push(root_id);
 
     let pk = h.pk.max(1);
@@ -266,17 +266,17 @@ pub(super) fn choose(
 fn make_node(
     net: &PolicyNet,
     db: &CardDb,
-    state: &State,
+    state: State,
     me: PlayerId,
     last: u32,
     ptemp: f32,
 ) -> Node {
-    let legal = legal_actions(db, state);
-    let (logits, _rows, legal_ix, actions) = net.unique_rows(db, state, me, last, &legal);
+    let legal = legal_actions(db, &state);
+    let (logits, _rows, legal_ix, actions) = net.unique_rows(db, &state, me, last, &legal);
     let p = softmax(&logits, ptemp);
     let n = actions.len();
     Node {
-        state: state.clone(),
+        state,
         last,
         actions,
         _legal_ix: legal_ix,
@@ -366,7 +366,7 @@ fn walk_once(
                 bubble_r(nodes, &path);
                 return (line, v);
             }
-            let child = make_node(net, db, &next, me, last, h.ptemp);
+            let child = make_node(net, db, next, me, last, h.ptemp);
             let id = nodes.len();
             nodes[node].children[j] = Some(id);
             nodes.push(child);

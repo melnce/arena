@@ -63,8 +63,6 @@ pub use lethal::{
 pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
 #[doc(hidden)]
-pub use policy::random_policy_json;
-#[doc(hidden)]
 pub use policy::{accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar};
 pub use policy::{
     action_plays_printed_one, action_plays_thestae, builtin_endpts, builtin_endpts_quick,
@@ -118,6 +116,8 @@ pub use policy::{
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
+#[doc(hidden)]
+pub use policy::{random_policy_json, random_policy_json_with_vocab};
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
 pub use snapshot::{hash, public_id, snapshot, snapshot_json};

@@ -105,7 +105,7 @@ pub use mulligan::{
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
 #[doc(hidden)]
-pub use pnet::{random_policy_json, ActionRow};
+pub use pnet::{random_policy_json, random_policy_json_with_vocab, ActionRow};
 pub use pnet::{PolicyNet, BUILTIN_POLICY_NAME};
 
 /// Sparse first-layer sum. AVX / simd128 / scalar; same bits.

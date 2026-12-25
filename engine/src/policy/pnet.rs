@@ -5,13 +5,14 @@
 #![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use crate::action::Action;
 use crate::db::CardDb;
 use crate::encode::{
     encode_sparse, vocab, SparseObs, VocabTable, BOARD_WIDTH, IDS_LEN_V3, IDS_OPP_BOARD,
-    IDS_OWN_BOARD, IDS_OWN_HAND, LEN_V3,
+    IDS_OPP_POOL, IDS_OWN_BOARD, IDS_OWN_DECK, IDS_OWN_HAND, LEN_V3,
 };
 use crate::ids::{AttackTarget, PlayerId};
 use crate::state::{ChoiceNode, Phase, State, TargetOpt};
@@ -86,6 +87,9 @@ struct EvalScratch {
     obs: SparseObs,
     items: Vec<(u32, f32)>,
     ids_idx: Vec<u16>,
+    /// Per net: vocabulary index of every id slot. Histogram names (deck / pool)
+    /// are filled once when the table is bound; occupancy is copied on top.
+    maps: Vec<(u64, Vec<u16>)>,
     feat_dense: Vec<f32>,
 }
 
@@ -102,6 +106,7 @@ fn eval_scratch() -> Box<EvalScratch> {
         },
         items: Vec::new(),
         ids_idx: vec![0; IDS_LEN_V3],
+        maps: Vec::new(),
         feat_dense: vec![0.0; FEAT_LEN],
     })
 }
@@ -110,6 +115,8 @@ fn eval_scratch() -> Box<EvalScratch> {
 #[derive(Clone)]
 pub struct PolicyNet {
     pub path: String,
+    /// Unique per parsed net: keys the per-thread count-zone maps.
+    uid: u64,
     vocab: Vec<u32>,
     vocab_index: crate::fxhash::FxMap<u32, u16>,
     feature_len: usize,
@@ -436,8 +443,10 @@ impl PolicyNet {
             vocab_index.insert(id, i as u16);
         }
 
+        static UID: AtomicU64 = AtomicU64::new(1);
         Ok(Arc::new(PolicyNet {
             path: src.to_string(),
+            uid: UID.fetch_add(1, Ordering::Relaxed),
             vocab,
             vocab_index,
             feature_len: feat_len,
@@ -457,16 +466,17 @@ impl PolicyNet {
             start_h,
             feat_zone,
             id_zone,
-            l2w: l2w.data,
+            // Column-major so gemv walks one output column per input (SIMD across outputs).
+            l2w: transpose_rm(&l2w.data, mdim, hidden),
             l2b: l2b.data,
-            stw: stw.data,
+            stw: transpose_rm(&stw.data, a, mdim),
             stb: stb.data,
             kind_col,
             card1_col,
             card2_col,
             x_col,
             actb: actb.data,
-            o1w: o1w.data,
+            o1w: transpose_rm(&o1w.data, o, a),
             o1b: o1b.data,
             o2w: o2w_data,
             o2b: o2b0,
@@ -549,17 +559,15 @@ impl PolicyNet {
         legal: &[Action],
     ) -> (Vec<f32>, Vec<ActionRow>, Vec<usize>, Vec<Action>) {
         self.with_position(db, state, who, |st, ids, feats| {
-            let mut seen = crate::fxhash::FxMap::<ActionRow, usize>::default();
             let mut rows = Vec::new();
             let mut logits = Vec::new();
             let mut first_ix = Vec::new();
             let mut acts = Vec::new();
             for (i, a) in legal.iter().enumerate() {
                 let row = self.row(state, who, a, last, feats, ids);
-                if seen.contains_key(&row) {
+                if rows.contains(&row) {
                     continue;
                 }
-                seen.insert(row, rows.len());
                 logits.push(self.action_logit(st, &row));
                 rows.push(row);
                 first_ix.push(i);
@@ -569,6 +577,30 @@ impl PolicyNet {
         })
     }
 
+    /// Same as [`Self::logits`] but count-zone names stay 0 (the bug before the maps fill).
+    #[doc(hidden)]
+    pub fn logits_without_count_vocab(
+        &self,
+        db: &CardDb,
+        state: &State,
+        who: PlayerId,
+        last: u32,
+        legal: &[Action],
+        out: &mut Vec<f32>,
+    ) {
+        out.clear();
+        out.resize(legal.len(), 0.0);
+        if legal.is_empty() {
+            return;
+        }
+        self.with_position_opts(db, state, who, false, |st, ids, feats| {
+            for (i, a) in legal.iter().enumerate() {
+                let row = self.row(state, who, a, last, feats, ids);
+                out[i] = self.action_logit(st, &row);
+            }
+        });
+    }
+
     fn with_position<R>(
         &self,
         db: &CardDb,
@@ -576,15 +608,48 @@ impl PolicyNet {
         who: PlayerId,
         f: impl FnOnce(&[f32], &[u16], &[f32]) -> R,
     ) -> R {
+        self.with_position_opts(db, state, who, true, f)
+    }
+
+    fn with_position_opts<R>(
+        &self,
+        db: &CardDb,
+        state: &State,
+        who: PlayerId,
+        fill_count_vocab: bool,
+        f: impl FnOnce(&[f32], &[u16], &[f32]) -> R,
+    ) -> R {
         SCRATCH.with(|cell| {
             let mut slot = cell.borrow_mut();
             let s = slot.get_or_insert_with(eval_scratch);
             let v = vocab(state);
-            s.table.bind(&v);
+            if s.table.bind(&v) {
+                s.maps.clear();
+            }
             encode_sparse(state, who, &s.table, db, &mut s.obs);
             if s.ids_idx.len() != IDS_LEN_V3 {
                 s.ids_idx.clear();
                 s.ids_idx.resize(IDS_LEN_V3, 0);
+            }
+            if fill_count_vocab {
+                let m = match s.maps.iter().position(|m| m.0 == self.uid) {
+                    Some(m) => m,
+                    None => {
+                        let mut idx = vec![0u16; IDS_LEN_V3];
+                        for (i, id) in s.table.vocab().iter().enumerate() {
+                            let k = self.card_index(id.0);
+                            if IDS_OWN_DECK + i < idx.len() {
+                                idx[IDS_OWN_DECK + i] = k;
+                            }
+                            if IDS_OPP_POOL + i < idx.len() {
+                                idx[IDS_OPP_POOL + i] = k;
+                            }
+                        }
+                        s.maps.push((self.uid, idx));
+                        s.maps.len() - 1
+                    }
+                };
+                s.ids_idx.copy_from_slice(&s.maps[m].1);
             } else {
                 s.ids_idx.fill(0);
             }
@@ -655,7 +720,7 @@ impl PolicyNet {
                 h2_heap.resize(self.m, 0.0);
                 &mut h2_heap
             };
-            gemv(h2, &self.l2w, h, &self.l2b);
+            gemv_cols(h2, &self.l2w, h, &self.l2b);
             for v in h2.iter_mut() {
                 *v = v.max(0.0);
             }
@@ -667,7 +732,7 @@ impl PolicyNet {
                 st_heap.resize(self.a, 0.0);
                 &mut st_heap
             };
-            gemv(st, &self.stw, h2, &self.stb);
+            gemv_cols(st, &self.stw, h2, &self.stb);
             f(st, &s.ids_idx, &s.feat_dense)
         })
     }
@@ -855,7 +920,7 @@ impl PolicyNet {
             h_heap.resize(self.o, 0.0);
             &mut h_heap
         };
-        gemv(h, &self.o1w, &y[..a], &self.o1b);
+        gemv_cols(h, &self.o1w, &y[..a], &self.o1b);
         for v in h.iter_mut() {
             *v = v.max(0.0);
         }
@@ -952,16 +1017,29 @@ fn clip5(x: f32) -> f32 {
     x.clamp(-CLIP, CLIP)
 }
 
-fn gemv(out: &mut [f32], w: &[f32], x: &[f32], b: &[f32]) {
-    let n = x.len();
-    for i in 0..out.len() {
-        let row = &w[i * n..(i + 1) * n];
-        let mut s = b[i];
-        for (a, b) in row.iter().zip(x.iter()) {
-            s += *a * *b;
+/// `w` is column-major: `x.len()` columns of `out.len()`. Mul then add, no FMA.
+fn gemv_cols(out: &mut [f32], w: &[f32], x: &[f32], b: &[f32]) {
+    debug_assert_eq!(out.len(), b.len());
+    debug_assert_eq!(w.len(), out.len() * x.len());
+    out.copy_from_slice(b);
+    let m = out.len();
+    for (j, &xj) in x.iter().enumerate() {
+        if xj != 0.0 {
+            arena_simd::add_scaled_col(out, xj, &w[j * m..j * m + m]);
         }
-        out[i] = s;
     }
+}
+
+/// Row-major `[rows, cols]` → column-major `[cols, rows]`.
+fn transpose_rm(src: &[f32], rows: usize, cols: usize) -> Vec<f32> {
+    debug_assert_eq!(src.len(), rows * cols);
+    let mut dest = vec![0.0f32; rows * cols];
+    for i in 0..rows {
+        for j in 0..cols {
+            dest[j * rows + i] = src[i * cols + j];
+        }
+    }
+    dest
 }
 
 fn add_row(y: &mut [f32], col: &[f32]) {
@@ -1302,6 +1380,7 @@ fn encode_b64(bytes: &[u8]) -> String {
 }
 
 /// Seeded random model for tests. Tiny: `h=16,e=8,m=12,a=10,o=6`. Real sizes pass the v1 dims.
+/// Vocab is `[0, 1001, 1002, …]` so every real card maps to 0 (the count-zone bug is invisible).
 pub fn random_policy_json(
     seed: u64,
     h: usize,
@@ -1312,6 +1391,25 @@ pub fn random_policy_json(
     vlen: usize,
     kdim: usize,
 ) -> String {
+    let mut vocab = vec![0u32; vlen];
+    for i in 1..vlen {
+        vocab[i] = 1000 + i as u32;
+    }
+    random_policy_json_with_vocab(seed, h, e, m, a, o, kdim, &vocab)
+}
+
+/// Like [`random_policy_json`] but the model's card names are `vocab` (`vocab[0] == 0`).
+pub fn random_policy_json_with_vocab(
+    seed: u64,
+    h: usize,
+    e: usize,
+    m: usize,
+    a: usize,
+    o: usize,
+    kdim: usize,
+    vocab: &[u32],
+) -> String {
+    let vlen = vocab.len();
     let mut rng = seed;
     let mut next = || {
         rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
@@ -1378,11 +1476,6 @@ pub fn random_policy_json(
         *x = next();
     }
     let o2b = vec![next()];
-    let mut vocab = vec![0u32; vlen];
-    vocab[0] = 0;
-    for i in 1..vlen {
-        vocab[i] = 1000 + i as u32;
-    }
     let mut mean = vec![0.0f32; feat];
     let mut stdv = vec![1.0f32; feat];
     for i in 0..feat {

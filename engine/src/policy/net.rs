@@ -733,6 +733,87 @@ impl ValueNet {
         }
     }
 
+    fn residual_ready(&self, clip: f32) -> bool {
+        let Some(f) = self.fast.as_ref() else {
+            return false;
+        };
+        self.race.is_none()
+            && self.encoding == EncodingVersion::V3
+            && f.hidden <= RESIDUAL_HIDDEN_STACK
+            && (clip == 0.0 || clip == 5.0)
+    }
+
+    /// Forward on `s.obs` (already encoded, table already bound).
+    fn residual_from_scratch(&self, s: &mut EvalScratch, clip: f32) -> f32 {
+        let f = self.fast.as_ref().expect("fast residual");
+        let which = usize::from(clip != 0.0);
+        let x0 = if which == 0 {
+            &self.zero_x_clip0
+        } else {
+            &self.zero_x_clip5
+        };
+        let none = self.id_index(0) as u16;
+        let m = match s.maps.iter().position(|m| m.0 == f.uid) {
+            Some(m) => m,
+            None => {
+                let mut idx = vec![none; IDS_LEN_V3];
+                for (i, id) in s.table.vocab().iter().enumerate() {
+                    let k = self.id_index(id.0) as u16;
+                    idx[IDS_OWN_DECK + i] = k;
+                    idx[IDS_OPP_POOL + i] = k;
+                }
+                s.maps.push((f.uid, idx));
+                s.maps.len() - 1
+            }
+        };
+        let idx = &mut s.maps[m].1;
+        let items = &mut s.items;
+        items.clear();
+        let mut pre = f.lin0[which];
+        for &(pos, id) in &s.obs.ids {
+            let k = self.id_index(id);
+            idx[pos as usize] = k as u16;
+        }
+        for &(pos, _) in &s.obs.ids {
+            let z = f.id_zone[pos as usize];
+            if z != 255 {
+                let k = idx[pos as usize] as usize;
+                let c = self.feature_len + z as usize * f.vlen + k;
+                pre += f.w[c];
+                items.push((c as u32, 1.0));
+            }
+        }
+        for &(i, v) in &s.obs.feats {
+            let i = i as usize;
+            let d = self.std_feature(v, i, clip) - x0[i];
+            pre += f.w[i] * d;
+            items.push((i as u32, d));
+            let z = f.feat_zone[i];
+            if z != 255 {
+                let zone = &self.zones[z as usize];
+                let k = idx[zone.id_offset + i - zone.hist_offset.unwrap_or(0)] as usize;
+                let c = self.feature_len + z as usize * f.vlen + k;
+                pre += f.w[c] * v;
+                items.push((c as u32, v));
+            }
+        }
+        for &(pos, _) in &s.obs.ids {
+            idx[pos as usize] = none;
+        }
+        let mut h_stack = [0.0f32; RESIDUAL_HIDDEN_STACK];
+        let h = &mut h_stack[..f.hidden];
+        h.copy_from_slice(&f.a0[which]);
+        arena_simd::accumulate(h, items, &f.cols);
+        let mlp = self.residual_mlp.as_ref().expect("residual mlp");
+        let pre = pre
+            + mlp.b2
+            + h.iter()
+                .zip(mlp.w2.iter())
+                .map(|(hk, wk)| wk * hk.max(0.0))
+                .sum::<f32>();
+        self.scale * pre.tanh()
+    }
+
     fn value_state_flags<const FLAGS: u8>(
         &self,
         state: &crate::state::State,
@@ -741,87 +822,44 @@ impl ValueNet {
         db: &crate::db::CardDb,
         clip: f32,
     ) -> Option<f32> {
-        let f = self.fast.as_ref()?;
-        if self.race.is_some()
-            || self.encoding != EncodingVersion::V3
-            || f.hidden > RESIDUAL_HIDDEN_STACK
-            || !(clip == 0.0 || clip == 5.0)
-        {
+        if !self.residual_ready(clip) {
             return None;
         }
-        let which = usize::from(clip != 0.0);
-        let x0 = if which == 0 {
-            &self.zero_x_clip0
-        } else {
-            &self.zero_x_clip5
-        };
-        let pre = SCRATCH.with(|s| {
+        Some(SCRATCH.with(|s| {
             let mut slot = s.borrow_mut();
             let s = slot.get_or_insert_with(eval_scratch);
             if s.table.bind_flags::<FLAGS>(vocab) {
                 s.maps.clear();
             }
-            let none = self.id_index(0) as u16;
-            let m = match s.maps.iter().position(|m| m.0 == f.uid) {
-                Some(m) => m,
-                None => {
-                    let mut idx = vec![none; IDS_LEN_V3];
-                    for (i, id) in s.table.vocab().iter().enumerate() {
-                        let k = self.id_index(id.0) as u16;
-                        idx[IDS_OWN_DECK + i] = k;
-                        idx[IDS_OPP_POOL + i] = k;
-                    }
-                    s.maps.push((f.uid, idx));
-                    s.maps.len() - 1
-                }
-            };
-            let idx = &mut s.maps[m].1;
             encode_sparse_flags::<FLAGS>(state, me, &s.table, db, &mut s.obs);
-            let items = &mut s.items;
-            items.clear();
-            let mut pre = f.lin0[which];
-            for &(pos, id) in &s.obs.ids {
-                let k = self.id_index(id);
-                idx[pos as usize] = k as u16;
+            self.residual_from_scratch(s, clip)
+        }))
+    }
+
+    /// Two residual nets on one sparse encoding of `state` (same `me` / vocab).
+    pub fn value_state_pair(
+        a: &ValueNet,
+        b: &ValueNet,
+        state: &crate::state::State,
+        me: crate::ids::PlayerId,
+        vocab: &[crate::card::CardId],
+        db: &crate::db::CardDb,
+        clip: f32,
+    ) -> Option<(f32, f32)> {
+        if !a.residual_ready(clip) || !b.residual_ready(clip) {
+            return None;
+        }
+        Some(SCRATCH.with(|s| {
+            let mut slot = s.borrow_mut();
+            let s = slot.get_or_insert_with(eval_scratch);
+            if s.table.bind(vocab) {
+                s.maps.clear();
             }
-            for &(pos, _) in &s.obs.ids {
-                let z = f.id_zone[pos as usize];
-                if z != 255 {
-                    let k = idx[pos as usize] as usize;
-                    let c = self.feature_len + z as usize * f.vlen + k;
-                    pre += f.w[c];
-                    items.push((c as u32, 1.0));
-                }
-            }
-            for &(i, v) in &s.obs.feats {
-                let i = i as usize;
-                let d = self.std_feature(v, i, clip) - x0[i];
-                pre += f.w[i] * d;
-                items.push((i as u32, d));
-                let z = f.feat_zone[i];
-                if z != 255 {
-                    let zone = &self.zones[z as usize];
-                    let k = idx[zone.id_offset + i - zone.hist_offset.unwrap_or(0)] as usize;
-                    let c = self.feature_len + z as usize * f.vlen + k;
-                    pre += f.w[c] * v;
-                    items.push((c as u32, v));
-                }
-            }
-            for &(pos, _) in &s.obs.ids {
-                idx[pos as usize] = none;
-            }
-            let mut h_stack = [0.0f32; RESIDUAL_HIDDEN_STACK];
-            let h = &mut h_stack[..f.hidden];
-            h.copy_from_slice(&f.a0[which]);
-            arena_simd::accumulate(h, items, &f.cols);
-            let mlp = self.residual_mlp.as_ref().expect("residual mlp");
-            pre + mlp.b2
-                + h.iter()
-                    .zip(mlp.w2.iter())
-                    .map(|(hk, wk)| wk * hk.max(0.0))
-                    .sum::<f32>()
-        });
-        Some(self.scale * pre.tanh())
+            encode_sparse_flags::<0>(state, me, &s.table, db, &mut s.obs);
+            let va = a.residual_from_scratch(s, clip);
+            let vb = b.residual_from_scratch(s, clip);
+            (va, vb)
+        }))
     }
 
     /// [`residual_pre_sparse`] summed over the non-zero inputs only. Occupancy columns first (id-slot order), then

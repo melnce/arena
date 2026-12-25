@@ -30,7 +30,26 @@ def meta_stems(root: Path) -> list[str]:
     return list(pools["meta"])
 
 
-def write_model(path: Path, seed: int, h: int, e: int, m: int, a: int, o: int, vlen: int, kdim: int) -> None:
+def collect_vocab(root: Path) -> list[int]:
+    """Real card ids from the meta decks, sorted, 0 first — so count zones have names."""
+    ids = {0}
+    for s in meta_stems(root):
+        for k in load_deck(root / "oracle/decks" / f"{s}.json"):
+            ids.add(int(k))
+    return sorted(ids)
+
+
+def write_model(
+    path: Path,
+    seed: int,
+    h: int,
+    e: int,
+    m: int,
+    a: int,
+    o: int,
+    kdim: int,
+    vocab: list[int],
+) -> None:
     rng = np.random.RandomState(seed)
 
     def arr(*shape):
@@ -43,7 +62,8 @@ def write_model(path: Path, seed: int, h: int, e: int, m: int, a: int, o: int, v
     feat = 961
     n_zones = 13
     act_in = kdim + 2 * e + 18
-    vocab = [0] + [1000 + i for i in range(1, vlen)]
+    vlen = len(vocab)
+    assert vocab and vocab[0] == 0, vocab[:8]
     mean = (rng.randn(feat).astype(np.float32) * 0.1).tolist()
     std = (0.5 + np.abs(rng.randn(feat).astype(np.float32))).tolist()
     doc = {
@@ -125,10 +145,20 @@ def acting_player(g) -> str:
     return g.active
 
 
+def hist_has_named_card(m, g, who: str) -> bool:
+    """True when a count-zone slot maps to a model card other than 0."""
+    ids = g.encode(who, 3)["ids"]
+    for slot in list(range(9, 9 + 96)) + list(range(115, 115 + 96)):
+        if slot < len(ids) and ref.card_index(m, int(ids[slot])) != 0:
+            return True
+    return False
+
+
 def run_match(path: Path, db, root: Path, n: int) -> set[str]:
     m = ref.load(path)
     seen: set[str] = set()
     got_n = 0
+    named = 0
     for g in walk_positions(db, root, n):
         who = acting_player(g)
         last = 0
@@ -138,6 +168,8 @@ def run_match(path: Path, db, root: Path, n: int) -> set[str]:
         if got.size:
             err = float(np.max(np.abs(got - want)))
             assert err < 1e-3, (err, got[:8], want[:8], g.phase)
+        if hist_has_named_card(m, g, who):
+            named += 1
         enc = g.encode(who, 3)
         f = np.array(enc["features"], np.float32)
         ids = [ref.card_index(m, int(c)) for c in enc["ids"]]
@@ -146,13 +178,14 @@ def run_match(path: Path, db, root: Path, n: int) -> set[str]:
             seen.add(KINDS[k])
         got_n += 1
     assert got_n >= min(n, 300), got_n
+    assert named > 0, "mid-game count zones never named a real card; the vocab would hide the maps bug"
     return seen
 
 
 def test_tiny_matches_reference(db, root: Path):
     tmp = Path(tempfile.mkdtemp(prefix="arena-pnet-"))
     tiny = tmp / "tiny.json"
-    write_model(tiny, seed=1, h=16, e=8, m=12, a=10, o=6, vlen=32, kdim=4)
+    write_model(tiny, seed=1, h=16, e=8, m=12, a=10, o=6, kdim=4, vocab=collect_vocab(root))
     seen = run_match(tiny, db, root, 320)
     missing = set(KINDS) - seen
     unexpected = missing - EXPECTED_MISSING
@@ -164,7 +197,7 @@ def test_tiny_matches_reference(db, root: Path):
 def test_real_sizes_match_reference(db, root: Path):
     tmp = Path(tempfile.mkdtemp(prefix="arena-pnet-"))
     real = tmp / "real.json"
-    write_model(real, seed=2, h=256, e=32, m=128, a=96, o=48, vlen=64, kdim=16)
+    write_model(real, seed=2, h=256, e=32, m=128, a=96, o=48, kdim=16, vocab=collect_vocab(root))
     seen = run_match(real, db, root, 80)
     print("real kinds seen", sorted(seen))
 
@@ -174,7 +207,7 @@ def test_parse_errors_and_search_explain(db, root: Path):
 
     tmp = Path(tempfile.mkdtemp(prefix="arena-pnet-"))
     tiny = tmp / "tiny.json"
-    write_model(tiny, seed=1, h=16, e=8, m=12, a=10, o=6, vlen=32, kdim=4)
+    write_model(tiny, seed=1, h=16, e=8, m=12, a=10, o=6, kdim=4, vocab=collect_vocab(root))
     with pytest.raises(Exception, match="k=1|pnet"):
         arena.Bot(f"h0:pnet={tiny}")
     with pytest.raises(Exception, match="endpts|mix"):

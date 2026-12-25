@@ -788,6 +788,73 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Static `s` and own `u` for a finished turn. One sparse encode when both
+    /// nets read the same side; otherwise the two existing leaves.
+    fn mix_static_and_own(
+        self,
+        state: &State,
+        me: PlayerId,
+        need_s: bool,
+        need_u: bool,
+    ) -> (f64, f64) {
+        if need_s && need_u && self.leaf_avg.is_none() {
+            let s_side = if self.endpts_opts.mix_own_side {
+                me
+            } else {
+                me.opponent()
+            };
+            let u_side = if self.endpts_opts.mix_own_opp_side {
+                me.opponent()
+            } else {
+                me
+            };
+            if s_side == u_side {
+                if let (Some(s_net), Some(u_net)) = (
+                    self.endpts.and_then(|t| t.mix_net()).or(self.net),
+                    self.endpts.and_then(|t| t.mix_own_net()),
+                ) {
+                    if let Some((sv, uv)) = ValueNet::value_state_pair(
+                        s_net,
+                        u_net,
+                        state,
+                        s_side,
+                        self.vocab,
+                        self.db,
+                        self.clip.max(0.0),
+                    ) {
+                        let sv = if self.endpts.and_then(|t| t.mix_net()).is_none() {
+                            sv + self.bpp_prior(state, s_side)
+                        } else {
+                            sv
+                        };
+                        let s = if self.endpts_opts.mix_no_sign {
+                            sv as f64
+                        } else {
+                            -(sv as f64)
+                        };
+                        let u = if self.endpts_opts.mix_own_negate {
+                            -(uv as f64)
+                        } else {
+                            uv as f64
+                        };
+                        return (s, u);
+                    }
+                }
+            }
+        }
+        let s = if need_s {
+            self.mix_static_s(state, me)
+        } else {
+            0.0
+        };
+        let u = if need_u {
+            self.mix_own_u(state, me)
+        } else {
+            0.0
+        };
+        (s, u)
+    }
+
     /// Bot-side `own_net` leaf `u` on the reply state. Not negated.
     fn mix_own_u(self, state: &State, me: PlayerId) -> f64 {
         let net = self
@@ -1923,16 +1990,9 @@ impl H0 {
         let root_vocab = self.root_vocab(origin);
         let eval = self.evaluator(db, &root_vocab);
         let p = eval.mix_phase(state, me);
-        let s = if table.has_mix() && table.mix_needs_static(p) {
-            eval.mix_static_s(state, me)
-        } else {
-            0.0
-        };
-        let u = if table.mix_own(p) != 0.0 {
-            eval.mix_own_u(state, me)
-        } else {
-            0.0
-        };
+        let need_s = table.has_mix() && table.mix_needs_static(p);
+        let need_u = table.mix_own(p) != 0.0;
+        let (s, u) = eval.mix_static_and_own(state, me, need_s, need_u);
         let pts = match self.endpts_lists.as_ref() {
             Some(lists) => table.points_with_lists(db, state, me, self.endpts_opts, lists),
             None => table.points_opts(db, state, me, self.endpts_opts),
