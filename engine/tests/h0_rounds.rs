@@ -4219,3 +4219,219 @@ fn served_x29_roundeps_times() {
         );
     }
 }
+
+struct JobSplit {
+    serial: f64,
+    worlds: f64,
+    look: f64,
+    rounds: f64,
+    run: u64,
+}
+
+fn drive_job_split(
+    spec: &str,
+    db: &CardDb,
+    st: &State,
+    seed: u64,
+    carried: Option<Vec<Action>>,
+    workers: u32,
+) -> (JobSplit, usize) {
+    let t_all = Instant::now();
+    let (mut job, mut step) =
+        H0Job::start_skip_carried(db, st, spec, seed, 0, carried).unwrap_or_else(|e| panic!("{e}"));
+    let mut worlds = 0.0f64;
+    let mut look = 0.0f64;
+    let mut rounds = 0.0f64;
+    loop {
+        match step {
+            JobStep::Done { index, .. } => {
+                let run = job.choose_stats().rounds_continuations_run;
+                let wall = t_all.elapsed().as_secs_f64();
+                let accounted = worlds + look + rounds;
+                return (
+                    JobSplit {
+                        serial: (wall - accounted).max(0.0),
+                        worlds,
+                        look,
+                        rounds,
+                        run,
+                    },
+                    index as usize,
+                );
+            }
+            JobStep::Kill { roll } => {
+                if roll {
+                    let out = kill_roll(db, st, spec, seed).expect("kill_roll");
+                    step = job.provide_kill_roll(db, out).expect("provide_kill_roll");
+                } else {
+                    let out = kill_det(db, st, spec, seed).expect("kill_det");
+                    step = job.provide_kill_det(db, out).expect("provide_kill_det");
+                }
+            }
+            JobStep::AwaitRoll => step = JobStep::Kill { roll: true },
+            JobStep::Worlds { budgets } => {
+                let t0 = Instant::now();
+                let outs: Vec<_> = budgets
+                    .iter()
+                    .enumerate()
+                    .map(|(r, b)| {
+                        let wo = world(db, st, spec, seed, r, *b).expect("world");
+                        let wo: WorldOutcome =
+                            serde_json::from_str(&serde_json::to_string(&wo).expect("wo json"))
+                                .expect("wo round");
+                        wo
+                    })
+                    .collect();
+                step = job.finish(db, &outs).expect("finish");
+                worlds += t0.elapsed().as_secs_f64();
+            }
+            JobStep::Tasks {
+                stage,
+                plan_seed,
+                plans,
+                tasks,
+            } => {
+                let t0 = Instant::now();
+                let decoded: Vec<Vec<_>> = plans
+                    .iter()
+                    .map(|p| {
+                        p.iter()
+                            .map(|s| decode_engine_action(s).expect("plan action"))
+                            .collect()
+                    })
+                    .collect();
+                let values = eval_stage_tasks(spec, db, st, plan_seed, &decoded, &tasks, workers);
+                step = job
+                    .provide_tasks(db, &values, false)
+                    .expect("provide_tasks");
+                let dt = t0.elapsed().as_secs_f64();
+                if stage >= 2 && stage.is_multiple_of(2) {
+                    rounds += dt;
+                } else {
+                    look += dt;
+                }
+            }
+        }
+    }
+}
+
+fn play_own_turn_job_split(spec: &str, db: &CardDb, start: &State, seed: u64) -> JobSplit {
+    let mut st = start.clone();
+    let me = acting_player(&st);
+    let turn = st.turn;
+    let mut host = PlansHost::from_spec(spec).expect("PlansHost");
+    let mut acc = JobSplit {
+        serial: 0.0,
+        worlds: 0.0,
+        look: 0.0,
+        rounds: 0.0,
+        run: 0,
+    };
+    let mut n = 0u32;
+    while acting_player(&st) == me
+        && st.turn == turn
+        && st.winner.is_none()
+        && !matches!(st.phase, Phase::Terminal)
+        && n < 24
+    {
+        let legal = legal_actions(db, &st);
+        if legal.is_empty() {
+            break;
+        }
+        let mut tmp = parse_h0(spec);
+        tmp.threads = 1;
+        let (split, idx) = match host.begin_decision(&mut tmp, db, &st, &legal, false) {
+            PlansHostOutcome::Follow { index } => (
+                JobSplit {
+                    serial: 0.0,
+                    worlds: 0.0,
+                    look: 0.0,
+                    rounds: 0.0,
+                    run: 0,
+                },
+                index,
+            ),
+            PlansHostOutcome::Off => {
+                drive_job_split(spec, db, &st, seed.wrapping_add(u64::from(n)), None, 8)
+            }
+            PlansHostOutcome::Search { carried } => {
+                drive_job_split(spec, db, &st, seed.wrapping_add(u64::from(n)), carried, 8)
+            }
+        };
+        acc.serial += split.serial;
+        acc.worlds += split.worlds;
+        acc.look += split.look;
+        acc.rounds += split.rounds;
+        acc.run += split.run;
+        if apply(db, &mut st, legal[idx].clone()).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    acc
+}
+
+/// Job-side lastTrace split for served Full and Full+roundeps/roundgrow/planrace.
+#[test]
+#[ignore = "8-worker X29 lastTrace splits"]
+fn served_x29_last_trace_split() {
+    let db = load_recorded_db();
+    let root = repo_root();
+    let list: Value = load_json(&root.join("ui/tests/fixtures/max-speed-turns.json"));
+    let forest = list["forest"].as_array().expect("forest");
+    let take_n = std::env::var("ARENA_TIMING_N")
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .unwrap_or(8)
+        .min(forest.len());
+    let mut positions: Vec<(String, State, u64)> = Vec::new();
+    for t in forest.iter().take(take_n) {
+        let path = root.join(t["path"].as_str().expect("path"));
+        if !path.exists() {
+            continue;
+        }
+        let cap = load_json(&path);
+        let ply = t["start_ply"].as_u64().unwrap_or(0) as usize;
+        let turn = t["turn"].as_u64().unwrap_or(0);
+        let Some(st) = replay_capture(&db, &cap, ply) else {
+            continue;
+        };
+        if legal_actions(&db, &st).is_empty() {
+            continue;
+        }
+        positions.push((format!("t{turn}"), st, policy_seed(&cap, ply)));
+    }
+    assert!(positions.len() >= 4, "need forest captures");
+    let full = SERVED_STRONG_NOW;
+    let fourth = format!("{full},roundeps=0.3,roundgrow=1,planrace=1");
+    for (name, spec) in [("Full", full), ("Full+eps+grow+planrace", fourth.as_str())] {
+        let mut serial = 0.0;
+        let mut worlds = 0.0;
+        let mut look = 0.0;
+        let mut rounds = 0.0;
+        let mut run = 0u64;
+        let mut n = 0u32;
+        for (label, st, seed) in &positions {
+            let s = play_own_turn_job_split(spec, &db, st, *seed);
+            eprintln!(
+                "{name} {label} serial={:.3} worlds={:.3} look={:.3} rounds={:.3} run={}",
+                s.serial, s.worlds, s.look, s.rounds, s.run
+            );
+            serial += s.serial;
+            worlds += s.worlds;
+            look += s.look;
+            rounds += s.rounds;
+            run += s.run;
+            n += 1;
+        }
+        let n = n as f64;
+        eprintln!(
+            "{name} mean serial={:.3}s worlds={:.3}s look={:.3}s rounds={:.3}s run={:.1}",
+            serial / n,
+            worlds / n,
+            look / n,
+            rounds / n,
+            run as f64 / n
+        );
+    }
+}
