@@ -105,7 +105,7 @@ only for a card that has them).
 at any time or from the result if the replayed turn is played to the end. When your opening hand is played
 again, the bot swaps what it swapped in the match.
 
-Each turn is told move by move with the strips of the log, yours beside the bot's. A gold edge marks what only
+Each turn is told move by move with the strips of the log, yours beside the bot's. A gold bar marks what only
 one of the two lines has at that place (`compareLines`).
 
 The turns are valued by the review both clients share (`ui/src/review-session.ts`), the opening hand by

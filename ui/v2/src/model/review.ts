@@ -36,7 +36,8 @@ export type ReviewRow = {
 
 export type ReviewTable = { heading: string; rows: ReviewRow[] };
 
-export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[]): ReviewTable {
+/** `all`: every decision of the match has been looked at. */
+export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[], all: boolean): ReviewTable {
   const known = turns.map(({ turn, cost }) => ({ turn, cost }));
   if (mulligan?.cost != null) known.unshift({ turn: MULLIGAN, cost: mulligan.cost });
   const top = mostExpensiveTurns(known);
@@ -61,16 +62,17 @@ export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[]
       expensive: expensive(MULLIGAN),
     });
   }
-  return { heading: heading(top, known.length), rows };
+  return { heading: heading(top, known.length, all), rows };
 }
 
-function heading(top: { turn: number; cost: number }[], known: number): string {
+function heading(top: { turn: number; cost: number }[], known: number, all: boolean): string {
   if (known === 0) return "Your decisions, compared with the bot’s";
-  if (top.length === 0) return "Every decision within 2 % of the bot’s";
+  const soFar = all ? "" : " so far";
+  if (top.length === 0) return `Every decision${soFar} within 2 % of the bot’s`;
   const list = top
     .map(({ turn, cost }) => `${turn === MULLIGAN ? "mulligan" : `turn ${turn}`} (${formatCostPct(cost)})`)
     .map((decision) => decision.replaceAll(" ", "\u00a0")); // lines break between them only
-  return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}: ${list.join(", ")}`;
+  return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}${soFar}: ${list.join(", ")}`;
 }
 
 /**

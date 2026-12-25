@@ -3,6 +3,11 @@
 *::after {
   box-sizing: border-box;
 }
+/* Windows draws its scroll bars broad and white. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--stone-4) transparent;
+}
 
 html,
 body {

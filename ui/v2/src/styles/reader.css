@@ -33,8 +33,6 @@
   overflow-y: auto;
   min-height: 0;
   touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: var(--stone-4) transparent;
   font-size: max(14px, calc(1.62 * var(--u)));
   line-height: 1.32;
 }
@@ -145,7 +143,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  scrollbar-width: thin;
   scrollbar-color: rgb(91 102 115 / 0.7) transparent;
   /* The line at the upper edge leaves softly instead of being cut. */
   -webkit-mask: linear-gradient(transparent, #000 var(--fade));

@@ -12,7 +12,8 @@ export function ReviewPanel() {
   const { review } = useApp();
   const { open, mulligan, turns, opened } = useStore(review.state, (s) => s);
   if (!open) return null;
-  const { heading, rows } = reviewTable(mulligan, turns?.rows ?? []);
+  const all = mulligan?.cost != null && turns != null && turns.done === turns.total;
+  const { heading, rows } = reviewTable(mulligan, turns?.rows ?? [], all);
   return (
     <div class="dialog" role="dialog" aria-label="Review my turns">
       <div class="dialog-body dialog-body--wide review" data-reads-aside>
@@ -26,7 +27,7 @@ export function ReviewPanel() {
                 ? `Looking at turn ${Math.min(turns.done + 1, turns.total)} of ${turns.total}`
                 : `${turns.done} of ${turns.total} turns`}
         </p>
-        <p class="review-hint">Point at a card or tap it to read it. A gold edge marks a move that only one of you makes.</p>
+        <p class="review-hint">Point at a card or tap it to read it. A gold bar marks where your turn and the bot’s differ.</p>
         <div class="review-rows">
           <table>
             <thead>
