@@ -1692,6 +1692,17 @@ impl H0Job {
         Self::start_skip(db, state, spec, seed, 0)
     }
 
+    /// Test sabotage: job-side rounds ignore `roundeps`. Native still stops.
+    #[doc(hidden)]
+    pub fn set_roundeps_sabotage_ignore(&mut self, v: bool) {
+        if let Some(h) = self.owned.as_mut() {
+            h.roundeps_sabotage_ignore = v;
+        }
+        if let Some(r) = self.rounds.as_mut() {
+            r.set_sabotage_ignore_eps(v);
+        }
+    }
+
     pub fn start_skip(
         db: &CardDb,
         state: &State,

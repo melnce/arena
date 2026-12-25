@@ -25,8 +25,12 @@ pub const DEFAULT_ROUNDIN: f32 = 12.0;
 pub const DEFAULT_ROUNDSHARE: [f32; 5] = [0.65, 0.85, 0.45, 0.75, 0.7];
 pub const DEFAULT_ROUNDN0: f32 = 8.0;
 pub const DEFAULT_ROUNDK: f32 = 1.6;
+pub const DEFAULT_ROUNDEPS: f32 = 0.0;
+pub const DEFAULT_ROUNDSD: f32 = 5.0;
 const FIRST_BATCH: u32 = 8;
 const NEXT_BATCH: u32 = 4;
+const GROW_AT: &[u32] = &[8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
+const GROW_AFTER: u32 = 256;
 const EXTREME: f32 = 70.0;
 const CARRIED_SLACK: f32 = 2.0;
 pub const ROUND_CLIP: f32 = 80.0;
@@ -340,6 +344,117 @@ fn share_c(share: f32, n: f32, n0: f32) -> f32 {
     share * n / (n + n0)
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum RaceStop {
+    #[default]
+    Worlds,
+    One,
+    Gain,
+}
+
+impl RaceStop {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Worlds => "worlds",
+            Self::One => "one",
+            Self::Gain => "gain",
+        }
+    }
+}
+
+/// World index after this batch, cut at `roundw`. Independent of thread count.
+pub(crate) fn batch_end(next_world: u32, batch_ix: u32, roundgrow: bool, roundw: u32) -> u32 {
+    let target = if !roundgrow {
+        next_world
+            + if batch_ix == 0 {
+                FIRST_BATCH
+            } else {
+                NEXT_BATCH
+            }
+    } else if (batch_ix as usize) < GROW_AT.len() {
+        GROW_AT[batch_ix as usize]
+    } else {
+        512 + GROW_AFTER * (batch_ix - GROW_AT.len() as u32 + 1)
+    };
+    target.min(roundw).max(next_world)
+}
+
+fn expf(x: f32) -> f32 {
+    libm::expf(x)
+}
+
+/// E[max(0, D)] for D ~ Normal(mu, tau). Abramowitz and Stegun 7.1.26 for Phi.
+pub(crate) fn expected_race_gain(mu: f32, tau: f32) -> f32 {
+    let tau = tau.max(1e-6);
+    let z = mu / tau;
+    let x = z.abs() / std::f32::consts::SQRT_2;
+    let t = 1.0 / (1.0 + 0.3275911 * x);
+    let e = 1.0
+        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t
+            + 0.254829592)
+            * t
+            * expf(-x * x);
+    let phi = 0.5 * (1.0 + if z >= 0.0 { e } else { -e });
+    tau * expf(-0.5 * z * z) * 0.39894228 + mu * phi
+}
+
+/// What going on with the race can still bring: the largest expected gain of a rival over the leader,
+/// E[max(0, D)] with D normal around the score gap, spread c (sd + s0) / sqrt(n) from the paired worlds.
+pub(crate) fn race_gain(
+    look: &LookResult,
+    live: &[usize],
+    cont: &[Vec<f32>],
+    n_cands: usize,
+    share: f32,
+    n0: f32,
+    s0: f32,
+) -> f32 {
+    let n = live.iter().map(|&q| cont[q].len()).min().unwrap_or(0);
+    if n < 2 {
+        return f32::INFINITY;
+    }
+    let c = share_c(share, n as f32, n0);
+    let mut scores = vec![None; n_cands];
+    for &q in live {
+        scores[q] = Some(score_of(
+            share_c(share, cont[q].len() as f32, n0),
+            look.means[q],
+            mean_f32(&cont[q]),
+        ));
+    }
+    let top = best_by_score(&scores, live);
+    let mut best = 0.0f32;
+    for &q in live {
+        if q == top {
+            continue;
+        }
+        let d: Vec<f32> = cont[top]
+            .iter()
+            .zip(cont[q].iter())
+            .map(|(x, y)| x - y)
+            .collect();
+        let tau = (c * (sample_sd(&d) + s0) / (d.len() as f32).sqrt()).max(1e-6);
+        let mu = scores[q].unwrap() - scores[top].unwrap();
+        best = best.max(expected_race_gain(mu, tau));
+    }
+    best
+}
+
+pub(crate) fn extra_rounds_fields(h: &H0) -> bool {
+    h.roundeps > 0.0 || h.roundgrow || h.planrace
+}
+
+pub(crate) fn stamp_rounds_explain(h: &H0, pe: &mut crate::policy::explain::PlansExplain) {
+    if let Some(r) = &mut pe.rounds {
+        if extra_rounds_fields(h) {
+            r.run = Some(h.stats.rounds_continuations_run);
+        } else {
+            r.run = None;
+            r.stopped = None;
+        }
+    }
+}
+
 fn best_by_score(scores: &[Option<f32>], live: &[usize]) -> usize {
     live.iter()
         .copied()
@@ -580,6 +695,7 @@ pub(crate) fn after_look_held(
     let mut n_search = 0u32;
     let mut w = 0u32;
     let mut batch_ix = 0u32;
+    let mut stopped = RaceStop::Worlds;
     #[cfg(not(target_arch = "wasm32"))]
     let n_workers = (h.threads as usize).max(1);
     #[cfg(target_arch = "wasm32")]
@@ -593,17 +709,15 @@ pub(crate) fn after_look_held(
         })
         .collect();
     while w < roundw {
-        let batch = if batch_ix == 0 {
-            FIRST_BATCH
-        } else {
-            NEXT_BATCH
-        };
-        let batch_end = (w + batch).min(roundw);
-        let worlds: Vec<u32> = (w..batch_end).collect();
+        let end = batch_end(w, batch_ix, h.roundgrow, roundw);
+        if end <= w {
+            break;
+        }
+        let worlds: Vec<u32> = (w..end).collect();
         let play: Vec<usize> = live
             .iter()
             .copied()
-            .filter(|&q| (cont[q].len() as u32) < batch_end)
+            .filter(|&q| (cont[q].len() as u32) < end)
             .collect();
         if !play.is_empty() {
             let n_worlds = worlds.len();
@@ -624,9 +738,14 @@ pub(crate) fn after_look_held(
                 }
             }
         }
-        w = batch_end;
+        w = end;
         batch_ix += 1;
-        if w >= roundw || live.len() <= 1 {
+        if live.len() <= 1 {
+            stopped = RaceStop::One;
+            break;
+        }
+        if w >= roundw {
+            stopped = RaceStop::Worlds;
             break;
         }
         live = drop_live(
@@ -648,6 +767,13 @@ pub(crate) fn after_look_held(
             return None;
         }
         if live.len() <= 1 {
+            stopped = RaceStop::One;
+            break;
+        }
+        if h.roundeps > 0.0
+            && race_gain(look, &live, &cont, n_cands, share, n0, h.roundsd) < h.roundeps
+        {
+            stopped = RaceStop::Gain;
             break;
         }
     }
@@ -662,6 +788,8 @@ pub(crate) fn after_look_held(
             look_changed: fin.chosen != look.chosen,
             continuations: n_cont,
             searches: n_search,
+            run: None,
+            stopped: extra_rounds_fields(h).then(|| stopped.as_str().to_string()),
         },
         means: fin.means,
         counts: fin.counts,
@@ -858,7 +986,12 @@ pub(super) struct JobRounds {
     stage: u32,
     sabotage_drop_held: bool,
     sabotage_keep_going: bool,
+    sabotage_ignore_eps: bool,
     drop_k: f32,
+    roundgrow: bool,
+    roundeps: f32,
+    roundsd: f32,
+    stopped: RaceStop,
 }
 
 impl JobRounds {
@@ -912,7 +1045,12 @@ impl JobRounds {
             stage: ROUNDS_STAGE,
             sabotage_drop_held: h.planvar_sabotage_drop_held,
             sabotage_keep_going: h.planrace_sabotage_keep_going,
+            sabotage_ignore_eps: h.roundeps_sabotage_ignore,
             drop_k: h.roundk,
+            roundgrow: h.roundgrow,
+            roundeps: h.roundeps,
+            roundsd: h.roundsd,
+            stopped: RaceStop::Worlds,
         })
     }
 
@@ -948,6 +1086,10 @@ impl JobRounds {
         }
     }
 
+    pub fn set_sabotage_ignore_eps(&mut self, v: bool) {
+        self.sabotage_ignore_eps = v;
+    }
+
     pub fn plan_seed(&self) -> u64 {
         self.plan_seed
     }
@@ -960,12 +1102,7 @@ impl JobRounds {
         if self.abandoned {
             return Vec::new();
         }
-        let batch = if self.batch_ix == 0 {
-            FIRST_BATCH
-        } else {
-            NEXT_BATCH
-        };
-        let end = (self.next_world + batch).min(self.roundw);
+        let end = batch_end(self.next_world, self.batch_ix, self.roundgrow, self.roundw);
         let mut tasks = Vec::new();
         for w in self.next_world..end {
             for &q in &self.live {
@@ -1029,6 +1166,27 @@ impl JobRounds {
             || self.next_world >= self.roundw
             || (self.live.len() <= 1 && self.held.is_empty())
         {
+            self.stopped = if self.live.len() <= 1 {
+                RaceStop::One
+            } else {
+                RaceStop::Worlds
+            };
+            return Ok(LookAdvance::Choose);
+        }
+        if self.live.len() > 1
+            && self.roundeps > 0.0
+            && !self.sabotage_ignore_eps
+            && race_gain(
+                &self.look,
+                &self.live,
+                &self.cont,
+                self.cands.len(),
+                self.share,
+                self.n0,
+                self.roundsd,
+            ) < self.roundeps
+        {
+            self.stopped = RaceStop::Gain;
             return Ok(LookAdvance::Choose);
         }
         let tasks = self.next_tasks();
@@ -1066,6 +1224,8 @@ impl JobRounds {
                 look_changed: fin.chosen != self.look.chosen,
                 continuations: self.n_cont,
                 searches: 0,
+                run: None,
+                stopped: Some(self.stopped.as_str().to_string()),
             },
             means: fin.means,
             counts: fin.counts,
@@ -1239,5 +1399,92 @@ mod finalize_tests {
         let after = drop_live(&look, &live, &weak, 3, 0.7, 8.0, 1.6, &[0, 1], false);
         assert!(!after.contains(&2), "hopeless news must drop: {after:?}");
         assert!(after.contains(&0) && after.contains(&1), "{after:?}");
+    }
+
+    #[test]
+    fn expected_race_gain_matches_normal_table() {
+        let table: [(f32, f32, f32); 10] = [
+            (0.0, 1.0, 0.39894228),
+            (1.0, 1.0, 1.08331547),
+            (-1.0, 1.0, 0.08331547),
+            (0.0, 2.0, 0.79788456),
+            (2.0, 0.5, 2.00000357),
+            (-5.0, 1.0, 0.00000005),
+            (3.0, 2.0, 3.05861359),
+            (-0.5, 0.8, 0.12953601),
+            (0.3, 1.2, 0.64361364),
+            (-2.0, 0.5, 0.00000357),
+        ];
+        for (mu, tau, want) in table {
+            let got = expected_race_gain(mu, tau);
+            assert!(
+                (got - want).abs() < 1e-3,
+                "mu={mu} tau={tau} got={got} want={want}"
+            );
+        }
+        assert!(
+            expected_race_gain(-10.0, 1.0) < 1e-3,
+            "rival far behind is ~0"
+        );
+        let a = expected_race_gain(0.0, 1.5);
+        let b = expected_race_gain(0.0, 1.5);
+        assert!((a - b).abs() < 1e-6, "symmetric mu=0");
+        assert!((a - 1.5 * 0.39894228).abs() < 1e-3);
+    }
+
+    #[test]
+    fn race_gain_identical_below_roundeps_different_above() {
+        let look = dummy_look(vec![10.0, 10.0]);
+        let same = vec![vec![5.0; 8], vec![5.0; 8]];
+        let g8 = race_gain(&look, &[0, 1], &same, 2, 0.7, 8.0, 5.0);
+        assert!(g8 < 0.3, "identical lines after 8 worlds g={g8}");
+        let same24 = vec![vec![5.0; 24], vec![5.0; 24]];
+        let g24 = race_gain(&look, &[0, 1], &same24, 2, 0.7, 8.0, 5.0);
+        assert!(g24 < 0.3, "identical lines after 24 worlds g={g24}");
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        for i in 0..24 {
+            let noise = if i % 2 == 0 { 4.0 } else { -4.0 };
+            a.push(10.0 + noise);
+            b.push(10.0 - noise);
+        }
+        let g_diff = race_gain(&look, &[0, 1], &[a, b], 2, 0.7, 8.0, 5.0);
+        assert!(
+            g_diff >= 0.3,
+            "close lines that disagree by world must keep racing g={g_diff}"
+        );
+        let far = vec![vec![10.0; 8], vec![-80.0; 8]];
+        let g_far = race_gain(
+            &dummy_look(vec![10.0, -80.0]),
+            &[0, 1],
+            &far,
+            2,
+            0.7,
+            8.0,
+            5.0,
+        );
+        assert!(g_far < 1e-2, "far behind g={g_far}");
+    }
+
+    #[test]
+    fn roundgrow_schedule_is_fixed() {
+        let want = [
+            8u32, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024,
+        ];
+        let mut w = 0u32;
+        for (i, &t) in want.iter().enumerate() {
+            let end = batch_end(w, i as u32, true, 4096);
+            assert_eq!(end, t, "batch_ix={i}");
+            w = end;
+        }
+        let mut w = 0u32;
+        for i in 0..5u32 {
+            let end = batch_end(w, i, false, 64);
+            let expect = if i == 0 { 8 } else { w + 4 };
+            assert_eq!(end, expect.min(64), "default batch_ix={i}");
+            w = end;
+        }
+        assert_eq!(batch_end(8, 0, true, 10), 8);
+        assert_eq!(batch_end(8, 1, true, 10), 10);
     }
 }
