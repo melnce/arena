@@ -3,7 +3,6 @@ import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { deckById } from "../app/decks.ts";
 import { watchDelay } from "../app/match.ts";
-import { backToReview } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
 import { buildTable, type TableView } from "../model/table.ts";
 import { AppContext, NOTHING_READ, useApp, type App as AppHandles, type Panel } from "./context.ts";
@@ -16,7 +15,8 @@ import { LogPanel } from "./LogPanel.tsx";
 import { Defs, Piece } from "./Piece.tsx";
 import { Choice, OpeningHand, PromptRibbon } from "./Prompts.tsx";
 import { Feed, Reader } from "./Reader.tsx";
-import { Result, ReviewPanel } from "./Result.tsx";
+import { Result } from "./Result.tsx";
+import { BackToReview, ReviewPanel } from "./Review.tsx";
 import { Seat } from "./Seat.tsx";
 import { SettingsPanel } from "./SettingsPanel.tsx";
 import { Setup } from "./Setup.tsx";
@@ -123,19 +123,13 @@ function FieldRow({ side, seat, children }: { side: "top" | "bottom"; seat: stri
 }
 
 function Menu({ log }: { log?: boolean }) {
-  const app = useApp();
-  const { match, screen } = app;
-  const replaying = useStore(match.state, (s) => s.replaying);
+  const { screen } = useApp();
   const open = (panel: Panel) => screen.set({ panel, ...NOTHING_READ });
   return (
     <nav class="menu">
       <IconButton icon="menu" label="Settings" onClick={() => open("settings")} />
       {log && <IconButton icon="log" label="Battle log" onClick={() => open("log")} />}
-      {replaying && (
-        <button type="button" class="button button--go" onClick={() => backToReview(app)}>
-          Back to review
-        </button>
-      )}
+      <BackToReview look="button--go" />
     </nav>
   );
 }

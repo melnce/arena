@@ -27,6 +27,57 @@
   }
 }
 
+/* The review on an upright phone: each decision above what you and the bot did, not beside it. */
+@media (max-width: 600px) {
+  .review table,
+  .review tbody {
+    display: block;
+  }
+  .review thead {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--stone-1);
+  }
+  .review tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .review tbody tr {
+    border-top: 1px solid var(--stone-3);
+  }
+  .review td {
+    border: 0;
+  }
+  .review th:not(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+  .review :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    order: 2;
+    flex: 0 0 50%;
+    align-self: start;
+    padding-top: 0;
+  }
+  .review td:first-child {
+    min-width: 5.5em;
+  }
+  .review td:last-child {
+    order: 1;
+    margin-left: auto;
+  }
+  .review tbody tr::after {
+    content: ""; /* ends the first line */
+    order: 1;
+    flex: 0 0 100%;
+  }
+  .review-turn,
+  .review td small {
+    display: inline;
+  }
+}
+
 /* A phone on its side: the table keeps the width, reading happens on demand. */
 @media (max-height: 520px) {
   :root {

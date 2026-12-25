@@ -1,9 +1,8 @@
 /** From the review to one of its turns on the table, and back again. */
-import type { ReviewRowView } from "../../../src/review-session.ts";
 import type { App } from "../view/context.ts";
 
-export function replayTurn({ match, review, toast }: App, row: ReviewRowView): void {
-  const log = review.leaveFor(row);
+export function replayTurn({ match, review, toast }: App, turn: { turn: number; startAt: number }): void {
+  const log = review.leaveFor(turn);
   const warning = log && match.replayTurn(log);
   if (warning) toast(warning);
 }

@@ -260,7 +260,7 @@ export class Match {
     this.state.set({
       snap,
       touch: snap && indexActions(snap),
-      canUndo: !!session && canUndo(session),
+      canUndo: !!session && canGoBack(session),
       canRedo: !!session && canRedo(session),
       checkpoint: session?.checkpoint
         ? { turn: session.checkpoint.turn, rerolls: session.rerolls }
@@ -282,6 +282,8 @@ export class Match {
     if (!s || !action || !this.humanMayAct) return;
     try {
       this.applied(applyAction(s, action), false);
+      const botSwap = this.botSwapInReplay(s);
+      if (botSwap) this.applied(applyAction(s, botSwap), false);
     } catch (err) {
       this.onError(err instanceof Error ? err.message : String(err));
       return;
@@ -343,11 +345,20 @@ export class Match {
   // --- history ------------------------------------------------------------
 
   undo(): void {
-    this.moveInHistory(undo);
+    if (!this.state.get().canUndo) return;
+    this.moveInHistory((s) => undo(s) && (!this.botSwapInReplay(s) || undo(s) || !redo(s)));
   }
 
   redo(): void {
-    this.moveInHistory(redo);
+    this.moveInHistory((s) => redo(s) && (!this.botSwapInReplay(s) || redo(s)));
+  }
+
+  /** Playing your opening hand again, you are not asked for the bot's: its swap stays as it was. */
+  private botSwapInReplay(s: Session): NeutralAction | null {
+    const match = this.waiting;
+    if (!match || s.game.phase() !== "mulligan" || s.game.acting() === match.cfg.humanSide) return null;
+    const theirs = match.actions.find((a) => "mulligan" in a && a.mulligan.player !== match.cfg.humanSide);
+    return (theirs as NeutralAction | undefined) ?? null;
   }
 
   setCheckpoint(): void {
@@ -456,6 +467,11 @@ export class Match {
       return false;
     }
   }
+}
+
+/** Undo leads to a decision of yours; before the first there is only the bot's opening hand. */
+function canGoBack(s: Session): boolean {
+  return s.cfg.mode === "vs-bot" ? s.past.some((step) => step.human) : canUndo(s);
 }
 
 function endsTurnOf(events: EngineEvent[], seat: PlayerId): boolean {
