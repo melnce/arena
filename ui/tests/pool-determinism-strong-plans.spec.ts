@@ -228,16 +228,25 @@ test("one own turn: cheapened Full + planrace=1, native vs plan driver 1w/8w", a
   expect(byCores[2], "8 workers vs native").toEqual(native);
 });
 
-test("one own turn: cheapened Full + roundeps/roundgrow/planrace, native vs 1w/3w/8w", async ({
+test("one own turn: cheapened Full + rounddrop/roundeps/roundgrow/planrace, native vs 1w/3w/8w", async ({
   page,
 }) => {
   test.setTimeout(300_000);
   const pos = positions[0];
   expect(pos).toBeTruthy();
-  const spec = `${cheapServedStrong(SERVED_STRONG)},roundeps=0.3,roundgrow=1,planrace=1`;
-  expect(spec).toContain("roundeps=0.3");
+  const spec = patchSpec(cheapServedStrong(SERVED_STRONG), {
+    roundw: "64",
+    roundshare: "0.9/0.9/0.9/0.9/0.9",
+    rounddrop: "0.1",
+    roundeps: "0.2",
+    roundgrow: "1",
+    planrace: "1",
+  });
+  expect(spec).toContain("rounddrop=0.1");
+  expect(spec).toContain("roundeps=0.2");
   expect(spec).toContain("roundgrow=1");
   expect(spec).toContain("planrace=1");
+  expect(spec).toContain("roundshare=0.9/0.9/0.9/0.9/0.9");
   const side = pos.humanSide === "a" ? "b" : "a";
   const native = await nativePlayBotTurn(page, pos, spec, side);
   expect(native.length, "need a complete own turn").toBeGreaterThan(0);

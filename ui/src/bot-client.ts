@@ -1830,6 +1830,8 @@ export type BenchTurnDecision = {
   counters: ReturnType<typeof lastBestofCounters>;
   planValues: Array<{ plan: number; value: number; complete: boolean }>;
   searchMs: number;
+  serialMs: number;
+  worldsMs: number;
   lookMs: number;
   roundsMs: number;
 };
@@ -1891,6 +1893,8 @@ export async function benchPlayBotTurn(
           counters: null,
           planValues: [],
           searchMs,
+          serialMs: trace?.serialMs ?? 0,
+          worldsMs: trace?.worldsMs ?? 0,
           lookMs: trace?.lookMs ?? 0,
           roundsMs: trace?.roundsMs ?? 0,
         });
@@ -1969,6 +1973,8 @@ export async function benchPlayBotTurn(
         })),
         // Max has no look/rounds; the whole decision is search.
         searchMs: ms,
+        serialMs: ms,
+        worldsMs: 0,
         lookMs: 0,
         roundsMs: 0,
       });

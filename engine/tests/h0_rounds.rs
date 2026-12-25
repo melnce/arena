@@ -4133,9 +4133,65 @@ fn play_own_turn_wall_stats(spec: &str, db: &CardDb, start: &State, seed: u64) -
     (t0.elapsed().as_secs_f64(), h.stats.rounds_continuations_run)
 }
 
-/// X29: eight Forest turns, 8 threads, served Full/Max with roundeps/roundgrow/planrace.
+fn x29b_a(spec: &str) -> String {
+    patch_h0_keys(
+        spec,
+        &[
+            ("roundshare", "0.9/0.9/0.9/0.9/0.9"),
+            ("rounddrop", "0.1"),
+            ("roundeps", "0.2"),
+            ("roundgrow", "1"),
+            ("planrace", "1"),
+        ],
+    )
+}
+
+fn x29b_time_rows() -> [(String, String); 8] {
+    let full = SERVED_STRONG_NOW.to_string();
+    let a = x29b_a(SERVED_STRONG_NOW);
+    let a_eps = patch_h0_keys(&a, &[("roundeps", "0.3")]);
+    let a_grow0 = patch_h0_keys(&a, &[("roundgrow", "0")]);
+    let a_k8 = patch_h0_keys(&a, &[("k", "8"), ("nodes", "512000")]);
+    let max = SERVED_MAX_NOW.to_string();
+    let b = patch_h0_keys(
+        &a,
+        &[
+            ("k", "8"),
+            ("nodes", "2048000"),
+            ("beam", "16"),
+            ("depth", "12"),
+            ("roundw", "256"),
+            ("rounddrop", "0.05"),
+            ("roundeps", "0.1"),
+        ],
+    );
+    let b_more = patch_h0_keys(
+        &b,
+        &[
+            ("plans", "40"),
+            ("planw", "24"),
+            ("planin", "30"),
+            ("roundin", "30"),
+            ("roundp", "24"),
+            ("planvarp", "16"),
+        ],
+    );
+    [
+        ("Full".into(), full),
+        ("A".into(), a),
+        ("A roundeps=0.3".into(), a_eps),
+        ("A roundgrow=0".into(), a_grow0),
+        ("A k=8,nodes=512000".into(), a_k8),
+        ("Max".into(), max),
+        ("B".into(), b),
+        ("B plans=40,…".into(), b_more),
+    ]
+}
+
+/// X29b: eight Forest turns, 8 threads. Browser-pool wall times are the PR table;
+/// this native pass supplies continuation counts on the same rows.
 #[test]
-#[ignore = "8-worker X29 roundeps turn times"]
+#[ignore = "8-worker X29b rounddrop/roundeps turn times"]
 fn served_x29_roundeps_times() {
     let db = load_recorded_db();
     let root = repo_root();
@@ -4146,35 +4202,8 @@ fn served_x29_roundeps_times() {
         "need 8 max-speed-turns, got {}",
         forest.len()
     );
-    let full = SERVED_STRONG_NOW;
-    let full_eps = format!("{full},roundeps=0.3");
-    let full_grow = format!("{full_eps},roundgrow=1");
-    let full_race = format!("{full_grow},planrace=1");
-    let k8_512 = patch_h0_keys(&full_race, &[("k", "8"), ("nodes", "512000")]);
-    let k8_2m = patch_h0_keys(
-        &full_race,
-        &[
-            ("k", "8"),
-            ("nodes", "2048000"),
-            ("beam", "16"),
-            ("depth", "12"),
-        ],
-    );
-    let max = SERVED_MAX_NOW;
-    let max_race = format!("{max},roundeps=0.3,roundgrow=1,planrace=1");
-    let rows: [(&str, &str); 8] = [
-        ("Full", full),
-        ("Full roundeps=0.3", full_eps.as_str()),
-        ("Full roundeps=0.3,roundgrow=1", full_grow.as_str()),
-        (
-            "Full roundeps=0.3,roundgrow=1,planrace=1",
-            full_race.as_str(),
-        ),
-        ("last + k=8,nodes=512000", k8_512.as_str()),
-        ("last + k=8,nodes=2048000,beam=16,depth=12", k8_2m.as_str()),
-        ("Max", max),
-        ("Max roundeps=0.3,roundgrow=1,planrace=1", max_race.as_str()),
-    ];
+    let rows = x29b_time_rows();
+    let rows: [(&str, &str); 8] = std::array::from_fn(|i| (rows[i].0.as_str(), rows[i].1.as_str()));
     for (name, spec) in rows {
         let h = parse_h0(spec);
         assert_eq!(h.threads, 8, "{name} threads");
@@ -4430,8 +4459,8 @@ fn served_x29_last_trace_split() {
     }
     assert!(positions.len() >= 4, "need forest captures");
     let full = SERVED_STRONG_NOW;
-    let fourth = format!("{full},roundeps=0.3,roundgrow=1,planrace=1");
-    for (name, spec) in [("Full", full), ("Full+eps+grow+planrace", fourth.as_str())] {
+    let a = x29b_a(full);
+    for (name, spec) in [("Full", full), ("A", a.as_str())] {
         let mut serial = 0.0;
         let mut worlds = 0.0;
         let mut look = 0.0;
