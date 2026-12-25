@@ -28,7 +28,7 @@ async function ensurePolicyOption(page: Page, selector: string, value: string) {
 }
 
 async function boot(page: Page, query = "") {
-  await page.goto(`/${query ? `?${query}` : ""}`);
+  await page.goto(`/old/${query ? `?${query}` : ""}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

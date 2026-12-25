@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ART, artShot, openSettings } from "./helpers.ts";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

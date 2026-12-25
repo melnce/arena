@@ -1,4 +1,4 @@
-/** Keyboard: the same keys as in the first client. */
+/** Keyboard: the same keys as in the old client. */
 import { NOTHING_READ, type App } from "../view/context.ts";
 
 export function bindHotkeys({ match, screen, review }: App): void {

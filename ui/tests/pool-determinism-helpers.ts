@@ -39,7 +39,7 @@ export type ReplayLog = {
 };
 
 export async function boot(page: Page, query: string) {
-  await page.goto(`/${query ? `?${query}` : ""}`);
+  await page.goto(`/old/${query ? `?${query}` : ""}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   // Freeze the Max wall-clock guard so a 1-worker search is not cut over to Full.
   await page.evaluate(() => {

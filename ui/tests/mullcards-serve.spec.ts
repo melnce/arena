@@ -26,7 +26,7 @@ const DECK_B = JSON.parse(
 ) as Record<string, number>;
 
 async function boot(page: Page, query = "localbot=0") {
-  await page.goto(`/${query ? `?${query}` : ""}`);
+  await page.goto(`/old/${query ? `?${query}` : ""}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

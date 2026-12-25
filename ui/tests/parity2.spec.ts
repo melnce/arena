@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { ART, artShot, expectPngHits, openSettings, waitTransientCardAnimations } from "./helpers.ts";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -324,7 +324,7 @@ test("#38 Share URL writes a/b aliases and old bookmarks still open", async ({ p
     a: "basic-forest",
     b: "basic-rune",
   });
-  await page.goto("/?seed=42&a=basic-forest&b=basic-rune&mode=hotseat");
+  await page.goto("/old/?seed=42&a=basic-forest&b=basic-rune&mode=hotseat");
   await expect(page.locator("#turnCounter")).toHaveAttribute("data-phase", /mulligan|main/, {
     timeout: 15_000,
   });

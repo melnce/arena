@@ -13,7 +13,7 @@ const FIGHTER = "10001110";
 const LEAH = "10001120";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

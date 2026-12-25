@@ -1,6 +1,6 @@
 /**
- * Whole matches played by hand in the second client. After every move the position must be the one
- * the engine gives for that move, so a wrong target, a swallowed tap or a move made twice all fail.
+ * Whole matches played by hand. After every move the position must be the one the engine gives for
+ * that move, so a wrong target, a swallowed tap or a move made twice all fail.
  */
 import { expect, test } from "@playwright/test";
 import { finger, makeMove, mouse, openTable, startMatch, tableHash } from "./v2-helpers.ts";

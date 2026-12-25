@@ -263,8 +263,8 @@ jobs:
 
   ui:
     runs-on: ubuntu-24.04
-    # ≈ 20–24 min measured on 2026-10-12; two-thirds rule
-    timeout-minutes: 40
+    # 29.5 min measured on 2026-12-24 (PR #261); two-thirds rule
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -312,7 +312,7 @@ jobs:
 
       # ubuntu-24.04 already has the Chromium libs. `--with-deps` apt-get
       # can sit on a slow mirror for ~17 min (run 51617284492) and eat the
-      # 40 min job budget before Playwright smoke finishes.
+      # job budget before Playwright smoke finishes.
       - name: Playwright Chromium
         run: npx playwright install chromium
         working-directory: ui

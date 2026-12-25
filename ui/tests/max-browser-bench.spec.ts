@@ -20,7 +20,7 @@ type BenchJson = {
 };
 
 async function runBench(page: import("@playwright/test").Page, spec: string): Promise<BenchJson> {
-  await page.goto(`/?localbot=0&botcores=4&benchspec=${encodeURIComponent(spec)}`);
+  await page.goto(`/old/?localbot=0&botcores=4&benchspec=${encodeURIComponent(spec)}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   await openSettings(page);
   const peakHeap = await page.evaluate(() => {

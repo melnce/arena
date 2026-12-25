@@ -14,7 +14,7 @@ for (const hw of [1, 4, 8, 28] as const) {
         configurable: true,
       });
     }, hw);
-    await page.goto("/");
+    await page.goto("/old/");
     await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
     const autoOpt = page.locator('#botCoresSelect option[value="auto"]');
     await expect(autoOpt).toHaveText(`Auto (${expectedAutoCores(hw)})`);

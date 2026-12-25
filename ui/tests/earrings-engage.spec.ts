@@ -8,7 +8,7 @@ const HAVEN_AMULET_DECK = JSON.parse(
 ) as Record<string, number>;
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

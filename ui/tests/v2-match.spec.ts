@@ -1,4 +1,4 @@
-/** Everything around the cards in the second client: history, reading, the bot, watching, links, positions. */
+/** Everything around the cards: history, reading, the bot, watching, links, positions. */
 import { expect, test, type Page } from "@playwright/test";
 import { advance, finger, mouse, openTable, pointOn, startMatch, tableHash } from "./v2-helpers.ts";
 
@@ -194,7 +194,7 @@ test.describe("against the bot", () => {
     const second = await passThreeTurns("__arena2", ".dial-button");
     expect(second.length).toBeGreaterThan(log.actions.length + 12);
 
-    await page.goto("/?localbot=0");
+    await page.goto("/old/?localbot=0");
     await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
     await page.evaluate((l) => window.__arena!.loadLog(l), log);
     await page.evaluate(() => window.__arena!.armVsBot({ humanSide: "a", botPolicy: "h0:nodes=6000" }));
@@ -290,7 +290,7 @@ test("the address of a match opens the same match", async ({ page }) => {
   expect(cfg).toEqual(["4242", SWORD_FOREST.deckA, SWORD_FOREST.deckB, "vs-bot"]);
 });
 
-test("a saved position survives a reload and opens in the first client too", async ({ page }) => {
+test("a saved position survives a reload and opens in the old client too", async ({ page }) => {
   await openTable(page);
   await startMatch(page, SWORD_FOREST);
   await advance(page, 20);
@@ -305,7 +305,7 @@ test("a saved position survives a reload and opens in the first client too", asy
   await page.locator(".position-name", { hasText: "Before the push" }).click();
   await expect.poll(() => tableHash(page)).toBe(hash);
 
-  await page.goto("/?localbot=0");
+  await page.goto("/old/?localbot=0");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   await page.evaluate((l) => window.__arena!.loadLog(l), log);
   expect(await page.evaluate(() => window.__arena!.hash())).toBe(hash);

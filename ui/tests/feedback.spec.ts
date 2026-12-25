@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { ART, artShot, assertGlow, openSettings, waitCardSizeStable, waitEnterAnimation } from "./helpers.ts";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

@@ -82,7 +82,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve(here, "index.html"),
-        v2: path.resolve(here, "v2/index.html"),
+        old: path.resolve(here, "old/index.html"),
       },
     },
   },

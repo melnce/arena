@@ -1,4 +1,4 @@
-/** Driving the second client (`/v2/`) the way a person does: with a mouse or with a finger. */
+/** Driving the client the way a person does: with a mouse or with a finger. */
 import { expect, type Page } from "@playwright/test";
 import type { Hooks } from "../v2/src/app/debug.ts";
 import type { NeutralAction, PlayerId, SessionConfig } from "../src/types.ts";
@@ -13,7 +13,7 @@ declare global {
 export async function openTable(page: Page, query = "localbot=0"): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`/v2/?${query}`);
+  await page.goto(`/?${query}`);
   await page.waitForFunction(() => window.__arena2 != null, null, { timeout: 30_000 });
   await expect(page.locator(".boot")).toHaveCount(0);
   return errors;

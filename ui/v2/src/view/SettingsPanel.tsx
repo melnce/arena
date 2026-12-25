@@ -381,8 +381,8 @@ function About() {
       <p class="note">
         Engine {version()}, {cards} cards.
       </p>
-      <a class="button" href={import.meta.env.BASE_URL}>
-        Open the first version of this client
+      <a class="button" href={`${import.meta.env.BASE_URL}old/`}>
+        Open the old arena
       </a>
     </Group>
   );
