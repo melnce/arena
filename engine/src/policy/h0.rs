@@ -1517,6 +1517,14 @@ pub struct H0 {
     pub roundn0: f32,
     /// Drop-rule multiplier in the rounds. Default 1.6.
     pub roundk: f32,
+    /// Drop a non-leader when `gain(j over leader)` is below this (`0` = old `roundk`).
+    pub rounddrop: f32,
+    /// Stop the race when expected gain of going on is below this (`0` = off).
+    pub roundeps: f32,
+    /// Prior spread in paired `tau` (weight of four worlds). Default 18.
+    pub roundsd: f32,
+    /// Growing batch schedule (8, 12, 16, …) instead of 8 then every 4.
+    pub roundgrow: bool,
     /// Mix the opponent-view own-side net into the last-round leaf (`0` = off).
     pub roundown: f32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
@@ -1547,6 +1555,8 @@ pub struct H0 {
     pub planvar_sabotage_drop_held: bool,
     /// Test sabotage: keep racing after every `planvar` new line has dropped. Not in `spec()`.
     pub planrace_sabotage_keep_going: bool,
+    /// Test sabotage: job path ignores `roundeps` (native still stops). Not in `spec()`.
+    pub roundeps_sabotage_ignore: bool,
     /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
     pub roundline: bool,
     /// Set on the quick bot by `roundline=1`. Not in `spec()`.
@@ -1696,6 +1706,10 @@ impl Default for H0 {
             roundshare: job::rounds::DEFAULT_ROUNDSHARE,
             roundn0: job::rounds::DEFAULT_ROUNDN0,
             roundk: job::rounds::DEFAULT_ROUNDK,
+            rounddrop: job::rounds::DEFAULT_ROUNDDROP,
+            roundeps: job::rounds::DEFAULT_ROUNDEPS,
+            roundsd: job::rounds::DEFAULT_ROUNDSD,
+            roundgrow: false,
             roundown: 0.0,
             roundbot_path: None,
             roundbot: None,
@@ -1711,6 +1725,7 @@ impl Default for H0 {
             planbot: None,
             planvar_sabotage_drop_held: false,
             planrace_sabotage_keep_going: false,
+            roundeps_sabotage_ignore: false,
             roundline: false,
             keep_line: false,
             capture_line: false,

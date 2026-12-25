@@ -250,32 +250,25 @@ fn load_positions(db: &CardDb) -> Vec<PosCase> {
             }
             Ok::<(), String>(())
         })() {
-            eprintln!("{label}: history failed: {e}");
-            return;
+            panic!("{label}: history failed: {e}");
         }
         let (who, toks) = line
             .as_ref()
             .unwrap_or_else(|| panic!("{label}: missing LINE"));
-        let mut line_actions = Vec::new();
         let mut walk = st.clone();
-        let mut acts = Vec::new();
-        let mut ok = true;
+        let mut line_actions = Vec::new();
         for tok in toks {
             let (neu, _) = parse_token(tok, who);
-            let Some(act) = from_neutral(&walk, &neu) else {
-                eprintln!("{label}: LINE {tok} from_neutral failed");
-                ok = false;
-                break;
-            };
-            if let Err(e) = apply_one_token(db, &mut walk, who, tok, &format!("{label} LINE")) {
-                eprintln!("{label}: LINE {tok} {e}");
-                ok = false;
-                break;
-            }
-            acts.push(act);
-        }
-        if ok {
-            line_actions = acts;
+            let act = from_neutral(&walk, &neu).unwrap_or_else(|| {
+                panic!(
+                    "{label}: LINE {tok} from_neutral; phase={:?} legal={:?}",
+                    walk.phase,
+                    legal_actions(db, &walk)
+                )
+            });
+            apply_one_token(db, &mut walk, who, tok, &format!("{label} LINE"))
+                .unwrap_or_else(|e| panic!("{label}: LINE {tok} {e}"));
+            line_actions.push(act);
         }
         out.push(PosCase {
             label: label.to_string(),
@@ -530,7 +523,18 @@ fn neu_to_actions(db: &CardDb, origin: &State, neus: &[NeutralAction]) -> Vec<Ac
     let mut out = Vec::new();
     for neu in neus {
         let act = from_neutral(&x, neu).unwrap_or_else(|| panic!("from_neutral {neu:?}"));
-        apply(db, &mut x, act.clone()).expect("apply neu");
+        let backup = x.clone();
+        x.rng = GameRng::scripted(Vec::new(), 1);
+        match apply(db, &mut x, act.clone()) {
+            Ok(_) => {}
+            Err(arena_engine::Illegal::OraclePickNotLegal(_)) => {
+                x = backup;
+                x.rng = GameRng::live(1);
+                apply(db, &mut x, act.clone())
+                    .unwrap_or_else(|e| panic!("apply neu (live): {e:?}"));
+            }
+            Err(e) => panic!("apply neu: {e:?}"),
+        }
         out.push(act);
     }
     out
@@ -779,6 +783,23 @@ fn keys_parse_print_and_refuse() {
         "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,planfirst=0,planbonus=0,planvar=0",
     );
     assert!(!AnyPolicy::H0(zeros).spec().contains("planfirst="));
+    let err = AnyPolicy::parse_spec("h0:roundeps=0.3").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:rounddrop=0.1").unwrap_err();
+    assert!(err.contains("rounds") || err.contains("plans"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:roundgrow=2").unwrap_err();
+    assert!(err.contains("roundgrow"), "{err}");
+    let eps = parse_h0(
+        "h0:nodes=80,alloc=world,plans=4,planw=4,rounds=2,roundbot=h0-quick-v1,rounddrop=0.1,roundeps=0.3,roundgrow=1",
+    );
+    assert_eq!(eps.rounddrop, 0.1);
+    assert_eq!(eps.roundeps, 0.3);
+    assert!(eps.roundgrow);
+    let printed = AnyPolicy::H0(eps).spec();
+    assert!(printed.contains("rounddrop=0.1"), "{printed}");
+    assert!(printed.contains("roundeps=0.3"), "{printed}");
+    assert!(printed.contains("roundgrow=1"), "{printed}");
+    assert!(!printed.contains("roundsd="), "{printed}");
 }
 
 #[test]
@@ -787,7 +808,9 @@ fn keys_zero_match_today_on_recorded() {
     let cases = collect_recorded(&db, 2);
     assert!(!cases.is_empty(), "need recorded cases");
     let base = "h0:nodes=80,k=2,alloc=world,threads=1,horizon=1,tt=0,deal=block,plans=4,planw=4,rounds=1,roundw=4,roundbot=h0-quick-v1";
-    let with_zeros = format!("{base},planfirst=0,planbonus=0,planvar=0,planrace=0");
+    let with_zeros = format!(
+        "{base},planfirst=0,planbonus=0,planvar=0,planrace=0,rounddrop=0,roundeps=0,roundgrow=0"
+    );
     for case in &cases {
         let mut a = parse_h0(base);
         let mut b = parse_h0(&with_zeros);

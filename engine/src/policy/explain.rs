@@ -300,6 +300,10 @@ pub struct PlanCandExplain {
     pub parent: Option<usize>,
 }
 
+fn is_none_u64(v: &Option<u64>) -> bool {
+    v.is_none()
+}
+
 /// `rounds>`0 stage summary.
 #[derive(Clone, Debug, Serialize)]
 pub struct RoundsExplain {
@@ -308,6 +312,13 @@ pub struct RoundsExplain {
     pub look_changed: bool,
     pub continuations: u32,
     pub searches: u32,
+    /// Continuations played in every race of this decision (`rounds_continuations_run`).
+    /// Present when `rounddrop>0`, `roundeps>0`, `roundgrow=1`, or `planrace=1`.
+    #[serde(skip_serializing_if = "is_none_u64")]
+    pub run: Option<u64>,
+    /// Why the last deciding race stopped: `gain`, `one`, or `worlds`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<String>,
 }
 
 /// Per-decision `plans` explain payload.

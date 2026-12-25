@@ -609,6 +609,18 @@ fn h0_spec(h: &H0) -> String {
     if h.roundk != def.roundk {
         parts.push(format!("roundk={}", h.roundk));
     }
+    if h.rounddrop != def.rounddrop {
+        parts.push(format!("rounddrop={}", h.rounddrop));
+    }
+    if h.roundeps != def.roundeps {
+        parts.push(format!("roundeps={}", h.roundeps));
+    }
+    if h.roundsd != def.roundsd {
+        parts.push(format!("roundsd={}", h.roundsd));
+    }
+    if h.roundgrow {
+        parts.push("roundgrow=1".to_string());
+    }
     if h.roundown != def.roundown {
         parts.push(format!("roundown={}", h.roundown));
     }
@@ -755,6 +767,10 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundshare == b.roundshare
         && a.roundn0 == b.roundn0
         && a.roundk == b.roundk
+        && a.rounddrop == b.rounddrop
+        && a.roundeps == b.roundeps
+        && a.roundsd == b.roundsd
+        && a.roundgrow == b.roundgrow
         && a.roundown == b.roundown
         && a.planadapt == b.planadapt
         && a.planfirst == b.planfirst
@@ -1177,6 +1193,34 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundk = v;
             }
+            "rounddrop" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=10.0).contains(&v) {
+                    return Err(format!("rounddrop out of range '{val}'"));
+                }
+                h.rounddrop = v;
+            }
+            "roundeps" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=10.0).contains(&v) {
+                    return Err(format!("roundeps out of range '{val}'"));
+                }
+                h.roundeps = v;
+            }
+            "roundsd" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(1.0..=60.0).contains(&v) {
+                    return Err(format!("roundsd out of range '{val}'"));
+                }
+                h.roundsd = v;
+            }
+            "roundgrow" => {
+                h.roundgrow = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("roundgrow out of range '{other}'")),
+                };
+            }
             "roundown" => {
                 let v: f32 = parse_num(val)?;
                 if !v.is_finite() || !(0.0..=1.0).contains(&v) {
@@ -1508,6 +1552,18 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "roundk needs rounds>0 (got roundk={}, rounds=0)",
             h.roundk
         ));
+    }
+    if h.rounddrop != h0::job::rounds::DEFAULT_ROUNDDROP {
+        need_rounds_bot(&h, "rounddrop", h.rounddrop.to_string())?;
+    }
+    if h.roundeps != h0::job::rounds::DEFAULT_ROUNDEPS {
+        need_rounds_bot(&h, "roundeps", h.roundeps.to_string())?;
+    }
+    if h.roundsd != h0::job::rounds::DEFAULT_ROUNDSD {
+        need_rounds_bot(&h, "roundsd", h.roundsd.to_string())?;
+    }
+    if h.roundgrow {
+        need_rounds_bot(&h, "roundgrow", "1".into())?;
     }
     if h.roundown != 0.0 {
         if h.rounds == 0 {

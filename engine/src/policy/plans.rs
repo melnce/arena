@@ -2061,6 +2061,7 @@ pub(super) fn after_search(
             u64::from(pe.rounds.as_ref().map(|x| x.continuations).unwrap_or(0));
         h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|x| x.searches).unwrap_or(0));
     }
+    rounds::stamp_rounds_explain(h, &mut pe);
     let first = &cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(search_pick);
     let steps = install_from_world0(
@@ -2706,6 +2707,7 @@ pub(super) fn finish_job_look(
             u64::from(pe.rounds.as_ref().map(|r| r.continuations).unwrap_or(0));
         h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
     }
+    rounds::stamp_rounds_explain(h, &mut pe);
     let first = &look.cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(look.search_pick);
     let steps = install_from_world0(

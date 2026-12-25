@@ -120,6 +120,41 @@ def test_parse_rounds_keys(root):
     printed_line = lined.spec()
     assert "roundline=1" in printed_line
     assert arena.Bot(printed_line).spec() == printed_line
+    with pytest.raises(Exception, match="rounds|plans"):
+        arena.Bot("h0:roundeps=0.3")
+    with pytest.raises(Exception, match="roundeps"):
+        arena.Bot("h0:roundeps=11")
+    with pytest.raises(Exception, match="rounddrop"):
+        arena.Bot("h0:rounddrop=11")
+    with pytest.raises(Exception, match="rounds|plans"):
+        arena.Bot("h0:rounddrop=0.1")
+    with pytest.raises(Exception, match="roundsd"):
+        arena.Bot("h0:roundsd=61")
+    with pytest.raises(Exception, match="roundsd"):
+        arena.Bot("h0:roundsd=0")
+    with pytest.raises(Exception, match="roundgrow"):
+        arena.Bot("h0:roundgrow=2")
+    with pytest.raises(Exception, match="rounds|plans"):
+        arena.Bot("h0:roundgrow=1")
+    stopped = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,rounddrop=0.1,roundeps=0.3,roundsd=6,roundgrow=1"
+    )
+    printed_stop = stopped.spec()
+    assert "rounddrop=0.1" in printed_stop
+    assert "roundeps=0.3" in printed_stop
+    assert "roundsd=6" in printed_stop
+    assert "roundgrow=1" in printed_stop
+    assert arena.Bot(printed_stop).spec() == printed_stop
+    off_stop = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,rounddrop=0,roundeps=0,roundsd=18,roundgrow=0"
+    )
+    off_stop_spec = off_stop.spec()
+    assert "rounddrop=" not in off_stop_spec
+    assert "roundeps=" not in off_stop_spec
+    assert "roundsd=" not in off_stop_spec
+    assert "roundgrow=" not in off_stop_spec
 
 
 def test_rounds_zero_omits_stage(db, root):

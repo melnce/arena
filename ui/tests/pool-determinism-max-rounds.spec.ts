@@ -190,3 +190,50 @@ test("one own turn: cheapened Max + planrace=1, native vs plan driver 1w/8w", as
   expect(byCores[1], "3 workers vs native").toEqual(native);
   expect(byCores[2], "8 workers vs native").toEqual(native);
 });
+
+test("one own turn: cheapened Max + rounddrop/roundeps/roundgrow/planrace, native vs 1w/3w/8w", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const pos = positions[0];
+  expect(pos).toBeTruthy();
+  const spec = patchSpec(cheapServedMax(SERVED_MAX), {
+    roundw: "64",
+    roundshare: "0.9/0.9/0.9/0.9/0.9",
+    rounddrop: "0.1",
+    roundeps: "0.2",
+    roundgrow: "1",
+    planrace: "1",
+  });
+  expect(spec).toContain("rounddrop=0.1");
+  expect(spec).toContain("roundeps=0.2");
+  expect(spec).toContain("roundgrow=1");
+  expect(spec).toContain("roundshare=0.9/0.9/0.9/0.9/0.9");
+  expect(spec).toContain("planrace=1");
+  const side = pos.humanSide === "a" ? "b" : "a";
+  const native = await nativePlayBotTurn(page, pos, spec, side);
+  expect(native.length, "need a complete own turn").toBeGreaterThan(0);
+
+  const byCores: unknown[][] = [];
+  for (const cores of [1, 3, 8]) {
+    await boot(page, `localbot=0&botcores=${cores}`);
+    const body = await bodyFromLog(page, pos);
+    const out = await page.evaluate(
+      async ({ body: b, policy, seed, cores: n, botSide }) => {
+        return window.__arena!.benchPlayBotTurn(b, policy, seed, n, botSide);
+      },
+      {
+        body,
+        policy: spec,
+        seed: pos.botSeed,
+        cores,
+        botSide: side,
+      },
+    );
+    byCores.push(out.decisions.map((d) => d.action));
+  }
+  expect(byCores[0], "1 worker vs native").toEqual(native);
+  expect(byCores[1], "3 workers vs native").toEqual(native);
+  expect(byCores[2], "8 workers vs native").toEqual(native);
+});
+

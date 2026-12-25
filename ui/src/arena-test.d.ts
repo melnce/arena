@@ -234,6 +234,8 @@ declare global {
           } | null;
           planValues: Array<{ plan: number; value: number; complete: boolean }>;
           searchMs: number;
+          serialMs: number;
+          worldsMs: number;
           lookMs: number;
           roundsMs: number;
         }>;
