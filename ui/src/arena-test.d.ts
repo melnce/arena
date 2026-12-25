@@ -175,6 +175,38 @@ declare global {
       setSabotageSwapPlanSeeds(on: boolean): void;
       setForceSerialBestof(on: boolean): void;
       setTestGuardAfterPlanSteps(n: number): void;
+      setLookAheadEnabled(on: boolean): void;
+      setSabotageLookAhead(on: boolean): void;
+      lastLookAhead(): { ahead: number; aheadUsed: number };
+      runLookAheadFakePool(opts: {
+        W: number;
+        home?: number;
+        policy: string;
+        worldDelayMs?: number[];
+        aheadDelayMs?: number[];
+        batches: Array<{
+          stage: number;
+          planSeed: string;
+          plans: unknown[][];
+          tasks: Array<{ stage: number; plan: number; world: number }>;
+        }>;
+        endAfter?: number;
+        failAhead?: boolean;
+      }): Promise<{
+        provided: number[][];
+        started: Array<{
+          worker: number;
+          kind: string;
+          world: number;
+          planJson: string;
+          planSeed: string;
+          ahead: boolean;
+        }>;
+        ahead: number;
+        aheadUsed: number;
+        ms: number;
+        action: unknown;
+      }>;
       autoBotCores(): number;
       lastBestofTrace(): {
         via: string;
@@ -188,7 +220,14 @@ declare global {
         }>;
         kept: number | null;
       } | null;
-      lastPlansTrace(): { via: string; action: unknown } | null;
+      lastPlansTrace(): {
+        via: string;
+        action: unknown;
+        lookMs?: number;
+        roundsMs?: number;
+        ahead?: number;
+        aheadUsed?: number;
+      } | null;
       benchDecideAtPosition(
         body: {
           seed: string;
@@ -237,6 +276,8 @@ declare global {
           lookMs: number;
           roundsMs: number;
           endMs: number;
+          ahead?: number;
+          aheadUsed?: number;
         }>;
       }>;
     };

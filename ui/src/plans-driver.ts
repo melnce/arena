@@ -35,6 +35,8 @@ export type PlansDecisionTrace = {
   lookMs?: number;
   roundsMs?: number;
   endMs?: number;
+  ahead?: number;
+  aheadUsed?: number;
 };
 
 let lastTrace: PlansDecisionTrace | null = null;
@@ -194,6 +196,8 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
       lookMs: r.lookMs,
       roundsMs: r.roundsMs,
       endMs: r.endMs,
+      ahead: r.ahead,
+      aheadUsed: r.aheadUsed,
     };
     return r.action;
   }
@@ -214,6 +218,8 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
     lookMs: r.lookMs,
     roundsMs: r.roundsMs,
     endMs: r.endMs,
+    ahead: r.ahead,
+    aheadUsed: r.aheadUsed,
   };
   return r.action;
 }
