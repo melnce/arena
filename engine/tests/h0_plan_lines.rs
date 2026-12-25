@@ -518,24 +518,27 @@ fn merge_key(
     hs
 }
 
-fn neu_to_actions(db: &CardDb, origin: &State, neus: &[NeutralAction]) -> Vec<Action> {
+fn neu_to_actions(db: &CardDb, origin: &State, neus: &[NeutralAction], ctx: &str) -> Vec<Action> {
     let mut x = origin.clone();
     let mut out = Vec::new();
     for neu in neus {
-        let act = from_neutral(&x, neu).unwrap_or_else(|| panic!("from_neutral {neu:?}"));
-        let backup = x.clone();
-        x.rng = GameRng::scripted(Vec::new(), 1);
-        match apply(db, &mut x, act.clone()) {
-            Ok(_) => {}
-            Err(arena_engine::Illegal::OraclePickNotLegal(_)) => {
-                x = backup;
-                x.rng = GameRng::live(1);
-                apply(db, &mut x, act.clone())
-                    .unwrap_or_else(|e| panic!("apply neu (live): {e:?}"));
+        let act = from_neutral(&x, neu).unwrap_or_else(|| {
+            panic!(
+                "{ctx}: from_neutral {neu:?}; phase={:?} legal={:?}",
+                x.phase,
+                legal_actions(db, &x)
+            )
+        });
+        // Same walk as `actions_to_neutral`: keep world 0's RNG so draws match.
+        // That helper still names an action whose apply fails, then stops.
+        let last = out.len() + 1 == neus.len();
+        out.push(act.clone());
+        if let Err(e) = apply(db, &mut x, act) {
+            if last {
+                break;
             }
-            Err(e) => panic!("apply neu: {e:?}"),
+            panic!("{ctx}: apply neu {neu:?}: {e:?}");
         }
-        out.push(act);
     }
     out
 }
@@ -1125,6 +1128,7 @@ fn run_full_and_check_line(
     let plans = rec.plans.expect("plans");
     let me = acting_player(&case.state);
     let seed = h.last_plan_seed();
+    let world0 = deal_plan_world(&h, &case.state, me, seed, 0, None, false, None, None);
     let line_key = merge_key(&h, &db, &case.state, me, seed, &case.line_actions);
     let best_look = plans
         .candidates
@@ -1133,11 +1137,14 @@ fn run_full_and_check_line(
         .fold(f32::NEG_INFINITY, f32::max);
     let mut hit = false;
     for (i, c) in plans.candidates.iter().enumerate() {
-        let acts = if c.actions.is_empty() {
+        if c.actions.is_empty() {
             continue;
-        } else {
-            neu_to_actions(&db, &case.state, &c.actions)
-        };
+        }
+        let ctx = format!(
+            "{} cand {i} src={:?} action={:?}",
+            case.label, c.src, c.action
+        );
+        let acts = neu_to_actions(&db, &world0, &c.actions, &ctx);
         let key = merge_key(&h, &db, &case.state, me, seed, &acts);
         if key == line_key {
             hit = true;
@@ -1145,7 +1152,6 @@ fn run_full_and_check_line(
         if pred(c, best_look) {
             hit = true;
         }
-        let _ = i;
     }
     assert!(
         hit,
