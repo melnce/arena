@@ -31,6 +31,7 @@ export type BestofJobResult = {
   busyMs?: number;
   lookMs?: number;
   roundsMs?: number;
+  endMs?: number;
   workers?: number;
 };
 

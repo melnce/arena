@@ -163,6 +163,45 @@ def test_parse_rounds_keys(root):
     assert "roundeps=" not in off_stop_spec
     assert "roundsd=" not in off_stop_spec
     assert "roundgrow=" not in off_stop_spec
+    with pytest.raises(Exception, match="rounds|plans"):
+        arena.Bot("h0:roundavg=3-4")
+    with pytest.raises(Exception, match="roundavg"):
+        arena.Bot("h0:roundavg=4-3")
+    with pytest.raises(Exception, match="rounds|plans"):
+        arena.Bot("h0:endw=64")
+    with pytest.raises(Exception, match="endw"):
+        arena.Bot("h0:endw=4097")
+    with pytest.raises(Exception, match="endcap"):
+        arena.Bot("h0:endcap=2")
+    ended = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,roundavg=3-4,endw=64,endp=4,endcost=0.002,"
+        "endsys=0.3,endsd=40,endnodes=100,endcap=12"
+    )
+    printed_end = ended.spec()
+    assert "roundavg=3-4" in printed_end
+    assert "endw=64" in printed_end
+    assert "endp=4" in printed_end
+    assert "endcost=0.002" in printed_end
+    assert "endsys=0.3" in printed_end
+    assert "endsd=40" in printed_end
+    assert "endnodes=100" in printed_end
+    assert "endcap=12" in printed_end
+    assert arena.Bot(printed_end).spec() == printed_end
+    off_end = arena.Bot(
+        "h0:nodes=80,alloc=world,plans=8,planw=8,rounds=2,"
+        "roundbot=h0-quick-v1,endw=0,endp=8,endcost=0.003,endsys=0.2,"
+        "endsd=50,endnodes=0,endcap=40"
+    )
+    off_end_spec = off_end.spec()
+    assert "roundavg=" not in off_end_spec
+    assert "endw=" not in off_end_spec
+    assert "endp=" not in off_end_spec
+    assert "endcost=" not in off_end_spec
+    assert "endsys=" not in off_end_spec
+    assert "endsd=" not in off_end_spec
+    assert "endnodes=" not in off_end_spec
+    assert "endcap=" not in off_end_spec
 
 
 def test_rounds_zero_omits_stage(db, root):

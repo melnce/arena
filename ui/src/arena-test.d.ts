@@ -238,6 +238,7 @@ declare global {
           worldsMs: number;
           lookMs: number;
           roundsMs: number;
+          endMs: number;
         }>;
       }>;
     };
