@@ -115,6 +115,7 @@ import {
   POLICY_CHEAT_H0,
   POLICY_STRONG_H0,
   FULL_STRENGTH_TIME_HINT,
+  MAX_TIME_HINT,
   policyOptionLabel,
   resolveStoredBotPolicy,
   servedFullStrengthTitle,
@@ -1470,7 +1471,7 @@ function populatePolicies(): void {
           sel,
           __SERVED_MAX__,
           label(__SERVED_MAX__),
-          `Slower than Full strength; may use up to about 110 seconds of wall time per turn. ${servedFullStrengthTitle(__SERVED_MAX__)}`,
+          `${MAX_TIME_HINT} ${servedFullStrengthTitle(__SERVED_MAX__)}`,
         );
         appendPolicyOption(
           sel,

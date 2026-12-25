@@ -378,7 +378,7 @@ test("menu lists PC strength from serve.py", async ({ page }) => {
   );
   const cheatIdx = opts.findIndex((o) => o.value === "h0:nodes=6000,info=all");
   expect(cheatIdx).toBeGreaterThanOrEqual(0);
-  expect(opts[cheatIdx + 1]).toEqual({ value: strong, label: fullStrengthPolicyLabel(strong, false) });
+  expect(opts[cheatIdx + 1]).toEqual({ value: strong, label: "Full strength" });
   expect(opts[cheatIdx + 2]).toEqual({ value: max, label: MAX_POLICY_LABEL });
   expect(opts[cheatIdx + 3]).toEqual({
     value: cheat,

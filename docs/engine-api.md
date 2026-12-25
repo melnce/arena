@@ -792,7 +792,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `roundn0` | 8 | blend prior count: `c = share[phase] × n / (n + roundn0)` |
 | `roundk` | 1.6 | drop-rule multiplier in the rounds: a plan drops when `score(top)−score(q) > roundk × c × (sd+5)/√n`. Allowed `0.5`–`6`. Needs `rounds>0`. The look still uses `1.5 × (sd+1)/√n`. |
 | `planfirst` | 0 | extra plans: each legal first action (or each second action after `BonusPp`), then the quick bot finishes the turn in look world 0. At most 48, behind the search plans, not counted against `plans=`. Needs `plans>0`, `rounds>0`, `roundbot=` |
-| `planbot` | the `roundbot` | quick bot that finishes `planfirst` lines (`h0-quick-v4`, a path, or an `h0:` spec) |
+| `planbot` | the `roundbot` | quick bot that finishes `planfirst` lines (`h0-quick-v5`, a path, or an `h0:` spec) |
 | `planbonus` | 0 | if `BonusPp` is legal, a second search from the position after it (same worlds and node budget); those plans get `BonusPp` in front. Needs `plans>0`, `rounds>0`, `roundbot=` |
 | `planvar` | 0 | after rounds, this many generations (1–4) of one-step-away lines from the best plans. `0` = off. Needs `plans>0`, `rounds>0`, `roundbot=` |
 | `planvarof` | 1 | how many top plans seed each `planvar` generation |

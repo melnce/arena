@@ -23,6 +23,20 @@ const PLAY = "h0:nodes=80";
 const TODAY = "h0:nodes=80,k=1,alloc=world,threads=1,plans=4,planw=4";
 const ROUNDS_MEM = `${TODAY},rounds=2,roundw=8,roundbot=h0-quick-v1`;
 
+function patchSpec(spec, patches) {
+  const parts = spec
+    .slice(3)
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (const [k, v] of Object.entries(patches)) {
+    const i = parts.findIndex((p) => p.split("=")[0] === k);
+    if (i >= 0) parts[i] = `${k}=${v}`;
+    else parts.push(`${k}=${v}`);
+  }
+  return `h0:${parts.join(",")}`;
+}
+
 function loadDeck(stem) {
   return fs.readFileSync(path.join(repo, "oracle/decks", `${stem}.json`), "utf8");
 }
@@ -57,6 +71,72 @@ function collectPositions() {
       if (legal.length < 2) continue;
       out.push({ label: `${decks[i]}@t${targetTurn}`, game: g, seed: seed + 999 });
       if (out.length >= 10) return out;
+    }
+  }
+  return out;
+}
+
+function capturePath(review, name) {
+  const nested = path.join(repo, "py/tests/fixtures", review, "games", name);
+  if (fs.existsSync(nested)) return nested;
+  return path.join(repo, "py/tests/fixtures", review, name);
+}
+
+function replayCaptureToPly(cap, ply) {
+  const first = cap.first === "b" || cap.first === "B" ? "b" : cap.first === "a" || cap.first === "A" ? "a" : "coin";
+  const g = new Game(
+    String(cap.seed),
+    JSON.stringify(cap.deckA),
+    JSON.stringify(cap.deckB),
+    first,
+    "as_recorded",
+  );
+  const actions = cap.actions ?? [];
+  for (let i = 0; i < ply && i < actions.length; i++) {
+    const step = actions[i];
+    if (step && step.reseed != null) {
+      g.reseed(String(step.reseed));
+      continue;
+    }
+    const body = { ...step };
+    delete body.value;
+    delete body.bot_value;
+    g.apply(JSON.stringify(body));
+  }
+  return g;
+}
+
+function collectRecordedPositions() {
+  const moments = [
+    ["review13", "4984932781931433298-b4973563.json", 27],
+    ["review13", "4984932781931433298-b4973563.json", 45],
+    ["review14", "14600367900189587136-d90f8eb2.json", 69],
+    ["review14", "14600367900189587136-d90f8eb2.json", 40],
+    ["review14", "6598261483642061665-d90f8eb2.json", 27],
+    ["review14", "6598261483642061665-d90f8eb2.json", 52],
+    ["review14", "6598261483642061665-d90f8eb2.json", 91],
+    ["review14", "12644260486301391828-d90f8eb2.json", 15],
+    ["review11", "3505567890135518157-104cf827.json", 20],
+    ["review12", "4280399497766595080-104cf827.json", 20],
+    ["review5", "10436817046835498199-5ce21003.json", 20],
+  ];
+  const out = [];
+  for (const [review, name, ply] of moments) {
+    const fp = capturePath(review, name);
+    if (!fs.existsSync(fp)) continue;
+    const raw = fs.readFileSync(fp, "utf8");
+    const cap = JSON.parse(raw);
+    const seedM = raw.match(/"seed"\s*:\s*"?(\d+)"?/);
+    if (seedM) cap.seed = seedM[1];
+    try {
+      const game = replayCaptureToPly(cap, ply);
+      if (game.winner() !== null) continue;
+      if (game.phase() === "mulligan" || game.phase() === "terminal") continue;
+      const legal = JSON.parse(game.legal());
+      if (legal.length < 2) continue;
+      out.push({ label: `${review}/${name}@${ply}`, game, seed: String(cap.seed) });
+    } catch {
+      continue;
     }
   }
   return out;
@@ -145,6 +225,8 @@ function playTurn(game, spec, seed, reverseTasks) {
 assert.equal(specPlans(LIGHT), 8);
 assert.equal(specPlans("h0:nodes=80"), 0);
 
+let cheapServedFull = null;
+let cheapServedMax = null;
 {
   const serve = fs.readFileSync(path.join(repo, "py/serve.py"), "utf8");
   const strongM = serve.match(/^DEFAULT_STRONG = "(.*)"$/m);
@@ -152,12 +234,12 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   const servedStrong = strongM[1];
   assert.equal(specPlans(servedStrong), 24, "served Full must parse plans=24");
   assert.match(servedStrong, /rounds=2/);
-  assert.match(servedStrong, /roundw=128/);
-  assert.match(servedStrong, /roundp=12/);
+  assert.match(servedStrong, /roundw=256/);
+  assert.match(servedStrong, /roundp=24/);
   assert.match(servedStrong, /roundown=0.4/);
   assert.match(servedStrong, /endpts=h0-endpts-v4/);
   assert.match(servedStrong, /hand=h0-hand-v2/);
-  assert.match(servedStrong, /roundbot=h0-quick-v4/);
+  assert.match(servedStrong, /roundbot=h0-quick-v5/);
   assert.match(servedStrong, /k=4/);
   assert.match(servedStrong, /roundline=1/);
   assert.match(servedStrong, /planfirst=1/);
@@ -170,7 +252,7 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   servedStrongHost.free();
   const strongPrinted = h0PrintedSpec(servedStrong);
   assert.match(strongPrinted, /hand=h0-hand-v2/);
-  assert.match(strongPrinted, /roundbot=h0-quick-v4/);
+  assert.match(strongPrinted, /roundbot=h0-quick-v5/);
   assert.match(strongPrinted, /roundown=0.4/);
   assert.match(strongPrinted, /roundline=1/);
   assert.equal(h0PrintedSpec(strongPrinted), strongPrinted);
@@ -182,25 +264,56 @@ assert.equal(specPlans("h0:nodes=80"), 0);
   const maxM = serve.match(/^DEFAULT_MAX = "(.*)"$/m);
   assert.ok(maxM, "DEFAULT_MAX missing from py/serve.py");
   const servedMax = maxM[1];
-  assert.equal(specPlans(servedMax), 40, "served Max must parse plans=40");
+  assert.equal(specPlans(servedMax), 24, "served Max must parse plans=24");
   assert.match(servedMax, /rounds=2/);
-  assert.match(servedMax, /roundw=192/);
-  assert.match(servedMax, /nodes=1024000/);
+  assert.match(servedMax, /roundw=1024/);
+  assert.match(servedMax, /nodes=256000/);
   assert.match(servedMax, /k=4/);
-  assert.match(servedMax, /roundk=2.2/);
+  assert.match(servedMax, /endw=512/);
   assert.match(servedMax, /roundline=1/);
   assert.match(servedMax, /endpts=h0-endpts-v4/);
   assert.match(servedMax, /hand=h0-hand-v2/);
-  assert.match(servedMax, /roundbot=h0-quick-v4/);
+  assert.match(servedMax, /roundbot=h0-quick-v5/);
+  assert.equal(servedMax.includes("roundk="), false);
   assert.equal(servedMax.includes("planadapt"), false);
   assert.equal(servedMax.includes(".json"), false);
   assert.equal(servedMax.includes(".txt"), false);
   const servedHost = PlansHost.fromSpec(servedMax);
-  assert.equal(servedHost.plans(), 40);
+  assert.equal(servedHost.plans(), 24);
   servedHost.free();
   const maxPrinted = h0PrintedSpec(servedMax);
-  assert.match(maxPrinted, /roundbot=h0-quick-v4/);
+  assert.match(maxPrinted, /roundbot=h0-quick-v5/);
   assert.equal(h0PrintedSpec(maxPrinted), maxPrinted);
+
+  cheapServedFull = patchSpec(servedStrong, {
+    nodes: "2000",
+    threads: "1",
+    roundw: "16",
+    plans: "8",
+    planw: "4",
+    planpol: "2",
+    tkill: "0",
+    tkroll: "0",
+    hbcheck: "0",
+    hbk: "0",
+    okill: "0",
+    lostrank: "0",
+  });
+  cheapServedMax = patchSpec(servedMax, {
+    nodes: "2000",
+    threads: "1",
+    roundw: "16",
+    plans: "8",
+    planw: "4",
+    planpol: "2",
+    endw: "16",
+    tkill: "0",
+    tkroll: "0",
+    hbcheck: "0",
+    hbk: "0",
+    okill: "0",
+    lostrank: "0",
+  });
 
   const cheatM = serve.match(/^DEFAULT_CHEAT = "(.*)"$/m);
   assert.ok(cheatM, "DEFAULT_CHEAT missing from py/serve.py");
@@ -216,6 +329,10 @@ assert.equal(specPlans("h0:nodes=80"), 0);
     "h0:nodes=300,horizon=3,k=1,beam=2,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
   assert.equal(specPlans(quickV4), 0, "h0-quick-v4 must parse");
   assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v4"), 16);
+  const quickV5 =
+    "h0:nodes=1,horizon=3,k=1,beam=2,tkill=0,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3,hand=h0-hand-v2,pnet=h0-policy-v1,pk=8";
+  assert.equal(specPlans(quickV5), 0, "h0-quick-v5 must parse");
+  assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v5"), 16);
   assert.equal(specPlans("h0:net=h0-value-v108"), 0);
   assert.equal(specPlans("h0:net=h0-own-v3"), 0);
   assert.equal(specPlans("h0:net=h0-value-v108,endpts=h0-endpts-v4"), 0);
@@ -258,6 +375,34 @@ for (let i = 0; i < cases.length; i++) {
 }
 assert.ok(fullN >= 4, `need 4 complete-spec positions, got ${fullN}`);
 assert.ok(followed >= 1, `need a followed step, got ${followed}`);
+
+assert.ok(cheapServedFull && cheapServedMax, "cheap served specs");
+const recorded = collectRecordedPositions();
+assert.ok(recorded.length >= 8, `need recorded review positions, got ${recorded.length}`);
+const identityCases = recorded.slice();
+for (const c of cases) {
+  if (identityCases.length >= 10) break;
+  identityCases.push(c);
+}
+assert.ok(identityCases.length >= 10, `need 10 identity positions, got ${identityCases.length}`);
+for (let i = 0; i < 10; i++) {
+  const { label, game, seed } = identityCases[i];
+  const valued = JSON.parse(game.botActionValue(cheapServedFull, seed));
+  const job = runJob(game, cheapServedFull, seed, undefined, false);
+  assert.deepEqual(valued.action, job.action, `${label} cheap Full action`);
+  if (valued.value !== null && valued.value !== undefined) {
+    assert.equal(job.value, valued.value, `${label} cheap Full value`);
+  }
+}
+for (let i = 0; i < 3; i++) {
+  const { label, game, seed } = identityCases[i];
+  const valued = JSON.parse(game.botActionValue(cheapServedMax, seed));
+  const job = runJob(game, cheapServedMax, seed, undefined, false);
+  assert.deepEqual(valued.action, job.action, `${label} cheap Max action`);
+  if (valued.value !== null && valued.value !== undefined) {
+    assert.equal(job.value, valued.value, `${label} cheap Max value`);
+  }
+}
 
 {
   const mem = (spec) => {

@@ -9,7 +9,7 @@ import { readServeSpecs } from "./pool-determinism-helpers.ts";
 
 test("Max guard is six minutes; menu label describes today's Max", () => {
   expect(MAX_TURN_GUARD_MS).toBe(360_000);
-  expect(MAX_POLICY_LABEL).toBe("Max (slow, up to about 110 seconds per turn)");
+  expect(MAX_POLICY_LABEL).toBe("Max (slower, up to about 80 seconds per turn)");
   expect(FULL_STRENGTH_TIME_HINT).toMatch(
     /May use up to about (?:\d+ seconds|two minutes) of wall time per turn\./,
   );
@@ -38,7 +38,7 @@ test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
   expect(strongNoPlans.includes("roundbot=")).toBe(false);
   expect(strongNoPlans.includes("roundown=")).toBe(false);
   expect(strongNoPlans.includes("roundline=")).toBe(false);
-  expect(strongNoPlans).toContain("nodes=256000");
+  expect(strongNoPlans).toContain("nodes=32000");
   expect(strongNoPlans).toContain("hand=h0-hand-v2");
   expect(strongNoPlans).toContain("endpts=h0-endpts-v4");
   expect(strongNoPlans).toContain("beam=12");
@@ -96,5 +96,6 @@ test("Full strength tooltip names think time; Max stays slower than Full", async
   const maxTitle = await page.locator(`#vsBotPolicy option[value="${max}"]`).getAttribute("title");
   expect(fullTitle).toContain(FULL_STRENGTH_TIME_HINT);
   expect(maxTitle).toContain("Slower than Full strength");
-  expect(maxTitle).toContain("may use up to about 110 seconds of wall time per turn");
+  expect(maxTitle).toContain("may use up to about 80 seconds of wall time per turn");
+  expect(maxTitle).toContain("Slower than Full strength");
 });

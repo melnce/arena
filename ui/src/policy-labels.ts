@@ -11,8 +11,14 @@ export const STORED_SERVED_MAX = "served:max";
 /** localStorage form for the served cheater Full strength menu entry. */
 export const STORED_SERVED_CHEAT = "served:cheat";
 
+/** Wall-time bound used in the Max menu label and tooltip (Part D, rounded up). */
+export const MAX_TURN_SECONDS = 80;
+
 export const MAX_POLICY_LABEL =
-  "Max (slow, up to about 110 seconds per turn)";
+  `Max (slower, up to about ${MAX_TURN_SECONDS} seconds per turn)`;
+
+export const MAX_TIME_HINT =
+  `Slower than Full strength; may use up to about ${MAX_TURN_SECONDS} seconds of wall time per turn.`;
 
 /** Specs served until `ocut=1` landed on DEFAULT_*. Saved menu choices map to the current strings. */
 export const FORMER_SERVED_STRONG =
@@ -51,6 +57,12 @@ export const FORMER_SERVED_STRONG_V108 =
 /** Spec served as Max with v108 until more plans / hand-v2. */
 export const FORMER_SERVED_MAX_V108 =
   "h0:horizon=3,k=16,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v1,beam=12,depth=10,nodes=1024000,plans=24,planw=32,planin=12,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundbot=h0-quick-v3";
+/** Spec served as Full strength with more plans / hand-v2 / h0-quick-v4 until the policy-network race. */
+export const FORMER_SERVED_STRONG_PLANS =
+  "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=24,planw=16,planin=20,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=12,roundin=20,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundline=1,planfirst=1,planbonus=1,planvar=1,planvarp=8,planbot=h0-quick-v4";
+/** Spec served as Max with more plans / hand-v2 / h0-quick-v4 until the policy-network race. */
+export const FORMER_SERVED_MAX_PLANS =
+  "h0:nodes=1024000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=40,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=192,roundp=32,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundk=2.2,roundline=1,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v4";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
@@ -68,7 +80,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_STRONG_OCUT ||
     stored === FORMER_SERVED_STRONG_ROUNDS ||
     stored === FORMER_SERVED_STRONG_V107 ||
-    stored === FORMER_SERVED_STRONG_V108
+    stored === FORMER_SERVED_STRONG_V108 ||
+    stored === FORMER_SERVED_STRONG_PLANS
   ) {
     return servedStrong;
   }
@@ -77,7 +90,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_MAX_BESTOF ||
     stored === FORMER_SERVED_MAX_ROUNDS ||
     stored === FORMER_SERVED_MAX_V107 ||
-    stored === FORMER_SERVED_MAX_V108
+    stored === FORMER_SERVED_MAX_V108 ||
+    stored === FORMER_SERVED_MAX_PLANS
   ) {
     return servedMax;
   }
@@ -118,7 +132,7 @@ export function servedFullStrengthTitle(spec: string): string {
 
 /** Wall-time hint for the Full strength menu tooltip (rounded up to 10 s from 8-worker timing). */
 export const FULL_STRENGTH_TIME_HINT =
-  "May use up to about 60 seconds of wall time per turn.";
+  "May use up to about 40 seconds of wall time per turn.";
 
 const PLAN_FOLLOW_KEYS = new Set([
   "bestof",
@@ -196,7 +210,7 @@ export function policyOptionLabel(
     case POLICY_CHEAT_H0:
       return "Medium, sees your hand — 6 000 nodes";
     case servedStrong:
-      return fullStrengthPolicyLabel(servedStrong, false);
+      return "Full strength";
     case servedMax:
       return MAX_POLICY_LABEL;
     case servedCheat:

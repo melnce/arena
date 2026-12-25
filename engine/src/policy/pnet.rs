@@ -6,7 +6,7 @@
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::action::Action;
 use crate::card::CardId;
@@ -18,8 +18,21 @@ use crate::encode::{
 use crate::ids::{AttackTarget, PlayerId};
 use crate::state::{ChoiceNode, Phase, State, TargetOpt};
 
-/// Committed name of the built-in policy model (file lands in a follow-up).
-pub const BUILTIN_POLICY_NAME: &str = "arena-policy-v1";
+/// Committed name of the built-in policy model (`engine/models/h0-policy-v1.json`).
+pub const BUILTIN_POLICY_NAME: &str = "h0-policy-v1";
+const BUILTIN_POLICY_JSON: &str = include_str!("../../models/h0-policy-v1.json");
+static BUILTIN_POLICY: OnceLock<Arc<PolicyNet>> = OnceLock::new();
+
+/// The built-in `h0-policy-v1` policy network, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_policy() -> Arc<PolicyNet> {
+    BUILTIN_POLICY
+        .get_or_init(|| {
+            PolicyNet::from_json_named(BUILTIN_POLICY_NAME, BUILTIN_POLICY_JSON)
+                .expect("built-in h0-policy-v1 parses")
+        })
+        .clone()
+}
 
 pub const NUM: usize = 18;
 pub const N_KINDS: usize = 15;
@@ -192,9 +205,7 @@ impl PolicyNet {
     /// Resolve a committed name or a filesystem path.
     pub fn load_named(name_or_path: &str) -> Result<Arc<PolicyNet>, String> {
         if name_or_path == BUILTIN_POLICY_NAME {
-            return Err(format!(
-                "{BUILTIN_POLICY_NAME}: committed policy model is not in this tree yet"
-            ));
+            return Ok(builtin_policy());
         }
         Self::load(name_or_path)
     }

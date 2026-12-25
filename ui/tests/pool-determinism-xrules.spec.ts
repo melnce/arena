@@ -95,7 +95,7 @@ test.describe("served Full / Max + xrules=thestae1 pool vs native", () => {
   }
 
   test("Max + plans/rounds: one-copy decision identical at pool 1/4/8", async ({ page }) => {
-    expect(specs.max).toContain("plans=40");
+    expect(specs.max).toContain("plans=24");
     expect(specs.max).toContain("rounds=2");
     expect(specs.max).toContain("xrules=thestae1+pp4+keep1+combo3");
     const pos = thestae[0];

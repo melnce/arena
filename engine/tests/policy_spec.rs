@@ -97,16 +97,17 @@ fn ocut_parses_and_round_trips() {
 
 #[test]
 fn pnet_parse_errors_and_round_trip() {
-    let err = AnyPolicy::parse_spec("h0:pnet=arena-policy-v1").unwrap_err();
-    assert!(
-        err.contains("k=1") || err.contains("not in this tree"),
-        "{err}"
-    );
-    let err = AnyPolicy::parse_spec("h0:k=1,pnet=arena-policy-v1").unwrap_err();
-    assert!(
-        err.contains("endpts") || err.contains("not in this tree"),
-        "{err}"
-    );
+    let err = AnyPolicy::parse_spec("h0:pnet=h0-policy-v1").unwrap_err();
+    assert!(err.contains("k=1"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:k=1,pnet=h0-policy-v1").unwrap_err();
+    assert!(err.contains("endpts") || err.contains("mix.value"), "{err}");
+    let ok = AnyPolicy::parse_spec("h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3")
+        .unwrap_or_else(|e| panic!("{e}"));
+    let AnyPolicy::H0(h) = ok else {
+        panic!("h0");
+    };
+    assert!(h.pnet.is_some());
+    assert_eq!(h.pnet_path.as_deref(), Some("h0-policy-v1"));
     let err =
         AnyPolicy::parse_spec("h0:k=2,pnet=/tmp/nope.json,endpts=h0-endpts-quick-v3").unwrap_err();
     assert!(
