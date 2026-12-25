@@ -300,9 +300,7 @@ fn softmax(logits: &[f32], temp: f32) -> Vec<f32> {
         }
     } else {
         let n = p.len() as f32;
-        for x in &mut p {
-            *x = 1.0 / n;
-        }
+        p.fill(1.0 / n);
     }
     p
 }

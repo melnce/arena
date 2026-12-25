@@ -34,9 +34,14 @@ const g = skipMull(
   new Game(1, loadDeck("basic-forest"), loadDeck("basic-rune"), "a"),
 );
 const logits = g.policyLogitsFromJson(model, 0);
-assert.ok(Array.isArray(logits), "logits array");
 assert.ok(
-  logits.every((x) => Number.isFinite(x)),
+  logits &&
+    typeof logits.length === "number" &&
+    (Array.isArray(logits) || ArrayBuffer.isView(logits)),
+  `logits array got ${Object.prototype.toString.call(logits)}`,
+);
+assert.ok(
+  Array.prototype.every.call(logits, (x) => Number.isFinite(x)),
   `finite logits ${logits}`,
 );
 
