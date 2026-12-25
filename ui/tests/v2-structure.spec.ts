@@ -1,4 +1,4 @@
-/** The rules that keep the second client easy to redesign. See docs/ui-v2.md. */
+/** The rules that keep the client easy to redesign. See docs/ui-v2.md. */
 import { expect, test } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -13,13 +13,13 @@ const code = files.filter((f) => !f.name.endsWith(".css"));
 const css = files.filter((f) => f.name.endsWith(".css"));
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
 
-/** What both clients share: engine session, rules texts, bots, records. None of it draws the first client. */
+/** What it shares with the old client: engine session, rules texts, bots, records. None of it draws the old one. */
 const SHARED = [
   "base", "bench", "bot-client", "captures", "catalog", "crest-icon", "images", "info", "legal",
   "max-turn-guard", "policy-labels", "review-session", "session", "share", "sound", "tooltip", "types",
 ];
 
-test("the second client takes nothing from the first one's view", () => {
+test("the client takes nothing from the old one's view", () => {
   const foreign = code.flatMap(({ name, text }) =>
     [...text.matchAll(/from "(?:\.\.\/)+src\/([^"]+)\.ts"/g)].map((m) => m[1]!).filter((m) => !SHARED.includes(m)).map((m) => `${name}: ${m}`),
   );

@@ -5,7 +5,7 @@ const ONE_COST = "10052110";
 const CAPTURE_KEY = "test-key-123";
 
 async function boot(page: Page, hash = "") {
-  await page.goto(`/${hash}`);
+  await page.goto(`/old/${hash}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -94,7 +94,7 @@ test("finished vs-bot game uploads once with final capture", async ({ page }) =>
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
   });
   await boot(page, `#capturekey=${CAPTURE_KEY}`);
-  await page.goto("/?localbot=0");
+  await page.goto("/old/?localbot=0");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 
   const deck = { [ONE_COST]: 8 };

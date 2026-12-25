@@ -59,7 +59,7 @@ function botSeedAtPly(cap: { seed: string; actions: unknown[] }, bot: string, pl
 }
 
 async function bootLive(page: import("@playwright/test").Page, cores: number) {
-  await page.goto(`/?localbot=0&botcores=${cores}`);
+  await page.goto(`/old/?localbot=0&botcores=${cores}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

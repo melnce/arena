@@ -5,7 +5,7 @@ const FIGHTER = "10001110";
 const SOUL_TUNING = "10751310";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

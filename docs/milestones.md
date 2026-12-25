@@ -59,4 +59,4 @@ All 516 rotation collectibles + 57 reachable tokens + 42 crest/faith entries (37
 
 ## M4 / M5
 
-M4 is a thin web client over a `wasm/` wrapper. Since December 2026 a second client, redesigned from scratch, stands next to it at `/v2/` (`docs/ui-v2.md`). M5 is the bot (action encoding, determinized search, policy hooks). Neither starts before the owner approves M0 and the M1 Rust go/no-go.
+M4 is a thin web client over a `wasm/` wrapper. Since December 2026 the client at `/` is a new one, redesigned from scratch (`docs/ui-v2.md`); the first one is at `/old/`. M5 is the bot (action encoding, determinized search, policy hooks). Neither starts before the owner approves M0 and the M1 Rust go/no-go.

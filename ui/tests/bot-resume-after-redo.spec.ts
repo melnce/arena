@@ -4,7 +4,7 @@ import { openSettings } from "./helpers.ts";
 const ONE_COST = "10052110";
 
 async function boot(page: Page) {
-  await page.goto("/?localbot=0");
+  await page.goto("/old/?localbot=0");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

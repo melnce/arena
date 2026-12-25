@@ -1,16 +1,17 @@
-# The second client (`/v2/`)
+# The client (`ui/v2`)
 
-A second browser client next to the first one. Same engine, same bots, same settings and game record,
-new table and new code. The first client at `/` is not touched by it: both are entries of one Vite
-build (`ui/index.html`, `ui/v2/index.html`), and `ui/v2` takes nothing from the first client's view.
+The browser client at `/` since 25 December 2026. The one before it stays at `/old/` as a fallback: same
+engine, same bots, same settings and game record. Both are entries of one Vite build (`ui/index.html`,
+`ui/old/index.html`), and `ui/v2` takes nothing from the old client's view. Links to `/v2/`, the first
+address of this client, lead to `/` (`vercel.json`).
 
-Install it separately with "Add to home screen" on `/v2/` (own manifest, `ui/public/v2.webmanifest`).
+"Add to home screen" works on both (`ui/public/manifest.webmanifest`, `ui/public/old.webmanifest`).
 
-## Why it exists
+## Why it was written from scratch
 
-The first client cannot be restyled without breaking it: its two main files read 76 element ids across
+The old client cannot be restyled without breaking it: its two main files read 76 element ids across
 modules, and 62 of its 560 selectors are defined in two or more stylesheets, held together by 98
-`!important`. The second client is built so that the look can change without touching the logic.
+`!important`. This one is built so that the look can change without touching the logic.
 
 ## Layers
 
@@ -25,7 +26,7 @@ Each layer knows only the ones above it in this list.
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
 
-Shared with the first client: `ui/src` modules that draw nothing of it (session, legal, info, catalog,
+Shared with the old client: `ui/src` modules that draw nothing of it (session, legal, info, catalog,
 tooltip texts, bot workers, captures, review, sound). `ui/tests/v2-structure.spec.ts` holds the list and
 the rules in this section; it fails when one is broken.
 
@@ -51,7 +52,7 @@ leader.
 
 **What it does** is a mark at its foot (`view/abilities.tsx`, `styles/abilities.css`), as in the game. Several
 take turns in one place, a second each; without motion they stand side by side. The pictures are in
-`ui/public/images`: four are the first client's, the three `.svg` ones follow their style.
+`ui/public/images`: four are the old client's, the three `.svg` ones follow their style.
 
 | Mark | Shown for |
 |---|---|
@@ -101,5 +102,5 @@ upright phone to a wide desktop, and names anything that leaves the screen or co
 - Shadows for every craft. The fourth count is the one the craft's own cards ask about: Combo for
   Forestcraft, Rally for Swordcraft, Shadows for Abysscraft.
 
-Every other function of the first client is here, some under a plainer name: Checkpoint is Mark, Restore
+Every other function of the old client is here, some under a plainer name: Checkpoint is Mark, Restore
 is Return, Import Position is Open a file.

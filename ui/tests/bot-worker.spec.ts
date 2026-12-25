@@ -45,7 +45,7 @@ function extractServePolicies(source: string): { strong: string; max: string; ch
 }
 
 async function boot(page: Page, query = "") {
-  await page.goto(`/${query ? `?${query}` : ""}`);
+  await page.goto(`/old/${query ? `?${query}` : ""}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

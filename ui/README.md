@@ -1,6 +1,6 @@
-# arena web client (M4)
+# arena web clients
 
-The old practice tool's look and flows, driven by the WASM engine. The client contains no game logic: every legal control is exactly a `NeutralAction` from `Game.legal()`.
+The client at `/` is described in `docs/ui-v2.md`. "Modes" to "Ported / not ported" below describe the old client at `/old/` (M4): the old practice tool's look and flows, driven by the WASM engine. Neither contains game logic: every legal control is exactly a `NeutralAction` from `Game.legal()`.
 
 ## Run
 

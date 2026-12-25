@@ -19,7 +19,7 @@ function normWs(text: string): string {
 }
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -165,7 +165,7 @@ test("Accelerate / Crystallize form lines; Enhance stays once", async ({ page })
 
 async function catalogCardUrl(page: Page, grantId: string): Promise<string> {
   const hash = await page.evaluate(async (id) => {
-    const rec = (await fetch("catalog-images.json").then((r) => r.json())) as Record<
+    const rec = (await fetch("/catalog-images.json").then((r) => r.json())) as Record<
       string,
       { card?: string }
     >;
@@ -280,7 +280,7 @@ test("crest icon contact sheet of all 51", async ({ page }) => {
       "crest:10713310",
       "crest:11063310",
     ]);
-    const catalog = (await fetch("catalog-images.json").then((r) => r.json())) as Record<
+    const catalog = (await fetch("/catalog-images.json").then((r) => r.json())) as Record<
       string,
       { card?: string }
     >;
@@ -325,7 +325,7 @@ test("crest icon contact sheet of all 51", async ({ page }) => {
       }
       const frame = document.createElement("img");
       frame.className = "crest-icon-frame";
-      frame.src = "crests/crest_frame.png";
+      frame.src = "/crests/crest_frame.png";
       icon.append(aperture, frame);
       fig.appendChild(icon);
       const cap = document.createElement("figcaption");

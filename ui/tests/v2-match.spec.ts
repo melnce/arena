@@ -1,4 +1,4 @@
-/** Everything around the cards in the second client: history, reading, the bot, watching, links, positions. */
+/** Everything around the cards: history, reading, the bot, watching, links, positions. */
 import { expect, test, type Page } from "@playwright/test";
 import { advance, finger, mouse, openTable, pointOn, startMatch, tableHash } from "./v2-helpers.ts";
 
@@ -194,7 +194,7 @@ test.describe("against the bot", () => {
     const second = await passThreeTurns("__arena2", ".dial-button");
     expect(second.length).toBeGreaterThan(log.actions.length + 12);
 
-    await page.goto("/?localbot=0");
+    await page.goto("/old/?localbot=0");
     await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
     await page.evaluate((l) => window.__arena!.loadLog(l), log);
     await page.evaluate(() => window.__arena!.armVsBot({ humanSide: "a", botPolicy: "h0:nodes=6000" }));
@@ -275,22 +275,24 @@ test("watching two bots: pause, step, play to the end", async ({ page }) => {
   await expect(page.locator(".dialog--result h1")).toHaveText(/Bot [AB] wins|Draw/, { timeout: 120_000 });
 });
 
-test("the address of a match opens the same match", async ({ page }) => {
-  await openTable(page);
-  await startMatch(page, { ...SWORD_FOREST, mode: "vs-bot" });
-  const address = page.url();
-  expect(address).toContain("seed=4242");
-  await page.goto("about:blank");
-  await page.goto(address);
-  await page.waitForFunction(() => window.__arena2?.match.session != null);
-  const cfg = await page.evaluate(() => {
-    const { seed, deckAId, deckBId, mode } = window.__arena2!.match.session!.cfg;
-    return [seed.toString(), deckAId, deckBId, mode];
+for (const mode of ["hotseat", "vs-bot"] as const) {
+  test(`the address of a match opens the same match, ${mode}`, async ({ page }) => {
+    await openTable(page);
+    await startMatch(page, { ...SWORD_FOREST, mode });
+    const address = page.url();
+    expect(address).toContain("seed=4242");
+    await page.goto("about:blank");
+    await page.goto(address);
+    await expect(page.locator(".opening-card")).toHaveCount(4, { timeout: 30_000 });
+    const cfg = await page.evaluate(() => {
+      const { seed, deckAId, deckBId, mode } = window.__arena2!.match.session!.cfg;
+      return [seed.toString(), deckAId, deckBId, mode];
+    });
+    expect(cfg).toEqual(["4242", SWORD_FOREST.deckA, SWORD_FOREST.deckB, mode]);
   });
-  expect(cfg).toEqual(["4242", SWORD_FOREST.deckA, SWORD_FOREST.deckB, "vs-bot"]);
-});
+}
 
-test("a saved position survives a reload and opens in the first client too", async ({ page }) => {
+test("a saved position survives a reload and opens in the old client too", async ({ page }) => {
   await openTable(page);
   await startMatch(page, SWORD_FOREST);
   await advance(page, 20);
@@ -301,11 +303,15 @@ test("a saved position survives a reload and opens in the first client too", asy
   await button(page, "Save this position").click();
   await page.reload();
   await page.waitForFunction(() => window.__arena2 != null);
+  await expect(page.locator(".opening-card")).toHaveCount(4, { timeout: 30_000 });
+  await button(page, "Keep this hand").click();
+  await button(page, "Keep this hand").click();
+  await expect(page.getByRole("dialog", { name: "Opening hand" })).toHaveCount(0);
   await button(page, "Settings").click();
   await page.locator(".position-name", { hasText: "Before the push" }).click();
   await expect.poll(() => tableHash(page)).toBe(hash);
 
-  await page.goto("/?localbot=0");
+  await page.goto("/old/?localbot=0");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   await page.evaluate((l) => window.__arena!.loadLog(l), log);
   expect(await page.evaluate(() => window.__arena!.hash())).toBe(hash);

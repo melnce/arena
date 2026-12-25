@@ -6,7 +6,7 @@ const WIZARD = "10531110";
 const SNACK = "10732310";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

@@ -47,7 +47,7 @@ test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
 });
 
 test("Max turn guard switches to Full strength after threshold", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 
   const max = await page.evaluate(() => window.__arena!.servedMax());
@@ -88,7 +88,7 @@ test("Max turn guard switches to Full strength after threshold", async ({ page }
 });
 
 test("Full strength tooltip names think time; Max stays slower than Full", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   const strong = await page.evaluate(() => window.__arena!.servedStrong());
   const max = await page.evaluate(() => window.__arena!.servedMax());

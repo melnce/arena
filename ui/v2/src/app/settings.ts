@@ -1,6 +1,6 @@
 /**
  * Every setting the player can change, typed and persisted.
- * `svwb.*` keys are shared with the first client, so both open with the same choices.
+ * `svwb.*` keys are shared with the old client, so both open with the same choices.
  */
 import {
   CUSTOM_SPEC_MENU_VALUE,
