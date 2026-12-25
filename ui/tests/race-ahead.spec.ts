@@ -12,6 +12,7 @@ const LIGHT =
   "h0:nodes=400,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=8,planw=16,planin=12,rounds=2,roundw=16,roundp=8,roundin=12,roundbot=h0-quick-v1";
 
 const PLANS = [[{ t: "A" }], [{ t: "B" }]];
+const PLANS_B = [[{ t: "C" }], [{ t: "D" }]];
 
 function lookBatches(): Array<{
   stage: number;
@@ -198,6 +199,122 @@ test("look-ahead sabotage changes the used values", async ({ page }) => {
 
   const failed = await runFake(page, { W: 4, home: 0, ahead: true, failAhead: true });
   expect(failed.provided).toEqual(clean.provided);
+});
+
+function lookBatchesB() {
+  return lookBatches().map((b) => ({ ...b, plans: PLANS_B, planSeed: "2" }));
+}
+
+function fakePoolArg(
+  batches: ReturnType<typeof lookBatches>,
+  extra: {
+    worldDelayMs?: number[];
+    aheadDelayMs?: number[];
+    endAfter?: number;
+  } = {},
+) {
+  return {
+    W: 4,
+    home: 0,
+    policy: "h0:plans=8,planw=6,rounds=2,roundw=8",
+    worldDelayMs: extra.worldDelayMs ?? [90, 8, 8, 8, 8, 8, 8, 8],
+    aheadDelayMs: extra.aheadDelayMs ?? [90, 8, 8, 8, 8, 8, 8, 8],
+    batches,
+    endAfter: extra.endAfter,
+  };
+}
+
+test("two concurrent drains keep their own values", async ({ page }) => {
+  await boot(page);
+  const aArg = fakePoolArg(lookBatches(), {
+    worldDelayMs: [90, 8, 8, 8, 8, 8, 8, 8],
+    aheadDelayMs: [90, 8, 8, 8, 8, 8, 8, 8],
+  });
+  const bArg = fakePoolArg(lookBatchesB(), {
+    worldDelayMs: [8, 90, 8, 8, 8, 8, 8, 8],
+    aheadDelayMs: [8, 90, 8, 8, 8, 8, 8, 8],
+  });
+  const aAlone = await runFake(page, { W: 4, home: 0, ahead: true, batches: aArg.batches, worldDelayMs: aArg.worldDelayMs, aheadDelayMs: aArg.aheadDelayMs });
+  const bAlone = await runFake(page, { W: 4, home: 0, ahead: true, batches: bArg.batches, worldDelayMs: bArg.worldDelayMs, aheadDelayMs: bArg.aheadDelayMs });
+  const both = await page.evaluate(async ({ a, b }) => {
+    window.__arena!.setLookAheadEnabled(true);
+    window.__arena!.setSabotageLookAhead(false);
+    window.__arena!.setSabotageSharedLookEpoch(false);
+    const [left, right] = await Promise.all([
+      window.__arena!.runLookAheadFakePool(a),
+      window.__arena!.runLookAheadFakePool(b),
+    ]);
+    return { left, right };
+  }, { a: aArg, b: bArg });
+  expect(both.left.provided).toEqual(aAlone.provided);
+  expect(both.left.action).toEqual(aAlone.action);
+  expect(both.right.provided).toEqual(bAlone.provided);
+  expect(both.right.action).toEqual(bAlone.action);
+});
+
+test("early end of one drain does not disturb a concurrent drain", async ({ page }) => {
+  await boot(page);
+  const aArg = fakePoolArg(lookBatches(), {
+    worldDelayMs: [90, 8, 8, 8, 8, 8, 8, 8],
+    aheadDelayMs: [90, 8, 8, 8, 250, 250, 250, 250],
+    endAfter: 1,
+  });
+  const bArg = fakePoolArg(lookBatchesB(), {
+    worldDelayMs: [8, 90, 8, 8, 8, 8, 8, 8],
+    aheadDelayMs: [8, 90, 8, 8, 8, 8, 8, 8],
+  });
+  const bAlone = await runFake(page, {
+    W: 4,
+    home: 0,
+    ahead: true,
+    batches: bArg.batches,
+    worldDelayMs: bArg.worldDelayMs,
+    aheadDelayMs: bArg.aheadDelayMs,
+  });
+  const both = await page.evaluate(async ({ a, b }) => {
+    window.__arena!.setLookAheadEnabled(true);
+    window.__arena!.setSabotageSharedLookEpoch(false);
+    const [first, second] = await Promise.all([
+      window.__arena!.runLookAheadFakePool(a),
+      window.__arena!.runLookAheadFakePool(b),
+    ]);
+    return { first, second };
+  }, { a: aArg, b: bArg });
+  expect(both.first.provided).toHaveLength(1);
+  expect(both.second.provided).toEqual(bAlone.provided);
+  expect(both.second.action).toEqual(bAlone.action);
+});
+
+test("shared lookEpoch sabotage times out a concurrent drain", async ({ page }) => {
+  test.setTimeout(15_000);
+  await boot(page);
+  const aArg = fakePoolArg(lookBatches(), {
+    worldDelayMs: [120, 8, 8, 8, 8, 8, 8, 8],
+    aheadDelayMs: [120, 8, 8, 8, 8, 8, 8, 8],
+  });
+  const bArg = fakePoolArg(lookBatchesB(), {
+    worldDelayMs: [8, 120, 8, 8, 8, 8, 8, 8],
+    aheadDelayMs: [8, 120, 8, 8, 8, 8, 8, 8],
+  });
+  const outcome = await page.evaluate(async ({ a, b }) => {
+    window.__arena!.setLookAheadEnabled(true);
+    window.__arena!.setSabotageSharedLookEpoch(true);
+    try {
+      const pending = Promise.all([
+        window.__arena!.runLookAheadFakePool(a),
+        window.__arena!.runLookAheadFakePool(b),
+      ]);
+      return await Promise.race([
+        pending.then(() => "done" as const),
+        new Promise<"timeout">((resolve) => {
+          window.setTimeout(() => resolve("timeout"), 2500);
+        }),
+      ]);
+    } finally {
+      window.__arena!.setSabotageSharedLookEpoch(false);
+    }
+  }, { a: aArg, b: bArg });
+  expect(outcome).toBe("timeout");
 });
 
 test("browser pool 4 workers records look-ahead on a real job", async ({ page }) => {
