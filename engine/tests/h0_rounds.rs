@@ -2174,8 +2174,12 @@ fn roundk_native_equals_job() {
 }
 
 /// `py/serve.py` `DEFAULT_STRONG` (v108 / endpts-v4 / hand-v2 / more plans).
+/// Also used by tests that only `slow.yml` runs; before changing a served string, run by hand:
+/// `cargo test --release --test h0_rounds served_strong -- --ignored`,
+/// `cargo test --release --test h0_plan_lines -- --ignored`,
+/// `cargo test --release --test h0_serve_v108 -- --ignored`.
 const SERVED_STRONG_NOW: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8";
-/// `py/serve.py` `DEFAULT_MAX`.
+/// `py/serve.py` `DEFAULT_MAX` (same slow-test hand-run note as `SERVED_STRONG_NOW` above).
 const SERVED_MAX_NOW: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8";
 
 fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
@@ -3177,12 +3181,15 @@ fn served_strong_threads_job_agree() {
     let h = parse_h0(spec);
     assert_eq!(h.determinizations, 4);
     assert_eq!(h.plans, 24);
-    assert_eq!(h.roundp, 12);
-    assert_eq!(h.roundw, 128);
+    assert_eq!(h.roundp, 24);
+    assert_eq!(h.roundw, 256);
     assert!(!h.planadapt);
     assert!(h.roundline);
     assert!(h.planfirst);
     assert_eq!(h.planvar, 1);
+    assert_eq!(h.planpol, 8);
+    assert!(h.planrace);
+    assert_eq!(h.roundbot_path.as_deref(), Some("h0-quick-v5"));
     let mut n = 0usize;
     for case in cases.iter() {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {

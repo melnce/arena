@@ -20,6 +20,10 @@ use common::*;
 
 const DEFAULT_STRONG: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8";
 
+/// Former Full strength (`DEFAULT_STRONG` before PR #267): kept because position P1 needs a local
+/// `planvar` change only when policy-network lines (`planpol=8`) are not already in the plan list.
+const FORMER_STRONG: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,beam=12,depth=10,plans=24,planw=16,planin=20,planoopen=3,planhres=1600,rounds=2,roundw=128,roundp=12,roundin=20,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,roundown=0.4,roundbot=h0-quick-v4,roundline=1,planfirst=1,planbonus=1,planvar=1,planvarp=8,planbot=h0-quick-v4";
+
 const MERGE_WORLDS: u32 = 4;
 const WORLD_OF_GAMES: &str = "10503210";
 
@@ -1351,11 +1355,11 @@ fn planrace_still_finds_a_winning_var_line() {
     let db = load_recorded_db();
     let cases = load_positions(&db);
     let case = pos(&cases, "P1");
-    let off = DEFAULT_STRONG
+    let off = FORMER_STRONG
         .replace(",planvar=1,planvarp=8", "")
         .replace(",planfirst=1", "")
         .replace(",planbonus=1", "")
-        .replace(",planbot=h0-quick-v5", "");
+        .replace(",planbot=h0-quick-v4", "");
     let var_only = format!("{off},planvar=1,planvarp=8");
     let raced = format!("{var_only},planrace=1");
     let mut h_off = parse_h0(&off);
