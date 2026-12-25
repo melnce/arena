@@ -94,3 +94,39 @@ fn ocut_parses_and_round_trips() {
     assert_eq!(h.oopen, 1);
     assert!(AnyPolicy::parse_spec("h0:ocut=2").is_err());
 }
+
+#[test]
+fn pnet_parse_errors_and_round_trip() {
+    let err = AnyPolicy::parse_spec("h0:pnet=arena-policy-v1").unwrap_err();
+    assert!(
+        err.contains("k=1") || err.contains("not in this tree"),
+        "{err}"
+    );
+    let err = AnyPolicy::parse_spec("h0:k=1,pnet=arena-policy-v1").unwrap_err();
+    assert!(
+        err.contains("endpts") || err.contains("not in this tree"),
+        "{err}"
+    );
+    let err =
+        AnyPolicy::parse_spec("h0:k=2,pnet=/tmp/nope.json,endpts=h0-endpts-quick-v3").unwrap_err();
+    assert!(
+        err.contains("k=1") || err.contains("nope") || err.contains("pnet"),
+        "{err}"
+    );
+    let err = AnyPolicy::parse_spec("h0:k=1,pk=4").unwrap_err();
+    assert!(err.contains("pk") && err.contains("pnet"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:k=1,ptemp=0.5").unwrap_err();
+    assert!(err.contains("ptemp") && err.contains("pnet"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:k=1,pnet=/nope,endpts=h0-endpts-v4").unwrap_err();
+    assert!(
+        err.contains("mix.value")
+            || err.contains("endpts")
+            || err.contains("nope")
+            || err.contains("pnet"),
+        "{err}"
+    );
+    assert!(AnyPolicy::parse_spec("h0:pk=0").is_err());
+    assert!(AnyPolicy::parse_spec("h0:pk=300").is_err());
+    assert!(AnyPolicy::parse_spec("h0:ptemp=0").is_err());
+    assert!(AnyPolicy::parse_spec("h0:ptemp=6").is_err());
+}

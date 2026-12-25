@@ -17,6 +17,7 @@ mod mullcards;
 mod mulligan;
 mod needs;
 mod net;
+mod pnet;
 #[cfg(feature = "h0-prof")]
 #[path = "prof.rs"]
 mod prof;
@@ -47,7 +48,7 @@ pub use endpts::{
     BUILTIN_ENDPTS_V3_NAME,
 };
 pub use explain::{
-    choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
+    choose_path_code, CandidateRecord, ChoosePath, DrawnExplain, ExplainRecord, LostRerankRecord,
     MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, RoundsEndExplain,
     RoundsExplain, WorldRecord, CHOOSE_PATH_NONE,
 };
@@ -104,6 +105,9 @@ pub use mulligan::{
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
+#[doc(hidden)]
+pub use pnet::{random_policy_json, random_policy_json_with_vocab, ActionRow};
+pub use pnet::{PolicyNet, BUILTIN_POLICY_NAME};
 
 /// Sparse first-layer sum. AVX / simd128 / scalar; same bits.
 #[doc(hidden)]
@@ -676,6 +680,15 @@ fn h0_spec(h: &H0) -> String {
     if h.roundline {
         parts.push("roundline=1".to_string());
     }
+    if let Some(path) = &h.pnet_path {
+        parts.push(format!("pnet={path}"));
+        if h.pk != 24 {
+            parts.push(format!("pk={}", h.pk));
+        }
+        if h.ptemp != 1.0 {
+            parts.push(format!("ptemp={}", h.ptemp));
+        }
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
     }
@@ -817,6 +830,9 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundline == b.roundline
         && a.roundbot_path == b.roundbot_path
         && a.planbot_path == b.planbot_path
+        && a.pnet_path == b.pnet_path
+        && a.pk == b.pk
+        && a.ptemp == b.ptemp
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -839,6 +855,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut mullcards_val: Option<String> = None;
     let mut endpts_val: Option<String> = None;
     let mut hand_val: Option<String> = None;
+    let mut pnet_val: Option<String> = None;
+    let mut pk_set = false;
+    let mut ptemp_set = false;
     if body.is_empty() {
         return Ok(h);
     }
@@ -1454,6 +1473,28 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 endpts_val = Some(val.to_string());
             }
+            "pnet" => {
+                if val.is_empty() {
+                    return Err("missing key 'pnet'".to_string());
+                }
+                pnet_val = Some(val.to_string());
+            }
+            "pk" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=256).contains(&v) {
+                    return Err(format!("pk out of range '{val}'"));
+                }
+                h.pk = v;
+                pk_set = true;
+            }
+            "ptemp" => {
+                let v: f32 = val.parse().map_err(|_| format!("bad ptemp '{val}'"))?;
+                if !v.is_finite() || !(0.1..=5.0).contains(&v) {
+                    return Err(format!("ptemp out of range '{val}'"));
+                }
+                h.ptemp = v;
+                ptemp_set = true;
+            }
             other => return Err(format!("unknown key '{other}'")),
         }
     }
@@ -1708,6 +1749,32 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         }
         h.hand = Some(crate::hand::load_hand(&path)?);
         h.hand_path = Some(path);
+    }
+    if let Some(path) = pnet_val {
+        h.pnet = Some(pnet::PolicyNet::load_named(&path)?);
+        h.pnet_path = Some(path);
+        if h.determinizations.max(1) != 1 {
+            return Err(format!("pnet requires k=1 (got k={})", h.determinizations));
+        }
+        if h.plans > 0 {
+            return Err(format!(
+                "pnet cannot be combined with plans (got plans={})",
+                h.plans
+            ));
+        }
+        let Some(table) = h.endpts.as_ref() else {
+            return Err("pnet needs endpts= whose mix.value is all 0".to_string());
+        };
+        if !table.mix_value_all_zero() {
+            return Err(format!(
+                "pnet needs mix.value all 0 (endpts={})",
+                h.endpts_path.as_deref().unwrap_or("")
+            ));
+        }
+    } else if pk_set {
+        return Err("pk needs pnet=".to_string());
+    } else if ptemp_set {
+        return Err("ptemp needs pnet=".to_string());
     }
     Ok(h)
 }

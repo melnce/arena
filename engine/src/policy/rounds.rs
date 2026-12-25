@@ -148,6 +148,7 @@ pub fn play_quick_turn(
     }
     let who = acting_player(pos);
     let turn = pos.turn;
+    bot.pnet_last = 0;
     let mut n = 0u32;
     let mut searches = 0u32;
     let mut plan: Vec<Action> = Vec::new();
@@ -187,6 +188,9 @@ pub fn play_quick_turn(
         } else {
             Some(hand_ids(pos, who))
         };
+        if let Some(net) = bot.pnet.as_ref() {
+            bot.pnet_last = net.acted(pos, who, &a, bot.pnet_last);
+        }
         if apply_known_legal(db, pos, a.clone()).is_err() {
             break;
         }
