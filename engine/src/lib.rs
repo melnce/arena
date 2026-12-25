@@ -117,10 +117,10 @@ pub use policy::{
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
 };
+#[doc(hidden)]
+pub use policy::{encode_f16_array, random_policy_json, random_policy_json_with_vocab};
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
-#[doc(hidden)]
-pub use policy::{random_policy_json, random_policy_json_with_vocab};
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
 pub use search_key::{lethal_key, search_key, search_key_id};
 pub use snapshot::{hash, public_id, snapshot, snapshot_json};

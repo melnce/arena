@@ -350,7 +350,7 @@ test("X36 8-worker Full/Max times: former plans vs policy-net race", async ({ pa
     { name: "new Full", policy: strong },
     { name: "former Max", policy: FORMER_SERVED_MAX_PLANS },
     { name: "new Max", policy: max },
-  ];
+  ].filter((row) => process.env.X36_ONLY !== "new" || row.name.startsWith("new "));
   const sample = loadTurns()
     .map((t) => ({ t, cap: loadCap(t) }))
     .filter((x): x is { t: Turn; cap: NonNullable<ReturnType<typeof loadCap>> } => x.cap != null)

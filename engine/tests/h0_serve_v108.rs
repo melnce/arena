@@ -108,6 +108,8 @@ fn served_v108_strings_parse_builtins_only() {
     assert_eq!(quick5.node_cap, 1);
     assert_eq!(quick5.pnet_path.as_deref(), Some(BUILTIN_POLICY_NAME));
     assert!(quick5.pnet.is_some());
+    assert_eq!(quick5.tkill, 300);
+    assert_eq!(quick5.tknear, 4);
     let printed = AnyPolicy::H0(strong.clone()).spec();
     assert!(printed.contains(BUILTIN_VALUE_V108_NAME), "{printed}");
     assert!(printed.contains(BUILTIN_MULLCARDS_V3_NAME), "{printed}");
@@ -191,6 +193,8 @@ fn served_v108_strings_parse_builtins_only() {
     assert_eq!(quick5_named.beam, 2);
     assert_eq!(quick5_named.pnet_path.as_deref(), Some(BUILTIN_POLICY_NAME));
     assert!(quick5_named.pnet.is_some());
+    assert_eq!(quick5_named.tkill, 300);
+    assert_eq!(quick5_named.tknear, 4);
     let named5 = parse_h0(&format!(
         "h0:alloc=world,plans=16,rounds=2,roundbot={BUILTIN_QUICK_V5_NAME}"
     ));

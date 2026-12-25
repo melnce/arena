@@ -330,7 +330,7 @@ let cheapServedMax = null;
   assert.equal(specPlans(quickV4), 0, "h0-quick-v4 must parse");
   assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v4"), 16);
   const quickV5 =
-    "h0:nodes=1,horizon=3,k=1,beam=2,tkill=0,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3,hand=h0-hand-v2,pnet=h0-policy-v1,pk=8";
+    "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3,hand=h0-hand-v2,pnet=h0-policy-v1,pk=8,tknear=4";
   assert.equal(specPlans(quickV5), 0, "h0-quick-v5 must parse");
   assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v5"), 16);
   assert.equal(specPlans("h0:net=h0-value-v108"), 0);
@@ -385,23 +385,38 @@ for (const c of cases) {
   identityCases.push(c);
 }
 assert.ok(identityCases.length >= 10, `need 10 identity positions, got ${identityCases.length}`);
+function assertNativeEqualsJob(label, valued, job) {
+  assert.deepEqual(valued.action, job.action, `${label} action`);
+  if (valued.value !== null && valued.value !== undefined) {
+    assert.equal(job.value, valued.value, `${label} value`);
+  }
+  const vcands = valued.candidates ?? valued.explain?.plans?.candidates;
+  const jcands = job.candidates ?? job.explain?.plans?.candidates;
+  if (Array.isArray(vcands) && Array.isArray(jcands)) {
+    assert.equal(vcands.length, jcands.length, `${label} n cands`);
+    for (let i = 0; i < vcands.length; i++) {
+      assert.equal(vcands[i].src, jcands[i].src, `${label} cand[${i}] src`);
+      assert.equal(vcands[i].round_mean, jcands[i].round_mean, `${label} cand[${i}] round_mean`);
+      assert.equal(vcands[i].round_count, jcands[i].round_count, `${label} cand[${i}] round_count`);
+      if (vcands[i].end_mean != null || jcands[i].end_mean != null) {
+        assert.equal(vcands[i].end_mean, jcands[i].end_mean, `${label} cand[${i}] end_mean`);
+        assert.equal(vcands[i].end_count, jcands[i].end_count, `${label} cand[${i}] end_count`);
+      }
+    }
+  }
+}
+
 for (let i = 0; i < 10; i++) {
   const { label, game, seed } = identityCases[i];
   const valued = JSON.parse(game.botActionValue(cheapServedFull, seed));
   const job = runJob(game, cheapServedFull, seed, undefined, false);
-  assert.deepEqual(valued.action, job.action, `${label} cheap Full action`);
-  if (valued.value !== null && valued.value !== undefined) {
-    assert.equal(job.value, valued.value, `${label} cheap Full value`);
-  }
+  assertNativeEqualsJob(`${label} cheap Full`, valued, job);
 }
 for (let i = 0; i < 3; i++) {
   const { label, game, seed } = identityCases[i];
   const valued = JSON.parse(game.botActionValue(cheapServedMax, seed));
   const job = runJob(game, cheapServedMax, seed, undefined, false);
-  assert.deepEqual(valued.action, job.action, `${label} cheap Max action`);
-  if (valued.value !== null && valued.value !== undefined) {
-    assert.equal(job.value, valued.value, `${label} cheap Max value`);
-  }
+  assertNativeEqualsJob(`${label} cheap Max`, valued, job);
 }
 
 {

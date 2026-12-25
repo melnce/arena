@@ -13,7 +13,7 @@ use crate::db::CardDb;
 use crate::determinize::determinize_block_hand;
 use crate::ids::PlayerId;
 use crate::policy::endpts::endpts_phase;
-use crate::policy::explain::RoundsExplain;
+use crate::policy::explain::{ChoosePath, RoundsExplain};
 use crate::policy::Policy;
 use crate::rng::policy_rng;
 use crate::state::{Phase, State};
@@ -176,7 +176,15 @@ pub fn play_quick_turn(
             let idx = bot.choose(db, pos, &legal, &mut rng);
             let a = legal.get(idx).cloned().unwrap_or_else(|| legal[0].clone());
             plan.clear();
-            if let Some(line) = bot.last_line.as_ref().and_then(|pv| own_part(pv)) {
+            if let Some(line) = bot.last_line.as_ref().and_then(|pv| {
+                own_part(pv).or_else(|| {
+                    if bot.last_path == Some(ChoosePath::TakeKill) && !pv.is_empty() {
+                        Some(pv.clone())
+                    } else {
+                        None
+                    }
+                })
+            }) {
                 if line.first() == Some(&a) && line.len() > 1 {
                     plan = line[1..].to_vec();
                 }

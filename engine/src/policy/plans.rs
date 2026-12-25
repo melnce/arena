@@ -2362,6 +2362,15 @@ impl JobLook {
                 }
             }
         }
+        // Native `look_new_lines` prunes vs the parent after the last world too.
+        if !abort && self.next_world >= self.planw && !self.parent_vals.is_empty() {
+            self.live = prune_vs_parent(
+                &self.parent_vals,
+                &self.values,
+                &self.live,
+                self.prune_extra,
+            );
+        }
         let dead = if self.allow_single || self.keep_single {
             self.live.is_empty()
         } else {
@@ -2782,4 +2791,43 @@ pub(super) fn finish_job_look(
     h.plans_runtime.last_explain = Some(pe);
     h.last_value = Some(judged);
     ix
+}
+
+#[cfg(test)]
+mod last_world_prune {
+    use super::*;
+
+    fn var_cand() -> Cand {
+        Cand {
+            score: 0.0,
+            j: 0,
+            r: 0,
+            worlds: 0,
+            actions: vec![Action::EndTurn],
+            carried: false,
+            src: PlanSrc::Var(1),
+            parent: Some(0),
+        }
+    }
+
+    #[test]
+    fn last_look_world_prunes_vs_parent() {
+        let cands = vec![var_cand(), var_cand()];
+        let parent_vals = vec![vec![0.0; 4], vec![0.0; 4]];
+        let mut look = JobLook::for_var_news(cands, 1, 0, 0.0, 4, 12.0, 0, 1, parent_vals);
+        let tasks = look.next_tasks();
+        assert_eq!(tasks.len(), 8, "2 live × 4 worlds");
+        let mut values = vec![0.0f32; 8];
+        for (i, &(q, _)) in look.current.iter().enumerate() {
+            values[i] = if q == 1 { -100.0 } else { 0.0 };
+        }
+        let adv = look.provide(&values, false).expect("provide");
+        assert!(matches!(adv, LookAdvance::Choose));
+        assert_eq!(
+            look.live(),
+            &[0],
+            "last prune must drop the worse var line, live={:?}",
+            look.live()
+        );
+    }
 }

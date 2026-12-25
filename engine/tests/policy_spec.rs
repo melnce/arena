@@ -118,6 +118,11 @@ fn pnet_parse_errors_and_round_trip() {
     assert!(err.contains("pk") && err.contains("pnet"), "{err}");
     let err = AnyPolicy::parse_spec("h0:k=1,ptemp=0.5").unwrap_err();
     assert!(err.contains("ptemp") && err.contains("pnet"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:k=1,tknear=4").unwrap_err();
+    assert!(err.contains("tknear") && err.contains("pnet"), "{err}");
+    let err = AnyPolicy::parse_spec("h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,tknear=41")
+        .unwrap_err();
+    assert!(err.contains("tknear") && err.contains("range"), "{err}");
     let err = AnyPolicy::parse_spec("h0:k=1,pnet=/nope,endpts=h0-endpts-v4").unwrap_err();
     assert!(
         err.contains("mix.value")
