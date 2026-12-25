@@ -33,12 +33,12 @@ export function useStore<T, S>(store: Store<T>, select: (value: T) => S): S {
   last.current = selected;
   const pick = useRef(select);
   pick.current = select;
-  useEffect(
-    () =>
-      store.subscribe(() => {
-        if (!Object.is(last.current, pick.current(store.get()))) bump();
-      }),
-    [store],
-  );
+  useEffect(() => {
+    const compare = () => {
+      if (!Object.is(last.current, pick.current(store.get()))) bump();
+    };
+    compare(); // it may have changed since the component was drawn
+    return store.subscribe(compare);
+  }, [store]);
   return selected;
 }
