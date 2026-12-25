@@ -27,6 +27,7 @@ import {
 import {
   decidePlans,
   decidePlansOnGame,
+  isEndLookStage,
   isRoundsLookStage,
   lastPlansTrace,
   resetPlansDriver,
@@ -752,14 +753,18 @@ async function drainLookTasks(
   const menu = fields.policy ?? "";
   let lookMs = 0;
   let roundsMs = 0;
+  let endMs = 0;
   while (step.step === "tasks" && step.tasks && step.plans) {
     const plans = step.plans;
     const planSeed = String(step.plan_seed ?? "0");
     const tasks = step.tasks;
     const values: number[] = new Array(tasks.length);
     let next = 0;
+    const endStage =
+      tasks.some((t) => isEndLookStage(t.stage)) || isEndLookStage(step.stage);
     const roundsStage =
-      tasks.some((t) => isRoundsLookStage(t.stage)) || isRoundsLookStage(step.stage);
+      !endStage &&
+      (tasks.some((t) => isRoundsLookStage(t.stage)) || isRoundsLookStage(step.stage));
     const tBatch = performance.now();
     await Promise.all(
       Array.from({ length: Math.max(1, W) }, async (_, k) => {
@@ -792,7 +797,8 @@ async function drainLookTasks(
       }),
     );
     const batchMs = performance.now() - tBatch;
-    if (roundsStage) roundsMs += batchMs;
+    if (endStage) endMs += batchMs;
+    else if (roundsStage) roundsMs += batchMs;
     else lookMs += batchMs;
     const abort = maxTurnGuardFired(menu);
     const provideId = allocId();
@@ -821,6 +827,7 @@ async function drainLookTasks(
         busyMs,
         lookMs,
         roundsMs,
+        endMs,
         workers: W,
       };
     }
@@ -1834,6 +1841,7 @@ export type BenchTurnDecision = {
   worldsMs: number;
   lookMs: number;
   roundsMs: number;
+  endMs: number;
 };
 
 /** Play every bot decision of the current turn through `decideBestof` (host kept). */
@@ -1897,6 +1905,7 @@ export async function benchPlayBotTurn(
           worldsMs: trace?.worldsMs ?? 0,
           lookMs: trace?.lookMs ?? 0,
           roundsMs: trace?.roundsMs ?? 0,
+          endMs: trace?.endMs ?? 0,
         });
         game.apply(JSON.stringify(action));
         actions.push(action);
@@ -1977,6 +1986,7 @@ export async function benchPlayBotTurn(
         worldsMs: 0,
         lookMs: 0,
         roundsMs: 0,
+        endMs: 0,
       });
       game.apply(JSON.stringify(action));
       actions.push(action);

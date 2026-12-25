@@ -71,8 +71,9 @@ function evalTasks(game, spec, step, reverse) {
     const t = tasks[i];
     const planJson = JSON.stringify(step.plans[t.plan] ?? []);
     const seed = String(step.plan_seed ?? "0");
+    const stage = t.stage ?? step.stage;
     values[i] =
-      (t.stage ?? step.stage) === 2
+      stage != null && stage >= 2 && stage % 2 === 0
         ? game.roundsLookWorld(spec, planJson, seed, t.world)
         : game.plansLookWorld(spec, planJson, seed, t.world);
   }
