@@ -1,0 +1,136 @@
+.table {
+  /* Height of the line between the two fields. My open hand pushes it up. */
+  --split: calc(50% + 0.75 * var(--u) - 10.25 * var(--v));
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.table--setup,
+.table[data-hands="open"] {
+  --split: 50%;
+}
+
+.column {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.2 * var(--u));
+  padding: calc(1.6 * var(--u));
+}
+.column > * {
+  position: relative;
+  z-index: 2;
+}
+.column--right {
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.column--right > .dial,
+.column--right > .tools {
+  align-self: center;
+}
+
+.middle {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
+  justify-items: center;
+}
+
+.middle > .hand[data-side="top"] {
+  grid-row: 1;
+}
+.middle > .seat[data-side="top"] {
+  grid-row: 2;
+}
+.middle > .field[data-side="top"] {
+  grid-row: 3;
+}
+.middle > .seam,
+.middle > .ribbon[data-place="seam"] {
+  grid-row: 4 / 5;
+}
+.middle > .field[data-side="bottom"] {
+  grid-row: 5;
+}
+.middle > .seat[data-side="bottom"] {
+  grid-row: 6;
+}
+.middle > .hand[data-side="bottom"] {
+  grid-row: 7;
+}
+.middle > .ribbon[data-place="hand"][data-side="top"] {
+  grid-row: 1 / 2;
+}
+.middle > .ribbon[data-place="hand"][data-side="bottom"] {
+  grid-row: 7 / 8;
+}
+.middle > * {
+  grid-column: 1 / 2;
+}
+
+.field {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1.9 * var(--u));
+  min-height: var(--piece-h);
+}
+/* The far row reads from that player's own left. */
+.field[data-side="top"] {
+  flex-direction: row-reverse;
+}
+
+.seam {
+  height: calc(2.2 * var(--u));
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.8 * var(--u));
+}
+.table--setup .menu {
+  position: absolute;
+  inset: calc(1.6 * var(--u)) auto auto calc(1.6 * var(--u));
+  z-index: 2;
+}
+
+.tools {
+  --gap: calc(0.7 * var(--u));
+  display: grid;
+  justify-items: center;
+  gap: var(--gap);
+  min-height: calc(13.5 * var(--u));
+  align-content: end;
+}
+.tools-row {
+  display: flex;
+  gap: var(--gap);
+}
+.tools-note {
+  min-height: 1.35em;
+  font-size: var(--text-s);
+  color: var(--bone-2);
+}
+.speed {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font-size: var(--text-s);
+}
+.speed input {
+  width: calc(20 * var(--u));
+  accent-color: var(--brass);
+}

@@ -1,0 +1,84 @@
+/** Deck lists offered in setup, with the class and the card that stand for each deck. */
+import { publicUrl } from "../../../src/base.ts";
+import { decks as manifest, getCatalog, lookupText, parseDeckJson } from "../../../src/catalog.ts";
+
+export type DeckList = Record<string, number>;
+
+export type Deck = {
+  id: string;
+  name: string;
+  /** Craft with the most cards; decides the light on that half of the table. */
+  craft: string;
+  /** The deck's most expensive follower of its craft: the portrait on the leader seat. */
+  ace: string | null;
+  cards: DeckList;
+  imported: boolean;
+};
+
+const library = new Map<string, Deck>();
+
+function describe(id: string, name: string, cards: DeckList, imported: boolean): Deck {
+  const count = new Map<string, number>();
+  for (const [card, n] of Object.entries(cards)) {
+    const craft = getCatalog(card)?.class ?? "neutral";
+    if (craft !== "neutral") count.set(craft, (count.get(craft) ?? 0) + n);
+  }
+  const craft = [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "neutral";
+  const ace =
+    Object.keys(cards)
+      .map((card) => ({ card, info: getCatalog(card), copies: cards[card] ?? 0 }))
+      .filter((c) => c.info?.kind === "follower" && c.info.class === craft)
+      .sort(
+        (a, b) =>
+          (b.info?.cost ?? 0) - (a.info?.cost ?? 0) ||
+          b.copies - a.copies ||
+          b.card.localeCompare(a.card),
+      )[0]?.card ?? null;
+  return { id, name, craft, ace, cards, imported };
+}
+
+/** "Forest Combo (WGP)" and "meta-dragon-aggro" both become readable names. */
+function readableName(label: string): string {
+  if (/[A-Z]/.test(label)) return label.replace(/\s*\(WGP\)$/, "");
+  const words = label.split("-").filter((w) => w !== "meta");
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+export async function loadDecks(): Promise<void> {
+  await Promise.all(
+    manifest().map(async (entry) => {
+      const raw = await fetch(publicUrl(`decks/${entry.file}`)).then((r) => r.text());
+      library.set(entry.id, describe(entry.id, readableName(entry.label), parseDeckJson(raw), false));
+    }),
+  );
+}
+
+export function allDecks(): Deck[] {
+  const order = new Map(manifest().map((e, i) => [e.id, i]));
+  return [...library.values()].sort(
+    (a, b) => (order.get(a.id) ?? 1e3) - (order.get(b.id) ?? 1e3) || a.name.localeCompare(b.name),
+  );
+}
+
+export function deckById(id: string): Deck | undefined {
+  return library.get(id);
+}
+
+/** Craft and portrait for any list, including one that came with a loaded position. */
+export function describeCards(id: string, cards: DeckList): Deck {
+  return library.get(id) ?? describe(id, id || "Deck", cards, true);
+}
+
+export function importDeck(fileName: string, json: string): Deck {
+  const name = fileName.replace(/\.json$/i, "");
+  const deck = describe(`import-${name}`, name, parseDeckJson(json), true);
+  library.set(deck.id, deck);
+  return deck;
+}
+
+/** `3x Name` lines, for pasting elsewhere. */
+export function deckAsText(cards: DeckList): string {
+  return Object.entries(cards)
+    .map(([id, n]) => `${n}x ${lookupText(id).name || id}`)
+    .join("\n");
+}

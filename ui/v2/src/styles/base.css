@@ -1,0 +1,185 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--stone-1);
+  color: var(--bone);
+  font-family: var(--text);
+  font-weight: 500;
+  font-size: var(--text-m);
+  line-height: 1.35;
+  font-variant-numeric: lining-nums;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  /* Holding a card reads it; an iPhone would offer to save the picture. */
+  -webkit-touch-callout: none;
+}
+
+.app {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+/* Only seen when the engine takes longer than half a second to load. */
+.boot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--title);
+  font-size: var(--text-l);
+  color: var(--bone-2);
+  animation: fade 0.3s 0.5s both;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 2px;
+}
+
+/* Every line drawing: icons, ability and state marks, craft signs. */
+.glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.button {
+  min-height: max(36px, calc(4 * var(--u)));
+  padding: 0 calc(1.8 * var(--u));
+  border-radius: calc(0.6 * var(--u));
+  background: var(--stone-3);
+  color: var(--bone);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  display: inline-grid;
+  place-items: center;
+  transition: background 0.12s;
+}
+.button:hover:not(:disabled) {
+  background: var(--stone-4);
+}
+.button:disabled {
+  opacity: 0.45;
+}
+.button--go {
+  background: var(--brass);
+  color: #21190a;
+}
+.button--go:hover:not(:disabled) {
+  background: var(--brass-bright);
+}
+.button--large {
+  min-height: max(44px, calc(5.4 * var(--u)));
+  padding: 0 calc(3 * var(--u));
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  line-height: 1;
+}
+
+.icon-button {
+  min-width: max(40px, calc(5 * var(--u)));
+  min-height: max(40px, calc(5 * var(--u)));
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+  border-radius: calc(0.8 * var(--u));
+  background: rgb(25 29 34 / 0.62);
+  color: var(--bone-2);
+  transition: background 0.12s, color 0.12s;
+}
+.icon-button:hover:not(:disabled) {
+  background: var(--stone-3);
+  color: var(--bone);
+}
+.icon-button:disabled {
+  opacity: 0.38;
+}
+.icon-button small {
+  font-size: max(10.5px, calc(1.15 * var(--u)));
+  line-height: 1;
+}
+
+/* Pictures: a frame-less crop, with the name behind it until the picture is there. */
+.crop,
+.card-image {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--stone-2);
+}
+.crop img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+.card-image {
+  background: none;
+}
+.card-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.card-image-name {
+  position: absolute;
+  inset: 22% 8%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-family: var(--title);
+  font-weight: 600;
+  font-size: var(--text-s);
+  line-height: 1.1;
+  color: var(--bone-2);
+}

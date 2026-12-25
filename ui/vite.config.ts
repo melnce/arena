@@ -77,6 +77,15 @@ export default defineConfig({
   base,
   plugins: [catalogPlugin(), servePolicyPlugin()],
   assetsInclude: ["**/*.wasm"],
+  esbuild: { jsx: "automatic", jsxImportSource: "preact" },
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(here, "index.html"),
+        v2: path.resolve(here, "v2/index.html"),
+      },
+    },
+  },
   worker: {
     format: "es",
   },

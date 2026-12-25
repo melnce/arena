@@ -1,0 +1,222 @@
+.piece {
+  position: relative;
+  width: var(--piece-w);
+  height: var(--piece-h);
+  flex: none;
+  cursor: pointer;
+  --frame: var(--brass);
+  --frame-width: 3.2;
+  animation: piece-in 0.22s ease-out;
+}
+.piece[data-kind="amulet"] {
+  --frame: #aab4bd;
+}
+/* Evolved shows by shape, not by a gold frame: yellow already means "followers only". */
+.piece[data-form="evolved"] {
+  --frame: #efe3c8;
+  --frame-width: 4;
+}
+.piece[data-form="super"] {
+  --frame: #b48cff;
+  --frame-width: 5;
+}
+.piece-evolved {
+  position: absolute;
+  left: 50%;
+  top: calc(-1.9 * var(--u));
+  width: calc(4.4 * var(--u));
+  height: calc(4.4 * var(--u));
+  translate: -50% 0;
+  overflow: visible;
+  fill: var(--evolve);
+  stroke: #fff2c9;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7));
+}
+.piece-evolved[data-kind="super"] {
+  fill: #7443dd;
+  stroke: #e4d6ff;
+}
+
+.piece-pane,
+.piece-frame,
+.piece-glow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.piece-pane {
+  clip-path: url(#clip-follower);
+}
+.piece[data-kind="amulet"] .piece-pane {
+  clip-path: url(#clip-amulet);
+}
+.piece-pane::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 62%, rgb(12 15 19 / 0.72));
+}
+
+/* Lead under metal: a dark line keeps the frame readable on any floor. */
+.piece-frame,
+.piece-glow {
+  overflow: visible;
+  fill: none;
+}
+.piece-frame path {
+  stroke: var(--frame);
+  stroke-width: var(--frame-width);
+  paint-order: stroke;
+}
+.piece-frame {
+  filter: drop-shadow(0 0 1px #0c0f12) drop-shadow(0 calc(0.3 * var(--u)) calc(0.5 * var(--u)) rgb(0 0 0 / 0.55));
+}
+
+.piece-glow path {
+  stroke: transparent;
+  stroke-width: 11;
+}
+.piece[data-glow="ready"] .piece-glow path {
+  stroke: var(--go);
+}
+.piece[data-glow="special"] .piece-glow path {
+  stroke: var(--special);
+}
+.piece[data-glow="ready"] .piece-glow,
+.piece[data-glow="special"] .piece-glow {
+  filter: blur(calc(0.45 * var(--u)));
+}
+.piece[data-engage] .piece-glow {
+  animation: breathe 1.1s ease-in-out infinite;
+}
+
+/* Super-evolved: light behind the piece. */
+.piece[data-form="super"]::before {
+  content: "";
+  position: absolute;
+  inset: -16%;
+  background: radial-gradient(closest-side, rgb(154 107 245 / 0.75), transparent);
+}
+
+/* Numbers. Attack is pointed, defense is round, cost is round and green. */
+.stat {
+  --size: calc(var(--piece-h) * 0.265);
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  place-items: center;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(var(--size) * 0.74);
+  line-height: 1;
+  color: #fffaf0;
+}
+.stat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.stat b,
+.piece-counter b {
+  display: block;
+  font-weight: 700;
+  text-shadow: 0 0 2px #000, 0 1px 3px rgb(0 0 0 / 0.75);
+  animation: pop 0.24s ease-out;
+}
+.stat--attack,
+.stat--defense {
+  isolation: isolate;
+  bottom: calc(var(--size) * -0.22);
+}
+.stat--attack {
+  left: calc(var(--size) * -0.2);
+}
+.stat--defense {
+  right: calc(var(--size) * -0.2);
+}
+.stat--attack::before {
+  background: linear-gradient(135deg, #e9d6a8, var(--brass-deep));
+  clip-path: polygon(50% -4%, 88% 20%, 100% 58%, 84% 100%, 16% 100%, 0 58%, 12% 20%);
+}
+.stat--attack::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  z-index: -1;
+  background: linear-gradient(160deg, #4f8ae6, var(--attack) 55%, #183d80);
+  clip-path: polygon(50% -4%, 88% 20%, 100% 58%, 84% 100%, 16% 100%, 0 58%, 12% 20%);
+}
+.stat--defense::before {
+  border-radius: 50%;
+  background: linear-gradient(160deg, #df5a62, var(--defense) 55%, #6f1621);
+  box-shadow: 0 0 0 calc(var(--size) * 0.065) #a88548, 0 0 0 calc(var(--size) * 0.09) #2a2010;
+}
+.stat[data-tone="up"] {
+  color: var(--up);
+}
+.stat[data-tone="down"] {
+  color: var(--down);
+}
+
+.piece-counter {
+  position: absolute;
+  right: calc(-0.4 * var(--u));
+  bottom: calc(-0.8 * var(--u));
+  min-width: calc(var(--piece-h) * 0.27);
+  height: calc(var(--piece-h) * 0.27);
+  display: grid;
+  place-items: center;
+  border-radius: 22%;
+  rotate: 45deg;
+  background: linear-gradient(135deg, #3b7f86, #16474f);
+  box-shadow: 0 0 0 calc(0.25 * var(--u)) #aab4bd, 0 0 0 calc(0.38 * var(--u)) #14181c;
+}
+/* Earth sigils are brown, as in the game. */
+.piece-counter[data-sigils] {
+  background: linear-gradient(135deg, #a8713c, #55331a);
+}
+.piece-counter b {
+  rotate: -45deg;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(var(--piece-h) * 0.2);
+  line-height: 1;
+}
+
+/* Targets while something is being aimed or chosen. */
+[data-target] {
+  --aim: var(--brass-bright);
+}
+.piece[data-target]::after,
+.card[data-target]::after {
+  content: "";
+  position: absolute;
+  inset: calc(-0.9 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  border: calc(0.42 * var(--u)) solid var(--aim);
+  -webkit-mask:
+    linear-gradient(#000 0 0) top left / 26% 26% no-repeat, linear-gradient(#000 0 0) top right / 26% 26% no-repeat,
+    linear-gradient(#000 0 0) bottom left / 26% 26% no-repeat, linear-gradient(#000 0 0) bottom right / 26% 26% no-repeat;
+  mask:
+    linear-gradient(#000 0 0) top left / 26% 26% no-repeat, linear-gradient(#000 0 0) top right / 26% 26% no-repeat,
+    linear-gradient(#000 0 0) bottom left / 26% 26% no-repeat, linear-gradient(#000 0 0) bottom right / 26% 26% no-repeat;
+  animation: breathe 1s ease-in-out infinite;
+  pointer-events: none;
+}
+.piece[data-aiming] {
+  translate: 0 calc(-0.9 * var(--u));
+}
+.piece[data-picked] .piece-frame path {
+  stroke: var(--go);
+}
+
+/* While choosing, what cannot be chosen steps back. */
+.table[data-choosing] .piece:not([data-target], [data-aiming], [data-picked]),
+.table[data-choosing] .card:not([data-target], [data-picked]) {
+  filter: brightness(0.5) saturate(0.6);
+}

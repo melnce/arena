@@ -1,0 +1,168 @@
+.dial {
+  --dial: calc(21 * var(--u));
+  display: grid;
+  justify-items: center;
+  gap: calc(0.6 * var(--u));
+}
+.dial-face {
+  position: relative;
+  width: var(--dial);
+  height: var(--dial);
+  display: grid;
+  place-items: center;
+}
+.dial-rim {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: none;
+}
+.dial-ring {
+  stroke: #14181c;
+  stroke-width: 21;
+}
+.dial-half {
+  stroke-width: 3;
+  stroke: var(--stone-3);
+  opacity: 0;
+}
+.dial[data-active="bottom"] .dial-half[data-half="bottom"],
+.dial[data-active="top"] .dial-half[data-half="top"] {
+  opacity: 1;
+  stroke: var(--brass);
+}
+
+.bead[data-state="full"] {
+  fill: #53e08a;
+  stroke: #d5ffe2;
+  stroke-width: 1.4;
+}
+.bead[data-state="spent"] {
+  fill: #20352a;
+  stroke: #5d8b70;
+  stroke-width: 1.4;
+}
+.bead[data-state="locked"] {
+  fill: var(--stone-4);
+}
+
+.dial-button {
+  position: relative;
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.15em;
+  background: radial-gradient(circle at 50% 28%, #55606d, var(--stone-2) 72%);
+  box-shadow: inset 0 0 0 calc(0.25 * var(--u)) var(--stone-4);
+  color: var(--bone-2);
+  text-align: center;
+  transition: filter 0.12s, scale 0.12s;
+}
+.dial-button:not(:disabled) {
+  background: radial-gradient(circle at 50% 24%, #fbe3ab, var(--brass) 62%, #94713a);
+  box-shadow: inset 0 0 0 calc(0.25 * var(--u)) #ffeec4, 0 0 calc(2.4 * var(--u)) rgb(240 200 120 / 0.35);
+  color: #231a0a;
+}
+/* Nothing else left to do this turn. */
+.dial-button[data-idle]:not(:disabled) {
+  animation: call 1.6s ease-in-out infinite;
+}
+.dial-button:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+.dial-button:not(:disabled):active {
+  scale: 0.96;
+}
+.dial-label {
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  line-height: 1.05;
+}
+.dial-button small {
+  font-size: var(--text-s);
+  font-weight: 700;
+  line-height: 1.1;
+  max-width: 9em;
+}
+
+.pp {
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  min-height: calc(5 * var(--u));
+}
+.pp-value {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  line-height: 1;
+  color: var(--bone-2);
+  text-shadow: 0 1px 3px #000;
+}
+.pp-value b {
+  font-size: calc(5 * var(--u));
+  line-height: 0.9;
+  color: #a5f7bf;
+  animation: pop 0.24s ease-out;
+}
+.pp[data-side="top"] .pp-value b {
+  font-size: calc(3.8 * var(--u));
+}
+.pp-value small {
+  margin-left: 0.35em;
+  font-family: var(--text);
+  font-weight: 700;
+  font-size: var(--text-s);
+  line-height: 1;
+}
+
+.bonus {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 0.45em;
+  padding: calc(0.45 * var(--u)) calc(0.9 * var(--u));
+  min-height: max(34px, calc(4.6 * var(--u)));
+  border-radius: calc(0.8 * var(--u));
+  background: rgb(25 29 34 / 0.72);
+  color: var(--bone-3);
+  text-align: left;
+}
+.bonus b {
+  grid-row: span 2;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  line-height: 1;
+}
+.bonus-charge {
+  font-size: max(10.5px, calc(1.2 * var(--u)));
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.bonus-charge[data-used] {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.bonus:not(:disabled) {
+  background: #7a3d0d;
+  color: #ffe3c4;
+  box-shadow: 0 0 0 1.5px var(--bonus);
+}
+.bonus[data-on] {
+  background: var(--bonus);
+  color: #2b1402;
+}
+.bonus:not(:disabled) .bonus-charge[data-now] {
+  color: #fff;
+}
+.bonus[data-on] .bonus-charge[data-now] {
+  color: inherit;
+}

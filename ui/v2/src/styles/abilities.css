@@ -1,0 +1,74 @@
+/* On the lower frame, and no lower: a leader may sit right below. */
+.abilities {
+  --mark: max(19px, calc(var(--piece-h) * 0.25));
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--mark) * -0.06);
+  width: var(--mark);
+  height: var(--mark);
+  translate: -50% 0;
+}
+.abilities-strip {
+  display: flex;
+}
+.ability {
+  position: relative;
+  flex: none;
+  width: var(--mark);
+  height: var(--mark);
+}
+.ability img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7));
+}
+/* Two crossed swords and, below them, how often. */
+.ability b {
+  position: absolute;
+  inset: auto -0.4em -0.04em;
+  text-align: center;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: max(11px, calc(var(--mark) * 0.5));
+  line-height: 1;
+  color: #ffeb9c;
+  -webkit-text-stroke: 0.22em #0b171d;
+  paint-order: stroke fill;
+}
+
+/* Several: the strip moves on by one mark a second behind a window one mark wide. */
+.abilities[data-several] {
+  clip-path: inset(-20% 0);
+  animation: mark-fade 1s linear infinite;
+}
+.abilities[data-several] .abilities-strip {
+  animation: take-turns calc(var(--n) * 1s) steps(var(--n)) infinite;
+}
+@keyframes take-turns {
+  to {
+    transform: translateX(calc(var(--n) * var(--mark) * -1));
+  }
+}
+@keyframes mark-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  9%,
+  91% {
+    opacity: 1;
+  }
+}
+
+/* Without motion they stand side by side instead, above the two numbers. */
+@media (prefers-reduced-motion: reduce) {
+  .abilities[data-several] {
+    width: auto;
+    bottom: calc(var(--piece-h) * 0.13);
+  }
+  .abilities[data-several] .ability {
+    --mark: max(15px, calc(var(--piece-h) * 0.17));
+    margin: 0 calc(var(--mark) * -0.08);
+  }
+}

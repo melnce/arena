@@ -200,6 +200,13 @@ fn instance_json(c: &CardInstance) -> Value {
     if c.is_clue() || c.clue_count > 0 {
         v["clue_count"] = json!(c.clue_count);
     }
+    // Only on a card that has them: several attacks per turn, and a limit on a single hit.
+    if let Some(n) = c.traits.attacks_per_turn.filter(|n| *n > 1) {
+        v["attacks_per_turn"] = json!(n);
+    }
+    if let Some(n) = c.traits.damage_cap {
+        v["damage_cap"] = json!(n);
+    }
     v
 }
 
@@ -441,4 +448,31 @@ fn pl(p: PlayerId) -> &'static str {
 
 fn ids(list: &[CardId]) -> Vec<String> {
     list.iter().map(|c| c.as_str()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exported(id: &str) -> Value {
+        let card = crate::bundle::card_db()
+            .card(CardId::parse(id).expect(id))
+            .expect(id);
+        instance_json(&CardInstance::from_card(card, 1))
+    }
+
+    #[test]
+    fn attacks_per_turn_and_damage_cap_only_on_cards_that_have_them() {
+        let beltezore = exported("10924120");
+        assert_eq!(beltezore["attacks_per_turn"], 3);
+        assert!(beltezore.get("damage_cap").is_none());
+
+        let katalina = exported("10401110");
+        assert_eq!(katalina["damage_cap"], 3);
+        assert!(katalina.get("attacks_per_turn").is_none());
+
+        let ghost = exported("90051130");
+        assert!(ghost.get("attacks_per_turn").is_none());
+        assert!(ghost.get("damage_cap").is_none());
+    }
 }
