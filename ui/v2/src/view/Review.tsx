@@ -2,10 +2,11 @@
 import { lookupText } from "../../../src/catalog.ts";
 import { backToReview, replayTurn } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
-import { MULLIGAN, reviewTable, swapText, type ReviewRow, type Swap } from "../model/review.ts";
+import { MULLIGAN, reviewTable, swapText, type Compared, type ReviewRow, type Swap } from "../model/review.ts";
 import { CardImage } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { Icon } from "./glyphs.tsx";
+import { MoveStrip } from "./MoveStrip.tsx";
 
 export function ReviewPanel() {
   const { review } = useApp();
@@ -14,7 +15,7 @@ export function ReviewPanel() {
   const { heading, rows } = reviewTable(mulligan, turns?.rows ?? []);
   return (
     <div class="dialog" role="dialog" aria-label="Review my turns">
-      <div class="dialog-body dialog-body--wide review">
+      <div class="dialog-body dialog-body--wide review" data-reads-aside>
         <h2>{heading}</h2>
         <p class="review-progress">
           {mulligan?.cost == null
@@ -25,6 +26,7 @@ export function ReviewPanel() {
                 ? `Looking at turn ${Math.min(turns.done + 1, turns.total)} of ${turns.total}`
                 : `${turns.done} of ${turns.total} turns`}
         </p>
+        <p class="review-hint">Point at a card or tap it to read it. A gold edge marks a move that only one of you makes.</p>
         <div class="review-rows">
           <table>
             <thead>
@@ -78,14 +80,39 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
         {row.cost}
         {row.note && <small>{row.note}</small>}
       </td>
-      <td>{"hand" in row ? <OpeningCards cards={row.hand.cards} swap={row.hand.yours} /> : row.you}</td>
-      <td>{"hand" in row ? <OpeningCards cards={row.hand.cards} swap={row.hand.bots} /> : row.better}</td>
+      {"hand" in row ? (
+        <>
+          <td>
+            <OpeningCards cards={row.hand.cards} swap={row.hand.yours} />
+          </td>
+          <td>
+            <OpeningCards cards={row.hand.cards} swap={row.hand.bots} />
+          </td>
+        </>
+      ) : (
+        <>
+          <td>{row.same ? "The same as the bot" : <Line moves={row.you} />}</td>
+          <td>{!row.same && <Line moves={row.better} planned />}</td>
+        </>
+      )}
       <td>
         <button type="button" class="button" onClick={() => replayTurn(app, row)}>
           Open
         </button>
       </td>
     </tr>
+  );
+}
+
+/** One turn, one move below the other. */
+function Line({ moves, planned }: { moves: Compared[]; planned?: boolean }) {
+  if (moves.length === 0) return <>{planned ? "End the turn" : "Ended the turn"}</>;
+  return (
+    <ol class="review-line">
+      {moves.map((move) => (
+        <MoveStrip key={move.key} line={move} planned={planned} marked={move.only} />
+      ))}
+    </ol>
   );
 }
 
@@ -106,7 +133,7 @@ function OpeningCards({ cards, swap }: { cards: string[]; swap: Swap }) {
 /** Shown while a turn of a finished match is on the table again. */
 export function BackToReview({ look = "" }: { look?: string }) {
   const app = useApp();
-  const replaying = useStore(app.match.state, (s) => s.replaying);
+  const replaying = useStore(app.shown, (s) => s.replaying);
   if (!replaying) return null;
   return (
     <button type="button" class={`button ${look}`} onClick={() => backToReview(app)}>

@@ -8,7 +8,7 @@ export function Sheet({ title, children }: { title: string; children: ComponentC
   const close = () => screen.set({ panel: null, ...NOTHING_READ });
   return (
     <div class="sheet-scrim" onClick={(e) => e.target === e.currentTarget && close()}>
-      <section class="sheet" role="dialog" aria-label={title}>
+      <section class="sheet" role="dialog" aria-label={title} data-reads-aside>
         <header>
           <h2>{title}</h2>
           <button type="button" class="icon-button" aria-label="Close" onClick={close}>

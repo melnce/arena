@@ -3,7 +3,7 @@
  * that move, so a wrong target, a swallowed tap or a move made twice all fail.
  */
 import { expect, test } from "@playwright/test";
-import { finger, makeMove, mouse, openTable, startMatch, tableHash } from "./v2-helpers.ts";
+import { allShown, finger, makeMove, mouse, openTable, startMatch, tableHash } from "./v2-helpers.ts";
 
 const SCREENS = [
   { name: "desktop, mouse", width: 1600, height: 900, touch: false, deckA: "wgp-rune-test-subject", deckB: "meta-haven-evo", seed: "1002" },
@@ -18,7 +18,7 @@ for (const screen of SCREENS) {
 
     test("a whole match by hand lands on the engine's position after every move", async ({ page }) => {
       test.setTimeout(240_000);
-      const errors = await openTable(page);
+      const errors = await openTable(page, "normal", 12);
       const hand = screen.touch ? await finger(page) : mouse(page);
       await startMatch(page, screen);
       const ways = new Set<string>();
@@ -36,7 +36,8 @@ for (const screen of SCREENS) {
           return { action, hash };
         }, moves);
         if (!next) break;
-        // Long enough for the last move to be drawn, short enough to catch a late click of the last tap.
+        await allShown(page);
+        // Short enough to catch a late click of the last tap.
         await page.waitForTimeout(40);
         const way = await makeMove(page, hand, next.action, moves);
         ways.add(way);

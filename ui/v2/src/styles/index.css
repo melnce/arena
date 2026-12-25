@@ -13,10 +13,12 @@
 @import "./seat.css";
 @import "./dial.css";
 @import "./corner.css";
+@import "./moves.css";
 @import "./reader.css";
 @import "./prompts.css";
 @import "./review.css";
 @import "./setup.css";
 @import "./sheet.css";
+@import "./stage.css";
 @import "./feedback.css";
 @import "./responsive.css";

@@ -211,17 +211,19 @@
     right: var(--edge-gap);
     min-height: 0;
   }
-  .reader {
+  .reader:not([data-beside]) {
     left: var(--edge-gap);
     bottom: calc(var(--card-h) + 4 * var(--u));
     width: min(97vw, 420px);
     max-height: 60dvh;
   }
-
-  .sheet-scrim ~ .reader {
-    inset: auto var(--edge-gap) var(--edge-gap);
-    width: auto;
-    max-height: 55dvh;
+  .reader[data-beside] {
+    max-height: 46dvh;
+  }
+  /* Over the dial. */
+  .spotlight {
+    left: calc(50% - var(--h) * 0.386);
+    top: calc(var(--split) - var(--h) / 2);
   }
   /* The dial fills the gap between the fields, so the question lies over the asked player's field. */
   .ribbon {

@@ -12,10 +12,11 @@ import { Icon } from "./glyphs.tsx";
 const BEADS = 10;
 
 export function Dial({ table }: { table: TableView }) {
-  const { match } = useApp();
-  const endTurn = useStore(match.state, (s) => s.touch?.endTurn ?? null);
-  const idle = useStore(match.state, ({ touch: t }) => !!t && t.play.size + t.fuse.size + t.engage.size + t.aim.size === 0);
-  const watching = useStore(match.state, (s) => s.session?.cfg.mode === "watch");
+  const { match, shown, playback } = useApp();
+  const skipTo = useStore(playback.state, (s) => s.skipTo);
+  const endTurn = useStore(shown, (s) => s.touch?.endTurn ?? null);
+  const idle = useStore(shown, ({ touch: t }) => !!t && t.play.size + t.fuse.size + t.engage.size + t.aim.size === 0);
+  const watching = useStore(shown, (s) => s.session?.cfg.mode === "watch");
   const { top, bottom } = table;
   const active = bottom.active ? "bottom" : top.active ? "top" : "none";
   return (
@@ -31,13 +32,19 @@ export function Dial({ table }: { table: TableView }) {
         </svg>
         {watching ? (
           <WatchButton />
+        ) : skipTo ? (
+          <button key="skip" type="button" class="dial-button" data-skip onClick={() => playback.finish()}>
+            <span class="dial-label">Skip</span>
+            <small>to {skipTo}</small>
+          </button>
         ) : (
           <button
+            key="end"
             type="button"
             class="dial-button"
             data-idle={idle || undefined}
             disabled={!endTurn || !table.yourMove}
-            onClick={() => match.act(endTurn)}
+            onClick={() => playback.justCaughtUp || match.act(endTurn)}
           >
             <DialLabel table={table} />
           </button>
@@ -49,8 +56,8 @@ export function Dial({ table }: { table: TableView }) {
 }
 
 function DialLabel({ table }: { table: TableView }) {
-  const { match } = useApp();
-  const since = useStore(match.state, (s) => s.thinkingSince);
+  const { shown } = useApp();
+  const since = useStore(shown, (s) => s.thinkingSince);
   const thinking = useThinking(since);
   if (table.phase === "terminal") return <span class="dial-label">Match over</span>;
   if (table.phase === "mulligan") return <span class="dial-label">Opening hand</span>;
@@ -88,9 +95,9 @@ function useThinking(since: number | null): string | null {
 }
 
 function WatchButton() {
-  const { match } = useApp();
-  const playing = useStore(match.state, (s) => s.watchPlaying);
-  const over = useStore(match.state, (s) => s.snap?.phase === "terminal");
+  const { match, shown } = useApp();
+  const playing = useStore(shown, (s) => s.watchPlaying);
+  const over = useStore(shown, (s) => s.snap?.phase === "terminal");
   return (
     <button
       type="button"
@@ -143,8 +150,8 @@ function PlayPoints({ seat, side }: { seat: SeatView; side: "top" | "bottom" }) 
 
 /** The second player's extra play point: one charge up to turn 5, one from turn 6. */
 function Bonus({ seat }: { seat: SeatView }) {
-  const { match } = useApp();
-  const action = useStore(match.state, (s) => s.touch?.bonusPp ?? null);
+  const { match, shown } = useApp();
+  const action = useStore(shown, (s) => s.touch?.bonusPp ?? null);
   const bonus = seat.bonus!;
   return (
     <button

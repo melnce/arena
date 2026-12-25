@@ -66,6 +66,12 @@
   box-shadow: inset 0 0 0 calc(0.25 * var(--u)) #ffeec4, 0 0 calc(2.4 * var(--u)) rgb(240 200 120 / 0.35);
   color: #231a0a;
 }
+/* On to where the match is, past the bot's moves that are still being shown. */
+.dial-button[data-skip] {
+  background: radial-gradient(circle at 50% 28%, #6d7988, var(--stone-2) 74%);
+  box-shadow: inset 0 0 0 calc(0.3 * var(--u)) var(--brass);
+  color: var(--bone);
+}
 /* Nothing else left to do this turn. */
 .dial-button[data-idle]:not(:disabled) {
   animation: call 1.6s ease-in-out infinite;

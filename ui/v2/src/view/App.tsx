@@ -14,7 +14,7 @@ import { Hand } from "./Hand.tsx";
 import { LogPanel } from "./LogPanel.tsx";
 import { Defs, Piece } from "./Piece.tsx";
 import { Choice, OpeningHand, PromptRibbon } from "./Prompts.tsx";
-import { Feed, Reader } from "./Reader.tsx";
+import { Aside, Log, Reader } from "./Reader.tsx";
 import { Result } from "./Result.tsx";
 import { BackToReview, ReviewPanel } from "./Review.tsx";
 import { Seat } from "./Seat.tsx";
@@ -31,8 +31,8 @@ export function App({ app }: { app: AppHandles }) {
 }
 
 function Screen() {
-  const { match, settings, screen } = useApp();
-  const { session, snap, touch, aiming, decks } = useStore(match.state, (s) => s);
+  const { shown, settings, screen } = useApp();
+  const { session, snap, touch, aiming, decks } = useStore(shown, (s) => s);
   const flipToActive = useStore(settings, (s) => s.flipToActive);
   const panel = useStore(screen, (s) => s.panel);
   const table =
@@ -44,8 +44,8 @@ function Screen() {
       {table ? <Table table={table} /> : <SetupScreen />}
       {panel === "log" && session && table && <LogPanel session={session} table={table} />}
       {panel === "settings" && <SettingsPanel />}
-      {panel === "log" && <Reader table={table} />}
       <ReviewPanel />
+      <Aside />
       <Toast />
     </>
   );
@@ -64,10 +64,12 @@ function SetupScreen() {
 }
 
 function Table({ table }: { table: TableView }) {
-  const { match, review } = useApp();
-  const session = match.session!;
+  const { shown, playback, review } = useApp();
+  const session = shown.get().session!;
   const { top, bottom, prompt, dialog, mulligan, outcome } = table;
   const reviewing = useStore(review.state, (s) => s.open);
+  // The last blow is seen to its end before the result covers it.
+  const busy = useStore(playback.state, (s) => s.busy);
   return (
     <div
       class="table"
@@ -80,7 +82,7 @@ function Table({ table }: { table: TableView }) {
       <div class="column column--left">
         <Menu log />
         <Reader table={table} />
-        <Feed />
+        <Log />
         <Corner seat={bottom} side="bottom" />
       </div>
       <div class="middle">
@@ -108,7 +110,8 @@ function Table({ table }: { table: TableView }) {
       </div>
       {mulligan && <OpeningHand mulligan={mulligan} />}
       {dialog && <Choice dialog={dialog} />}
-      {outcome && !reviewing && <Result outcome={outcome} />}
+      {outcome && !reviewing && !busy && <Result outcome={outcome} />}
+      <div class="stage" aria-hidden="true" />
     </div>
   );
 }
@@ -135,8 +138,8 @@ function Menu({ log }: { log?: boolean }) {
 }
 
 function Tools() {
-  const { match } = useApp();
-  const { canUndo, canRedo, checkpoint } = useStore(match.state, (s) => s);
+  const { match, shown } = useApp();
+  const { canUndo, canRedo, checkpoint } = useStore(shown, (s) => s);
   return (
     <div class="tools">
       <div class="tools-row">
@@ -163,8 +166,8 @@ function markNote({ turn, rerolls }: { turn: number; rerolls: number }): string 
 }
 
 function WatchTools() {
-  const { match, settings } = useApp();
-  const canUndo = useStore(match.state, (s) => s.canUndo);
+  const { match, shown, settings } = useApp();
+  const canUndo = useStore(shown, (s) => s.canUndo);
   const speed = useStore(settings, (s) => s.watchSpeed);
   const delay = watchDelay(speed);
   return (

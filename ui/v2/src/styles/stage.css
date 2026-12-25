@@ -1,0 +1,226 @@
+/* What is only there while a move is shown. See view/stage.tsx for how it moves. */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+}
+.stage > * {
+  position: absolute;
+  margin: 0;
+}
+/* A card that has left the field or the hand, on its way out. */
+.stage > :is(.piece, .card),
+.stage > :is(.piece, .card) * {
+  animation: none;
+}
+
+/* Who acts, and on whom. */
+.piece[data-acting] {
+  z-index: 40;
+}
+.piece[data-acting] .piece-glow path {
+  stroke: var(--brass-bright);
+}
+.piece[data-struck] .piece-glow path {
+  stroke: #ff6a5f;
+}
+.piece:is([data-acting], [data-struck]) .piece-glow {
+  filter: blur(calc(0.45 * var(--u)));
+}
+.leader[data-struck] .leader-portrait {
+  box-shadow: 0 0 0 calc(0.4 * var(--u)) #ff6a5f, 0 0 calc(2 * var(--u)) calc(0.6 * var(--u)) rgb(255 106 95 / 0.8);
+}
+/* Chosen for an effect, which may be a good one. */
+.piece[data-struck="effect"] .piece-glow path {
+  stroke: #7cc8ff;
+}
+.leader[data-struck="effect"] .leader-portrait {
+  box-shadow: 0 0 0 calc(0.4 * var(--u)) #7cc8ff, 0 0 calc(2 * var(--u)) calc(0.6 * var(--u)) rgb(124 200 255 / 0.8);
+}
+
+/* A card held up for all to see: in the left column between the menu and the log, so it never covers a target. */
+.spotlight {
+  --h: calc(31 * var(--u));
+  left: calc((var(--side) - var(--h) * 0.7715) / 2);
+  top: clamp(max(8 * var(--u), 50px), 100dvh - 89 * var(--u), var(--split) - var(--h) / 2);
+  width: calc(var(--h) * 0.7715);
+  height: var(--h);
+  filter: drop-shadow(0 calc(0.8 * var(--u)) calc(1.4 * var(--u)) rgb(0 0 0 / 0.6));
+}
+.spotlight-form {
+  position: absolute;
+  inset: auto 16% 3%;
+  padding: 0.2em 0 0.25em;
+  border-radius: 1em;
+  text-align: center;
+  background: var(--special);
+  color: #2a2003;
+  font-weight: 700;
+}
+
+.arrow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 90;
+  pointer-events: none;
+  fill: none;
+  color: #ff6a5f;
+}
+.arrow[data-kind="evolve"] {
+  color: var(--evolve);
+}
+.arrow[data-kind="super"] {
+  color: #b48cff;
+}
+.arrow[data-kind="effect"] {
+  color: #7cc8ff;
+}
+.arrow-under {
+  stroke: rgb(12 15 18 / 0.7);
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+.arrow-line {
+  stroke: currentColor;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.arrow-tip {
+  fill: rgb(12 15 18 / 0.6);
+  stroke: currentColor;
+  stroke-width: 5;
+}
+.arrow[data-locked] .arrow-tip {
+  fill: currentColor;
+}
+
+/* The effect somebody has chosen. */
+.saying {
+  left: 50%;
+  top: var(--split);
+  max-width: min(calc(70 * var(--u)), 80vw);
+  translate: -50% -50%;
+  padding: calc(1.2 * var(--u)) calc(2.4 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--edge), var(--shadow);
+  font-size: calc(1.2 * var(--text-l));
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.burst {
+  z-index: 2;
+  background: radial-gradient(closest-side, #fff 18%, #ffd48a 42%, #ff6d4a 74%, transparent);
+  clip-path: polygon(50% 0, 58% 32%, 82% 10%, 70% 38%, 100% 42%, 73% 56%, 92% 84%, 62% 70%, 54% 100%, 43% 70%, 14% 90%, 28% 60%, 0 54%, 29% 41%, 12% 14%, 42% 31%);
+}
+.burst[data-kind="heal"] {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 40%, #7dffae 62%, transparent 82%);
+  clip-path: none;
+}
+
+/* Evolving: a spark from the orb, then the light the picture changes in. */
+.spark {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 30%, var(--evolve) 60%, transparent);
+}
+.spark[data-kind="super"] {
+  background: radial-gradient(closest-side, #fff 30%, var(--super) 60%, transparent);
+}
+.flare {
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 30%, #ffe7a4 52%, rgb(233 174 51 / 0.55) 74%, transparent);
+}
+.flare[data-kind="super"] {
+  background: radial-gradient(closest-side, #fff 30%, #d9c6ff 52%, rgb(122 72 230 / 0.6) 74%, transparent);
+}
+
+.number {
+  z-index: 3;
+  translate: -50% -50%;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(6.4 * var(--u));
+  line-height: 1;
+  color: #fff3ea;
+  -webkit-text-stroke: calc(0.7 * var(--u)) #a81c28;
+  paint-order: stroke fill;
+  pointer-events: none;
+  opacity: 0;
+  animation: rise 1.15s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.number[data-kind="heal"] {
+  -webkit-text-stroke-color: #1d8a4c;
+}
+
+.banner {
+  inset-inline: 0;
+  top: var(--split);
+  translate: 0 -50%;
+  z-index: 2;
+  padding: 0.16em 0 0.24em;
+  background: linear-gradient(90deg, transparent, rgb(12 15 18 / 0.82) 32% 68%, transparent);
+  color: var(--brass-bright);
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(6.4 * var(--u));
+  line-height: 1.1;
+  text-align: center;
+  animation: banner 1.05s both;
+}
+
+@keyframes rise {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  18% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(-6 * var(--u)));
+  }
+}
+/* With less motion they only fade. */
+@media (prefers-reduced-motion: reduce) {
+  .number,
+  .banner {
+    animation-name: linger;
+  }
+}
+@keyframes linger {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes banner {
+  0% {
+    opacity: 0;
+    transform: translateX(-5%);
+  }
+  22%,
+  68% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(4%);
+  }
+}

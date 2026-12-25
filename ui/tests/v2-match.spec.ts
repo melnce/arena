@@ -77,7 +77,7 @@ test.describe("reading on a touch screen", () => {
   });
 
   test("End turn answers right after a dragged card", async ({ page }) => {
-    await openTable(page);
+    await openTable(page, "normal");
     const hand = await finger(page);
     // Several times, because the browser only sometimes takes the drag for a fling.
     for (const seed of ["500", "501", "502", "503", "504"]) {
@@ -215,7 +215,7 @@ test.describe("against the bot", () => {
 
 test("watching two bots: pause, step, play to the end", async ({ page }) => {
   test.setTimeout(180_000);
-  await openTable(page);
+  await openTable(page, "normal");
   await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 5 }));
   await startMatch(page, { ...SWORD_FOREST, mode: "watch" });
   const played = () => page.evaluate(() => window.__arena2!.actions().length);
@@ -376,7 +376,7 @@ async function layoutFaults(): Promise<string[]> {
       )
       .map((q) => `${name(p.el)} covers ${name(q.el)}`),
   );
-  const cut = shown(".feed-move b, .feed-what")
+  const cut = shown(".feed :is(.move b, .move-what)")
     .filter((el) => !inside(el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()))
     .map((el) => `${name(el)} is cut`);
   return [...out, ...covers, ...cut];

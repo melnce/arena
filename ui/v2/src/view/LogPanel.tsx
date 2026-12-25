@@ -25,8 +25,8 @@ function grouped(cards: string[]): Group[] {
 }
 
 export function LogPanel({ session, table }: { session: Session; table: TableView }) {
-  const { match } = useApp();
-  const full = useStore(match.state, (s) => s.snap!.full);
+  const { shown } = useApp();
+  const full = useStore(shown, (s) => s.snap!.full);
   const column = (seat: PlayerId) => (
     <section class="log-side" data-log-of={seat}>
       <h3>{seatName(session, seat)}</h3>
@@ -55,7 +55,7 @@ function CardList({ title, cards }: { title: string; cards: string[] }) {
       ) : (
         <ul>
           {grouped(cards).map((g) => (
-            <li key={g.card} data-read={g.card}>
+            <li key={g.card} class="strip" data-read={g.card}>
               <LineArt card={g.card} />
               <span class="log-cost">{g.cost}</span>
               <span class="log-name">{g.name}</span>

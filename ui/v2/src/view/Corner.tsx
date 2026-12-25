@@ -9,7 +9,7 @@ const CREST_SLOTS = 5;
 export function Corner({ seat, side }: { seat: SeatView; side: "top" | "bottom" }) {
   const { counts, craftCount } = seat;
   return (
-    <div class="corner" data-side={side}>
+    <div class="corner" data-side={side} data-seat={seat.seat}>
       <div class="crests">
         {Array.from({ length: CREST_SLOTS }, (_, i) => {
           const crest = seat.crests[i];
