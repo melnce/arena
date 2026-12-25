@@ -33,6 +33,8 @@ pub const DEFAULT_OKNODES: u32 = 10_000;
 pub const DEFAULT_OKNEAR: u32 = 9;
 /// Worlds of a line that the first look at it takes; every further look goes to four times as many.
 pub(crate) const OK_FIRST: u32 = 8;
+/// A line with an unseen kill may be searched in this many times `okcheck` worlds.
+pub(crate) const OK_DEEP: u32 = 4;
 const FIRST_BATCH: u32 = 8;
 const NEXT_BATCH: u32 = 4;
 const GROW_AT: &[u32] = &[8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
@@ -430,8 +432,8 @@ impl KillState {
         self.seen.get(q).is_some_and(|s| s.contains(&2))
     }
 
-    /// Worlds of line `q` to search next: up to 8, then 32, 128, ... of them, without an unseen
-    /// kill not more than `most`. Empty = nothing left to search.
+    /// Worlds of line `q` to search next: up to 8, then 32, 128, ... of them, at most `most`
+    /// without an unseen kill and `OK_DEEP × most` with one. Empty = nothing left to search.
     pub(crate) fn next(&self, q: usize, most: u32) -> Vec<usize> {
         let s = &self.seen[q];
         let done = s.iter().filter(|&&x| x > 0).count();
@@ -439,9 +441,8 @@ impl KillState {
         while want <= done {
             want *= 4;
         }
-        if !self.unseen_kill(q) {
-            want = want.min(most as usize);
-        }
+        let cap = if self.unseen_kill(q) { OK_DEEP } else { 1 };
+        want = want.min((most * cap) as usize);
         let open = (0..s.len()).filter(|&w| s[w] == 0);
         open.take(want.saturating_sub(done)).collect()
     }
@@ -2621,7 +2622,36 @@ mod finalize_tests {
         assert_eq!(ks.next(0, 8), (8..32).collect::<Vec<_>>());
         let t32: Vec<(usize, usize)> = (8..32).map(|w| (0, w)).collect();
         ks.enter(&t32, &[Some(false); 24], &mut cont, -80.0);
-        assert_eq!(ks.next(0, 8), (32..128).collect::<Vec<_>>());
+        assert!(
+            ks.holds(0, 8),
+            "with a kill, stop at OK_DEEP × okcheck (32 when most=8)"
+        );
+        assert!(ks.next(0, 8).is_empty());
+    }
+
+    #[test]
+    fn kill_state_next_with_kill_caps_at_ok_deep_times_okcheck() {
+        let mut ks = super::KillState::default();
+        let raw = vec![10.0f32; 1024];
+        ks.sync(std::slice::from_ref(&raw));
+        let mut cont = vec![raw.clone()];
+        let mut handed = 0usize;
+        for (step, n) in [(8usize, 8), (24, 32), (96, 128)] {
+            let worlds = ks.next(0, 32);
+            assert_eq!(worlds.len(), step, "step of {step} worlds");
+            assert_eq!(worlds, (handed..handed + step).collect::<Vec<_>>());
+            let tasks: Vec<(usize, usize)> = worlds.iter().map(|&w| (0, w)).collect();
+            let hits: Vec<Option<bool>> = worlds.iter().map(|&w| Some(w % 4 == 3)).collect();
+            ks.enter(&tasks, &hits, &mut cont, -80.0);
+            handed = n;
+        }
+        assert!(ks.unseen_kill(0));
+        assert_eq!(handed, 128);
+        assert!(
+            ks.holds(0, 32),
+            "with a kill, never more than OK_DEEP × okcheck (128 when most=32)"
+        );
+        assert!(ks.next(0, 32).is_empty());
     }
 
     #[test]
