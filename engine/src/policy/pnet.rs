@@ -2,6 +2,7 @@
 //! `FastResidual`: zone embeddings are expanded at load (`C[card] @ M[zone]` next
 //! to the feature columns), and a forward pass is the sum of the columns of the
 //! non-zero inputs.
+#![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 
 use std::path::Path;
 use std::sync::Arc;
@@ -290,7 +291,10 @@ impl PolicyNet {
             return Err(format!("{src}: bad field 'vocab' (index 0 must be 0)"));
         }
         if vocab.len() != vlen {
-            return Err(format!("{src}: bad field 'vocab' (len {} want {vlen})", vocab.len()));
+            return Err(format!(
+                "{src}: bad field 'vocab' (len {} want {vlen})",
+                vocab.len()
+            ));
         }
         if !vocab.windows(2).all(|w| w[0] <= w[1]) {
             return Err(format!("{src}: bad field 'vocab' (must be ascending)"));
@@ -624,11 +628,7 @@ impl PolicyNet {
                 if z != 255 {
                     let zone = &self.zones[z as usize];
                     let slot = i - zone.hist_offset.unwrap_or(0);
-                    let c = s
-                        .ids_idx
-                        .get(zone.id_offset + slot)
-                        .copied()
-                        .unwrap_or(0) as usize;
+                    let c = s.ids_idx.get(zone.id_offset + slot).copied().unwrap_or(0) as usize;
                     let col = self.feature_len + z as usize * self.vlen + c;
                     s.items.push((col as u32, val));
                 }
@@ -733,9 +733,8 @@ impl PolicyNet {
                         x[9] = q[1] / 5.0;
                         x[12] = q[5];
                         x[10] = f32::from((b[0] >= q[1] || b[8] != 0.0) && q[10] == 0.0);
-                        x[11] = f32::from(
-                            (q[0] >= b[1] || q[8] != 0.0) && b[10] == 0.0 && b[4] == 0.0,
-                        );
+                        x[11] =
+                            f32::from((q[0] >= b[1] || q[8] != 0.0) && b[10] == 0.0 && b[4] == 0.0);
                         x[13] = (b[0] - q[1]) / 5.0;
                         x[14] = (b[1] - q[0]) / 5.0;
                     }
@@ -1149,10 +1148,10 @@ fn parse_zones(
         let o = z
             .as_object()
             .ok_or_else(|| format!("{src}: bad field 'zones'"))?;
-        let id_offset = o
-            .get("id_offset")
-            .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n as u64)))
-            .ok_or_else(|| format!("{src}: bad field 'id_offset'"))? as usize;
+        let id_offset =
+            o.get("id_offset")
+                .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n as u64)))
+                .ok_or_else(|| format!("{src}: bad field 'id_offset'"))? as usize;
         let count = o
             .get("count")
             .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n as u64)))
@@ -1162,7 +1161,8 @@ fn parse_zones(
             Some(v) => Some(
                 v.as_u64()
                     .or_else(|| v.as_i64().map(|n| n as u64))
-                    .ok_or_else(|| format!("{src}: bad field 'hist_offset'"))? as usize,
+                    .ok_or_else(|| format!("{src}: bad field 'hist_offset'"))?
+                    as usize,
             ),
         };
         if id_offset.saturating_add(count) > IDS_LEN_V3 {
@@ -1212,7 +1212,10 @@ fn req_f32_vec(
         .and_then(|v| v.as_array())
         .ok_or_else(|| format!("{src}: missing field '{key}'"))?;
     if arr.len() != n {
-        return Err(format!("{src}: bad field '{key}' (len {} want {n})", arr.len()));
+        return Err(format!(
+            "{src}: bad field '{key}' (len {} want {n})",
+            arr.len()
+        ));
     }
     arr.iter()
         .map(|x| {
@@ -1311,9 +1314,7 @@ pub fn random_policy_json(
 ) -> String {
     let mut rng = seed;
     let mut next = || {
-        rng = rng
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1);
+        rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
         let u = (rng >> 33) as i32;
         (u as f32) * (1.0 / 2147483648.0) * 0.05
     };

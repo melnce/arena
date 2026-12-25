@@ -1,4 +1,5 @@
 //! Policy-network turn search (`pnet=`). One dealt world, `pk` walks, unique rows.
+#![allow(clippy::too_many_arguments)]
 
 use std::sync::Arc;
 
@@ -177,7 +178,7 @@ pub(super) fn choose(
         let mut dec_stats = super::SearchStats::default();
         if let Some((idx, path)) = try_take_kill(
             db,
-            &[root_state.clone()],
+            std::slice::from_ref(&root_state),
             legal,
             &cand,
             me,

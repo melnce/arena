@@ -104,9 +104,9 @@ pub use mulligan::{
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
-pub use pnet::{PolicyNet, BUILTIN_POLICY_NAME};
 #[doc(hidden)]
 pub use pnet::{random_policy_json, ActionRow};
+pub use pnet::{PolicyNet, BUILTIN_POLICY_NAME};
 
 /// Sparse first-layer sum. AVX / simd128 / scalar; same bits.
 #[doc(hidden)]
@@ -1638,13 +1638,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         h.pnet = Some(pnet::PolicyNet::load_named(&path)?);
         h.pnet_path = Some(path);
         if h.determinizations.max(1) != 1 {
-            return Err(format!(
-                "pnet requires k=1 (got k={})",
-                h.determinizations
-            ));
+            return Err(format!("pnet requires k=1 (got k={})", h.determinizations));
         }
         if h.plans > 0 {
-            return Err(format!("pnet cannot be combined with plans (got plans={})", h.plans));
+            return Err(format!(
+                "pnet cannot be combined with plans (got plans={})",
+                h.plans
+            ));
         }
         let Some(table) = h.endpts.as_ref() else {
             return Err("pnet needs endpts= whose mix.value is all 0".to_string());

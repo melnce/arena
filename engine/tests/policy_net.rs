@@ -69,10 +69,7 @@ fn midgame(db: &arena_engine::CardDb, seed: u64) -> State {
     let mut n = 0u32;
     while st.winner.is_none() && n < 40 {
         let legal = legal_actions(db, &st);
-        if legal.len() >= 5
-            && matches!(st.phase, Phase::Main | Phase::Combat)
-            && n >= 8
-        {
+        if legal.len() >= 5 && matches!(st.phase, Phase::Main | Phase::Combat) && n >= 8 {
             break;
         }
         if legal.is_empty() {
@@ -102,10 +99,7 @@ fn load_errors_wrong_version_shape_missing() {
     assert!(err.contains("shape") || err.contains("'f'"), "{err}");
 
     let mut bad = good.clone();
-    bad["arrays"]
-        .as_object_mut()
-        .unwrap()
-        .remove("actw");
+    bad["arrays"].as_object_mut().unwrap().remove("actw");
     let err = PolicyNet::from_json(&bad.to_string()).unwrap_err();
     assert!(err.contains("actw") || err.contains("missing"), "{err}");
 
@@ -229,7 +223,11 @@ fn two_copies_count_once() {
         .filter(|a| matches!(a, Action::Play { .. }))
         .cloned()
         .collect();
-    assert!(plays.len() >= 2, "need two play copies, got {}", plays.len());
+    assert!(
+        plays.len() >= 2,
+        "need two play copies, got {}",
+        plays.len()
+    );
     let (_logits, rows, _, _) = net.unique_rows(&db, &st, me, 0, &plays);
     assert_eq!(rows.len(), 1, "two copies of a card share a row: {rows:?}");
 }
@@ -242,8 +240,7 @@ fn unique_turn_count(
     last: u32,
     depth: u32,
 ) -> usize {
-    if depth >= 60 || state.winner.is_some() || !arena_engine::bot_turn_still_active(state, me)
-    {
+    if depth >= 60 || state.winner.is_some() || !arena_engine::bot_turn_still_active(state, me) {
         return 1;
     }
     let legal = legal_actions(db, state);
@@ -471,6 +468,46 @@ fn logits_are_finite_on_a_real_position() {
     assert!(out.iter().all(|x| x.is_finite()), "{out:?}");
 }
 
+fn forest_rune(db: &arena_engine::CardDb, seed: u64) -> State {
+    let a = load_deck_file(repo_root().join("oracle/decks/basic-forest.json"));
+    let b = load_deck_file(repo_root().join("oracle/decks/basic-rune.json"));
+    let mut st = arena_engine::new_game(
+        db,
+        GameConfig {
+            seed,
+            deck_a: a,
+            deck_b: b,
+            first: First::A,
+            opening_hands: None,
+        },
+    )
+    .expect("new_game");
+    skip_mull(db, &mut st);
+    st
+}
+
+/// Stable native choice for the wasm same-seed check (tiny model seed 1, pk=4).
+#[test]
+fn native_choose_matches_wasm_pin() {
+    let db = load_db();
+    let net = PolicyNet::from_json(&tiny_json()).expect("tiny");
+    let st = forest_rune(&db, 1);
+    let legal = legal_actions(&db, &st);
+    let mut h = parse_h0("h0:k=1,endpts=h0-endpts-quick-v3,tkill=0");
+    h.pnet = Some(net);
+    h.pnet_path = Some("<json>".into());
+    h.pk = 4;
+    let idx = h.choose(&db, &st, &legal, &mut policy_rng(7));
+    let neu = to_neutral(&st, &legal[idx]);
+    let got = serde_json::to_string(&neu).expect("json");
+    // Keep in lockstep with wasm/tests/policy.test.mjs.
+    let want = r#"{"end_turn":{"player":"a"}}"#;
+    assert_eq!(
+        got, want,
+        "native pin drifted; update wasm/tests/policy.test.mjs"
+    );
+}
+
 #[test]
 fn same_seed_same_choice_twice() {
     let db = load_db();
@@ -487,4 +524,91 @@ fn same_seed_same_choice_twice() {
     let ib = b.choose(&db, &st, &legal, &mut policy_rng(42));
     assert_eq!(ia, ib);
     assert_eq!(a.last_line, b.last_line);
+}
+
+/// One-thread timings for the PR (network / search / play_quick_turn).
+#[test]
+fn policy_net_times() {
+    use std::time::Instant;
+    let db = load_db();
+    let path = write_tiny();
+    let path_s = path.display().to_string();
+    let net = PolicyNet::from_json(&tiny_json()).expect("tiny");
+    let st = midgame(&db, 21);
+    let who = acting_player(&st);
+    let legal = legal_actions(&db, &st);
+    let mut out = Vec::new();
+    net.logits(&db, &st, who, 0, &legal, &mut out);
+    let n = 200u32;
+    let t0 = Instant::now();
+    for _ in 0..n {
+        net.logits(&db, &st, who, 0, &legal, &mut out);
+    }
+    let us = t0.elapsed().as_secs_f64() * 1e6 / f64::from(n);
+    eprintln!(
+        "pnet forward: {us:.1} µs  (legal={}, hidden=16)",
+        legal.len()
+    );
+
+    for pk in [8u32, 24, 64] {
+        let spec = pnet_spec(&path_s, pk);
+        let mut h = parse_h0(&spec);
+        let t0 = Instant::now();
+        let n = 8u32;
+        for i in 0..n {
+            let _ = h.choose(&db, &st, &legal, &mut policy_rng(1000 + u64::from(i)));
+        }
+        let ms = t0.elapsed().as_secs_f64() * 1e3 / f64::from(n);
+        eprintln!("pnet search pk={pk}: {ms:.2} ms");
+    }
+
+    let real =
+        PolicyNet::from_json(&random_policy_json(2, 256, 32, 128, 96, 48, 64, 16)).expect("real");
+    let t0 = Instant::now();
+    for _ in 0..n {
+        real.logits(&db, &st, who, 0, &legal, &mut out);
+    }
+    let us = t0.elapsed().as_secs_f64() * 1e6 / f64::from(n);
+    eprintln!(
+        "pnet forward real (h=256,e=32): {us:.1} µs  (legal={})",
+        legal.len()
+    );
+
+    let mut pnet_bot = parse_h0(&pnet_spec(&path_s, 24));
+    pnet_bot.keep_line = true;
+    let t0 = Instant::now();
+    let n = 6u32;
+    for i in 0..n {
+        let mut pos = st.clone();
+        let _ = play_quick_turn(&db, &mut pos, &mut pnet_bot, 50 + u64::from(i));
+    }
+    let ms = t0.elapsed().as_secs_f64() * 1e3 / f64::from(n);
+    eprintln!("play_quick_turn pnet pk=24: {ms:.2} ms");
+
+    let mut quick = arena_engine::builtin_quick_v4();
+    let t0 = Instant::now();
+    for i in 0..n {
+        let mut pos = st.clone();
+        let _ = play_quick_turn(&db, &mut pos, &mut quick, 50 + u64::from(i));
+    }
+    let ms = t0.elapsed().as_secs_f64() * 1e3 / f64::from(n);
+    eprintln!("play_quick_turn h0-quick-v4: {ms:.2} ms");
+
+    let n = 400u32;
+    let t0 = Instant::now();
+    for _ in 0..n {
+        let _ = st.clone();
+    }
+    eprintln!(
+        "State clone: {:.2} µs",
+        t0.elapsed().as_secs_f64() * 1e6 / f64::from(n)
+    );
+    let t0 = Instant::now();
+    for _ in 0..n {
+        let _ = legal_actions(&db, &st);
+    }
+    eprintln!(
+        "legal_actions: {:.2} µs",
+        t0.elapsed().as_secs_f64() * 1e6 / f64::from(n)
+    );
 }
