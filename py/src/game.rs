@@ -1,14 +1,16 @@
 //! `CardDb` and `Game` pyclasses.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use arena_engine::trace::NeutralAction;
 use arena_engine::trace::Pick;
 use arena_engine::{
-    apply_neutral, determinize_block_hand, encode_version, encode_with_vocab, endpts_report,
-    legal_actions, legal_actions_neutral, names, new_game, policy_rng, snapshot_json, to_neutral,
-    vocab, AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase, PlayerId,
-    Policy,
+    acting_player, apply_neutral, determinize_block_hand, encode_version, encode_with_vocab,
+    endpts_report, legal_actions, legal_actions_neutral, names, new_game, policy_rng, snapshot_json,
+    to_neutral, vocab, AnyPolicy, CardDb, CardId, EncodingVersion, GameConfig, GameRng, Phase,
+    PlayerId, Policy, PolicyNet,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -251,6 +253,17 @@ impl PyGame {
         value_to_py(py, &serde_json::Value::Array(vals))
     }
 
+    /// Policy-network logits for the acting player, one per `legal_engine()` entry.
+    #[pyo3(signature = (path, last = 0))]
+    fn policy_logits(&self, path: &str, last: u32) -> PyResult<Vec<f32>> {
+        let net = load_policy_net(path).map_err(py_err_msg)?;
+        let who = acting_player(&self.state);
+        let legal = legal_actions(&self.db, &self.state);
+        let mut out = Vec::new();
+        net.logits(&self.db, &self.state, who, last, &legal, &mut out);
+        Ok(out)
+    }
+
     /// Apply a NeutralAction dict. Optional `rng` is that action line's pick
     /// array (`docs/trace-format.md`) — used to replay committed traces.
     #[pyo3(signature = (action, rng = None))]
@@ -426,6 +439,9 @@ impl PyGame {
                 }
                 if let Some(v) = explain_json.get("plans") {
                     payload["plans"] = v.clone();
+                }
+                if let Some(v) = explain_json.get("drawn") {
+                    payload["drawn"] = v.clone();
                 }
                 value_to_py(py, &payload)
             }
@@ -758,6 +774,9 @@ impl PyBot {
                 if let Some(v) = explain_json.get("plans") {
                     payload["plans"] = v.clone();
                 }
+                if let Some(v) = explain_json.get("drawn") {
+                    payload["drawn"] = v.clone();
+                }
                 value_to_py(py, &payload)
             }
             other => {
@@ -857,4 +876,20 @@ pub fn play_random<'py>(
             "first": result.first.as_str(),
         }),
     )
+}
+
+thread_local! {
+    static PNET_CACHE: RefCell<HashMap<String, Arc<PolicyNet>>> = RefCell::new(HashMap::new());
+}
+
+fn load_policy_net(path: &str) -> Result<Arc<PolicyNet>, String> {
+    PNET_CACHE.with(|c| {
+        let mut m = c.borrow_mut();
+        if let Some(n) = m.get(path) {
+            return Ok(n.clone());
+        }
+        let n = PolicyNet::load(path)?;
+        m.insert(path.to_string(), n.clone());
+        Ok(n)
+    })
 }

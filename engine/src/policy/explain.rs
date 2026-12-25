@@ -31,10 +31,12 @@ pub enum ChoosePath {
     /// Search entered but no `(root, candidate)` pair scored (e.g. the
     /// consensus-lethal check spent the entire node cap).
     Unscored,
+    /// Policy-network turn search (`pnet=`).
+    Drawn,
 }
 
 impl ChoosePath {
-    /// Stable code for replay archives: declaration order `0` … `9`.
+    /// Stable code for replay archives: declaration order `0` … `10`.
     pub fn code(self) -> u8 {
         match self {
             Self::SingleLegal => 0,
@@ -47,6 +49,7 @@ impl ChoosePath {
             Self::HoldbackResample => 7,
             Self::Search => 8,
             Self::Unscored => 9,
+            Self::Drawn => 10,
         }
     }
 }
@@ -259,6 +262,18 @@ pub struct ExplainRecord {
     /// `plans>`0: follow / look summary for this decision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plans: Option<PlansExplain>,
+    /// `pnet=` drawn-turn search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn: Option<DrawnExplain>,
+}
+
+/// `pnet=` explain payload.
+#[derive(Debug, Clone, Serialize)]
+pub struct DrawnExplain {
+    pub n: u32,
+    pub positions: u32,
+    pub value: f32,
+    pub line: Vec<NeutralAction>,
 }
 
 fn is_zero_u32(v: &u32) -> bool {
@@ -379,6 +394,7 @@ impl ExplainRecord {
             mull: None,
             endpts: None,
             plans: None,
+            drawn: None,
         }
     }
 }

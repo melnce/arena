@@ -1602,6 +1602,17 @@ pub struct H0 {
     /// Test sabotage: scan for a matching view key by advancing `step_ix`, so a
     /// miss empties the remaining plan instead of carrying it. Not in `spec()`.
     pub plans_sabotage_eat_unmatched: bool,
+    /// Policy network (`pnet=`). Turns on the drawn-turn search.
+    pub pnet: Option<Arc<super::pnet::PolicyNet>>,
+    /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
+    pub pnet_path: Option<String>,
+    /// Turns drawn (`pk=`; default 24).
+    pub pk: u32,
+    /// Softmax temperature (`ptemp=`; default 1).
+    pub ptemp: f32,
+    /// Context card of the last play / evolve / engage / fuse this own turn.
+    /// Reset at the start of [`play_quick_turn`]. Not in `spec()`.
+    pub pnet_last: u32,
 }
 
 impl Default for H0 {
@@ -1748,6 +1759,11 @@ impl Default for H0 {
             plans_sabotage_illegal_ends: false,
             plans_sabotage_same_hand: false,
             plans_sabotage_eat_unmatched: false,
+            pnet: None,
+            pnet_path: None,
+            pk: 24,
+            ptemp: 1.0,
+            pnet_last: 0,
         }
     }
 }
@@ -1886,6 +1902,50 @@ impl H0 {
         }
     }
 
+    /// Finished-turn score for a `pnet` walk: win/loss infinity, else static + own mix (`v = 0`).
+    pub(crate) fn pnet_turn_value(
+        &self,
+        db: &CardDb,
+        origin: &State,
+        state: &State,
+        me: PlayerId,
+    ) -> f32 {
+        if let Some(w) = state.winner {
+            return if w == me {
+                f32::INFINITY
+            } else {
+                f32::NEG_INFINITY
+            };
+        }
+        let Some(table) = self.endpts.as_ref() else {
+            return 0.0;
+        };
+        let root_vocab = self.root_vocab(origin);
+        let eval = self.evaluator(db, &root_vocab);
+        let p = eval.mix_phase(state, me);
+        let s = if table.has_mix() && table.mix_needs_static(p) {
+            eval.mix_static_s(state, me)
+        } else {
+            0.0
+        };
+        let u = if table.mix_own(p) != 0.0 {
+            eval.mix_own_u(state, me)
+        } else {
+            0.0
+        };
+        let pts = match self.endpts_lists.as_ref() {
+            Some(lists) => table.points_with_lists(db, state, me, self.endpts_opts, lists),
+            None => table.points_opts(db, state, me, self.endpts_opts),
+        };
+        let base = if self.endpts_use_base {
+            self.endpts_base
+        } else {
+            0.0
+        };
+        let mixed = table.mix_line(p, 0.0, s, u, pts - base);
+        clamp_open_wv(mixed as f32, self.wv)
+    }
+
     /// Direct `opponent_value` / outside calls: do not subtract a decision base.
     pub fn clear_endpts_base(&mut self) {
         self.endpts_base = 0.0;
@@ -1991,7 +2051,7 @@ impl H0 {
         }
     }
 
-    fn turn_stable_worlds(&self) -> bool {
+    pub(crate) fn turn_stable_worlds(&self) -> bool {
         self.wseed == Wseed::Turn || self.wbase.is_some()
     }
 
@@ -2052,7 +2112,7 @@ impl H0 {
         })
     }
 
-    fn root_world_seeds(
+    pub(crate) fn root_world_seeds(
         &mut self,
         state: &State,
         me: PlayerId,
@@ -2282,6 +2342,9 @@ impl Policy for H0 {
         legal: &[Action],
         rng: &mut Xoshiro256ss,
     ) -> usize {
+        if self.pnet.is_some() {
+            return psearch::choose(self, db, state, legal, rng);
+        }
         self::job::choose_sync(self, db, state, legal, rng)
     }
 
@@ -2294,11 +2357,14 @@ impl Policy for H0 {
     }
 }
 
+#[path = "psearch.rs"]
+mod psearch;
+
 #[path = "job.rs"]
 pub mod job;
 
 impl H0 {
-    fn choose_mulligan(
+    pub(crate) fn choose_mulligan(
         &mut self,
         db: &CardDb,
         state: &State,
@@ -2578,7 +2644,7 @@ fn mulligan_leaf(
     chosen
 }
 
-fn useful_action(state: &State, me: PlayerId, a: &Action, bpp1: u32, bpp2: u32) -> bool {
+pub(crate) fn useful_action(state: &State, me: PlayerId, a: &Action, bpp1: u32, bpp2: u32) -> bool {
     match a {
         // Activate only — never cancel an unspent orb.
         Action::BonusPp => {
@@ -3104,7 +3170,7 @@ fn try_take_kill_parallel(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn try_take_kill(
+pub(crate) fn try_take_kill(
     db: &CardDb,
     roots: &[State],
     legal: &[Action],

@@ -64,6 +64,8 @@ pub use limits::{MAX_ACTIONS, MAX_TURNS};
 pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
 #[doc(hidden)]
 pub use policy::{accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar};
+#[doc(hidden)]
+pub use policy::random_policy_json;
 pub use policy::{
     action_plays_printed_one, action_plays_thestae, builtin_endpts, builtin_endpts_quick,
     builtin_endpts_quick_v3, builtin_endpts_v2, builtin_endpts_v4, builtin_mullcards,
@@ -78,12 +80,15 @@ pub use policy::{
     world_skip, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, EndptsOpts,
     EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome,
     KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode, MulliganTable,
-    NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample, SkippedAmount, ValueNet,
+    ActionRow, DrawnExplain, NeedsTable, NetArch, Policy, PolicyNet, PvEnd, PvLeaf, Random,
+    Recorder, Sample,
+    SkippedAmount, ValueNet,
     ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops, BUILTIN_ENDPTS_NAME,
     BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V2_NAME,
     BUILTIN_ENDPTS_V4_NAME, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V3_NAME,
     BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
-    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC,
+    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_POLICY_NAME, BUILTIN_QUICK_NAME,
+    BUILTIN_QUICK_SPEC,
     BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC, BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC,
     BUILTIN_QUICK_V4_NAME, BUILTIN_QUICK_V4_SPEC, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V108_NAME,
     H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
