@@ -13,12 +13,12 @@ use arena_engine::{
     deal_round_world, decode_engine_action, endpts_phase, from_neutral, hash, kill_det, kill_roll,
     legal_actions, load_endpts, mix_seed, new_game, own_part, own_word, pack_end, plan_end_value,
     planadapt_seed, planadapt_split, plans_look_world, play_quick_turn, policy_rng,
-    rounds_look_world, score_continuation, score_half_turn, take_count_look_adapted_calls,
-    to_neutral, unpack_end, world, Action, AnyPolicy, AttackTarget, CardDb, CardId, EndptsTable,
-    First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction, Phase, PlanPair, PlansHost,
-    PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome, BUILTIN_QUICK_NAME,
-    BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, END_WORLD, H0, MAX_ACTIONS, MAX_TURNS,
-    PLANADAPT_LOOK_SALT, ROUND_CLIP,
+    random_policy_json, rounds_look_world, score_continuation, score_half_turn,
+    take_count_look_adapted_calls, to_neutral, unpack_end, world, Action, AnyPolicy, AttackTarget,
+    CardDb, CardId, EndptsTable, First, FirstLegal, GameConfig, H0Job, JobStep, NeutralAction,
+    Phase, PlanPair, PlansHost, PlansHostOutcome, PlayerId, Policy, Slot, State, WorldOutcome,
+    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V3_NAME, END_WORLD, H0, MAX_ACTIONS,
+    MAX_TURNS, PLANADAPT_LOOK_SALT, ROUND_CLIP,
 };
 use serde_json::Value;
 
@@ -5081,6 +5081,50 @@ fn roundavg_end_threads_job_agree() {
     assert!(n >= 8, "need 8 positions, got {n}");
     assert!(bonus, "need a bonus-point position among the eight");
     assert!(var_lines, "need a planvar line among the eight");
+}
+
+fn write_pnet_roundbot() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("arena-end-pnet-{}", std::process::id()));
+    let _ = fs::create_dir_all(&dir);
+    let model = dir.join("tiny.json");
+    fs::write(&model, random_policy_json(1, 16, 8, 12, 10, 6, 32, 4)).expect("write pnet");
+    let bot = dir.join("quick.txt");
+    let spec = format!(
+        "h0:k=1,pnet={},endpts=h0-endpts-quick-v3,pk=1,tkill=0",
+        model.display()
+    );
+    fs::write(&bot, spec).expect("write roundbot");
+    bot
+}
+
+/// End stage with a `pnet` quick bot (`endnodes` only sets `node_cap`, so it is a no-op).
+#[test]
+fn end_stage_pnet_roundbot_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_cases(&db, 16);
+    let bot = write_pnet_roundbot();
+    let spec = format!(
+        "{LOOK_BASE},rounds=2,roundw=8,roundp=8,roundin=12,roundbot={},endw=16,endnodes=16",
+        bot.display()
+    );
+    let mut h = parse_h0(&spec);
+    assert_eq!(h.endw, 16);
+    assert_eq!(h.endnodes, 16);
+    let quick = h.take_nested_roundbot().expect("roundbot");
+    assert!(quick.pnet.is_some(), "roundbot should load pnet");
+    let case = cases
+        .iter()
+        .find(|c| {
+            if matches!(c.state.phase, Phase::Mulligan { .. }) {
+                return false;
+            }
+            decide(&spec, &db, c, false, 1).stats.rounds_end_games > 0
+        })
+        .expect("recorded position with end-stage games");
+    let native = play_own_turn_indices(&spec, &db, &case.state, case.seed, None);
+    assert!(!native.is_empty(), "{} empty native", case.label);
+    let job = play_own_turn_indices(&spec, &db, &case.state, case.seed, Some(1));
+    assert_eq!(job, native, "{} job vs native", case.label);
 }
 
 #[cfg_attr(debug_assertions, ignore = "release: x32 job sabotage")]

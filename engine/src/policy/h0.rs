@@ -1613,6 +1613,7 @@ pub struct H0 {
     /// Prior spread of a difference of two results in one world. Default 50.
     pub endsd: f32,
     /// `nodes=` of the quick bot after the first `2*rounds-1` half-turns (`0` = as in `roundbot`).
+    /// Changes only `node_cap`, so it does nothing when the race's quick bot is a `pnet` bot.
     pub endnodes: u32,
     /// Half-turns after which a still-going game is judged by the networks. Default 40.
     pub endcap: u32,
