@@ -1,0 +1,51 @@
+/* A card as a line of text, its picture fading in behind the words. */
+.strip {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(0.5 * var(--u));
+  background: rgb(20 24 28 / 0.78);
+}
+.strip-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: 70%;
+  object-fit: cover;
+  overflow: hidden;
+  opacity: 0.55;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 70%);
+  mask: linear-gradient(90deg, transparent, #000 70%);
+}
+/* The faces are a third of the way down the card. */
+.strip-art > img {
+  position: absolute;
+  top: 50%;
+  left: -20%;
+  width: 140%;
+  translate: 0 -36%;
+}
+.strip[data-read],
+.card-name {
+  cursor: help;
+}
+
+/* A move of the log or the review. */
+.move {
+  padding: calc(0.45 * var(--u)) calc(0.9 * var(--u)) calc(0.5 * var(--u));
+  line-height: 1.15;
+}
+.move[data-marked] {
+  box-shadow: inset calc(0.45 * var(--u)) 0 0 var(--brass);
+}
+.move b,
+.move-what {
+  position: relative;
+  display: block;
+}
+.move-what {
+  font-size: var(--text-s);
+  color: var(--bone-2);
+}
+.move-what .card-name {
+  color: var(--bone);
+}

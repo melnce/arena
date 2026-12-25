@@ -1,24 +1,29 @@
 /** "Review my turns" after a game against the bot: the opening hand, then turn by turn. */
+import { makeGameFromLog } from "../../../src/review-driver.ts";
 import {
   abortReview,
   clearReviewCache,
   reviewUiSnapshot,
   startReview,
+  type ReviewRowView,
   type ReviewUiState,
 } from "../../../src/review-session.ts";
 import { HISTORY_LIMIT, toPositionLog, type Session } from "../../../src/session.ts";
 import type { PositionLog } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
-import type { MulliganReview } from "../model/review.ts";
+import { lineOfPlay } from "../model/log.ts";
+import { compareLines, type MulliganReview, type TurnReview, type TwoLines } from "../model/review.ts";
 import { reviewMulligan, type Effort } from "./mulligan-review.ts";
 
 const NOTHING_YET = { mulligan: null, turns: null, opened: null };
+
+type Turns = Omit<ReviewUiState, "rows"> & { rows: TurnReview[] };
 
 export class Review {
   readonly state = createStore<{
     open: boolean;
     mulligan: MulliganReview | null;
-    turns: ReviewUiState | null;
+    turns: Turns | null;
     /** The turn last put on the table from this list. */
     opened: number | null;
   }>({ open: false, ...NOTHING_YET });
@@ -32,6 +37,8 @@ export class Review {
   private reviewed = "";
   /** Changes when the work in progress is no longer wanted. */
   private run = 0;
+  /** Both lines of each turn looked at so far. */
+  private readonly lines = new Map<number, TwoLines>();
 
   async open(session: Session): Promise<void> {
     // Taken back and played on, it is another game, even with as many actions as before.
@@ -40,7 +47,8 @@ export class Review {
     this.subject = session;
     this.reviewed = game;
     const run = ++this.run;
-    this.state.set({ open: true, turns: reviewUiSnapshot() });
+    const known = reviewUiSnapshot();
+    this.state.set({ open: true, turns: known && this.withLines(session, known) });
     if (this.state.get().mulligan?.cost == null) {
       for await (const mulligan of reviewMulligan(session, this.effort)) {
         if (run !== this.run) return;
@@ -49,8 +57,26 @@ export class Review {
     }
     if (run !== this.run) return;
     await startReview(session, (turns) => {
-      if (this.state.get().open) this.state.set({ turns });
+      if (this.state.get().open) this.state.set({ turns: this.withLines(session, turns) });
     });
+  }
+
+  private withLines(session: Session, turns: ReviewUiState): Turns {
+    return { ...turns, rows: turns.rows.map((row) => ({ ...row, ...this.linesOf(session, row) })) };
+  }
+
+  private linesOf({ cfg, actions }: Session, { turn, startAt, hisSteps, botActions }: ReviewRowView): TwoLines {
+    const known = this.lines.get(turn);
+    if (known) return known;
+    const [deckA, deckB] = [JSON.stringify(cfg.deckA), JSON.stringify(cfg.deckB)];
+    const game = makeGameFromLog(cfg.seed.toString(), deckA, deckB, cfg.first, actions, startAt);
+    try {
+      const lines = compareLines(lineOfPlay(game, hisSteps), lineOfPlay(game, botActions));
+      this.lines.set(turn, lines);
+      return lines;
+    } finally {
+      game.free();
+    }
   }
 
   /** Stops the work in progress; finished turns are kept for the next look. */
@@ -64,6 +90,7 @@ export class Review {
   clear(): void {
     this.run += 1;
     clearReviewCache();
+    this.lines.clear();
     this.subject = null;
     this.state.set({ open: false, ...NOTHING_YET });
   }

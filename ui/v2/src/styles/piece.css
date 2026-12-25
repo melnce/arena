@@ -6,7 +6,6 @@
   cursor: pointer;
   --frame: var(--brass);
   --frame-width: 3.2;
-  animation: piece-in 0.22s ease-out;
 }
 .piece[data-kind="amulet"] {
   --frame: #aab4bd;

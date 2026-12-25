@@ -56,6 +56,7 @@ const ICON = {
   shadows: "M12 3c1 4 6 5 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3 0-6 2-9z",
   swap: "M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8",
   copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  down: "M12 5v13M6 12l6 6 6-6",
   check: "M5 13l4 4L19 7",
 } as const;
 

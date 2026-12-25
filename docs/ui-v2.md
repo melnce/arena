@@ -19,10 +19,10 @@ Each layer knows only the ones above it in this list.
 
 | Folder (`ui/v2/src`) | Holds | Rule |
 |---|---|---|
-| `lib/` | a 30-line store, safe `localStorage`, memo | no game words |
-| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch | pure functions, no page access |
-| `app/` | `match.ts` (session, history, bot loop, watching), settings, decks, positions, review, the PC bot server | no drawing |
-| `view/` | Preact components, one per part of the table | gets a view model, shows it, puts state on `data-*` attributes |
+| `lib/` | a 30-line store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment) | no game words |
+| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was | pure functions, no page access |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), settings, decks, positions, review, the PC bot server | no drawing |
+| `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
 
@@ -41,6 +41,38 @@ the rules in this section; it fails when one is broken.
 - Sizes hang on `--u`, one hundred-and-sixtieth of the window's width or one ninetieth of its height,
   whichever is smaller. Change `--piece-h`, `--card-h` and `--dial` to change proportions.
 - The floor takes its colours from the two decks' crafts (`data-craft`), its middle line from `--split`.
+
+## How a move is shown
+
+The match never waits for the screen. `match.state` is where the match is; `playback.shown` is what the table
+shows of it, and everything on screen reads that. A bot may have ended its turn while its second move is still
+being shown.
+
+1. `Match` announces each change together with the moves that led there (`via`), or without any when it jumps:
+   a new match, a step back, a loaded position.
+2. `Playback` lines the bot's moves up and shows one at a time. Your own moves are cut short by your next press.
+   Anything without a move behind it (Undo, another tab) ends what is being shown and jumps.
+3. `readMove` and `readScene` turn the engine's action and events into cards: who acts, who is hit and when, who
+   dies. The events name places, and a field closes up as soon as a card leaves it, so `scene.ts` follows who
+   stands where. Going back to the hand and an amulet that runs out have no event of their own.
+4. `Stage` makes the move on the table as it was, lets the table change, and then moves everything from where it
+   was to where it is now. The table itself is always the real one: an animation only bends it for a moment, and
+   a `Take` undoes whatever is left of it when it ends, however it ends.
+
+Moves of others are told: the card is held up in the left column (over the dial on an upright screen), an arrow
+goes to the target, red for an attack and blue for an effect. Your own moves are only done. "Animations" in the
+settings: slow, normal, fast, or off; off is where a device that asks for less motion starts. When the bot has
+finished its turn before you have seen all of it, the dial says "Skip". For 0.4 s after that End turn takes no
+press, so a late one does not end your turn.
+
+`readMove` is also what the log and the review are written from, so all three name the same cards.
+
+## The log
+
+Every move of the match, one strip each, in the left column. It stays at the latest move until it is scrolled
+back, by wheel or finger; then it keeps its place and an arrow button leads to the latest move. What the bot
+picks or fuses in its hand is told without names. A card named in a list (here, in the review, in the battle
+log) has `data-read`; inside `data-reads-aside` its text opens beside the name.
 
 ## What a card shows
 
@@ -73,6 +105,9 @@ only for a card that has them).
 at any time or from the result if the replayed turn is played to the end. When your opening hand is played
 again, the bot swaps what it swapped in the match.
 
+Each turn is told move by move with the strips of the log, yours beside the bot's. A gold edge marks what only
+one of the two lines has at that place (`compareLines`).
+
 The turns are valued by the review both clients share (`ui/src/review-session.ts`), the opening hand by
 `app/mulligan-review.ts`: up to 400 deals, each played on to your fourth turn with your swap and with the
 bot's. The points the bot itself chooses its swap by are no measure of the cost. Checked on 25 December
@@ -89,6 +124,7 @@ the results (chi-square 40 for 48 swaps), those points do not (344, about seven 
 | Attack, evolve | drag to the target, or click both | drag, or tap both |
 | Engage | click or right click | tap |
 | Read | point at it | hold it, or tap something that has no action |
+| Read a card named in the log or the review | point at its name | tap or hold its name |
 
 Two browser habits are handled in `pointer.ts` and covered by tests: Chrome swallows the tap that
 follows a quick drag unless `touchmove` is cancelled, and the click that follows a tap would land on
@@ -97,8 +133,11 @@ whatever the tap has just opened.
 ## Tests
 
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the
-way to one of its decisions and back. `v2-play` plays whole matches with real mouse and touch input at
-four screen sizes and compares the position with the engine after every move. `v2-match` also lays out the
+way to one of its decisions and back. `v2-scene` holds what is read from the events against the engine over whole
+matches, `v2-log` the names in the log, its scrolling and reading. `v2-playback` watches a whole match move by
+move and checks that nothing stays behind, then what you can do meanwhile. `v2-play` plays whole matches with
+real mouse and touch input at four screen sizes, animations on, and compares the position with the engine after
+every move. The others run without animations (`openTable`). `v2-match` also lays out the
 fullest table the rules allow on eight screens, from a small upright phone to a wide desktop, and names
 anything that leaves the screen or covers something else.
 `window.__arena2` (`app/debug.ts`) is the hook they use.
@@ -107,7 +146,7 @@ anything that leaves the screen or covers something else.
 
 - The seat choice. You are always at the bottom, and "First turn" decides who starts.
 - The switch that starts a watched match paused. The dial pauses it.
-- Costs and spellboost counts on cards that already lie on the field, and the flash of a cast spell.
+- Costs and spellboost counts on cards that already lie on the field.
 - Shadows for every craft. The fourth count is the one the craft's own cards ask about: Combo for
   Forestcraft, Rally for Swordcraft, Shadows for Abysscraft.
 

@@ -16,7 +16,6 @@
   z-index: var(--i);
   cursor: pointer;
   transition: translate 0.12s ease-out;
-  animation: card-in 0.24s ease-out;
 }
 .card + .card {
   margin-left: calc(var(--step) - var(--card-w));

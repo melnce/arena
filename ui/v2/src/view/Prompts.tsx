@@ -8,12 +8,12 @@ import { Icon } from "./glyphs.tsx";
 import { CardFace } from "./Hand.tsx";
 
 export function PromptRibbon({ prompt, side }: { prompt: Prompt; side: "top" | "bottom" }) {
-  const { match } = useApp();
+  const { match, shown } = useApp();
   return (
     <div class="ribbon" role="status" data-place={prompt.place} data-side={side}>
       <span class="ribbon-text">{prompt.text}</span>
       {prompt.confirm && (
-        <button type="button" class="button button--go" onClick={() => match.act(match.state.get().touch?.confirm)}>
+        <button type="button" class="button button--go" onClick={() => match.act(shown.get().touch?.confirm)}>
           {prompt.confirm}
         </button>
       )}
@@ -32,7 +32,7 @@ export function PromptRibbon({ prompt, side }: { prompt: Prompt; side: "top" | "
 }
 
 export function Choice({ dialog }: { dialog: ChoiceDialog }) {
-  const { match } = useApp();
+  const { match, shown } = useApp();
   const cards = dialog.options.every((o) => "card" in o);
   return (
     <div class="dialog" data-choice={cards ? "cards" : "effects"} role="dialog" aria-label={dialog.title}>
@@ -53,7 +53,7 @@ export function Choice({ dialog }: { dialog: ChoiceDialog }) {
         </div>
         <div class="dialog-actions">
           {dialog.confirm && (
-            <button type="button" class="button button--go" onClick={() => match.act(match.state.get().touch?.confirm)}>
+            <button type="button" class="button button--go" onClick={() => match.act(shown.get().touch?.confirm)}>
               {dialog.confirm}
             </button>
           )}
@@ -67,8 +67,8 @@ export function Choice({ dialog }: { dialog: ChoiceDialog }) {
 }
 
 export function OpeningHand({ mulligan }: { mulligan: NonNullable<TableView["mulligan"]> }) {
-  const { match } = useApp();
-  const canUndo = useStore(match.state, (s) => s.canUndo && !s.replaying);
+  const { match, shown } = useApp();
+  const canUndo = useStore(shown, (s) => s.canUndo && !s.replaying);
   const { hand, swaps, goesFirst, name } = mulligan;
   return (
     <div class="dialog dialog--hand" role="dialog" aria-label="Opening hand">

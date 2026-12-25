@@ -18,7 +18,7 @@ const LONG_PRESS_MS = 400;
 /** How far beside a target a drop still counts, as a share of its larger side. */
 const MAGNET = 0.45;
 /** Lists and texts that scroll under a finger. */
-const SCROLLS = ".reader-text, .dialog, .sheet";
+const SCROLLS = ".reader-text, .feed ol, .dialog, .sheet";
 
 type Press = {
   id: number;
@@ -32,33 +32,38 @@ type Press = {
   timer: number;
   /** This finger closed a pinned card text by going down. */
   closing: boolean;
+  /** The text it closed. */
+  closed: Focus;
   /** Held long enough to open the card text. */
   read: boolean;
   drag: "card" | "aim" | null;
 };
 
 export function bindPointer(root: HTMLElement, app: App): void {
-  const { match, screen } = app;
+  const { match, screen, shown, playback, stage } = app;
   const layer = new DragLayer();
   let press: Press | null = null;
   /** The last press was dealt with when it went up; the click that follows it is not a second one. */
   let handled = false;
   let hoverTimer = 0;
+  /** Where the mouse last moved to. */
+  let mouse = { x: NaN, y: NaN };
 
-  const touchMap = () => match.state.get().touch;
+  const touchMap = () => shown.get().touch;
   const readable = (target: EventTarget | null) =>
     target instanceof Element ? target.closest<HTMLElement>("[data-ref], [data-read]") : null;
 
   function read(el: HTMLElement | null, pinned: boolean): void {
     const focus = el && focusOf(el);
-    screen.set(focus ? { focus, focusPinned: pinned } : NOTHING_READ);
+    const listed = el?.dataset.read != null && el.closest("[data-reads-aside]") != null;
+    screen.set(focus ? { focus, focusPinned: pinned, beside: listed ? el.getBoundingClientRect() : null } : NOTHING_READ);
   }
 
-  function focusOf({ dataset }: HTMLElement): Focus {
-    if (dataset.read) return { card: dataset.read };
-    const { snap } = match.state.get();
-    const ref = dataset.ref!;
-    const who = snap && occupant(snap, ref);
+  function focusOf({ dataset: { read, ref } }: HTMLElement): Focus {
+    if (read) return { card: read };
+    const { snap } = shown.get();
+    // A card on its way out has given its name up.
+    const who = ref && snap && occupant(snap, ref);
     return who ? { ref, occupant: who } : null;
   }
 
@@ -69,8 +74,11 @@ export function bindPointer(root: HTMLElement, app: App): void {
     if (e.button !== 0 || press) return;
     const el = readable(e.target);
     const touch = e.pointerType !== "mouse";
-    const closing = screen.get().focusPinned && !(e.target as Element).closest(".reader");
+    const { focus, focusPinned } = screen.get();
+    const closing = focusPinned && !(e.target as Element).closest(".reader");
     if (closing) read(null, false);
+    // The table may still be showing your last move. What is under the finger keeps its element, not its place.
+    playback.makeWay();
     press = {
       id: e.pointerId,
       touch,
@@ -80,6 +88,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
       y: e.clientY,
       timer: 0,
       closing: closing && touch,
+      closed: closing ? focus : null,
       read: false,
       drag: null,
     };
@@ -94,6 +103,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
   });
 
   window.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse") mouse = { x: e.clientX, y: e.clientY };
     if (!press || e.pointerId !== press.id) return;
     if (!press.drag) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_PX) return;
@@ -117,9 +127,10 @@ export function bindPointer(root: HTMLElement, app: App): void {
   window.addEventListener("pointerup", (e) => {
     if (!press || e.pointerId !== press.id) return;
     const done = press;
+    const lifted = layer.card;
     endPress();
     let took = done.drag != null || done.read;
-    if (done.drag) drop(done, e.clientX, e.clientY);
+    if (done.drag) drop(done, e.clientX, e.clientY, lifted);
     else if (!done.read && Math.hypot(e.clientX - done.x, e.clientY - done.y) < DRAG_PX * 2) {
       took = tap(done, e.target) || (done.closing && done.el != null);
     }
@@ -156,7 +167,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
 
   function beginDrag(p: Press): boolean {
     const map = touchMap();
-    if (!p.ref || !p.el || !map || !match.humanMayAct) return false;
+    if (!p.ref || !p.el || !map || !playback.mayAct) return false;
     if (map.aim.has(p.ref)) {
       p.drag = "aim";
       match.aim(p.ref);
@@ -172,7 +183,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
     return true;
   }
 
-  function drop(p: Press, x: number, y: number): void {
+  function drop(p: Press, x: number, y: number, lifted: DOMRect | null): void {
     const ref = p.ref!;
     if (p.drag === "aim") {
       const target = aimedAt(ref, x, y);
@@ -184,6 +195,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
     const overHand = document
       .elementsFromPoint(x, y)
       .some((el) => el instanceof HTMLElement && el.dataset.handOf === parseRef(ref).player);
+    stage.letGo = lifted;
     match.act(overHand ? map?.fuse.get(ref) : map?.play.get(ref));
   }
 
@@ -208,9 +220,9 @@ export function bindPointer(root: HTMLElement, app: App): void {
 
   /** True when the tap was dealt with here; a tap on a button is left to the button. */
   function tap(p: Press, target: EventTarget | null): boolean {
-    const { aiming, touch: map } = match.state.get();
+    const { aiming, touch: map } = shown.get();
     if (!map) return false;
-    const ref = match.humanMayAct && p.ref ? p.ref : "";
+    const ref = playback.mayAct && p.ref ? p.ref : "";
     const action = aiming
       ? map.aim.get(aiming)?.get(ref)
       : (map.choose.get(ref) ?? map.fuse.get(ref) ?? map.play.get(ref) ?? map.engage.get(ref));
@@ -226,9 +238,9 @@ export function bindPointer(root: HTMLElement, app: App): void {
       if (!p.closing) match.aim(null);
       return true;
     }
-    // Nothing to do with it: on a touch screen a tap then explains it.
-    if (!p.touch || !p.el || p.el.closest(".dialog")) return false;
-    read(p.el, true);
+    // Nothing to do with it: on a touch screen a tap then explains it, and the next one puts that away.
+    if (!p.touch || !p.el || p.el.closest("button")) return false;
+    if (JSON.stringify(focusOf(p.el)) !== JSON.stringify(p.closed)) read(p.el, true);
     return true;
   }
 
@@ -236,7 +248,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
     const el = readable(e.target);
     if (!el && !(e.target as Element).closest(".table")) return;
     e.preventDefault();
-    if (press?.touch || !match.humanMayAct) return;
+    if (press?.touch || !playback.mayAct) return;
     const map = touchMap();
     const ref = el?.dataset.ref ?? "";
     match.act(map?.play.get(ref) ?? map?.engage.get(ref));
@@ -259,6 +271,8 @@ export function bindPointer(root: HTMLElement, app: App): void {
     const el = readable(e.target);
     clearTimeout(hoverTimer);
     const reading = screen.get().focus != null;
+    // A card that lands or scrolls under a resting mouse has not been asked for.
+    if (!reading && e.clientX === mouse.x && e.clientY === mouse.y) return;
     if (el) hoverTimer = window.setTimeout(() => read(el, false), reading ? 0 : 70);
     else if (reading && !(e.target as Element).closest(".reader")) {
       hoverTimer = window.setTimeout(() => read(null, false), 140);

@@ -39,19 +39,6 @@
   padding: 0 14px;
   border-radius: 7px;
 }
-/* A card read from a list opens beside the sheet. */
-.sheet-scrim ~ .reader {
-  position: fixed;
-  z-index: 80;
-  top: 20px;
-  left: calc(min(max(400px, calc(58 * var(--u))), 94vw) + 20px);
-  width: 260px;
-  max-height: calc(100dvh - 40px);
-}
-.sheet-scrim ~ .feed {
-  display: none;
-}
-
 .group {
   display: grid;
   justify-items: start;

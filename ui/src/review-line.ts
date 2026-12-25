@@ -2,12 +2,14 @@
 
 import { lookupText } from "./catalog.ts";
 import type { Game as WasmGame } from "../pkg/arena_wasm.js";
-import type {
-  FullState,
-  HandCardInfo,
-  ModeChoiceInfo,
-  NeutralAction,
-  PlayerId,
+import {
+  isReseedStep,
+  type FullState,
+  type HandCardInfo,
+  type LogStep,
+  type ModeChoiceInfo,
+  type NeutralAction,
+  type PlayerId,
 } from "./types.ts";
 
 export type LineSnap = {
@@ -247,13 +249,19 @@ export function lineTextFromSnaps(actions: NeutralAction[], snaps: LineSnap[]): 
   return parts.join(", ");
 }
 
-export function lineTextOnGame(game: WasmGame, actions: NeutralAction[]): string {
+export function lineTextOnGame(game: WasmGame, steps: LogStep[]): string {
   const g = game.clone();
   try {
+    const actions: NeutralAction[] = [];
     const snaps: LineSnap[] = [];
-    for (const act of actions) {
+    for (const step of steps) {
+      if (isReseedStep(step)) {
+        g.reseed(String(step.reseed));
+        continue;
+      }
+      actions.push(step);
       snaps.push(snapFromGame(g));
-      g.apply(JSON.stringify(act));
+      g.apply(JSON.stringify(step));
     }
     return lineTextFromSnaps(actions, snaps);
   } finally {

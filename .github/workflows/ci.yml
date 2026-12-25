@@ -263,8 +263,8 @@ jobs:
 
   ui:
     runs-on: ubuntu-24.04
-    # 29.5 min measured on 2026-12-24 (PR #261); two-thirds rule
-    timeout-minutes: 45
+    # 43 min measured on 2026-12-25 (PR #270), about 3 more for the tests of the moves; two-thirds rule
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
 

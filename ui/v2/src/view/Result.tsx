@@ -7,9 +7,9 @@ import { BackToReview } from "./Review.tsx";
 
 export function Result({ outcome }: { outcome: Outcome }) {
   const app = useApp();
-  const { match, review } = app;
+  const { match, shown, review } = app;
   const [open, setOpen] = useState(true);
-  const replaying = useStore(match.state, (s) => s.replaying);
+  const replaying = useStore(shown, (s) => s.replaying);
   const vsBot = match.session?.cfg.mode === "vs-bot";
   if (!open) {
     return (

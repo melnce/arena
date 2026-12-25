@@ -28,7 +28,7 @@ import {
   renamePosition,
   savePosition,
 } from "../app/positions.ts";
-import { botLevels, type Settings } from "../app/settings.ts";
+import { botLevels, type Animations, type Settings } from "../app/settings.ts";
 import { checkBotSpec } from "../app/custom-bot.ts";
 import { copyText } from "../lib/clipboard.ts";
 import { useStore } from "../lib/store.ts";
@@ -37,8 +37,8 @@ import { useApp } from "./context.ts";
 import { Sheet } from "./Sheet.tsx";
 
 export function SettingsPanel() {
-  const { match, screen } = useApp();
-  const inMatch = useStore(match.state, (s) => s.session != null);
+  const { shown, screen } = useApp();
+  const inMatch = useStore(shown, (s) => s.session != null);
   return (
     <Sheet title="Settings">
       {inMatch && <ThisMatch />}
@@ -48,6 +48,7 @@ export function SettingsPanel() {
       <Group title="Table">
         <Toggle name="hideBotHand" label="Hide the bot’s hand" note="Applies from the next match." />
         <Toggle name="flipToActive" label="Turn the table to the active player" note="When you play both sides." />
+        <Speed />
         <Toggle name="damageNumbers" label="Show damage and healing numbers" />
         <Toggle name="spotlight" label="Show the card the bot just played" />
         <Toggle name="turnPing" label="Chime when your turn starts" onOn={playTurnPing} />
@@ -92,9 +93,33 @@ function Toggle({ name, label, note, onOn }: { name: Flag; label: string; note?:
   );
 }
 
+const SPEEDS: Array<[Animations, string]> = [
+  ["slow", "Slow"],
+  ["normal", "Normal"],
+  ["fast", "Fast"],
+  ["off", "Off"],
+];
+
+function Speed() {
+  const { settings } = useApp();
+  const speed = useStore(settings, (s) => s.animations);
+  return (
+    <label class="field-row">
+      <span>Animations</span>
+      <select value={speed} onChange={(e) => settings.change({ animations: e.currentTarget.value as Animations })}>
+        {SPEEDS.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function ThisMatch() {
-  const { match, screen, toast } = useApp();
-  const session = useStore(match.state, (s) => s.session);
+  const { match, shown, screen, toast } = useApp();
+  const session = useStore(shown, (s) => s.session);
   if (!session) return null;
   const seed = session.cfg.seed.toString();
   return (
@@ -126,9 +151,9 @@ function ThisMatch() {
 }
 
 function BotChoice() {
-  const { match, settings } = useApp();
+  const { match, shown, settings } = useApp();
   const { bot, customSpec } = useStore(settings, (s) => s);
-  useStore(match.state, (s) => s.revision);
+  useStore(shown, (s) => s.revision);
   const session = match.session;
   const [draft, setDraft] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
@@ -181,9 +206,9 @@ function BotChoice() {
 }
 
 function Positions({ onLoad }: { onLoad(): void }) {
-  const { match, toast } = useApp();
+  const { match, shown, toast } = useApp();
   const list = useStore(positions, (s) => s.list);
-  const session = useStore(match.state, (s) => s.session);
+  const session = useStore(shown, (s) => s.session);
   const file = useRef<HTMLInputElement>(null);
   const load = (run: () => string | null) => {
     try {
@@ -254,9 +279,9 @@ function Positions({ onLoad }: { onLoad(): void }) {
 }
 
 function Engine() {
-  const { match, settings } = useApp();
+  const { match, shown, settings } = useApp();
   const cores = useStore(settings, (s) => s.botCores);
-  useStore(match.state, (s) => s.revision);
+  useStore(shown, (s) => s.revision);
   const bench = useRef<HTMLDivElement>(null);
   const { health, gameError } = match.server;
   const worker = botWorkerState().error;

@@ -18,6 +18,9 @@ import type { First, Mode } from "../../../src/types.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import { readKey, writeKey } from "../lib/storage.ts";
 
+/** How fast a move is shown. */
+export type Animations = "off" | "fast" | "normal" | "slow";
+
 export type Settings = {
   mode: Mode;
   /** Seat A: the player's deck against the bot, Blue in hotseat, the lower bot when watching. */
@@ -31,6 +34,7 @@ export type Settings = {
   watchSpeed: number;
   hideBotHand: boolean;
   flipToActive: boolean;
+  animations: Animations;
   damageNumbers: boolean;
   spotlight: boolean;
   turnPing: boolean;
@@ -102,6 +106,7 @@ const PERSIST: { [K in keyof Settings]: [key: string, write: (value: Settings[K]
   watchSpeed: ["svwb.watchSpeed", String],
   hideBotHand: ["arena2.hideBotHand", flag],
   flipToActive: ["svwb.activeOnBottom", flag],
+  animations: ["arena2.animations", String],
   damageNumbers: ["svwb.floatingCombatText", flag],
   spotlight: ["svwb.botPlaySpotlight", flag],
   turnPing: ["svwb.turnPing", flag],
@@ -124,6 +129,11 @@ export function createSettings(): Store<Settings> & { change(patch: Partial<Sett
     watchSpeed: speed >= 1 && speed <= 20 ? speed : 5,
     hideBotHand: bool("arena2.hideBotHand", true),
     flipToActive: bool("svwb.activeOnBottom", false),
+    animations: oneOf(
+      readKey("arena2.animations"),
+      ["off", "fast", "normal", "slow"],
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "normal",
+    ),
     damageNumbers: bool("svwb.floatingCombatText", true),
     spotlight: bool("svwb.botPlaySpotlight", true),
     turnPing: bool("svwb.turnPing", true),

@@ -1,30 +1,47 @@
-/** Left column: what a card does while you point at it, and below it what just happened. */
+/** Left column: what a card does while you point at it, and below it the match so far. */
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store.ts";
-import { isTurnLine, recentFeed } from "../model/feed.ts";
-import { read } from "../model/reader.ts";
+import { isTurnLine, matchLog } from "../model/log.ts";
+import { read, type Reading } from "../model/reader.ts";
 import { parseRef } from "../model/refs.ts";
 import { seatName } from "../model/table.ts";
 import type { TableView } from "../model/table.ts";
-import { CardImage, LineArt } from "./art.tsx";
+import { CardImage } from "./art.tsx";
 import { NOTHING_READ, useApp } from "./context.ts";
 import { Icon } from "./glyphs.tsx";
+import { MoveStrip } from "./MoveStrip.tsx";
 
-const FEED_LINES = 9;
-
-export function Reader({ table }: { table: TableView | null }) {
-  const { match, screen } = useApp();
-  const focus = useStore(screen, (s) => s.focus);
-  const pinned = useStore(screen, (s) => s.focusPinned);
-  const snap = useStore(match.state, (s) => s.snap);
+/** What lies on the table is read in the left column. */
+export function Reader({ table }: { table: TableView }) {
+  const { shown, screen } = useApp();
+  const { focus, beside } = useStore(screen, (s) => s);
+  const snap = useStore(shown, (s) => s.snap);
   const isHidden = (ref: string) => {
     const { zone, player } = parseRef(ref);
-    const seat = table?.top.seat === player ? table.top : table?.bottom;
-    return zone === "hand" && !!seat?.handHidden;
+    const seat = table.top.seat === player ? table.top : table.bottom;
+    return zone === "hand" && seat.handHidden;
   };
-  const reading = read(focus, snap, isHidden);
-  if (!reading) return null;
+  const reading = beside ? null : read(focus, snap, isHidden);
+  return reading && <Text key={reading.key} reading={reading} />;
+}
+
+/** What is named in a list is read right beside its name. */
+export function Aside() {
+  const { screen } = useApp();
+  const { focus, beside } = useStore(screen, (s) => s);
+  const reading = beside && read(focus, null, () => false);
+  return reading && <Text key={reading.key} reading={reading} at={beside} />;
+}
+
+function Text({ reading, at }: { reading: Reading; at?: DOMRect }) {
+  const { screen } = useApp();
+  const pinned = useStore(screen, (s) => s.focusPinned);
+  const el = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (at && el.current) placeBeside(el.current, at);
+  }, [at]);
   return (
-    <aside class="reader" key={reading.key} data-pinned={pinned || undefined}>
+    <aside ref={el} class="reader" data-beside={at ? "" : undefined} data-pinned={pinned || undefined}>
       {reading.card && <CardImage card={reading.card} evolved={reading.evolved} />}
       <div class="reader-text" dangerouslySetInnerHTML={{ __html: reading.html }} />
       {pinned && (
@@ -36,39 +53,65 @@ export function Reader({ table }: { table: TableView | null }) {
   );
 }
 
-export function Feed() {
-  const { match, screen } = useApp();
-  useStore(match.state, (s) => s.revision);
-  const spotlight = useStore(screen, (s) => s.spotlight);
-  const session = match.session;
-  if (!session) return null;
-  const lines = recentFeed(session, FEED_LINES);
+const GAP = 8;
+
+/** To the side with more room, or above or below where a screen is too narrow for that. Never over the name. */
+function placeBeside(el: HTMLElement, name: DOMRect): void {
+  const { offsetWidth: w, offsetHeight: h } = el;
+  const within = (at: number, size: number, room: number) => Math.max(GAP, Math.min(at, room - size - GAP));
+  const [left, right] = [name.left, innerWidth - name.right];
+  const aside = Math.max(left, right) >= w + 2 * GAP;
+  const x = !aside ? name.left : right >= left ? name.right + GAP : name.left - GAP - w;
+  const y = aside
+    ? name.top + name.height / 2 - h / 2
+    : innerHeight - name.bottom >= name.top
+      ? name.bottom + GAP
+      : name.top - GAP - h;
+  el.style.left = `${within(x, w, innerWidth)}px`;
+  el.style.top = `${within(y, h, innerHeight)}px`;
+}
+
+/** Everything played so far. It stays at the latest move until you scroll back. */
+export function Log() {
+  const { shown } = useApp();
+  const { session, played } = useStore(shown, (s) => s);
+  const list = useRef<HTMLOListElement>(null);
+  const [atEnd, setAtEnd] = useState(true);
+  const toEnd = () => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  };
+  useLayoutEffect(() => {
+    if (atEnd) toEnd();
+  }, [played, atEnd]);
+  useEffect(() => {
+    // The card text above it takes some of its height.
+    const sized = new ResizeObserver(() => list.current?.dataset.atEnd != null && toEnd());
+    sized.observe(list.current!);
+    return () => sized.disconnect();
+  }, []);
+  const lines = matchLog(session!, played);
   return (
-    <aside class="feed" aria-label="Last moves">
-      {spotlight && (
-        <div class="spotlight" key={spotlight.key} data-card={spotlight.card}>
-          <CardImage card={spotlight.card} />
-          {spotlight.form && <span class="spotlight-form">{spotlight.form}</span>}
-        </div>
-      )}
-      <ol>
+    <aside class="feed" aria-label="Moves so far" data-reads-aside>
+      <ol
+        ref={list}
+        data-at-end={atEnd ? "" : undefined}
+        onScroll={({ currentTarget: el }) => setAtEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 16)}
+      >
         {lines.map((line) =>
           isTurnLine(line) ? (
-            <li key={line.key} class="feed-turn">
-              {seatName(session, line.seat)}, turn {line.turn}
+            <li key={`turn ${line.key}`} class="feed-turn">
+              {seatName(session!, line.seat)}, turn {line.turn}
             </li>
           ) : (
-            <li key={line.key} class="feed-move" data-read={line.card || undefined}>
-              <LineArt card={line.card} />
-              <b>{line.name}</b>
-              <span class="feed-what">
-                {line.verb}
-                {line.detail && ` → ${line.detail}`}
-              </span>
-            </li>
+            <MoveStrip key={line.key} line={line} />
           ),
         )}
       </ol>
+      {!atEnd && (
+        <button type="button" class="feed-latest" aria-label="To the latest move" onClick={() => setAtEnd(true)}>
+          <Icon name="down" />
+        </button>
+      )}
     </aside>
   );
 }

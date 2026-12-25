@@ -43,6 +43,9 @@ export type ReviewRowView = {
   note?: string;
   you: string;
   better: string;
+  /** Both lines move by move, from `startAt` on. */
+  hisSteps: LogStep[];
+  botActions: NeutralAction[];
   expensive: boolean;
   ms: number;
 };
@@ -107,7 +110,7 @@ function sessionLog(s: Session): ReviewLog {
   };
 }
 
-function textForLine(log: ReviewLog, startAt: number, actions: NeutralAction[]): string {
+function textForLine(log: ReviewLog, startAt: number, actions: LogStep[]): string {
   if (actions.length === 0) return "";
   const g = makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, log.actions, startAt);
   try {
@@ -126,8 +129,10 @@ function rowFromResult(log: ReviewLog, r: ReviewTurnResult): ReviewRowView {
     cost: r.same ? 0 : r.cost,
     costText: label.cost,
     note: label.note,
-    you: r.same ? sameLineText() : textForLine(log, r.startAt, r.hisActions),
+    you: r.same ? sameLineText() : textForLine(log, r.startAt, r.hisSteps),
     better: r.same ? "" : textForLine(log, r.startAt, r.botActions),
+    hisSteps: r.hisSteps,
+    botActions: r.botActions,
     expensive: false,
     ms: r.ms,
   };

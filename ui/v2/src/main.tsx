@@ -8,13 +8,14 @@ import { installAudioUnlock } from "../../src/sound.ts";
 import { allDecks, deckById, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
 import { Match } from "./app/match.ts";
+import { Playback } from "./app/playback.ts";
 import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
 import { bindHotkeys } from "./input/hotkeys.ts";
 import { bindPointer } from "./input/pointer.ts";
-import { bindEffects } from "./view/effects.ts";
 import { App } from "./view/App.tsx";
 import { createScreen, type App as AppHandles } from "./view/context.ts";
+import { Stage } from "./view/stage.tsx";
 import "./styles/index.css";
 
 async function boot(root: HTMLElement): Promise<void> {
@@ -29,8 +30,13 @@ async function boot(root: HTMLElement): Promise<void> {
   const screen = createScreen();
   const match = new Match(settings);
   const review = new Review();
+  const stage = new Stage(root, settings);
+  const playback = new Playback(match, settings, stage);
   const app: AppHandles = {
     match,
+    shown: playback.shown,
+    playback,
+    stage,
     settings,
     review,
     screen,
@@ -40,9 +46,8 @@ async function boot(root: HTMLElement): Promise<void> {
   clearReviewOnNewMatch(app);
   bindPointer(root, app);
   bindHotkeys(app);
-  bindEffects(app);
   exposeDebug(app);
-  window.addEventListener("arena-bot-backend", () => match.refresh());
+  window.addEventListener("arena-bot-backend", () => match.announce());
   settings.subscribe(() => void probeWhenAskedFor(app));
   void match.server.probe();
   root.replaceChildren(); // the loading note

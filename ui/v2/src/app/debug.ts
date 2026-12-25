@@ -10,13 +10,14 @@ export function exposeDebug(app: App): void {
   window.__arena2 = hooks(app);
 }
 
-function hooks({ match, settings, screen, review }: App) {
+function hooks({ match, settings, screen, review, playback }: App) {
   const need = () => {
     if (!match.session) throw new Error("no match");
     return match.session;
   };
   return {
     match,
+    playback,
     settings,
     screen,
     review,
