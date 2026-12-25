@@ -1,4 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { bodyFromLog, boot as bootPool, type ReplayLog } from "./pool-determinism-helpers.ts";
+
+const FIXTURE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "fixtures/pool-determinism-captures.json",
+);
+const LIGHT =
+  "h0:nodes=400,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=8,planw=16,planin=12,rounds=2,roundw=16,roundp=8,roundin=12,roundbot=h0-quick-v1";
 
 const PLANS = [[{ t: "A" }], [{ t: "B" }]];
 
@@ -187,4 +198,43 @@ test("look-ahead sabotage changes the used values", async ({ page }) => {
 
   const failed = await runFake(page, { W: 4, home: 0, ahead: true, failAhead: true });
   expect(failed.provided).toEqual(clean.provided);
+});
+
+test("browser pool 4 workers records look-ahead on a real job", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { positions } = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as {
+    positions: Array<ReplayLog & { botSeed: string; humanSide?: "a" | "b" }>;
+  };
+  await bootPool(page, "localbot=0&botcores=4");
+  let ahead = 0;
+  let aheadUsed = 0;
+  let n = 0;
+  for (const pos of positions.slice(0, 4)) {
+    const body = await bodyFromLog(page, pos);
+    const out = await page.evaluate(
+      async ({ body: b, policy, seed, side }) => {
+        window.__arena!.setLookAheadEnabled(true);
+        const played = await window.__arena!.benchPlayBotTurn(b, policy, seed, 4, side);
+        return {
+          n: played.decisions.length,
+          ahead: played.decisions.reduce((a, d) => a + (d.ahead ?? 0), 0),
+          aheadUsed: played.decisions.reduce((a, d) => a + (d.aheadUsed ?? 0), 0),
+        };
+      },
+      {
+        body,
+        policy: LIGHT,
+        seed: pos.botSeed,
+        side: pos.humanSide === "a" ? "b" : "a",
+      },
+    );
+    n += out.n;
+    ahead += out.ahead;
+    aheadUsed += out.aheadUsed;
+    if (ahead > 0) break;
+  }
+  expect(n).toBeGreaterThan(0);
+  expect(ahead).toBeGreaterThan(0);
+  expect(aheadUsed).toBeGreaterThanOrEqual(0);
+  expect(aheadUsed).toBeLessThanOrEqual(ahead);
 });
