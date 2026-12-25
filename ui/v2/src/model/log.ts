@@ -32,6 +32,35 @@ export type LogLine = MoveLine | TurnLine;
 
 export const isTurnLine = (line: LogLine): line is TurnLine => "turn" in line;
 
+type Words = [done: string, planned: string];
+
+const WORDS: Partial<Record<Act, Words>> = {
+  play: ["Played", "Play"],
+  attack: ["Attacked", "Attack"],
+  evolve: ["Evolved", "Evolve"],
+  super: ["Super-evolved", "Super-evolve"],
+  engage: ["Engaged", "Engage"],
+  fuse: ["Fused", "Fuse"],
+  bonus: ["Extra play point", "Extra play point"],
+};
+const FORMS: Record<string, Words> = {
+  enhance: ["Enhanced", "Enhance"],
+  accelerate: ["Accelerated", "Accelerate"],
+  crystallize: ["Crystallized", "Crystallize"],
+};
+
+/** `planned`: it has not been made, the bot would make it. */
+export function moveWords({ act, form }: Pick<MoveLine, "act" | "form">, planned = false): string | undefined {
+  return ((form && FORMS[form]) || WORDS[act])?.[planned ? 1 : 0];
+}
+
+/** A move without pictures. */
+export function moveText({ who, at, ...how }: MoveLine): string {
+  const targets = at.map(({ name }) => name).join(" and ");
+  const what = [moveWords(how, true), targets].filter(Boolean).join(" → ");
+  return who.name ? `${who.name}: ${what}` : what;
+}
+
 type Note = { move: Move; form: string | null; next: { seat: PlayerId; turn: number } | null };
 
 /** A move is read once, while the position before it is still at hand. */

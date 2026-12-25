@@ -114,6 +114,9 @@ bot's. The points the bot itself chooses its swap by are no measure of the cost.
 2026 with 48 swaps of 16 opening hands, 120 games each to the end: the value at the fourth turn agrees with
 the results (chi-square 40 for 48 swaps), those points do not (344, about seven times too large).
 
+What the review found goes into the game record beside its match (`Review.record`, `storeReview` in
+`ui/src/captures.ts`; `docs/captures.md`), so that whoever improves the bot sees the turns that beat it.
+
 ## Mouse and touch
 
 | | Mouse | Finger |
@@ -133,13 +136,13 @@ whatever the tap has just opened.
 ## Tests
 
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the
-way to one of its decisions and back. `v2-scene` holds what is read from the events against the engine over whole
-matches, `v2-log` the names in the log, its scrolling and reading. `v2-playback` watches a whole match move by
-move and checks that nothing stays behind, then what you can do meanwhile. `v2-play` plays whole matches with
-real mouse and touch input at four screen sizes, animations on, and compares the position with the engine after
-every move. The others run without animations (`openTable`). `v2-match` also lays out the
-fullest table the rules allow on eight screens, from a small upright phone to a wide desktop, and names
-anything that leaves the screen or covers something else.
+way to one of its decisions and back, `v2-record` what goes up into the game record. `v2-scene` holds what is
+read from the events against the engine over whole matches, `v2-log` the names in the log, its scrolling and
+reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then what you
+can do meanwhile. `v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations
+on, and compares the position with the engine after every move. The others run without animations (`openTable`).
+`v2-match` also lays out the fullest table the rules allow on eight screens, from a small upright phone to a
+wide desktop, and names anything that leaves the screen or covers something else.
 `window.__arena2` (`app/debug.ts`) is the hook they use.
 
 ## Not carried over

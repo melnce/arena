@@ -38,6 +38,17 @@ function baseCapture(overrides: Record<string, unknown> = {}): Record<string, un
   };
 }
 
+/** The opening hand and this many of three turns looked at. */
+function review(turns: number, better: number[] = []): Record<string, unknown> {
+  return {
+    policy: "h0",
+    total: 3,
+    better,
+    mulligan: { cost: -0.0312 },
+    turns: Array.from({ length: turns }, (_, i) => ({ turn: i + 1, cost: -0.177 })),
+  };
+}
+
 type Recorded = { url: string; method: string; body?: string };
 
 function mockFetch(script: (url: string, init?: RequestInit) => Recorded | "pass"): FetchFn {
@@ -131,6 +142,9 @@ test("capture API: validation errors", async () => {
     { body: { ...baseCapture(), deckA: [] }, reason: "deckA" },
     { body: { ...baseCapture(), created: "not-a-date" }, reason: "created" },
     { body: { ...baseCapture(), created: "2026-10-11T12:00:00" }, reason: "created lenient" },
+    { body: { ...baseCapture(), review: "nope" }, reason: "review" },
+    { body: { ...baseCapture(), review: { ...review(1), better: ["6"] } }, reason: "review better" },
+    { body: { ...baseCapture(), review: { ...review(1), turns: [null] } }, reason: "review turns" },
   ];
   for (const c of cases) {
     const { res, text } = await post(c.body);
@@ -203,8 +217,9 @@ test("capture API: keep vs replace rules", async () => {
   async function run(
     stored: Record<string, unknown>,
     incoming: Record<string, unknown>,
-  ): Promise<{ status: number; puts: number; json: Record<string, unknown> }> {
+  ): Promise<{ status: number; puts: number; json: Record<string, unknown>; message?: string }> {
     let puts = 0;
+    let message: string | undefined;
     const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
       const u = typeof url === "string" ? url : url.toString();
       const method = init?.method ?? "GET";
@@ -219,12 +234,13 @@ test("capture API: keep vs replace rules", async () => {
       }
       if (u.includes("/contents/") && method === "PUT") {
         puts += 1;
+        message = (JSON.parse(String(init?.body)) as { message: string }).message;
         return new Response(JSON.stringify({ commit: { sha: "new" } }), { status: 200 });
       }
       return new Response("err", { status: 500 });
     }) as FetchFn;
     const { res, text } = await post(incoming, { fetchFn });
-    return { status: res.status, puts, json: JSON.parse(text) as Record<string, unknown> };
+    return { status: res.status, puts, json: JSON.parse(text) as Record<string, unknown>, message };
   }
 
   const keepPartial = await run(storedFinal, baseCapture({ final: false, actions: [{ a: 9 }] }));
@@ -254,6 +270,20 @@ test("capture API: keep vs replace rules", async () => {
   );
   expect(keepEqual.json.kept).toBe(true);
   expect(keepEqual.puts).toBe(0);
+
+  // The review comes after the match, and what it found stands in the title of the commit.
+  const reviewed = (...of: Parameters<typeof review>) => ({ ...storedFinal, review: review(...of) });
+  const firstReview = await run(storedFinal, reviewed(1, [0, 1]));
+  expect(firstReview.puts).toBe(1);
+  expect(firstReview.message).toBe(
+    "capture 42-deadbeef-abcdefghij (2 actions, final, 1 of 3 turns reviewed, better than the bot: mulligan (+3 %), turn 1 (+18 %))",
+  );
+  const moreOfIt = await run(reviewed(1), reviewed(3));
+  expect(moreOfIt.message).toBe("capture 42-deadbeef-abcdefghij (2 actions, final, 3 of 3 turns reviewed)");
+  expect((await run(reviewed(3), reviewed(3))).puts).toBe(0);
+  expect((await run(reviewed(3), storedFinal)).puts).toBe(0);
+  const wentOn = await run(reviewed(3), { ...storedFinal, actions: [{ a: 1 }, { a: 2 }, { a: 3 }] });
+  expect(wentOn.message).toBe("capture 42-deadbeef-abcdefghij (3 actions, final)");
 });
 
 test("capture API: 409 retry once", async () => {

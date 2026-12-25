@@ -1,8 +1,10 @@
 /** "Review my turns" after a game against the bot: the opening hand, then turn by turn. */
+import { captureSessionId, storeReview } from "../../../src/captures.ts";
 import { makeGameFromLog } from "../../../src/review-driver.ts";
 import {
   abortReview,
   clearReviewCache,
+  reviewSpec,
   reviewUiSnapshot,
   startReview,
   type ReviewRowView,
@@ -12,7 +14,7 @@ import { HISTORY_LIMIT, toPositionLog, type Session } from "../../../src/session
 import type { PositionLog } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
 import { lineOfPlay } from "../model/log.ts";
-import { compareLines, type MulliganReview, type TurnReview, type TwoLines } from "../model/review.ts";
+import { compareLines, reviewRecord, type MulliganReview, type TurnReview, type TwoLines } from "../model/review.ts";
 import { reviewMulligan, type Effort } from "./mulligan-review.ts";
 
 const NOTHING_YET = { mulligan: null, turns: null, opened: null };
@@ -35,6 +37,8 @@ export class Review {
   private subject: Session | null = null;
   /** Its actions when the review was opened. */
   private reviewed = "";
+  /** Its name in the game record. */
+  private recordedAs: string | null = null;
   /** Changes when the work in progress is no longer wanted. */
   private run = 0;
   /** Both lines of each turn looked at so far. */
@@ -46,6 +50,7 @@ export class Review {
     if (session !== this.subject || game !== this.reviewed) this.clear();
     this.subject = session;
     this.reviewed = game;
+    this.recordedAs = captureSessionId();
     const run = ++this.run;
     const known = reviewUiSnapshot();
     this.state.set({ open: true, turns: known && this.withLines(session, known) });
@@ -57,8 +62,23 @@ export class Review {
     }
     if (run !== this.run) return;
     await startReview(session, (turns) => {
-      if (this.state.get().open) this.state.set({ turns: this.withLines(session, turns) });
+      if (!this.state.get().open) return;
+      this.state.set({ turns: this.withLines(session, turns) });
+      this.record(!turns.running);
     });
+  }
+
+  /** The review goes into the game record beside its match: a turn that beats the bot is worth a look. */
+  private record(sendNow: boolean): void {
+    const { mulligan, turns } = this.state.get();
+    if (!this.subject || !this.recordedAs || !turns?.done) return;
+    const review = {
+      policy: reviewSpec(),
+      created: new Date().toISOString(),
+      total: turns.total,
+      ...reviewRecord(mulligan, turns.rows),
+    };
+    void storeReview(this.subject, this.recordedAs, review, sendNow);
   }
 
   private withLines(session: Session, turns: ReviewUiState): Turns {
@@ -83,6 +103,7 @@ export class Review {
   close(): void {
     this.run += 1;
     abortReview();
+    this.record(true);
     this.state.set({ open: false });
   }
 

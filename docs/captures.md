@@ -35,6 +35,30 @@ returned a root value. Other fields align with the local server: `policy`,
 `strong` (the UI build’s `__SERVED_STRONG__`), `engine`, `humanSide`, `winner`,
 `final`, timestamps, and the action log.
 
+## The review of a match
+
+When "Review my turns" ends or is closed in the new client (`/`), what it found goes up with the match again,
+in the same file, as `review`:
+
+| Field | Holds |
+|---|---|
+| `policy` | the bot that judged |
+| `created` | when |
+| `total` | how many turns the human had |
+| `better` | the turns in which the human did better than the bot, as the review says on the screen (2 % or more); 0 is the opening hand |
+| `mulligan` | `at`, `cost`, and both swaps (`human`, `bot`; true = sent back), or null |
+| `turns[]` | `turn`, `at` (where in `actions` it begins), `cost` (win chance lost to the bot's turn, negative when the human's was better), both lines as actions (`human`, `bot`) and in words (`human_text`, `bot_text`) |
+
+The title of the commit says it too ("8 of 8 turns reviewed, better than the bot: turn 5 (+2 %), turn 7 (+18 %)"),
+so the turns that beat the bot are one command away:
+
+```bash
+git fetch origin captures && git log FETCH_HEAD --grep "better than the bot" --format="%cI %s"
+```
+
+A match that is never reviewed has no `review`. The review is only as good as its bot: play both lines on before
+drawing conclusions from one turn.
+
 ## Vercel function
 
 `POST /api/capture` (see `api/capture.ts`) validates the body, then commits via
@@ -46,7 +70,8 @@ would trigger a full Vercel deployment (wasm rebuild). GitHub Actions already
 deploy only from `main` and pull requests.
 
 Existing files are kept when the stored capture is `final` and the upload is
-partial, or when the same `final` flag applies and the stored log is longer.
+partial, or when the same `final` flag applies and the stored log is longer. With
+logs of the same length, the one whose review has looked at more decisions stays.
 
 Environment variables (Vercel project settings):
 

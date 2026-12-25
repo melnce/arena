@@ -87,7 +87,32 @@ export function validateCaptureBody(raw: string): { ok: true; capture: Record<st
   if (typeof created !== "string" || !CREATED_ISO_RE.test(created)) {
     return { ok: false, error: "created must be an ISO timestamp" };
   }
+  if (rec.review !== undefined && !isReview(rec.review)) return { ok: false, error: "review format invalid" };
   return { ok: true, capture: rec };
+}
+
+type Decision = { turn?: unknown; cost?: unknown };
+type Review = { total: number; better: number[]; mulligan: Decision | null; turns: Decision[] };
+
+function isReview(value: unknown): value is Review {
+  if (!value || typeof value !== "object") return false;
+  const { total, better, mulligan, turns } = value as Record<string, unknown>;
+  const isObject = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+  return (
+    Number.isInteger(total) &&
+    Array.isArray(better) &&
+    better.every((turn) => Number.isInteger(turn)) &&
+    (mulligan === null || isObject(mulligan)) &&
+    Array.isArray(turns) &&
+    turns.length <= 200 &&
+    turns.every(isObject)
+  );
+}
+
+/** How many decisions its review has looked at. */
+function reviewed(capture: Record<string, unknown>): number {
+  const { review } = capture;
+  return isReview(review) ? review.turns.length + (review.mulligan ? 1 : 0) : 0;
 }
 
 function capturePath(capture: Record<string, unknown>): string {
@@ -109,8 +134,9 @@ function shouldKeepStored(stored: Record<string, unknown>, incoming: Record<stri
   if (storedFinal && !incomingFinal) return true;
   const storedLen = actionsLen(stored);
   const incomingLen = actionsLen(incoming);
-  if (storedFinal === incomingFinal && storedLen >= incomingLen) return true;
-  return false;
+  if (storedFinal !== incomingFinal || storedLen < incomingLen) return false;
+  // The same match again, now with a review or with more of it.
+  return storedLen > incomingLen || reviewed(stored) >= reviewed(incoming);
 }
 
 function encodeContent(capture: Record<string, unknown>): string {
@@ -189,6 +215,18 @@ class GhError extends Error {
   }
 }
 
+/** So that `git log` tells where the human beat the bot. */
+function reviewTag({ review }: Record<string, unknown>): string {
+  if (!isReview(review)) return "";
+  const { mulligan, turns, total, better } = review;
+  const where = better.map((turn) => {
+    const decision = turn === 0 ? mulligan : turns.find((t) => t.turn === turn);
+    return `${turn === 0 ? "mulligan" : `turn ${turn}`} (+${Math.round(-100 * Number(decision?.cost))} %)`;
+  });
+  const found = where.length > 0 ? `, better than the bot: ${where.join(", ")}` : "";
+  return `, ${turns.length} of ${total} turns reviewed${found}`;
+}
+
 async function putCapture(
   cfg: CaptureConfig,
   path: string,
@@ -200,7 +238,7 @@ async function putCapture(
   const sessionId = String(capture.session_id);
   const n = actionsLen(capture);
   const tag = capture.final ? "final" : "partial";
-  const message = `capture ${gameId}-${sessionId} (${n} actions, ${tag})`;
+  const message = `capture ${gameId}-${sessionId} (${n} actions, ${tag}${reviewTag(capture)})`;
   const body = {
     message,
     content: Buffer.from(encodeContent(capture), "utf8").toString("base64"),

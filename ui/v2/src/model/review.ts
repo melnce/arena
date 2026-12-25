@@ -1,7 +1,8 @@
 /** The review as it is read: the opening hand first, then the turns, the costliest ones marked. */
+import type { CaptureReview } from "../../../src/captures.ts";
 import type { ReviewRowView } from "../../../src/review-session.ts";
-import { formatCostLabel, formatCostPct, mostExpensiveTurns } from "../../../src/review-values.ts";
-import type { MoveLine } from "./log.ts";
+import { formatCostLabel, formatCostPct, mostExpensiveTurns, playerBeatBot } from "../../../src/review-values.ts";
+import { moveText, type MoveLine } from "./log.ts";
 
 /** Card by card, in the order they were dealt: true = sent back. */
 export type Swap = [boolean, boolean, boolean, boolean];
@@ -15,7 +16,7 @@ export type MulliganReview = {
   cost: number | null;
 };
 
-export type TurnReview = Pick<ReviewRowView, "turn" | "startAt" | "same" | "cost" | "costText" | "note"> & TwoLines;
+export type TurnReview = Omit<ReviewRowView, "you" | "better" | "expensive" | "ms"> & TwoLines;
 
 /** Your turn and the bot's from the same position, move by move. */
 export type TwoLines = { you: Compared[]; better: Compared[] };
@@ -73,6 +74,27 @@ function heading(top: { turn: number; cost: number }[], known: number, all: bool
     .map(({ turn, cost }) => `${turn === MULLIGAN ? "mulligan" : `turn ${turn}`} (${formatCostPct(cost)})`)
     .map((decision) => decision.replaceAll(" ", "\u00a0")); // lines break between them only
   return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}${soFar}: ${list.join(", ")}`;
+}
+
+/** What the game record keeps of it, for whoever improves the bot. */
+export function reviewRecord(
+  mulligan: MulliganReview | null,
+  turns: TurnReview[],
+): Pick<CaptureReview, "better" | "mulligan" | "turns"> {
+  const hand = mulligan?.cost == null ? null : { ...mulligan, turn: MULLIGAN, cost: mulligan.cost };
+  return {
+    better: [...(hand ? [hand] : []), ...turns].filter(({ cost }) => playerBeatBot(cost)).map(({ turn }) => turn),
+    mulligan: hand && { at: hand.startAt, cost: hand.cost, human: hand.yours, bot: hand.bots },
+    turns: turns.map(({ turn, startAt, cost, hisSteps, botActions, you, better }) => ({
+      turn,
+      at: startAt,
+      cost,
+      human: hisSteps,
+      bot: botActions,
+      human_text: you.map(moveText),
+      bot_text: better.map(moveText),
+    })),
+  };
 }
 
 /**
