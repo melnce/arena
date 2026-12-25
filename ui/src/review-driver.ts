@@ -74,6 +74,8 @@ export type ReviewTurnResult = {
   scoreHis: number;
   botActions: NeutralAction[];
   hisActions: NeutralAction[];
+  /** His turn as logged: with every reroll of the luck in it, without its end. */
+  hisSteps: LogStep[];
   endedInTurn: boolean;
   ms: number;
 };
@@ -527,6 +529,9 @@ export async function reviewOneTurn(
   const valueSeed = reviewValueSeed(log.seed, span.turn);
   const root = makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, log.actions, span.startAt);
   const his = makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, log.actions, span.hisEndAt);
+  const hisSteps = log.actions.slice(span.startAt, span.hisEndAt).map(cleanAction);
+  // The pool cannot follow a reroll within the turn, so his end is then looked at from here.
+  const rerolled = hisSteps.some(isReseedStep);
   try {
     const phase = root.endptsPhase(log.human);
     let botActions: NeutralAction[];
@@ -551,13 +556,15 @@ export async function reviewOneTurn(
           span.startAt,
         );
         try {
-          await applyActionsToPlanSlot(atS, span.actions, opts.pool, 1, opts.abort);
+          if (!rerolled) await applyActionsToPlanSlot(atS, span.actions, opts.pool, 1, opts.abort);
         } finally {
           atS.free();
         }
         const poolLook = opts.pool.lookWorld.bind(opts.pool);
-        look = (kind, _origin, lookSpec, seed, world, which) =>
-          poolLook(kind, lookSpec, END_TURN_PLAN_JSON, seed, world, which === "his" ? 1 : 0);
+        look = (kind, origin, lookSpec, seed, world, which) =>
+          rerolled && which === "his"
+            ? lookOnGame(origin, lookSpec, seed, world, kind)
+            : poolLook(kind, lookSpec, END_TURN_PLAN_JSON, seed, world, which === "his" ? 1 : 0);
       }
     } else {
       botActions = playBotTurnOnGame(root, spec, botSeed, log.human);
@@ -589,6 +596,7 @@ export async function reviewOneTurn(
       scoreHis: pair.scoreHis,
       botActions: botLine,
       hisActions: withoutTrailingEndTurn(span.actions),
+      hisSteps,
       endedInTurn: span.endedInTurn,
       ms,
     };

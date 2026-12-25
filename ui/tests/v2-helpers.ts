@@ -1,6 +1,7 @@
 /** Driving the client the way a person does: with a mouse or with a finger. */
 import { expect, type Page } from "@playwright/test";
 import type { Hooks } from "../v2/src/app/debug.ts";
+import type { Animations } from "../v2/src/app/settings.ts";
 import type { NeutralAction, PlayerId, SessionConfig } from "../src/types.ts";
 
 declare global {
@@ -9,15 +10,30 @@ declare global {
   }
 }
 
-/** Opens the client and returns the list that collects its uncaught errors. */
-export async function openTable(page: Page, query = "localbot=0"): Promise<string[]> {
+/**
+ * Opens the client and returns the list that collects its uncaught errors. Moves happen at once unless
+ * a test wants to see them; `rate` 10 shows them ten times as fast.
+ */
+export async function openTable(page: Page, animations: Animations = "off", rate = 1): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`/?${query}`);
+  page.on("console", (m) => m.type() === "error" && !m.location().url.startsWith("http") && errors.push(m.text()));
+  await page.goto("/?localbot=0");
   await page.waitForFunction(() => window.__arena2 != null, null, { timeout: 30_000 });
   await expect(page.locator(".boot")).toHaveCount(0);
+  await page.evaluate(
+    ([animations, rate]) => {
+      window.__arena2!.settings.change({ animations });
+      window.__arena2!.playback.rate = rate;
+    },
+    [animations, rate] as const,
+  );
   return errors;
 }
+
+/** Until every move made so far has been shown. */
+export const allShown = (page: Page) =>
+  page.waitForFunction(() => !window.__arena2!.playback.state.get().busy, null, { timeout: 60_000 });
 
 type MatchOptions = {
   deckA: string;
@@ -66,6 +82,8 @@ type Point = { x: number; y: number };
 export type Hand = {
   touch: boolean;
   tap(at: Point): Promise<void>;
+  /** As fast as it goes. */
+  doubleTap(at: Point): Promise<void>;
   /** Right click; a finger has none. */
   rightClick(at: Point): Promise<void>;
   drag(from: Point, to: Point): Promise<void>;
@@ -75,6 +93,7 @@ export function mouse(page: Page): Hand {
   return {
     touch: false,
     tap: ({ x, y }) => page.mouse.click(x, y),
+    doubleTap: ({ x, y }) => page.mouse.dblclick(x, y),
     rightClick: ({ x, y }) => page.mouse.click(x, y, { button: "right" }),
     drag: async (from, to) => {
       await page.mouse.move(from.x, from.y);
@@ -94,9 +113,12 @@ export async function finger(page: Page): Promise<Hand> {
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ ...at, id: 1 }] : [] });
   return {
     touch: true,
+    // Sent together: a slow machine must not make a long press of it.
     tap: async (at) => {
-      await send("touchStart", at);
-      await send("touchEnd");
+      await Promise.all([send("touchStart", at), send("touchEnd")]);
+    },
+    doubleTap: async (at) => {
+      await Promise.all([send("touchStart", at), send("touchEnd"), send("touchStart", at), send("touchEnd")]);
     },
     rightClick: () => Promise.reject(new Error("a finger has no right button")),
     drag: async (from, to) => {

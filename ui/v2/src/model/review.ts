@@ -1,6 +1,7 @@
 /** The review as it is read: the opening hand first, then the turns, the costliest ones marked. */
 import type { ReviewRowView } from "../../../src/review-session.ts";
 import { formatCostLabel, formatCostPct, mostExpensiveTurns } from "../../../src/review-values.ts";
+import type { MoveLine } from "./log.ts";
 
 /** Card by card, in the order they were dealt: true = sent back. */
 export type Swap = [boolean, boolean, boolean, boolean];
@@ -14,6 +15,14 @@ export type MulliganReview = {
   cost: number | null;
 };
 
+export type TurnReview = Pick<ReviewRowView, "turn" | "startAt" | "same" | "cost" | "costText" | "note"> & TwoLines;
+
+/** Your turn and the bot's from the same position, move by move. */
+export type TwoLines = { you: Compared[]; better: Compared[] };
+
+/** `only`: the other line has no such move at this place. */
+export type Compared = MoveLine & { only: boolean };
+
 /** The mulligan's place in the list: the engine, too, calls the time before the first turn 0. */
 export const MULLIGAN = 0;
 
@@ -23,20 +32,22 @@ export type ReviewRow = {
   cost: string;
   note?: string;
   expensive: boolean;
-} & ({ hand: Pick<MulliganReview, "cards" | "yours" | "bots"> } | { you: string; better: string });
+} & ({ hand: Pick<MulliganReview, "cards" | "yours" | "bots"> } | ({ same: boolean } & TwoLines));
 
 export type ReviewTable = { heading: string; rows: ReviewRow[] };
 
-export function reviewTable(mulligan: MulliganReview | null, turns: ReviewRowView[]): ReviewTable {
+/** `all`: every decision of the match has been looked at. */
+export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[], all: boolean): ReviewTable {
   const known = turns.map(({ turn, cost }) => ({ turn, cost }));
   if (mulligan?.cost != null) known.unshift({ turn: MULLIGAN, cost: mulligan.cost });
   const top = mostExpensiveTurns(known);
   const expensive = (turn: number) => top.some((t) => t.turn === turn);
-  const rows: ReviewRow[] = turns.map(({ turn, startAt, costText, note, you, better }) => ({
+  const rows: ReviewRow[] = turns.map(({ turn, startAt, costText, note, same, you, better }) => ({
     turn,
     startAt,
     cost: costText,
     note,
+    same,
     you,
     better,
     expensive: expensive(turn),
@@ -51,16 +62,17 @@ export function reviewTable(mulligan: MulliganReview | null, turns: ReviewRowVie
       expensive: expensive(MULLIGAN),
     });
   }
-  return { heading: heading(top, known.length), rows };
+  return { heading: heading(top, known.length, all), rows };
 }
 
-function heading(top: { turn: number; cost: number }[], known: number): string {
+function heading(top: { turn: number; cost: number }[], known: number, all: boolean): string {
   if (known === 0) return "Your decisions, compared with the bot’s";
-  if (top.length === 0) return "Every decision within 2 % of the bot’s";
+  const soFar = all ? "" : " so far";
+  if (top.length === 0) return `Every decision${soFar} within 2 % of the bot’s`;
   const list = top
     .map(({ turn, cost }) => `${turn === MULLIGAN ? "mulligan" : `turn ${turn}`} (${formatCostPct(cost)})`)
     .map((decision) => decision.replaceAll(" ", "\u00a0")); // lines break between them only
-  return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}: ${list.join(", ")}`;
+  return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}${soFar}: ${list.join(", ")}`;
 }
 
 /**
@@ -80,6 +92,32 @@ export function alignSwap(cards: string[], swap: Swap, like: Swap): Swap {
   cards.forEach((_, i) => like[i] && take(i));
   cards.forEach((_, i) => take(i));
   return out;
+}
+
+/** Marks where two lines part: whatever is not in the longest run of moves that both make in the same order. */
+export function compareLines(you: MoveLine[], better: MoveLine[]): TwoLines {
+  const said = ({ act, form, who, at }: MoveLine) => JSON.stringify([act, form, who, at]);
+  const [a, b] = [you.map(said), better.map(said)];
+  // common[i][j]: how many moves the rest from `i` and the rest from `j` have in common.
+  const common = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      common[i]![j] = a[i] === b[j] ? 1 + common[i + 1]![j + 1]! : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+    }
+  }
+  const lines: TwoLines = { you: [], better: [] };
+  let [i, j] = [0, 0];
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      lines.you.push({ ...you[i++]!, only: false });
+      lines.better.push({ ...better[j++]!, only: false });
+    } else if (j === b.length || (i < a.length && common[i + 1]![j]! >= common[i]![j + 1]!)) {
+      lines.you.push({ ...you[i++]!, only: true });
+    } else {
+      lines.better.push({ ...better[j++]!, only: true });
+    }
+  }
+  return lines;
 }
 
 export function swapText(names: string[], swap: Swap): string {

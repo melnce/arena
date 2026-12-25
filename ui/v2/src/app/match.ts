@@ -1,6 +1,6 @@
 /**
  * The match: one session, everything that can change it, and the bots that play in it.
- * No DOM here. The view reads `state`; effects listen with `onEvents`.
+ * No DOM here. `state` is always where the match is; what the table shows of it is up to `Playback`.
  */
 import {
   botWorkerEnabled,
@@ -32,12 +32,14 @@ import {
   setCheckpoint,
   toPositionLog,
   undo,
+  type HistStep,
   type Session,
 } from "../../../src/session.ts";
 import { writeShareParams } from "../../../src/share.ts";
 import { playTurnPing, turnPingOn } from "../../../src/sound.ts";
 import type {
   EngineEvent,
+  LogStep,
   NeutralAction,
   PlayerId,
   PositionLog,
@@ -45,6 +47,7 @@ import type {
 } from "../../../src/types.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import { indexActions, type Touch } from "../model/actions.ts";
+import { askingCard, type Named } from "../model/moves.ts";
 import type { Ref } from "../model/refs.ts";
 import { otherSeat } from "../model/refs.ts";
 import { takeSnapshot, type Snapshot } from "../model/snapshot.ts";
@@ -53,14 +56,27 @@ import { deckById, describeCards, type Deck } from "./decks.ts";
 import { LOCAL_SERVER, LocalServer } from "./local-server.ts";
 import type { SettingsStore } from "./settings.ts";
 
-/** Pause between bot actions, so each one can be followed. */
-const BEAT_MS = 280;
 const MAX_BOT_ACTIONS = 80;
+
+/**
+ * The moves that led from the state before to this one, and how they came about: made here just now, made
+ * by the bot, made in a match between two bots, or made earlier and shown again.
+ */
+export type Via = { steps: HistStep[]; pace: "own" | "bot" | "watch" | "again" };
+
+/** Whoever looks on. The bot's moves come one at a time for them, and the chime waits until they have seen all. */
+export type Audience = { beat(): Promise<void>; caughtUp(): Promise<void> };
 
 export type MatchState = {
   session: Session | null;
   snap: Snapshot | null;
   touch: Touch | null;
+  /** Everything played up to here, by both sides. */
+  played: readonly LogStep[];
+  /** Null when the match has jumped here: a new one, a step back, a loaded position. */
+  via: Via | null;
+  /** The card that asks for the open choice. */
+  asking: Named | null;
   /** Attacker or evolve orb waiting for its target. */
   aiming: Ref | null;
   decks: Record<PlayerId, Deck> | null;
@@ -75,8 +91,6 @@ export type MatchState = {
   /** Bumped on every change, including ones inside the session object. */
   revision: number;
 };
-
-export type EventsListener = (events: EngineEvent[], from: { bot: boolean; session: Session }) => void;
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -95,24 +109,25 @@ export class Match {
   readonly state: Store<MatchState>;
   readonly server: LocalServer;
   onError: (message: string) => void = () => {};
+  audience: Audience = { beat: () => wait(0), caughtUp: () => wait(0) };
 
   /** The finished match behind a replayed turn. */
   private waiting: Session | null = null;
   private readonly settings: SettingsStore;
-  private readonly listeners = new Set<EventsListener>();
-  /** Changes when history or session moves; a bot step from before is no longer shown. */
-  private epoch = 0;
   private botLoop: Session | null = null;
   private reported: Session | null = null;
   private watchTimer = 0;
 
   constructor(settings: SettingsStore) {
     this.settings = settings;
-    this.server = new LocalServer(settings, () => this.refresh());
+    this.server = new LocalServer(settings, () => this.announce());
     this.state = createStore<MatchState>({
       session: null,
       snap: null,
       touch: null,
+      played: [],
+      via: null,
+      asking: null,
       aiming: null,
       decks: null,
       thinkingSince: null,
@@ -127,12 +142,6 @@ export class Match {
 
   get session(): Session | null {
     return this.state.get().session;
-  }
-
-  /** Called with an action's events before the table is redrawn. */
-  onEvents(fn: EventsListener): () => void {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
   }
 
   // --- starting -----------------------------------------------------------
@@ -233,7 +242,6 @@ export class Match {
   private adopt(session: Session | null, waiting: Session | null = null): void {
     const before = [this.session, this.waiting];
     this.waiting = waiting;
-    this.epoch += 1;
     this.botLoop = null;
     this.reported = null;
     clearTimeout(this.watchTimer);
@@ -253,13 +261,21 @@ export class Match {
     for (const s of before) if (s !== session && s !== waiting) disposeSession(s);
   }
 
+  /** Something beside the position has changed, such as who computes the bot's moves. */
+  announce(): void {
+    this.state.set({ revision: this.state.get().revision + 1 });
+  }
+
   /** Re-read the engine after anything that may have changed what the screen shows. */
-  refresh(): void {
+  refresh(via: Via | null = null): void {
     const { session, revision } = this.state.get();
     const snap = session && takeSnapshot(session);
     this.state.set({
       snap,
       touch: snap && indexActions(snap),
+      played: session?.actions.slice() ?? [],
+      via,
+      asking: session && snap?.choice ? askingCard(session.past) : null,
       canUndo: !!session && canGoBack(session),
       canRedo: !!session && canRedo(session),
       checkpoint: session?.checkpoint
@@ -267,6 +283,21 @@ export class Match {
         : null,
       revision: revision + 1,
     });
+  }
+
+  /** The match as it stood before one of its last moves, for showing it. */
+  before(step: HistStep): MatchState {
+    const session = this.session!;
+    const at = session.past.indexOf(step);
+    const snap = takeSnapshot({ ...session, game: step.before });
+    return {
+      ...this.state.get(),
+      snap,
+      touch: indexActions(snap),
+      played: session.actions.slice(0, session.actions.length - session.past.length + at),
+      via: null,
+      asking: snap.choice ? askingCard(session.past.slice(0, at)) : null,
+    };
   }
 
   // --- playing ------------------------------------------------------------
@@ -281,9 +312,13 @@ export class Match {
     const s = this.session;
     if (!s || !action || !this.humanMayAct) return;
     try {
-      this.applied(applyAction(s, action), false);
+      applyAction(s, action);
+      this.applied("own");
       const botSwap = this.botSwapInReplay(s);
-      if (botSwap) this.applied(applyAction(s, botSwap), false);
+      if (botSwap) {
+        applyAction(s, botSwap);
+        this.applied("own");
+      }
     } catch (err) {
       this.onError(err instanceof Error ? err.message : String(err));
       return;
@@ -312,12 +347,12 @@ export class Match {
     this.act(action);
   }
 
-  private applied(events: EngineEvent[], bot: boolean): void {
+  /** After every action: the last step of the session's past is new. */
+  private applied(pace: Via["pace"]): void {
     const s = this.session!;
-    for (const fn of this.listeners) fn(events, { bot, session: s });
     s.suppressFloater = false;
     this.state.set({ aiming: null });
-    this.refresh();
+    this.refresh({ steps: s.past.slice(-1), pace });
     if (s.cfg.mode === "vs-bot" && s.game.phase() === "terminal") {
       this.reportToServer(s);
       onGameEnd(s);
@@ -349,8 +384,9 @@ export class Match {
     this.moveInHistory((s) => undo(s) && (!this.botSwapInReplay(s) || undo(s) || !redo(s)));
   }
 
+  /** The moves are shown again, so one step back and one on tells what just happened. */
   redo(): void {
-    this.moveInHistory((s) => redo(s) && (!this.botSwapInReplay(s) || redo(s)));
+    this.moveInHistory((s) => redo(s) && (!this.botSwapInReplay(s) || redo(s)), true);
   }
 
   /** Playing your opening hand again, you are not asked for the bot's: its swap stays as it was. */
@@ -376,15 +412,15 @@ export class Match {
     this.moveInHistory(rerollCheckpoint);
   }
 
-  private moveInHistory(move: (s: Session) => boolean): void {
+  private moveInHistory(move: (s: Session) => boolean, forward = false): void {
     const s = this.session;
+    const known = s?.past.length ?? 0;
     if (!s || !move(s)) return;
-    this.epoch += 1;
     this.pauseWatch();
     resetBestofDriver();
     resetPlansDriver();
     this.state.set({ aiming: null });
-    this.refresh();
+    this.refresh(forward ? { steps: s.past.slice(known), pace: "again" } : null);
     if (s.future.length === 0) void this.runBots();
   }
 
@@ -403,7 +439,6 @@ export class Match {
     try {
       for (let n = 0; n < MAX_BOT_ACTIONS && isCurrent() && this.botToAct(s); n++) {
         const source = botSource(s, this.server);
-        const epoch = this.epoch;
         if (source !== "main") this.state.set({ thinkingSince: performance.now() });
         const step = await takeBotStep(s, this.server, source, isCurrent);
         if (!isCurrent()) return;
@@ -413,9 +448,9 @@ export class Match {
             botEndedTurn = true;
             endMaxBotTurn();
           }
-          this.applied(step.events, epoch === this.epoch);
+          this.applied("bot");
         }
-        await wait(BEAT_MS);
+        await this.audience.beat();
       }
     } catch (err) {
       this.onError(`The bot stopped: ${err instanceof Error ? err.message : String(err)}`);
@@ -423,7 +458,9 @@ export class Match {
       if (this.botLoop === s) this.botLoop = null;
       if (isCurrent()) this.state.set({ thinkingSince: null });
     }
-    if (isCurrent() && botEndedTurn && this.humanMayAct && turnPingOn()) playTurnPing();
+    if (!botEndedTurn) return;
+    await this.audience.caughtUp();
+    if (isCurrent() && this.humanMayAct && turnPingOn()) playTurnPing();
   }
 
   // --- watching -----------------------------------------------------------
@@ -460,7 +497,8 @@ export class Match {
     const s = this.session;
     if (!s || s.cfg.mode !== "watch" || s.game.phase() === "terminal") return false;
     try {
-      this.applied(botStep(s), true);
+      botStep(s);
+      this.applied("watch");
       return true;
     } catch (err) {
       this.onError(err instanceof Error ? err.message : String(err));

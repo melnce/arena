@@ -33,6 +33,8 @@ export async function* reviewMulligan(
   try {
     const { players } = JSON.parse(game.full()) as FullState;
     const cards = players[cfg.humanSide].hand.map((c) => c.card);
+    // The bot's own choice takes up to a second and holds up the page: the review is on the screen by then.
+    await new Promise((shown) => setTimeout(shown, 40));
     const bot = JSON.parse(game.botAction(REVIEW_SPEC, reviewBotSeed(seed, MULLIGAN))) as NeutralAction;
     const bots = alignSwap(cards, swapOf(bot), yours);
     const same = bots.every((back, i) => back === yours[i]);

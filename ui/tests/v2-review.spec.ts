@@ -1,7 +1,11 @@
 /** "Review my turns": your opening hand and every turn against the bot's, the way to one of them and back. */
-import { expect, test, type Page } from "@playwright/test";
-import { alignSwap, reviewTable, type MulliganReview, type Swap } from "../v2/src/model/review.ts";
-import { advance, openTable, startMatch, tableHash } from "./v2-helpers.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { MoveLine } from "../v2/src/model/log.ts";
+import { alignSwap, compareLines, reviewTable, type MulliganReview, type Swap } from "../v2/src/model/review.ts";
+import { humanTurnsFromLog, makeGameFromLog } from "../src/review-driver.ts";
+import type { FullState, LogStep } from "../src/types.ts";
+import { deck, playMatch } from "./v2-engine.ts";
+import { advance, finger, openTable, startMatch, tableHash } from "./v2-helpers.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -19,36 +23,85 @@ async function finishedMatch(page: Page, { first = "a" as "a" | "b", swap = [tru
   return { hand, end: await tableHash(page) };
 }
 
-test("the review begins with the opening hand", async ({ page }) => {
-  test.setTimeout(180_000);
-  const errors = await openTable(page);
-  const { hand } = await finishedMatch(page, { swap: [false, false, false, true] });
-  await button(page, "Review my turns").click();
+test.describe("on a tablet", () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
 
-  const row = page.locator(".review tbody tr").first();
-  await expect(row.locator("td").first()).toHaveText("Mulligan");
-  const [yours, bots] = [row.getByRole("img").first(), row.getByRole("img").last()];
-  await expect(yours).toHaveAttribute("aria-label", `Sent back ${hand[3]}`);
-  await expect(yours.locator("[data-read]")).toHaveCount(4);
-  await expect(yours.locator("[data-back]")).toHaveCount(1);
-  // Its choice for this hand whatever its luck, and 9 % better (128 deals; the test looks at 32).
-  await expect(bots).toHaveAttribute("aria-label", `Sent back ${hand[2]}`);
-  await expect(row.locator("td").nth(1)).toHaveText(/^-\d+ %$/, { timeout: 60_000 });
+  test("the review begins with the opening hand, and shows every turn move by move", async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = await openTable(page);
+    const { hand } = await finishedMatch(page, { swap: [false, false, false, true] });
+    const logged = await yourTurnsInTheLog(page);
+    await button(page, "Review my turns").click();
 
-  // The turns follow, and the heading counts the opening hand among the costly decisions.
-  await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 120_000 });
-  const costs = await page.locator(".review tbody tr").evaluateAll((rows) =>
-    rows.map((r) => ({
-      what: r.children[0]!.textContent!.toLowerCase(),
-      cost: r.children[1]!.firstChild!.textContent!,
-      marked: r.hasAttribute("data-expensive"),
-    })),
-  );
-  const paid = costs.filter((c) => c.cost.startsWith("-")).sort((a, b) => parseInt(a.cost) - parseInt(b.cost));
-  expect(costs.filter((c) => c.marked).length).toBe(Math.min(3, paid.length));
-  const heading = (await page.locator(".review h2").textContent())!.replaceAll("\u00a0", " ");
-  for (const c of costs.filter((c) => c.marked)) expect(heading).toContain(`${c.what} (${c.cost})`);
-  expect(errors).toEqual([]);
+    const row = page.locator(".review tbody tr").first();
+    await expect(row.locator("td").first()).toHaveText("Mulligan");
+    const [yours, bots] = [row.getByRole("img").first(), row.getByRole("img").last()];
+    await expect(yours).toHaveAttribute("aria-label", `Sent back ${hand[3]}`);
+    await expect(yours.locator("[data-read]")).toHaveCount(4);
+    await expect(yours.locator("[data-back]")).toHaveCount(1);
+    // Its choice for this hand whatever its luck, and 9 % better (128 deals; the test looks at 32).
+    await expect(bots).toHaveAttribute("aria-label", `Sent back ${hand[2]}`);
+    await expect(row.locator("td").nth(1)).toHaveText(/^-\d+ %$/, { timeout: 60_000 });
+    await expect(page.locator(".review h2")).toHaveText(/^Your most expensive decision so far: mulligan/);
+
+    // The turns follow, and the heading counts the opening hand among the costly decisions.
+    await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 120_000 });
+    const costs = await page.locator(".review tbody tr").evaluateAll((rows) =>
+      rows.map((r) => ({
+        what: r.children[0]!.textContent!.toLowerCase(),
+        cost: r.children[1]!.firstChild!.textContent!,
+        marked: r.hasAttribute("data-expensive"),
+      })),
+    );
+    const paid = costs.filter((c) => c.cost.startsWith("-")).sort((a, b) => parseInt(a.cost) - parseInt(b.cost));
+    expect(costs.filter((c) => c.marked).length).toBe(Math.min(3, paid.length));
+    const heading = (await page.locator(".review h2").textContent())!.replaceAll("\u00a0", " ");
+    for (const c of costs.filter((c) => c.marked)) expect(heading).toContain(`${c.what} (${c.cost})`);
+    expect(heading).not.toContain("so far");
+
+    // One line for each move, yours and the bot's, with the card that makes it.
+    const turns = await page.evaluate(() =>
+      window.__arena2!.review.state.get().turns!.rows.map(({ turn, same, you, better }) => ({ turn, same, you, better })),
+    );
+    const told = (cell: Locator) => cell.locator(".move b").allTextContents();
+    const names = (moves: MoveLine[]) => moves.map(({ who }) => who.name || "Extra play point");
+    for (const [i, { same, you, better }] of turns.entries()) {
+      const cells = page.locator(".review tbody tr").nth(i + 1).locator("td");
+      expect([await told(cells.nth(2)), await told(cells.nth(3))]).toEqual(same ? [[], []] : [names(you), names(better)]);
+      if (same) await expect(cells.nth(2)).toHaveText("The same as the bot");
+    }
+    expect(await tellsWhatTheLogTells(page, logged)).toBeGreaterThan(2);
+    expect(turns.some((t) => t.you.some((m) => m.only) && t.better.some((m) => m.only))).toBe(true);
+
+    // Every card in it can be read: pointed at, or tapped. A finger scrolls the list and reads nothing.
+    const strips = page.locator(".review .move[data-read]");
+    const reader = page.locator(".reader");
+    const last = strips.last();
+    await last.scrollIntoViewIfNeeded();
+    await last.locator("b").hover();
+    await expect(reader.locator(".tooltip-header-name")).toHaveText((await last.locator("b").textContent())!);
+    const [text, strip] = [(await reader.boundingBox())!, (await last.boundingBox())!];
+    // Right beside it, on whichever side has the room.
+    expect(Math.min(Math.abs(text.x + text.width - strip.x), Math.abs(text.x - strip.x - strip.width))).toBeLessThan(12);
+    await page.locator(".review h2").hover();
+    await expect(reader).toHaveCount(0);
+    const touch = await finger(page);
+    const list = page.locator(".review-rows");
+    const at = (await list.boundingBox())!;
+    const down = await list.evaluate((el) => el.scrollTop);
+    await touch.drag({ x: at.x + 300, y: at.y + 120 }, { x: at.x + 300, y: at.y + 420 });
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeLessThan(down - 150);
+    await expect(reader).toHaveCount(0);
+    const target = page.locator(".review .card-name").first();
+    await target.scrollIntoViewIfNeeded();
+    const box = (await target.boundingBox())!;
+    const name = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await touch.tap(name);
+    await expect(reader.locator(".tooltip-header-name")).toHaveText((await target.textContent())!);
+    await touch.tap(name);
+    await expect(reader).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 for (const { first, swap, name } of [
@@ -124,6 +177,81 @@ test("the opening hand is still in reach after a match of more than 200 moves", 
   expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(0);
 });
 
+test("new luck in the middle of a turn: the review tells the turn as it went, and finishes", async ({ page }) => {
+  test.setTimeout(180_000);
+  const [deckA, deckB] = ["wgp-sword-pirate", "wgp-forest-combo"];
+  const errors = await openTable(page);
+  const { seed, log } = rerolledMatch(deckA, deckB);
+  await page.evaluate(
+    ({ seed, actions, a, b }) => {
+      const [deckA, deckB] = [JSON.parse(a), JSON.parse(b)];
+      window.__arena2!.load({ v: 1, kind: "replay-log", seed, deckA, deckB, first: "a", actions });
+      window.__arena2!.quickReviews();
+      window.__arena2!.armBot("a", "h0");
+    },
+    { seed: String(seed), actions: log, a: deck(deckA), b: deck(deckB) },
+  );
+  const logged = await yourTurnsInTheLog(page);
+  await button(page, "Review my turns").click();
+  await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 150_000 });
+  await expect(page.locator(".toast")).not.toHaveAttribute("data-shown");
+  expect(await tellsWhatTheLogTells(page, logged)).toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+});
+
+/** A match with new luck after your first move of each turn. One of those turns cannot be made with the old luck. */
+function rerolledMatch(deckA: string, deckB: string): { seed: number; log: LogStep[] } {
+  for (let seed = 1; seed <= 60; seed++) {
+    let turn = 0;
+    const luck = ({ phase, active, turn: now }: FullState, log: readonly LogStep[]) => {
+      if (phase !== "main" || active !== "a" || turn === now || !log.length || "end_turn" in log.at(-1)!) return null;
+      turn = now;
+      return String(seed * 1000 + now);
+    };
+    let log: LogStep[] = [];
+    for (const step of playMatch(deckA, deckB, seed, luck)) log = [...step.log];
+    const match = [String(seed), deck(deckA), deck(deckB), "a", log] as const;
+    for (const { startAt, actions } of humanTurnsFromLog(...match, "a")) {
+      const game = makeGameFromLog(...match, startAt);
+      try {
+        for (const action of actions) game.apply(JSON.stringify(action));
+      } catch {
+        return { seed, log };
+      } finally {
+        game.free();
+      }
+    }
+  }
+  throw new Error("no such match came up");
+}
+
+/** By turn: what the log beside the table says you did. */
+const yourTurnsInTheLog = (page: Page) =>
+  page.evaluate(() => {
+    const turns: Record<string, string[]> = {};
+    let mine: string[] | null = null;
+    for (const line of document.querySelectorAll(".feed li")) {
+      const turn = line.matches(".feed-turn") ? line.textContent!.match(/^(.*), turn (\d+)$/) : null;
+      if (turn) mine = turn[1] === "You" ? (turns[turn[2]!] = []) : null;
+      else mine?.push(line.textContent!);
+    }
+    return turns;
+  });
+
+/** The review's "You played" is the log's account of the same turn. Returns how many turns it told. */
+async function tellsWhatTheLogTells(page: Page, logged: Record<string, string[]>): Promise<number> {
+  const rows = await page.locator(".review tbody tr").evaluateAll((rows) =>
+    rows.slice(1).map((r) => ({
+      turn: r.children[0]!.textContent!.replace("Turn ", ""),
+      you: [...r.children[2]!.querySelectorAll(".move")].map((m) => m.textContent!),
+      text: r.children[2]!.textContent!,
+    })),
+  );
+  const told = rows.filter((r) => r.text !== "The same as the bot");
+  for (const { turn, you } of told) expect(you, `turn ${turn}`).toEqual(logged[turn]);
+  return told.length;
+}
+
 test("copies of a card, the marks and the heading of the review", () => {
   const swap = (bits: string) => [...bits].map((b) => b === "1") as Swap;
   // Which of two copies goes back is no difference: it is shown where you sent one back.
@@ -133,21 +261,39 @@ test("copies of a card, the marks and the heading of the review", () => {
   expect(alignSwap(["x", "y", "x", "x"], swap("1111"), swap("0000"))).toEqual(swap("1111"));
 
   const mulligan = (cost: number | null): MulliganReview => ({ startAt: 0, cards: [], yours: swap("0000"), bots: swap("0001"), cost });
-  const turn = (turn: number, cost: number) => ({
-    turn, startAt: turn, same: false, cost, costText: "", you: "", better: "", expensive: false, ms: 0,
-  });
+  const turn = (turn: number, cost: number) => ({ turn, startAt: turn, same: false, cost, costText: "", you: [], better: [] });
   const read = (...args: Parameters<typeof reviewTable>) => {
     const { heading, rows } = reviewTable(...args);
     return [heading.replaceAll("\u00a0", " "), ...rows.filter((r) => r.expensive).map((r) => r.turn)];
   };
-  expect(read(null, [])).toEqual(["Your decisions, compared with the bot’s"]);
-  expect(read(mulligan(null), [])).toEqual(["Your decisions, compared with the bot’s"]);
-  expect(read(mulligan(0.01), [turn(1, 0)])).toEqual(["Every decision within 2 % of the bot’s"]);
-  expect(read(mulligan(0.06), [turn(1, -0.05), turn(2, 0.01)])).toEqual(["Your most expensive decision: mulligan (-6 %)", 0]);
-  expect(read(mulligan(0.03), [turn(1, 0.04), turn(2, 0.02), turn(3, 0.2), turn(4, 0.05)])).toEqual([
+  expect(read(null, [], false)).toEqual(["Your decisions, compared with the bot’s"]);
+  expect(read(mulligan(null), [], false)).toEqual(["Your decisions, compared with the bot’s"]);
+  expect(read(mulligan(0.01), [turn(1, 0)], false)).toEqual(["Every decision so far within 2 % of the bot’s"]);
+  expect(read(mulligan(0.01), [turn(1, 0)], true)).toEqual(["Every decision within 2 % of the bot’s"]);
+  expect(read(mulligan(0.06), [turn(1, -0.05)], false)).toEqual(["Your most expensive decision so far: mulligan (-6 %)", 0]);
+  expect(read(mulligan(0.06), [turn(1, -0.05), turn(2, 0.01)], true)).toEqual(["Your most expensive decision: mulligan (-6 %)", 0]);
+  expect(read(mulligan(0.03), [turn(1, 0.04), turn(2, 0.02), turn(3, 0.2), turn(4, 0.05)], true)).toEqual([
     "Your most expensive decisions: turn 1 (-4 %), turn 3 (-20 %), turn 4 (-5 %)", 1, 3, 4,
   ]);
-  expect(reviewTable(mulligan(-0.05), []).rows[0]).toMatchObject({ cost: "+5 %", note: "better than the bot" });
+  expect(reviewTable(mulligan(-0.05), [], true).rows[0]).toMatchObject({ cost: "+5 %", note: "better than the bot" });
+});
+
+test("two lines of play: marked is what only one of them has, or has at another place", () => {
+  const line = (moves: string) =>
+    [...moves].map((name, key): MoveLine => ({ key, seat: "a", act: "play", form: null, who: { name }, at: [] }));
+  // Capitals are marked.
+  const read = (you: string, better: string) => {
+    const { you: a, better: b } = compareLines(line(you), line(better));
+    return [a, b].map((moves) => moves.map(({ who, only }) => (only ? who.name.toUpperCase() : who.name)).join(""));
+  };
+  expect(read("abc", "abc")).toEqual(["abc", "abc"]);
+  expect(read("abc", "axc")).toEqual(["aBc", "aXc"]);
+  expect(read("abcd", "acdb")).toEqual(["aBcd", "acdB"]);
+  expect(read("", "ab")).toEqual(["", "AB"]);
+  expect(read("aab", "ab")).toEqual(["aAb", "ab"]);
+  // The same card on another target is another move.
+  const aimed = (name: string): MoveLine[] => [{ ...line("a")[0]!, at: [{ name }] }];
+  expect(compareLines(aimed("x"), aimed("y")).you[0]!.only).toBe(true);
 });
 
 test("from the review into a turn and back to the review", async ({ page }) => {

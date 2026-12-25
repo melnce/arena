@@ -1,11 +1,13 @@
 /** What every component can reach: the match, the settings, and what is open on screen. */
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
-import type { Match } from "../app/match.ts";
+import type { Match, MatchState } from "../app/match.ts";
+import type { Playback } from "../app/playback.ts";
 import type { Review } from "../app/review.ts";
 import type { SettingsStore } from "../app/settings.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import type { Focus } from "../model/reader.ts";
+import type { Stage } from "./stage.tsx";
 
 export type Panel = "log" | "settings" | null;
 
@@ -14,15 +16,19 @@ export type ScreenState = {
   focus: Focus;
   /** Opened by a long press or a tap; stays until the next tap elsewhere. */
   focusPinned: boolean;
-  /** The bot's card on show, newest last. */
-  spotlight: { card: string; form: string | null; key: number } | null;
+  /** Where the name being read stands, when it is one in a list. */
+  beside: DOMRect | null;
   toast: string;
 };
 
-export const NOTHING_READ = { focus: null, focusPinned: false } as const;
+export const NOTHING_READ = { focus: null, focusPinned: false, beside: null } as const;
 
 export type App = {
   match: Match;
+  /** The match as the table shows it. Everything on screen reads this, not `match.state`. */
+  shown: Store<MatchState>;
+  playback: Playback;
+  stage: Stage;
   settings: SettingsStore;
   review: Review;
   screen: Store<ScreenState>;
@@ -32,9 +38,7 @@ export type App = {
 export function createScreen(): Store<ScreenState> {
   return createStore<ScreenState>({
     panel: null,
-    focus: null,
-    focusPinned: false,
-    spotlight: null,
+    ...NOTHING_READ,
     toast: "",
   });
 }

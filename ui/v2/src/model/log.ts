@@ -1,0 +1,110 @@
+/** The match in words: one line for each move, for the log beside the table and for the review. */
+import type { Game } from "../../../pkg/arena_wasm.js";
+import { lookupText } from "../../../src/catalog.ts";
+import type { HistStep, Session } from "../../../src/session.ts";
+import {
+  isReseedStep,
+  type EngineEvent,
+  type FullState,
+  type LogStep,
+  type ModeChoiceInfo,
+  type PlayerId,
+} from "../../../src/types.ts";
+import { readMove, type Act, type Move, type Thing } from "./moves.ts";
+import { otherSeat } from "./refs.ts";
+
+/** `card` is there when the name can be read up. */
+export type Name = { name: string; card?: string };
+
+export type MoveLine = {
+  /** Its place among everything played. */
+  key: number;
+  seat: PlayerId;
+  act: Act;
+  /** Enhance, Accelerate or Crystallize. */
+  form: string | null;
+  who: Name;
+  /** Targets and chosen effects, in the order they were picked. */
+  at: Name[];
+};
+export type TurnLine = { key: number; seat: PlayerId; turn: number };
+export type LogLine = MoveLine | TurnLine;
+
+export const isTurnLine = (line: LogLine): line is TurnLine => "turn" in line;
+
+type Note = { move: Move; form: string | null; next: { seat: PlayerId; turn: number } | null };
+
+/** A move is read once, while the position before it is still at hand. */
+const notes = new WeakMap<LogStep, Note>();
+
+/** `played`: how much of the match to tell. */
+export function matchLog(session: Session, played: readonly LogStep[]): LogLine[] {
+  for (const step of session.past) if (!notes.has(step.action)) notes.set(step.action, noteOf(step));
+  return linesOf(played.map((action) => notes.get(action)), hiddenSeat(session));
+}
+
+/** Moves that need not have been made, such as the bot's in the review. */
+export function lineOfPlay(from: Game, steps: LogStep[]): MoveLine[] {
+  const game = from.clone();
+  try {
+    const read = steps.map((step) => {
+      if (isReseedStep(step)) {
+        game.reseed(String(step.reseed));
+        return undefined;
+      }
+      const before = game.clone();
+      try {
+        return noteOf({ action: step, before, events: JSON.parse(game.apply(JSON.stringify(step))) as EngineEvent[] });
+      } finally {
+        before.free();
+      }
+    });
+    return linesOf(read, null).filter((line) => !isTurnLine(line)) as MoveLine[];
+  } finally {
+    game.free();
+  }
+}
+
+function noteOf({ action, before, events }: Pick<HistStep, "action" | "before" | "events">): Note {
+  const modes = () => (JSON.parse(before.modeChoiceInfo()) as ModeChoiceInfo | null)?.options ?? [];
+  const event = (name: string) => events.find((e) => name in e)?.[name];
+  const { form } = (event("play") ?? {}) as { form?: unknown };
+  const next = event("turn_start") as { player: PlayerId; turn: number } | undefined;
+  return {
+    move: readMove(action, JSON.parse(before.full()) as FullState, modes),
+    form: form && typeof form === "object" ? Object.keys(form)[0]! : null,
+    next: next ? { seat: next.player, turn: next.turn } : null,
+  };
+}
+
+function linesOf(read: Array<Note | undefined>, hidden: PlayerId | null): LogLine[] {
+  const lines: LogLine[] = [];
+  read.forEach((note, key) => {
+    if (!note) return;
+    const { move, form, next } = note;
+    const { seat, act, by, at } = move;
+    const unseen = move.secret && seat === hidden;
+    const last = lines.at(-1);
+    if (act === "choose") {
+      if (at && !unseen && last && !isTurnLine(last)) last.at.push(nameOf(at, seat));
+    } else if (act === "bonus") {
+      lines.push({ key, seat, act, form, who: { name: "" }, at: [] });
+    } else if (by) {
+      const who = unseen ? { name: "Cards in hand" } : nameOf(by, seat);
+      lines.push({ key, seat, act, form, who, at: at ? [nameOf(at, seat)] : [] });
+    }
+    if (next) lines.push({ key, ...next });
+  });
+  return lines;
+}
+
+function nameOf(thing: Thing, mover: PlayerId): Name {
+  if ("text" in thing) return { name: thing.text };
+  if ("leader" in thing) return { name: thing.leader === mover ? "own leader" : "the leader" };
+  return { name: lookupText(thing.card).name, card: thing.card };
+}
+
+/** The seat whose hand must stay secret: what it fuses and picks there is told without names. */
+function hiddenSeat({ cfg }: Session): PlayerId | null {
+  return cfg.mode === "vs-bot" && cfg.hideBotHand ? otherSeat(cfg.humanSide) : null;
+}

@@ -33,8 +33,6 @@
   overflow-y: auto;
   min-height: 0;
   touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: var(--stone-4) transparent;
   font-size: max(14px, calc(1.62 * var(--u)));
   line-height: 1.32;
 }
@@ -119,24 +117,50 @@
   font-weight: 700;
 }
 
-/* What just happened. */
-.feed {
-  justify-content: flex-end;
+/* Read from a list: beside the name, over whatever is open. */
+.reader[data-beside] {
+  position: fixed;
+  z-index: 95;
+  background: var(--stone-1);
+  box-shadow: 0 0 0 1px var(--edge), var(--shadow);
+  width: 268px;
+  max-height: min(76dvh, 520px);
 }
-.reader ~ .feed .spotlight {
-  display: none;
+
+/* The match so far. */
+.feed {
+  position: relative;
+  justify-content: flex-end;
 }
 .feed ol {
-  flex: 1 1 0;
+  --fade: calc(2.6 * var(--u));
+  flex: 0 1 auto;
+  max-height: calc(45 * var(--u));
+  padding: var(--fade) 2px 0 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: calc(0.45 * var(--u));
-  min-height: 0;
-  overflow: hidden;
-  /* The oldest line leaves softly instead of being cut. */
-  -webkit-mask: linear-gradient(transparent, #000 calc(3 * var(--u)));
-  mask: linear-gradient(transparent, #000 calc(3 * var(--u)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: rgb(91 102 115 / 0.7) transparent;
+  /* The line at the upper edge leaves softly instead of being cut. */
+  -webkit-mask: linear-gradient(transparent, #000 var(--fade));
+  mask: linear-gradient(transparent, #000 var(--fade));
+}
+.feed-latest {
+  position: absolute;
+  left: 50%;
+  bottom: calc(0.8 * var(--u));
+  translate: -50% 0;
+  width: max(36px, calc(4.4 * var(--u)));
+  height: max(36px, calc(4.4 * var(--u)));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brass);
+  color: #21190a;
+  box-shadow: var(--shadow);
 }
 .feed li {
   flex: none;
@@ -148,66 +172,8 @@
   color: var(--brass-bright);
   text-shadow: 0 1px 2px #000;
 }
-.feed-move,
-.log li {
-  position: relative;
-  overflow: hidden;
-  border-radius: calc(0.5 * var(--u));
-  background: rgb(20 24 28 / 0.78);
-  cursor: help;
-}
-.feed-move {
-  padding: calc(0.45 * var(--u)) calc(0.9 * var(--u)) calc(0.5 * var(--u));
-  line-height: 1.15;
-}
-.feed-move b,
-.feed-what {
-  position: relative;
-  display: block;
+.feed :is(.move b, .move-what) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.feed-what {
-  font-size: var(--text-s);
-  color: var(--bone-2);
-}
-.strip-art {
-  position: absolute;
-  inset: 0 0 0 auto;
-  height: 100%;
-  width: 70%;
-  object-fit: cover;
-  overflow: hidden;
-  opacity: 0.55;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 70%);
-  mask: linear-gradient(90deg, transparent, #000 70%);
-}
-/* The faces are a third of the way down the card. */
-.strip-art > img {
-  position: absolute;
-  top: 50%;
-  left: -20%;
-  width: 140%;
-  translate: 0 -36%;
-}
-
-.spotlight {
-  position: relative;
-  flex: none;
-  align-self: center;
-  margin-bottom: auto;
-  width: calc(19 * var(--u));
-  aspect-ratio: 530 / 687;
-  animation: card-in 0.18s ease-out;
-}
-.spotlight-form {
-  position: absolute;
-  inset: auto 20% 4%;
-  padding: 0.25em 0;
-  border-radius: 1em;
-  text-align: center;
-  background: var(--special);
-  color: #2a2003;
-  font-weight: 700;
 }

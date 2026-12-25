@@ -1,13 +1,19 @@
 .review {
   justify-items: stretch;
+  gap: calc(1.2 * var(--u));
 }
-.review-progress {
+.review-progress,
+.review-hint {
   text-align: center;
   color: var(--bone-2);
 }
+.review-hint {
+  font-size: var(--text-s);
+  color: var(--bone-3);
+}
 .review-rows {
   overflow: auto;
-  max-height: calc(56 * var(--v));
+  max-height: calc(62 * var(--v));
 }
 .review table {
   width: 100%;
@@ -17,6 +23,7 @@
 .review th {
   position: sticky;
   top: 0;
+  z-index: 1;
   background: var(--stone-1);
   text-align: left;
   color: var(--bone-3);
@@ -49,6 +56,16 @@
 .review tr[data-expensive] td:nth-child(-n + 2) {
   color: var(--down);
   font-weight: 700;
+}
+
+/* A turn, move by move. */
+.review-line {
+  display: grid;
+  gap: calc(0.5 * var(--u));
+  font-size: max(14.5px, calc(1.7 * var(--u)));
+}
+.review-line .move-what {
+  font-size: 0.9em;
 }
 
 /* The opening hand, card by card. */
