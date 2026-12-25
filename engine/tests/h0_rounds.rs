@@ -1710,6 +1710,8 @@ fn drive_job_rounds(
     drive_job_rounds_sabotage(spec, db, st, seed, carried, workers, false).0
 }
 
+type JobPick = (usize, Option<u32>, Vec<(u64, Action)>, f32);
+
 fn drive_job_rounds_sabotage(
     spec: &str,
     db: &CardDb,
@@ -1718,7 +1720,7 @@ fn drive_job_rounds_sabotage(
     carried: Option<Vec<Action>>,
     workers: u32,
     sabotage_eps: bool,
-) -> ((usize, Option<u32>, Vec<(u64, Action)>, f32), u64) {
+) -> (JobPick, u64) {
     let (mut job, mut step) =
         H0Job::start_skip_carried(db, st, spec, seed, 0, carried).unwrap_or_else(|e| panic!("{e}"));
     if sabotage_eps {

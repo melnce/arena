@@ -384,6 +384,7 @@ fn expf(x: f32) -> f32 {
 }
 
 /// E[max(0, D)] for D ~ Normal(mu, tau). Abramowitz and Stegun 7.1.26 for Phi.
+#[allow(clippy::excessive_precision)]
 pub(crate) fn expected_race_gain(mu: f32, tau: f32) -> f32 {
     let tau = tau.max(1e-6);
     let z = mu / tau;
@@ -1402,6 +1403,7 @@ mod finalize_tests {
     }
 
     #[test]
+    #[allow(clippy::excessive_precision)]
     fn expected_race_gain_matches_normal_table() {
         let table: [(f32, f32, f32); 10] = [
             (0.0, 1.0, 0.39894228),
