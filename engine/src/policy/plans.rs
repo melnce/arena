@@ -90,6 +90,7 @@ pub struct PlansRuntime {
     last_pairs: Vec<PlanPair>,
     last_plan_seed: u64,
     pub last_search_action: Option<Action>,
+    pub(crate) kills: rounds::KillState,
 }
 
 impl Default for PlansRuntime {
@@ -104,6 +105,7 @@ impl Default for PlansRuntime {
             last_pairs: Vec::new(),
             last_plan_seed: 0,
             last_search_action: None,
+            kills: Default::default(),
         }
     }
 }
@@ -2006,6 +2008,7 @@ pub(super) fn after_search(
         return ix;
     }
     h.stats.plans_looks += 1;
+    h.plans_runtime.kills = Default::default();
     let mut look = look_and_choose(
         h,
         db,
@@ -2690,6 +2693,7 @@ pub(super) fn begin_job_look(
         return Err(ix);
     }
     h.stats.plans_looks += 1;
+    h.plans_runtime.kills = Default::default();
     let mut look = JobLook::from_cands(
         cands,
         plan_seed,

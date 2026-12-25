@@ -19,6 +19,8 @@ pub const DEFAULT_ENDSD: f32 = 50.0;
 pub const DEFAULT_ENDNODES: u32 = 0;
 pub const DEFAULT_ENDCAP: u32 = 40;
 pub const END_WORLD: u32 = 1 << 20;
+/// Kill-check task: search of `enemy_kill` in race world `w` (`KILL_WORLD | w`).
+pub const KILL_WORLD: u32 = 1 << 21;
 pub const END_STAGE: u32 = 100;
 pub const END_Z: f32 = 60.0;
 pub const END_PACK: f32 = 400.0;
@@ -551,7 +553,7 @@ pub(crate) fn run_end_stage(
     };
     let n = cands.len();
     let carried = cands.iter().position(|c| c.carried);
-    let live0 = select_end_lines(
+    let mut live0 = select_end_lines(
         &look.means,
         &rr.cont,
         rr.chosen,
@@ -562,6 +564,31 @@ pub(crate) fn run_end_stage(
     );
     if live0.len() < 2 {
         return rr;
+    }
+    // The games of this stage are played by the quick bot, too: only lines without a kill that it
+    // overlooks may take part (`okcheck>0`).
+    let mut rr = rr;
+    let mut ks = std::mem::take(&mut h.plans_runtime.kills);
+    let mut kill_bots = Vec::new();
+    if let (true, Some(quick)) = (h.okcheck > 0, h.roundbot.as_deref()) {
+        kill_bots = super::rounds::race_bots(quick, h.threads as usize);
+        let kc = super::rounds::KillCheck {
+            h,
+            db,
+            origin,
+            me,
+            cands,
+            plan_seed,
+        };
+        kc.lines(&mut ks, &mut rr.cont, &mut kill_bots, &live0, h.okcheck);
+        super::rounds::rescore(&mut rr, look, share, n0);
+        rr.explain.kills = Some(ks.counts());
+        let out = ks.unseen_kill(rr.chosen);
+        live0.retain(|&q| !ks.unseen_kill(q));
+        if out || live0.len() < 2 {
+            h.plans_runtime.kills = ks;
+            return rr;
+        }
     }
     let mut st = new_end_state(n, live0, rr.chosen);
     snapshot_gap_vs_race(
@@ -714,9 +741,32 @@ pub(crate) fn run_end_stage(
         h.endsys,
         h.endsd,
     );
-    let (chosen, score, end_means, end_counts) = finalize_end(
+    let (mut chosen, mut score, mut end_means, mut end_counts) = finalize_end(
         look, &rr, &st, share, n0, h.roundsd, h.endsys, h.endsd, carried,
     );
+    // The line that is played has to hold.
+    while !kill_bots.is_empty() && st.live.len() > 1 && !ks.holds(chosen, h.okcheck) {
+        let kc = super::rounds::KillCheck {
+            h,
+            db,
+            origin,
+            me,
+            cands,
+            plan_seed,
+        };
+        kc.lines(&mut ks, &mut rr.cont, &mut kill_bots, &[chosen], h.okcheck);
+        if ks.unseen_kill(chosen) {
+            super::rounds::rescore(&mut rr, look, share, n0);
+            st.live.retain(|&q| q != chosen);
+            (chosen, score, end_means, end_counts) = finalize_end(
+                look, &rr, &st, share, n0, h.roundsd, h.endsys, h.endsd, carried,
+            );
+        }
+    }
+    if h.okcheck > 0 {
+        rr.explain.kills = Some(ks.counts());
+    }
+    h.plans_runtime.kills = ks;
     let mut out = rr;
     out.chosen = chosen;
     out.score = score;
@@ -828,12 +878,18 @@ fn run_end_batch(
     results
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum EndKillPhase {
+    Pre,
+    Games,
+    Post,
+}
+
 pub(crate) struct JobEnd {
     cands: Vec<Cand>,
     look: LookResult,
     plan_seed: u64,
     race_chosen: usize,
-    race_score: f32,
     race: RoundsResult,
     live: Vec<usize>,
     xs: Vec<Vec<f32>>,
@@ -852,6 +908,13 @@ pub(crate) struct JobEnd {
     carried: Option<usize>,
     stopped: EndStop,
     sabotage_race_worlds: bool,
+    kills: super::rounds::KillState,
+    okcheck: u32,
+    lost: f32,
+    phase: EndKillPhase,
+    kill_tasks: Vec<(usize, usize)>,
+    skip_end: bool,
+    post_chosen: Option<usize>,
 }
 
 impl JobEnd {
@@ -898,7 +961,6 @@ impl JobEnd {
             look,
             plan_seed,
             race_chosen: rr.chosen,
-            race_score: rr.score,
             live,
             xs: vec![Vec::new(); n],
             zs: vec![Vec::new(); n],
@@ -917,12 +979,30 @@ impl JobEnd {
             stopped: EndStop::Worlds,
             sabotage_race_worlds: h.end_sabotage_race_worlds,
             race: rr,
+            kills: h.plans_runtime.kills.clone(),
+            okcheck: h.okcheck,
+            lost: -h.wv,
+            phase: EndKillPhase::Games,
+            kill_tasks: Vec::new(),
+            skip_end: false,
+            post_chosen: None,
         };
-        je.snapshot();
-        je.drop_now();
-        je.snapshot();
-        if je.live.len() <= 1 {
-            je.stopped = EndStop::One;
+        if je.okcheck > 0 {
+            je.kills.sync(&je.race.cont);
+            je.phase = EndKillPhase::Pre;
+            let pre = je.collect_one_look(&je.live.clone(), je.okcheck);
+            if pre.is_empty() {
+                je.after_pre_kill();
+            } else {
+                je.kill_tasks = pre;
+            }
+        } else {
+            je.snapshot();
+            je.drop_now();
+            je.snapshot();
+            if je.live.len() <= 1 {
+                je.stopped = EndStop::One;
+            }
         }
         Some(je)
     }
@@ -961,16 +1041,138 @@ impl JobEnd {
         );
     }
 
-    pub fn plan_seed(&self) -> u64 {
-        self.plan_seed
+    pub fn copy_kills(&self) -> super::rounds::KillState {
+        self.kills.clone()
     }
 
-    pub fn plan_actions(&self) -> Vec<Vec<Action>> {
-        self.cands.iter().map(|c| c.actions.clone()).collect()
+    pub fn pending_kill(&self) -> bool {
+        !self.kill_tasks.is_empty()
     }
 
-    pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
+    /// One `next()` look per line; already-lost worlds are entered and not handed out.
+    fn collect_one_look(&mut self, lines: &[usize], most: u32) -> Vec<(usize, usize)> {
+        let mut tasks = Vec::new();
+        for &q in lines {
+            let worlds = self.kills.next(q, most);
+            let mut skip = Vec::new();
+            for w in worlds {
+                if self.kills.already_lost(q, w, self.lost) {
+                    skip.push(w);
+                } else {
+                    tasks.push((q, w));
+                }
+            }
+            if !skip.is_empty() {
+                let t: Vec<(usize, usize)> = skip.iter().map(|&w| (q, w)).collect();
+                let hits = vec![None; t.len()];
+                self.kills.enter(&t, &hits, &mut self.race.cont, self.lost);
+            }
+        }
+        tasks
+    }
+
+    fn after_pre_kill(&mut self) {
+        super::rounds::rescore(&mut self.race, &self.look, self.share, self.n0);
+        self.race.explain.kills = Some(self.kills.counts());
+        let out = self.kills.unseen_kill(self.race.chosen);
+        self.live.retain(|&q| !self.kills.unseen_kill(q));
+        if out || self.live.len() < 2 {
+            self.skip_end = true;
+            return;
+        }
+        self.snapshot();
+        self.drop_now();
+        self.snapshot();
         if self.live.len() <= 1 {
+            self.stopped = EndStop::One;
+        }
+        self.phase = EndKillPhase::Games;
+    }
+
+    fn post_kill_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.okcheck == 0 || self.skip_end || self.live.len() <= 1 {
+            return Vec::new();
+        }
+        self.kills.sync(&self.race.cont);
+        loop {
+            let st = EndState {
+                live: self.live.clone(),
+                xs: self.xs.clone(),
+                zs: self.zs.clone(),
+                m: self.m,
+                n_games: self.n_games,
+                last_gap: self.last_gap.clone(),
+                stopped: self.stopped,
+            };
+            let (chosen, _, _, _) = finalize_end(
+                &self.look,
+                &self.race,
+                &st,
+                self.share,
+                self.n0,
+                self.roundsd,
+                self.endsys,
+                self.endsd,
+                self.carried,
+            );
+            if self.kills.holds(chosen, self.okcheck) {
+                return Vec::new();
+            }
+            let open = self.collect_one_look(&[chosen], self.okcheck);
+            if open.is_empty() {
+                continue;
+            }
+            self.post_chosen = Some(chosen);
+            self.phase = EndKillPhase::Post;
+            self.kill_tasks = open;
+            return self
+                .kill_tasks
+                .iter()
+                .map(|&(q, w)| super::rounds::pack_kill_task(q, w))
+                .collect();
+        }
+    }
+
+    fn begin_games_or_post(&mut self, abort: bool) -> LookAdvance {
+        if abort {
+            self.stopped = EndStop::Guard;
+            return LookAdvance::Choose;
+        }
+        if self.m >= self.endw || self.live.len() <= 1 {
+            if self.m >= self.endw {
+                self.stopped = EndStop::Worlds;
+            } else {
+                self.stopped = EndStop::One;
+            }
+            let more = self.post_kill_tasks();
+            if more.is_empty() {
+                return LookAdvance::Choose;
+            }
+            return LookAdvance::Tasks {
+                stage: END_STAGE,
+                tasks: more,
+            };
+        }
+        let tasks = self.next_game_tasks();
+        if tasks.is_empty() {
+            self.stopped = EndStop::Worlds;
+            let more = self.post_kill_tasks();
+            if more.is_empty() {
+                return LookAdvance::Choose;
+            }
+            return LookAdvance::Tasks {
+                stage: END_STAGE,
+                tasks: more,
+            };
+        }
+        LookAdvance::Tasks {
+            stage: END_STAGE,
+            tasks,
+        }
+    }
+
+    fn next_game_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.skip_end || self.live.len() <= 1 {
             return Vec::new();
         }
         let Some(q) = next_end_step(self.m, self.endw) else {
@@ -991,7 +1193,82 @@ impl JobEnd {
         tasks
     }
 
+    pub fn plan_seed(&self) -> u64 {
+        self.plan_seed
+    }
+
+    pub fn plan_actions(&self) -> Vec<Vec<Action>> {
+        self.cands.iter().map(|c| c.actions.clone()).collect()
+    }
+
+    pub fn next_tasks(&mut self) -> Vec<(u32, u32)> {
+        if self.skip_end {
+            return Vec::new();
+        }
+        if self.phase == EndKillPhase::Pre && !self.kill_tasks.is_empty() {
+            return self
+                .kill_tasks
+                .iter()
+                .map(|&(q, w)| super::rounds::pack_kill_task(q, w))
+                .collect();
+        }
+        if self.phase == EndKillPhase::Post && !self.kill_tasks.is_empty() {
+            return self
+                .kill_tasks
+                .iter()
+                .map(|&(q, w)| super::rounds::pack_kill_task(q, w))
+                .collect();
+        }
+        self.next_game_tasks()
+    }
+
     pub fn provide(&mut self, values: &[f32], abort: bool) -> Result<LookAdvance, String> {
+        if !self.kill_tasks.is_empty() {
+            if values.len() != self.kill_tasks.len() {
+                return Err(format!(
+                    "end kill provide {} values for {} tasks",
+                    values.len(),
+                    self.kill_tasks.len()
+                ));
+            }
+            let hits: Vec<Option<bool>> = values.iter().map(|&v| Some(v > 0.5)).collect();
+            let tasks = std::mem::take(&mut self.kill_tasks);
+            self.kills
+                .enter(&tasks, &hits, &mut self.race.cont, self.lost);
+            if abort {
+                if self.phase == EndKillPhase::Pre {
+                    self.skip_end = true;
+                }
+                self.stopped = EndStop::Guard;
+                return Ok(LookAdvance::Choose);
+            }
+            match self.phase {
+                EndKillPhase::Pre => {
+                    self.after_pre_kill();
+                    if self.skip_end {
+                        return Ok(LookAdvance::Choose);
+                    }
+                    return Ok(self.begin_games_or_post(false));
+                }
+                EndKillPhase::Post => {
+                    super::rounds::rescore(&mut self.race, &self.look, self.share, self.n0);
+                    if let Some(q) = self.post_chosen {
+                        if self.kills.unseen_kill(q) {
+                            self.live.retain(|&p| p != q);
+                        }
+                    }
+                    let more = self.post_kill_tasks();
+                    if more.is_empty() {
+                        return Ok(LookAdvance::Choose);
+                    }
+                    return Ok(LookAdvance::Tasks {
+                        stage: END_STAGE,
+                        tasks: more,
+                    });
+                }
+                EndKillPhase::Games => {}
+            }
+        }
         if values.len() != self.current.len() {
             return Err(format!(
                 "end provide {} values for {} tasks",
@@ -1028,18 +1305,39 @@ impl JobEnd {
         }
         if self.m >= self.endw {
             self.stopped = EndStop::Worlds;
-            return Ok(LookAdvance::Choose);
+            let more = self.post_kill_tasks();
+            if more.is_empty() {
+                return Ok(LookAdvance::Choose);
+            }
+            return Ok(LookAdvance::Tasks {
+                stage: END_STAGE,
+                tasks: more,
+            });
         }
         self.drop_now();
         self.snapshot();
         if self.live.len() <= 1 {
             self.stopped = EndStop::One;
-            return Ok(LookAdvance::Choose);
+            let more = self.post_kill_tasks();
+            if more.is_empty() {
+                return Ok(LookAdvance::Choose);
+            }
+            return Ok(LookAdvance::Tasks {
+                stage: END_STAGE,
+                tasks: more,
+            });
         }
-        let tasks = self.next_tasks();
+        let tasks = self.next_game_tasks();
         if tasks.is_empty() {
             self.stopped = EndStop::Worlds;
-            return Ok(LookAdvance::Choose);
+            let more = self.post_kill_tasks();
+            if more.is_empty() {
+                return Ok(LookAdvance::Choose);
+            }
+            return Ok(LookAdvance::Tasks {
+                stage: END_STAGE,
+                tasks: more,
+            });
         }
         Ok(LookAdvance::Tasks {
             stage: END_STAGE,
@@ -1048,6 +1346,13 @@ impl JobEnd {
     }
 
     pub fn finish(self) -> RoundsResult {
+        if self.skip_end {
+            let mut out = self.race;
+            if self.okcheck > 0 {
+                out.explain.kills = Some(self.kills.counts());
+            }
+            return out;
+        }
         let st = EndState {
             live: self.live,
             xs: self.xs,
@@ -1079,7 +1384,9 @@ impl JobEnd {
             worlds: st.m,
             stopped: st.stopped.as_str().to_string(),
         });
-        let _ = self.race_score;
+        if self.okcheck > 0 {
+            out.explain.kills = Some(self.kills.counts());
+        }
         out
     }
 }

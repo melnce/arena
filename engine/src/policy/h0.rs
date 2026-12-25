@@ -1607,6 +1607,13 @@ pub struct H0 {
     pub roundavg_from: u8,
     /// Last half-turn included in the continuation mean (`0` = off).
     pub roundavg_to: u8,
+    /// Race worlds of the leading line that are searched for a certain kill of the enemy (`0` = off).
+    pub okcheck: u32,
+    /// Node budget of one such search (`okcheck>0`). Default 10000.
+    pub oknodes: u32,
+    /// The search runs only if a drawn turn of the enemy leaves my leader at most this much life
+    /// (as `tknear`). Default 9.
+    pub oknear: u32,
     /// Most worlds of the end-of-game stage (`0` = no stage).
     pub endw: u32,
     /// Most lines in the end-of-game stage. Default 8.
@@ -1662,6 +1669,8 @@ pub struct H0 {
     pub end_sabotage_race_worlds: bool,
     /// Test sabotage: job end-stage leaves `endsys` out of the gap formula.
     pub end_sabotage_ignore_sys: bool,
+    /// Test sabotage: the kill check always answers "no". Not in `spec()`.
+    pub okcheck_sabotage_never: bool,
     /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
     pub roundline: bool,
     /// Set on the quick bot by `roundline=1`. Not in `spec()`.
@@ -1830,6 +1839,9 @@ impl Default for H0 {
             roundown: 0.0,
             roundavg_from: 0,
             roundavg_to: 0,
+            okcheck: 0,
+            oknodes: job::rounds::DEFAULT_OKNODES,
+            oknear: job::rounds::DEFAULT_OKNEAR,
             endw: job::roundend::DEFAULT_ENDW,
             endp: job::roundend::DEFAULT_ENDP,
             endcost: job::roundend::DEFAULT_ENDCOST,
@@ -1857,6 +1869,7 @@ impl Default for H0 {
             roundeps_sabotage_ignore: false,
             end_sabotage_race_worlds: false,
             end_sabotage_ignore_sys: false,
+            okcheck_sabotage_never: false,
             roundline: false,
             keep_line: false,
             capture_line: false,

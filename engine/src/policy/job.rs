@@ -1732,6 +1732,14 @@ impl H0Job {
         }
     }
 
+    /// Test sabotage: the kill check always answers "no".
+    #[doc(hidden)]
+    pub fn set_okcheck_sabotage_never(&mut self, v: bool) {
+        if let Some(h) = self.owned.as_mut() {
+            h.okcheck_sabotage_never = v;
+        }
+    }
+
     pub fn start_skip(
         db: &CardDb,
         state: &State,
@@ -2315,8 +2323,11 @@ impl H0Job {
         values: &[f32],
         abort: bool,
     ) -> Result<JobStep, String> {
-        if let Some(h) = self.owned.as_mut() {
-            h.stats.rounds_continuations_run += values.len() as u64;
+        let pending_kill = self.rounds.as_ref().is_some_and(|r| r.pending_kill());
+        if !pending_kill {
+            if let Some(h) = self.owned.as_mut() {
+                h.stats.rounds_continuations_run += values.len() as u64;
+            }
         }
         let r = self
             .rounds
@@ -2338,6 +2349,9 @@ impl H0Job {
             }
             plans::LookAdvance::Choose => {
                 let jr = self.rounds.take().unwrap();
+                if let Some(h) = self.owned.as_mut() {
+                    h.plans_runtime.kills = jr.copy_kills();
+                }
                 let rr = jr.finish();
                 if self.var_gen > 0 {
                     if rr.is_none() {
@@ -2370,7 +2384,9 @@ impl H0Job {
                         return Ok(step);
                     }
                 }
-                self.finish_look_choice(db, rr)
+                // `try_begin_end_stage` may apply the kill pre-check with no tasks and
+                // write the corrected result into `last_rounds`.
+                self.finish_look_choice(db, self.last_rounds.clone())
             }
         }
     }
@@ -2393,6 +2409,9 @@ impl H0Job {
         )?;
         let tasks = je.next_tasks();
         if tasks.is_empty() {
+            if let Some(h) = self.owned.as_mut() {
+                h.plans_runtime.kills = je.copy_kills();
+            }
             self.last_rounds = Some(je.finish());
             return None;
         }
@@ -2413,8 +2432,11 @@ impl H0Job {
         values: &[f32],
         abort: bool,
     ) -> Result<JobStep, String> {
-        if let Some(h) = self.owned.as_mut() {
-            h.stats.rounds_end_games += values.len() as u64;
+        let pending_kill = self.end.as_ref().is_some_and(|e| e.pending_kill());
+        if !pending_kill {
+            if let Some(h) = self.owned.as_mut() {
+                h.stats.rounds_end_games += values.len() as u64;
+            }
         }
         let je = self
             .end
@@ -2428,6 +2450,9 @@ impl H0Job {
             }
             plans::LookAdvance::Choose => {
                 let je = self.end.take().unwrap();
+                if let Some(h) = self.owned.as_mut() {
+                    h.plans_runtime.kills = je.copy_kills();
+                }
                 let rr = je.finish();
                 self.last_rounds = Some(rr.clone());
                 self.finish_look_choice(db, Some(rr))

@@ -68,7 +68,7 @@ pub use h0::job::plans::{
     PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
 pub use h0::job::planvar::{local_plan_lines, plan_legal_in_world0};
-pub use h0::job::roundend::{pack_end, unpack_end, END_WORLD};
+pub use h0::job::roundend::{pack_end, unpack_end, END_WORLD, KILL_WORLD};
 pub use h0::job::rounds::{
     continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
     rounds_look_world, score_continuation, score_half_turn, ROUND_CLIP,
@@ -635,6 +635,15 @@ fn h0_spec(h: &H0) -> String {
     if h.roundavg_from != 0 {
         parts.push(format!("roundavg={}-{}", h.roundavg_from, h.roundavg_to));
     }
+    if h.okcheck != def.okcheck {
+        parts.push(format!("okcheck={}", h.okcheck));
+    }
+    if h.oknodes != def.oknodes {
+        parts.push(format!("oknodes={}", h.oknodes));
+    }
+    if h.oknear != def.oknear {
+        parts.push(format!("oknear={}", h.oknear));
+    }
     if h.endw != def.endw {
         parts.push(format!("endw={}", h.endw));
     }
@@ -828,6 +837,9 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundown == b.roundown
         && a.roundavg_from == b.roundavg_from
         && a.roundavg_to == b.roundavg_to
+        && a.okcheck == b.okcheck
+        && a.oknodes == b.oknodes
+        && a.oknear == b.oknear
         && a.endw == b.endw
         && a.endp == b.endp
         && a.endcost == b.endcost
@@ -1321,6 +1333,27 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.endw = v;
             }
+            "okcheck" => {
+                let v: u32 = parse_num(val)?;
+                if !(0..=4096).contains(&v) {
+                    return Err(format!("okcheck out of range '{val}'"));
+                }
+                h.okcheck = v;
+            }
+            "oknodes" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=1000000).contains(&v) {
+                    return Err(format!("oknodes out of range '{val}'"));
+                }
+                h.oknodes = v;
+            }
+            "oknear" => {
+                let v: u32 = parse_num(val)?;
+                if !(0..=40).contains(&v) {
+                    return Err(format!("oknear out of range '{val}'"));
+                }
+                h.oknear = v;
+            }
             "endp" => {
                 let v: u32 = parse_num(val)?;
                 if !(2..=32).contains(&v) {
@@ -1777,6 +1810,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "roundavg",
             format!("{}-{}", h.roundavg_from, h.roundavg_to),
         )?;
+    }
+    if h.okcheck != 0 {
+        need_rounds_bot(&h, "okcheck", h.okcheck.to_string())?;
+        if h.roundbot.as_deref().is_some_and(|q| q.pnet.is_none()) {
+            return Err("okcheck needs a roundbot with pnet=".to_string());
+        }
     }
     if h.endw != h0::job::roundend::DEFAULT_ENDW {
         need_rounds_bot(&h, "endw", h.endw.to_string())?;

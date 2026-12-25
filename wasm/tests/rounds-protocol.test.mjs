@@ -244,6 +244,7 @@ let cheapServedMax = null;
   assert.match(servedStrong, /roundline=1/);
   assert.match(servedStrong, /planfirst=1/);
   assert.match(servedStrong, /planvar=1/);
+  assert.match(servedStrong, /okcheck=32/);
   assert.equal(servedStrong.includes("planadapt"), false);
   assert.equal(servedStrong.includes(".json"), false);
   assert.equal(servedStrong.includes(".txt"), false);
@@ -274,6 +275,7 @@ let cheapServedMax = null;
   assert.match(servedMax, /endpts=h0-endpts-v4/);
   assert.match(servedMax, /hand=h0-hand-v2/);
   assert.match(servedMax, /roundbot=h0-quick-v5/);
+  assert.match(servedMax, /okcheck=32/);
   assert.equal(servedMax.includes("roundk="), false);
   assert.equal(servedMax.includes("planadapt"), false);
   assert.equal(servedMax.includes(".json"), false);
@@ -314,6 +316,8 @@ let cheapServedMax = null;
     okill: "0",
     lostrank: "0",
   });
+  assert.match(cheapServedFull, /okcheck=32/);
+  assert.match(cheapServedMax, /okcheck=32/);
 
   const cheatM = serve.match(/^DEFAULT_CHEAT = "(.*)"$/m);
   assert.ok(cheatM, "DEFAULT_CHEAT missing from py/serve.py");
@@ -403,6 +407,11 @@ function assertNativeEqualsJob(label, valued, job) {
         assert.equal(vcands[i].end_count, jcands[i].end_count, `${label} cand[${i}] end_count`);
       }
     }
+  }
+  const vkills = valued.kills ?? valued.explain?.plans?.rounds?.kills;
+  const jkills = job.kills ?? job.explain?.plans?.rounds?.kills;
+  if (vkills != null || jkills != null) {
+    assert.deepEqual(vkills, jkills, `${label} kills`);
   }
 }
 
