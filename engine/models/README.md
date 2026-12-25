@@ -903,11 +903,17 @@ inputs; see `docs/engine-api.md` "Optional race block"). The committed defaults
 (`h0-linear-v1` … `h0-linear-v4`) have no race block. Train one with
 `py/train_value.py --race` on a linear export; gate in play comes after merge.
 
-# `arena-policy-v1`
+# `h0-policy-v1`
 
-Placeholder for the committed policy network (`pnet=arena-policy-v1`). The file
-is not in this tree yet; reach a local copy with `pnet=<path>`. Format
-`arena-policy-v1`: vocab, encoding-3 zones, `feat_mean` / `feat_std` (clip 5),
-`dead_inputs`, and arrays as base64 little-endian f16. The engine expands
-`C[card] @ M[zone]` at load. A follow-up commits the trained weights and a
-quick-bot name that uses them.
+The `h0-policy-v1` policy network (`pnet=h0-policy-v1`) — 256 / 128 units on
+encoding 3, taught by the choices of our own practice games. Copied
+byte-for-byte from `results/endpts/h0-policy-v1.json`. Format `arena-policy-v1`:
+vocab, encoding-3 zones, `feat_mean` / `feat_std` (clip 5), `dead_inputs`, and
+arrays as base64 little-endian f16. The engine expands `C[card] @ M[zone]` at
+load.
+
+sha256 `0d8908b1104aa283f8a3430f1f924110483c6aac810e084a93b2db8876723620`
+
+Reach it with `pnet=h0-policy-v1`. Named by the built-in `h0-quick-v5` bot
+(and the served Full strength and Max nested `roundbot` / `planbot`) since
+brief X36.

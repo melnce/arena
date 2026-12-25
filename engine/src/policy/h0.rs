@@ -1422,6 +1422,11 @@ pub struct H0 {
     /// [`forced_lethal_det`] on the first determinization before search.
     /// `0` = off (today).
     pub tkill: u32,
+    /// After a `pnet=` drawn turn that did not win: run [`forced_lethal_det`]
+    /// with budget `tkill` only when a drawn line left the opposing leader at
+    /// this many life or less. `0` = `tkill` runs before the draws (today).
+    /// Needs `pnet=`; allowed `0..=40`.
+    pub tknear: u32,
     /// After a deterministic miss, run [`forced_lethal`] on the first
     /// determinization and confirm the line under rerolled dice on every
     /// root. Only when `tkill>0`; `0` = off (today).
@@ -1748,6 +1753,7 @@ impl Default for H0 {
             omacro: false,
             olsolve: 0,
             tkill: 0,
+            tknear: 0,
             tkroll: 0,
             hbcheck: 0,
             hbk: 0,

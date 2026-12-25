@@ -8,6 +8,7 @@ use crate::apply::{apply_known_legal, legal_actions};
 use crate::db::CardDb;
 use crate::determinize::{determinize_block_hand, OpenStats};
 use crate::ids::PlayerId;
+use crate::lethal::{forced_lethal_det, LethalVerdict};
 use crate::policy::explain::{ChoosePath, DrawnExplain, ExplainRecord};
 use crate::policy::fuse_guard::filter_cand_fuseguard;
 use crate::policy::pnet::PolicyNet;
@@ -171,6 +172,7 @@ pub(super) fn choose(
     h.stats.roots += 1;
 
     if h.tkill > 0
+        && h.tknear == 0
         && matches!(
             state.phase,
             Phase::Main | Phase::Combat | Phase::Choice { .. }
@@ -214,6 +216,7 @@ pub(super) fn choose(
     let mut best_v = f32::NEG_INFINITY;
     let mut best_line: Vec<Action> = Vec::new();
     let mut n_drawn = 0u32;
+    let mut low = i32::MAX;
     for walk in 0..pk {
         let mass: f32 = nodes[0]
             .p
@@ -225,12 +228,56 @@ pub(super) fn choose(
             break;
         }
         let greedy = walk == 0;
-        let (line, value, _) = walk_once(&mut nodes, 0, greedy, rng, &net, db, h, me, &vocab);
+        let (line, value, _, life) = walk_once(&mut nodes, 0, greedy, rng, &net, db, h, me, &vocab);
         n_drawn += 1;
+        low = low.min(life);
         if value > best_v {
             best_v = value;
             best_line = line;
         }
+    }
+
+    if h.tkill > 0
+        && h.tknear > 0
+        && best_v != f32::INFINITY
+        && low <= h.tknear as i32
+        && matches!(
+            state.phase,
+            Phase::Main | Phase::Combat | Phase::Choice { .. }
+        )
+    {
+        let mut dec_stats = super::SearchStats::default();
+        let verdict = forced_lethal_det(db, &nodes[0].state, h.tkill);
+        account_det_kill(&mut dec_stats, &verdict);
+        if let LethalVerdict::Lethal { line, .. } = verdict {
+            if let Some(idx) = legal.iter().position(|a| a == &line[0]) {
+                if cand.contains(&idx) {
+                    dec_stats.own_solver_taken += 1;
+                    h.stats.add(&dec_stats);
+                    h.last_value = Some(h.wv);
+                    h.last_path = Some(ChoosePath::TakeKill);
+                    h.last_line = Some(line);
+                    if recording {
+                        let mut rec = ExplainRecord::new(
+                            ChoosePath::TakeKill,
+                            k,
+                            h.node_cap,
+                            h.alloc_label(),
+                        );
+                        rec.wbase = wbase_used;
+                        rec.wbase_reused = wbase_reused;
+                        rec.fuse_dropped = fuse_dropped;
+                        rec.chosen_index = idx;
+                        rec.tie_set = vec![idx];
+                        h.stamp_explain_deal(&mut rec, deal_seed, state);
+                        h.explain = Some(rec);
+                    }
+                    return idx;
+                }
+            }
+            dec_stats.own_solver_rejected += 1;
+        }
+        h.stats.add(&dec_stats);
     }
 
     let first = best_line.first().cloned();
@@ -326,6 +373,26 @@ fn turn_over(state: &State, me: PlayerId) -> bool {
         || matches!(state.phase, Phase::Terminal)
 }
 
+fn opp_leader_life(state: &State, me: PlayerId) -> i32 {
+    state.player(me.opponent()).leader_defense
+}
+
+fn account_det_kill(stats: &mut SearchStats, verdict: &LethalVerdict) {
+    stats.own_solver_calls += 1;
+    let nodes = match verdict {
+        LethalVerdict::Lethal { nodes, .. }
+        | LethalVerdict::None { nodes }
+        | LethalVerdict::Unknown { nodes } => *nodes,
+    };
+    stats.own_solver_nodes += u64::from(nodes);
+    stats.own_solver_nodes_max = stats.own_solver_nodes_max.max(u64::from(nodes));
+    match verdict {
+        LethalVerdict::Lethal { .. } => stats.own_solver_found += 1,
+        LethalVerdict::Unknown { .. } => stats.own_solver_unknown += 1,
+        LethalVerdict::None { .. } => {}
+    }
+}
+
 fn walk_once(
     nodes: &mut Vec<Node>,
     root: usize,
@@ -336,7 +403,7 @@ fn walk_once(
     h: &H0,
     me: PlayerId,
     vocab: &[crate::card::CardId],
-) -> (Vec<Action>, f32, bool) {
+) -> (Vec<Action>, f32, bool, i32) {
     let mut path: Vec<(usize, usize)> = Vec::new();
     let mut node = root;
     let mut line: Vec<Action> = Vec::new();
@@ -382,7 +449,7 @@ fn walk_once(
             if over {
                 let v = h.pnet_turn_value(db, &nodes[root].state, &next, me);
                 bubble_r(nodes, &path);
-                return (line, v, finished);
+                return (line, v, finished, opp_leader_life(&next, me));
             }
             let child = make_node(net, db, next, me, last, h, vocab);
             let id = nodes.len();
@@ -396,13 +463,13 @@ fn walk_once(
         if over {
             let v = h.pnet_turn_value(db, &nodes[root].state, &nodes[node].state, me);
             bubble_r(nodes, &path);
-            return (line, v, finished);
+            return (line, v, finished, opp_leader_life(&nodes[node].state, me));
         }
     }
     let finished = turn_over(&nodes[node].state, me);
     let v = h.pnet_turn_value(db, &nodes[root].state, &nodes[node].state, me);
     bubble_r(nodes, &path);
-    (line, v, finished)
+    (line, v, finished, opp_leader_life(&nodes[node].state, me))
 }
 
 /// Walks of `choose` in a given world: finished turns with their values, best first (stable).
@@ -432,7 +499,7 @@ pub(super) fn draw_lines(
         if mass < MASS_EPS {
             break;
         }
-        let (line, value, finished) = walk_once(
+        let (line, value, finished, _) = walk_once(
             &mut nodes,
             0,
             walk == 0,
@@ -491,7 +558,7 @@ pub(super) fn draw_world(
         if mass < MASS_EPS {
             break;
         }
-        let (line, value, finished) =
+        let (line, value, finished, _) =
             walk_once(&mut nodes, 0, walk == 0, &mut rng, &net, db, h, me, &vocab);
         if !finished {
             continue;

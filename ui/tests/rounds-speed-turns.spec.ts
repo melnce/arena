@@ -1,8 +1,14 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { FORMER_SERVED_MAX_BESTOF, FORMER_SERVED_STRONG_OCUT } from "../src/policy-labels.ts";
+import {
+  FORMER_SERVED_MAX_BESTOF,
+  FORMER_SERVED_MAX_PLANS,
+  FORMER_SERVED_STRONG_OCUT,
+  FORMER_SERVED_STRONG_PLANS,
+} from "../src/policy-labels.ts";
 import { bodyFromLog, readServeSpecs } from "./pool-determinism-helpers.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -326,6 +332,109 @@ test("X29b Forest 8-worker browser pool times", async ({ page }) => {
     const line = `${row.name.padEnd(22)}  ${mean.toFixed(3)} / ${longest.toFixed(3)}${split}`;
     lines.push(line);
     fs.writeFileSync(X29B_TABLE, lines.join("\n") + "\n");
+    console.log(line);
+  }
+  console.log(lines.join("\n"));
+});
+
+const x36Times = process.env.X36_TIMES === "1";
+const X36_TABLE = "/tmp/x36-times/table.txt";
+const X36_LOG = "/tmp/x36-times/rows.jsonl";
+
+test("X36 8-worker Full/Max times: former plans vs policy-net race", async ({ page }) => {
+  test.skip(!x36Times, "set X36_TIMES=1");
+  test.setTimeout(14_400_000);
+  const { strong, max } = readServeSpecs();
+  const rows: Array<{ name: string; policy: string }> = [
+    { name: "former Full", policy: FORMER_SERVED_STRONG_PLANS },
+    { name: "new Full", policy: strong },
+    { name: "former Max", policy: FORMER_SERVED_MAX_PLANS },
+    { name: "new Max", policy: max },
+  ].filter((row) => process.env.X36_ONLY !== "new" || row.name.startsWith("new "));
+  const sample = loadTurns()
+    .map((t) => ({ t, cap: loadCap(t) }))
+    .filter((x): x is { t: Turn; cap: NonNullable<ReturnType<typeof loadCap>> } => x.cap != null)
+    .slice(0, 8);
+  expect(sample.length, "need 8 max-speed-turns captures").toBeGreaterThanOrEqual(8);
+  fs.mkdirSync("/tmp/x36-times", { recursive: true });
+  fs.writeFileSync(X36_LOG, "");
+  const nproc = os.cpus().length;
+  const lines: string[] = [
+    `X36 browser pool 8w (8 Forest turns) machine cores=${nproc}: s/turn mean/longest; split serial/worlds/look/rounds/end; residual = wall − those (main-thread/provide)`,
+  ];
+  await bootLive(page, 8);
+  for (const row of rows) {
+    const secs: number[] = [];
+    let serialMs = 0;
+    let worldsMs = 0;
+    let lookMs = 0;
+    let roundsMs = 0;
+    let endMs = 0;
+    let wallMs = 0;
+    for (const { t, cap } of sample) {
+      const pos = {
+        seed: String(cap.seed),
+        deckA: cap.deckA,
+        deckB: cap.deckB,
+        first: cap.first,
+        actions: (cap.actions as unknown[]).slice(0, t.start_ply),
+        botSeed: botSeedAtPly(cap, t.bot, t.start_ply),
+      };
+      const body = await bodyFromLog(page, pos);
+      const out = await page.evaluate(
+        async ({ body: b, policy: pol, seed, side }) => {
+          const t0 = performance.now();
+          const played = await window.__arena!.benchPlayBotTurn(b, pol, seed, 8, side);
+          const parts = played.decisions.reduce(
+            (acc, d) => ({
+              serial: acc.serial + (d.serialMs ?? 0),
+              worlds: acc.worlds + (d.worldsMs ?? 0),
+              look: acc.look + (d.lookMs ?? 0),
+              rounds: acc.rounds + (d.roundsMs ?? 0),
+              end: acc.end + (d.endMs ?? 0),
+            }),
+            { serial: 0, worlds: 0, look: 0, rounds: 0, end: 0 },
+          );
+          return { ms: performance.now() - t0, n: played.decisions.length, parts };
+        },
+        { body, policy: row.policy, seed: pos.botSeed, side: t.bot },
+      );
+      expect(out.n, `${row.name} ${t.path} t${t.turn} decisions`).toBeGreaterThan(0);
+      const s = out.ms / 1000;
+      secs.push(s);
+      wallMs += out.ms;
+      serialMs += out.parts.serial;
+      worldsMs += out.parts.worlds;
+      lookMs += out.parts.look;
+      roundsMs += out.parts.rounds;
+      endMs += out.parts.end;
+      fs.appendFileSync(
+        X36_LOG,
+        JSON.stringify({
+          spec: row.name,
+          path: t.path,
+          turn: t.turn,
+          decisions: out.n,
+          s,
+          serialMs: out.parts.serial,
+          worldsMs: out.parts.worlds,
+          lookMs: out.parts.look,
+          roundsMs: out.parts.rounds,
+          endMs: out.parts.end,
+        }) + "\n",
+      );
+      console.log(
+        `${row.name} t${t.turn} ${out.n}ply ${s.toFixed(3)}s serial=${(out.parts.serial / 1000).toFixed(2)} worlds=${(out.parts.worlds / 1000).toFixed(2)} look=${(out.parts.look / 1000).toFixed(2)} rounds=${(out.parts.rounds / 1000).toFixed(2)} end=${(out.parts.end / 1000).toFixed(2)}`,
+      );
+    }
+    const mean = secs.reduce((x, y) => x + y, 0) / secs.length;
+    const longest = Math.max(...secs);
+    const den = Math.max(1, wallMs);
+    const residual = Math.max(0, wallMs - serialMs - worldsMs - lookMs - roundsMs - endMs);
+    const perTurn = secs.map((s, i) => `t${sample[i]!.t.turn}=${s.toFixed(2)}`).join(" ");
+    const line = `${row.name.padEnd(12)}  ${mean.toFixed(3)} / ${longest.toFixed(3)}  ${perTurn}  serial=${((100 * serialMs) / den).toFixed(0)}% worlds=${((100 * worldsMs) / den).toFixed(0)}% look=${((100 * lookMs) / den).toFixed(0)}% rounds=${((100 * roundsMs) / den).toFixed(0)}% end=${((100 * endMs) / den).toFixed(0)}% residual=${((100 * residual) / den).toFixed(0)}%`;
+    lines.push(line);
+    fs.writeFileSync(X36_TABLE, lines.join("\n") + "\n");
     console.log(line);
   }
   console.log(lines.join("\n"));

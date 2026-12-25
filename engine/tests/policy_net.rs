@@ -5,11 +5,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use arena_engine::{
-    acting_player, apply, apply_known_legal, deal_plan_world, decode_engine_action, kill_det,
-    kill_roll, legal_actions, play_quick_turn, policy_rng, random_policy_json,
-    random_policy_json_with_vocab, to_neutral, vocab, world, Action, AnyPolicy, AttackTarget,
-    CardId, ChoiceNode, ChoosePath, First, GameConfig, H0Job, JobStep, PendingKind, Phase,
-    PlayerId, Policy, PolicyNet, Slot, State, TargetOpt, WorldOutcome, BUILTIN_POLICY_NAME, H0,
+    acting_player, apply, apply_known_legal, deal_plan_world, decode_engine_action,
+    encode_f16_array, kill_det, kill_roll, legal_actions, play_quick_turn, policy_rng,
+    random_policy_json, random_policy_json_with_vocab, to_neutral, vocab, world, Action, AnyPolicy,
+    AttackTarget, CardId, ChoiceNode, ChoosePath, First, GameConfig, H0Job, JobStep, PendingKind,
+    Phase, PlanCandExplain, PlayerId, Policy, PolicyNet, Slot, State, TargetOpt, WorldOutcome,
+    BUILTIN_POLICY_NAME, H0,
 };
 
 mod common;
@@ -104,9 +105,13 @@ fn load_errors_wrong_version_shape_missing() {
     bad["arrays"].as_object_mut().unwrap().remove("actw");
     let err = PolicyNet::from_json(&bad.to_string()).unwrap_err();
     assert!(err.contains("actw") || err.contains("missing"), "{err}");
+}
 
-    let err = PolicyNet::load_named(BUILTIN_POLICY_NAME).unwrap_err();
-    assert!(err.contains(BUILTIN_POLICY_NAME), "{err}");
+#[test]
+fn builtin_policy_loads_once() {
+    let net = PolicyNet::load_named(BUILTIN_POLICY_NAME).expect("builtin");
+    let again = PolicyNet::load_named(BUILTIN_POLICY_NAME).expect("again");
+    assert!(Arc::ptr_eq(&net, &again));
 }
 
 #[test]
@@ -837,10 +842,12 @@ fn drive_job_pnet_explain(
     st: &State,
     seed: u64,
     workers: u32,
-    net: Arc<PolicyNet>,
+    net: Option<Arc<PolicyNet>>,
 ) -> (usize, Option<f32>, Option<arena_engine::ExplainRecord>) {
     let (mut job, mut step) = H0Job::start(db, st, spec, seed).unwrap_or_else(|e| panic!("{e}"));
-    job.inject_pnet(net, true);
+    if let Some(net) = net {
+        job.inject_pnet(net, true);
+    }
     job.arm_explain();
     loop {
         match step {
@@ -1281,7 +1288,7 @@ fn pnet_plans_end_planpol_native_equals_job() {
         let v = h.last_value();
         let rec = h.take_explain().expect("native explain");
         let pe = rec.plans.expect("native plans");
-        let (jidx, jv, jrec) = drive_job_pnet_explain(&spec, &db, st, *seed, 1, net.clone());
+        let (jidx, jv, jrec) = drive_job_pnet_explain(&spec, &db, st, *seed, 1, Some(net.clone()));
         assert_eq!(jidx, idx, "{label} action");
         assert_eq!(jv.map(f32::to_bits), v.map(f32::to_bits), "{label} value");
         let jpe = jrec.expect("job explain").plans.expect("job plans");
@@ -1327,4 +1334,329 @@ fn pnet_plans_end_planpol_native_equals_job() {
         }
     }
     assert!(n >= 3, "need 3 recorded positions, got {n}");
+}
+
+/// Current `py/serve.py` Full strength. `plan_lines_positions.txt` has only four
+/// POSITION blocks, so identity uses the same recorded review fixtures as the
+/// other planpol native=job tests (11 moments).
+const SERVED_STRONG: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8";
+const SERVED_MAX: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8";
+
+fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
+    let spec = spec.trim();
+    assert!(spec.starts_with("h0:"), "{spec}");
+    let mut parts: Vec<String> = spec[3..]
+        .split(',')
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .collect();
+    for &(key, val) in pairs {
+        let mut found = false;
+        for p in &mut parts {
+            if p.split('=').next() == Some(key) {
+                *p = format!("{key}={val}");
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            parts.push(format!("{key}={val}"));
+        }
+    }
+    format!("h0:{}", parts.join(","))
+}
+
+fn cheap_served_policy(spec: &str, extra: &[(&str, &str)]) -> String {
+    let mut pairs = vec![
+        ("nodes", "2000"),
+        ("threads", "1"),
+        ("roundw", "16"),
+        ("plans", "8"),
+        ("planw", "4"),
+        ("planpol", "2"),
+    ];
+    pairs.extend_from_slice(extra);
+    patch_h0_keys(spec, &pairs)
+}
+
+fn cand_key(c: &PlanCandExplain) -> (Option<String>, Option<u32>, u32) {
+    (c.src.clone(), c.round_mean.map(f32::to_bits), c.round_count)
+}
+
+fn assert_native_equals_job_cands(
+    spec: &str,
+    db: &arena_engine::CardDb,
+    st: &State,
+    seed: u64,
+    label: &str,
+) -> bool {
+    let legal = legal_actions(db, st);
+    let mut h = parse_h0(spec);
+    h.arm_explain();
+    let idx = h.choose(db, st, &legal, &mut policy_rng(seed));
+    let v = h.last_value();
+    let rec = h.take_explain().expect("native explain");
+    let Some(pe) = rec.plans else {
+        return false;
+    };
+    let (jidx, jv, jrec) = drive_job_pnet_explain(spec, db, st, seed, 1, None);
+    assert_eq!(jidx, idx, "{label} action");
+    assert_eq!(jv.map(f32::to_bits), v.map(f32::to_bits), "{label} value");
+    let jpe = jrec.expect("job explain").plans.expect("job plans");
+    if pe.candidates.len() != jpe.candidates.len() {
+        panic!(
+            "{label} n cands native={} {:?} job={} {:?}",
+            pe.candidates.len(),
+            pe.candidates.iter().map(cand_key).collect::<Vec<_>>(),
+            jpe.candidates.len(),
+            jpe.candidates.iter().map(cand_key).collect::<Vec<_>>(),
+        );
+    }
+    for (i, (a, b)) in pe.candidates.iter().zip(jpe.candidates.iter()).enumerate() {
+        assert_eq!(a.src, b.src, "{label} cand[{i}] src");
+        assert_eq!(
+            a.round_mean.map(f32::to_bits),
+            b.round_mean.map(f32::to_bits),
+            "{label} cand[{i}] round_mean"
+        );
+        assert_eq!(
+            a.round_count, b.round_count,
+            "{label} cand[{i}] round_count"
+        );
+        if a.end_mean.is_some() || b.end_mean.is_some() || a.end_count != 0 || b.end_count != 0 {
+            assert_eq!(
+                a.end_mean.map(f32::to_bits),
+                b.end_mean.map(f32::to_bits),
+                "{label} cand[{i}] end_mean"
+            );
+            assert_eq!(a.end_count, b.end_count, "{label} cand[{i}] end_count");
+        }
+    }
+    true
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: cheap served Full native=job")]
+#[test]
+fn served_policy_full_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_positions(&db, 11);
+    let spec = cheap_served_policy(SERVED_STRONG, &[]);
+    let mut n = 0u32;
+    for (label, st, seed) in &cases {
+        let legal = legal_actions(&db, st);
+        if legal.len() < 2 || matches!(st.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        if assert_native_equals_job_cands(&spec, &db, st, *seed, label) {
+            n += 1;
+            if n >= 10 {
+                break;
+            }
+        }
+    }
+    assert!(n >= 10, "need 10 recorded positions, got {n}");
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: cheap served Max native=job")]
+#[test]
+fn served_policy_max_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_positions(&db, 11);
+    let spec = cheap_served_policy(SERVED_MAX, &[("endw", "16")]);
+    let mut n = 0u32;
+    for (label, st, seed) in &cases {
+        let legal = legal_actions(&db, st);
+        if legal.len() < 2 || matches!(st.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        if assert_native_equals_job_cands(&spec, &db, st, *seed, label) {
+            n += 1;
+            if n >= 3 {
+                break;
+            }
+        }
+    }
+    assert!(n >= 3, "need 3 recorded positions, got {n}");
+}
+
+fn face_kill_state(db: &arena_engine::CardDb) -> State {
+    let mut win = started(db, 4);
+    let me = PlayerId::A;
+    let opp = PlayerId::B;
+    win.player_mut(me).hand.clear();
+    put_field(db, &mut win, me, "88001110");
+    win.player_mut(opp).leader_defense = 1;
+    give_pp(&mut win, me, 0, 1);
+    win
+}
+
+fn is_face_kill(a: &Action) -> bool {
+    matches!(
+        a,
+        Action::Attack {
+            target: AttackTarget::Leader,
+            ..
+        }
+    )
+}
+
+/// Tiny net whose EndTurn kind is boosted and face-attack kind is suppressed,
+/// so the greedy draw misses a lethal attack.
+fn endturn_biased_net() -> std::sync::Arc<PolicyNet> {
+    let mut v: serde_json::Value = serde_json::from_str(&tiny_json()).expect("tiny json");
+    let kdim = 4;
+    let n_kinds = 15;
+    let a = 10;
+    let e = 8;
+    let num = 18;
+    let act_in = kdim + 2 * e + num;
+    let mut kind = vec![0.0f32; n_kinds * kdim];
+    for t in 0..kdim {
+        kind[14 * kdim + t] = 20.0;
+        kind[2 * kdim + t] = -20.0;
+    }
+    let mut actw = vec![0.0f32; a * act_in];
+    for i in 0..a {
+        for t in 0..kdim {
+            actw[i * act_in + t] = 1.0;
+        }
+    }
+    v["arrays"]["kind"] = encode_f16_array(&kind, &[n_kinds, kdim]);
+    v["arrays"]["actw"] = encode_f16_array(&actw, &[a, act_in]);
+    v["arrays"]["actb"] = encode_f16_array(&vec![0.0; a], &[a]);
+    PolicyNet::from_json(&v.to_string()).expect("biased net")
+}
+
+#[test]
+fn tknear_zero_prints_and_plays_as_before() {
+    let with = parse_h0("h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,pk=8,tknear=0");
+    let without = parse_h0("h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,pk=8");
+    assert_eq!(with.tknear, 0);
+    assert_eq!(without.tknear, 0);
+    let printed = AnyPolicy::H0(with.clone()).spec();
+    assert!(!printed.contains("tknear"), "{printed}");
+    assert_eq!(printed, AnyPolicy::H0(without.clone()).spec());
+
+    let db = load_db();
+    let st = midgame(&db, 21);
+    let legal = legal_actions(&db, &st);
+    assert!(legal.len() >= 2);
+    let spec0 = "h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,pk=8,tkill=50,tknear=0";
+    let spec = "h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,pk=8,tkill=50";
+    let mut a = parse_h0(spec0);
+    let mut b = parse_h0(spec);
+    let ia = a.choose(&db, &st, &legal, &mut policy_rng(9));
+    let ib = b.choose(&db, &st, &legal, &mut policy_rng(9));
+    assert_eq!(ia, ib);
+    assert_eq!(a.last_path(), b.last_path());
+    assert_eq!(
+        a.last_value().map(f32::to_bits),
+        b.last_value().map(f32::to_bits)
+    );
+
+    let win = face_kill_state(&db);
+    let legal = legal_actions(&db, &win);
+    let mut a = parse_h0(spec0);
+    let mut b = parse_h0(spec);
+    let ia = a.choose(&db, &win, &legal, &mut policy_rng(2));
+    let ib = b.choose(&db, &win, &legal, &mut policy_rng(2));
+    assert_eq!(ia, ib);
+    assert_eq!(a.last_path(), Some(ChoosePath::TakeKill));
+    assert_eq!(b.last_path(), Some(ChoosePath::TakeKill));
+    assert!(is_face_kill(&legal[ia]));
+}
+
+#[test]
+fn tknear_takes_kill_draws_missed() {
+    let db = load_db();
+    let win = face_kill_state(&db);
+    let legal = legal_actions(&db, &win);
+    assert!(
+        legal.iter().any(is_face_kill),
+        "need a face attack, got {legal:?}"
+    );
+    let net = endturn_biased_net();
+    let mut miss = parse_h0("h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,pk=1,tkill=0");
+    miss.inject_pnet(net.clone(), true);
+    let mut pos0 = win.clone();
+    let _ = play_quick_turn(&db, &mut pos0, &mut miss, 2);
+    assert_ne!(
+        pos0.winner,
+        Some(PlayerId::A),
+        "draws must miss the kill, path={:?} line={:?}",
+        miss.last_path(),
+        miss.last_line
+    );
+    let mut bot = parse_h0("h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,pk=1,tkill=50");
+    bot.inject_pnet(net, true);
+    bot.tknear = 4;
+    let mut pos = win.clone();
+    let (searches, played) = play_quick_turn(&db, &mut pos, &mut bot, 2);
+    assert_eq!(bot.last_path(), Some(ChoosePath::TakeKill));
+    assert!(
+        played.first().is_some_and(is_face_kill),
+        "take_kill first action {:?}",
+        played.first()
+    );
+    assert!(bot.last_line.as_ref().is_some_and(|l| !l.is_empty()));
+    assert!(bot.stats.own_solver_calls >= 1);
+    assert!(bot.stats.own_solver_taken >= 1);
+    assert_eq!(
+        searches, 1,
+        "quick bot must play the kill line without another search"
+    );
+    assert_eq!(pos.winner, Some(PlayerId::A));
+}
+
+#[test]
+fn tknear_skips_kill_search_when_far() {
+    let db = load_db();
+    let mut st = started(&db, 4);
+    let me = PlayerId::A;
+    let opp = PlayerId::B;
+    put_field(&db, &mut st, me, "88001110");
+    st.player_mut(opp).leader_defense = 20;
+    let legal = legal_actions(&db, &st);
+    assert!(legal.len() >= 2);
+    let mut h =
+        parse_h0("h0:k=1,pnet=h0-policy-v1,endpts=h0-endpts-quick-v3,pk=8,tkill=300,tknear=4");
+    let _ = h.choose(&db, &st, &legal, &mut policy_rng(3));
+    assert_eq!(
+        h.stats.own_solver_calls,
+        0,
+        "far from a kill: path {:?} value {:?}",
+        h.last_path(),
+        h.last_value()
+    );
+}
+
+#[cfg_attr(debug_assertions, ignore = "release: cheap served Full native=job")]
+#[test]
+fn quick_v5_native_equals_job() {
+    let db = load_recorded_db();
+    let cases = recorded_positions(&db, 11);
+    let spec = cheap_served_policy(SERVED_STRONG, &[]);
+    let mut n = 0u32;
+    for (label, st, seed) in &cases {
+        let legal = legal_actions(&db, st);
+        if legal.len() < 2 || matches!(st.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        if assert_native_equals_job_cands(&spec, &db, st, *seed, &format!("v5 {label}")) {
+            n += 1;
+            if n >= 3 {
+                break;
+            }
+        }
+    }
+    assert!(
+        n >= 3,
+        "need 3 recorded positions with new h0-quick-v5, got {n}"
+    );
+    let v5 = parse_h0(arena_engine::BUILTIN_QUICK_V5_SPEC);
+    assert_eq!(v5.tkill, 300);
+    assert_eq!(v5.tknear, 4);
+    let printed = AnyPolicy::H0(v5).spec();
+    assert!(printed.contains("tkill=300"), "{printed}");
+    assert!(printed.contains("tknear=4"), "{printed}");
 }

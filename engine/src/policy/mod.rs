@@ -105,9 +105,9 @@ pub use mulligan::{
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
+pub use pnet::{builtin_policy, PolicyNet, BUILTIN_POLICY_NAME};
 #[doc(hidden)]
-pub use pnet::{random_policy_json, random_policy_json_with_vocab, ActionRow};
-pub use pnet::{PolicyNet, BUILTIN_POLICY_NAME};
+pub use pnet::{encode_f16_array, random_policy_json, random_policy_json_with_vocab, ActionRow};
 
 /// Sparse first-layer sum. AVX / simd128 / scalar; same bits.
 #[doc(hidden)]
@@ -260,6 +260,9 @@ impl AnyPolicy {
     /// the pair cap; default `0` = off), `tkill=<u32>` (on each own-turn
     /// decision — Main, Combat, or Choice — run [`forced_lethal_det`] on the
     /// first determinization before search; default `0` = off),
+    /// `tknear=<0..40>` (with `pnet=` only: `0` = `tkill` before the draws;
+    /// `n>0` = draw first, then `tkill` only if a drawn turn left the opposing
+    /// leader at `n` life or less; default `0`),
     /// `tkroll=<u32>` (after a deterministic miss, run [`forced_lethal`] on the
     /// first determinization and confirm under rerolled dice on every root;
     /// only when `tkill>0`; default `0` = off), `fuseguard=0|1` (drop no-op
@@ -697,6 +700,9 @@ fn h0_spec(h: &H0) -> String {
         if h.ptemp != 1.0 {
             parts.push(format!("ptemp={}", h.ptemp));
         }
+        if h.tknear != 0 {
+            parts.push(format!("tknear={}", h.tknear));
+        }
     }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
@@ -750,6 +756,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.omacro == b.omacro
         && a.olsolve == b.olsolve
         && a.tkill == b.tkill
+        && a.tknear == b.tknear
         && a.tkroll == b.tkroll
         && a.hbcheck == b.hbcheck
         && a.hbk == b.hbk
@@ -870,6 +877,7 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut pnet_val: Option<String> = None;
     let mut pk_set = false;
     let mut ptemp_set = false;
+    let mut tknear_set = false;
     if body.is_empty() {
         return Ok(h);
     }
@@ -980,6 +988,14 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "tkill" => {
                 let v: u32 = parse_num(val)?;
                 h.tkill = v;
+            }
+            "tknear" => {
+                let v: u32 = parse_num(val)?;
+                if v > 40 {
+                    return Err(format!("tknear out of range '{val}'"));
+                }
+                h.tknear = v;
+                tknear_set = true;
             }
             "tkroll" => {
                 let v: u32 = parse_num(val)?;
@@ -1830,6 +1846,8 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         return Err("pk needs pnet=".to_string());
     } else if ptemp_set {
         return Err("ptemp needs pnet=".to_string());
+    } else if tknear_set {
+        return Err("tknear needs pnet=".to_string());
     }
     Ok(h)
 }
@@ -1899,6 +1917,12 @@ pub const BUILTIN_QUICK_V4_NAME: &str = "h0-quick-v4";
 pub const BUILTIN_QUICK_V4_SPEC: &str = "h0:nodes=300,horizon=3,k=1,beam=2,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
 static BUILTIN_QUICK_V4: OnceLock<H0> = OnceLock::new();
 
+/// Committed name of the v5 quick bot (`roundbot=h0-quick-v5`).
+pub const BUILTIN_QUICK_V5_NAME: &str = "h0-quick-v5";
+/// Spec body stored under [`BUILTIN_QUICK_V5_NAME`]: policy-network search, `nodes=1`.
+pub const BUILTIN_QUICK_V5_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3,hand=h0-hand-v2,pnet=h0-policy-v1,pk=8,tknear=4";
+static BUILTIN_QUICK_V5: OnceLock<H0> = OnceLock::new();
+
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
     BUILTIN_QUICK
@@ -1947,6 +1971,18 @@ pub fn builtin_quick_v4() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-quick-v5` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v5() -> H0 {
+    BUILTIN_QUICK_V5
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V5_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v5 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v5 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
@@ -1959,6 +1995,9 @@ fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     }
     if val == BUILTIN_QUICK_V4_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v4())));
+    }
+    if val == BUILTIN_QUICK_V5_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v5())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()

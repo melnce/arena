@@ -52,6 +52,7 @@ function cheapServedStrong(spec: string): string {
     roundin: "4",
     beam: "1",
     depth: "1",
+    planpol: "2",
   });
 }
 
@@ -102,19 +103,21 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("plans=24");
   expect(served).toContain("planw=16");
   expect(served).toContain("rounds=2");
-  expect(served).toContain("roundw=128");
-  expect(served).toContain("roundp=12");
+  expect(served).toContain("roundw=256");
+  expect(served).toContain("roundp=24");
   expect(served).toContain("roundown=0.4");
   expect(served).toContain("endpts=h0-endpts-v4");
   expect(served).toContain("hand=h0-hand-v2");
-  expect(served).toContain("roundbot=h0-quick-v4");
+  expect(served).toContain("roundbot=h0-quick-v5");
   expect(served).toContain("beam=12");
   expect(served).toContain("k=4");
   expect(served).toContain("roundline=1");
   expect(served).toContain("planfirst=1");
   expect(served).toContain("planvar=1");
   expect(served).toContain("planvarp=8");
-  expect(served).toContain("planbot=h0-quick-v4");
+  expect(served).toContain("planbot=h0-quick-v5");
+  expect(served).toContain("planpol=8");
+  expect(served).toContain("planrace=1");
   expect(served.includes("planadapt")).toBe(false);
   expect(served.includes(".json")).toBe(false);
 });
@@ -126,7 +129,7 @@ test("one own turn: cheapened served Full, native vs plan driver 1w/8w", async (
   const spec = cheapServedStrong(SERVED_STRONG);
   expect(spec).toContain("endpts=h0-endpts-v4");
   expect(spec).toContain("hand=h0-hand-v2");
-  expect(spec).toContain("roundbot=h0-quick-v4");
+  expect(spec).toContain("roundbot=h0-quick-v5");
   expect(spec).toContain("plans=8");
   expect(spec).toContain("rounds=2");
   const side = pos.humanSide === "a" ? "b" : "a";
@@ -164,7 +167,7 @@ test("one own turn: cheapened Full + roundline=1, native vs plan driver 1w/8w", 
   expect(pos).toBeTruthy();
   const spec = `${cheapServedStrong(SERVED_STRONG)},roundline=1`;
   expect(spec).toContain("roundline=1");
-  expect(spec).toContain("roundbot=h0-quick-v4");
+  expect(spec).toContain("roundbot=h0-quick-v5");
   const side = pos.humanSide === "a" ? "b" : "a";
   const native = await nativePlayBotTurn(page, pos, spec, side);
   expect(native.length, "need a complete own turn").toBeGreaterThan(0);
