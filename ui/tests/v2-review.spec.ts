@@ -1,7 +1,7 @@
 /** "Review my turns": your opening hand and every turn against the bot's, the way to one of them and back. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { MoveLine } from "../v2/src/model/log.ts";
-import { alignSwap, compareLines, reviewTable, type MulliganReview, type Swap } from "../v2/src/model/review.ts";
+import { alignSwap, compareLines, reviewRecord, reviewTable, type MulliganReview, type Swap } from "../v2/src/model/review.ts";
 import { humanTurnsFromLog, makeGameFromLog } from "../src/review-driver.ts";
 import type { FullState, LogStep } from "../src/types.ts";
 import { deck, playMatch } from "./v2-engine.ts";
@@ -261,7 +261,9 @@ test("copies of a card, the marks and the heading of the review", () => {
   expect(alignSwap(["x", "y", "x", "x"], swap("1111"), swap("0000"))).toEqual(swap("1111"));
 
   const mulligan = (cost: number | null): MulliganReview => ({ startAt: 0, cards: [], yours: swap("0000"), bots: swap("0001"), cost });
-  const turn = (turn: number, cost: number) => ({ turn, startAt: turn, same: false, cost, costText: "", you: [], better: [] });
+  const turn = (turn: number, cost: number) => ({
+    turn, startAt: turn, same: false, cost, costText: "", you: [], better: [], hisSteps: [], botActions: [],
+  });
   const read = (...args: Parameters<typeof reviewTable>) => {
     const { heading, rows } = reviewTable(...args);
     return [heading.replaceAll("\u00a0", " "), ...rows.filter((r) => r.expensive).map((r) => r.turn)];
@@ -276,6 +278,9 @@ test("copies of a card, the marks and the heading of the review", () => {
     "Your most expensive decisions: turn 1 (-4 %), turn 3 (-20 %), turn 4 (-5 %)", 1, 3, 4,
   ]);
   expect(reviewTable(mulligan(-0.05), [], true).rows[0]).toMatchObject({ cost: "+5 %", note: "better than the bot" });
+  // The game record names every decision that says "better than the bot".
+  expect(reviewRecord(mulligan(-0.05), [turn(1, -0.01), turn(2, -0.3), turn(3, 0.2)]).better).toEqual([0, 2]);
+  expect(reviewRecord(mulligan(null), [turn(1, 0)])).toMatchObject({ better: [], mulligan: null });
 });
 
 test("two lines of play: marked is what only one of them has, or has at another place", () => {
