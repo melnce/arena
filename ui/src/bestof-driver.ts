@@ -32,6 +32,10 @@ export type BestofJobResult = {
   lookMs?: number;
   roundsMs?: number;
   workers?: number;
+  /** Browser look-ahead: tasks started beyond the current batch. */
+  ahead?: number;
+  /** Those ahead tasks whose values were later used by a batch. */
+  aheadUsed?: number;
 };
 
 export type BestofPool = {

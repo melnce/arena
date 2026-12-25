@@ -92,6 +92,32 @@ let failOnceArmed = false;
 let thinking = false;
 let poolBusy = 0;
 
+let lookAheadEnabledFlag = true;
+let sabotageLookAheadFlag = false;
+/** Test-only: restore the old module-level epoch that makes a second drain stale the first. */
+let sabotageSharedLookEpochFlag = false;
+let sharedLookEpoch = 0;
+export type LookAheadStats = { ahead: number; aheadUsed: number };
+
+let lastLookAheadStats: LookAheadStats = { ahead: 0, aheadUsed: 0 };
+
+export function setLookAheadEnabled(on: boolean): void {
+  lookAheadEnabledFlag = on;
+}
+
+export function setSabotageLookAhead(on: boolean): void {
+  sabotageLookAheadFlag = on;
+}
+
+export function setSabotageSharedLookEpoch(on: boolean): void {
+  sabotageSharedLookEpochFlag = on;
+  if (on) sharedLookEpoch = 0;
+}
+
+export function lastLookAhead(): LookAheadStats {
+  return { ahead: lastLookAheadStats.ahead, aheadUsed: lastLookAheadStats.aheadUsed };
+}
+
 /** Per-pool worker readiness (in-flight roll, prepare, etc.) before the next message. */
 const poolSlotReady = new WeakMap<Worker[], Promise<void>[]>();
 
@@ -728,6 +754,420 @@ type LookStep = {
   tasks?: Array<{ stage: number; plan: number; world: number }>;
 };
 
+const LOOK_AHEAD_WORLDS = 8;
+const DEFAULT_PLANW = 24;
+const DEFAULT_ROUNDW = 64;
+
+export type LookKind = "plansLookWorld" | "roundsLookWorld";
+
+export type LookStartRec = {
+  worker: number;
+  kind: LookKind;
+  world: number;
+  planJson: string;
+  planSeed: string;
+  ahead: boolean;
+};
+
+function specLookWorldLimit(spec: string, rounds: boolean): number {
+  const key = rounds ? "roundw" : "planw";
+  const fallback = rounds ? DEFAULT_ROUNDW : DEFAULT_PLANW;
+  const body = spec.startsWith("h0:") ? spec.slice(3) : spec === "h0" ? "" : spec;
+  const m = new RegExp(`(?:^|,)${key}=(\\d+)`).exec(body);
+  const n = m ? Number(m[1]) : fallback;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+
+function lookCacheKey(kind: LookKind, planSeed: string, world: number, planJson: string): string {
+  return `${kind}\0${planSeed}\0${world}\0${planJson}`;
+}
+
+function sabotageAheadValue(v: number): number {
+  return v + 999;
+}
+
+type LookCacheEntry = {
+  promise: Promise<number>;
+  ahead: boolean;
+  used: boolean;
+  status: "pending" | "ok" | "fail";
+  value?: number;
+};
+
+type DrainLookCoreOpts = {
+  W: number;
+  home: number;
+  policy: string;
+  first: LookStep;
+  startT0: number;
+  serialMs: number;
+  worldsMs: number;
+  worldTimes: number[];
+  busyMs: number;
+  abort: () => boolean;
+  runLook: (
+    worker: number,
+    kind: LookKind,
+    planJson: string,
+    planSeed: string,
+    world: number,
+    ahead: boolean,
+  ) => Promise<number>;
+  provide: (
+    values: number[],
+    abort: boolean,
+  ) => Promise<
+    | {
+        kind: "decided";
+        action: BestofJobResult["action"];
+        engineAction?: unknown;
+        rest?: unknown[];
+        value?: number | null;
+      }
+    | { kind: "step"; step: LookStep }
+  >;
+  onStart?: (rec: LookStartRec) => void;
+};
+
+async function drainLookTasksCore(opts: DrainLookCoreOpts): Promise<BestofJobResult> {
+  const W = Math.max(1, opts.W);
+  const home = Math.max(0, opts.home) % W;
+  const epoch = sabotageSharedLookEpochFlag ? ++sharedLookEpoch : 0;
+  const cache = new Map<string, LookCacheEntry>();
+  const stats: LookAheadStats = { ahead: 0, aheadUsed: 0 };
+  let decisionDone = false;
+  let lookMs = 0;
+  let roundsMs = 0;
+
+  function stale(): boolean {
+    return sabotageSharedLookEpochFlag && epoch !== sharedLookEpoch;
+  }
+
+  type Batch = {
+    plans: unknown[][];
+    planSeed: string;
+    tasks: NonNullable<LookStep["tasks"]>;
+    kind: LookKind;
+    values: number[];
+    queue: number[];
+    remaining: number;
+    allowAhead: boolean;
+    finished: boolean;
+    highestWorld: number;
+    livePlans: number[];
+    aheadWorld: number;
+    aheadPlan: number;
+    worldLimit: number;
+    done: Promise<void>;
+    resolve: () => void;
+    reject: (err: unknown) => void;
+    failed: unknown;
+  };
+
+  let current: Batch | null = null;
+  let wakePark: (() => void) | null = null;
+
+  function wake(): void {
+    const w = wakePark;
+    wakePark = null;
+    w?.();
+  }
+
+  function park(): Promise<void> {
+    if (decisionDone) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const prev = wakePark;
+      wakePark = () => {
+        prev?.();
+        resolve();
+      };
+    });
+  }
+
+  function startLook(
+    worker: number,
+    kind: LookKind,
+    planJson: string,
+    planSeed: string,
+    world: number,
+    ahead: boolean,
+    key: string,
+  ): Promise<number> {
+    const entry: LookCacheEntry = {
+      promise: Promise.resolve(0),
+      ahead,
+      used: false,
+      status: "pending",
+    };
+    const p = (async () => {
+      try {
+        opts.onStart?.({ worker, kind, world, planJson, planSeed, ahead });
+        let v = await opts.runLook(worker, kind, planJson, planSeed, world, ahead);
+        if (stale()) throw new Error("look stale");
+        if (ahead && sabotageLookAheadFlag) v = sabotageAheadValue(v);
+        entry.status = "ok";
+        entry.value = v;
+        return v;
+      } catch (err) {
+        entry.status = "fail";
+        if (ahead) cache.delete(key);
+        throw err;
+      }
+    })();
+    entry.promise = p;
+    cache.set(key, entry);
+    if (ahead) stats.ahead += 1;
+    void p.catch(() => {});
+    return p;
+  }
+
+  function markUsed(entry: LookCacheEntry): void {
+    if (entry.ahead && !entry.used) {
+      entry.used = true;
+      stats.aheadUsed += 1;
+    }
+  }
+
+  function onFilled(batch: Batch): void {
+    batch.remaining -= 1;
+    if (batch.remaining <= 0 && !batch.finished) {
+      batch.allowAhead = false;
+      batch.finished = true;
+      batch.resolve();
+      wake();
+    }
+  }
+
+  function failBatch(err: unknown): void {
+    const batch = current;
+    if (decisionDone) return;
+    if (!batch || batch.failed) return;
+    batch.failed = err;
+    batch.allowAhead = false;
+    if (!batch.finished) {
+      batch.finished = true;
+      batch.reject(err);
+    }
+    wake();
+  }
+
+  function attachPending(batch: Batch, i: number, entry: LookCacheEntry, key: string): void {
+    void entry.promise.then(
+      (v) => {
+        if (batch.failed || batch.finished) return;
+        markUsed(entry);
+        batch.values[i] = v;
+        onFilled(batch);
+      },
+      () => {
+        cache.delete(key);
+        if (batch.failed || batch.finished || decisionDone) return;
+        batch.queue.push(i);
+        wake();
+      },
+    );
+  }
+
+  const loops = Array.from({ length: W }, (_, k) =>
+    (async () => {
+      while (!decisionDone) {
+        const batch = current;
+        if (!batch || batch.finished || batch.failed) {
+          await park();
+          continue;
+        }
+        const i = batch.queue.shift();
+        if (i != null) {
+          const t = batch.tasks[i]!;
+          const planJson = JSON.stringify(batch.plans[t.plan] ?? []);
+          const kind: LookKind = isRoundsLookStage(t.stage)
+            ? "roundsLookWorld"
+            : batch.kind;
+          const key = lookCacheKey(kind, batch.planSeed, t.world, planJson);
+          const hit = cache.get(key);
+          if (hit && hit.status !== "fail") {
+            if (hit.status === "ok" && hit.value != null) {
+              markUsed(hit);
+              batch.values[i] = hit.value;
+              onFilled(batch);
+            } else {
+              attachPending(batch, i, hit, key);
+            }
+            continue;
+          }
+          try {
+            const v = await startLook(k, kind, planJson, batch.planSeed, t.world, false, key);
+            if (decisionDone) return;
+            if (stale()) return;
+            if (batch.failed) return;
+            if (!batch.finished) {
+              batch.values[i] = v;
+              onFilled(batch);
+            }
+          } catch (err) {
+            if (decisionDone) return;
+            if (stale()) return;
+            failBatch(err);
+            return;
+          }
+          continue;
+        }
+        if (k === home || W <= 1 || !lookAheadEnabledFlag || !batch.allowAhead) {
+          await park();
+          continue;
+        }
+        let aheadTask: { planJson: string; world: number; key: string } | null = null;
+        const maxAheadWorld = Math.min(batch.worldLimit - 1, batch.highestWorld + LOOK_AHEAD_WORLDS);
+        while (batch.allowAhead && batch.aheadWorld <= maxAheadWorld) {
+          if (batch.aheadPlan >= batch.livePlans.length) {
+            batch.aheadPlan = 0;
+            batch.aheadWorld += 1;
+            continue;
+          }
+          const plan = batch.livePlans[batch.aheadPlan]!;
+          batch.aheadPlan += 1;
+          const planJson = JSON.stringify(batch.plans[plan] ?? []);
+          const key = lookCacheKey(batch.kind, batch.planSeed, batch.aheadWorld, planJson);
+          if (cache.has(key)) continue;
+          aheadTask = { planJson, world: batch.aheadWorld, key };
+          break;
+        }
+        if (!aheadTask || !batch.allowAhead) {
+          await park();
+          continue;
+        }
+        try {
+          await startLook(
+            k,
+            batch.kind,
+            aheadTask.planJson,
+            batch.planSeed,
+            aheadTask.world,
+            true,
+            aheadTask.key,
+          );
+        } catch {
+          /* failed ahead is forgotten */
+        }
+      }
+    })(),
+  );
+  for (const loop of loops) {
+    void loop.catch((err) => {
+      failBatch(err);
+    });
+  }
+
+  try {
+    let step = opts.first;
+    while (step.step === "tasks" && step.tasks && step.plans) {
+      const plans = step.plans;
+      const planSeed = String(step.plan_seed ?? "0");
+      const tasks = step.tasks;
+      const roundsStage =
+        tasks.some((t) => isRoundsLookStage(t.stage)) || isRoundsLookStage(step.stage);
+      const kind: LookKind = roundsStage ? "roundsLookWorld" : "plansLookWorld";
+      const livePlans: number[] = [];
+      for (const t of tasks) {
+        if (!livePlans.includes(t.plan)) livePlans.push(t.plan);
+      }
+      const highestWorld = tasks.length ? Math.max(...tasks.map((t) => t.world)) : -1;
+      let resolve!: () => void;
+      let reject!: (err: unknown) => void;
+      const done = new Promise<void>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      const batch: Batch = {
+        plans,
+        planSeed,
+        tasks,
+        kind,
+        values: new Array(tasks.length),
+        queue: [],
+        remaining: tasks.length,
+        allowAhead: lookAheadEnabledFlag && W > 1,
+        finished: false,
+        highestWorld,
+        livePlans,
+        aheadWorld: highestWorld + 1,
+        aheadPlan: 0,
+        worldLimit: specLookWorldLimit(opts.policy, roundsStage),
+        done,
+        resolve,
+        reject,
+        failed: undefined,
+      };
+      current = batch;
+      for (let i = 0; i < tasks.length; i++) {
+        const t = tasks[i]!;
+        const planJson = JSON.stringify(plans[t.plan] ?? []);
+        const taskKind: LookKind = isRoundsLookStage(t.stage ?? step.stage)
+          ? "roundsLookWorld"
+          : "plansLookWorld";
+        const key = lookCacheKey(taskKind, planSeed, t.world, planJson);
+        const hit = cache.get(key);
+        if (hit && hit.status === "ok" && hit.value != null) {
+          markUsed(hit);
+          batch.values[i] = hit.value;
+          batch.remaining -= 1;
+        } else if (hit && hit.status === "pending") {
+          attachPending(batch, i, hit, key);
+        } else {
+          if (hit && hit.status === "fail") cache.delete(key);
+          batch.queue.push(i);
+        }
+      }
+      const tBatch = performance.now();
+      if (batch.remaining <= 0) {
+        batch.allowAhead = false;
+        batch.finished = true;
+        batch.resolve();
+      } else {
+        wake();
+        await batch.done;
+      }
+      const batchMs = performance.now() - tBatch;
+      if (roundsStage) roundsMs += batchMs;
+      else lookMs += batchMs;
+      const abort = opts.abort();
+      const provided = await opts.provide(batch.values, abort);
+      if (provided.kind === "decided") {
+        return {
+          action: provided.action,
+          engineAction: provided.engineAction,
+          rest: provided.rest,
+          value: provided.value,
+          ms: performance.now() - opts.startT0,
+          serialMs: opts.serialMs,
+          worldsMs: opts.worldsMs,
+          worldTimes: opts.worldTimes,
+          busyMs: opts.busyMs,
+          lookMs,
+          roundsMs,
+          workers: W,
+          ahead: stats.ahead,
+          aheadUsed: stats.aheadUsed,
+        };
+      }
+      step = provided.step;
+    }
+    throw new Error(`unexpected look step ${JSON.stringify(step)}`);
+  } finally {
+    decisionDone = true;
+    if (current && !current.finished) {
+      current.allowAhead = false;
+      current.finished = true;
+      if (!current.failed) {
+        current.failed = new Error("look drain ended");
+        current.reject(current.failed);
+      }
+    }
+    wake();
+    lastLookAheadStats = { ahead: stats.ahead, aheadUsed: stats.aheadUsed };
+  }
+}
+
 function restValue(reply: {
   rest?: unknown[];
   value?: number | null;
@@ -748,86 +1188,172 @@ async function drainLookTasks(
   worldTimes: number[],
   busyMs: number,
 ): Promise<BestofJobResult> {
-  let step = first;
   const menu = fields.policy ?? "";
-  let lookMs = 0;
-  let roundsMs = 0;
-  while (step.step === "tasks" && step.tasks && step.plans) {
-    const plans = step.plans;
-    const planSeed = String(step.plan_seed ?? "0");
-    const tasks = step.tasks;
-    const values: number[] = new Array(tasks.length);
-    let next = 0;
-    const roundsStage =
-      tasks.some((t) => isRoundsLookStage(t.stage)) || isRoundsLookStage(step.stage);
-    const tBatch = performance.now();
-    await Promise.all(
-      Array.from({ length: Math.max(1, W) }, async (_, k) => {
-        while (true) {
-          const i = next++;
-          if (i >= tasks.length) break;
-          const t = tasks[i]!;
-          const planJson = JSON.stringify(plans[t.plan] ?? []);
-          const msgId = allocId();
-          const lookType = isRoundsLookStage(t.stage ?? step.stage)
-            ? "roundsLookWorld"
-            : "plansLookWorld";
-          const reply = await poolJob(
-            pool,
-            k,
-            msgId,
-            {
-              type: lookType,
-              id: msgId,
-              planJson,
-              planSeed,
-              world: t.world,
-              ...fields,
-            },
-            (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
-          );
-          if (reply.type !== "planJudgeWorld") throw new Error("plans look world failed");
-          values[i] = reply.value;
-        }
-      }),
-    );
-    const batchMs = performance.now() - tBatch;
-    if (roundsStage) roundsMs += batchMs;
-    else lookMs += batchMs;
-    const abort = maxTurnGuardFired(menu);
-    const provideId = allocId();
-    const provided = await poolJob(
-      pool,
-      home,
-      provideId,
-      {
-        type: "h0JobProvideTasks",
-        id: provideId,
-        values: JSON.stringify(values),
-        abort,
-        ...fields,
-      },
-      stepMatch,
-    );
-    if (provided.type === "decided") {
-      return {
-        action: provided.action,
-        engineAction: provided.engineAction,
-        ...restValue(provided),
-        ms: performance.now() - startT0,
-        serialMs,
-        worldsMs,
-        worldTimes,
-        busyMs,
-        lookMs,
-        roundsMs,
-        workers: W,
+  return drainLookTasksCore({
+    W,
+    home,
+    policy: menu,
+    first,
+    startT0,
+    serialMs,
+    worldsMs,
+    worldTimes,
+    busyMs,
+    abort: () => maxTurnGuardFired(menu),
+    runLook: async (worker, kind, planJson, planSeed, world) => {
+      const msgId = allocId();
+      const reply = await poolJob(
+        pool,
+        worker,
+        msgId,
+        {
+          type: kind,
+          id: msgId,
+          planJson,
+          planSeed,
+          world,
+          ...fields,
+        },
+        (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
+      );
+      if (reply.type !== "planJudgeWorld") throw new Error("plans look world failed");
+      return reply.value;
+    },
+    provide: async (values, abort) => {
+      const provideId = allocId();
+      const provided = await poolJob(
+        pool,
+        home,
+        provideId,
+        {
+          type: "h0JobProvideTasks",
+          id: provideId,
+          values: JSON.stringify(values),
+          abort,
+          ...fields,
+        },
+        stepMatch,
+      );
+      if (provided.type === "decided") {
+        return {
+          kind: "decided",
+          action: provided.action,
+          engineAction: provided.engineAction,
+          ...restValue(provided),
+        };
+      }
+      if (provided.type !== "step") throw new Error("provide_tasks failed");
+      return { kind: "step", step: JSON.parse(provided.stepJson) as LookStep };
+    },
+  });
+}
+
+function fakeLookValue(planJson: string, world: number): number {
+  let h = 0;
+  for (let i = 0; i < planJson.length; i++) h = (h * 31 + planJson.charCodeAt(i)) | 0;
+  return h + world;
+}
+
+export type FakeLookBatch = {
+  stage: number;
+  planSeed: string;
+  plans: unknown[][];
+  tasks: Array<{ stage: number; plan: number; world: number }>;
+};
+
+export type FakeLookPoolOpts = {
+  W: number;
+  home?: number;
+  policy: string;
+  worldDelayMs?: number[];
+  aheadDelayMs?: number[];
+  batches: FakeLookBatch[];
+  endAfter?: number;
+  failAhead?: boolean;
+};
+
+export type FakeLookPoolResult = {
+  provided: number[][];
+  started: LookStartRec[];
+  ahead: number;
+  aheadUsed: number;
+  ms: number;
+  action: import("./types.ts").NeutralAction;
+};
+
+/** Test-only: drain scripted look batches on a delayed fake pool (no workers). */
+export async function runLookAheadFakePool(opts: FakeLookPoolOpts): Promise<FakeLookPoolResult> {
+  const W = Math.max(1, opts.W);
+  const home = opts.home ?? 0;
+  const started: LookStartRec[] = [];
+  const provided: number[][] = [];
+  let batchIx = 0;
+  const first = opts.batches[0];
+  if (!first) throw new Error("runLookAheadFakePool needs a batch");
+  const firstStep: LookStep = {
+    step: "tasks",
+    stage: first.stage,
+    plan_seed: first.planSeed,
+    plans: first.plans,
+    tasks: first.tasks,
+  };
+  const t0 = performance.now();
+  const result = await drainLookTasksCore({
+    W,
+    home,
+    policy: opts.policy,
+    first: firstStep,
+    startT0: t0,
+    serialMs: 0,
+    worldsMs: 0,
+    worldTimes: [],
+    busyMs: 0,
+    abort: () => false,
+    onStart: (rec) => started.push(rec),
+    runLook: async (_worker, _kind, planJson, _planSeed, world, ahead) => {
+      const table = ahead ? opts.aheadDelayMs : opts.worldDelayMs;
+      const ms = table?.[world] ?? opts.worldDelayMs?.[world] ?? 5;
+      if (ms > 0) await new Promise<void>((r) => window.setTimeout(r, ms));
+      if (ahead && opts.failAhead) throw new Error("ahead failed");
+      return fakeLookValue(planJson, world);
+    },
+    provide: async (values) => {
+      provided.push(values.slice());
+      batchIx += 1;
+      const decide = (vals: number[]) => {
+        const mode = Math.round(vals.reduce((a, b) => a + b, 0));
+        return {
+          kind: "decided" as const,
+          action: { choose: { player: "a" as const, option: { mode } } },
+        };
       };
-    }
-    if (provided.type !== "step") throw new Error("provide_tasks failed");
-    step = JSON.parse(provided.stepJson) as LookStep;
-  }
-  throw new Error(`unexpected look step ${JSON.stringify(step)}`);
+      if (opts.endAfter != null && batchIx >= opts.endAfter) {
+        return decide(values);
+      }
+      const next = opts.batches[batchIx];
+      if (!next) {
+        return decide(values);
+      }
+      return {
+        kind: "step",
+        step: {
+          step: "tasks",
+          stage: next.stage,
+          plan_seed: next.planSeed,
+          plans: next.plans,
+          tasks: next.tasks,
+        },
+      };
+    },
+  });
+  return {
+    provided,
+    started,
+    ahead: result.ahead ?? 0,
+    aheadUsed: result.aheadUsed ?? 0,
+    ms: result.ms,
+    action: result.action,
+  };
 }
 
 async function finishJob(
@@ -898,6 +1424,10 @@ async function drivePreparedH0Job(
   const phase = await jobUntilWorlds(pool, home, W, allocId, fields, t0);
   if (phase.kind === "done") {
     void phase.pendingKillRoll;
+    lastLookAheadStats = {
+      ahead: phase.result.ahead ?? 0,
+      aheadUsed: phase.result.aheadUsed ?? 0,
+    };
     return phase.result;
   }
   const tasks = phase.budgets.map((budget, r) => ({
@@ -910,7 +1440,7 @@ async function drivePreparedH0Job(
   for (let r = 0; r < phase.budgets.length; r++) {
     if (worlds.outcomes[0]?.[r] == null) throw new Error(`missing world ${r}`);
   }
-  return finishJob(
+  const result = await finishJob(
     pool,
     home,
     allocId,
@@ -924,6 +1454,8 @@ async function drivePreparedH0Job(
     W,
     phase.pendingKillRoll,
   );
+  lastLookAheadStats = { ahead: result.ahead ?? 0, aheadUsed: result.aheadUsed ?? 0 };
+  return result;
 }
 
 async function driveConcurrentH0Jobs(
@@ -1832,6 +2364,8 @@ export type BenchTurnDecision = {
   searchMs: number;
   lookMs: number;
   roundsMs: number;
+  ahead?: number;
+  aheadUsed?: number;
 };
 
 /** Play every bot decision of the current turn through `decideBestof` (host kept). */
@@ -1893,6 +2427,8 @@ export async function benchPlayBotTurn(
           searchMs,
           lookMs: trace?.lookMs ?? 0,
           roundsMs: trace?.roundsMs ?? 0,
+          ahead: trace?.ahead ?? 0,
+          aheadUsed: trace?.aheadUsed ?? 0,
         });
         game.apply(JSON.stringify(action));
         actions.push(action);
@@ -1971,6 +2507,8 @@ export async function benchPlayBotTurn(
         searchMs: ms,
         lookMs: 0,
         roundsMs: 0,
+        ahead: 0,
+        aheadUsed: 0,
       });
       game.apply(JSON.stringify(action));
       actions.push(action);
