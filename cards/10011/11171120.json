@@ -1,0 +1,44 @@
+{
+  "id": "11171120",
+  "name": "Resting Mechanic",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 3,
+  "attack": 2,
+  "defense": 3,
+  "text": "Fanfare: Add a Mystic Artifact to your hand.\n\nEvolve: Summon a Snow Knight.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Add a Mystic Artifact to your hand.",
+      "effects": [
+        {
+          "op": "addToHand",
+          "card": {
+            "named": "90071150"
+          },
+          "count": 1,
+          "printed": "Add a Mystic Artifact to your hand."
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Summon a Snow Knight.",
+      "effects": [
+        {
+          "op": "summon",
+          "card": {
+            "named": "90001130"
+          },
+          "count": 1,
+          "printed": "Summon a Snow Knight."
+        }
+      ]
+    }
+  ]
+}

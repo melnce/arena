@@ -1,0 +1,41 @@
+{
+  "id": "11171110",
+  "name": "Festival Pup",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 1,
+  "attack": 1,
+  "defense": 1,
+  "text": "Fanfare: Give this follower +0/+X. X is the number of differently named allied Artifact followers that have entered the field this match.\n\nWard",
+  "tribes": [],
+  "traits": {
+    "ward": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Give this follower +0/+X. X is the number of differently named allied Artifact followers that have entered the field this match.",
+      "effects": [
+        {
+          "printed": "Give this follower +0/+X. X is the number of differently named allied Artifact followers that have entered the field this match.",
+          "op": "buff",
+          "select": {
+            "pick": "self"
+          },
+          "attack": 0,
+          "defense": {
+            "distinctNames": {
+              "enteredThisMatch": {
+                "tribe": "artifact",
+                "kind": "follower"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

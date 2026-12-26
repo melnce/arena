@@ -1,0 +1,65 @@
+{
+  "id": "11173110",
+  "name": "Lazuli, Warmth Connector",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 2,
+  "attack": 2,
+  "defense": 2,
+  "text": "Enhance (4): Evolve this follower.\nEnhance (10): Draw a follower with the highest cost and set its cost to 0 until the end of the turn.\n\nWard",
+  "tribes": [],
+  "traits": {
+    "ward": true
+  },
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 4,
+      "printed": "Enhance (4): Evolve this follower.",
+      "effects": [
+        {
+          "printed": "Evolve this follower.",
+          "op": "evolve",
+          "select": {
+            "pick": "self"
+          },
+          "super": false
+        }
+      ]
+    },
+    {
+      "kind": "enhance",
+      "cost": 10,
+      "printed": "Enhance (10): Draw a follower with the highest cost and set its cost to 0 until the end of the turn.",
+      "effects": [
+        {
+          "printed": "Draw a follower with the highest cost and set its cost to 0 until the end of the turn.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "draw",
+              "count": 1,
+              "filter": {
+                "kind": "follower"
+              },
+              "orderBy": "cost",
+              "as": "d"
+            },
+            {
+              "op": "cost",
+              "select": {
+                "pick": "bound",
+                "ref": "d"
+              },
+              "set": 0,
+              "untilEndOfTurn": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

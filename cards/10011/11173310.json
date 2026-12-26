@@ -1,0 +1,114 @@
+{
+  "id": "11173310",
+  "name": "Innocent Shopping Spree",
+  "kind": "spell",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 2,
+  "text": "If your leader's defense is higher than the enemy leader's defense, deal 2 damage to the enemy leader. If it's lower, restore 3 defense to your leader.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "If your leader's defense is higher than the enemy leader's defense, deal 2 damage to the enemy leader. If it's lower, restore 3 defense to your leader.",
+      "effects": [
+        {
+          "printed": "If your leader's defense is higher than the enemy leader's defense, deal 2 damage to the enemy leader.",
+          "op": "if",
+          "cond": {
+            "amountAtLeast": {
+              "of": {
+                "sub": [
+                  {
+                    "stat": {
+                      "of": {
+                        "pick": "all",
+                        "side": "ally",
+                        "zone": "leader",
+                        "kind": "leader"
+                      },
+                      "which": "defense"
+                    }
+                  },
+                  {
+                    "stat": {
+                      "of": {
+                        "pick": "all",
+                        "side": "enemy",
+                        "zone": "leader",
+                        "kind": "leader"
+                      },
+                      "which": "defense"
+                    }
+                  }
+                ]
+              },
+              "n": 1
+            }
+          },
+          "then": [
+            {
+              "op": "damage",
+              "select": {
+                "pick": "all",
+                "side": "enemy",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "printed": "If it's lower, restore 3 defense to your leader.",
+          "op": "if",
+          "cond": {
+            "amountAtLeast": {
+              "of": {
+                "sub": [
+                  {
+                    "stat": {
+                      "of": {
+                        "pick": "all",
+                        "side": "enemy",
+                        "zone": "leader",
+                        "kind": "leader"
+                      },
+                      "which": "defense"
+                    }
+                  },
+                  {
+                    "stat": {
+                      "of": {
+                        "pick": "all",
+                        "side": "ally",
+                        "zone": "leader",
+                        "kind": "leader"
+                      },
+                      "which": "defense"
+                    }
+                  }
+                ]
+              },
+              "n": 1
+            }
+          },
+          "then": [
+            {
+              "op": "restore",
+              "select": {
+                "pick": "all",
+                "side": "ally",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

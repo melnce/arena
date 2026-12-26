@@ -40,8 +40,8 @@ def main() -> int:
     rows = parse_coverage_table(COVERAGE.read_text())
     catalog = load_catalog()
     errors: list[str] = []
-    if len(rows) != 722:
-        errors.append(f"expected 722 coverage rows, got {len(rows)}")
+    if len(rows) != 733:
+        errors.append(f"expected 733 coverage rows, got {len(rows)}")
     for row in rows:
         cid = row["id"]
         name, text = official_record(catalog, cid)

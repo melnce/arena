@@ -1,0 +1,28 @@
+{
+  "id": "11172310",
+  "name": "Puppet Mass Production",
+  "kind": "spell",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 2,
+  "text": "Add 3 copies of Puppet to your hand.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Add 3 copies of Puppet to your hand.",
+      "effects": [
+        {
+          "op": "addToHand",
+          "card": {
+            "named": "90071110"
+          },
+          "count": 3,
+          "printed": "Add 3 copies of Puppet to your hand."
+        }
+      ]
+    }
+  ]
+}

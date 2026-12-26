@@ -1,0 +1,32 @@
+{
+  "id": "crest:11174110",
+  "name": "Crest: Orchis & Zwei, Wintry Hearts",
+  "grantedBy": [
+    "11174110"
+  ],
+  "faith": false,
+  "text": "Whenever an allied Puppetry follower enters the field, give it Storm and Ward.",
+  "abilities": [
+    {
+      "on": "when",
+      "event": "ally_follower_enter",
+      "filter": {
+        "tribe": "puppetry"
+      },
+      "printed": "Whenever an allied Puppetry follower enters the field, give it Storm and Ward.",
+      "effects": [
+        {
+          "op": "grantTraits",
+          "select": {
+            "pick": "entering"
+          },
+          "traits": {
+            "storm": true,
+            "ward": true
+          },
+          "printed": "give it Storm and Ward."
+        }
+      ]
+    }
+  ]
+}

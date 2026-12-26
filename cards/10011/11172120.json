@@ -1,0 +1,76 @@
+{
+  "id": "11172120",
+  "name": "Carnelia, Devoted Heart",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 2,
+  "attack": 1,
+  "defense": 1,
+  "text": "Fanfare: Add a Fortifier Artifact to your hand and give it Barrier.\n\nSuper-Evolve: Select an Artifact follower in your hand that costs 5 or less and summon an exact copy of it.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Add a Fortifier Artifact to your hand and give it Barrier.",
+      "effects": [
+        {
+          "printed": "Add a Fortifier Artifact to your hand and give it Barrier.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "addToHand",
+              "card": {
+                "named": "90072120"
+              },
+              "count": 1,
+              "as": "f"
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "bound",
+                "ref": "f"
+              },
+              "traits": {
+                "barrier": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Select an Artifact follower in your hand that costs 5 or less and summon an exact copy of it.",
+      "effects": [
+        {
+          "printed": "Select an Artifact follower in your hand that costs 5 or less and summon an exact copy of it.",
+          "op": "summon",
+          "card": {
+            "copyOf": {
+              "pick": "choose",
+              "side": "ally",
+              "zone": "hand",
+              "kind": "follower",
+              "filter": {
+                "all": [
+                  {
+                    "tribe": "artifact"
+                  },
+                  {
+                    "costLte": 5
+                  }
+                ]
+              }
+            },
+            "exact": true
+          },
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

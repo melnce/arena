@@ -625,6 +625,16 @@ Status:
 | `11153310` | Hellhound's Snow Day | — | summon | leaderTakenDamageThisTurn | expressible |
 | `11154110` | Vania, Moonlit Princess | fanfare, superEvolve, evolve | damage, crest | — | expressible |
 | `11154120` | Cerberus, Festive Hellfire | fanfare, evolve | addToHand, damage | — | expressible |
+| `11171110` | Festival Pup | fanfare | buff | — | expressible |
+| `11171120` | Resting Mechanic | fanfare, evolve | addToHand, summon | — | expressible |
+| `11171310` | Imprudent Excavation | — | summon | — | expressible |
+| `11172110` | Frozen Puppeteer | fanfare, evolve | addToHand, summon, grantTraits | — | expressible |
+| `11172120` | Carnelia, Devoted Heart | fanfare, superEvolve | addToHand, summon, grantTraits | — | expressible |
+| `11172310` | Puppet Mass Production | — | addToHand | — | expressible |
+| `11173110` | Lazuli, Warmth Connector | — | draw, evolve, cost, mode:enhance | — | expressible |
+| `11173310` | Innocent Shopping Spree | — | damage, restore | — | expressible |
+| `11174110` | Orchis & Zwei, Wintry Hearts | fanfare, superEvolve | addToHand, summon, grantTraits, crest | — | expressible |
+| `11174120` | Vesha, Herald of Tranquility | fanfare, lastWords, endOfTurn | summon, destroy, discard | — | expressible |
 | `90001210` | Divine Evidence | engage | draw, pay | — | expressible |
 | `90011110` | Fairy | — | — | — | expressible |
 | `90011120` | Springbloom Fairy | endOfTurn | evolve | — | expressible |
@@ -731,6 +741,7 @@ Status:
 | `crest:11064110` | Crest: Lapinette, Calamity of Desolation | startOfTurn | summon | — | expressible |
 | `crest:11074120` | Crest: Dimensional Wanderer | when, lastWords | summon | — | expressible |
 | `crest:11154110` | Crest: Vania, Moonlit Princess | when | summon, grantTraits | turnOwner | expressible |
+| `crest:11174110` | Crest: Orchis & Zwei, Wintry Hearts | when | grantTraits | — | expressible |
 | `faith:10614120` | Faith: Sathanid, Eld Lance | — | counter | — | expressible |
 | `faith:10624120` | Faith: Yidmetra, Eld Sword | — | counter | — | expressible |
 | `faith:10634120` | Faith: Calge-Danthla, Eld Crystals | enter/when | counter | — | expressible |
@@ -739,8 +750,8 @@ Status:
 
 ## Totals
 
-- rows: 722 (cards 669 authored in coverage including set-10 + set-11 Dragoncraft + Abysscraft; crest/faith as listed)
-- expressible: 722
+- rows: 733 (cards 679 authored in coverage including set-10 + set-11 Dragon/Abyss/Portal; crest/faith as listed)
+- expressible: 733
 - needs: 0
 - question: 0
 

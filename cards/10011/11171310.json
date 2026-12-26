@@ -1,0 +1,47 @@
+{
+  "id": "11171310",
+  "name": "Imprudent Excavation",
+  "kind": "spell",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 7,
+  "text": "Summon a Radiant Artifact, Ancient Artifact, and Mystic Artifact.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Summon a Radiant Artifact, Ancient Artifact, and Mystic Artifact.",
+      "effects": [
+        {
+          "printed": "Summon a Radiant Artifact, Ancient Artifact, and Mystic Artifact.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90071160"
+              },
+              "count": 1
+            },
+            {
+              "op": "summon",
+              "card": {
+                "named": "90071140"
+              },
+              "count": 1
+            },
+            {
+              "op": "summon",
+              "card": {
+                "named": "90071150"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

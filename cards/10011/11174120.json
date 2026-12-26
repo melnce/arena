@@ -1,0 +1,66 @@
+{
+  "id": "11174120",
+  "name": "Vesha, Herald of Tranquility",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 10,
+  "attack": 15,
+  "defense": 15,
+  "text": "Fanfare: Discard your hand.\n\nAura\nAt the end of your turn, destroy all enemy followers.\nLast Words: Summon a Vesha, Herald of Tranquility.",
+  "tribes": [],
+  "traits": {
+    "aura": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Discard your hand.",
+      "effects": [
+        {
+          "printed": "Discard your hand.",
+          "op": "discard",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "hand",
+            "kind": "card"
+          }
+        }
+      ]
+    },
+    {
+      "on": "endOfTurn",
+      "whose": "own",
+      "printed": "At the end of your turn, destroy all enemy followers.",
+      "effects": [
+        {
+          "printed": "destroy all enemy followers.",
+          "op": "destroy",
+          "select": {
+            "pick": "all",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          }
+        }
+      ]
+    },
+    {
+      "on": "lastWords",
+      "printed": "Last Words: Summon a Vesha, Herald of Tranquility.",
+      "effects": [
+        {
+          "op": "summon",
+          "card": {
+            "named": "11174120"
+          },
+          "count": 1,
+          "printed": "Summon a Vesha, Herald of Tranquility."
+        }
+      ]
+    }
+  ]
+}
