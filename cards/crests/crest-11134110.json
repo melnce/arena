@@ -1,0 +1,62 @@
+{
+  "id": "crest:11134110",
+  "name": "Crest: Bergent, Destructive Festival",
+  "grantedBy": [
+    "11134110"
+  ],
+  "faith": false,
+  "text": "Countdown (3)\nWhenever an allied Snowman follower attacks, give it +1/+0.\nAt the start of your turn, summon an Onion Patch and give it the Snowman trait.",
+  "countdown": 3,
+  "abilities": [
+    {
+      "on": "when",
+      "event": "ally_follower_attacks",
+      "filter": {
+        "tribe": "snowman"
+      },
+      "printed": "Whenever an allied Snowman follower attacks, give it +1/+0.",
+      "effects": [
+        {
+          "printed": "give it +1/+0.",
+          "op": "buff",
+          "select": {
+            "pick": "entering"
+          },
+          "attack": 1,
+          "defense": 0
+        }
+      ]
+    },
+    {
+      "on": "startOfTurn",
+      "whose": "own",
+      "printed": "At the start of your turn, summon an Onion Patch and give it the Snowman trait.",
+      "effects": [
+        {
+          "printed": "summon an Onion Patch and give it the Snowman trait.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90032110"
+              },
+              "count": 1,
+              "as": "p"
+            },
+            {
+              "op": "grantTribes",
+              "select": {
+                "pick": "bound",
+                "ref": "p"
+              },
+              "tribes": [
+                "snowman"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "11134120",
+  "name": "Daria, Polar Ascension",
+  "kind": "follower",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 12,
+  "text": "On Spellboost: Reduce the cost of this card by 1.\n\nFanfare: Return your hand to deck. Draw 6 cards. Spellboost your hand 6 times.",
+  "attack": 6,
+  "defense": 6,
+  "abilities": [
+    {
+      "on": "spellboost",
+      "zone": "hand",
+      "printed": "On Spellboost: Reduce the cost of this card by 1.",
+      "effects": [
+        {
+          "printed": "Reduce the cost of this card by 1.",
+          "op": "cost",
+          "select": {
+            "pick": "self"
+          },
+          "delta": -1
+        }
+      ]
+    },
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Return your hand to deck. Draw 6 cards. Spellboost your hand 6 times.",
+      "effects": [
+        {
+          "printed": "Return your hand to deck.",
+          "op": "returnToDeck",
+          "select": {
+            "side": "ally",
+            "zone": "hand",
+            "kind": "card",
+            "pick": "all"
+          },
+          "position": "random"
+        },
+        {
+          "printed": "Draw 6 cards.",
+          "op": "draw",
+          "count": 6
+        },
+        {
+          "printed": "Spellboost your hand 6 times.",
+          "op": "spellboostHand",
+          "times": 6
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

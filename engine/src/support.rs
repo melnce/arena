@@ -155,6 +155,7 @@ fn walk_nested(e: &Effect) -> Option<String> {
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::RemoveAbilities { select, .. }
         | Effect::Cost { select, .. }

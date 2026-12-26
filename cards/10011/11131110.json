@@ -1,0 +1,62 @@
+{
+  "id": "11131110",
+  "name": "Sprite Charmer",
+  "kind": "follower",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 2,
+  "text": "X starts at 0.\nOn Spellboost: Increase X by 1.\n\nFanfare: Summon X copies of Frosty Snowman.\n\nLast Words: Spellboost your hand.",
+  "attack": 1,
+  "defense": 1,
+  "vars": {
+    "X": 0
+  },
+  "abilities": [
+    {
+      "on": "spellboost",
+      "zone": "hand",
+      "printed": "On Spellboost: Increase X by 1.",
+      "effects": [
+        {
+          "printed": "Increase X by 1.",
+          "op": "counter",
+          "key": {
+            "var": "X"
+          },
+          "how": "add",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon X copies of Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Summon X copies of Frosty Snowman.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": {
+            "var": "X"
+          }
+        }
+      ]
+    },
+    {
+      "on": "lastWords",
+      "printed": "Last Words: Spellboost your hand.",
+      "effects": [
+        {
+          "printed": "Spellboost your hand.",
+          "op": "spellboostHand",
+          "times": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

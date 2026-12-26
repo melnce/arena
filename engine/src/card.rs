@@ -1634,6 +1634,19 @@ pub enum Effect {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         until: Option<Until>,
     },
+    /// Give a tribe to a card on the field — Bergent `11134110`
+    /// ("give them the Snowman trait"). Instance-only; a named reprint does not inherit it.
+    #[serde(rename = "grantTribes")]
+    GrantTribes {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        printed: Option<String>,
+        #[serde(default, rename = "as", skip_serializing_if = "Option::is_none")]
+        as_bind: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        when: Option<Box<Condition>>,
+        select: Box<Selector>,
+        tribes: Vec<Tribe>,
+    },
     #[serde(rename = "removeTraits")]
     RemoveTraits {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1917,6 +1930,7 @@ impl Effect {
             | Effect::AddToDeck { printed, .. }
             | Effect::Evolve { printed, .. }
             | Effect::GrantTraits { printed, .. }
+            | Effect::GrantTribes { printed, .. }
             | Effect::RemoveTraits { printed, .. }
             | Effect::GrantAbility { printed, .. }
             | Effect::RemoveAbilities { printed, .. }
@@ -1962,6 +1976,7 @@ impl Effect {
             | Effect::AddToDeck { when, .. }
             | Effect::Evolve { when, .. }
             | Effect::GrantTraits { when, .. }
+            | Effect::GrantTribes { when, .. }
             | Effect::RemoveTraits { when, .. }
             | Effect::GrantAbility { when, .. }
             | Effect::RemoveAbilities { when, .. }
@@ -2007,6 +2022,7 @@ impl Effect {
             | Effect::AddToDeck { as_bind, .. }
             | Effect::Evolve { as_bind, .. }
             | Effect::GrantTraits { as_bind, .. }
+            | Effect::GrantTribes { as_bind, .. }
             | Effect::RemoveTraits { as_bind, .. }
             | Effect::GrantAbility { as_bind, .. }
             | Effect::RemoveAbilities { as_bind, .. }
@@ -3094,6 +3110,7 @@ fn walk_effect(e: &Effect, produced: &mut BTreeSet<String>, used: &mut BTreeSet<
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::RemoveAbilities { select, .. }
         | Effect::RemoveCrests { select, .. } => walk_selector(select, used),

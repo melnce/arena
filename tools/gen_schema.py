@@ -578,6 +578,10 @@ def effect_schema():
             "traits": {"$ref": "#/$defs/Traits"},
             "until": {"enum": ["endOfTurn", "endOfOpponentTurn"]},
         }, ["select", "traits"]),
+        leaf("grantTribes", {
+            "select": {"$ref": "#/$defs/Selector"},
+            "tribes": {"type": "array", "items": {"$ref": "#/$defs/Tribe"}, "minItems": 1},
+        }, ["select", "tribes"]),
         leaf("removeTraits", {
             "select": {"$ref": "#/$defs/Selector"},
             "traits": {"$ref": "#/$defs/Traits"},

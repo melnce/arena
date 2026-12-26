@@ -1957,6 +1957,41 @@
           "additionalProperties": false,
           "properties": {
             "op": {
+              "const": "grantTribes"
+            },
+            "printed": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "type": "string",
+              "minLength": 1
+            },
+            "when": {
+              "$ref": "#/$defs/Condition"
+            },
+            "select": {
+              "$ref": "#/$defs/Selector"
+            },
+            "tribes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Tribe"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "select",
+            "tribes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "op": {
               "const": "removeTraits"
             },
             "printed": {

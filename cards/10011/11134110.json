@@ -1,0 +1,58 @@
+{
+  "id": "11134110",
+  "name": "Bergent, Destructive Festival",
+  "kind": "follower",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 6,
+  "text": "Fanfare: Summon 3 copies of Onion Patch and give them the Snowman trait.\n\nEvolve: Gain Crest: Bergent, Destructive Festival.",
+  "attack": 5,
+  "defense": 5,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon 3 copies of Onion Patch and give them the Snowman trait.",
+      "effects": [
+        {
+          "printed": "Summon 3 copies of Onion Patch and give them the Snowman trait.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90032110"
+              },
+              "count": 3,
+              "as": "p"
+            },
+            {
+              "op": "grantTribes",
+              "select": {
+                "pick": "bound",
+                "ref": "p"
+              },
+              "tribes": [
+                "snowman"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Gain Crest: Bergent, Destructive Festival.",
+      "effects": [
+        {
+          "printed": "Gain Crest: Bergent, Destructive Festival.",
+          "op": "crest",
+          "gain": "crest:11134110",
+          "player": "self"
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

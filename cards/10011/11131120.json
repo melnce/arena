@@ -1,0 +1,66 @@
+{
+  "id": "11131120",
+  "name": "Snowman Conjurer",
+  "kind": "follower",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 4,
+  "text": "Fanfare: Summon 2 copies of Frosty Snowman.\n\nAt the end of your turn, spellboost your hand X times. X is the number of allied Snowman followers on the field.\n\nEvolve: Summon a Snow Knight.",
+  "attack": 2,
+  "defense": 3,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon 2 copies of Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Summon 2 copies of Frosty Snowman.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": 2
+        }
+      ]
+    },
+    {
+      "on": "endOfTurn",
+      "whose": "own",
+      "printed": "At the end of your turn, spellboost your hand X times. X is the number of allied Snowman followers on the field.",
+      "effects": [
+        {
+          "printed": "spellboost your hand X times. X is the number of allied Snowman followers on the field.",
+          "op": "spellboostHand",
+          "times": {
+            "count": {
+              "pick": "all",
+              "side": "ally",
+              "zone": "field",
+              "kind": "follower",
+              "filter": {
+                "tribe": "snowman"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Summon a Snow Knight.",
+      "effects": [
+        {
+          "printed": "Summon a Snow Knight.",
+          "op": "summon",
+          "card": {
+            "named": "90001130"
+          },
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

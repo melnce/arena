@@ -18,6 +18,7 @@ pub struct FieldInstSnap {
     pub evolved: bool,
     pub super_evolved: bool,
     pub trait_sig: String,
+    pub tribe_sig: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +88,7 @@ fn field_snap(st: &State, who: PlayerId) -> BTreeMap<u32, FieldInstSnap> {
                     evolved: c.evolved,
                     super_evolved: c.super_evolved,
                     trait_sig: trait_sig(&c.traits),
+                    tribe_sig: format!("{:?}", c.statics.tribes),
                 },
             )
         })
@@ -630,6 +632,21 @@ pub fn effect_observed_strict(
                 }
             }
             Err("buff: no stat change in expected direction".into())
+        }
+        Effect::GrantTribes { .. } => {
+            let changed = after.ally_field.iter().any(|(id, a)| {
+                before
+                    .ally_field
+                    .get(id)
+                    .map(|b| a.tribe_sig != b.tribe_sig)
+                    .unwrap_or(true)
+                    && a.tribe_sig != "[]"
+            });
+            if changed {
+                Ok(())
+            } else {
+                Err("grantTribes: no instance tribe change".into())
+            }
         }
         Effect::GrantTraits { select, .. } => {
             let changed_inst = |b: &FieldInstSnap, a: &FieldInstSnap| a.trait_sig != b.trait_sig;

@@ -1038,6 +1038,7 @@ fn choose_ok_one(
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::Countdown { select, .. }
         | Effect::Transform { select, .. } => choose_select_ok(db, state, me, hand_i, select),
@@ -4438,6 +4439,7 @@ fn effect_accepts_play_capture(e: &Effect) -> bool {
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::GrantAbility { select, .. }
         | Effect::RemoveAbilities { select, .. }
@@ -5061,6 +5063,7 @@ fn effect_choice_node_ex(
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::GrantAbility { select, .. }
         | Effect::RemoveAbilities { select, .. }
@@ -5738,6 +5741,13 @@ fn apply_effect(
             let ts = resolve_select(db, state, controller, source, select);
             for t in &ts {
                 grant_traits_opt(db, state, controller, t, traits, until.as_ref());
+            }
+            maybe_bind(state, e, &ts);
+        }
+        Effect::GrantTribes { select, tribes, .. } => {
+            let ts = resolve_select(db, state, controller, source, select);
+            for t in &ts {
+                grant_tribes_opt(state, t, tribes);
             }
             maybe_bind(state, e, &ts);
         }
@@ -6629,6 +6639,30 @@ fn grant_traits_to(
     }
     inst.traits.merge_grant(&traits);
     more_attacks
+}
+
+fn grant_tribes_opt(state: &mut State, t: &TargetOpt, tribes: &[crate::card::Tribe]) {
+    // Reanimate's Departed grant: on the instance only — a later printed copy
+    // does not inherit it (official glossary). Bergent `11134110` is the same
+    // shape for Snowman.
+    let inst = match t {
+        TargetOpt::Slot { player, slot } => state.field_inst_mut(*player, *slot),
+        TargetOpt::Hand { player, pos } => state.player_mut(*player).hand.get_mut(*pos as usize),
+        TargetOpt::Deck { player, id } => state
+            .player_mut(*player)
+            .deck
+            .iter_mut()
+            .find(|c| c.id == *id),
+        _ => None,
+    };
+    let Some(c) = inst else {
+        return;
+    };
+    for tribe in tribes {
+        if !c.statics.tribes.contains(tribe) {
+            c.statics.tribes.push(*tribe);
+        }
+    }
 }
 
 fn grant_traits_opt(
