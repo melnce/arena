@@ -12,7 +12,7 @@ export const STORED_SERVED_MAX = "served:max";
 export const STORED_SERVED_CHEAT = "served:cheat";
 
 /** Wall-time bound used in the Max menu label and tooltip (Part D, rounded up). */
-export const MAX_TURN_SECONDS = 60;
+export const MAX_TURN_SECONDS = 40;
 
 export const MAX_POLICY_LABEL =
   `Max (slower, up to about ${MAX_TURN_SECONDS} seconds per turn)`;
