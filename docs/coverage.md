@@ -1,4 +1,4 @@
-# Coverage — Rotation pool (591 cards + 50 crests; set-11 Neutral + Haven authored)
+# Coverage — Rotation pool (591 cards + 54 crests; set-11 Neutral + Haven + Forest + Sword + Rune authored)
 
 Judged from official Cygames `skill_text` in `cards/official/catalog.json` (markup stripped the same way as crests). The old repo is not the source of card texts. Ops and conditions are a clause-by-clause verb walk (`tools/coverage_lib.py`), not a keyword scan of the table itself.
 
@@ -614,6 +614,36 @@ Status:
 | `11103310` | Stealthy Snack Break | — | summon, crest, choose | — | expressible |
 | `11104110` | Alice, Wonderland Festival | fanfare, evolve | transform, crest | — | expressible |
 | `11104120` | Gabriel, Charitable Angel | when | grantTraits, buff, sequence | — | expressible |
+| `11111110` | Fledgling Fashionista | fanfare, evolve | addToHand | — | expressible |
+| `11111120` | Sparkling Treant | lastWords | damage | — | expressible |
+| `11111310` | Path of Scales | fanfare | crest | — | expressible |
+| `11112110` | Midwinter Leaf Man | fanfare | grantTraits | — | expressible |
+| `11112120` | Reindeer Candlebearer | enhance | summon, mode:enhance | — | expressible |
+| `11112310` | Nomadic Lessons | fanfare | draw, damage | — | expressible |
+| `11113110` | Lily, Niveous Nostalgia | fanfare, when, evolve | addToHand, summon, buff, grantTraits | — | expressible |
+| `11113310` | Deck the Tree | fanfare | draw, returnToHand | combo | expressible |
+| `11114110` | Rayne, Illuminated Smith | fanfare, evolve, superEvolve | summon, evolve, crest | — | expressible |
+| `11114120` | Piercye, Queen of Beauty | fanfare, when | draw, damage, pp | — | expressible |
+| `11121110` | Charitable Thief | fanfare | addToHand | — | expressible |
+| `11121120` | Jolly Pugilist | fanfare | draw, restore | — | expressible |
+| `11121310` | Weapon Appraisal | fanfare, enhance | addToHand, draw, mode:enhance | — | expressible |
+| `11122110` | Floating Scout | fanfare, enhance | summon, mode:enhance | — | expressible |
+| `11122120` | Lucius, Blizzard Blade | fanfare, when, enhance | summon, draw, evolve, mode:enhance | — | expressible |
+| `11122310` | Sneaky, Sneaky | fanfare | summon, destroy | — | expressible |
+| `11123110` | Teena, Hoarfrost Blaze | enhance | addToHand, pp, mode:enhance | — | expressible |
+| `11123310` | Monika's Taste Test | fanfare, enhance | summon, buff, evolve, mode:enhance | — | expressible |
+| `11124110` | Albert, Frosted Lightning | enhance | summon, damage, mode:enhance | — | expressible |
+| `11124120` | Lecia & Nano, Twilight Gifts | evolve, enhance | summon, crest, mode:enhance | — | expressible |
+| `11131110` | Sprite Charmer | spellboost, fanfare, lastWords | summon, spellboostHand | — | expressible |
+| `11131120` | Snowman Conjurer | fanfare, endOfTurn, evolve | summon, spellboostHand | — | expressible |
+| `11131310` | Mirage Strike | spellboost, fanfare | destroy, cost | — | expressible |
+| `11132110` | Glorious Witch | fanfare, superEvolve | summon, buff | — | expressible |
+| `11132120` | Frozen Fae Owl | fanfare, evolve | draw, spellboostHand, replicate | — | expressible |
+| `11132310` | Walking on Water | spellboost, fanfare | grantTraits, cost | — | expressible |
+| `11133110` | Melvie, Starry Princess | lastWords, superEvolve | draw, restore, counter, pay | — | expressible |
+| `11133310` | Flurrying Guidance | spellboost, fanfare | summon | — | expressible |
+| `11134110` | Bergent, Destructive Festival | fanfare, evolve | summon, grantTribes, crest | — | expressible |
+| `11134120` | Daria, Polar Ascension | spellboost, fanfare | draw, returnToDeck, cost, spellboostHand, repeat | — | expressible |
 | `11161110` | Snowbound Sprinter | fanfare | summon | — | expressible |
 | `11161120` | Lightfooted Reindeer | — | buff, grantTraits, mode:enhance | — | expressible |
 | `11161310` | Blessing of the Fount | — | restore, draw, mode:enhance | — | expressible |
@@ -735,6 +765,10 @@ Status:
 | `crest:11074120` | Crest: Dimensional Wanderer | when, lastWords | summon | — | expressible |
 | `crest:11103310` | Crest: Stealthy Snack Break | — | restore | turnOwner | expressible |
 | `crest:11104110` | Crest: Alice, Wonderland Festival | — | buff, ep | turnOwner | expressible |
+| `crest:11111310` | Crest: Path of Scales | endOfTurn | buff | — | expressible |
+| `crest:11114110` | Crest: Rayne, Illuminated Smith | lastWords | summon, grantTraits, evolve | — | expressible |
+| `crest:11124120` | Crest: Lecia & Nano, Twilight Gifts | when, endOfTurn | damage | — | expressible |
+| `crest:11134110` | Crest: Bergent, Destructive Festival | when, startOfTurn | summon, buff, grantTribes | — | expressible |
 | `crest:11163310` | Crest: Refined Baking | endOfTurn | draw, restore | — | expressible |
 | `faith:10614120` | Faith: Sathanid, Eld Lance | — | counter | — | expressible |
 | `faith:10624120` | Faith: Yidmetra, Eld Sword | — | counter | — | expressible |
@@ -744,8 +778,8 @@ Status:
 
 ## Totals
 
-- rows: 727 (cards including set-11 Neutral 8 + Haven 10 + snowman tokens + Elana's Prayer; crest/faith as listed)
-- expressible: 727
+- rows: 761 (cards including set-11 Neutral 8 + Haven 10 + Forest 10 + Sword 10 + Rune 10 + snowman tokens + Elana's Prayer; crest/faith as listed)
+- expressible: 761
 - needs: 0
 - question: 0
 

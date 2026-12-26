@@ -8,7 +8,7 @@ Regenerate the schema JSON with `python3 tools/gen_schema.py`.
 
 ## Official integer maps (from Cygames `common` / `specific_effect_card_info`)
 
-Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`), then cross-checked against cards whose kind/class/tribe is known. Authored `kind` is still only `follower` / `spell` / `amulet` — official type 2 and type 3 both map to `amulet`. Extra official tribes (`luminous`, `levin`, `shikigami`) appear in the catalog; the closed authored-card enum stays the 14 pool tribes below unless an authored file needs one.
+Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`), then cross-checked against cards whose kind/class/tribe is known. Authored `kind` is still only `follower` / `spell` / `amulet` — official type 2 and type 3 both map to `amulet`. Extra official tribes (`luminous`, `levin`, `shikigami`) appear in the catalog; the closed authored-card enum stays the 15 pool tribes below unless an authored file needs one.
 
 | official int | authored name | evidence |
 |---|---|---|
@@ -31,7 +31,7 @@ Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`)
 | `tribe` 0 | none (omit from `tribes[]`) | Deepwood Bounty `90011310` (`tribes: [0]`) |
 | `tribe` 2 | `officer` | Knight `90021110` |
 | `tribe` 3 | `luminous` | catalog `data.tribe_names` (no M0 example) |
-| `tribe` 4 | `levin` | catalog `data.tribe_names` (no M0 example) |
+| `tribe` 4 | `levin` | Albert, Frosted Lightning `11124110` |
 | `tribe` 5 | `pixie` | Fairy `90011110` |
 | `tribe` 6 | `departed` | Rotting Zombie `90051140` |
 | `tribe` 8 | `earth sigil` | Magic Sediment `90031210` |
@@ -215,12 +215,13 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 | `returnToDeck` | `position` only `random` — `10021310`, `10564120`. `top`/`bottom` omitted (no pool card) |
 | `summon` | `10724110`; `controller: opponent` `crest:10564120` |
 | `reanimate` | `10954110`, `10554110` |
-| `addToHand` | `10434120` Ars Magna |
+| `addToHand` | `10434120` Ars Magna; `player: opponent` Charitable Thief `11121110` |
 | `draw` | `10564120`; `filter` `10021310`; `player: opponent` `10832110` Sammy & Marie |
 | `discard` | `10703210` |
 | `search` | omitted — measured 0 printed "search" in the pool. `10021310` is `draw` + filter |
 | `addToDeck` | `10901310` |
 | `evolve` | effect-granted `10724110` Fanfare; `super: true` `10464120` |
+| `grantTribes` | Bergent `11134110` "give them the Snowman trait" — instance only |
 | `grantTraits` / `removeTraits` | `10724110` Rush; `10624110` Bane; `until: endOfTurn` `10461120` Lamretta / `10442310` Maximum Love Bomb / `10843110` Giada; `until: endOfOpponentTurn` `10721310` Measured Attunement / `10821120` Shaili / Friendly Blue Ogre `10552120` / `10962110` Agent of the Testaments |
 | `grantAbility` | `10704110` quoted end-of-turn banish |
 | `removeAbilities` | `90051140` (optional `on: ["lastWords"]` removes only Last Words) |
@@ -262,7 +263,7 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 
 integer · `{count: Selector}` `10554120` · `{counter}` `90034330` faith · `{stat: {of, which}}` `10714110` · `{var}` `10131320` · `{add}/{sub}/{max}/{min}` `10811110` Marlone (sub) · `{neg}` `10714110` · `{distinctNames}` `10773310` · `{enteredThisMatch}` `10773310` · `{sumHighestBaseCosts: {n, select}}` `10502120` Behemoth ("the sum of the 3 highest base costs in your hand"). `{turn}` omitted (no pool card).
 
-`stat.which` ∈ `{attack, defense, cost, baseCost, maxDefense}`. `maxDefense` is the leader's max defense (`leader_max`) or a follower's `max_defense` — Jerva, Wyrm Unyielding `11044120` ("X is the enemy leader's max defense minus its defense").
+`stat.which` ∈ `{attack, defense, cost, baseCost, maxDefense, countdown}`. `maxDefense` is the leader's max defense (`leader_max`) or a follower's `max_defense` — Jerva, Wyrm Unyielding `11044120` ("X is the enemy leader's max defense minus its defense"). `countdown` is this crest's remaining count — Lecia & Nano crest `11124120` ("X is this crest's count").
 
 ## Selector
 

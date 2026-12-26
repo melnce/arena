@@ -1,4 +1,5 @@
-//! Set-11 soak: ≥200 seeded games per synthetic deck vs two meta decks.
+//! Set-11 soak: ≥200 seeded games per synthetic Forest / Sword / Rune /
+//! Neutral / Haven deck vs two meta decks.
 
 use arena_engine::{
     apply, hash, legal_actions, new_game, policy_rng, zone_count, First, GameConfig, Phase,
@@ -59,8 +60,8 @@ fn set11_vs_meta_soak(label: &str, deck_path: &str, seed_base: u64) {
     let deck = load_deck_file(deck_path);
     assert!(deck_ready(&db, &deck), "{label} deck not ready");
     assert_eq!(deck.len(), 40, "{label} must be 40 cards");
-    let meta_a = load_deck_file("oracle/decks/meta-dragon-aggro.json");
-    let meta_b = load_deck_file("oracle/decks/wgp-haven-bunny.json");
+    let meta_a = load_deck_file("oracle/decks/meta-sword-rally.json");
+    let meta_b = load_deck_file("oracle/decks/meta-haven-kukishiro.json");
     assert!(deck_ready(&db, &meta_a) && deck_ready(&db, &meta_b));
 
     let start = std::time::Instant::now();
@@ -87,6 +88,33 @@ fn set11_vs_meta_soak(label: &str, deck_path: &str, seed_base: u64) {
     assert!(
         games >= n,
         "{label}: need ≥ {n} games (ARENA_SET11_SOAK_GAMES / default 200), got {games}"
+    );
+}
+
+#[test]
+fn set11_forest_vs_meta_soak() {
+    set11_vs_meta_soak(
+        "forest",
+        "engine/tests/fixtures/decks/set11-forest.json",
+        71_000,
+    );
+}
+
+#[test]
+fn set11_sword_vs_meta_soak() {
+    set11_vs_meta_soak(
+        "sword",
+        "engine/tests/fixtures/decks/set11-sword.json",
+        72_000,
+    );
+}
+
+#[test]
+fn set11_rune_vs_meta_soak() {
+    set11_vs_meta_soak(
+        "rune",
+        "engine/tests/fixtures/decks/set11-rune.json",
+        73_000,
     );
 }
 

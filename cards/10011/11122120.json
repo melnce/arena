@@ -1,0 +1,94 @@
+{
+  "id": "11122120",
+  "name": "Lucius, Blizzard Blade",
+  "kind": "follower",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 5,
+  "text": "Fanfare: Summon a Snow Knight and evolve it.\nEnhance (7): Summon 2 instead.\n\nBane\nWhenever an allied Snowman follower enters the field, draw a card.",
+  "attack": 1,
+  "defense": 2,
+  "traits": {
+    "bane": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon a Snow Knight and evolve it.",
+      "effects": [
+        {
+          "printed": "Summon a Snow Knight and evolve it.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 1,
+              "as": "s"
+            },
+            {
+              "op": "evolve",
+              "select": {
+                "pick": "bound",
+                "ref": "s"
+              },
+              "super": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "when",
+      "event": "ally_follower_enter",
+      "filter": {
+        "tribe": "snowman"
+      },
+      "printed": "Whenever an allied Snowman follower enters the field, draw a card.",
+      "effects": [
+        {
+          "printed": "draw a card.",
+          "op": "draw",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 7,
+      "printed": "Enhance (7): Summon 2 instead.",
+      "replacesBase": true,
+      "effects": [
+        {
+          "printed": "Summon 2 instead.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 2,
+              "as": "s"
+            },
+            {
+              "op": "evolve",
+              "select": {
+                "pick": "bound",
+                "ref": "s"
+              },
+              "super": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

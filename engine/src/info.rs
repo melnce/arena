@@ -1107,6 +1107,7 @@ fn tribe_name(t: Tribe) -> &'static str {
         Tribe::Pixie => "pixie",
         Tribe::Puppetry => "puppetry",
         Tribe::Snowman => "snowman",
+        Tribe::Levin => "levin",
     }
 }
 

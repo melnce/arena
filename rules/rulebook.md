@@ -537,6 +537,27 @@ This section enumerates the keyword abilities and major mechanics of SVWB. Each 
 - **Dimensional Wanderer** crest advance = countdown −1; bounce on re-gain.
 - **Enter reactions wait until the play sequence finishes** (Ruler of Tempests) — same E34 / play-reaction timing as above.
 
+**Set 11 readings (Forest / Sword / Rune — Winterfest Wonders):**
+
+- **Fledgling Fashionista** (`11111110`) Evolve: X is the number of *other* allied followers and amulets on the field (`other: true`, `kind: card`). Self is excluded.
+- **Path of Scales** crest (`crest:11111310`, Countdown 2): two end-of-your-turn activations — the turn it is gained and the next own end of turn. Tick is at the start of the owner's turn. −0/−5 lowers defense and max defense; a follower at 0 or less is destroyed.
+- **Rayne, Winter Pageant** (`11114110`): "evolve it" is an evolve by effect (no evolution point). Super-evolving runs the Evolve line first (gain crest at Countdown 2), then the Super-Evolve advance by 2: the crest is destroyed at once and its Last Words summon an evolved Frosty Snowman with Storm. If the crest is already there it is not gained a second time (owner 2026-09-05) and the advance hits the one that is there.
+- **Lily, Snowman Maker** (`11113110`): every allied Snowman that enters, by summon or by play, also the one from her own Fanfare, gets +1/+0 and Rush.
+- **Piercye, Treetop Presents** (`11114120`): "another card" is any other card you play (spells and amulets too), resolved after that card's whole text (owner 2026-10-27/28); her own play does not count.
+- **Deck the Tree** (`11113310`): any allied card on the field, amulets too; Combo counts this spell as every Combo text here does.
+- **Charitable Thief** (`11121110`): the Gold goes to the opponent's hand; a full hand there burns it like any other added card.
+- **Jolly Pugilist** (`11121120`): you draw first, then the opponent, then both leaders are restored.
+- **"2 instead" replaces only the number** (`docs/schema.md`, Phalanx). Lucius (`11122120`) with Enhance (7) summons two Snow Knights and evolves both. His own "whenever an allied Snowman follower enters" counts them.
+- **All payable Enhance tiers apply together** (owner 2026-08-15). Teena (`11123110`) at 6: recover 3 (not 1 + 3), Snow Knight **and** Wild Snowman. Monika (`11123310`) at 5: two Frosty Snowmen, both evolved, then +1/+1 for all allied Snowmen.
+- **Albert, Frosted Lightning** (`11124110`): Storm and "Ignores Ward" always; Enhance (9) also gives him the Strike, X read when he attacks.
+- **Lecia & Nano** crest (`crest:11124120`): Countdown 2, ticks as always at the start of your turn; each allied Snowman that enters adds 1; at the end of your turn X is the count at that moment (`stat.which: countdown` of this crest).
+- **Sprite Charmer** (`11131110`) and **Flurrying Guidance** (`11133310`): X grows with each Spellboost in hand; X = 0 summons nothing. Charmer summons X Frosty Snowmen. Flurrying summons a Snow Knight, or a Wild Snowman *instead* from X = 5 (printed text).
+- **Snowman Conjurer** (`11131120`): X is read when the end-of-turn ability resolves; it spellboosts the hand X times.
+- **Bergent, Destructive Festival** (`11134110`): the Onion Patches enter first and are given the Snowman trait afterwards (`grantTribes`). The trait stays with the card on the field; an exact copy keeps it, a new Onion Patch does not have it. Every filter "Snowman" sees it. The crest (Countdown 3) gives +1/+0 when an allied Snowman attacks, before the damage, on each attack, and it stays; at the start of your turn it summons a Patch with the trait: three times, the last one in the step in which the count ends (rulebook, turn start).
+- **Daria, Polar Ascension** (`11134120`): the whole hand goes into the deck, then six draws, then the hand is spellboosted six times.
+- **Walking on Water** (`11132310`) gives "Ignores Ward" for good.
+- **Melvie, Festive Conjurer** (`11133110`): Earth Rite (2) as everywhere: without 2 sigils nothing of it happens.
+
 **Crests (Countdown / Last Words / end of turn).** Crests use the same timing machinery as amulets. A Countdown (N) on a crest ticks −1 at the start of its owner's turn (the same window as amulet countdowns), and the crest is destroyed at 0. Last Words on a crest fire when it is destroyed (including by countdown reaching 0). "At the end of your turn" on a crest fires at that owner's end of turn (e.g. Corruption: deal 2 to your leader each end of turn while active). _Example Last Words:_ Belial's crest — Countdown (4), Last Words: deal 20 to the enemy leader when it reaches 0.
 
 **Sequence abilities.** When a card activates abilities "in sequence" from a numbered list, each trigger runs the next step in order; after the last step, the sequence **wraps** back to the first step on the next trigger (official Q&A: Omerio, Winged Revenant — after the third ability, the next allied amulet destruction fires step 1 again).

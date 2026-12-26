@@ -1038,6 +1038,7 @@ fn choose_ok_one(
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::Countdown { select, .. }
         | Effect::Transform { select, .. } => choose_select_ok(db, state, me, hand_i, select),
@@ -4438,6 +4439,7 @@ fn effect_accepts_play_capture(e: &Effect) -> bool {
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::GrantAbility { select, .. }
         | Effect::RemoveAbilities { select, .. }
@@ -5061,6 +5063,7 @@ fn effect_choice_node_ex(
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::GrantAbility { select, .. }
         | Effect::RemoveAbilities { select, .. }
@@ -5632,24 +5635,28 @@ fn apply_effect(
             }
             maybe_bind(state, e, &summoned);
         }
-        Effect::AddToHand { card, count, .. } => {
+        Effect::AddToHand {
+            card,
+            count,
+            player,
+            ..
+        } => {
+            let who = side_resolve::player_for_crest_player(*player, controller);
             let mut added = Vec::new();
             match card {
                 CardSource::Copy { copy_of, exact } => {
                     // One resolve: copy each target (Wolfraud's 6 deck
                     // instances). Do not loop `count` times on `ts.first()`.
-                    let ts = resolve_select_rolling(db, state, controller, source, copy_of)?;
+                    let ts = resolve_select_rolling(db, state, who, source, copy_of)?;
                     for t in &ts {
-                        if let Some(h) = copy_target_to_hand(db, state, controller, t, *exact)? {
+                        if let Some(h) = copy_target_to_hand(db, state, who, t, *exact)? {
                             added.push(h);
                         }
                     }
                     if ts.is_empty() && !old_rules(db) {
                         // Primal Beast Absorption `10443310`: the bound card was banished first.
                         if let Some(c) = bound_copy_from_banished(state, copy_of) {
-                            if let Some(h) =
-                                copy_instance_to_hand(db, state, controller, c, *exact)?
-                            {
+                            if let Some(h) = copy_instance_to_hand(db, state, who, c, *exact)? {
                                 added.push(h);
                             }
                         }
@@ -5658,7 +5665,7 @@ fn apply_effect(
                 _ => {
                     let n = eval_amount(db, state, controller, Some(source), count).max(0);
                     for _ in 0..n {
-                        if let Some(t) = add_source_to_hand(db, state, controller, source, card)? {
+                        if let Some(t) = add_source_to_hand(db, state, who, source, card)? {
                             added.push(t);
                         }
                     }
@@ -5734,6 +5741,13 @@ fn apply_effect(
             let ts = resolve_select(db, state, controller, source, select);
             for t in &ts {
                 grant_traits_opt(db, state, controller, t, traits, until.as_ref());
+            }
+            maybe_bind(state, e, &ts);
+        }
+        Effect::GrantTribes { select, tribes, .. } => {
+            let ts = resolve_select(db, state, controller, source, select);
+            for t in &ts {
+                grant_tribes_opt(state, t, tribes);
             }
             maybe_bind(state, e, &ts);
         }
@@ -6635,6 +6649,30 @@ fn grant_traits_to(
     }
     inst.traits.merge_grant(&traits);
     more_attacks
+}
+
+fn grant_tribes_opt(state: &mut State, t: &TargetOpt, tribes: &[crate::card::Tribe]) {
+    // Reanimate's Departed grant: on the instance only — a later printed copy
+    // does not inherit it (official glossary). Bergent `11134110` is the same
+    // shape for Snowman.
+    let inst = match t {
+        TargetOpt::Slot { player, slot } => state.field_inst_mut(*player, *slot),
+        TargetOpt::Hand { player, pos } => state.player_mut(*player).hand.get_mut(*pos as usize),
+        TargetOpt::Deck { player, id } => state
+            .player_mut(*player)
+            .deck
+            .iter_mut()
+            .find(|c| c.id == *id),
+        _ => None,
+    };
+    let Some(c) = inst else {
+        return;
+    };
+    for tribe in tribes {
+        if !c.statics.tribes.contains(tribe) {
+            c.statics.tribes.push(*tribe);
+        }
+    }
 }
 
 fn grant_traits_opt(
@@ -9760,6 +9798,22 @@ pub(crate) fn eval_amount(
             {
                 return source_instance_cost(state, source).unwrap_or(0);
             }
+            // "X is this crest's count" — Lecia & Nano crest `11124120`.
+            // `source_as_target` maps Crest → Leader, so pick:self would miss.
+            if stat.which == StatWhich::Countdown
+                && matches!(src, SourceRef::Crest { .. })
+                && matches!(stat.of.as_ref(), Selector::Ref(r) if r.pick == RefPick::Self_)
+            {
+                return match src {
+                    SourceRef::Crest {
+                        player,
+                        granted_order,
+                    } => crest_by_order(state, player, granted_order)
+                        .and_then(|c| c.countdown)
+                        .unwrap_or(0),
+                    _ => 0,
+                };
+            }
             resolve_select(db, state, who, src, &stat.of)
                 .first()
                 .and_then(|t| inst_stat(state, t, stat.which))
@@ -9790,7 +9844,7 @@ fn inst_stat(state: &State, t: &TargetOpt, which: StatWhich) -> Option<i32> {
         return Some(match which {
             StatWhich::Defense => state.player(*player).leader_defense,
             StatWhich::MaxDefense => state.player(*player).leader_max,
-            StatWhich::Attack | StatWhich::Cost | StatWhich::BaseCost => 0,
+            StatWhich::Attack | StatWhich::Cost | StatWhich::BaseCost | StatWhich::Countdown => 0,
         });
     }
     let c = match t {
@@ -9807,6 +9861,7 @@ fn inst_stat(state: &State, t: &TargetOpt, which: StatWhich) -> Option<i32> {
         StatWhich::Cost => c.cost,
         StatWhich::BaseCost => c.base_cost,
         StatWhich::MaxDefense => c.max_defense,
+        StatWhich::Countdown => c.countdown.unwrap_or(0),
     })
 }
 
