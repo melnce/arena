@@ -493,42 +493,73 @@ for (let i = 0; i < 3; i++) {
   assertNativeEqualsJob(`${label} cheap Max`, valued, job);
 }
 
+function handBoosted(game) {
+  const who = game.acting();
+  const hand = JSON.parse(game.handInfo(who));
+  return hand.some(
+    (c) =>
+      (c.spellboost_count ?? 0) > 0 ||
+      (c.gates ?? []).some((g) => g.kind === "spellboost" && (g.have ?? 0) > 0),
+  );
+}
+
 function collectS11Positions() {
-  const stems = [
-    "s11-sword-enhance",
-    "s11-portal-puppet",
-    "s11-rune-spell",
-    "s11-dragon-fennie",
-    "s11-haven-elana",
-    "s11-abyss-vania",
-    "s11-forest-tempo",
-    "s11-sword-clue",
+  const rune = loadDeck("s11-rune-spell");
+  const other = loadDeck("s11-dragon-fennie");
+  const extra = [
+    ["s11-sword-enhance", "s11-portal-puppet"],
+    ["s11-haven-elana", "s11-abyss-vania"],
+    ["s11-forest-tempo", "s11-sword-clue"],
   ];
   const out = [];
-  for (let i = 0; i + 1 < stems.length && out.length < 10; i += 2) {
-    const a = loadDeck(stems[i]);
-    const b = loadDeck(stems[i + 1]);
-    for (const targetTurn of [3, 4, 5, 6]) {
-      if (out.length >= 10) break;
-      const seed = 20261226 + i * 97 + targetTurn * 13;
+  for (let seed = 1; seed < 80 && out.length < 24; seed++) {
+    const g0 = new Game(9001 + seed * 17, rune, other, "a");
+    let g = g0;
+    for (let step = 0; step < 80 && g.winner() === null; step++) {
+      const legal = JSON.parse(g.legal());
+      if (!legal.length) break;
+      if (g.phase() !== "mulligan" && legal.length >= 2 && handBoosted(g)) {
+        out.push({
+          label: `s11-rune-spell-vs-dragon@${step}`,
+          game: g.clone(),
+          seed: seed + 999 + step,
+          boosted: true,
+        });
+        if (out.length >= 10) break;
+      }
+      const act = legal[(seed * 31 + step) % legal.length];
+      g = g.clone();
+      g.apply(JSON.stringify(act));
+    }
+  }
+  for (const [sa, sb] of extra) {
+    if (out.length >= 16) break;
+    const a = loadDeck(sa);
+    const b = loadDeck(sb);
+    for (const targetTurn of [4, 5, 6]) {
+      const seed = 20261226 + sa.length * 97 + targetTurn * 13;
       const g0 = new Game(seed, a, b, "a");
       const g = replayToTurn(g0, targetTurn, seed);
       if (g.winner() !== null) continue;
       const legal = JSON.parse(g.legal());
       if (legal.length < 2) continue;
       out.push({
-        label: `${stems[i]}-vs-${stems[i + 1]}@t${targetTurn}`,
+        label: `${sa}-vs-${sb}@t${targetTurn}`,
         game: g,
         seed: seed + 999,
+        boosted: handBoosted(g),
       });
     }
   }
+  out.sort((x, y) => Number(y.boosted) - Number(x.boosted));
   return out;
 }
 
 {
   const s11 = collectS11Positions();
   assert.ok(s11.length >= 10, `need 10 s11 positions, got ${s11.length}`);
+  const nBoost = s11.filter((c) => c.boosted).length;
+  assert.ok(nBoost >= 4, `need 4 Spellboosted-hand positions, got ${nBoost}`);
   for (const { label, game, seed } of s11.slice(0, 10)) {
     const valued = JSON.parse(game.botActionValue(cheapServedFull, seed));
     const job = runJob(game, cheapServedFull, seed, undefined, false);
