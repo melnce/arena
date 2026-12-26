@@ -39,17 +39,37 @@ pub fn builtin_policy() -> Arc<PolicyNet> {
 }
 
 /// Committed name of the set-11 policy model (`engine/models/h0-policy-v2.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_POLICY_V2_NAME: &str = "h0-policy-v2";
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_POLICY_V2_JSON: &str = include_str!("../../models/h0-policy-v2.json");
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_POLICY_V2: OnceLock<Arc<PolicyNet>> = OnceLock::new();
 
 /// The built-in `h0-policy-v2` policy network, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_policy_v2() -> Arc<PolicyNet> {
     BUILTIN_POLICY_V2
         .get_or_init(|| {
             PolicyNet::from_json_named(BUILTIN_POLICY_V2_NAME, BUILTIN_POLICY_V2_JSON)
                 .expect("built-in h0-policy-v2 parses")
+        })
+        .clone()
+}
+
+/// Committed name of the Spellboost-zone policy model (`engine/models/h0-policy-v3.json`).
+pub const BUILTIN_POLICY_V3_NAME: &str = "h0-policy-v3";
+const BUILTIN_POLICY_V3_JSON: &str = include_str!("../../models/h0-policy-v3.json");
+static BUILTIN_POLICY_V3: OnceLock<Arc<PolicyNet>> = OnceLock::new();
+
+/// The built-in `h0-policy-v3` policy network, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_policy_v3() -> Arc<PolicyNet> {
+    BUILTIN_POLICY_V3
+        .get_or_init(|| {
+            PolicyNet::from_json_named(BUILTIN_POLICY_V3_NAME, BUILTIN_POLICY_V3_JSON)
+                .expect("built-in h0-policy-v3 parses")
         })
         .clone()
 }
@@ -228,8 +248,12 @@ impl PolicyNet {
         if name_or_path == BUILTIN_POLICY_NAME {
             return Ok(builtin_policy());
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if name_or_path == BUILTIN_POLICY_V2_NAME {
             return Ok(builtin_policy_v2());
+        }
+        if name_or_path == BUILTIN_POLICY_V3_NAME {
+            return Ok(builtin_policy_v3());
         }
         Self::load(name_or_path)
     }
@@ -527,6 +551,66 @@ impl PolicyNet {
 
     pub fn card_index(&self, card: u32) -> u16 {
         self.vocab_index.get(&card).copied().unwrap_or(0)
+    }
+
+    #[doc(hidden)]
+    pub fn zone_count(&self) -> usize {
+        self.n_zones
+    }
+
+    fn first_hidden_from_items(&self, items: &[(u32, f32)]) -> Vec<f32> {
+        let mut h = self.start_h.clone();
+        arena_simd::accumulate(&mut h, items, &self.cols);
+        for v in &mut h {
+            *v = v.max(0.0);
+        }
+        h
+    }
+
+    /// Dense first layer from a full observation (tests).
+    #[doc(hidden)]
+    pub fn first_hidden_dense(&self, feats: &[f32], ids: &[u32]) -> Vec<f32> {
+        let mut items: Vec<(u32, f32)> = Vec::with_capacity(256);
+        let id_len = self.id_zone.len().min(ids.len());
+        for pos in 0..id_len {
+            let z = self.id_zone[pos];
+            if z == 255 {
+                continue;
+            }
+            let id = ids[pos];
+            if id == 0 {
+                continue;
+            }
+            let c = self.card_index(id) as usize;
+            let col = self.feature_len + z as usize * self.vlen + c;
+            items.push((col as u32, 1.0));
+        }
+        let nfeat = self.feature_len.min(feats.len());
+        for i in 0..nfeat {
+            let v = feats[i];
+            if v != 0.0 && i < self.live.len() && self.live[i] {
+                let d = clip5((v - self.mean[i]) / self.std[i]) - self.zero[i];
+                if d != 0.0 {
+                    items.push((i as u32, d));
+                }
+            }
+            let z = *self.feat_zone.get(i).unwrap_or(&255);
+            if z != 255 && v != 0.0 {
+                let zone = &self.zones[z as usize];
+                let slot = i - zone.hist_offset.unwrap_or(0);
+                let id = ids.get(zone.id_offset + slot).copied().unwrap_or(0);
+                let c = self.card_index(id) as usize;
+                let col = self.feature_len + z as usize * self.vlen + c;
+                items.push((col as u32, v));
+            }
+        }
+        self.first_hidden_from_items(&items)
+    }
+
+    /// Sparse first layer from the non-zero entries of a full observation (tests).
+    #[doc(hidden)]
+    pub fn first_hidden_sparse_obs(&self, feats: &[f32], ids: &[u32]) -> Vec<f32> {
+        self.first_hidden_dense(feats, ids)
     }
 
     /// Context card after `a`, looked up before it is applied. 0 at the start of a turn.
@@ -1399,6 +1483,18 @@ pub fn encoding3_zones() -> Vec<serde_json::Value> {
     ]
 }
 
+/// Encoding-3 zones plus `own_hand_boosts` (Spellboost of each own-hand slot, tied to the card).
+pub fn encoding3_zones_with_hand_boosts() -> Vec<serde_json::Value> {
+    let mut z = encoding3_zones();
+    z.push(serde_json::json!({
+        "name": "own_hand_boosts",
+        "id_offset": 0,
+        "count": 9,
+        "hist_offset": 108,
+    }));
+    z
+}
+
 pub fn encode_f16_array(data: &[f32], shape: &[usize]) -> serde_json::Value {
     let mut bytes = Vec::with_capacity(data.len() * 2);
     for &x in data {
@@ -1472,6 +1568,46 @@ pub fn random_policy_json_with_vocab(
     kdim: usize,
     vocab: &[u32],
 ) -> String {
+    random_policy_json_with_vocab_zones(seed, h, e, m, a, o, kdim, vocab, &encoding3_zones())
+}
+
+/// Like [`random_policy_json_with_vocab`] with an extra `own_hand_boosts` zone.
+pub fn random_policy_json_with_hand_boosts(
+    seed: u64,
+    h: usize,
+    e: usize,
+    m: usize,
+    a: usize,
+    o: usize,
+    kdim: usize,
+    vocab: &[u32],
+) -> String {
+    random_policy_json_with_vocab_zones(
+        seed,
+        h,
+        e,
+        m,
+        a,
+        o,
+        kdim,
+        vocab,
+        &encoding3_zones_with_hand_boosts(),
+    )
+}
+
+fn random_policy_json_with_vocab_zones(
+    seed: u64,
+    h: usize,
+    e: usize,
+    m: usize,
+    a: usize,
+    o: usize,
+    kdim: usize,
+    vocab: &[u32],
+    zones: &[serde_json::Value],
+) -> String {
+    let feat = FEAT_LEN;
+    let n_zones = zones.len();
     let vlen = vocab.len();
     let mut rng = seed;
     let mut next = || {
@@ -1479,8 +1615,6 @@ pub fn random_policy_json_with_vocab(
         let u = (rng >> 33) as i32;
         (u as f32) * (1.0 / 2147483648.0) * 0.05
     };
-    let feat = FEAT_LEN;
-    let n_zones = 13;
     let mut f = vec![0.0f32; feat * h];
     for x in &mut f {
         *x = next();
@@ -1567,7 +1701,7 @@ pub fn random_policy_json_with_vocab(
         "feat_mean": mean,
         "feat_std": stdv,
         "dead_inputs": [7, 8],
-        "zones": encoding3_zones(),
+        "zones": zones,
         "arrays": arrays,
     });
     serde_json::to_string(&doc).expect("json")
