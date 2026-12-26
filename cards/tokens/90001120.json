@@ -1,0 +1,16 @@
+{
+  "id": "90001120",
+  "name": "Frosty Snowman",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 90000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 1,
+  "text": "",
+  "attack": 1,
+  "defense": 1,
+  "tribes": [
+    "snowman"
+  ]
+}

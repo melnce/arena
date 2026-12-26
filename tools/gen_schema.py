@@ -55,6 +55,7 @@ TRAIT_BOOLS = [
     "cantAttackLeader",
     "cantBeDestroyedByAbilities",
     "cantBePlayed",
+    "onlySelectable",
 ]
 
 EVENTS = [

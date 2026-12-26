@@ -95,6 +95,9 @@
         "cantBePlayed": {
           "type": "boolean"
         },
+        "onlySelectable": {
+          "type": "boolean"
+        },
         "attacksPerTurn": {
           "type": "integer",
           "minimum": 1
@@ -263,6 +266,7 @@
             "cantAttackLeader",
             "cantBeDestroyedByAbilities",
             "cantBePlayed",
+            "onlySelectable",
             "attacksPerTurn",
             "damageCap"
           ]

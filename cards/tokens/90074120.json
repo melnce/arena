@@ -1,0 +1,20 @@
+{
+  "id": "90074120",
+  "name": "Lloyd",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 90000,
+  "rarity": "legendary",
+  "token": true,
+  "cost": 3,
+  "text": "Ward\nYour opponent can't select anything other than this card for abilities.",
+  "attack": 1,
+  "defense": 6,
+  "tribes": [
+    "puppetry"
+  ],
+  "traits": {
+    "ward": true,
+    "onlySelectable": true
+  }
+}

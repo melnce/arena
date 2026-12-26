@@ -1,0 +1,17 @@
+{
+  "id": "10221120",
+  "name": "Nightshadow Ninja Master",
+  "kind": "follower",
+  "class": "swordcraft",
+  "set": 10002,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 5,
+  "text": "Ambush",
+  "attack": 4,
+  "defense": 5,
+  "tribes": [],
+  "traits": {
+    "ambush": true
+  }
+}

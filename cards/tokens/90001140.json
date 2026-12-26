@@ -1,0 +1,19 @@
+{
+  "id": "90001140",
+  "name": "Wild Snowman",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 90000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 2,
+  "text": "Storm",
+  "attack": 2,
+  "defense": 1,
+  "tribes": [
+    "snowman"
+  ],
+  "traits": {
+    "storm": true
+  }
+}

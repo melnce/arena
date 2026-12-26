@@ -1,0 +1,36 @@
+{
+  "id": "90064220",
+  "name": "Elana's Prayer",
+  "kind": "amulet",
+  "class": "havencraft",
+  "set": 90000,
+  "rarity": "legendary",
+  "token": true,
+  "cost": 5,
+  "text": "During your turn, whenever your leader's defense is restored, give all allied followers on the field +1/+1.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "when",
+      "event": "leader_restored",
+      "printed": "During your turn, whenever your leader's defense is restored, give all allied followers on the field +1/+1.",
+      "effects": [
+        {
+          "printed": "give all allied followers on the field +1/+1.",
+          "op": "buff",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "attack": 1,
+          "defense": 1
+        }
+      ],
+      "when": {
+        "turnOwner": "self"
+      }
+    }
+  ]
+}

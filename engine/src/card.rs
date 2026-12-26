@@ -213,6 +213,8 @@ pub enum TraitKey {
     CantBePlayed,
     AttacksPerTurn,
     DamageCap,
+    /// Ability-selection taunt (Lloyd `90074120`). Not attacks or random.
+    OnlySelectable,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -471,6 +473,11 @@ pub struct Traits {
     pub attacks_per_turn: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub damage_cap: Option<i32>,
+    /// Opponent must select this card for abilities while it is a legal choice
+    /// (Lloyd `90074120`). Default `None` is omitted from JSON so search keys
+    /// of cards without the trait stay bit-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only_selectable: Option<bool>,
 }
 
 impl Traits {
@@ -494,6 +501,7 @@ impl Traits {
             TraitKey::CantBePlayed => self.cant_be_played == Some(true),
             TraitKey::AttacksPerTurn => self.attacks_per_turn.unwrap_or(0) > 0,
             TraitKey::DamageCap => self.damage_cap.is_some(),
+            TraitKey::OnlySelectable => self.only_selectable == Some(true),
         }
     }
 
@@ -520,6 +528,7 @@ impl Traits {
             other.cant_be_destroyed_by_abilities,
         );
         or_bool(&mut self.cant_be_played, other.cant_be_played);
+        or_bool(&mut self.only_selectable, other.only_selectable);
         if let Some(n) = other.attacks_per_turn {
             // `n - 1` more attacks. `grant_traits_to` turns the printed "Can attack N times per
             // turn" into what it adds here.
@@ -578,6 +587,9 @@ impl Traits {
         if other.cant_be_played == Some(true) {
             self.cant_be_played = None;
         }
+        if other.only_selectable == Some(true) {
+            self.only_selectable = None;
+        }
         if let Some(n) = other.attacks_per_turn {
             let extra = (n - 1).max(0);
             let cur = self.attacks_per_turn.unwrap_or(1);
@@ -613,6 +625,7 @@ impl Traits {
             other.cant_be_destroyed_by_abilities,
         );
         drop(&mut self.cant_be_played, other.cant_be_played);
+        drop(&mut self.only_selectable, other.only_selectable);
         self
     }
 
@@ -651,6 +664,9 @@ impl Traits {
         }
         if self.intimidate == Some(true) {
             t.push("intimidate".into());
+        }
+        if self.only_selectable == Some(true) {
+            t.push("onlySelectable".into());
         }
         if self.rush == Some(true) {
             t.push("rush".into());

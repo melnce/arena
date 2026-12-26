@@ -216,6 +216,9 @@ impl CardInstance {
     pub fn cant_be_played(&self) -> bool {
         self.traits.cant_be_played == Some(true)
     }
+    pub fn is_only_selectable(&self) -> bool {
+        self.traits.only_selectable == Some(true)
+    }
     pub fn is_earth_sigil(&self) -> bool {
         self.statics.tribes.contains(&Tribe::EarthSigil)
     }

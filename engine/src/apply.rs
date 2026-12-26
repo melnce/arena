@@ -2476,7 +2476,7 @@ fn resume_target(
             if left > 0 {
                 state.bind_append = true;
                 if let Some(ChoiceNode::Targets { mut options, .. }) =
-                    effect_choice_node(db, state, controller, source, e)
+                    effect_choice_node_ex(db, state, controller, source, e, false)
                 {
                     if let Some(name) = e.as_bind() {
                         if let Some(refs) = state.bindings.get(name) {
@@ -2485,6 +2485,7 @@ fn resume_target(
                             });
                         }
                     }
+                    gate_only_selectable(state, controller, &mut options);
                     if !options.is_empty() {
                         push_work(
                             state,
@@ -4484,7 +4485,8 @@ fn reopen_play_target_pick(
         _ => return Err(Illegal::NotLegal),
     };
 
-    let node = effect_choice_node(db, state, controller, source, e).ok_or(Illegal::NotLegal)?;
+    let node =
+        effect_choice_node_ex(db, state, controller, source, e, false).ok_or(Illegal::NotLegal)?;
     let left = pending.remaining.saturating_sub(1);
     let pending_choice = PendingChoice {
         kind: PendingKind::PlaySelect,
@@ -4497,6 +4499,7 @@ fn reopen_play_target_pick(
                     .iter()
                     .any(|cap| play_captured_matches_opt(state, cap, opt))
             });
+            gate_only_selectable(state, controller, &mut options);
             ChoiceNode::Targets {
                 options,
                 pending: pending_choice,
@@ -5009,6 +5012,17 @@ fn effect_choice_node(
     source: SourceRef,
     e: &Effect,
 ) -> Option<ChoiceNode> {
+    effect_choice_node_ex(db, state, controller, source, e, true)
+}
+
+fn effect_choice_node_ex(
+    db: &CardDb,
+    state: &State,
+    controller: PlayerId,
+    source: SourceRef,
+    e: &Effect,
+    gate: bool,
+) -> Option<ChoiceNode> {
     match e {
         Effect::Choose {
             by: ChooseBy::Player,
@@ -5059,7 +5073,7 @@ fn effect_choice_node(
         } => {
             if let Selector::Pool(p) = &**select {
                 if p.pick == PoolPick::Choose {
-                    let opts = pool_target_opts(db, state, controller, source, p);
+                    let mut opts = pool_target_opts(db, state, controller, source, p);
                     if opts.is_empty() {
                         return None; // fizzle
                     }
@@ -5069,6 +5083,9 @@ fn effect_choice_node(
                         .map(|a| eval_amount(db, state, controller, Some(source), a).max(1) as u8)
                         .unwrap_or(1);
                     let remaining = n.max(1).min(opts.len() as u8);
+                    if gate {
+                        gate_only_selectable(state, controller, &mut opts);
+                    }
                     return Some(ChoiceNode::Targets {
                         options: opts,
                         pending: PendingChoice {
@@ -5082,7 +5099,7 @@ fn effect_choice_node(
         }
         Effect::AddToHand { card, .. } | Effect::Summon { card, .. } => {
             if let Some(p) = card_source_choose_pool(card) {
-                let opts = pool_target_opts(db, state, controller, source, p);
+                let mut opts = pool_target_opts(db, state, controller, source, p);
                 if opts.is_empty() {
                     return None;
                 }
@@ -5092,6 +5109,9 @@ fn effect_choice_node(
                     .map(|a| eval_amount(db, state, controller, Some(source), a).max(1) as u8)
                     .unwrap_or(1);
                 let remaining = n.max(1).min(opts.len() as u8);
+                if gate {
+                    gate_only_selectable(state, controller, &mut opts);
+                }
                 return Some(ChoiceNode::Targets {
                     options: opts,
                     pending: PendingChoice {
@@ -8962,6 +8982,32 @@ fn pool_target_opts(
     p: &PoolSelector,
 ) -> Vec<TargetOpt> {
     pool_candidates(db, state, controller, Some(source), p, None)
+}
+
+/// Lloyd (`90074120`): while an enemy `onlySelectable` card is among the
+/// current legal choices, the opponent may select only those cards.
+/// Random, attacks, hand, and allied-only selections are untouched.
+fn gate_only_selectable(state: &State, controller: PlayerId, options: &mut Vec<TargetOpt>) {
+    let taunts: Vec<TargetOpt> = options
+        .iter()
+        .filter(|opt| is_enemy_only_selectable(state, controller, opt))
+        .cloned()
+        .collect();
+    if !taunts.is_empty() {
+        *options = taunts;
+    }
+}
+
+fn is_enemy_only_selectable(state: &State, controller: PlayerId, opt: &TargetOpt) -> bool {
+    let TargetOpt::Slot { player, slot } = *opt else {
+        return false;
+    };
+    if player == controller {
+        return false;
+    }
+    state
+        .field_inst(player, slot)
+        .is_some_and(CardInstance::is_only_selectable)
 }
 
 fn pool_candidates(

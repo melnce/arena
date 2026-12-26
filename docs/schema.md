@@ -125,6 +125,7 @@ Booleans / small ints only. No `effects`.
 | `cantBeDestroyedByAbilities` | `10654110` |
 | `cantBePlayed` | `90071210` Gear of Ambition |
 | `damageCap` | `10464120` Vira (3) |
+| `onlySelectable` | `90074120` Lloyd — opponent must select this card for abilities while it is a legal choice; not attacks or random |
 Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `cantAttackLeader`.
 
 ## Abilities

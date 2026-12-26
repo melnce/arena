@@ -1,0 +1,42 @@
+{
+  "id": "90074130",
+  "name": "Victoria",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 90000,
+  "rarity": "legendary",
+  "token": true,
+  "cost": 3,
+  "text": "Rush\nFollower Strike: Deal X damage to the opposing follower. X is this follower's attack.",
+  "attack": 6,
+  "defense": 1,
+  "tribes": [
+    "puppetry"
+  ],
+  "traits": {
+    "rush": true
+  },
+  "abilities": [
+    {
+      "on": "followerStrike",
+      "printed": "Follower Strike: Deal X damage to the opposing follower. X is this follower's attack.",
+      "effects": [
+        {
+          "printed": "Deal X damage to the opposing follower. X is this follower's attack.",
+          "op": "damage",
+          "select": {
+            "pick": "opposing"
+          },
+          "amount": {
+            "stat": {
+              "of": {
+                "pick": "self"
+              },
+              "which": "attack"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

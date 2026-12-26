@@ -1,0 +1,19 @@
+{
+  "id": "90001130",
+  "name": "Snow Knight",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 90000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 1,
+  "text": "Ward",
+  "attack": 1,
+  "defense": 3,
+  "tribes": [
+    "snowman"
+  ],
+  "traits": {
+    "ward": true
+  }
+}
