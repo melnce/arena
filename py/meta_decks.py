@@ -633,11 +633,14 @@ def run(repo: Path) -> int:
             print(f"removed   {path.name} (no longer selected)", flush=True)
 
     meta_stems = sorted(wanted_stems)
+    existing = json.loads((decks_dir / "POOLS.json").read_text(encoding="utf-8"))
+    s11_stems = list(existing.get("s11") or [])
     pools = {
         "meta": meta_stems,
         "real": list(REAL_STEMS),
         "synthetic": list(SYNTHETIC_STEMS),
         "pro": list(PRO_STEMS),
+        "s11": s11_stems,
         "wgp": list(WGP_STEMS),
         "all": sorted(set(meta_stems) | set(REAL_STEMS) | set(SYNTHETIC_STEMS)),
     }

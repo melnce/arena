@@ -50,6 +50,58 @@ PRO = [
     "pro-portal-lind",
     "pro-sword-maya",
 ]
+S11 = [
+    "s11-sword-enhance",
+    "s11-rune-spell",
+    "s11-haven-elana",
+    "s11-abyss-vania",
+    "s11-dragon-fennie",
+    "s11-portal-puppet-artifact",
+    "s11-forest-tempo",
+    "s11-portal-puppet",
+    "s11-portal-fusion",
+    "s11-portal-cutthroat",
+    "s11-haven-bunny",
+    "s11-forest-alice",
+    "s11-abyss-midrange",
+    "s11-haven-amulet",
+    "s11-forest-combo",
+    "s11-abyss-snow",
+    "s11-dragon-aggro",
+    "s11-forest-evolve",
+    "s11-sword-clue",
+    "s11-sword-pirate",
+    "s11-rune-test-subject",
+    "s11-sword-rally",
+    "s11-rune-earth",
+    "s11-dragon-discard",
+]
+S11_LABELS = {
+    "s11-sword-enhance": "Enhance Sword",
+    "s11-rune-spell": "Spell Rune",
+    "s11-haven-elana": "Elana Haven",
+    "s11-abyss-vania": "Vania Abyss",
+    "s11-dragon-fennie": "Fennie Dragon",
+    "s11-portal-puppet-artifact": "Puppet Artifact Portal",
+    "s11-forest-tempo": "Tempo Forest",
+    "s11-portal-puppet": "Puppet Portal",
+    "s11-portal-fusion": "Fusion Portal",
+    "s11-portal-cutthroat": "Cutthroat Portal",
+    "s11-haven-bunny": "Bunny Haven",
+    "s11-forest-alice": "Alice Forest",
+    "s11-abyss-midrange": "Midrange Abyss",
+    "s11-haven-amulet": "Amulet Haven",
+    "s11-forest-combo": "Combo Forest",
+    "s11-abyss-snow": "Snow Abyss",
+    "s11-dragon-aggro": "Aggro Dragon",
+    "s11-forest-evolve": "Evolve Forest",
+    "s11-sword-clue": "Clue Sword",
+    "s11-sword-pirate": "Pirate Sword",
+    "s11-rune-test-subject": "Test Subject Rune",
+    "s11-sword-rally": "Rally Sword",
+    "s11-rune-earth": "Earth Rune",
+    "s11-dragon-discard": "Discard Dragon",
+}
 WGP = [
     "wgp-forest-combo",
     "wgp-rune-test-subject",
@@ -86,7 +138,7 @@ def _on_disk_stems() -> list[str]:
 
 def test_pools_json_every_stem_has_a_file() -> None:
     pools = _pools()
-    assert set(pools) >= {"meta", "real", "synthetic", "pro", "wgp", "all"}
+    assert set(pools) >= {"meta", "real", "synthetic", "pro", "wgp", "s11", "all"}
     decks_dir = _decks_dir()
     for name, stems in pools.items():
         assert stems, f"pool {name} is empty"
@@ -101,12 +153,17 @@ def test_pools_json_named_sets() -> None:
     assert pools["synthetic"] == SYNTHETIC
     assert pools["pro"] == PRO
     assert pools["wgp"] == WGP
+    assert pools["s11"] == S11
     assert len(pools["all"]) == 32
     assert set(pools["all"]) == set(pools["meta"]) | set(REAL) | set(SYNTHETIC)
-    assert set(pools["all"]) | set(pools["pro"]) | set(pools["wgp"]) == set(_on_disk_stems())
+    assert set(S11).isdisjoint(pools["all"])
+    assert set(pools["all"]) | set(pools["pro"]) | set(pools["wgp"]) | set(pools["s11"]) == set(
+        _on_disk_stems()
+    )
     assert all(s.startswith("meta-") for s in pools["meta"])
     assert all(s.startswith("pro-") for s in pools["pro"])
     assert all(s.startswith("wgp-") for s in pools["wgp"])
+    assert all(s.startswith("s11-") for s in pools["s11"])
 
 
 def test_pool_resolution_default_is_meta() -> None:
@@ -131,6 +188,9 @@ def test_pool_resolution_named() -> None:
     name, decks = matchup.resolve_selected_decks(_decks_dir(), "wgp", None)
     assert name == "wgp"
     assert set(decks) == set(WGP)
+    name, decks = matchup.resolve_selected_decks(_decks_dir(), "s11", None)
+    assert name == "s11"
+    assert list(decks) == S11
     stem_name, stems = matchup.resolve_deck_stems(_decks_dir(), "wgp", None)
     assert stem_name == "wgp"
     assert list(stems) == WGP
@@ -362,27 +422,78 @@ def test_wgp_decks_load_ready_in_engine(db) -> None:
         assert n == 40, f"side {side}: {n} cards in deck+hand"
 
 
-def test_ui_menu_stems_are_rotation_legal_wgp_first() -> None:
-    """Menu rule: Rotation-legal lists only; wgp pool order, then the rest as today."""
+def test_s11_decks_sum_40_rotation_legal_at_most_three() -> None:
+    from collections import Counter
+
+    catalog = _catalog()
+    files = _authored_card_ids()
+    decks_dir = _decks_dir()
+    for stem in S11:
+        path = decks_dir / f"{stem}.json"
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        assert isinstance(raw, dict), path.name
+        assert list(raw) == sorted(raw), f"{path.name} keys must be sorted by id"
+        names: Counter[str] = Counter()
+        total = 0
+        for cid, n in raw.items():
+            count = int(n)
+            assert 1 <= count <= 3, f"{path.name}: {cid} count {count}"
+            rec = catalog.get(cid)
+            assert rec is not None, f"{path.name}: {cid} missing from committed catalogue"
+            assert rec.get("rotation"), f"{path.name}: {cid} {rec.get('name')} is not Rotation-legal"
+            assert cid in files, f"{path.name}: {cid} has no file under cards/"
+            names[str(rec.get("name") or cid)] += count
+            total += count
+        assert total == 40, f"{path.name} sums to {total}"
+        over = {name: n for name, n in names.items() if n > 3}
+        assert not over, f"{path.name} exceeds 3 copies of a name: {over}"
+
+
+def test_s11_decks_load_ready_in_engine(db) -> None:
+    import arena
+
+    from tests.conftest import load_deck
+
+    decks_dir = _decks_dir()
+    loaded = [load_deck(decks_dir / f"{stem}.json") for stem in S11]
+    assert len(loaded) == 24
+    for i, deck in enumerate(loaded):
+        arena.deck_fingerprint(deck)
+        opp = loaded[(i + 1) % len(loaded)]
+        g = arena.Game(db, 11_000 + i, deck, opp, first="a")
+        full = g.full()
+        for side in ("a", "b"):
+            p = full["players"][side]
+            n = len(p["deck"]) + len(p["hand"])
+            assert n == 40, f"{S11[i]} side {side}: {n} cards in deck+hand"
+
+
+def test_ui_menu_stems_are_rotation_legal_s11_then_wgp() -> None:
+    """Menu rule: Rotation-legal lists only; s11 pool, then wgp, then the rest."""
     catalog = _catalog()
     legal: list[str] = []
     for stem in _on_disk_stems():
         raw = json.loads((_decks_dir() / f"{stem}.json").read_text(encoding="utf-8"))
         if raw and all((catalog.get(cid) or {}).get("rotation") for cid in raw):
             legal.append(stem)
-    rest = sorted(s for s in legal if s not in WGP)
-    assert legal
-    assert [s for s in WGP if s in legal] == ["wgp-haven-bunny"]
+    s11_legal = [s for s in S11 if s in legal]
+    wgp_legal = [s for s in WGP if s in legal]
+    rest = sorted(s for s in legal if s not in S11 and s not in WGP)
+    assert s11_legal == S11
+    assert wgp_legal == ["wgp-haven-bunny"]
     assert rest == [
         "basic-forest",
         "basic-portal",
         "basic-rune",
         "meta-dragon-aggro",
     ]
-    assert set(legal) == {"wgp-haven-bunny", *rest}
+    assert set(legal) == {*S11, "wgp-haven-bunny", *rest}
     src = (_REPO / "tools" / "deck-menu.mjs").read_text(encoding="utf-8")
     assert "deckIsRotationLegal" in src
     assert "rec.rotation" in src
+    assert "s11Order" in src
+    for stem, label in S11_LABELS.items():
+        assert f'"{stem}": "{label}"' in src, f"menu label for {stem}"
     gen = (_REPO / "tools" / "gen-ui-catalog.mjs").read_text(encoding="utf-8")
     assert "buildMenuEntries" in gen
     assert "deck-menu.mjs" in gen
