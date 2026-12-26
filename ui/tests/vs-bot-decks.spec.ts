@@ -78,20 +78,7 @@ async function startVsBot(page: Page, human: "a" | "b" | "coin", seed: string) {
 }
 
 const WGP_MENU = [
-  { id: "wgp-forest-combo", label: "Forest Combo (WGP)" },
-  { id: "wgp-rune-test-subject", label: "Test Subject Rune (WGP)" },
   { id: "wgp-haven-bunny", label: "Bunny Haven (WGP)" },
-  { id: "wgp-dragon-ramp", label: "Dragon Ramp (WGP)" },
-  { id: "wgp-portal-fusion", label: "Fusion Portal (WGP)" },
-  { id: "wgp-rune-dawnblossom", label: "Dawnblossom Rune (WGP)" },
-  { id: "wgp-abyss-midrange", label: "Abyss Midrange (WGP)" },
-  { id: "wgp-sword-pirate", label: "Pirate Sword (WGP)" },
-  { id: "wgp-rune-earth", label: "Earth Rune (WGP)" },
-  { id: "wgp-forest-tempo", label: "Forest Tempo (WGP)" },
-  { id: "wgp-portal-artifact", label: "Artifact Portal (WGP)" },
-  { id: "wgp-rune-chimera", label: "Chimera Rune (WGP)" },
-  { id: "wgp-portal-highlander", label: "Highlander Portal (WGP)" },
-  { id: "wgp-rune-spell", label: "Spell Rune (WGP)" },
 ] as const;
 
 const OTHER_LEGAL_MENU = [
@@ -99,7 +86,6 @@ const OTHER_LEGAL_MENU = [
   { id: "basic-portal", label: "basic-portal" },
   { id: "basic-rune", label: "basic-rune" },
   { id: "meta-dragon-aggro", label: "meta-dragon-aggro" },
-  { id: "meta-rune-crystal", label: "meta-rune-crystal" },
 ] as const;
 
 const EXPECTED_MENU = [...WGP_MENU, ...OTHER_LEGAL_MENU];
@@ -134,8 +120,8 @@ test("saved choice of a rotated-out deck falls back to the first menu deck", asy
   });
   await boot(page);
   await openSettings(page);
-  await expect(page.locator("#blueDeckSelect")).toHaveValue("wgp-forest-combo");
-  await expect(page.locator("#redDeckSelect")).toHaveValue("wgp-forest-combo");
+  await expect(page.locator("#blueDeckSelect")).toHaveValue("wgp-haven-bunny");
+  await expect(page.locator("#redDeckSelect")).toHaveValue("wgp-haven-bunny");
 });
 
 test("vs-bot: blue/red deck mapping stays fixed; labels follow human side", async ({ page }) => {
@@ -211,10 +197,10 @@ function sortedMultiset(ids: string[]): string[] {
   return [...ids].sort();
 }
 
-const WGP_PORTAL = expandDeck(loadDeckStem("wgp-portal-fusion"));
+const BASIC_FOREST = expandDeck(loadDeckStem("basic-forest"));
 const WGP_HAVEN = expandDeck(loadDeckStem("wgp-haven-bunny"));
 
-test("vs-bot: WGP portal fusion loads 40 cards and the bot plays its first turn", async ({
+test("vs-bot: WGP haven bunny loads 40 cards and the bot plays its first turn", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -222,8 +208,8 @@ test("vs-bot: WGP portal fusion loads 40 cards and the bot plays its first turn"
   await openSettings(page);
   await page.locator("#modeSelect").selectOption("vs-bot");
   await page.locator("#humanSideSelect").selectOption("a");
-  await page.locator("#blueDeckSelect").selectOption("wgp-portal-fusion");
-  await page.locator("#redDeckSelect").selectOption("wgp-haven-bunny");
+  await page.locator("#blueDeckSelect").selectOption("wgp-haven-bunny");
+  await page.locator("#redDeckSelect").selectOption("basic-forest");
   await page.locator("#seedInput").fill("99002");
   await page.locator("#firstSelect").selectOption("b");
   await page.locator("#vsBotPolicy").selectOption("random");
@@ -233,8 +219,8 @@ test("vs-bot: WGP portal fusion loads 40 cards and the bot plays its first turn"
     timeout: 15_000,
   });
   const cards = await playerCardIds(page);
-  expect(sortedMultiset(cards.a)).toEqual(WGP_PORTAL);
-  expect(sortedMultiset(cards.b)).toEqual(WGP_HAVEN);
+  expect(sortedMultiset(cards.a)).toEqual(WGP_HAVEN);
+  expect(sortedMultiset(cards.b)).toEqual(BASIC_FOREST);
   const mull = page.locator("#blueMulliganConfirm");
   await expect(mull).toBeVisible({ timeout: 15_000 });
   await mull.click();

@@ -113,6 +113,7 @@ pub enum Tribe {
     Officer,
     Pixie,
     Puppetry,
+    Snowman,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

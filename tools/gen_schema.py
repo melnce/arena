@@ -37,6 +37,7 @@ TRIBES = [
     "officer",
     "pixie",
     "puppetry",
+    "snowman",
 ]
 
 TRAIT_BOOLS = [
