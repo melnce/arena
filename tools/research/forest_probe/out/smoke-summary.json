@@ -1,0 +1,122 @@
+{
+  "n_positions": 3,
+  "n_pairs": 12,
+  "pooled": {
+    "n": 12,
+    "mean_diff": -0.25,
+    "se": 0.1305582419667734,
+    "ci95": [
+      -0.5058941542548758,
+      0.005894154254875883
+    ],
+    "elo": -173.71779276130073,
+    "elo_ci95": [
+      -351.5312633920081,
+      4.0956778694066704
+    ],
+    "split_sample_diff": -0.25,
+    "mean_seconds": 7.584727366000038
+  },
+  "by_seat": {
+    "first": {
+      "n": 12,
+      "mean_diff": -0.25,
+      "se": 0.1305582419667734,
+      "ci95": [
+        -0.5058941542548758,
+        0.005894154254875883
+      ],
+      "elo": -173.71779276130073,
+      "elo_ci95": [
+        -351.5312633920081,
+        4.0956778694066704
+      ],
+      "split_sample_diff": -0.25,
+      "mean_seconds": 0.0
+    }
+  },
+  "per_position": [
+    {
+      "key": "data127.games.jsonl.gz:meta-abyss-aggro-vs-meta-forest-combo-g1:T4:p23",
+      "game_id": "meta-abyss-aggro-vs-meta-forest-combo-g1",
+      "turn": 4,
+      "seat": "b",
+      "seat_role": "first",
+      "n_seeds": 4,
+      "mean_a": 0.75,
+      "mean_b": 0.75,
+      "rewritten_first": 2,
+      "n": 4,
+      "mean_diff": 0.0,
+      "se": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "elo": 0.0,
+      "elo_ci95": [
+        0.0,
+        0.0
+      ],
+      "split_sample_diff": 0.0,
+      "mean_seconds": 8.655271103000018
+    },
+    {
+      "key": "data127.games.jsonl.gz:meta-abyss-aggro-vs-meta-forest-combo-g3:T4:p20",
+      "game_id": "meta-abyss-aggro-vs-meta-forest-combo-g3",
+      "turn": 4,
+      "seat": "b",
+      "seat_role": "first",
+      "n_seeds": 4,
+      "mean_a": 0.5,
+      "mean_b": 0.75,
+      "rewritten_first": 0,
+      "n": 4,
+      "mean_diff": -0.25,
+      "se": 0.25,
+      "ci95": [
+        -0.74,
+        0.24
+      ],
+      "elo": -173.71779276130073,
+      "elo_ci95": [
+        -514.2046665734501,
+        166.76908105084868
+      ],
+      "split_sample_diff": -0.25,
+      "mean_seconds": 7.58916144300008
+    },
+    {
+      "key": "data127.games.jsonl.gz:meta-abyss-aggro-vs-meta-forest-combo-g11:T4:p23",
+      "game_id": "meta-abyss-aggro-vs-meta-forest-combo-g11",
+      "turn": 4,
+      "seat": "b",
+      "seat_role": "first",
+      "n_seeds": 4,
+      "mean_a": 0.5,
+      "mean_b": 1.0,
+      "rewritten_first": 4,
+      "n": 4,
+      "mean_diff": -0.5,
+      "se": 0.28867513459481287,
+      "ci95": [
+        -1.0658032638058332,
+        0.06580326380583323
+      ],
+      "elo": -347.43558552260146,
+      "elo_ci95": [
+        -740.5959620245586,
+        45.72479097935575
+      ],
+      "split_sample_diff": -0.5,
+      "mean_seconds": 6.509749552000017
+    }
+  ],
+  "cost": {
+    "mean_s_per_position": 7.584727366000038,
+    "mean_s_per_seed": 1.8961818415000096,
+    "n_timed": 3
+  },
+  "elo_per_pwin": 694.8711710452029,
+  "note": "mean_diff is P(win | arm a) \u2212 P(win | arm b) for the Forest decider, paired on the same determinized world. Positive means unrestricted M' scored more wins than the ruled arm."
+}

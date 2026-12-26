@@ -1,0 +1,1440 @@
+{
+  "n_rows": 95,
+  "n_scored": 95,
+  "census_patterns": [
+    [
+      "attack:follower",
+      17
+    ],
+    [
+      "attack:leader",
+      9
+    ],
+    [
+      "moelle-return:90011110",
+      6
+    ],
+    [
+      "moelle-return:10712110",
+      4
+    ],
+    [
+      "moelle-return:10814110",
+      4
+    ],
+    [
+      "play:Moelle",
+      3
+    ],
+    [
+      "moelle-return:10714120",
+      3
+    ],
+    [
+      "bonus_pp",
+      3
+    ],
+    [
+      "end-turn",
+      3
+    ],
+    [
+      "super-evolve",
+      3
+    ],
+    [
+      "evolve",
+      3
+    ],
+    [
+      "fuse",
+      3
+    ],
+    [
+      "play:10912110",
+      2
+    ],
+    [
+      "play:10851120",
+      2
+    ],
+    [
+      "play:World of Games",
+      2
+    ],
+    [
+      "play:10514120",
+      2
+    ],
+    [
+      "play:Thestae:evolve-locked-next-turn",
+      1
+    ],
+    [
+      "play:10614120",
+      1
+    ],
+    [
+      "moelle-return:10403120",
+      1
+    ],
+    [
+      "moelle-return:10914110",
+      1
+    ]
+  ],
+  "hold_thestae_n": 13,
+  "by_pilot": {
+    "meta-abyss-midrange": {
+      "n": 21,
+      "n_scored": 21,
+      "mean_loss": 0.9025678634643555,
+      "total_loss": 18.953925132751465,
+      "n_loss_gt_0": 8,
+      "n_same_as_ref": 13,
+      "mean_ms": 3998.645064571411,
+      "by_turn": {
+        "3": {
+          "n": 2,
+          "mean_loss": 2.1769962310791016,
+          "total_loss": 4.353992462158203
+        },
+        "4": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "5": {
+          "n": 3,
+          "mean_loss": 0.6883719762166342,
+          "total_loss": 2.0651159286499023
+        },
+        "6": {
+          "n": 7,
+          "mean_loss": 0.9304221017020089,
+          "total_loss": 6.5129547119140625
+        },
+        "7": {
+          "n": 1,
+          "mean_loss": 1.570718765258789,
+          "total_loss": 1.570718765258789
+        },
+        "8": {
+          "n": 3,
+          "mean_loss": 0.3491630554199219,
+          "total_loss": 1.0474891662597656
+        },
+        "9": {
+          "n": 1,
+          "mean_loss": 3.403654098510742,
+          "total_loss": 3.403654098510742
+        },
+        "10": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "14": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "15": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        }
+      },
+      "by_kind": {
+        "attack": {
+          "n": 10,
+          "mean_loss": 0.47144670486450196,
+          "total_loss": 4.7144670486450195
+        },
+        "bonus_pp": {
+          "n": 2,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "end turn": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "evolve": {
+          "n": 2,
+          "mean_loss": 1.2072582244873047,
+          "total_loss": 2.4145164489746094
+        },
+        "fanfare target": {
+          "n": 1,
+          "mean_loss": 0.754302978515625,
+          "total_loss": 0.754302978515625
+        },
+        "play": {
+          "n": 5,
+          "mean_loss": 2.2141277313232424,
+          "total_loss": 11.070638656616211
+        }
+      },
+      "patterns": [
+        {
+          "id": "play:10851120",
+          "title": "play Lilith, Devilish Cutie",
+          "n": 2,
+          "mean_loss": 2.962355613708496,
+          "total_loss": 5.924711227416992,
+          "max_loss": 4.353992462158203,
+          "examples": [
+            {
+              "game_id": "meta-rune-spell-vs-meta-abyss-midrange-g12",
+              "turn": 3,
+              "ply": 13,
+              "loss": 4.353992462158203,
+              "played": "play Lilith, Devilish Cutie",
+              "reference": "attack slot 1 \u2192 leader",
+              "seat_role": "second",
+              "opp": "meta-rune-spell"
+            },
+            {
+              "game_id": "meta-abyss-midrange-vs-meta-sword-loot-g7",
+              "turn": 7,
+              "ply": 78,
+              "loss": 1.570718765258789,
+              "played": "play Lilith, Devilish Cutie",
+              "reference": "attack slot 0 \u2192 slot 2",
+              "seat_role": "second",
+              "opp": "meta-sword-loot"
+            }
+          ]
+        },
+        {
+          "id": "play:10751120",
+          "title": "play Raz, Demon on the Drums",
+          "n": 1,
+          "mean_loss": 4.098438262939453,
+          "total_loss": 4.098438262939453,
+          "max_loss": 4.098438262939453,
+          "examples": [
+            {
+              "game_id": "meta-abyss-midrange-vs-meta-rune-crystal-g14",
+              "turn": 6,
+              "ply": 40,
+              "loss": 4.098438262939453,
+              "played": "play Raz, Demon on the Drums",
+              "reference": "play Lilith, Enchanting Succubus",
+              "seat_role": "first",
+              "opp": "meta-rune-crystal"
+            }
+          ]
+        },
+        {
+          "id": "attack:follower",
+          "title": "attack an enemy follower",
+          "n": 7,
+          "mean_loss": 0.48623629978724886,
+          "total_loss": 3.403654098510742,
+          "max_loss": 3.403654098510742,
+          "examples": [
+            {
+              "game_id": "meta-portal-af-vs-meta-abyss-midrange-g8",
+              "turn": 9,
+              "ply": 91,
+              "loss": 3.403654098510742,
+              "played": "attack slot 2 \u2192 slot 0",
+              "reference": "attack slot 0 \u2192 slot 0",
+              "seat_role": "second",
+              "opp": "meta-portal-af"
+            },
+            {
+              "game_id": "meta-haven-kukishiro-vs-meta-abyss-midrange-g13",
+              "turn": 14,
+              "ply": 151,
+              "loss": 0.0,
+              "played": "attack slot 0 \u2192 slot 0",
+              "reference": "attack slot 0 \u2192 slot 0",
+              "seat_role": "first",
+              "opp": "meta-haven-kukishiro"
+            },
+            {
+              "game_id": "meta-sword-rally-vs-meta-abyss-midrange-g12",
+              "turn": 6,
+              "ply": 50,
+              "loss": 0.0,
+              "played": "attack slot 0 \u2192 slot 0",
+              "reference": "attack slot 0 \u2192 slot 0",
+              "seat_role": "second",
+              "opp": "meta-sword-rally"
+            }
+          ]
+        },
+        {
+          "id": "super-evolve",
+          "title": "super-evolve",
+          "n": 1,
+          "mean_loss": 2.4145164489746094,
+          "total_loss": 2.4145164489746094,
+          "max_loss": 2.4145164489746094,
+          "examples": [
+            {
+              "game_id": "meta-abyss-midrange-vs-meta-dragon-ramp-g9",
+              "turn": 6,
+              "ply": 42,
+              "loss": 2.4145164489746094,
+              "played": "super-evolve slot 2",
+              "reference": "attack slot 0 \u2192 leader",
+              "seat_role": "second",
+              "opp": "meta-dragon-ramp"
+            }
+          ]
+        },
+        {
+          "id": "attack:leader",
+          "title": "attack the enemy leader",
+          "n": 3,
+          "mean_loss": 0.4369376500447591,
+          "total_loss": 1.3108129501342773,
+          "max_loss": 1.3108129501342773,
+          "examples": [
+            {
+              "game_id": "meta-abyss-midrange-vs-meta-abyss-midrange-g10",
+              "turn": 5,
+              "ply": 26,
+              "loss": 1.3108129501342773,
+              "played": "attack slot 0 \u2192 leader",
+              "reference": "play Hark to the Night Song",
+              "seat_role": "first",
+              "opp": "meta-abyss-midrange"
+            },
+            {
+              "game_id": "meta-haven-kukishiro-vs-meta-abyss-midrange-g6",
+              "turn": 3,
+              "ply": 17,
+              "loss": 0.0,
+              "played": "attack slot 0 \u2192 leader",
+              "reference": "attack slot 0 \u2192 leader",
+              "seat_role": "second",
+              "opp": "meta-haven-kukishiro"
+            },
+            {
+              "game_id": "meta-rune-crystal-vs-meta-abyss-midrange-g1",
+              "turn": 8,
+              "ply": 81,
+              "loss": 0.0,
+              "played": "attack slot 3 \u2192 leader",
+              "reference": "attack slot 3 \u2192 leader",
+              "seat_role": "first",
+              "opp": "meta-rune-crystal"
+            }
+          ]
+        },
+        {
+          "id": "play:10452130",
+          "title": "play Baal, Elemental Resonance",
+          "n": 1,
+          "mean_loss": 1.0474891662597656,
+          "total_loss": 1.0474891662597656,
+          "max_loss": 1.0474891662597656,
+          "examples": [
+            {
+              "game_id": "meta-rune-crystal-vs-meta-abyss-midrange-g12",
+              "turn": 8,
+              "ply": 92,
+              "loss": 1.0474891662597656,
+              "played": "play Baal, Elemental Resonance",
+              "reference": "super-evolve slot 1",
+              "seat_role": "second",
+              "opp": "meta-rune-crystal"
+            }
+          ]
+        },
+        {
+          "id": "target:{\"option\":{\"slot\":3},\"player\":\"b\"}",
+          "title": "fanfare/spell target {\"option\":{\"slot\":3},\"player\":\"b\"}",
+          "n": 1,
+          "mean_loss": 0.754302978515625,
+          "total_loss": 0.754302978515625,
+          "max_loss": 0.754302978515625,
+          "examples": [
+            {
+              "game_id": "meta-dragon-aggro-vs-meta-abyss-midrange-g2",
+              "turn": 5,
+              "ply": 43,
+              "loss": 0.754302978515625,
+              "played": "choose {'slot': 3}",
+              "reference": "choose {'slot': 0}",
+              "seat_role": "second",
+              "opp": "meta-dragon-aggro"
+            }
+          ]
+        },
+        {
+          "id": "bonus_pp",
+          "title": "bonus_pp",
+          "n": 2,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-abyss-aggro-vs-meta-abyss-midrange-g14",
+              "turn": 6,
+              "ply": 42,
+              "loss": 0.0,
+              "played": "bonus PP",
+              "reference": "bonus PP",
+              "seat_role": "second",
+              "opp": "meta-abyss-aggro"
+            },
+            {
+              "game_id": "meta-abyss-midrange-vs-meta-haven-kukishiro-g3",
+              "turn": 6,
+              "ply": 39,
+              "loss": 0.0,
+              "played": "bonus PP",
+              "reference": "bonus PP",
+              "seat_role": "second",
+              "opp": "meta-haven-kukishiro"
+            }
+          ]
+        },
+        {
+          "id": "play:10752110",
+          "title": "play Highwire Feline",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-rune-crystal-vs-meta-abyss-midrange-g13",
+              "turn": 5,
+              "ply": 30,
+              "loss": 0.0,
+              "played": "play Highwire Feline",
+              "reference": "play Highwire Feline",
+              "seat_role": "first",
+              "opp": "meta-rune-crystal"
+            }
+          ]
+        },
+        {
+          "id": "end-turn",
+          "title": "end turn",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-abyss-midrange-vs-meta-rune-crystal-g4",
+              "turn": 4,
+              "ply": 18,
+              "loss": 0.0,
+              "played": "end turn",
+              "reference": "end turn",
+              "seat_role": "first",
+              "opp": "meta-rune-crystal"
+            }
+          ]
+        },
+        {
+          "id": "evolve",
+          "title": "evolve",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-haven-amulet-vs-meta-abyss-midrange-g1",
+              "turn": 6,
+              "ply": 37,
+              "loss": 0.0,
+              "played": "evolve slot 0",
+              "reference": "evolve slot 0",
+              "seat_role": "first",
+              "opp": "meta-haven-amulet"
+            }
+          ]
+        }
+      ]
+    },
+    "meta-forest-combo": {
+      "n": 53,
+      "n_scored": 53,
+      "mean_loss": 0.4985587911785774,
+      "total_loss": 26.4236159324646,
+      "n_loss_gt_0": 13,
+      "n_same_as_ref": 38,
+      "mean_ms": 3906.664821792451,
+      "by_turn": {
+        "3": {
+          "n": 10,
+          "mean_loss": 0.1776203155517578,
+          "total_loss": 1.7762031555175781
+        },
+        "4": {
+          "n": 17,
+          "mean_loss": 0.5459524883943445,
+          "total_loss": 9.281192302703857
+        },
+        "5": {
+          "n": 10,
+          "mean_loss": 0.33543739318847654,
+          "total_loss": 3.3543739318847656
+        },
+        "6": {
+          "n": 7,
+          "mean_loss": 1.3721201760428292,
+          "total_loss": 9.604841232299805
+        },
+        "7": {
+          "n": 2,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "8": {
+          "n": 2,
+          "mean_loss": 1.2035026550292969,
+          "total_loss": 2.4070053100585938
+        },
+        "9": {
+          "n": 3,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "10": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "11": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        }
+      },
+      "by_kind": {
+        "attack": {
+          "n": 10,
+          "mean_loss": 0.09902000427246094,
+          "total_loss": 0.9902000427246094
+        },
+        "bonus_pp": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "end turn": {
+          "n": 1,
+          "mean_loss": 1.2996177673339844,
+          "total_loss": 1.2996177673339844
+        },
+        "evolve": {
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "fanfare target": {
+          "n": 22,
+          "mean_loss": 0.1228195537220348,
+          "total_loss": 2.7020301818847656
+        },
+        "play": {
+          "n": 18,
+          "mean_loss": 1.1906537744734023,
+          "total_loss": 21.43176794052124
+        }
+      },
+      "patterns": [
+        {
+          "id": "play:Grace of the Swarmpetal",
+          "title": "play Grace of the Swarmpetal",
+          "n": 1,
+          "mean_loss": 9.309816360473633,
+          "total_loss": 9.309816360473633,
+          "max_loss": 9.309816360473633,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-forest-combo-g5",
+              "turn": 6,
+              "ply": 36,
+              "loss": 9.309816360473633,
+              "played": "play Grace of the Swarmpetal",
+              "reference": "play Sathanid, Eld Lance",
+              "seat_role": "first",
+              "opp": "meta-rune-test-subject"
+            }
+          ]
+        },
+        {
+          "id": "play:Moelle",
+          "title": "play Moelle",
+          "n": 3,
+          "mean_loss": 1.3969545364379883,
+          "total_loss": 4.190863609313965,
+          "max_loss": 3.835038185119629,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-abyss-midrange-g2",
+              "turn": 4,
+              "ply": 20,
+              "loss": 3.835038185119629,
+              "played": "play Moelle, Gloomy Maiden",
+              "reference": "play Thestae, Anathema of Distortion",
+              "seat_role": "first",
+              "opp": "meta-abyss-midrange"
+            },
+            {
+              "game_id": "meta-dragon-aggro-vs-meta-forest-combo-g13",
+              "turn": 4,
+              "ply": 22,
+              "loss": 0.35582542419433594,
+              "played": "play Moelle, Gloomy Maiden",
+              "reference": "play World of Games",
+              "seat_role": "first",
+              "opp": "meta-dragon-aggro"
+            },
+            {
+              "game_id": "meta-haven-kukishiro-vs-meta-forest-combo-g3",
+              "turn": 4,
+              "ply": 22,
+              "loss": 0.0,
+              "played": "play Moelle, Gloomy Maiden",
+              "reference": "play Moelle, Gloomy Maiden",
+              "seat_role": "first",
+              "opp": "meta-haven-kukishiro"
+            }
+          ]
+        },
+        {
+          "id": "play:10912110",
+          "title": "play Leafshadow Assassin",
+          "n": 2,
+          "mean_loss": 1.8024473190307617,
+          "total_loss": 3.6048946380615234,
+          "max_loss": 3.3543739318847656,
+          "examples": [
+            {
+              "game_id": "meta-sword-loot-vs-meta-forest-combo-g0",
+              "turn": 5,
+              "ply": 31,
+              "loss": 3.3543739318847656,
+              "played": "play Leafshadow Assassin",
+              "reference": "attack slot 0 \u2192 slot 3",
+              "seat_role": "second",
+              "opp": "meta-sword-loot"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-portal-cutthroat-g15",
+              "turn": 3,
+              "ply": 15,
+              "loss": 0.2505207061767578,
+              "played": "play Leafshadow Assassin",
+              "reference": "play Moelle, Gloomy Maiden",
+              "seat_role": "second",
+              "opp": "meta-portal-cutthroat"
+            }
+          ]
+        },
+        {
+          "id": "play:10712110",
+          "title": "play Virewind Fencer",
+          "n": 1,
+          "mean_loss": 2.925077438354492,
+          "total_loss": 2.925077438354492,
+          "max_loss": 2.925077438354492,
+          "examples": [
+            {
+              "game_id": "meta-dragon-ramp-vs-meta-forest-combo-g4",
+              "turn": 4,
+              "ply": 30,
+              "loss": 2.925077438354492,
+              "played": "play Virewind Fencer",
+              "reference": "play Fairy",
+              "seat_role": "second",
+              "opp": "meta-dragon-ramp"
+            }
+          ]
+        },
+        {
+          "id": "moelle-return:10814110",
+          "title": "Moelle fanfare returns Setus & Maisha, Bladerights",
+          "n": 4,
+          "mean_loss": 0.6017513275146484,
+          "total_loss": 2.4070053100585938,
+          "max_loss": 2.4070053100585938,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-sword-rally-g13",
+              "turn": 8,
+              "ply": 91,
+              "loss": 2.4070053100585938,
+              "played": "choose Setus & Maisha, Bladerights",
+              "reference": "choose Deepwood Bounty",
+              "seat_role": "second",
+              "opp": "meta-sword-rally"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-abyss-midrange-g6",
+              "turn": 6,
+              "ply": 37,
+              "loss": 0.0,
+              "played": "choose Setus & Maisha, Bladerights",
+              "reference": "choose Setus & Maisha, Bladerights",
+              "seat_role": "first",
+              "opp": "meta-abyss-midrange"
+            },
+            {
+              "game_id": "meta-portal-cutthroat-vs-meta-forest-combo-g2",
+              "turn": 3,
+              "ply": 18,
+              "loss": 0.0,
+              "played": "choose Setus & Maisha, Bladerights",
+              "reference": "choose Setus & Maisha, Bladerights",
+              "seat_role": "second",
+              "opp": "meta-portal-cutthroat"
+            }
+          ]
+        },
+        {
+          "id": "end-turn",
+          "title": "end turn",
+          "n": 1,
+          "mean_loss": 1.2996177673339844,
+          "total_loss": 1.2996177673339844,
+          "max_loss": 1.2996177673339844,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-rune-test-subject-g13",
+              "turn": 3,
+              "ply": 22,
+              "loss": 1.2996177673339844,
+              "played": "end turn",
+              "reference": "attack slot 1 \u2192 slot 1",
+              "seat_role": "second",
+              "opp": "meta-rune-test-subject"
+            }
+          ]
+        },
+        {
+          "id": "play:10614120",
+          "title": "play Sathanid, Eld Lance",
+          "n": 1,
+          "mean_loss": 1.0767769813537598,
+          "total_loss": 1.0767769813537598,
+          "max_loss": 1.0767769813537598,
+          "examples": [
+            {
+              "game_id": "meta-portal-cutthroat-vs-meta-forest-combo-g3",
+              "turn": 4,
+              "ply": 19,
+              "loss": 1.0767769813537598,
+              "played": "play Sathanid, Eld Lance",
+              "reference": "play Fairy",
+              "seat_role": "first",
+              "opp": "meta-portal-cutthroat"
+            }
+          ]
+        },
+        {
+          "id": "attack:follower",
+          "title": "attack an enemy follower",
+          "n": 6,
+          "mean_loss": 0.16503334045410156,
+          "total_loss": 0.9902000427246094,
+          "max_loss": 0.9902000427246094,
+          "examples": [
+            {
+              "game_id": "meta-abyss-aggro-vs-meta-forest-combo-g1",
+              "turn": 4,
+              "ply": 23,
+              "loss": 0.9902000427246094,
+              "played": "attack slot 0 \u2192 slot 0",
+              "reference": "attack slot 0 \u2192 leader",
+              "seat_role": "first",
+              "opp": "meta-abyss-aggro"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-sword-rally-g8",
+              "turn": 4,
+              "ply": 18,
+              "loss": 0.0,
+              "played": "attack slot 0 \u2192 slot 2",
+              "reference": "attack slot 0 \u2192 slot 2",
+              "seat_role": "first",
+              "opp": "meta-sword-rally"
+            },
+            {
+              "game_id": "meta-sword-rally-vs-meta-forest-combo-g15",
+              "turn": 4,
+              "ply": 19,
+              "loss": 0.0,
+              "played": "attack slot 1 \u2192 slot 2",
+              "reference": "attack slot 1 \u2192 slot 2",
+              "seat_role": "first",
+              "opp": "meta-sword-rally"
+            }
+          ]
+        },
+        {
+          "id": "moelle-return:10714120",
+          "title": "Moelle fanfare returns Great Hart of the Glacial Realm",
+          "n": 3,
+          "mean_loss": 0.0983416239420573,
+          "total_loss": 0.2950248718261719,
+          "max_loss": 0.2950248718261719,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-haven-evo-g9",
+              "turn": 6,
+              "ply": 44,
+              "loss": 0.2950248718261719,
+              "played": "choose Great Hart of the Glacial Realm",
+              "reference": "choose Ewiyar, Wind Personified",
+              "seat_role": "second",
+              "opp": "meta-haven-evo"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-rune-test-subject-g6",
+              "turn": 5,
+              "ply": 34,
+              "loss": 0.0,
+              "played": "choose Great Hart of the Glacial Realm",
+              "reference": "choose Great Hart of the Glacial Realm",
+              "seat_role": "first",
+              "opp": "meta-rune-test-subject"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-dragon-ramp-g12",
+              "turn": 3,
+              "ply": 13,
+              "loss": 0.0,
+              "played": "choose Great Hart of the Glacial Realm",
+              "reference": "choose Great Hart of the Glacial Realm",
+              "seat_role": "first",
+              "opp": "meta-dragon-ramp"
+            }
+          ]
+        },
+        {
+          "id": "play:90011110",
+          "title": "play Fairy",
+          "n": 1,
+          "mean_loss": 0.22606468200683594,
+          "total_loss": 0.22606468200683594,
+          "max_loss": 0.22606468200683594,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-portal-af-g9",
+              "turn": 3,
+              "ply": 25,
+              "loss": 0.22606468200683594,
+              "played": "play Fairy",
+              "reference": "play Moelle, Gloomy Maiden",
+              "seat_role": "second",
+              "opp": "meta-portal-af"
+            }
+          ]
+        },
+        {
+          "id": "play:Thestae:evolve-locked-next-turn",
+          "title": "play Thestae while evolve is locked (unlocks next turn)",
+          "n": 1,
+          "mean_loss": 0.09827423095703125,
+          "total_loss": 0.09827423095703125,
+          "max_loss": 0.09827423095703125,
+          "examples": [
+            {
+              "game_id": "meta-dragon-aggro-vs-meta-forest-combo-g7",
+              "turn": 4,
+              "ply": 20,
+              "loss": 0.09827423095703125,
+              "played": "play Thestae, Anathema of Distortion",
+              "reference": "attack slot 1 \u2192 leader",
+              "seat_role": "first",
+              "opp": "meta-dragon-aggro"
+            }
+          ]
+        },
+        {
+          "id": "moelle-return:90011110",
+          "title": "Moelle fanfare returns Fairy",
+          "n": 6,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-haven-evo-vs-meta-forest-combo-g8",
+              "turn": 5,
+              "ply": 40,
+              "loss": 0.0,
+              "played": "choose Fairy",
+              "reference": "choose Fairy",
+              "seat_role": "second",
+              "opp": "meta-haven-evo"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-haven-amulet-g3",
+              "turn": 5,
+              "ply": 43,
+              "loss": 0.0,
+              "played": "choose Fairy",
+              "reference": "choose Fairy",
+              "seat_role": "second",
+              "opp": "meta-haven-amulet"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-dragon-aggro-g9",
+              "turn": 4,
+              "ply": 26,
+              "loss": 0.0,
+              "played": "choose Fairy",
+              "reference": "choose Fairy",
+              "seat_role": "second",
+              "opp": "meta-dragon-aggro"
+            }
+          ]
+        },
+        {
+          "id": "attack:leader",
+          "title": "attack the enemy leader",
+          "n": 4,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-haven-kukishiro-vs-meta-forest-combo-g5",
+              "turn": 4,
+              "ply": 21,
+              "loss": 0.0,
+              "played": "attack slot 1 \u2192 leader",
+              "reference": "attack slot 0 \u2192 leader",
+              "seat_role": "first",
+              "opp": "meta-haven-kukishiro"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-haven-evo-g10",
+              "turn": 4,
+              "ply": 22,
+              "loss": 0.0,
+              "played": "attack slot 1 \u2192 leader",
+              "reference": "attack slot 1 \u2192 leader",
+              "seat_role": "first",
+              "opp": "meta-haven-evo"
+            },
+            {
+              "game_id": "meta-forest-combo-vs-meta-haven-amulet-g11",
+              "turn": 3,
+              "ply": 17,
+              "loss": 0.0,
+              "played": "attack slot 0 \u2192 leader",
+              "reference": "attack slot 0 \u2192 leader",
+              "seat_role": "second",
+              "opp": "meta-haven-amulet"
+            }
+          ]
+        },
+        {
+          "id": "moelle-return:10712110",
+          "title": "Moelle fanfare returns Virewind Fencer",
+          "n": 4,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-portal-evo-g15",
+              "turn": 6,
+              "ply": 63,
+              "loss": 0.0,
+              "played": "choose Virewind Fencer",
+              "reference": "choose Virewind Fencer",
+              "seat_role": "second",
+              "opp": "meta-portal-evo"
+            },
+            {
+              "game_id": "meta-dragon-aggro-vs-meta-forest-combo-g5",
+              "turn": 4,
+              "ply": 26,
+              "loss": 0.0,
+              "played": "choose Virewind Fencer",
+              "reference": "choose Virewind Fencer",
+              "seat_role": "first",
+              "opp": "meta-dragon-aggro"
+            },
+            {
+              "game_id": "meta-abyss-aggro-vs-meta-forest-combo-g14",
+              "turn": 6,
+              "ply": 70,
+              "loss": 0.0,
+              "played": "choose Virewind Fencer",
+              "reference": "choose Virewind Fencer",
+              "seat_role": "second",
+              "opp": "meta-abyss-aggro"
+            }
+          ]
+        },
+        {
+          "id": "play:World of Games",
+          "title": "play World of Games",
+          "n": 2,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-haven-amulet-g8",
+              "turn": 5,
+              "ply": 35,
+              "loss": 0.0,
+              "played": "play World of Games",
+              "reference": "play World of Games",
+              "seat_role": "first",
+              "opp": "meta-haven-amulet"
+            },
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-forest-combo-g0",
+              "turn": 3,
+              "ply": 15,
+              "loss": 0.0,
+              "played": "play World of Games",
+              "reference": "play World of Games",
+              "seat_role": "second",
+              "opp": "meta-rune-test-subject"
+            }
+          ]
+        }
+      ]
+    },
+    "meta-rune-test-subject": {
+      "n": 21,
+      "n_scored": 21,
+      "mean_loss": 0.9790585665475755,
+      "total_loss": 20.560229897499084,
+      "n_loss_gt_0": 8,
+      "n_same_as_ref": 13,
+      "mean_ms": 3319.0340526666337,
+      "by_turn": {
+        "3": {
+          "n": 2,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "4": {
+          "n": 3,
+          "mean_loss": 0.024256388346354168,
+          "total_loss": 0.0727691650390625
+        },
+        "5": {
+          "n": 3,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "6": {
+          "n": 4,
+          "mean_loss": 0.335235595703125,
+          "total_loss": 1.3409423828125
+        },
+        "7": {
+          "n": 3,
+          "mean_loss": 2.6025139490763345,
+          "total_loss": 7.807541847229004
+        },
+        "8": {
+          "n": 1,
+          "mean_loss": 0.3293952941894531,
+          "total_loss": 0.3293952941894531
+        },
+        "9": {
+          "n": 2,
+          "mean_loss": 5.5047906041145325,
+          "total_loss": 11.009581208229065
+        },
+        "11": {
+          "n": 3,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        }
+      },
+      "by_kind": {
+        "attack": {
+          "n": 6,
+          "mean_loss": 1.4203174908955891,
+          "total_loss": 8.521904945373535
+        },
+        "end turn": {
+          "n": 1,
+          "mean_loss": 0.0727691650390625,
+          "total_loss": 0.0727691650390625
+        },
+        "evolve": {
+          "n": 3,
+          "mean_loss": 0.0,
+          "total_loss": 0.0
+        },
+        "fanfare target": {
+          "n": 1,
+          "mean_loss": 11.009581208229065,
+          "total_loss": 11.009581208229065
+        },
+        "fuse": {
+          "n": 3,
+          "mean_loss": 0.10979843139648438,
+          "total_loss": 0.3293952941894531
+        },
+        "play": {
+          "n": 7,
+          "mean_loss": 0.08951132638113839,
+          "total_loss": 0.6265792846679688
+        }
+      },
+      "patterns": [
+        {
+          "id": "target:10834110",
+          "title": "fanfare/spell target Tetra & Ladica, Forest BFFs",
+          "n": 1,
+          "mean_loss": 11.009581208229065,
+          "total_loss": 11.009581208229065,
+          "max_loss": 11.009581208229065,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-forest-combo-g12",
+              "turn": 9,
+              "ply": 102,
+              "loss": 11.009581208229065,
+              "played": "choose Tetra & Ladica, Forest BFFs",
+              "reference": "confirm",
+              "seat_role": "first",
+              "opp": "meta-forest-combo"
+            }
+          ]
+        },
+        {
+          "id": "attack:follower",
+          "title": "attack an enemy follower",
+          "n": 4,
+          "mean_loss": 2.130476236343384,
+          "total_loss": 8.521904945373535,
+          "max_loss": 6.697470664978027,
+          "examples": [
+            {
+              "game_id": "meta-portal-cutthroat-vs-meta-rune-test-subject-g5",
+              "turn": 7,
+              "ply": 63,
+              "loss": 6.697470664978027,
+              "played": "attack slot 3 \u2192 slot 3",
+              "reference": "attack slot 3 \u2192 slot 0",
+              "seat_role": "first",
+              "opp": "meta-portal-cutthroat"
+            },
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-sword-loot-g4",
+              "turn": 7,
+              "ply": 49,
+              "loss": 1.1100711822509766,
+              "played": "attack slot 1 \u2192 slot 2",
+              "reference": "play Mysterian Missile",
+              "seat_role": "first",
+              "opp": "meta-sword-loot"
+            },
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-haven-evo-g3",
+              "turn": 6,
+              "ply": 42,
+              "loss": 0.7143630981445312,
+              "played": "attack slot 1 \u2192 slot 0",
+              "reference": "super-evolve slot 0",
+              "seat_role": "second",
+              "opp": "meta-haven-evo"
+            }
+          ]
+        },
+        {
+          "id": "play:10031210",
+          "title": "play Witch's New Brew",
+          "n": 1,
+          "mean_loss": 0.33040618896484375,
+          "total_loss": 0.33040618896484375,
+          "max_loss": 0.33040618896484375,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-rune-crystal-g2",
+              "turn": 6,
+              "ply": 38,
+              "loss": 0.33040618896484375,
+              "played": "play Witch's New Brew",
+              "reference": "play Ecstatic Scholar",
+              "seat_role": "first",
+              "opp": "meta-rune-crystal"
+            }
+          ]
+        },
+        {
+          "id": "fuse",
+          "title": "fuse",
+          "n": 3,
+          "mean_loss": 0.10979843139648438,
+          "total_loss": 0.3293952941894531,
+          "max_loss": 0.3293952941894531,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-forest-combo-g4",
+              "turn": 8,
+              "ply": 72,
+              "loss": 0.3293952941894531,
+              "played": "fuse host 0",
+              "reference": "play Ecstatic Scholar",
+              "seat_role": "first",
+              "opp": "meta-forest-combo"
+            },
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-portal-af-g12",
+              "turn": 11,
+              "ply": 112,
+              "loss": 0.0,
+              "played": "fuse host 1",
+              "reference": "fuse host 1",
+              "seat_role": "first",
+              "opp": "meta-portal-af"
+            },
+            {
+              "game_id": "meta-haven-kukishiro-vs-meta-rune-test-subject-g1",
+              "turn": 3,
+              "ply": 15,
+              "loss": 0.0,
+              "played": "fuse host 1",
+              "reference": "fuse host 1",
+              "seat_role": "first",
+              "opp": "meta-haven-kukishiro"
+            }
+          ]
+        },
+        {
+          "id": "play:10931110",
+          "title": "play Obsessed Test Subject",
+          "n": 1,
+          "mean_loss": 0.296173095703125,
+          "total_loss": 0.296173095703125,
+          "max_loss": 0.296173095703125,
+          "examples": [
+            {
+              "game_id": "meta-rune-spell-vs-meta-rune-test-subject-g7",
+              "turn": 6,
+              "ply": 40,
+              "loss": 0.296173095703125,
+              "played": "play Obsessed Test Subject",
+              "reference": "attack slot 1 \u2192 slot 0",
+              "seat_role": "first",
+              "opp": "meta-rune-spell"
+            }
+          ]
+        },
+        {
+          "id": "end-turn",
+          "title": "end turn",
+          "n": 1,
+          "mean_loss": 0.0727691650390625,
+          "total_loss": 0.0727691650390625,
+          "max_loss": 0.0727691650390625,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-rune-spell-g6",
+              "turn": 4,
+              "ply": 23,
+              "loss": 0.0727691650390625,
+              "played": "end turn",
+              "reference": "engage slot 0",
+              "seat_role": "first",
+              "opp": "meta-rune-spell"
+            }
+          ]
+        },
+        {
+          "id": "evolve",
+          "title": "evolve",
+          "n": 2,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-dragon-aggro-vs-meta-rune-test-subject-g12",
+              "turn": 5,
+              "ply": 36,
+              "loss": 0.0,
+              "played": "evolve slot 1",
+              "reference": "evolve slot 1",
+              "seat_role": "second",
+              "opp": "meta-dragon-aggro"
+            },
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-rune-crystal-g5",
+              "turn": 5,
+              "ply": 51,
+              "loss": 0.0,
+              "played": "evolve slot 2",
+              "reference": "evolve slot 2",
+              "seat_role": "second",
+              "opp": "meta-rune-crystal"
+            }
+          ]
+        },
+        {
+          "id": "attack:leader",
+          "title": "attack the enemy leader",
+          "n": 2,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-haven-amulet-g7",
+              "turn": 11,
+              "ply": 126,
+              "loss": 0.0,
+              "played": "attack slot 1 \u2192 leader",
+              "reference": "attack slot 1 \u2192 leader",
+              "seat_role": "second",
+              "opp": "meta-haven-amulet"
+            },
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-sword-rally-g1",
+              "turn": 6,
+              "ply": 58,
+              "loss": 0.0,
+              "played": "attack slot 0 \u2192 leader",
+              "reference": "attack slot 0 \u2192 leader",
+              "seat_role": "second",
+              "opp": "meta-sword-rally"
+            }
+          ]
+        },
+        {
+          "id": "play:10932110",
+          "title": "play Enamored Researcher",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-haven-evo-g12",
+              "turn": 4,
+              "ply": 15,
+              "loss": 0.0,
+              "played": "play Enamored Researcher",
+              "reference": "play Enamored Researcher",
+              "seat_role": "first",
+              "opp": "meta-haven-evo"
+            }
+          ]
+        },
+        {
+          "id": "super-evolve",
+          "title": "super-evolve",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-abyss-aggro-g1",
+              "turn": 7,
+              "ply": 67,
+              "loss": 0.0,
+              "played": "super-evolve slot 1",
+              "reference": "super-evolve slot 1",
+              "seat_role": "second",
+              "opp": "meta-abyss-aggro"
+            }
+          ]
+        },
+        {
+          "id": "play:10834110",
+          "title": "play Tetra & Ladica, Forest BFFs",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-portal-af-g0",
+              "turn": 9,
+              "ply": 72,
+              "loss": 0.0,
+              "played": "play Tetra & Ladica, Forest BFFs",
+              "reference": "play Tetra & Ladica, Forest BFFs",
+              "seat_role": "first",
+              "opp": "meta-portal-af"
+            }
+          ]
+        },
+        {
+          "id": "play:10803310",
+          "title": "play Wills United",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-forest-combo-vs-meta-rune-test-subject-g8",
+              "turn": 3,
+              "ply": 17,
+              "loss": 0.0,
+              "played": "play Wills United",
+              "reference": "play Wills United",
+              "seat_role": "second",
+              "opp": "meta-forest-combo"
+            }
+          ]
+        },
+        {
+          "id": "play:90031310",
+          "title": "play Mysterian Missile",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-portal-evo-g12",
+              "turn": 11,
+              "ply": 112,
+              "loss": 0.0,
+              "played": "play Mysterian Missile",
+              "reference": "play Mysterian Missile",
+              "seat_role": "first",
+              "opp": "meta-portal-evo"
+            }
+          ]
+        },
+        {
+          "id": "play:10031320",
+          "title": "play Truth Summons",
+          "n": 1,
+          "mean_loss": 0.0,
+          "total_loss": 0.0,
+          "max_loss": 0.0,
+          "examples": [
+            {
+              "game_id": "meta-rune-test-subject-vs-meta-portal-evo-g9",
+              "turn": 5,
+              "ply": 33,
+              "loss": 0.0,
+              "played": "play Truth Summons",
+              "reference": "play Truth Summons",
+              "seat_role": "second",
+              "opp": "meta-portal-evo"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "caveat": "The reference is the bot's own net family at a higher budget. Use these losses to find candidates, not to settle them."
+}

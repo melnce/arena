@@ -1,0 +1,701 @@
+{
+  "n_forest": 47855,
+  "rules": {
+    "hold_thestae": {
+      "mode": "forbid",
+      "description": "R1: Thestae is castable, evolve is locked this turn but available next turn. Forbid playing Thestae.",
+      "plies_apply": 539,
+      "plies_broken": 138,
+      "plies_constrain": 539,
+      "break_rate": 0.2560296846011132,
+      "turns_apply": 347,
+      "turns_broken": 138,
+      "turns_constrain": 347,
+      "by_turn": {
+        "3": {
+          "applies": 50,
+          "broken": 17
+        },
+        "4": {
+          "applies": 489,
+          "broken": 121
+        }
+      },
+      "by_seat_role": {
+        "first": {
+          "applies": 489,
+          "broken": 121
+        },
+        "second": {
+          "applies": 50,
+          "broken": 17
+        }
+      },
+      "broken_patterns": [
+        [
+          "play:Thestae:evolve-locked-next-turn",
+          138
+        ]
+      ],
+      "broken_cards": [
+        [
+          "10714110",
+          138
+        ]
+      ]
+    },
+    "keep_partner": {
+      "mode": "forbid",
+      "description": "R2: On the turn before Thestae can be played and evolved, keep one 1-cost card in hand so the evolve turn can reach Combo 3 (1-cost then Thestae: play increment + fanfare = 3). First-player T5 has 5 PP for that pair; second-player T4 does not without bonus PP. Forbid spending the last 1-cost.",
+      "plies_apply": 1487,
+      "plies_broken": 160,
+      "plies_constrain": 570,
+      "break_rate": 0.10759919300605246,
+      "turns_apply": 500,
+      "turns_broken": 149,
+      "turns_constrain": 358,
+      "by_turn": {
+        "3": {
+          "applies": 643,
+          "broken": 66
+        },
+        "4": {
+          "applies": 844,
+          "broken": 94
+        }
+      },
+      "by_seat_role": {
+        "first": {
+          "applies": 844,
+          "broken": 94
+        },
+        "second": {
+          "applies": 643,
+          "broken": 66
+        }
+      },
+      "broken_patterns": [
+        [
+          "play:90011110",
+          54
+        ],
+        [
+          "play:10911110",
+          45
+        ],
+        [
+          "play:Moelle",
+          25
+        ],
+        [
+          "play:10614120",
+          23
+        ],
+        [
+          "play:World of Games",
+          13
+        ]
+      ],
+      "broken_cards": [
+        [
+          "90011110",
+          54
+        ],
+        [
+          "10911110",
+          45
+        ],
+        [
+          "10811130",
+          25
+        ],
+        [
+          "10614120",
+          23
+        ],
+        [
+          "10503210",
+          13
+        ]
+      ]
+    },
+    "delay_draw": {
+      "mode": "forbid",
+      "description": "R3: While the deck is unbuffed and Thestae is in hand or on the field, forbid draw effects (Grace; Virid/Sprouting at Combo 3; Moelle). Digging is allowed if Thestae is in neither zone.",
+      "plies_apply": 3046,
+      "plies_broken": 884,
+      "plies_constrain": 3046,
+      "break_rate": 0.2902166776099803,
+      "turns_apply": 1294,
+      "turns_broken": 757,
+      "turns_constrain": 1294,
+      "by_turn": {
+        "1": {
+          "applies": 166,
+          "broken": 56
+        },
+        "2": {
+          "applies": 160,
+          "broken": 37
+        },
+        "3": {
+          "applies": 306,
+          "broken": 99
+        },
+        "4": {
+          "applies": 674,
+          "broken": 246
+        },
+        "5": {
+          "applies": 770,
+          "broken": 226
+        },
+        "6": {
+          "applies": 329,
+          "broken": 71
+        },
+        "7": {
+          "applies": 214,
+          "broken": 41
+        },
+        "8": {
+          "applies": 140,
+          "broken": 25
+        },
+        "9": {
+          "applies": 110,
+          "broken": 31
+        },
+        "10": {
+          "applies": 82,
+          "broken": 23
+        },
+        "11": {
+          "applies": 58,
+          "broken": 15
+        },
+        "12": {
+          "applies": 33,
+          "broken": 11
+        },
+        "13": {
+          "applies": 3,
+          "broken": 2
+        },
+        "14": {
+          "applies": 1,
+          "broken": 1
+        }
+      },
+      "by_seat_role": {
+        "first": {
+          "applies": 1581,
+          "broken": 474
+        },
+        "second": {
+          "applies": 1465,
+          "broken": 410
+        }
+      },
+      "broken_patterns": [
+        [
+          "play:Moelle",
+          337
+        ],
+        [
+          "play:10911110",
+          293
+        ],
+        [
+          "play:10913110",
+          205
+        ],
+        [
+          "play:Grace of the Swarmpetal",
+          49
+        ]
+      ],
+      "broken_cards": [
+        [
+          "10811130",
+          337
+        ],
+        [
+          "10911110",
+          293
+        ],
+        [
+          "10913110",
+          205
+        ],
+        [
+          "10513310",
+          49
+        ]
+      ]
+    },
+    "wog_turn1": {
+      "mode": "force",
+      "description": "R4a: Turn 1, Thestae not in hand, World of Games playable. Force playing it (vs the bot's choice).",
+      "plies_apply": 388,
+      "plies_broken": 148,
+      "plies_constrain": 388,
+      "break_rate": 0.38144329896907214,
+      "turns_apply": 267,
+      "turns_broken": 101,
+      "turns_constrain": 267,
+      "by_turn": {
+        "1": {
+          "applies": 388,
+          "broken": 148
+        }
+      },
+      "by_seat_role": {
+        "first": {
+          "applies": 144,
+          "broken": 9
+        },
+        "second": {
+          "applies": 244,
+          "broken": 139
+        }
+      },
+      "broken_patterns": [
+        [
+          "bonus_pp",
+          89
+        ],
+        [
+          "play:10912110",
+          29
+        ],
+        [
+          "play:10614120",
+          16
+        ],
+        [
+          "play:Moelle",
+          11
+        ],
+        [
+          "end-turn",
+          2
+        ],
+        [
+          "play:10712110",
+          1
+        ]
+      ],
+      "broken_cards": [
+        [
+          "10912110",
+          29
+        ],
+        [
+          "10614120",
+          16
+        ],
+        [
+          "10811130",
+          11
+        ],
+        [
+          "10712110",
+          1
+        ]
+      ]
+    },
+    "hold_wog": {
+      "mode": "forbid",
+      "description": "R4b: With Thestae in hand and the deck unbuffed, hold World of Games except a setup on/after the turn before evolve (Countdown 5 cannot Last Words the same turn). Also forbid popping a live WoG into unbuffed draws.",
+      "plies_apply": 14707,
+      "plies_broken": 740,
+      "plies_constrain": 1549,
+      "break_rate": 0.05031617597062623,
+      "turns_apply": 4288,
+      "turns_broken": 712,
+      "turns_constrain": 938,
+      "by_turn": {
+        "1": {
+          "applies": 889,
+          "broken": 157
+        },
+        "2": {
+          "applies": 1464,
+          "broken": 60
+        },
+        "3": {
+          "applies": 2395,
+          "broken": 126
+        },
+        "4": {
+          "applies": 2959,
+          "broken": 178
+        },
+        "5": {
+          "applies": 2774,
+          "broken": 102
+        },
+        "6": {
+          "applies": 1425,
+          "broken": 38
+        },
+        "7": {
+          "applies": 887,
+          "broken": 32
+        },
+        "8": {
+          "applies": 649,
+          "broken": 16
+        },
+        "9": {
+          "applies": 548,
+          "broken": 16
+        },
+        "10": {
+          "applies": 317,
+          "broken": 8
+        },
+        "11": {
+          "applies": 226,
+          "broken": 3
+        },
+        "12": {
+          "applies": 115,
+          "broken": 4
+        },
+        "13": {
+          "applies": 49,
+          "broken": 0
+        },
+        "14": {
+          "applies": 9,
+          "broken": 0
+        },
+        "15": {
+          "applies": 1,
+          "broken": 0
+        }
+      },
+      "by_seat_role": {
+        "second": {
+          "applies": 7646,
+          "broken": 327
+        },
+        "first": {
+          "applies": 7061,
+          "broken": 413
+        }
+      },
+      "broken_patterns": [
+        [
+          "play:World of Games",
+          241
+        ],
+        [
+          "play:90011110",
+          137
+        ],
+        [
+          "play:10911110",
+          90
+        ],
+        [
+          "play:Moelle",
+          77
+        ],
+        [
+          "play:10614120",
+          46
+        ],
+        [
+          "play:10514120",
+          25
+        ],
+        [
+          "play:10913110",
+          22
+        ],
+        [
+          "play:10912110",
+          21
+        ],
+        [
+          "play:10712110",
+          19
+        ],
+        [
+          "play:Magachiyo",
+          19
+        ],
+        [
+          "play:Thestae:evolve-on",
+          18
+        ],
+        [
+          "play:10414110",
+          6
+        ]
+      ],
+      "broken_cards": [
+        [
+          "10503210",
+          241
+        ],
+        [
+          "90011110",
+          137
+        ],
+        [
+          "10911110",
+          90
+        ],
+        [
+          "10811130",
+          77
+        ],
+        [
+          "10614120",
+          46
+        ],
+        [
+          "10514120",
+          25
+        ],
+        [
+          "10913110",
+          22
+        ],
+        [
+          "10912110",
+          21
+        ],
+        [
+          "10712110",
+          19
+        ],
+        [
+          "10914110",
+          19
+        ],
+        [
+          "10714110",
+          18
+        ],
+        [
+          "10414110",
+          6
+        ]
+      ]
+    },
+    "dig_outs": {
+      "mode": "force",
+      "description": "R5: Near lethal or under threat of dying next turn, with Virewind or Magachiyo still in the deck, force a draw play first.",
+      "plies_apply": 3707,
+      "plies_broken": 2726,
+      "plies_constrain": 3707,
+      "break_rate": 0.7353655246830321,
+      "turns_apply": 1278,
+      "turns_broken": 1055,
+      "turns_constrain": 1278,
+      "by_turn": {
+        "4": {
+          "applies": 22,
+          "broken": 16
+        },
+        "5": {
+          "applies": 167,
+          "broken": 112
+        },
+        "6": {
+          "applies": 328,
+          "broken": 250
+        },
+        "7": {
+          "applies": 655,
+          "broken": 472
+        },
+        "8": {
+          "applies": 785,
+          "broken": 597
+        },
+        "9": {
+          "applies": 793,
+          "broken": 582
+        },
+        "10": {
+          "applies": 559,
+          "broken": 415
+        },
+        "11": {
+          "applies": 237,
+          "broken": 171
+        },
+        "12": {
+          "applies": 104,
+          "broken": 69
+        },
+        "13": {
+          "applies": 40,
+          "broken": 28
+        },
+        "14": {
+          "applies": 12,
+          "broken": 10
+        },
+        "15": {
+          "applies": 5,
+          "broken": 4
+        }
+      },
+      "by_seat_role": {
+        "second": {
+          "applies": 1883,
+          "broken": 1373
+        },
+        "first": {
+          "applies": 1824,
+          "broken": 1353
+        }
+      },
+      "broken_patterns": [
+        [
+          "attack:follower",
+          412
+        ],
+        [
+          "attack:leader",
+          354
+        ],
+        [
+          "play:90011310",
+          223
+        ],
+        [
+          "play:10814110",
+          210
+        ],
+        [
+          "play:Magachiyo",
+          185
+        ],
+        [
+          "super-evolve",
+          160
+        ],
+        [
+          "play:10712110",
+          148
+        ],
+        [
+          "play:90011110",
+          122
+        ],
+        [
+          "play:10614120",
+          101
+        ],
+        [
+          "play:10514120",
+          100
+        ],
+        [
+          "play:10403120",
+          91
+        ],
+        [
+          "play:10714120",
+          88
+        ]
+      ],
+      "broken_cards": [
+        [
+          "90011310",
+          223
+        ],
+        [
+          "10814110",
+          210
+        ],
+        [
+          "10914110",
+          185
+        ],
+        [
+          "10712110",
+          148
+        ],
+        [
+          "90011110",
+          122
+        ],
+        [
+          "10614120",
+          101
+        ],
+        [
+          "10514120",
+          100
+        ],
+        [
+          "10403120",
+          91
+        ],
+        [
+          "10714120",
+          88
+        ],
+        [
+          "10912110",
+          86
+        ],
+        [
+          "10503210",
+          80
+        ],
+        [
+          "10414110",
+          51
+        ]
+      ]
+    },
+    "hold_early_pp": {
+      "mode": "forbid",
+      "description": "R6: As second player, keep the early Bonus PP charge (usable while turns_taken < 6) for the Thestae evolve turn (T4). Then 4 + 1 PP plays Thestae and a 1-cost, Combo 3, crest ticks EOT. Forbid activating BonusPp before evolve while Thestae is in hand and a 1-cost is in hand or still in the deck with a draw left.",
+      "plies_apply": 421,
+      "plies_broken": 368,
+      "plies_constrain": 421,
+      "break_rate": 0.8741092636579573,
+      "turns_apply": 373,
+      "turns_broken": 368,
+      "turns_constrain": 373,
+      "by_turn": {
+        "1": {
+          "applies": 248,
+          "broken": 214
+        },
+        "2": {
+          "applies": 120,
+          "broken": 110
+        },
+        "3": {
+          "applies": 53,
+          "broken": 44
+        }
+      },
+      "by_seat_role": {
+        "second": {
+          "applies": 421,
+          "broken": 368
+        }
+      },
+      "broken_patterns": [
+        [
+          "bonus_pp",
+          368
+        ]
+      ],
+      "broken_cards": []
+    }
+  }
+}
