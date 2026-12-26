@@ -73,14 +73,14 @@ export function botLevels(customSpec: string): BotLevel[] {
   return levels;
 }
 
-function storedBot(customSpec: string): string {
+function storedBot(key: string, fallback: string, customSpec: string): string {
   return resolveStoredBotPolicy(
-    readKey("svwb.botPolicy"),
+    readKey(key),
     new Set(botLevels(customSpec).map((l) => l.value)),
     __SERVED_STRONG__,
     __SERVED_MAX__,
     __SERVED_CHEAT__,
-    isDesktopClass() ? POLICY_STRONG_H0 : "h0",
+    fallback,
   );
 }
 
@@ -101,8 +101,8 @@ const PERSIST: { [K in keyof Settings]: [key: string, write: (value: Settings[K]
   first: ["arena2.first", String],
   bot: ["svwb.botPolicy", storableBot],
   customSpec: ["svwb.customBotSpec", String],
-  watchA: ["arena2.watchA", String],
-  watchB: ["arena2.watchB", String],
+  watchA: ["arena2.watchA", storableBot],
+  watchB: ["arena2.watchB", storableBot],
   watchSpeed: ["svwb.watchSpeed", String],
   hideBotHand: ["arena2.hideBotHand", flag],
   flipToActive: ["svwb.activeOnBottom", flag],
@@ -122,10 +122,10 @@ export function createSettings(): Store<Settings> & { change(patch: Partial<Sett
     deckA: readKey("svwb.deckA") ?? "",
     deckB: readKey("svwb.deckB") ?? "",
     first: oneOf(readKey("arena2.first"), ["coin", "a", "b"], "coin"),
-    bot: storedBot(custom),
+    bot: storedBot("svwb.botPolicy", isDesktopClass() ? POLICY_STRONG_H0 : "h0", custom),
     customSpec: custom === CUSTOM_SPEC_MENU_VALUE ? "" : custom,
-    watchA: readKey("arena2.watchA") ?? "h0",
-    watchB: readKey("arena2.watchB") ?? "h0",
+    watchA: storedBot("arena2.watchA", "h0", custom),
+    watchB: storedBot("arena2.watchB", "h0", custom),
     watchSpeed: speed >= 1 && speed <= 20 ? speed : 5,
     hideBotHand: bool("arena2.hideBotHand", true),
     flipToActive: bool("svwb.activeOnBottom", false),
