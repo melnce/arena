@@ -628,6 +628,7 @@ Status:
 | `11151120` | Fiend of the Frozen Depths | fanfare | destroy | — | expressible |
 | `11151310` | Bladebound | — | damage | — | expressible |
 | `11152110` | Seductive Spideress | fanfare, evolve | damage, grantTraits | — | expressible |
+| `11152120` | Almina, Santa Trainee | fanfare, evolve | draw, summon | leaderTakenDamageThisTurn | expressible |
 | `11152310` | Monstrous Resurrection | — | damage, reanimate | — | expressible |
 | `11153110` | Nhilm & Hejve, Wishful Twins | strike | damage, grantTraits | — | expressible |
 | `11153310` | Hellhound's Snow Day | — | summon | leaderTakenDamageThisTurn | expressible |
@@ -775,8 +776,8 @@ Status:
 
 ## Totals
 
-- rows: 758 (cards including set-11 Neutral, Haven, Dragon, Abyss, Portal, snowman tokens, Elana's Prayer; crest/faith as listed)
-- expressible: 758
+- rows: 759 (cards including set-11 Neutral, Haven, Dragon, Abyss, Portal, snowman tokens, Elana's Prayer; crest/faith as listed)
+- expressible: 759
 - needs: 0
 - question: 0
 

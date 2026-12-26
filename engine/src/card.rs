@@ -2562,13 +2562,18 @@ impl std::fmt::Debug for Effect {
                 as_bind,
                 when,
                 steps,
-            } => f
-                .debug_struct("Sequence")
-                .field("printed", printed)
-                .field("as_bind", as_bind)
-                .field("when", when)
-                .field("steps", steps)
-                .finish(),
+                wrap,
+            } => {
+                let mut ds = f.debug_struct("Sequence");
+                ds.field("printed", printed)
+                    .field("as_bind", as_bind)
+                    .field("when", when)
+                    .field("steps", steps);
+                if wrap.is_some() {
+                    ds.field("wrap", wrap);
+                }
+                ds.finish()
+            }
         }
     }
 }

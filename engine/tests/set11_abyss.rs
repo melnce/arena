@@ -31,6 +31,7 @@ const SET11_ABYSS: &[&str] = &[
     FIEND,
     BLADEBOUND,
     SPIDERESS,
+    ALMINA,
     RESURRECTION,
     NHILM,
     SNOW_DAY,
@@ -263,9 +264,7 @@ fn spideress_lock_lasts_through_opponent_turn_only() {
 }
 
 #[test]
-#[ignore = "Almina last: needs Lightfooted Reindeer 11161120 from part 1"]
 fn almina_draws_two_instead_when_leader_took_damage() {
-    // Lightfooted Reindeer `11161120` is Haven (part 1). Almina is authored last.
     let db = load_db();
     let me = PlayerId::A;
     // Card must be in the starting deck so the history flag is tracked.

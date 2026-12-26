@@ -1,0 +1,57 @@
+{
+  "id": "11152120",
+  "name": "Almina, Santa Trainee",
+  "kind": "follower",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 3,
+  "attack": 1,
+  "defense": 2,
+  "text": "Fanfare: Draw a card. If your leader has taken damage this turn, draw 2 instead.\n\nEvolve: Summon a Lightfooted Reindeer.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Draw a card. If your leader has taken damage this turn, draw 2 instead.",
+      "effects": [
+        {
+          "printed": "Draw a card. If your leader has taken damage this turn, draw 2 instead.",
+          "op": "if",
+          "cond": {
+            "leaderTakenDamageThisTurn": true
+          },
+          "then": [
+            {
+              "op": "draw",
+              "count": 2,
+              "printed": "draw 2 instead."
+            }
+          ],
+          "else": [
+            {
+              "op": "draw",
+              "count": 1,
+              "printed": "Draw a card."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Summon a Lightfooted Reindeer.",
+      "effects": [
+        {
+          "op": "summon",
+          "card": {
+            "named": "11161120"
+          },
+          "count": 1,
+          "printed": "Summon a Lightfooted Reindeer."
+        }
+      ]
+    }
+  ]
+}
