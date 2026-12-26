@@ -245,50 +245,132 @@ fn note_draw(db: &CardDb, state: &mut State, who: PlayerId, card: CardId) {
 /// Equal in everything that matters for a card in the deck (E55).
 /// `summoning_sick`, `spellboost_count`, and `skybound` (unless the card prints a
 /// Skybound Art) do not count; nor do `id` and `hand_since`.
+/// Every field is named so a later addition has to be placed here by hand.
 fn same_in_deck(a: &CardInstance, b: &CardInstance, compare_skybound: bool) -> bool {
-    if a.cost != b.cost
-        || a.attack != b.attack
-        || a.defense != b.defense
-        || a.max_defense != b.max_defense
-        || a.base_cost != b.base_cost
-        || a.vars != b.vars
-        || a.card != b.card
-        || a.evolved != b.evolved
-        || a.super_evolved != b.super_evolved
-        || a.kind != b.kind
-        || a.class != b.class
-        || a.countdown != b.countdown
-        || a.granted_whens != b.granted_whens
-        || a.sequence_index != b.sequence_index
-        || a.clue_count != b.clue_count
-    {
-        return false;
-    }
-    if compare_skybound && a.skybound != b.skybound {
-        return false;
-    }
-    flags_same_in_deck(&a.flags, &b.flags)
-        && a.traits == b.traits
-        && a.granted == b.granted
-        && a.statics == b.statics
-        && a.once_used == b.once_used
-        && a.choose_used == b.choose_used
-        && a.temp_traits == b.temp_traits
+    let CardInstance {
+        id: _,
+        card,
+        cost,
+        base_cost,
+        attack,
+        defense,
+        max_defense,
+        evolved,
+        super_evolved,
+        traits,
+        granted,
+        granted_whens,
+        statics,
+        flags,
+        vars,
+        skybound,
+        countdown,
+        spellboost_count: _,
+        kind,
+        class,
+        once_used,
+        sequence_index,
+        temp_traits,
+        choose_used,
+        hand_since: _,
+        clue_count,
+    } = a;
+    let CardInstance {
+        id: _,
+        card: card_b,
+        cost: cost_b,
+        base_cost: base_cost_b,
+        attack: attack_b,
+        defense: defense_b,
+        max_defense: max_defense_b,
+        evolved: evolved_b,
+        super_evolved: super_evolved_b,
+        traits: traits_b,
+        granted: granted_b,
+        granted_whens: granted_whens_b,
+        statics: statics_b,
+        flags: flags_b,
+        vars: vars_b,
+        skybound: skybound_b,
+        countdown: countdown_b,
+        spellboost_count: _,
+        kind: kind_b,
+        class: class_b,
+        once_used: once_used_b,
+        sequence_index: sequence_index_b,
+        temp_traits: temp_traits_b,
+        choose_used: choose_used_b,
+        hand_since: _,
+        clue_count: clue_count_b,
+    } = b;
+    card == card_b
+        && cost == cost_b
+        && base_cost == base_cost_b
+        && attack == attack_b
+        && defense == defense_b
+        && max_defense == max_defense_b
+        && evolved == evolved_b
+        && super_evolved == super_evolved_b
+        && traits == traits_b
+        && granted == granted_b
+        && granted_whens == granted_whens_b
+        && statics == statics_b
+        && flags_same_in_deck(flags, flags_b)
+        && vars == vars_b
+        && (!compare_skybound || skybound == skybound_b)
+        && countdown == countdown_b
+        && kind == kind_b
+        && class == class_b
+        && once_used == once_used_b
+        && sequence_index == sequence_index_b
+        && temp_traits == temp_traits_b
+        && choose_used == choose_used_b
+        && clue_count == clue_count_b
 }
 
 fn flags_same_in_deck(a: &InstanceFlags, b: &InstanceFlags) -> bool {
-    a.was_fused == b.was_fused
-        && a.fused_kinds == b.fused_kinds
-        && a.ambush_active == b.ambush_active
-        && a.attacked_this_turn == b.attacked_this_turn
-        && a.attacks_left == b.attacks_left
-        && a.engaged_this_turn == b.engaged_this_turn
-        && a.fused_this_turn == b.fused_this_turn
-        && a.eot_attack == b.eot_attack
-        && a.eot_defense == b.eot_defense
-        && a.eot_cost == b.eot_cost
-        && a.enhanced == b.enhanced
-        && a.temp_traits == b.temp_traits
+    let InstanceFlags {
+        was_fused,
+        fused_kinds,
+        ambush_active,
+        summoning_sick: _,
+        attacked_this_turn,
+        attacks_left,
+        engaged_this_turn,
+        fused_this_turn,
+        eot_attack,
+        eot_defense,
+        eot_cost,
+        enhanced,
+        temp_traits,
+    } = a;
+    let InstanceFlags {
+        was_fused: was_fused_b,
+        fused_kinds: fused_kinds_b,
+        ambush_active: ambush_active_b,
+        summoning_sick: _,
+        attacked_this_turn: attacked_this_turn_b,
+        attacks_left: attacks_left_b,
+        engaged_this_turn: engaged_this_turn_b,
+        fused_this_turn: fused_this_turn_b,
+        eot_attack: eot_attack_b,
+        eot_defense: eot_defense_b,
+        eot_cost: eot_cost_b,
+        enhanced: enhanced_b,
+        temp_traits: temp_traits_b,
+    } = b;
+    was_fused == was_fused_b
+        && fused_kinds == fused_kinds_b
+        && ambush_active == ambush_active_b
+        && attacked_this_turn == attacked_this_turn_b
+        && attacks_left == attacks_left_b
+        && engaged_this_turn == engaged_this_turn_b
+        && fused_this_turn == fused_this_turn_b
+        && eot_attack == eot_attack_b
+        && eot_defense == eot_defense_b
+        && eot_cost == eot_cost_b
+        && enhanced == enhanced_b
+        && temp_traits == temp_traits_b
 }
 
 /// The deck index a random pick of `picked` takes out: the first copy that is the same
