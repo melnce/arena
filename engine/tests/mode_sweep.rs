@@ -2127,7 +2127,7 @@ fn mode_sweep_scope_counts() {
     let cases = enumerate_cases(&db);
     let cards: std::collections::BTreeSet<_> = cases.iter().map(|c| c.card_key.clone()).collect();
     // d9f6e18 pool: 44 cards hold a `choose`, 111 options total; 96 are `by: player`.
-    // Set 11 Snack Break `11103310` adds one player-pick mode card (2 options).
+    // Stealthy Snack Break `11103310` (part 1): one player choose, two options.
     assert_eq!(
         cards.len(),
         37,

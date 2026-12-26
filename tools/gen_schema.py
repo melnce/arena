@@ -57,6 +57,7 @@ TRAIT_BOOLS = [
     "cantBeDestroyedByAbilities",
     "cantBePlayed",
     "onlySelectable",
+    "cantAttackUnlessOverflow",
 ]
 
 EVENTS = [
@@ -81,6 +82,7 @@ EVENTS = [
     "self_banished",
     "ally_card_banished",
     "enemy_follower_banished",
+    "leader_damaged",
 ]
 
 REF_PICKS = ["self", "entering", "attacker", "defender", "opposing", "selected"]
@@ -359,6 +361,11 @@ def condition_schema():
             closed({"rally": closed({"n": {"$ref": "#/$defs/Amount"}}, required=["n"])}, required=["rally"]),
             closed({"overflow": {"type": "boolean"}}, required=["overflow"]),
             closed({"costEq": {"$ref": "#/$defs/Amount"}}, required=["costEq"]),
+            closed({"costLte": {"$ref": "#/$defs/Amount"}}, required=["costLte"]),
+            closed(
+                {"leaderTakenDamageThisTurn": {"type": "boolean"}},
+                required=["leaderTakenDamageThisTurn"],
+            ),
             closed(
                 {"maxPpAtLeast": closed({"n": {"$ref": "#/$defs/Amount"}}, required=["n"])},
                 required=["maxPpAtLeast"],
@@ -550,6 +557,7 @@ def effect_schema():
             "card": {"$ref": "#/$defs/CardSource"},
             "count": {"$ref": "#/$defs/Amount"},
             "controller": {"enum": ["self", "opponent"]},
+            "crystallize": {"type": "boolean"},
         }, ["card", "count"]),
         leaf("reanimate", {"maxCost": {"$ref": "#/$defs/Amount"}}, ["maxCost"]),
         leaf("addToHand", {
@@ -562,6 +570,7 @@ def effect_schema():
             "filter": {"$ref": "#/$defs/Filter"},
             "distinctNames": {"type": "boolean"},
             "player": {"enum": ["self", "opponent"]},
+            "orderBy": {"enum": ["attack", "defense", "cost", "baseCost"]},
         }, ["count"]),
         leaf("discard", {"select": {"$ref": "#/$defs/Selector"}}, ["select"]),
         leaf("addToDeck", {

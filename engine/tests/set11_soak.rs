@@ -1,5 +1,5 @@
-//! Set-11 soak: ≥200 seeded games per synthetic Forest / Sword / Rune /
-//! Neutral / Haven deck vs two meta decks.
+//! Set-11 soak: ≥200 seeded games per synthetic Neutral / Forest / Sword /
+//! Rune / Dragon / Abyss / Haven / Portal deck vs two meta decks.
 
 use arena_engine::{
     apply, hash, legal_actions, new_game, policy_rng, zone_count, First, GameConfig, Phase,
@@ -133,5 +133,32 @@ fn set11_haven_vs_meta_soak() {
         "haven",
         "engine/tests/fixtures/decks/set11-haven.json",
         81_000,
+    );
+}
+
+#[test]
+fn set11_dragon_vs_meta_soak() {
+    set11_vs_meta_soak(
+        "dragon",
+        "engine/tests/fixtures/decks/set11-dragon.json",
+        84_000,
+    );
+}
+
+#[test]
+fn set11_abyss_vs_meta_soak() {
+    set11_vs_meta_soak(
+        "abyss",
+        "engine/tests/fixtures/decks/set11-abyss.json",
+        85_000,
+    );
+}
+
+#[test]
+fn set11_portal_vs_meta_soak() {
+    set11_vs_meta_soak(
+        "portal",
+        "engine/tests/fixtures/decks/set11-portal.json",
+        86_000,
     );
 }

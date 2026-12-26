@@ -419,7 +419,7 @@ This section enumerates the keyword abilities and major mechanics of SVWB. Each 
 
 **Drain.** When a follower with Drain deals attack damage to an enemy leader or follower, restore your leader by that amount (life steal). It applies only when the Drain follower is the _attacker_ — counter-damage while defending restores nothing — and only on combat damage, not effect damage. Restoration is immediate and capped at the leader's maximum. _Test case:_ (1) attacking the leader for 5 restores 5 (never above max); (2) the same follower dealing 5 back as a defender restores nothing; (3) its Clash or other effect damage restores nothing.
 
-**Ward.** The opponent must attack your Ward followers before any non-Ward target — they cannot attack your leader or your other followers while a Ward is in play. Multiple Wards must all be cleared first (the attacker chooses which Ward to hit). Ward is a continuous combat rule checked at attack-target selection; it never affects spells or abilities, and it applies symmetrically (your followers likewise cannot attack a warded opponent's leader). _Note:_ Lloyd (`90074120`) prints Ward plus "Your opponent can't select anything other than this card for abilities," authored as `traits.onlySelectable`. Ability-selection taunt applies only when Lloyd is itself a legal choice; it does not change attacks (Ward), random effects, hand selections, or selections among the opponent's own cards. _Official Q&A (Cleric of Crushing vs Lloyd):_ an unevolved Lloyd does not block selecting a super-evolved enemy follower for an ability that requires super-evolution. _Test case:_ with one Ward and one non-Ward, the opponent cannot attack the non-Ward; with two Wards they may attack either Ward but nothing beyond.
+**Ward.** The opponent must attack your Ward followers before any non-Ward target — they cannot attack your leader or your other followers while a Ward is in play. Multiple Wards must all be cleared first (the attacker chooses which Ward to hit). Ward is a continuous combat rule checked at attack-target selection; it never affects spells or abilities, and it applies symmetrically (your followers likewise cannot attack a warded opponent's leader). _Note:_ Lloyd (`90074120`) prints Ward plus "Your opponent can't select anything other than this card for abilities," authored as `traits.onlySelectable`. Ability-selection taunt applies only when Lloyd is itself a legal choice; it does not change attacks (Ward), random effects, hand selections, or selections among the opponent's own cards. After that pick, other legal targets (Orchis) become selectable (official Q&A, Sylvia vs Lloyd + Orchis). _Official Q&A (Cleric of Crushing vs Lloyd):_ an unevolved Lloyd does not block selecting a super-evolved enemy follower for an ability that requires super-evolution. _Test case:_ with one Ward and one non-Ward, the opponent cannot attack the non-Ward; with two Wards they may attack either Ward but nothing beyond.
 
 **Storm.** The follower can attack the enemy leader (or followers) the turn it is played — no summoning sickness, still subject to Ward. Storm supersedes Rush (a follower with both can attack the leader). Evolving a Storm follower keeps Storm, and a follower that gains Storm mid-turn can immediately attack the leader if it hasn't yet attacked. _Test case:_ a Storm follower attacks the leader immediately; a non-Storm follower cannot attack the leader that turn even after evolving (evolving grants only follower attacks, like Rush — the engine does **not** set the Rush keyword on evolve; see Achim `10272120` / Olivia `10104110` Q&A).
 
@@ -536,27 +536,6 @@ This section enumerates the keyword abilities and major mechanics of SVWB. Each 
 - **Fuse once per action** (Sephie-style once-per-instance still applies). **"Whenever you Fuse an amulet"** (`ally_fuse_amulet`, Socialite `11072110` / Dandy `11073110`) — **Owner ruling (2026-11-01):** _"the effects only trigger once per fuse no matter how many amulets you fuse at once"_; engine constant `FUSE_AMULET_TRIGGERS_ONCE_PER_ACTION = true` (once per Fuse action that includes ≥1 amulet, not per amulet partner). JA has no "for each".
 - **Dimensional Wanderer** crest advance = countdown −1; bounce on re-gain.
 - **Enter reactions wait until the play sequence finishes** (Ruler of Tempests) — same E34 / play-reaction timing as above.
-
-**Set 11 readings (Forest / Sword / Rune — Winterfest Wonders):**
-
-- **Fledgling Fashionista** (`11111110`) Evolve: X is the number of *other* allied followers and amulets on the field (`other: true`, `kind: card`). Self is excluded.
-- **Path of Scales** crest (`crest:11111310`, Countdown 2): two end-of-your-turn activations — the turn it is gained and the next own end of turn. Tick is at the start of the owner's turn. −0/−5 lowers defense and max defense; a follower at 0 or less is destroyed.
-- **Rayne, Winter Pageant** (`11114110`): "evolve it" is an evolve by effect (no evolution point). Super-evolving runs the Evolve line first (gain crest at Countdown 2), then the Super-Evolve advance by 2: the crest is destroyed at once and its Last Words summon an evolved Frosty Snowman with Storm. If the crest is already there it is not gained a second time (owner 2026-09-05) and the advance hits the one that is there.
-- **Lily, Snowman Maker** (`11113110`): every allied Snowman that enters, by summon or by play, also the one from her own Fanfare, gets +1/+0 and Rush.
-- **Piercye, Treetop Presents** (`11114120`): "another card" is any other card you play (spells and amulets too), resolved after that card's whole text (owner 2026-10-27/28); her own play does not count.
-- **Deck the Tree** (`11113310`): any allied card on the field, amulets too; Combo counts this spell as every Combo text here does.
-- **Charitable Thief** (`11121110`): the Gold goes to the opponent's hand; a full hand there burns it like any other added card.
-- **Jolly Pugilist** (`11121120`): you draw first, then the opponent, then both leaders are restored.
-- **"2 instead" replaces only the number** (`docs/schema.md`, Phalanx). Lucius (`11122120`) with Enhance (7) summons two Snow Knights and evolves both. His own "whenever an allied Snowman follower enters" counts them.
-- **All payable Enhance tiers apply together** (owner 2026-08-15). Teena (`11123110`) at 6: recover 3 (not 1 + 3), Snow Knight **and** Wild Snowman. Monika (`11123310`) at 5: two Frosty Snowmen, both evolved, then +1/+1 for all allied Snowmen.
-- **Albert, Frosted Lightning** (`11124110`): Storm and "Ignores Ward" always; Enhance (9) also gives him the Strike, X read when he attacks.
-- **Lecia & Nano** crest (`crest:11124120`): Countdown 2, ticks as always at the start of your turn; each allied Snowman that enters adds 1; at the end of your turn X is the count at that moment (`stat.which: countdown` of this crest).
-- **Sprite Charmer** (`11131110`) and **Flurrying Guidance** (`11133310`): X grows with each Spellboost in hand; X = 0 summons nothing. Charmer summons X Frosty Snowmen. Flurrying summons a Snow Knight, or a Wild Snowman *instead* from X = 5 (printed text).
-- **Snowman Conjurer** (`11131120`): X is read when the end-of-turn ability resolves; it spellboosts the hand X times.
-- **Bergent, Destructive Festival** (`11134110`): the Onion Patches enter first and are given the Snowman trait afterwards (`grantTribes`). The trait stays with the card on the field; an exact copy keeps it, a new Onion Patch does not have it. Every filter "Snowman" sees it. The crest (Countdown 3) gives +1/+0 when an allied Snowman attacks, before the damage, on each attack, and it stays; at the start of your turn it summons a Patch with the trait: three times, the last one in the step in which the count ends (rulebook, turn start).
-- **Daria, Polar Ascension** (`11134120`): the whole hand goes into the deck, then six draws, then the hand is spellboosted six times.
-- **Walking on Water** (`11132310`) gives "Ignores Ward" for good.
-- **Melvie, Festive Conjurer** (`11133110`): Earth Rite (2) as everywhere: without 2 sigils nothing of it happens.
 
 **Crests (Countdown / Last Words / end of turn).** Crests use the same timing machinery as amulets. A Countdown (N) on a crest ticks −1 at the start of its owner's turn (the same window as amulet countdowns), and the crest is destroyed at 0. Last Words on a crest fire when it is destroyed (including by countdown reaching 0). "At the end of your turn" on a crest fires at that owner's end of turn (e.g. Corruption: deal 2 to your leader each end of turn while active). _Example Last Words:_ Belial's crest — Countdown (4), Last Words: deal 20 to the enemy leader when it reaches 0.
 
@@ -720,3 +699,79 @@ Hidden information mainly concerns cards in hand and deck:
 When card text says "Summon 2 copies of Fairy," that is base copies of the named card. When it says "summon an exact copy of this card" or "add an exact copy of a random card in your opponent's hand," that is an instance clone of the referenced card.
 
 **Bunnies of Desolation `90061140` (engine reading):** enter text is two sentences — banish a random lowest-cost card in your hand, then evolve by effect. An empty hand still evolves (separate sentences). Several Bunnies summoned by one effect (Destructive Propagation Enhance `11062310`) **all enter as that one effect**; their enter reactions then queue and resolve in **entry order** (oldest first) — the same model as Trap in the Woods vs three Knights (owner ruling 2026-09-10). "A random card among the lowest-cost cards" with a single pick is uniform among tied current costs.
+
+## Winterfest Wonders (set 10011) readings
+
+These are not owner rulings. They are the printed-text + official Q&A readings used to author the set. Forest / Sword / Rune / Dragon / Abyss / Portal readings from the three parts live here; Neutral and Haven had no extra rulebook notes beyond the cards themselves.
+
+**Fledgling Fashionista** (`11111110`) Evolve: X is the number of *other* allied followers and amulets on the field (`other: true`, `kind: card`). Self is excluded.
+
+**Path of Scales** crest (`crest:11111310`, Countdown 2): two end-of-your-turn activations — the turn it is gained and the next own end of turn. Tick is at the start of the owner's turn. −0/−5 lowers defense and max defense; a follower at 0 or less is destroyed.
+
+**Rayne, Illuminated Smith** (`11114110`): "evolve it" is an evolve by effect (no evolution point). Super-evolving runs the Evolve line first (gain crest at Countdown 2), then the Super-Evolve advance by 2: the crest is destroyed at once and its Last Words summon an evolved Frosty Snowman with Storm. If the crest is already there it is not gained a second time (owner 2026-09-05) and the advance hits the one that is there.
+
+**Lily, Niveous Nostalgia** (`11113110`): every allied Snowman that enters, by summon or by play, also the one from her own Fanfare, gets +1/+0 and Rush.
+
+**Piercye, Queen of Beauty** (`11114120`): "another card" is any other card you play (spells and amulets too), resolved after that card's whole text (owner 2026-10-27/28); her own play does not count.
+
+**Deck the Tree** (`11113310`): any allied card on the field, amulets too; Combo counts this spell as every Combo text here does.
+
+**Charitable Thief** (`11121110`): the Gold goes to the opponent's hand; a full hand there burns it like any other added card.
+
+**Jolly Pugilist** (`11121120`): you draw first, then the opponent, then both leaders are restored.
+
+**"2 instead" replaces only the number** (`docs/schema.md`, Phalanx). Lucius (`11122120`) with Enhance (7) summons two Snow Knights and evolves both. His own "whenever an allied Snowman follower enters" counts them.
+
+**All payable Enhance tiers apply together** (owner 2026-08-15). Teena (`11123110`) at 6: recover 3 (not 1 + 3), Snow Knight **and** Wild Snowman. Monika (`11123310`) at 5: two Frosty Snowmen, both evolved, then +1/+1 for all allied Snowmen.
+
+**Albert, Frosted Lightning** (`11124110`): Storm and "Ignores Ward" always; Enhance (9) also gives him the Strike, X read when he attacks.
+
+**Lecia & Nano** crest (`crest:11124120`): Countdown 2, ticks as always at the start of your turn; each allied Snowman that enters adds 1; at the end of your turn X is the count at that moment (`stat.which: countdown` of this crest).
+
+**Sprite Charmer** (`11131110`) and **Flurrying Guidance** (`11133310`): X grows with each Spellboost in hand; X = 0 summons nothing. Charmer summons X Frosty Snowmen. Flurrying summons a Snow Knight, or a Wild Snowman *instead* from X = 5 (printed text).
+
+**Snowman Conjurer** (`11131120`): X is read when the end-of-turn ability resolves; it spellboosts the hand X times.
+
+**Bergent, Destructive Festival** (`11134110`): the Onion Patches enter first and are given the Snowman trait afterwards (`grantTribes`). The trait stays with the card on the field; an exact copy keeps it, a new Onion Patch does not have it. Every filter "Snowman" sees it. The crest (Countdown 3) gives +1/+0 when an allied Snowman attacks, before the damage, on each attack, and it stays; at the start of your turn it summons a Patch with the trait: three times, the last one in the step in which the count ends (rulebook, turn start).
+
+**Daria, Polar Ascension** (`11134120`): the whole hand goes into the deck, then six draws, then the hand is spellboosted six times.
+
+**Walking on Water** (`11132310`) gives "Ignores Ward" for good.
+
+**Melvie, Starry Princess** (`11133110`): Earth Rite (2) as everywhere: without 2 sigils nothing of it happens.
+
+**Let Sleeping Dragons Lie `11141310`.** "Can't attack followers or leaders unless you're in Overflow" is continuous: the Dragon may attack as soon as you are in Overflow, including later in the game, and may not when you are not.
+
+**Fennie `11144110`.** Every card in the deck whose *current* cost is 6 or more is set to 5 (for good). "If this card's cost is 5 or less" is the cost she had when she was played, after every change: 7 does nothing, 5 or less deals 5 to all enemy followers.
+
+**Gifts of Fellowship `11143310`.** Any card in hand, for good, not below 0.
+
+**Filene `11144120`.** "A crystallized Filene" is the amulet you get by playing her Crystallize form: base cost 2, amulet, "Engage: Destroy this card. Select an enemy follower on the field and deal it 3 damage." Playing her for 2 play points uses ordinary Crystallize rules. Overflow: two *instead of* one. The Engage is a sacrifice Engage (same pattern as Detective's Lens / bug F24 of 2026-12-24 for Miraculous Al-mi'raj). Fanfare/Evolve summon that same Crystallize form (`summon` + `crystallize: true`); Cygames' SE id for the form is `11144122` and is not a separate catalog card.
+
+**Frost Dragon `11141110`.** With a single enemy follower, that one.
+
+**Fierce Landing `11142310`.** All enemies = followers and the leader.
+
+**"Your leader has taken damage this turn"** (Almina `11152120`, Hellhound's Snow Day `11153310`). Any damage to your leader in the current turn, from either side, read when the text resolves. Almina draws 2 *instead of* 1; Snow Day summons the Wild Snowman *instead of* the Snow Knight. 0 damage counts as damage taken (official FAQ; same idea as restore-by-0, Q&A Burnite).
+
+**Vania `11154110`.** The crest is gained first, so the Fanfare's own damage already summons a Bat. "During your turn" only. One Bat per damage event, and it gets Rush. Evolve: once 1 damage to both leaders; Super-Evolve: twice *instead* (two events, two Bats, not three).
+
+**Nhilm & Hejve `11153110`.** Each attack deals 1 to your own leader. Attacking a follower gives "Can attack 2 times per turn" until the end of the turn: that is a maximum, so at most two attacks in total (bug F15 of 2026-12-24).
+
+**Monstrous Resurrection `11152310`.** Reanimate first, then 3 to your own leader, also when nothing comes back.
+
+**Cerberus, Bladebound, Scamps, Spideress.** Damage to your own leader is real damage: it can kill you, and it counts for the texts above.
+
+**Seductive Spideress `11152110`.** The attack lock lasts until the end of the opponent's turn.
+
+**Festival Pup `11171110`.** Differently named allied Artifact followers that entered this match, as Warp Slash `10773310` counts.
+
+**Carnelia `11172120`.** Barrier is given in hand and is there when the card is played. Super-Evolve: an Artifact follower in hand with *current* cost 5 or less; an exact copy enters the field, the card stays in hand.
+
+**Lazuli `11173110`.** Both Enhance tiers apply at 10 (owner 2026-08-15): she evolves by effect, then you draw one random follower among those with the highest *current* cost in the deck, cost 0 until the end of the turn.
+
+**Innocent Shopping Spree `11173310`.** Equal defenses do nothing (official Q&A).
+
+**Orchis & Zwei `11174110`.** The crest is gained before Lloyd and Victoria enter, so both get Storm and Ward. Every allied Puppetry follower that enters afterwards, by play or summon, gets both; the crest has no countdown. The two Puppets from the Super-Evolve get Bane in hand and keep it.
+
+**Vesha `11174120`.** Discards the hand (discard texts react); end of your turn: destroys all enemy followers; Last Words summon a new Vesha, again and again.

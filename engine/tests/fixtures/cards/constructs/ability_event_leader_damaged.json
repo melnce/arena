@@ -1,0 +1,34 @@
+{
+  "id": "89800119",
+  "name": "ability_event_leader_damaged",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 89500,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 1,
+  "text": "Whenever your leader takes damage, deal 1 to the enemy leader.",
+  "attack": 2,
+  "defense": 8,
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "when",
+      "printed": "Whenever your leader takes damage, deal 1.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "enemy",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1,
+          "printed": "Whenever your leader takes damage, deal 1."
+        }
+      ],
+      "event": "leader_damaged"
+    }
+  ]
+}

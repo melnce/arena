@@ -1,0 +1,94 @@
+{
+  "id": "11144120",
+  "name": "Filene, Whitefrost Cheer",
+  "kind": "follower",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 4,
+  "attack": 4,
+  "defense": 4,
+  "text": "Fanfare: Summon a crystallized Filene, Whitefrost Cheer. If you're in Overflow, summon 2 instead.\n\nEvolve: Summon a crystallized Filene, Whitefrost Cheer.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon a crystallized Filene, Whitefrost Cheer. If you're in Overflow, summon 2 instead.",
+      "effects": [
+        {
+          "printed": "Summon a crystallized Filene, Whitefrost Cheer. If you're in Overflow, summon 2 instead.",
+          "op": "if",
+          "cond": {
+            "overflow": true
+          },
+          "then": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "11144120"
+              },
+              "count": 2,
+              "crystallize": true,
+              "printed": "summon 2 instead."
+            }
+          ],
+          "else": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "11144120"
+              },
+              "count": 1,
+              "crystallize": true,
+              "printed": "Summon a crystallized Filene, Whitefrost Cheer."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Summon a crystallized Filene, Whitefrost Cheer.",
+      "effects": [
+        {
+          "op": "summon",
+          "card": {
+            "named": "11144120"
+          },
+          "count": 1,
+          "crystallize": true,
+          "printed": "Summon a crystallized Filene, Whitefrost Cheer."
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "crystallize",
+      "cost": 2,
+      "printed": "Crystallize (2): Engage: Destroy this card. Select an enemy follower on the field and deal it 3 damage.",
+      "abilities": [
+        {
+          "on": "engage",
+          "cost": 0,
+          "sacrifice": true,
+          "printed": "Engage: Destroy this card. Select an enemy follower on the field and deal it 3 damage.",
+          "effects": [
+            {
+              "op": "damage",
+              "select": {
+                "pick": "choose",
+                "side": "enemy",
+                "zone": "field",
+                "kind": "follower"
+              },
+              "amount": 3,
+              "printed": "Select an enemy follower on the field and deal it 3 damage."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

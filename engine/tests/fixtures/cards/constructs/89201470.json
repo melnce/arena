@@ -1,58 +1,27 @@
 {
   "id": "89201470",
-  "name": "C Sequence No Wrap",
-  "kind": "follower",
+  "name": "C Draw orderBy cost",
+  "kind": "spell",
   "class": "neutral",
   "set": 89000,
   "rarity": "bronze",
   "token": true,
   "cost": 0,
-  "text": "At the end of your turn, deal 1 damage, then 3 damage, in sequence, then nothing.",
-  "attack": 2,
-  "defense": 2,
+  "text": "Draw a follower with the highest cost.",
   "tribes": [],
   "abilities": [
     {
-      "on": "endOfTurn",
-      "whose": "own",
-      "printed": "At the end of your turn, deal 1 damage, then 3 damage, in sequence, then nothing.",
+      "on": "fanfare",
+      "printed": "Draw a follower with the highest cost.",
       "effects": [
         {
-          "printed": "deal 1 damage, then 3 damage, in sequence, then nothing.",
-          "op": "sequence",
-          "wrap": false,
-          "steps": [
-            {
-              "printed": "deal 1 damage",
-              "effects": [
-                {
-                  "op": "damage",
-                  "select": {
-                    "pick": "all",
-                    "side": "enemy",
-                    "zone": "leader",
-                    "kind": "leader"
-                  },
-                  "amount": 1
-                }
-              ]
-            },
-            {
-              "printed": "deal 3 damage",
-              "effects": [
-                {
-                  "op": "damage",
-                  "select": {
-                    "pick": "all",
-                    "side": "enemy",
-                    "zone": "leader",
-                    "kind": "leader"
-                  },
-                  "amount": 3
-                }
-              ]
-            }
-          ]
+          "op": "draw",
+          "count": 1,
+          "filter": {
+            "kind": "follower"
+          },
+          "orderBy": "cost",
+          "printed": "Draw a follower with the highest cost."
         }
       ]
     }

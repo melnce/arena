@@ -25,8 +25,11 @@ def derive_pool(cards: dict) -> tuple[list[str], list[str], dict[str, int]]:
         rec = cards.get(cid)
         if not rec:
             continue
+        se_ids = {str(x) for x in rec.get("specific_effect_card_ids") or []}
         for rid in rec.get("related_card_ids") or []:
             rid = str(rid)
+            if rid in se_ids:
+                continue
             rel = cards.get(rid)
             if not rel or rid in seen or not rel.get("token"):
                 continue

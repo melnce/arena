@@ -113,6 +113,7 @@ def enumerate_effect_slugs(schema: dict) -> list[str]:
     slugs.append("op_draw_distinctNames")
     slugs.append("op_draw_player_opponent")
     slugs.append("op_addToHand_player_opponent")
+    slugs.append("op_draw_orderBy")
 
     # Schema: ep.action is gain|spend; pp.action is gainMax|recover|spend.
     # The brief swapped the two names; we follow the schema.
@@ -136,6 +137,7 @@ def enumerate_effect_slugs(schema: dict) -> list[str]:
         slugs.append(f"op_grantTraits_until_{u}")
 
     slugs.append("op_summon_controller_opponent")
+    slugs.append("op_summon_crystallize")
     slugs.append("op_addToDeck_position_random")
     slugs.append("op_returnToDeck_position_random")
 

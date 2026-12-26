@@ -1,4 +1,4 @@
-# Coverage — Rotation pool (591 cards + 54 crests; set-11 Neutral + Haven + Forest + Sword + Rune authored)
+# Coverage — Rotation pool (set 11 all classes authored)
 
 Judged from official Cygames `skill_text` in `cards/official/catalog.json` (markup stripped the same way as crests). The old repo is not the source of card texts. Ops and conditions are a clause-by-clause verb walk (`tools/coverage_lib.py`), not a keyword scan of the table itself.
 
@@ -644,6 +644,26 @@ Status:
 | `11133310` | Flurrying Guidance | spellboost, fanfare | summon | — | expressible |
 | `11134110` | Bergent, Destructive Festival | fanfare, evolve | summon, grantTribes, crest | — | expressible |
 | `11134120` | Daria, Polar Ascension | spellboost, fanfare | draw, returnToDeck, cost, spellboostHand, repeat | — | expressible |
+| `11141110` | Frost Dragon | fanfare | draw, damage | — | expressible |
+| `11141120` | Mermaid of the Deep | fanfare, evolve | summon, buff | — | expressible |
+| `11141310` | Let Sleeping Dragons Lie | — | summon, grantTraits | overflow | expressible |
+| `11142110` | Dragonwear Craftsman | fanfare, evolve | replicate, pp | — | expressible |
+| `11142120` | Zell, Mistralreader | fanfare, evolve | draw, damage | overflow | expressible |
+| `11142310` | Fierce Landing | — | summon, damage | — | expressible |
+| `11143110` | Eyfa, Mistralrider | fanfare | summon | overflow | expressible |
+| `11143310` | Gifts of Fellowship | — | cost | — | expressible |
+| `11144110` | Fennie, Legendary Phoenix | fanfare | damage, cost | costLte | expressible |
+| `11144120` | Filene, Whitefrost Cheer | fanfare, evolve | summon, mode:crystallize, damage, destroy | overflow | expressible |
+| `11151110` | Snowball Scamps | fanfare, lastWords | damage | — | expressible |
+| `11151120` | Fiend of the Frozen Depths | fanfare | destroy | — | expressible |
+| `11151310` | Bladebound | — | damage | — | expressible |
+| `11152110` | Seductive Spideress | fanfare, evolve | damage, grantTraits | — | expressible |
+| `11152120` | Almina, Santa Trainee | fanfare, evolve | draw, summon | leaderTakenDamageThisTurn | expressible |
+| `11152310` | Monstrous Resurrection | — | damage, reanimate | — | expressible |
+| `11153110` | Nhilm & Hejve, Wishful Twins | strike | damage, grantTraits | — | expressible |
+| `11153310` | Hellhound's Snow Day | — | summon | leaderTakenDamageThisTurn | expressible |
+| `11154110` | Vania, Moonlit Princess | fanfare, superEvolve, evolve | damage, crest | — | expressible |
+| `11154120` | Cerberus, Festive Hellfire | fanfare, evolve | addToHand, damage | — | expressible |
 | `11161110` | Snowbound Sprinter | fanfare | summon | — | expressible |
 | `11161120` | Lightfooted Reindeer | — | buff, grantTraits, mode:enhance | — | expressible |
 | `11161310` | Blessing of the Fount | — | restore, draw, mode:enhance | — | expressible |
@@ -654,6 +674,16 @@ Status:
 | `11163310` | Refined Baking | — | returnToDeck, crest | — | expressible |
 | `11164110` | Elana, Winter Prayer | evolve, superEvolve | summon, restore | — | expressible |
 | `11164120` | Aether, Wings of Snow White | fanfare, evolve | draw, damage | — | expressible |
+| `11171110` | Festival Pup | fanfare | buff | — | expressible |
+| `11171120` | Resting Mechanic | fanfare, evolve | addToHand, summon | — | expressible |
+| `11171310` | Imprudent Excavation | — | summon | — | expressible |
+| `11172110` | Frozen Puppeteer | fanfare, evolve | addToHand, summon, grantTraits | — | expressible |
+| `11172120` | Carnelia, Devoted Heart | fanfare, superEvolve | addToHand, summon, grantTraits | — | expressible |
+| `11172310` | Puppet Mass Production | — | addToHand | — | expressible |
+| `11173110` | Lazuli, Warmth Connector | — | draw, evolve, cost, mode:enhance | — | expressible |
+| `11173310` | Innocent Shopping Spree | — | damage, restore | — | expressible |
+| `11174110` | Orchis & Zwei, Wintry Hearts | fanfare, superEvolve | addToHand, summon, grantTraits, crest | — | expressible |
+| `11174120` | Vesha, Herald of Tranquility | fanfare, lastWords, endOfTurn | summon, destroy, discard | — | expressible |
 | `90001120` | Frosty Snowman | — | — | — | expressible |
 | `90001130` | Snow Knight | — | — | — | expressible |
 | `90001140` | Wild Snowman | — | — | — | expressible |
@@ -716,6 +746,11 @@ Status:
 | `90074140` | Imari's Little Buddies | — | — | — | expressible |
 | `90074150` | Warden of the Trigger | lastWords | restore | — | expressible |
 | `90074320` | Depths of the Eld Axe | — | addToHand, cost | — | expressible |
+
+## Crests / Faith
+
+| id | name | triggers | ops/combinators | conditions | status |
+|---|---|---|---|---|---|
 | `crest:10404110` | Crest: Sandalphon, Primarch Successor | endOfTurn | restore | — | expressible |
 | `crest:10412310` | Crest: Starry Sky | lastWords | addToHand, damage | — | expressible |
 | `crest:10414120` | Crest: Yuel & Societte, Dancing Duo | — | evolve | — | expressible |
@@ -769,7 +804,9 @@ Status:
 | `crest:11114110` | Crest: Rayne, Illuminated Smith | lastWords | summon, grantTraits, evolve | — | expressible |
 | `crest:11124120` | Crest: Lecia & Nano, Twilight Gifts | when, endOfTurn | damage | — | expressible |
 | `crest:11134110` | Crest: Bergent, Destructive Festival | when, startOfTurn | summon, buff, grantTribes | — | expressible |
+| `crest:11154110` | Crest: Vania, Moonlit Princess | when | summon, grantTraits | turnOwner | expressible |
 | `crest:11163310` | Crest: Refined Baking | endOfTurn | draw, restore | — | expressible |
+| `crest:11174110` | Crest: Orchis & Zwei, Wintry Hearts | when | grantTraits | — | expressible |
 | `faith:10614120` | Faith: Sathanid, Eld Lance | — | counter | — | expressible |
 | `faith:10624120` | Faith: Yidmetra, Eld Sword | — | counter | — | expressible |
 | `faith:10634120` | Faith: Calge-Danthla, Eld Crystals | enter/when | counter | — | expressible |
@@ -778,12 +815,13 @@ Status:
 
 ## Totals
 
-- rows: 761 (cards including set-11 Neutral 8 + Haven 10 + Forest 10 + Sword 10 + Rune 10 + snowman tokens + Elana's Prayer; crest/faith as listed)
-- expressible: 761
+- rows: 793 (set-11 Neutral + Haven + Forest + Sword + Rune + Dragon + Abyss + Portal + tokens + crests/faith as listed)
+- expressible: 793
 - needs: 0
 - question: 0
 
 ## Regenerating the id list
+
 
 The pool is derived from the committed Cygames catalog:
 
@@ -794,3 +832,4 @@ python3 tools/list-pool.py
 Expected: 516 rotation + 58 reachable tokens + 40 Crest + 5 Faith = 573 + 51 (set-10 parts 2+3 add Bunnies + 8 crests; class cards already in the 516). Re-derived from `cards/official/catalog.json` (2026-10-31 fetch after set 10 / Deicide in Nacreheim).
 
 `tools/coverage-check.py` (CI) walks every row's official `skill_text` (or crest/faith specific-effect text) in that catalog and asserts the ops/conditions columns contain the verbs listed in `tools/coverage_lib.py`.
+

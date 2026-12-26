@@ -1,0 +1,63 @@
+{
+  "id": "11172110",
+  "name": "Frozen Puppeteer",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 4,
+  "attack": 3,
+  "defense": 3,
+  "text": "Fanfare: Summon an Enhanced Puppet. Add an Enhanced Puppet to your hand.\n\nAura\n\nEvolve: Give all allied Puppetry followers on the field Ward.",
+  "tribes": [],
+  "traits": {
+    "aura": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon an Enhanced Puppet. Add an Enhanced Puppet to your hand.",
+      "effects": [
+        {
+          "op": "summon",
+          "card": {
+            "named": "90071120"
+          },
+          "count": 1,
+          "printed": "Summon an Enhanced Puppet."
+        },
+        {
+          "op": "addToHand",
+          "card": {
+            "named": "90071120"
+          },
+          "count": 1,
+          "printed": "Add an Enhanced Puppet to your hand."
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Give all allied Puppetry followers on the field Ward.",
+      "effects": [
+        {
+          "op": "grantTraits",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower",
+            "filter": {
+              "tribe": "puppetry"
+            }
+          },
+          "traits": {
+            "ward": true
+          },
+          "printed": "Give all allied Puppetry followers on the field Ward."
+        }
+      ]
+    }
+  ]
+}

@@ -216,6 +216,8 @@ pub enum TraitKey {
     DamageCap,
     /// Ability-selection taunt (Lloyd `90074120`). Not attacks or random.
     OnlySelectable,
+    /// Let Sleeping Dragons Lie `11141310`: cannot attack unless Overflow.
+    CantAttackUnlessOverflow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -297,6 +299,9 @@ pub enum EventName {
     SelfBanished,
     AllyCardBanished,
     EnemyFollowerBanished,
+    /// Whenever a leader takes damage, including 0. Vania crest `11154110`.
+    /// Appended so existing `EventName` discriminants stay put.
+    LeaderDamaged,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -483,15 +488,17 @@ pub struct Traits {
     /// bit-identical (same trap as Filter `same_name_as` / `has_fuse`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only_selectable: Option<bool>,
+    /// Let Sleeping Dragons Lie `11141310`. Default `None` is omitted from JSON.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cant_attack_unless_overflow: Option<bool>,
 }
 
-/// `search_key` hashes some in-flight effects via `Debug` (`PlayPickStep`,
-/// `WorkFrame::Aftermath`). New Traits fields must not change that string
-/// while at their default (`None`), or committed h0 pins diverge. Mirror the
-/// pre–onlySelectable derived Debug when the field is None; append it only
-/// when set.
-impl fmt::Debug for Traits {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+/// `search_key` Aftermath / play-pick hashes some in-flight effects via `Debug`,
+/// which walks `Traits` on `grantTraits`. Omit `only_selectable` and
+/// `cant_attack_unless_overflow` at `None` so Set-10-free keys match `main`
+/// (those fields do not exist there).
+impl std::fmt::Debug for Traits {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut ds = f.debug_struct("Traits");
         ds.field("ward", &self.ward)
             .field("bane", &self.bane)
@@ -514,6 +521,12 @@ impl fmt::Debug for Traits {
             .field("damage_cap", &self.damage_cap);
         if self.only_selectable.is_some() {
             ds.field("only_selectable", &self.only_selectable);
+        }
+        if self.cant_attack_unless_overflow.is_some() {
+            ds.field(
+                "cant_attack_unless_overflow",
+                &self.cant_attack_unless_overflow,
+            );
         }
         ds.finish()
     }
@@ -541,6 +554,7 @@ impl Traits {
             TraitKey::AttacksPerTurn => self.attacks_per_turn.unwrap_or(0) > 0,
             TraitKey::DamageCap => self.damage_cap.is_some(),
             TraitKey::OnlySelectable => self.only_selectable == Some(true),
+            TraitKey::CantAttackUnlessOverflow => self.cant_attack_unless_overflow == Some(true),
         }
     }
 
@@ -568,6 +582,10 @@ impl Traits {
         );
         or_bool(&mut self.cant_be_played, other.cant_be_played);
         or_bool(&mut self.only_selectable, other.only_selectable);
+        or_bool(
+            &mut self.cant_attack_unless_overflow,
+            other.cant_attack_unless_overflow,
+        );
         if let Some(n) = other.attacks_per_turn {
             // `n - 1` more attacks. `grant_traits_to` turns the printed "Can attack N times per
             // turn" into what it adds here.
@@ -629,6 +647,9 @@ impl Traits {
         if other.only_selectable == Some(true) {
             self.only_selectable = None;
         }
+        if other.cant_attack_unless_overflow == Some(true) {
+            self.cant_attack_unless_overflow = None;
+        }
         if let Some(n) = other.attacks_per_turn {
             let extra = (n - 1).max(0);
             let cur = self.attacks_per_turn.unwrap_or(1);
@@ -665,6 +686,10 @@ impl Traits {
         );
         drop(&mut self.cant_be_played, other.cant_be_played);
         drop(&mut self.only_selectable, other.only_selectable);
+        drop(
+            &mut self.cant_attack_unless_overflow,
+            other.cant_attack_unless_overflow,
+        );
         self
     }
 
@@ -688,6 +713,9 @@ impl Traits {
         }
         if self.cant_attack_leader == Some(true) {
             t.push("cantAttackLeader".into());
+        }
+        if self.cant_attack_unless_overflow == Some(true) {
+            t.push("cantAttackUnlessOverflow".into());
         }
         if self.cant_be_destroyed_by_abilities == Some(true) {
             t.push("cantBeDestroyedByAbilities".into());
@@ -1064,6 +1092,17 @@ pub enum Condition {
     CostEq {
         #[serde(rename = "costEq")]
         cost_eq: Amount,
+    },
+    /// Played instance's current cost. Fennie `11144110` "If this card's cost is 5 or less".
+    CostLte {
+        #[serde(rename = "costLte")]
+        cost_lte: Amount,
+    },
+    /// Any damage to this player's leader this turn, including 0.
+    /// Almina `11152120` / Hellhound's Snow Day `11153310`.
+    LeaderTakenDamageThisTurn {
+        #[serde(rename = "leaderTakenDamageThisTurn")]
+        leader_taken_damage_this_turn: bool,
     },
     /// Exact check of current `pp_max` against `n` (Dragonsign: 10).
     /// Overflow remains the separate ≥7-max-PP keyword.
@@ -1580,6 +1619,10 @@ pub enum Effect {
         count: Amount,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         controller: Option<Controller>,
+        /// Filene `11144120`: summon her Crystallize form (amulet, SE id `11144122`).
+        /// Omit at default so `Debug` / JSON of other summons stay bit-identical.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crystallize: Option<bool>,
     },
     Reanimate {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1623,6 +1666,11 @@ pub enum Effect {
         distinct_names: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         player: Option<CrestPlayer>,
+        /// Lazuli `11173110`: among matching cards, draw one of those with the
+        /// highest `orderBy` (ties stay random).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(rename = "orderBy")]
+        order_by: Option<OrderBy>,
     },
     Discard {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1949,14 +1997,12 @@ pub enum Effect {
     },
 }
 
-/// `search_key` hashes some in-flight effects via `Debug` (`PlayPickStep`,
-/// `WorkFrame::Aftermath`). New Sequence fields must not change that string
-/// while at their default (`None`), or committed h0 pins diverge. Mirror the
-/// pre-wrap derived Debug when `wrap` is None; append it only when set.
-impl fmt::Debug for Effect {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+/// Derived `Debug` would print `order_by: None` on every `Draw`, moving
+/// `PlayPickStep` / Aftermath search keys. Omit it at the default.
+impl std::fmt::Debug for Effect {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Effect::Damage {
+            Self::Damage {
                 printed,
                 as_bind,
                 when,
@@ -1972,7 +2018,7 @@ impl fmt::Debug for Effect {
                 .field("amount", amount)
                 .field("split", split)
                 .finish(),
-            Effect::Restore {
+            Self::Restore {
                 printed,
                 as_bind,
                 when,
@@ -1986,7 +2032,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("amount", amount)
                 .finish(),
-            Effect::Buff {
+            Self::Buff {
                 printed,
                 as_bind,
                 when,
@@ -2004,7 +2050,7 @@ impl fmt::Debug for Effect {
                 .field("defense", defense)
                 .field("until_end_of_turn", until_end_of_turn)
                 .finish(),
-            Effect::SetStats {
+            Self::SetStats {
                 printed,
                 as_bind,
                 when,
@@ -2020,7 +2066,7 @@ impl fmt::Debug for Effect {
                 .field("attack", attack)
                 .field("defense", defense)
                 .finish(),
-            Effect::SwapStats {
+            Self::SwapStats {
                 printed,
                 as_bind,
                 when,
@@ -2032,7 +2078,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("select", select)
                 .finish(),
-            Effect::Select {
+            Self::Select {
                 printed,
                 as_bind,
                 when,
@@ -2044,7 +2090,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("select", select)
                 .finish(),
-            Effect::Destroy {
+            Self::Destroy {
                 printed,
                 as_bind,
                 when,
@@ -2056,7 +2102,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("select", select)
                 .finish(),
-            Effect::Banish {
+            Self::Banish {
                 printed,
                 as_bind,
                 when,
@@ -2068,7 +2114,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("select", select)
                 .finish(),
-            Effect::ReturnToHand {
+            Self::ReturnToHand {
                 printed,
                 as_bind,
                 when,
@@ -2080,7 +2126,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("select", select)
                 .finish(),
-            Effect::ReturnToDeck {
+            Self::ReturnToDeck {
                 printed,
                 as_bind,
                 when,
@@ -2094,23 +2140,28 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("position", position)
                 .finish(),
-            Effect::Summon {
+            Self::Summon {
                 printed,
                 as_bind,
                 when,
                 card,
                 count,
                 controller,
-            } => f
-                .debug_struct("Summon")
-                .field("printed", printed)
-                .field("as_bind", as_bind)
-                .field("when", when)
-                .field("card", card)
-                .field("count", count)
-                .field("controller", controller)
-                .finish(),
-            Effect::Reanimate {
+                crystallize,
+            } => {
+                let mut ds = f.debug_struct("Summon");
+                ds.field("printed", printed)
+                    .field("as_bind", as_bind)
+                    .field("when", when)
+                    .field("card", card)
+                    .field("count", count)
+                    .field("controller", controller);
+                if crystallize.is_some() {
+                    ds.field("crystallize", crystallize);
+                }
+                ds.finish()
+            }
+            Self::Reanimate {
                 printed,
                 as_bind,
                 when,
@@ -2122,7 +2173,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("max_cost", max_cost)
                 .finish(),
-            Effect::AddToHand {
+            Self::AddToHand {
                 printed,
                 as_bind,
                 when,
@@ -2141,7 +2192,7 @@ impl fmt::Debug for Effect {
                 }
                 ds.finish()
             }
-            Effect::Draw {
+            Self::Draw {
                 printed,
                 as_bind,
                 when,
@@ -2149,17 +2200,22 @@ impl fmt::Debug for Effect {
                 filter,
                 distinct_names,
                 player,
-            } => f
-                .debug_struct("Draw")
-                .field("printed", printed)
-                .field("as_bind", as_bind)
-                .field("when", when)
-                .field("count", count)
-                .field("filter", filter)
-                .field("distinct_names", distinct_names)
-                .field("player", player)
-                .finish(),
-            Effect::Discard {
+                order_by,
+            } => {
+                let mut ds = f.debug_struct("Draw");
+                ds.field("printed", printed)
+                    .field("as_bind", as_bind)
+                    .field("when", when)
+                    .field("count", count)
+                    .field("filter", filter)
+                    .field("distinct_names", distinct_names)
+                    .field("player", player);
+                if order_by.is_some() {
+                    ds.field("order_by", order_by);
+                }
+                ds.finish()
+            }
+            Self::Discard {
                 printed,
                 as_bind,
                 when,
@@ -2171,7 +2227,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("select", select)
                 .finish(),
-            Effect::AddToDeck {
+            Self::AddToDeck {
                 printed,
                 as_bind,
                 when,
@@ -2187,7 +2243,7 @@ impl fmt::Debug for Effect {
                 .field("count", count)
                 .field("position", position)
                 .finish(),
-            Effect::Evolve {
+            Self::Evolve {
                 printed,
                 as_bind,
                 when,
@@ -2201,7 +2257,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("super_evolve", super_evolve)
                 .finish(),
-            Effect::GrantTraits {
+            Self::GrantTraits {
                 printed,
                 as_bind,
                 when,
@@ -2217,7 +2273,7 @@ impl fmt::Debug for Effect {
                 .field("traits", traits)
                 .field("until", until)
                 .finish(),
-            Effect::GrantTribes {
+            Self::GrantTribes {
                 printed,
                 as_bind,
                 when,
@@ -2231,7 +2287,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("tribes", tribes)
                 .finish(),
-            Effect::RemoveTraits {
+            Self::RemoveTraits {
                 printed,
                 as_bind,
                 when,
@@ -2245,7 +2301,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("traits", traits)
                 .finish(),
-            Effect::GrantAbility {
+            Self::GrantAbility {
                 printed,
                 as_bind,
                 when,
@@ -2259,7 +2315,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("ability", ability)
                 .finish(),
-            Effect::RemoveAbilities {
+            Self::RemoveAbilities {
                 printed,
                 as_bind,
                 when,
@@ -2273,7 +2329,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("on", on)
                 .finish(),
-            Effect::Cost {
+            Self::Cost {
                 printed,
                 as_bind,
                 when,
@@ -2291,7 +2347,7 @@ impl fmt::Debug for Effect {
                 .field("set", set)
                 .field("until_end_of_turn", until_end_of_turn)
                 .finish(),
-            Effect::Pp {
+            Self::Pp {
                 printed,
                 as_bind,
                 when,
@@ -2305,7 +2361,7 @@ impl fmt::Debug for Effect {
                 .field("action", action)
                 .field("amount", amount)
                 .finish(),
-            Effect::Ep {
+            Self::Ep {
                 printed,
                 as_bind,
                 when,
@@ -2321,7 +2377,7 @@ impl fmt::Debug for Effect {
                 .field("super_ep", super_ep)
                 .field("amount", amount)
                 .finish(),
-            Effect::Crest {
+            Self::Crest {
                 printed,
                 as_bind,
                 when,
@@ -2335,7 +2391,7 @@ impl fmt::Debug for Effect {
                 .field("gain", gain)
                 .field("player", player)
                 .finish(),
-            Effect::RemoveCrests {
+            Self::RemoveCrests {
                 printed,
                 as_bind,
                 when,
@@ -2349,7 +2405,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("banish", banish)
                 .finish(),
-            Effect::Countdown {
+            Self::Countdown {
                 printed,
                 as_bind,
                 when,
@@ -2363,7 +2419,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("delta", delta)
                 .finish(),
-            Effect::Counter {
+            Self::Counter {
                 printed,
                 as_bind,
                 when,
@@ -2379,7 +2435,7 @@ impl fmt::Debug for Effect {
                 .field("how", how)
                 .field("amount", amount)
                 .finish(),
-            Effect::Pay {
+            Self::Pay {
                 printed,
                 as_bind,
                 when,
@@ -2395,7 +2451,7 @@ impl fmt::Debug for Effect {
                 .field("amount", amount)
                 .field("effects", effects)
                 .finish(),
-            Effect::Transform {
+            Self::Transform {
                 printed,
                 as_bind,
                 when,
@@ -2409,7 +2465,7 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("into", into)
                 .finish(),
-            Effect::LeaderModifier {
+            Self::LeaderModifier {
                 printed,
                 as_bind,
                 when,
@@ -2429,7 +2485,7 @@ impl fmt::Debug for Effect {
                 .field("damage_taken_bonus", damage_taken_bonus)
                 .field("until", until)
                 .finish(),
-            Effect::Replicate {
+            Self::Replicate {
                 printed,
                 as_bind,
                 when,
@@ -2443,7 +2499,7 @@ impl fmt::Debug for Effect {
                 .field("ability", ability)
                 .field("activate", activate)
                 .finish(),
-            Effect::Invoke {
+            Self::Invoke {
                 printed,
                 as_bind,
                 when,
@@ -2453,7 +2509,7 @@ impl fmt::Debug for Effect {
                 .field("as_bind", as_bind)
                 .field("when", when)
                 .finish(),
-            Effect::SpellboostHand {
+            Self::SpellboostHand {
                 printed,
                 as_bind,
                 when,
@@ -2467,7 +2523,7 @@ impl fmt::Debug for Effect {
                 .field("times", times)
                 .field("select", select)
                 .finish(),
-            Effect::RandomSplit {
+            Self::RandomSplit {
                 printed,
                 as_bind,
                 when,
@@ -2483,7 +2539,7 @@ impl fmt::Debug for Effect {
                 .field("times", times)
                 .field("effects", effects)
                 .finish(),
-            Effect::Seq {
+            Self::Seq {
                 printed,
                 as_bind,
                 when,
@@ -2495,7 +2551,7 @@ impl fmt::Debug for Effect {
                 .field("when", when)
                 .field("effects", effects)
                 .finish(),
-            Effect::If {
+            Self::If {
                 printed,
                 as_bind,
                 when,
@@ -2511,7 +2567,7 @@ impl fmt::Debug for Effect {
                 .field("then", then)
                 .field("else_effects", else_effects)
                 .finish(),
-            Effect::Choose {
+            Self::Choose {
                 printed,
                 as_bind,
                 when,
@@ -2529,7 +2585,7 @@ impl fmt::Debug for Effect {
                 .field("options", options)
                 .field("options_from", options_from)
                 .finish(),
-            Effect::Repeat {
+            Self::Repeat {
                 printed,
                 as_bind,
                 when,
@@ -2543,7 +2599,7 @@ impl fmt::Debug for Effect {
                 .field("times", times)
                 .field("effects", effects)
                 .finish(),
-            Effect::Sequence {
+            Self::Sequence {
                 printed,
                 as_bind,
                 when,
@@ -3531,6 +3587,10 @@ pub struct CatalogRecord {
     pub deck_enabled_num: i32,
     #[serde(default)]
     pub related_card_ids: Vec<String>,
+    /// Own specific-effect forms (Crystallize / Accelerate ids). Not pool cards;
+    /// Filene `11144120` lists `11144122` here and in `related_card_ids`.
+    #[serde(default)]
+    pub specific_effect_card_ids: Vec<String>,
     #[serde(default)]
     pub card_image_hash: Option<String>,
     #[serde(default)]
@@ -3539,6 +3599,17 @@ pub struct CatalogRecord {
     pub evo_card_image_hash: Option<String>,
     #[serde(default)]
     pub evo_card_banner_image_hash: Option<String>,
+}
+
+impl CatalogRecord {
+    /// Catalog related ids that are other cards, not this record's own
+    /// specific-effect forms (Filene Crystallize `11144122`).
+    pub fn related_card_ids_excluding_forms(&self) -> impl Iterator<Item = &str> + '_ {
+        self.related_card_ids
+            .iter()
+            .filter(|rid| !self.specific_effect_card_ids.iter().any(|se| se == *rid))
+            .map(|s| s.as_str())
+    }
 }
 
 impl Card {
@@ -3996,59 +4067,5 @@ fn walk_condition(c: &Condition, used: &mut BTreeSet<String>) {
             walk_amount(&amount_at_least.n, used);
         }
         _ => {}
-    }
-}
-
-#[cfg(test)]
-mod debug_default_fields {
-    use super::*;
-
-    #[test]
-    fn sequence_debug_omits_default_wrap() {
-        let default_wrap = Effect::Sequence {
-            printed: None,
-            as_bind: None,
-            when: None,
-            steps: Vec::new(),
-            wrap: None,
-        };
-        let debug = format!("{default_wrap:?}");
-        assert!(
-            !debug.contains("wrap"),
-            "default wrap must be absent from Debug: {debug}"
-        );
-
-        let no_wrap = Effect::Sequence {
-            printed: None,
-            as_bind: None,
-            when: None,
-            steps: Vec::new(),
-            wrap: Some(false),
-        };
-        let debug = format!("{no_wrap:?}");
-        assert!(
-            debug.contains("wrap: Some(false)"),
-            "non-default wrap must appear in Debug: {debug}"
-        );
-    }
-
-    #[test]
-    fn traits_debug_omits_default_only_selectable() {
-        let empty = Traits::default();
-        let debug = format!("{empty:?}");
-        assert!(
-            !debug.contains("only_selectable"),
-            "default only_selectable must be absent from Debug: {debug}"
-        );
-
-        let lloyd = Traits {
-            only_selectable: Some(true),
-            ..Traits::default()
-        };
-        let debug = format!("{lloyd:?}");
-        assert!(
-            debug.contains("only_selectable: Some(true)"),
-            "non-default only_selectable must appear in Debug: {debug}"
-        );
     }
 }

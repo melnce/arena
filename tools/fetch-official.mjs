@@ -394,7 +394,9 @@ export function derivePool(catalog) {
     const id = queue.shift();
     const rec = byId[id];
     if (!rec) continue;
+    const seIds = new Set(rec.specific_effect_card_ids || []);
     for (const rid of rec.related_card_ids || []) {
+      if (seIds.has(rid)) continue;
       const r = byId[rid];
       if (!r) {
         missingRelated.push({ from: id, related: rid });
