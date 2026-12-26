@@ -489,9 +489,9 @@ pub struct Traits {
 }
 
 /// `search_key` Aftermath / play-pick hashes some in-flight effects via `Debug`,
-/// which walks `Traits` on `grantTraits`. Omit `cant_attack_unless_overflow` at
-/// `None` so Set-10-free keys stay bit-identical with part 1 (`onlySelectable`
-/// is already on that branch's derived Debug).
+/// which walks `Traits` on `grantTraits`. Omit `only_selectable` and
+/// `cant_attack_unless_overflow` at `None` so Set-10-free keys match `main`
+/// (those fields do not exist there).
 impl std::fmt::Debug for Traits {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut ds = f.debug_struct("Traits");
@@ -513,8 +513,10 @@ impl std::fmt::Debug for Traits {
             )
             .field("cant_be_played", &self.cant_be_played)
             .field("attacks_per_turn", &self.attacks_per_turn)
-            .field("damage_cap", &self.damage_cap)
-            .field("only_selectable", &self.only_selectable);
+            .field("damage_cap", &self.damage_cap);
+        if self.only_selectable.is_some() {
+            ds.field("only_selectable", &self.only_selectable);
+        }
         if self.cant_attack_unless_overflow.is_some() {
             ds.field(
                 "cant_attack_unless_overflow",
@@ -3542,6 +3544,10 @@ pub struct CatalogRecord {
     pub deck_enabled_num: i32,
     #[serde(default)]
     pub related_card_ids: Vec<String>,
+    /// Own specific-effect forms (Crystallize / Accelerate ids). Not pool cards;
+    /// Filene `11144120` lists `11144122` here and in `related_card_ids`.
+    #[serde(default)]
+    pub specific_effect_card_ids: Vec<String>,
     #[serde(default)]
     pub card_image_hash: Option<String>,
     #[serde(default)]
@@ -3550,6 +3556,17 @@ pub struct CatalogRecord {
     pub evo_card_image_hash: Option<String>,
     #[serde(default)]
     pub evo_card_banner_image_hash: Option<String>,
+}
+
+impl CatalogRecord {
+    /// Catalog related ids that are other cards, not this record's own
+    /// specific-effect forms (Filene Crystallize `11144122`).
+    pub fn related_card_ids_excluding_forms(&self) -> impl Iterator<Item = &str> + '_ {
+        self.related_card_ids
+            .iter()
+            .filter(|rid| !self.specific_effect_card_ids.iter().any(|se| se == *rid))
+            .map(|s| s.as_str())
+    }
 }
 
 impl Card {

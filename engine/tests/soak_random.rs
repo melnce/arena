@@ -71,7 +71,7 @@ fn named_from_file(db: &CardDb, id: CardId) -> Vec<CardId> {
     let mut out = Vec::new();
     collect_named(&v, &mut out);
     if let Some(rec) = db.catalog.get(&id.as_str()) {
-        for r in &rec.related_card_ids {
+        for r in rec.related_card_ids_excluding_forms() {
             if let Some(cid) = CardId::parse(r) {
                 out.push(cid);
             }

@@ -97,6 +97,33 @@ fn set11_dragon_require_supported() {
 }
 
 #[test]
+fn filene_deck_starts_without_crystallize_se_card_file() {
+    let db = load_db();
+    assert!(
+        db.card(cid("11144122")).is_err(),
+        "11144122 is Filene's Crystallize form, not a catalog card"
+    );
+    let rec = db.catalog.get("11144120").expect("Filene catalog record");
+    assert!(
+        rec.related_card_ids.iter().any(|id| id == "11144122"),
+        "catalog still lists the SE id as related"
+    );
+    assert!(
+        rec.specific_effect_card_ids
+            .iter()
+            .any(|id| id == "11144122"),
+        "catalog lists the SE id as a specific effect"
+    );
+    assert!(
+        !arena_engine::support::named_reachable(&db, cid(FILENE))
+            .iter()
+            .any(|id| id.as_str() == "11144122"),
+        "named_reachable skips the Crystallize SE id"
+    );
+    let _st = started_decks(&db, 11_144_122, &[FILENE], &[PAD]);
+}
+
+#[test]
 fn frost_dragon_selects_two_or_the_only_one_and_draws() {
     let db = load_db();
     // Two enemies: 9 each, draw 2. Negative: the enemy leader is not hit.

@@ -334,7 +334,7 @@ fn named_from_card_id(db: &CardDb, id: CardId) -> Vec<CardId> {
         out.extend(named_from_card(card));
     }
     if let Some(rec) = db.catalog.get(&id.as_str()) {
-        for r in &rec.related_card_ids {
+        for r in rec.related_card_ids_excluding_forms() {
             if let Some(cid) = CardId::parse(r) {
                 push_named(cid, &mut out);
             }
