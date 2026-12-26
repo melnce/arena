@@ -1,0 +1,30 @@
+{
+  "id": "89911003",
+  "name": "Choose Destroy Any Follower",
+  "kind": "spell",
+  "class": "neutral",
+  "set": 89000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 0,
+  "text": "Select a follower on the field and destroy it.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select a follower on the field and destroy it.",
+      "effects": [
+        {
+          "printed": "Select a follower on the field and destroy it.",
+          "op": "destroy",
+          "select": {
+            "pick": "choose",
+            "side": "any",
+            "zone": "field",
+            "kind": "follower"
+          }
+        }
+      ]
+    }
+  ]
+}

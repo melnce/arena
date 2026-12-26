@@ -1,6 +1,8 @@
 //! Shared test harness. Not a `#[cfg(test)]` unit; integration tests `mod common`.
 #![allow(dead_code)]
 
+pub mod identity;
+
 use std::path::{Path, PathBuf};
 
 use arena_engine::{

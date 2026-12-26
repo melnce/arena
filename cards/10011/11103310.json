@@ -1,0 +1,50 @@
+{
+  "id": "11103310",
+  "name": "Stealthy Snack Break",
+  "kind": "spell",
+  "class": "neutral",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 2,
+  "text": "Select a Mode to activate.\n1. Summon 2 copies of Frosty Snowman.\n2. Gain Crest: Stealthy Snack Break.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select a Mode to activate.\n1. Summon 2 copies of Frosty Snowman.\n2. Gain Crest: Stealthy Snack Break.",
+      "effects": [
+        {
+          "printed": "Select a Mode to activate.\n1. Summon 2 copies of Frosty Snowman.\n2. Gain Crest: Stealthy Snack Break.",
+          "op": "choose",
+          "pick": 1,
+          "by": "player",
+          "options": [
+            {
+              "printed": "1. Summon 2 copies of Frosty Snowman.",
+              "effects": [
+                {
+                  "op": "summon",
+                  "card": {
+                    "named": "90001120"
+                  },
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "printed": "2. Gain Crest: Stealthy Snack Break.",
+              "effects": [
+                {
+                  "op": "crest",
+                  "gain": "crest:11103310",
+                  "player": "self"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

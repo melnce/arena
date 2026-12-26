@@ -1,0 +1,49 @@
+{
+  "id": "crest:11104110",
+  "name": "Crest: Alice, Wonderland Festival",
+  "grantedBy": [
+    "11104110"
+  ],
+  "faith": false,
+  "text": "Once on each of your turns, when an allied Neutral follower evolves, give all allied followers on the field +1/+1 and recover 1 evolution point.",
+  "abilities": [
+    {
+      "on": "when",
+      "event": "ally_evolve",
+      "filter": {
+        "class": "neutral",
+        "kind": "follower"
+      },
+      "oncePerTurn": true,
+      "when": {
+        "turnOwner": "self"
+      },
+      "printed": "Once on each of your turns, when an allied Neutral follower evolves, give all allied followers on the field +1/+1 and recover 1 evolution point.",
+      "effects": [
+        {
+          "printed": "give all allied followers on the field +1/+1 and recover 1 evolution point.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "buff",
+              "select": {
+                "pick": "all",
+                "side": "ally",
+                "zone": "field",
+                "kind": "follower"
+              },
+              "attack": 1,
+              "defense": 1
+            },
+            {
+              "op": "ep",
+              "action": "gain",
+              "super": false,
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ Regenerate the schema JSON with `python3 tools/gen_schema.py`.
 
 ## Official integer maps (from Cygames `common` / `specific_effect_card_info`)
 
-Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`), then cross-checked against cards whose kind/class/tribe is known. Authored `kind` is still only `follower` / `spell` / `amulet` — official type 2 and type 3 both map to `amulet`. Extra official tribes (`luminous`, `levin`, `shikigami`) appear in the catalog; the closed authored-card enum stays the 13 pool tribes below unless an authored file needs one.
+Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`), then cross-checked against cards whose kind/class/tribe is known. Authored `kind` is still only `follower` / `spell` / `amulet` — official type 2 and type 3 both map to `amulet`. Extra official tribes (`luminous`, `levin`, `shikigami`) appear in the catalog; the closed authored-card enum stays the 14 pool tribes below unless an authored file needs one.
 
 | official int | authored name | evidence |
 |---|---|---|
@@ -45,6 +45,7 @@ Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`)
 | `tribe` 19 | `encroacher` | Sathanid `10614120` |
 | `tribe` 20 | `anathema` | Gildaria `10724110` |
 | `tribe` 21 | `clue` | Divine Evidence `90001210`, Nacreheim `11003210` |
+| `tribe` 22 | `snowman` | Frosty Snowman `90001120` |
 | SE type 1 | `crest` | Slaus `10574110` / `10412312` |
 | SE type 2 | `crystallize` | Venerating Dyer `10662110` cost 1 |
 | SE type 3 | `accelerate` | Shoddy Plaything `10671110` cost 2 |
@@ -101,7 +102,7 @@ Evolved stats are not authored. Measured: official records have no per-card evo 
 
 ## Tribes
 
-`anathema` `10724110` · `artifact` `90071210` · `clue` `90001210` · `departed` `90051140` · `earth sigil` `90031210` · `encroacher` `10604110` · `golem` (Emperor of Elements `10533110`) · `loot` `90021310` · `marine` `10541120` · `mysteria` `10833110` · `officer` `90021120` · `pixie` `90011110` · `puppetry` `90071110`
+`anathema` `10724110` · `artifact` `90071210` · `clue` `90001210` · `departed` `90051140` · `earth sigil` `90031210` · `encroacher` `10604110` · `golem` (Emperor of Elements `10533110`) · `loot` `90021310` · `marine` `10541120` · `mysteria` `10833110` · `officer` `90021120` · `pixie` `90011110` · `puppetry` `90071110` · `snowman` `90001120`
 
 ## Traits
 
@@ -124,6 +125,7 @@ Booleans / small ints only. No `effects`.
 | `cantBeDestroyedByAbilities` | `10654110` |
 | `cantBePlayed` | `90071210` Gear of Ambition |
 | `damageCap` | `10464120` Vira (3) |
+| `onlySelectable` | `90074120` Lloyd — opponent must select this card for abilities while it is a legal choice; not attacks or random |
 Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `cantAttackLeader`.
 
 ## Abilities
@@ -246,7 +248,7 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 | `choose` | `pick: 1` `by: player` `10564110`; `pick: 2` `by: random` `10604110`; `pick: all` + `optionsFrom: fanfare` `10633310` Enhance (`options` XOR `optionsFrom`); `by: randomUnused` `10574110` |
 | `forEach` | omitted — measured 0 printed "for each" in the pool |
 | `repeat` | `10954110`, `10543310`, `10554120` |
-| `sequence` | `10703210` City of Babelon (official Q&A wrap-after-last); each `steps[]` item requires `printed` |
+| `sequence` | `10703210` City of Babelon (official Q&A wrap-after-last; `wrap` omitted = true); `wrap: false` `11104120` Gabriel (then nothing); each `steps[]` item requires `printed` |
 
 ## Card source
 

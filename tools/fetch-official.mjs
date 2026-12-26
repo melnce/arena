@@ -56,6 +56,7 @@ const TRIBE = {
   19: "encroacher",
   20: "anathema",
   21: "clue",
+  22: "snowman",
 };
 const SE_TYPE = {
   1: "crest",

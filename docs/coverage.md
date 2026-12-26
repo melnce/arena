@@ -1,4 +1,4 @@
-# Coverage — Rotation pool (573 cards + 47 crests)
+# Coverage — Rotation pool (591 cards + 50 crests; set-11 Neutral + Haven authored)
 
 Judged from official Cygames `skill_text` in `cards/official/catalog.json` (markup stripped the same way as crests). The old repo is not the source of card texts. Ops and conditions are a clause-by-clause verb walk (`tools/coverage_lib.py`), not a keyword scan of the table itself.
 
@@ -606,6 +606,27 @@ Status:
 | `11073310` | Calamity in Custody | fused, fanfare | summon, restore, destroy, pay | — | expressible |
 | `11074110` | Lineage, Calamity of Extinction | fused, fanfare | summon, leaderModifier, destroy | wasFused | expressible |
 | `11074120` | Dimensional Wanderer | when, lastWords, superEvolve | grantTraits, crest | — | expressible |
+| `11101110` | Delivery Goblin Mage | lastWords | draw | — | expressible |
+| `11101310` | Escort Mission | — | buff | — | expressible |
+| `11102110` | Rosso, Seraph of Charity | fanfare, evolve | summon, grantTraits | — | expressible |
+| `11102310` | Cupid Strike | — | damage | — | expressible |
+| `11103110` | Feena, Super Cute Santa | fanfare, evolve | damage, summon, replicate, mode:enhance | — | expressible |
+| `11103310` | Stealthy Snack Break | — | summon, crest, choose | — | expressible |
+| `11104110` | Alice, Wonderland Festival | fanfare, evolve | transform, crest | — | expressible |
+| `11104120` | Gabriel, Charitable Angel | when | grantTraits, buff, sequence | — | expressible |
+| `11161110` | Snowbound Sprinter | fanfare | summon | — | expressible |
+| `11161120` | Lightfooted Reindeer | — | buff, grantTraits, mode:enhance | — | expressible |
+| `11161310` | Blessing of the Fount | — | restore, draw, mode:enhance | — | expressible |
+| `11162110` | Crafty Merchant | fanfare, when | restore, damage | turnOwner | expressible |
+| `11162120` | Priest of the Holy Cudgel | fanfare | banish | — | expressible |
+| `11162310` | Punishment from Above | — | destroy | — | expressible |
+| `11163110` | Unica, Festival Dancer | endOfTurn | restore, mode:enhance | evolved | expressible |
+| `11163310` | Refined Baking | — | returnToDeck, crest | — | expressible |
+| `11164110` | Elana, Winter Prayer | evolve, superEvolve | summon, restore | — | expressible |
+| `11164120` | Aether, Wings of Snow White | fanfare, evolve | draw, damage | — | expressible |
+| `90001120` | Frosty Snowman | — | — | — | expressible |
+| `90001130` | Snow Knight | — | — | — | expressible |
+| `90001140` | Wild Snowman | — | — | — | expressible |
 | `90001210` | Divine Evidence | engage | draw, pay | — | expressible |
 | `90011110` | Fairy | — | — | — | expressible |
 | `90011120` | Springbloom Fairy | endOfTurn | evolve | — | expressible |
@@ -646,6 +667,7 @@ Status:
 | `90061130` | Regal Falcon | — | — | — | expressible |
 | `90061140` | Bunnies of Desolation | enter/when, lastWords | damage, banish, evolve | — | expressible |
 | `90064210` | Rings of Moonlight | endOfTurn | damage | — | expressible |
+| `90064220` | Elana's Prayer | when | buff | turnOwner | expressible |
 | `90064320` | Depths of the Eld Tome | — | addToHand, damage, destroy | — | expressible |
 | `90071110` | Puppet | — | destroy | — | expressible |
 | `90071120` | Enhanced Puppet | — | destroy | — | expressible |
@@ -711,6 +733,9 @@ Status:
 | `crest:11063310` | Crest: Fruitless Testimony | startOfTurn | addToHand, restore | — | expressible |
 | `crest:11064110` | Crest: Lapinette, Calamity of Desolation | startOfTurn | summon | — | expressible |
 | `crest:11074120` | Crest: Dimensional Wanderer | when, lastWords | summon | — | expressible |
+| `crest:11103310` | Crest: Stealthy Snack Break | — | restore | turnOwner | expressible |
+| `crest:11104110` | Crest: Alice, Wonderland Festival | — | buff, ep | turnOwner | expressible |
+| `crest:11163310` | Crest: Refined Baking | endOfTurn | draw, restore | — | expressible |
 | `faith:10614120` | Faith: Sathanid, Eld Lance | — | counter | — | expressible |
 | `faith:10624120` | Faith: Yidmetra, Eld Sword | — | counter | — | expressible |
 | `faith:10634120` | Faith: Calge-Danthla, Eld Crystals | enter/when | counter | — | expressible |
@@ -719,8 +744,8 @@ Status:
 
 ## Totals
 
-- rows: 702 (cards 650 authored in coverage including set-10 Neutrals + Forest/Sword/Rune/Portal + Dragon/Abyss/Haven + Mischief + Bunnies + Evidence; crest/faith as listed)
-- expressible: 702
+- rows: 727 (cards including set-11 Neutral 8 + Haven 10 + snowman tokens + Elana's Prayer; crest/faith as listed)
+- expressible: 727
 - needs: 0
 - question: 0
 

@@ -1,0 +1,54 @@
+{
+  "id": "11162110",
+  "name": "Crafty Merchant",
+  "kind": "follower",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 4,
+  "text": "Fanfare: Restore 1 defense to your leader.\n\nDuring your turn, whenever your leader's defense is restored, deal 3 damage to a random enemy follower.",
+  "attack": 3,
+  "defense": 3,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Restore 1 defense to your leader.",
+      "effects": [
+        {
+          "printed": "Restore 1 defense to your leader.",
+          "op": "restore",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "on": "when",
+      "event": "leader_restored",
+      "printed": "During your turn, whenever your leader's defense is restored, deal 3 damage to a random enemy follower.",
+      "when": {
+        "turnOwner": "self"
+      },
+      "effects": [
+        {
+          "printed": "deal 3 damage to a random enemy follower.",
+          "op": "damage",
+          "select": {
+            "pick": "random",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": 3
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

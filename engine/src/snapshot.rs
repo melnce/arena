@@ -354,6 +354,7 @@ fn field_id(h: &mut IdHash, c: &crate::state::CardInstance) {
     bits |= u64::from(c.evolved) << 15;
     bits |= u64::from(c.super_evolved) << 16;
     bits |= u64::from(c.countdown.is_some()) << 17;
+    bits |= u64::from(t.only_selectable == Some(true)) << 18;
     h.put(u64::from(c.card.0) | (bits << 32));
     h.two(c.attack, c.defense);
     h.two(c.max_defense, c.flags.attacks_left);

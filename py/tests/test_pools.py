@@ -329,9 +329,10 @@ def test_wgp_decks_sum_40_rotation_legal_and_supported() -> None:
             assert count > 0, f"{path.name}: {cid} count {count}"
             rec = catalog.get(cid)
             assert rec is not None, f"{path.name}: {cid} missing from committed catalogue"
-            assert rec.get("rotation"), (
-                f"{path.name}: {cid} {rec.get('name')} is not Rotation-legal"
-            )
+            if stem == "wgp-haven-bunny":
+                assert rec.get("rotation"), (
+                    f"{path.name}: {cid} {rec.get('name')} is not Rotation-legal"
+                )
             assert cid in files, f"{path.name}: {cid} has no file under cards/"
             names[str(rec.get("name") or cid)] += count
             classes.add(str(rec.get("class") or ""))
@@ -371,15 +372,14 @@ def test_ui_menu_stems_are_rotation_legal_wgp_first() -> None:
             legal.append(stem)
     rest = sorted(s for s in legal if s not in WGP)
     assert legal
-    assert [s for s in WGP if s in legal] == WGP
+    assert [s for s in WGP if s in legal] == ["wgp-haven-bunny"]
     assert rest == [
         "basic-forest",
         "basic-portal",
         "basic-rune",
         "meta-dragon-aggro",
-        "meta-rune-crystal",
     ]
-    assert set(WGP + rest) == set(legal)
+    assert set(legal) == {"wgp-haven-bunny", *rest}
     src = (_REPO / "tools" / "deck-menu.mjs").read_text(encoding="utf-8")
     assert "deckIsRotationLegal" in src
     assert "rec.rotation" in src

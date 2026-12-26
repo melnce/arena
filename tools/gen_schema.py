@@ -37,6 +37,7 @@ TRIBES = [
     "officer",
     "pixie",
     "puppetry",
+    "snowman",
 ]
 
 TRAIT_BOOLS = [
@@ -54,6 +55,7 @@ TRAIT_BOOLS = [
     "cantAttackLeader",
     "cantBeDestroyedByAbilities",
     "cantBePlayed",
+    "onlySelectable",
 ]
 
 EVENTS = [
@@ -700,6 +702,7 @@ def effect_schema():
                     required=["printed", "effects"],
                 ),
             },
+            "wrap": {"type": "boolean"},
         }, ["steps"]),
     ]
     return {"oneOf": effects}

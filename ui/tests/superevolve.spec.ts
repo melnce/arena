@@ -116,7 +116,7 @@ test("sweep: every Super-Evolve catalog card stays one keyword line", async ({ p
   expect(
     cards.length,
     "Super-Evolve: Reduce their costs by 1. Super-Evolve: Select an allied Golem follower on the field and give it Storm.",
-  ).toBe(72);
+  ).toBe(73);
 
   const tip = page.locator("#cardTooltip");
   for (const row of cards) {

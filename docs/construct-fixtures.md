@@ -117,6 +117,7 @@ Coverage is enforced by `python3 tools/constructs.py --check` (all families).
 | `op_repeat_times_amount` | effect | `construct_op_repeat_times_amount` | `engine/tests/constructs_effects.rs` |
 | `op_if_else` | effect | `construct_op_if_else` | `engine/tests/constructs_effects.rs` |
 | `op_sequence_steps` | effect | `construct_op_sequence_steps` | `engine/tests/constructs_effects.rs` |
+| `op_sequence_wrap` | effect | `construct_op_sequence_wrap` | `engine/tests/constructs_effects.rs` |
 | `op_select_as` | effect | `construct_op_select_as` | `engine/tests/constructs_effects.rs` |
 | `op_as` | effect | `construct_op_as` | `engine/tests/constructs_effects.rs` |
 | `op_when` | effect | `construct_op_when` | `engine/tests/constructs_effects.rs` |

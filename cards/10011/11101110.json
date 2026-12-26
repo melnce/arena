@@ -1,0 +1,31 @@
+{
+  "id": "11101110",
+  "name": "Delivery Goblin Mage",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 3,
+  "text": "Last Words: Draw a 2-cost follower.",
+  "attack": 2,
+  "defense": 2,
+  "abilities": [
+    {
+      "on": "lastWords",
+      "printed": "Last Words: Draw a 2-cost follower.",
+      "effects": [
+        {
+          "printed": "Draw a 2-cost follower.",
+          "op": "draw",
+          "count": 1,
+          "filter": {
+            "kind": "follower",
+            "costEq": 2
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

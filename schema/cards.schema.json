@@ -45,7 +45,8 @@
         "mysteria",
         "officer",
         "pixie",
-        "puppetry"
+        "puppetry",
+        "snowman"
       ]
     },
     "Traits": {
@@ -92,6 +93,9 @@
           "type": "boolean"
         },
         "cantBePlayed": {
+          "type": "boolean"
+        },
+        "onlySelectable": {
           "type": "boolean"
         },
         "attacksPerTurn": {
@@ -262,6 +266,7 @@
             "cantAttackLeader",
             "cantBeDestroyedByAbilities",
             "cantBePlayed",
+            "onlySelectable",
             "attacksPerTurn",
             "damageCap"
           ]
@@ -2878,6 +2883,9 @@
                   "effects"
                 ]
               }
+            },
+            "wrap": {
+              "type": "boolean"
             }
           },
           "required": [
