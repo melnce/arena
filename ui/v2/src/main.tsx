@@ -13,6 +13,7 @@ import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
 import { bindHotkeys } from "./input/hotkeys.ts";
 import { bindPointer } from "./input/pointer.ts";
+import { keepScreenOn } from "./lib/screen-on.ts";
 import { App } from "./view/App.tsx";
 import { createScreen, type App as AppHandles } from "./view/context.ts";
 import { Stage } from "./view/stage.tsx";
@@ -21,6 +22,7 @@ import "./styles/index.css";
 async function boot(root: HTMLElement): Promise<void> {
   initCaptures();
   installAudioUnlock();
+  keepScreenOn();
   await init();
   await loadCatalog();
   await loadDecks();

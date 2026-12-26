@@ -7,6 +7,10 @@ address of this client, lead to `/` (`vercel.json`).
 
 "Add to home screen" works on both (`ui/public/manifest.webmanifest`, `ui/public/old.webmanifest`).
 
+The screen stays on for as long as the arena is in front (`lib/screen-on.ts`); otherwise a tablet goes dark while
+the bot thinks or a review runs. A browser may refuse, for example when the battery is low. Then the next touch
+asks again.
+
 ## Why it was written from scratch
 
 The old client cannot be restyled without breaking it: its two main files read 76 element ids across
@@ -19,7 +23,7 @@ Each layer knows only the ones above it in this list.
 
 | Folder (`ui/v2/src`) | Holds | Rule |
 |---|---|---|
-| `lib/` | a 30-line store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment) | no game words |
+| `lib/` | a 30-line store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
 | `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was | pure functions, no page access |
 | `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), settings, decks, positions, review, the PC bot server | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
@@ -155,15 +159,15 @@ whatever the tap has just opened.
 
 ## Tests
 
-`ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the
-way to one of its decisions and back, `v2-record` what goes up into the game record. `v2-scene` holds what is
-read from the events against the engine over whole matches, `v2-log` the names in the log, its scrolling and
-reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then what you
-can do meanwhile. `v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations
-on, and compares the position with the engine after every move. The others run without animations (`openTable`).
-`v2-match` also lays out the fullest table the rules allow on eight screens, from a small upright phone to a
-wide desktop, and names anything that leaves the screen or covers something else.
-`window.__arena2` (`app/debug.ts`) is the hook they use.
+`ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to
+one of its decisions and back, `v2-record` what goes up into the game record, `v2-screen-on` that the screen
+stays on. `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the
+names in the log, its scrolling and reading. `v2-playback` watches a whole match move by move and checks that
+nothing stays behind, then what you can do meanwhile. `v2-play` plays whole matches with real mouse and touch
+input at four screen sizes, animations on, and compares the position with the engine after every move. The
+others run without animations (`openTable`). `v2-match` also lays out the fullest table the rules allow on eight
+screens, from a small upright phone to a wide desktop, and names anything that leaves the screen or covers
+something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
 
 ## Not carried over
 
