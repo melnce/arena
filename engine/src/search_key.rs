@@ -2,9 +2,7 @@
 //! hand-rolled canonical walk of `State` except the RNG. Stable across
 //! runs of the same binary. `search_key_id` is an identity key only.
 
-use crate::card::{
-    Ability, Amount, CardId, CardSource, Condition, Effect, Traits, TriggerTag, Until, VarKey,
-};
+use crate::card::{Ability, CardId, Effect, Traits, TriggerTag, Until, VarKey};
 use crate::shared::CanonicalBytes;
 use crate::state::{
     BoundRef, CardInstance, ChoiceNode, CrestInstance, DestroyedRecord, InstanceFlags, LeaderMod,
@@ -945,7 +943,7 @@ fn hash_work(w: &mut Writer, state: &State, frame: &WorkFrame) {
             w.bool(*e40);
         }
         WorkFrame::Aftermath(a) => {
-            w.debug(a);
+            hash_debug_omitting_add_to_hand_player_none(w, a);
         }
     }
 }
@@ -1115,37 +1113,83 @@ fn hash_pending_play_choices(w: &mut Writer, state: &State, p: &PendingPlayChoic
     }
 }
 
-/// `PlayPickStep` hashes effects via `Debug`. `AddToHand.player` must not
-/// appear at `None` or 90074320 (choose copy into hand) moves the search key.
+/// `PlayPickStep` (and Aftermath that Debug-walks queued effects) hash via
+/// `fmt::Debug`. `AddToHand.player` must not appear at `None` or Depths of the
+/// Eld Axe `90074320` — a `Seq` whose nested `addToHand` has `pick: choose` —
+/// moves the search key. Strip it from every `AddToHand { … }` block, including
+/// nested ones; leave `Draw.player: None` (historical) alone.
 fn hash_play_pick_effect(w: &mut Writer, e: &Effect) {
-    match e {
-        Effect::AddToHand {
-            printed,
-            as_bind,
-            when,
-            card,
-            count,
-            player: None,
-        } => {
-            #[derive(Debug)]
-            #[allow(dead_code)]
-            struct AddToHand<'a> {
-                printed: &'a Option<String>,
-                as_bind: &'a Option<String>,
-                when: &'a Option<Box<Condition>>,
-                card: &'a CardSource,
-                count: &'a Amount,
-            }
-            w.debug(&AddToHand {
-                printed,
-                as_bind,
-                when,
-                card,
-                count,
-            });
+    hash_debug_omitting_add_to_hand_player_none(w, e);
+}
+
+fn hash_debug_omitting_add_to_hand_player_none<T: std::fmt::Debug + ?Sized>(w: &mut Writer, v: &T) {
+    let raw = format!("{v:?}");
+    let stripped = omit_add_to_hand_player_none(&raw);
+    w.str(&stripped);
+}
+
+fn omit_add_to_hand_player_none(s: &str) -> String {
+    const START: &str = "AddToHand {";
+    const TRAIL: &str = ", player: None";
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while let Some(rel) = s[i..].find(START) {
+        let start = i + rel;
+        out.push_str(&s[i..start]);
+        let open = start + START.len() - 1;
+        let Some(close) = matching_debug_brace(s, open) else {
+            out.push_str(&s[start..]);
+            return out;
+        };
+        let block = &s[start..=close];
+        if let Some(head) = block
+            .strip_suffix('}')
+            .map(str::trim_end)
+            .and_then(|b| b.strip_suffix(TRAIL))
+        {
+            out.push_str(head.trim_end());
+            out.push_str(" }");
+        } else {
+            out.push_str(block);
         }
-        _ => w.debug(e),
+        i = close + 1;
     }
+    out.push_str(&s[i..]);
+    out
+}
+
+fn matching_debug_brace(s: &str, open: usize) -> Option<usize> {
+    let bytes = s.as_bytes();
+    let mut depth = 0usize;
+    let mut in_str = false;
+    let mut k = open;
+    while k < bytes.len() {
+        let c = bytes[k];
+        if in_str {
+            if c == b'\\' {
+                k = k.saturating_add(2);
+                continue;
+            }
+            if c == b'"' {
+                in_str = false;
+            }
+            k += 1;
+            continue;
+        }
+        match c {
+            b'"' => in_str = true,
+            b'{' => depth += 1,
+            b'}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(k);
+                }
+            }
+            _ => {}
+        }
+        k += 1;
+    }
+    None
 }
 
 fn hash_bound(w: &mut Writer, r: &BoundRef) {
@@ -1180,5 +1224,34 @@ fn hash_bound(w: &mut Writer, r: &BoundRef) {
             w.u8(4);
             w.card(*id);
         }
+    }
+}
+
+#[cfg(test)]
+mod omit_player_none_tests {
+    use super::omit_add_to_hand_player_none;
+
+    #[test]
+    fn strips_nested_add_to_hand_keeps_draw() {
+        let seq = "Seq { printed: None, as_bind: None, when: None, effects: [AddToHand { printed: None, as_bind: Some(\"c\"), when: None, card: Named(\"90074320\"), count: Const(1), player: None }, Draw { printed: None, as_bind: None, when: None, count: Const(1), filter: None, distinct_names: None, player: None }] }";
+        let got = omit_add_to_hand_player_none(seq);
+        assert!(
+            !got.contains("AddToHand { printed: None, as_bind: Some(\"c\"), when: None, card: Named(\"90074320\"), count: Const(1), player: None }"),
+            "AddToHand.player None must drop: {got}"
+        );
+        assert!(
+            got.contains("AddToHand { printed: None, as_bind: Some(\"c\"), when: None, card: Named(\"90074320\"), count: Const(1) }"),
+            "AddToHand without player: {got}"
+        );
+        assert!(
+            got.contains("Draw { printed: None, as_bind: None, when: None, count: Const(1), filter: None, distinct_names: None, player: None }"),
+            "Draw.player None stays: {got}"
+        );
+    }
+
+    #[test]
+    fn keeps_add_to_hand_player_some() {
+        let s = "AddToHand { printed: None, as_bind: None, when: None, card: Named(\"11121110\"), count: Const(1), player: Some(Opponent) }";
+        assert_eq!(omit_add_to_hand_player_none(s), s);
     }
 }

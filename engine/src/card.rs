@@ -478,8 +478,9 @@ pub struct Traits {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub damage_cap: Option<i32>,
     /// Opponent must select this card for abilities while it is a legal choice
-    /// (Lloyd `90074120`). Default `None` is omitted from JSON so search keys
-    /// of cards without the trait stay bit-identical.
+    /// (Lloyd `90074120`). Default `None` is omitted from JSON and from `Debug`
+    /// so PlayPickStep search keys of GrantTraits without the trait stay
+    /// bit-identical (same trap as Filter `same_name_as` / `has_fuse`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only_selectable: Option<bool>,
 }
@@ -2127,14 +2128,19 @@ impl fmt::Debug for Effect {
                 when,
                 card,
                 count,
-            } => f
-                .debug_struct("AddToHand")
-                .field("printed", printed)
-                .field("as_bind", as_bind)
-                .field("when", when)
-                .field("card", card)
-                .field("count", count)
-                .finish(),
+                player,
+            } => {
+                let mut ds = f.debug_struct("AddToHand");
+                ds.field("printed", printed)
+                    .field("as_bind", as_bind)
+                    .field("when", when)
+                    .field("card", card)
+                    .field("count", count);
+                if player.is_some() {
+                    ds.field("player", player);
+                }
+                ds.finish()
+            }
             Effect::Draw {
                 printed,
                 as_bind,
@@ -2210,6 +2216,20 @@ impl fmt::Debug for Effect {
                 .field("select", select)
                 .field("traits", traits)
                 .field("until", until)
+                .finish(),
+            Effect::GrantTribes {
+                printed,
+                as_bind,
+                when,
+                select,
+                tribes,
+            } => f
+                .debug_struct("GrantTribes")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("tribes", tribes)
                 .finish(),
             Effect::RemoveTraits {
                 printed,
