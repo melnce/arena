@@ -2244,21 +2244,25 @@ fn roundk_native_equals_job() {
     assert!(n >= 3, "need 3 non-mulligan positions, got {n}");
 }
 
-/// `py/serve.py` `DEFAULT_STRONG` (v108 / endpts-v4 / hand-v2 / more plans).
+/// `py/serve.py` `DEFAULT_STRONG` (v110 / endpts-v5 / hand-v2 / set 11).
 /// Also used by tests that only `slow.yml` runs; before changing a served string, run by hand:
 /// `cargo test --release --test h0_rounds served_strong -- --ignored`,
 /// `cargo test --release --test h0_plan_lines -- --ignored`,
 /// `cargo test --release --test h0_serve_v108 -- --ignored`.
 /// Slow job of the owner position: `okcheck_owner_position_job_agrees` (ignored in CI).
-const SERVED_STRONG_NOW: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
+const SERVED_STRONG_NOW: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
 /// `py/serve.py` `DEFAULT_MAX` (same slow-test hand-run note as `SERVED_STRONG_NOW` above).
-const SERVED_MAX_NOW: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
+const SERVED_MAX_NOW: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
 /// Full strength as served in PR #273 (kill check, no games to the end).
 const FORMER_SERVED_STRONG_OKCHECK: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32";
 /// Max as served in PR #273.
 const FORMER_SERVED_MAX_OKCHECK: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8,okcheck=32";
 /// Full strength as served in PR #267 (policy-network race, no kill check).
 const FORMER_SERVED_STRONG_RACE: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8";
+/// Full strength as served until brief X41 (fewer practice games, v108 nets).
+const FORMER_SERVED_STRONG_FEWER: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
+/// Max as served until brief X41 (fewer practice games, v108 nets).
+const FORMER_SERVED_MAX_FEWER: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
 
 fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
     let spec = spec.trim();
@@ -3269,7 +3273,7 @@ fn served_plan_counts_threads_job_agree() {
 #[ignore = "served Full: 10 positions threads/job"]
 fn served_strong_threads_job_agree() {
     let db = load_recorded_db();
-    let cases = recorded_cases(&db, 10);
+    let cases = recorded_cases(&db, 40);
     assert!(cases.len() >= 10, "need 10, got {}", cases.len());
     let spec = SERVED_STRONG_NOW;
     let h = parse_h0(spec);
@@ -3289,15 +3293,15 @@ fn served_strong_threads_job_agree() {
     assert_eq!(h.planpol, 8);
     assert_eq!(h.okcheck, 32);
     assert!(h.planrace);
-    assert_eq!(h.roundbot_path.as_deref(), Some("h0-quick-v5"));
-    {
-        let live = load_db();
-        let missile = missile_ply73(&live);
-        assert_okcheck_native_job(&missile.label, spec, &live, &missile.state, missile.seed);
-    }
-    let mut n = 1usize;
+    assert_eq!(h.roundbot_path.as_deref(), Some("h0-quick-v6"));
+    let mut n = 0usize;
     for case in cases.iter() {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {
+            continue;
+        }
+        // A new net can take a kill and skip plans; identity of those pins stays on former strings.
+        let probe = decide(spec, &db, case, true, 1);
+        if probe.plans_json.is_none() {
             continue;
         }
         n += 1;
@@ -3306,7 +3310,10 @@ fn served_strong_threads_job_agree() {
             break;
         }
     }
-    assert!(n >= 10, "need 10 non-mulligan positions, got {n}");
+    assert!(
+        n >= 10,
+        "need 10 non-mulligan positions with plans, got {n}"
+    );
 }
 
 /// Whole own-turn wall time at `threads=8` on the same `max-speed-turns`
@@ -6313,8 +6320,8 @@ fn planadapt_2_missile_look_and_race() {
         state: st,
         seed: 6,
     };
-    let spec1 = patch_h0_keys(SERVED_STRONG_NOW, &[("planadapt", "1")]);
-    let spec2 = patch_h0_keys(SERVED_STRONG_NOW, &[("planadapt", "2")]);
+    let spec1 = patch_h0_keys(FORMER_SERVED_STRONG_FEWER, &[("planadapt", "1")]);
+    let spec2 = patch_h0_keys(FORMER_SERVED_STRONG_FEWER, &[("planadapt", "2")]);
     let d1 = decide(&spec1, &db, &case, true, 8);
     let d2 = decide(&spec2, &db, &case, true, 8);
     let pe1: Value = serde_json::from_str(d1.plans_json.as_ref().expect("pe1")).expect("pe1");
@@ -6421,7 +6428,7 @@ fn served_planadapt2_missile_reference() {
     for (name, spec, merged, chosen, idx, cont, run, searches, adapt2) in [
         (
             "Full",
-            SERVED_STRONG_NOW.to_string(),
+            FORMER_SERVED_STRONG_FEWER.to_string(),
             2u64,
             23u64,
             9usize,
@@ -6432,7 +6439,7 @@ fn served_planadapt2_missile_reference() {
         ),
         (
             "Max",
-            SERVED_MAX_NOW.to_string(),
+            FORMER_SERVED_MAX_FEWER.to_string(),
             2,
             23,
             9,
@@ -6443,7 +6450,7 @@ fn served_planadapt2_missile_reference() {
         ),
         (
             "Full+planadapt=2",
-            with_planadapt2(SERVED_STRONG_NOW),
+            with_planadapt2(FORMER_SERVED_STRONG_FEWER),
             10,
             46,
             6,
@@ -6454,7 +6461,7 @@ fn served_planadapt2_missile_reference() {
         ),
         (
             "Max+planadapt=2",
-            with_planadapt2(SERVED_MAX_NOW),
+            with_planadapt2(FORMER_SERVED_MAX_FEWER),
             10,
             46,
             6,

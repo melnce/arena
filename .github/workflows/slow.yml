@@ -239,6 +239,11 @@ jobs:
             filter: ""
             ignored: true
             timeout: 90
+          - suite: h0_serve_v110
+            test: h0_serve_v110
+            filter: ""
+            ignored: true
+            timeout: 90
           - suite: h0_serve_strong
             test: h0_rounds
             filter: served_strong_threads_job_agree

@@ -597,8 +597,8 @@ quick with homemade lists 60 % (1.0), with Aggro Dragon 49 % and Crystal Rune 47
 
 sha256 `e3fe7ff49105b84b3203417a78ed6c8188bcb9f107e1618d46d0f07950b7d37b`
 
-Reach it with `net=h0-value-v108`. `py/serve.py`'s defaults and the browser's Full-strength bot score
-their lines with it since brief X24.
+Reach it with `net=h0-value-v108`. `py/serve.py`'s defaults and the browser's Full-strength bot scored
+their lines with it from brief X24 until brief X41 ([`h0-value-v110`](#h0-value-v110) since).
 
 # `h0-own-v2`
 
@@ -628,7 +628,7 @@ Same 184 800 World Grand Prix games and training recipe as [`h0-value-v108`](#h0
 sha256 `d155cdc97818db7983e14f77acd3d00ffd4f7fbedc8a37c3ce16b30e3f9762ce`
 
 Reach it with `net=h0-own-v3` (embedded like `h0-own-v1`). `h0-endpts-v4` and `h0-endpts-quick-v3`
-name `own_net=h0-own-v3`.
+named `own_net=h0-own-v3` from brief X24 until brief X41 ([`h0-own-v4`](#h0-own-v4) since).
 
 # `h0-order-v53`
 
@@ -688,7 +688,8 @@ bot's own turn only.
 sha256 `fdba85d155738881310d714c24ef987cc253fe21fc6d31ca08066d21600ba346`
 
 Reach it with `order=h0-order-v59` (embedded like `h0-order-v53`). `py/serve.py`'s defaults and the browser's
-Full-strength bot use `order=h0-order-v59,oorder=h0-order-v59,osteps=12` since brief ZL (`oorder=h0-order-v53` before that, since brief YA).
+Full-strength bot used `order=h0-order-v59,oorder=h0-order-v59,osteps=12` from brief ZL until brief X41
+([`h0-order-v60`](#h0-order-v60) since; `oorder=h0-order-v53` before that, since brief YA).
 
 # `mulligan-v1`
 
@@ -780,7 +781,7 @@ Mulligan scores of a `wgp-*` hand are `Some`; v2 returns `None` for those lists.
 sha256 `08e8c84372f6e14b73d81386b6deed45efab1dd075beb47dd786cdba9903f8e1`
 
 Reach it with `mull=leaf,mullcards=h0-mullcards-v3`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX`
-since brief X24.
+from brief X24 until brief X41 ([`h0-mullcards-v4`](#h0-mullcards-v4) since).
 
 ## Rule
 
@@ -836,7 +837,8 @@ networks and are zero now.
 
 sha256 `a2d8b7b30f5d0301e05c8a492ad7b51461fab5463717c6c04ed30ffdfdc9aca0`
 
-Reach it with `endpts=h0-endpts-v4`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X24.
+Reach it with `endpts=h0-endpts-v4`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` from brief X24 until
+brief X41 ([`h0-endpts-v5`](#h0-endpts-v5) since).
 
 # `h0-endpts-quick-v2`
 
@@ -859,7 +861,8 @@ network and the value network half and half. Copied byte-for-byte from
 
 sha256 `9cf74426a98cc285da6f72e913c148c666ab67f6f0da6ba2736f95dac56980a0`
 
-Reach it with `endpts=h0-endpts-quick-v3`. Named by the built-in `h0-quick-v3` bot since brief X24.
+Reach it with `endpts=h0-endpts-quick-v3`. Named by the built-in `h0-quick-v3` bot from brief X24 until
+brief X41 ([`h0-endpts-quick-v4`](#h0-endpts-quick-v4) since).
 
 ## Rule
 
@@ -915,5 +918,117 @@ load.
 sha256 `0d8908b1104aa283f8a3430f1f924110483c6aac810e084a93b2db8876723620`
 
 Reach it with `pnet=h0-policy-v1`. Named by the built-in `h0-quick-v5` bot
-(and the served Full strength and Max nested `roundbot` / `planbot`) since
-brief X36.
+(and the served Full strength and Max nested `roundbot` / `planbot`) from
+brief X36 until brief X41 ([`h0-policy-v2`](#h0-policy-v2) since).
+
+# `h0-value-v110`
+
+The `h0-value-v110` value model (the leaf) — `arch: residual` on encoding 3, the same architecture as
+[`h0-value-v108`](#h0-value-v108), with 739 card names instead of 651. Copied byte-for-byte from
+`results/endpts/h0-value-v110.json`.
+
+## Provenance
+
+Date 2026-12-26. Practice games on the engine of set 11: both sides played by the quick bot with
+1 500 search steps, decks drawn from 849 lists that players published on the official deck portal
+between 2026-12-24 and 2026-12-26 (37 deck types, weights near their shares), 35 % of the sides with
+1 to 6 other copies. Three generations: 74 000 games with their 2.6 million turn ends.
+
+`h0-value-v110` (side to move) and [`h0-own-v4`](#h0-own-v4) (own side after the turn) were trained
+together from `h0-value-v108` and `h0-own-v3`; the 88 new names started from the printed text of the
+cards; target of a position = a mixture (lambda 0.7) of what both networks say about the later turn
+ends of the same game and the result; levels per deck type and per card in the list were taken out
+during training and are not part of the files. Squared error of the win probability on one game in
+six that was held out: .16857 (own side) and .16704 (side to move).
+
+sha256 `2f96991ca0ddc3077fca5732ab65fd140a0a8da7f70646a0b885c7589c3c13b3`
+
+Reach it with `net=h0-value-v110`. `py/serve.py`'s defaults and the browser's Full-strength bot score
+their lines with it since brief X41.
+
+# `h0-own-v4`
+
+The `h0-own-v4` own-side endpts leaf (`net=` / `mix.own_net=`). Same residual architecture as
+`h0-own-v3`, with 739 card names. Copied byte-for-byte from `results/endpts/h0-own-v4.json`.
+
+## Provenance
+
+Same 74 000 set-11 practice games and training recipe as [`h0-value-v110`](#h0-value-v110).
+
+sha256 `afa084353be3153b6445f87a45bd9ab919be38b999c3bd05b65dbf30233f2a86`
+
+Reach it with `net=h0-own-v4` (embedded like `h0-own-v1`). `h0-endpts-v5` and `h0-endpts-quick-v4`
+name `own_net=h0-own-v4`.
+
+# `h0-order-v60`
+
+The `h0-order-v60` move-ordering model — `arch: residual` on encoding 3 in the form of
+[`h0-order-v59`](#h0-order-v59), with 739 card names (v59 knows 245). Copied byte-for-byte from
+`results/endpts/h0-order-v60.json`. Used only where search ranks one-step values; line scores still
+use the built-in value leaf.
+
+## Provenance
+
+Started from `h0-order-v59` (converted to the reading frame of 739 names, unknown names from cards of
+the same kind and cost), trained on 186 000 decisions of the practice games and 74 000 of the race
+bot with a softmax over the different next positions; the move that the race bot chose is among the
+first four in 93 % of the held-out decisions. With the beam search as main search, the race bot with
+this file wins 52.8 % of the games (721 pairs) against the same bot with v59.
+
+sha256 `3f859d251db8fd9de6dbb0ab827fb8c4ac982da25d66950c88470eb94973e274`
+
+Reach it with `order=h0-order-v60`. `py/serve.py`'s defaults and the browser's Full-strength bot use
+`order=h0-order-v60,oorder=h0-order-v60` since brief X41.
+
+# `h0-mullcards-v4`
+
+Card-level opening-mulligan weights (engine format version 1, `kind` `mullcards`). Opening-hand
+values for the 24 `s11-*` lists of the menu, and only for them. Copied byte-for-byte from
+`results/endpts/h0-mullcards-v4.json`. Mulligan scores of an `s11-*` hand are `Some`; v3 returns
+`None` for those lists.
+
+## Provenance
+
+178 400 opening hands of the practice games of 2026-12-26, one ridge per deck type, target = result
+minus the word of `h0-value-v110` on the hand (weight 1).
+
+sha256 `255e43a24fed2f08f427d13ca4d94f2a5cc285ac77157f5c888d19ef4359430f`
+
+Reach it with `mull=leaf,mullcards=h0-mullcards-v4`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX`
+since brief X41.
+
+# `h0-endpts-v5`
+
+Measured points for the position at the end of the bot's own turn (engine format version 1, `kind`
+`endpts`). Copied byte-for-byte from `results/endpts/h0-endpts-v5.json`. `mix.own_net` is
+`h0-own-v4`.
+
+sha256 `f8cc4801554b48bfd13dbff053fe40f1143a3be824fd7285dfe4561d31dd7aa1`
+
+Reach it with `endpts=h0-endpts-v5`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X41.
+
+# `h0-endpts-quick-v4`
+
+Quick-bot endpts table (engine format version 1, `kind` `endpts`). The `h0-quick-v6` counterpart of
+[`h0-endpts-v5`](#h0-endpts-v5): `mix.own_net` = `h0-own-v4`. Copied byte-for-byte from
+`results/endpts/h0-endpts-quick-v4.json`.
+
+sha256 `e1c2aa6d5e7ac737f5b8b77429c17409ec2c8f4c467384918c180c628b42ba7d`
+
+Reach it with `endpts=h0-endpts-quick-v4`. Named by the built-in `h0-quick-v6` bot since brief X41.
+
+# `h0-policy-v2`
+
+The `h0-policy-v2` policy network (`pnet=h0-policy-v2`) — the same architecture as
+[`h0-policy-v1`](#h0-policy-v1), with 739 card names. Copied byte-for-byte from
+`results/endpts/h0-policy-v2.json`.
+
+## Provenance
+
+`h0-policy-v1` plus the 88 names, trained on 2.8 million decisions of the practice games and of 920
+games of the small race bot; first choice right in 63 % of the held-out decisions.
+
+sha256 `197e09b2a36bbc1d957167aee66431fb0718a3b403a05509aedd6d98fab8ad4f`
+
+Reach it with `pnet=h0-policy-v2`. Named by the built-in `h0-quick-v6` bot (and the served Full
+strength and Max nested `roundbot` / `planbot`) since brief X41.
