@@ -25,6 +25,7 @@ Coverage is enforced by `python3 tools/constructs.py --check` (all families).
 | `op_addToDeck` | effect | `construct_op_addToDeck` | `engine/tests/constructs_effects.rs` |
 | `op_evolve` | effect | `construct_op_evolve` | `engine/tests/constructs_effects.rs` |
 | `op_grantTraits` | effect | `construct_op_grantTraits` | `engine/tests/constructs_effects.rs` |
+| `op_grantTribes` | effect | `construct_op_grantTribes` | `engine/tests/set11_rune.rs` |
 | `op_removeTraits` | effect | `construct_op_removeTraits` | `engine/tests/constructs_effects.rs` |
 | `op_grantAbility` | effect | `construct_op_grantAbility` | `engine/tests/constructs_effects.rs` |
 | `op_removeAbilities` | effect | `construct_op_removeAbilities` | `engine/tests/constructs_effects.rs` |
@@ -56,6 +57,7 @@ Coverage is enforced by `python3 tools/constructs.py --check` (all families).
 | `op_draw_filter` | effect | `construct_op_draw_filter` | `engine/tests/constructs_effects.rs` |
 | `op_draw_distinctNames` | effect | `construct_op_draw_distinctNames` | `engine/tests/constructs_effects.rs` |
 | `op_draw_player_opponent` | effect | `construct_op_draw_player_opponent` | `engine/tests/constructs_effects.rs` |
+| `op_addToHand_player_opponent` | effect | `construct_op_addToHand_player_opponent` | `engine/tests/set11_sword.rs` |
 | `op_ep_action_gain` | effect | `construct_op_ep_action_gain` | `engine/tests/constructs_effects.rs` |
 | `op_ep_action_spend` | effect | `construct_op_ep_action_spend` | `engine/tests/constructs_effects.rs` |
 | `op_pp_action_gainMax` | effect | `construct_op_pp_action_gainMax` | `engine/tests/constructs_effects.rs` |
