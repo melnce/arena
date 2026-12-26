@@ -580,6 +580,7 @@ fn db_for_boundary_deaths(as_recorded: bool) -> &'static CardDb {
         let mut db = card_db().clone();
         db.as_recorded.turn_passes_before_boundary_deaths = true;
         db.as_recorded.rules_before_2026_12_24 = true;
+        db.as_recorded.oldest_copy_drawn = true;
         db
     })
 }

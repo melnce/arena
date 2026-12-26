@@ -374,6 +374,7 @@ fn crest_summons_replay_scripted() {
                     what: PickWhat::RandomCard,
                     among: p.among.clone(),
                     chose: PickChose::Id(PAD.to_string()),
+                    copy: None,
                 }
             } else {
                 p.clone()

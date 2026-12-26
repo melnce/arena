@@ -78,7 +78,7 @@ struct State {
 
 No object identity is load-bearing. `clone()` is a deep copy of a few `Vec`s. Per-instance data lives on `CardInstance`.
 
-**Deck.** A draw is a uniform random pick from the multiset, never "the top card". Cards returned to deck keep modifiers (official Q&A, Way of the Maid `10021310`).
+**Deck.** A draw is a uniform random pick from the multiset, never "the top card". Every copy is as likely as any other (E55), including copies that differ (Daria putting back a Spellboosted Tetra & Ladica; Moelle putting back a printed follower while the deck copies carry Crest: Thestae +1/+1). Of copies that are equal in everything that matters for a card in the deck, a draw and `randomFrom` take the first one. A random search takes the rolled copy itself; the log names its place among the copies of that id when an older copy differs. Cards returned to deck keep modifiers (official Q&A, Way of the Maid `10021310`).
 
 ## RNG
 
@@ -114,7 +114,7 @@ next():
 
 `gen_range(n)` (n > 0) uses rejection sampling on the high 32 bits of `next()` so the distribution is uniform. A clone is a complete fork; a replay from a clone is bit-identical.
 
-`ScriptedRng` consumes the trace's `rng` array **by outcome**. Each game-level decision (`draw`, `random_target`, `random_card`, `random_unused`, `random_split`, `coin`, `reanimate`, `multiset_pick`) matches `chose` against the current candidate list; a miss is `OraclePickNotLegal`. For `random_target`, candidates are labeled by surviving-board index (E36); a raw field slot is accepted as an alias when that label is not already taken. The live generator is not advanced in scripted mode. Entries with `"what":"raw"` (old-engine shuffles) are ignored before the array is fed to `ScriptedRng`.
+`ScriptedRng` consumes the trace's `rng` array **by outcome**. Each game-level decision (`draw`, `random_target`, `random_card`, `random_unused`, `random_split`, `coin`, `reanimate`, `multiset_pick`) matches `chose` against the current candidate list; a miss is `OraclePickNotLegal`. For a `draw` or `multiset_pick` among the deck, optional `copy` is the 0-based index among candidates of that id (E55); without `copy` the first matching `chose` is taken, so every older log means what it meant. A `copy` that does not exist is `OraclePickNotLegal`. For `random_target`, candidates are labeled by surviving-board index (E36); a raw field slot is accepted as an alias when that label is not already taken. The live generator is not advanced in scripted mode. Entries with `"what":"raw"` (old-engine shuffles) are ignored before the array is fed to `ScriptedRng`.
 
 Opening-hand draws are **not** `rng` picks. When `GameConfig.opening_hands` is set (replay of a header that carries `opening_hands`), `new_game` removes those card ids from the deck multisets in the listed draw order and does not roll. Live `arena-trace` still rolls the opening four, then writes them onto the header.
 
@@ -1184,7 +1184,7 @@ The WASM binary `include_str!`s every authored `cards/**/*.json` except `cards/o
 
 | Method | Returns | Notes |
 |---|---|---|
-| `new Game(seed, deckA, deckB, first, boundaryDeaths?)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"`; optional `boundaryDeaths` is `"rulebook"` (default) or `"as_recorded"` (recording switch: E47 and every rule from before the review of 2026-12-24). `clone()` keeps it. |
+| `new Game(seed, deckA, deckB, first, boundaryDeaths?)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"`; optional `boundaryDeaths` is `"rulebook"` (default) or `"as_recorded"` (recording switch: E47, every rule from before the review of 2026-12-24, and the pre-E55 oldest-copy draw). `clone()` keeps it. |
 | `boundaryDeaths()` | string | `"rulebook"` \| `"as_recorded"` |
 | `legal()` | string | JSON array of `NeutralAction`, same order as `legal_actions` |
 | `apply(action)` | string | JSON array of `Event`; throws a string naming the action and `legal` length on `Illegal` |
@@ -1407,7 +1407,7 @@ disables the cache. `arena.matchup` is unchanged.
 |---|---|
 | `arena.load_cards(root: str = "cards") -> CardDb` | Filesystem load, serde-validated. |
 | `arena.deck_fingerprint(deck: dict[str, int]) -> str` | Canonical deck fingerprint: distinct ids sorted ascending as `<id>x<count>`, joined with `,`. Same as the engine's `deck_fingerprint_counts`. |
-| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook", boundary_deaths="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). `boundary_deaths` is `"rulebook"` (default: 0-defense followers at a turn boundary die before the turn passes) or `"as_recorded"` (pre-fix turn-passes-then-settle, and every other rule from before the review of 2026-12-24, E48 to E54). `crest_order="as_recorded"` implies `boundary_deaths="as_recorded"`. Any other value raises `ValueError`. Inherited by `clone()` / `determinize()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flags). Invisible to `hash()`, `full()`, encodings, and explain records. |
+| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook", boundary_deaths="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). `boundary_deaths` is `"rulebook"` (default: 0-defense followers at a turn boundary die before the turn passes) or `"as_recorded"` (pre-fix turn-passes-then-settle, every other rule from before the review of 2026-12-24, E48 to E54, and the pre-E55 oldest-copy draw). `crest_order="as_recorded"` implies `boundary_deaths="as_recorded"`. Any other value raises `ValueError`. Inherited by `clone()` / `determinize()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flags). Invisible to `hash()`, `full()`, encodings, and explain records. |
 | `Game.crest_order` | Read-only `"rulebook"` \| `"as_recorded"`. |
 | `Game.boundary_deaths` | Read-only `"rulebook"` \| `"as_recorded"`. |
 | `Game.legal() -> list[dict]` | `NeutralAction` dicts, engine order. Identical `NeutralAction`s appear once (two equal copies of one card in a `choose {card}` choice are one action; a copy that differs has its own entry with `hand_pos`, E54), so positions in this list can differ from the engine's legal indices, the `legal_index` / `chosen_index` of explain records. |

@@ -36,6 +36,9 @@ pub struct AsRecorded {
     /// by abilities, keywords left after "remove all abilities", hand selections that ignored the
     /// card kind.
     pub rules_before_2026_12_24: bool,
+    /// Recordings from before E55 (26 December 2026): a draw of an id always took the oldest
+    /// copy in the deck. Default `false` is every copy equally likely.
+    pub oldest_copy_drawn: bool,
 }
 
 #[derive(Debug, Clone)]

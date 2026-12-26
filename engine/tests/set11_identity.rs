@@ -2,9 +2,11 @@
 //! and snapshot JSON on every ply of a frozen schedule of seeded random-legal games.
 //!
 //! Generated once on unmodified `main` (`ARENA_SET11_IDENTITY_WRITE=1`) under
-//! **today's rules** — no recording-time switches, no `oracle/cards-as-recorded`
-//! overlay. The 14 decks of pool `wgp` plus the 8 `engine/tests/fixtures/decks/set10-*.json`
-//! decks, both seats. Verification reads **only** `golden.json`.
+//! the rules of 24–26 December 2026: no E48–E54 recording switches, no
+//! `oracle/cards-as-recorded` overlay, and the pre-E55 oldest-copy draw
+//! (`oldest_copy_drawn`). The 14 decks of pool `wgp` plus the 8
+//! `engine/tests/fixtures/decks/set10-*.json` decks, both seats. Verification
+//! reads **only** `golden.json`.
 //!
 //! Walk/digest helpers are [`common::identity`] (same method as `set10_identity`).
 //! Release runtime target: < 60 s.
@@ -84,7 +86,7 @@ fn write_set11_golden(db: &arena_engine::CardDb) -> GoldenFile {
         BASE_SEED,
         format!(
             "ARENA_SET11_IDENTITY_WRITE=1 cargo test --release --test set11_identity -- --nocapture \
-             on unmodified main (today's rules, no overlay; pool \"wgp\" + set10-*.json fixtures; \
+             on unmodified main (pre-E55 oldest-copy draw, no overlay; pool \"wgp\" + set10-*.json fixtures; \
              freezes decks+seeds into {GOLDEN_REL})"
         ),
         "ARENA_SET11_IDENTITY_SHA",
@@ -93,8 +95,8 @@ fn write_set11_golden(db: &arena_engine::CardDb) -> GoldenFile {
 
 #[test]
 fn set11_identity_golden() {
-    // Today's rules: `load_db()` only — no recorded switches, no overlay.
-    let db = load_db();
+    // Frozen under the 24–26 December rules: E48–E54 as today, pre-E55 draw.
+    let db = with_oldest_copy_drawn(load_db());
     let path = golden_path();
     let write = std::env::var("ARENA_SET11_IDENTITY_WRITE")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
@@ -134,7 +136,7 @@ fn set11_identity_golden() {
     verify_golden(&db, &golden, GAMES_PER_DECK_SEAT, BASE_SEED);
     let elapsed = start.elapsed().as_secs_f64();
     eprintln!(
-        "set11_identity VERIFY ok (today's rules): {} decks, {} games (main_sha={}), elapsed={:.2}s",
+        "set11_identity VERIFY ok (oldest_copy_drawn): {} decks, {} games (main_sha={}), elapsed={:.2}s",
         golden.decks.len(),
         golden.games.len(),
         golden.main_sha,

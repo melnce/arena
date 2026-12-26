@@ -148,7 +148,8 @@ jobs:
       - name: set10 / set11 identity goldens
         # Bit-identical hashes/encodings/legal lists on frozen schedules.
         # set10: POOLS.json pool "all" under recording-time switches.
-        # set11: pool "wgp" + set10-*.json fixtures under today's rules.
+        # set11: pool "wgp" + set10-*.json fixtures under 24–26 Dec rules
+        # (E48–E54 as today, pre-E55 oldest-copy draw).
         run: cargo test --release --test set10_identity --test set11_identity -- --nocapture
 
       - name: meta-deck soak

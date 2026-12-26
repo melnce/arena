@@ -109,6 +109,7 @@ impl PyCardDb {
                     db.as_recorded.crest_countdown_before_start_triggers = true;
                     db.as_recorded.turn_passes_before_boundary_deaths = true;
                     db.as_recorded.rules_before_2026_12_24 = true;
+                    db.as_recorded.oldest_copy_drawn = true;
                     Arc::new(db)
                 })
                 .clone(),
@@ -118,6 +119,7 @@ impl PyCardDb {
                     let mut db = (*self.inner).clone();
                     db.as_recorded.turn_passes_before_boundary_deaths = true;
                     db.as_recorded.rules_before_2026_12_24 = true;
+                    db.as_recorded.oldest_copy_drawn = true;
                     Arc::new(db)
                 })
                 .clone(),

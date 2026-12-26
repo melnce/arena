@@ -20,7 +20,7 @@ use crate::search_key::same_content;
 use crate::side_resolve;
 use crate::state::{
     Aftermath, BoundRef, CardInstance, ChoiceNode, CrestInstance, DestroyedRecord, GameConfig,
-    LeaderMod, PendingChoice, PendingKind, PendingPlayChoices, Phase, PlayCapture,
+    InstanceFlags, LeaderMod, PendingChoice, PendingKind, PendingPlayChoices, Phase, PlayCapture,
     PlayCapturedTarget, PlayForm, PlayPickState, PlayPickStep, PlayerState, QueuedTrigger,
     SourceRef, State, TargetOpt, TempTraitGrant, TurnEnd, WorkFrame, CREST_CAP, DECK_SIZE,
     EVOLUTION_POINTS, FIELD_SIZE, HAND_LIMIT, PP_CAP,
@@ -136,7 +136,7 @@ pub fn new_game(db: &CardDb, cfg: GameConfig) -> Result<State, LoadError> {
     } else {
         for p in PlayerId::ALL {
             for _ in 0..4 {
-                let _ = draw_one(&mut state, p, None, &[], None).map_err(|e| {
+                let _ = draw_one(db, &mut state, p, None, &[], None).map_err(|e| {
                     LoadError::Unsupported(Unsupported {
                         card: "draw".into(),
                         construct: e.to_string(),
@@ -242,7 +242,206 @@ fn note_draw(db: &CardDb, state: &mut State, who: PlayerId, card: CardId) {
     raise_when(db, state, who, EventName::AllyDraw, subject.as_ref(), who);
 }
 
+/// Equal in everything that matters for a card in the deck (E55).
+/// `summoning_sick`, `spellboost_count`, and `skybound` (unless the card prints a
+/// Skybound Art) do not count; nor do `id` and `hand_since`.
+/// Every field is named so a later addition has to be placed here by hand.
+fn same_in_deck(a: &CardInstance, b: &CardInstance, compare_skybound: bool) -> bool {
+    let CardInstance {
+        id: _,
+        card,
+        cost,
+        base_cost,
+        attack,
+        defense,
+        max_defense,
+        evolved,
+        super_evolved,
+        traits,
+        granted,
+        granted_whens,
+        statics,
+        flags,
+        vars,
+        skybound,
+        countdown,
+        spellboost_count: _,
+        kind,
+        class,
+        once_used,
+        sequence_index,
+        temp_traits,
+        choose_used,
+        hand_since: _,
+        clue_count,
+    } = a;
+    let CardInstance {
+        id: _,
+        card: card_b,
+        cost: cost_b,
+        base_cost: base_cost_b,
+        attack: attack_b,
+        defense: defense_b,
+        max_defense: max_defense_b,
+        evolved: evolved_b,
+        super_evolved: super_evolved_b,
+        traits: traits_b,
+        granted: granted_b,
+        granted_whens: granted_whens_b,
+        statics: statics_b,
+        flags: flags_b,
+        vars: vars_b,
+        skybound: skybound_b,
+        countdown: countdown_b,
+        spellboost_count: _,
+        kind: kind_b,
+        class: class_b,
+        once_used: once_used_b,
+        sequence_index: sequence_index_b,
+        temp_traits: temp_traits_b,
+        choose_used: choose_used_b,
+        hand_since: _,
+        clue_count: clue_count_b,
+    } = b;
+    card == card_b
+        && cost == cost_b
+        && base_cost == base_cost_b
+        && attack == attack_b
+        && defense == defense_b
+        && max_defense == max_defense_b
+        && evolved == evolved_b
+        && super_evolved == super_evolved_b
+        && traits == traits_b
+        && granted == granted_b
+        && granted_whens == granted_whens_b
+        && statics == statics_b
+        && flags_same_in_deck(flags, flags_b)
+        && vars == vars_b
+        && (!compare_skybound || skybound == skybound_b)
+        && countdown == countdown_b
+        && kind == kind_b
+        && class == class_b
+        && once_used == once_used_b
+        && sequence_index == sequence_index_b
+        && temp_traits == temp_traits_b
+        && choose_used == choose_used_b
+        && clue_count == clue_count_b
+}
+
+fn flags_same_in_deck(a: &InstanceFlags, b: &InstanceFlags) -> bool {
+    let InstanceFlags {
+        was_fused,
+        fused_kinds,
+        ambush_active,
+        summoning_sick: _,
+        attacked_this_turn,
+        attacks_left,
+        engaged_this_turn,
+        fused_this_turn,
+        eot_attack,
+        eot_defense,
+        eot_cost,
+        enhanced,
+        temp_traits,
+    } = a;
+    let InstanceFlags {
+        was_fused: was_fused_b,
+        fused_kinds: fused_kinds_b,
+        ambush_active: ambush_active_b,
+        summoning_sick: _,
+        attacked_this_turn: attacked_this_turn_b,
+        attacks_left: attacks_left_b,
+        engaged_this_turn: engaged_this_turn_b,
+        fused_this_turn: fused_this_turn_b,
+        eot_attack: eot_attack_b,
+        eot_defense: eot_defense_b,
+        eot_cost: eot_cost_b,
+        enhanced: enhanced_b,
+        temp_traits: temp_traits_b,
+    } = b;
+    was_fused == was_fused_b
+        && fused_kinds == fused_kinds_b
+        && ambush_active == ambush_active_b
+        && attacked_this_turn == attacked_this_turn_b
+        && attacks_left == attacks_left_b
+        && engaged_this_turn == engaged_this_turn_b
+        && fused_this_turn == fused_this_turn_b
+        && eot_attack == eot_attack_b
+        && eot_defense == eot_defense_b
+        && eot_cost == eot_cost_b
+        && enhanced == enhanced_b
+        && temp_traits == temp_traits_b
+}
+
+/// The deck index a random pick of `picked` takes out: the first copy that is the same
+/// card. The recorded pick gets `copy` when copies of its id that differ stand before
+/// it (E55).
+fn copy_taken(
+    db: &CardDb,
+    state: &State,
+    who: PlayerId,
+    idxs: &[usize],
+    picked: usize,
+    emit: &mut [Pick],
+) -> usize {
+    let deck = &state.player(who).deck;
+    let card = deck[picked].card;
+    if db.as_recorded.oldest_copy_drawn {
+        return idxs
+            .iter()
+            .copied()
+            .find(|&i| deck[i].card == card)
+            .unwrap_or(picked);
+    }
+    let compare_sky = card_tracks_skybound(db, card);
+    let mut n = 0u8;
+    for &i in idxs.iter().filter(|&&i| deck[i].card == card) {
+        if i == picked || same_in_deck(&deck[i], &deck[picked], compare_sky) {
+            if n > 0 {
+                if let Some(p) = emit.last_mut() {
+                    p.copy = Some(n);
+                }
+            }
+            return i;
+        }
+        n = n.saturating_add(1);
+    }
+    picked
+}
+
+fn deck_inst<'a>(state: &'a State, t: &TargetOpt) -> Option<&'a CardInstance> {
+    match t {
+        TargetOpt::Deck { player, id } => state.player(*player).deck.iter().find(|c| c.id == *id),
+        _ => None,
+    }
+}
+
+/// A random search takes the rolled copy itself, as it always did. The recorded pick gets its
+/// place among the copies of its id when one that differs stands before it (E55).
+fn name_copy(db: &CardDb, state: &State, left: &[TargetOpt], picked: usize, emit: &mut [Pick]) {
+    let Some(taken) = deck_inst(state, &left[picked]) else {
+        return;
+    };
+    if db.as_recorded.oldest_copy_drawn {
+        return;
+    }
+    let compare_sky = card_tracks_skybound(db, taken.card);
+    let (mut n, mut differs) = (0u8, false);
+    for c in left[..picked].iter().filter_map(|t| deck_inst(state, t)) {
+        if c.card == taken.card {
+            n = n.saturating_add(1);
+            differs |= !same_in_deck(c, taken, compare_sky);
+        }
+    }
+    if differs {
+        if let Some(p) = emit.last_mut() {
+            p.copy = Some(n);
+        }
+    }
+}
+
 fn draw_one(
+    db: &CardDb,
     state: &mut State,
     who: PlayerId,
     filter: Option<&Filter>,
@@ -298,16 +497,9 @@ fn draw_one(
         .rng
         .pick_index_among_ids(PickWhat::Draw, among, &keys, &mut emit)
         .map_err(Illegal::OraclePickNotLegal)?;
+    let rolled = idxs[pick.min(idxs.len() - 1)];
+    let deck_i = copy_taken(db, state, who, &idxs, rolled, &mut emit);
     state.picks.extend(emit);
-    // Duplicate ids can carry different mods (Thestae deck +1/+1 vs a copy
-    // just returned). The recorded pick is the id; take the first matching
-    // copy so arena-trace → arena-replay agrees.
-    let chosen = state.player(who).deck[idxs[pick.min(idxs.len() - 1)]].card;
-    let deck_i = idxs
-        .iter()
-        .copied()
-        .find(|&i| state.player(who).deck[i].card == chosen)
-        .unwrap_or(idxs[pick.min(idxs.len() - 1)]);
     let mut inst = state.player_mut(who).deck.remove(deck_i);
     inst.flags.summoning_sick = false;
     let id = inst.card;
@@ -1259,7 +1451,7 @@ fn apply_mulligan(
     }
     state.player_mut(player).hand = keep.into();
     for _ in 0..returning.len() {
-        let _ = draw_one(state, player, None, &[], None)?;
+        let _ = draw_one(db, state, player, None, &[], None)?;
     }
     for inst in returning {
         state.player_mut(player).deck.push(inst);
@@ -3905,7 +4097,7 @@ fn run_aftermath(
             // readable (nothing else may see them as present).
             state.crest_step2_lost.clear();
             let who = state.active;
-            if let Some(out) = draw_one(state, who, None, &[], None)? {
+            if let Some(out) = draw_one(db, state, who, None, &[], None)? {
                 events.push(Event::Draw {
                     player: who,
                     card: out.card,
@@ -5723,7 +5915,7 @@ fn apply_effect(
             let mut exclude: Vec<CardId> = Vec::new();
             let mut drawn = Vec::new();
             for _ in 0..n {
-                if let Some(out) = draw_one(state, who, filter.as_ref(), &exclude, *order_by)? {
+                if let Some(out) = draw_one(db, state, who, filter.as_ref(), &exclude, *order_by)? {
                     if distinct_names == &Some(true) {
                         exclude.push(out.card);
                     }
@@ -7395,6 +7587,7 @@ fn random_split_counts(
         what: PickWhat::RandomSplit,
         among: None,
         chose: PickChose::Counts(counts.clone()),
+        copy: None,
     });
     Ok(counts)
 }
@@ -7514,6 +7707,7 @@ fn split_damage(
         what: PickWhat::RandomSplit,
         among: None,
         chose: crate::trace::PickChose::Counts(counts),
+        copy: None,
     });
     let _ = db;
     Ok(())
@@ -7685,13 +7879,9 @@ fn summon_source(
                 .rng
                 .pick_index_among(PickWhat::MultisetPick, Some("deck"), &keys, &mut emit)
                 .map_err(Illegal::OraclePickNotLegal)?;
+            let rolled = idxs[i.min(idxs.len() - 1)];
+            let pos = copy_taken(db, state, who, &idxs, rolled, &mut emit);
             state.picks.extend(emit);
-            let chosen = state.player(who).deck[idxs[i.min(idxs.len() - 1)]].card;
-            let pos = idxs
-                .iter()
-                .copied()
-                .find(|&j| state.player(who).deck[j].card == chosen)
-                .unwrap_or(idxs[i.min(idxs.len() - 1)]);
             let mut taken = state.player_mut(who).deck.remove(pos);
             state.note_public_removal(who, taken.card);
             taken.id = state.alloc_id();
@@ -8974,11 +9164,17 @@ fn resolve_select_rolling(
             if n <= 0 {
                 return Ok(Vec::new());
             }
-            random_pool_apply(state, cands, n as usize, p.pick == PoolPick::RandomDistinct)
+            random_pool_apply(
+                db,
+                state,
+                cands,
+                n as usize,
+                p.pick == PoolPick::RandomDistinct,
+            )
         }
         Selector::Pool(p) if p.pick == PoolPick::Highest || p.pick == PoolPick::Lowest => {
             let cands = pool_target_opts(db, state, controller, source, p);
-            pick_extremum(state, p, cands, p.pick == PoolPick::Highest)
+            pick_extremum(db, state, p, cands, p.pick == PoolPick::Highest)
         }
         _ => Ok(resolve_select(db, state, controller, source, sel)),
     }
@@ -10465,6 +10661,7 @@ fn extremum_without_roll(state: &State, p: &PoolSelector, cands: Vec<TargetOpt>)
 }
 
 fn pick_extremum(
+    db: &CardDb,
     state: &mut State,
     p: &PoolSelector,
     cands: Vec<TargetOpt>,
@@ -10486,11 +10683,11 @@ fn pick_extremum(
         // `count: 1` → one random among lowest (Bunnies of Desolation `90061140`).
         if let Some(c) = &p.count {
             let n = eval_amount_simple(c).max(0) as usize;
-            return random_pool_apply(state, tied, n, false);
+            return random_pool_apply(db, state, tied, n, false);
         }
         return Ok(tied);
     }
-    random_pool_apply(state, tied, 1, false)
+    random_pool_apply(db, state, tied, 1, false)
 }
 
 fn board_card_survives(c: &CardInstance) -> bool {
@@ -10544,6 +10741,7 @@ fn surviving_slot_key(
 }
 
 fn random_pool_apply(
+    db: &CardDb,
     state: &mut State,
     cands: Vec<TargetOpt>,
     n: usize,
@@ -10618,8 +10816,11 @@ fn random_pool_apply(
                 .pick_index(PickWhat::RandomTarget, &keys, &mut emit)
                 .map_err(Illegal::OraclePickNotLegal)?
         };
-        state.picks.extend(emit);
         let i = i.min(left.len() - 1);
+        if deck_search {
+            name_copy(db, state, &left, i, &mut emit);
+        }
+        state.picks.extend(emit);
         let picked = if distinct {
             left.remove(i)
         } else {

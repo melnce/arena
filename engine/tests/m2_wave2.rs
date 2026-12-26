@@ -303,11 +303,13 @@ fn obsidian_raven_second_random_skips_dead_survivor_index() {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: PickChose::Slot { slot: 1 },
+                copy: None,
             },
             Pick {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: PickChose::Slot { slot: 1 },
+                copy: None,
             },
         ],
         95,
@@ -597,41 +599,6 @@ fn reanimate_counts_as_enter_for_obsessed_test_subject() {
         (5, 5),
         "reanimate counted as an enter so 5 others have entered"
     );
-}
-
-#[test]
-fn return_to_deck_then_draw_takes_oldest_copy() {
-    // Two Great Harts: the deck copy is Thestae-buffed +1/+1; Moelle returns
-    // a printed copy (appended). Moelle's draw of that id takes the oldest.
-    let db = load_db();
-    let mut st = started(&db, 104);
-    let me = PlayerId::A;
-    let card = db.card(cid("10714120")).expect("hart");
-    let mut buffed = arena_engine::CardInstance::from_card(card, st.alloc_id());
-    buffed.attack += 1;
-    buffed.defense += 1;
-    buffed.max_defense += 1;
-    st.player_mut(me).deck.clear();
-    st.player_mut(me).deck.push(buffed);
-    st.player_mut(me).hand.clear();
-    put_hand(&db, &mut st, me, "10714120");
-    give_pp(&mut st, me, 1, 1);
-    play_id(&db, &mut st, me, MOELLE);
-    drain_choice(&db, &mut st);
-    let drew = st
-        .player(me)
-        .hand
-        .iter()
-        .find(|c| c.card.as_str() == "10714120")
-        .map(|c| c.attack);
-    assert_eq!(drew, Some(6), "draw of duplicate id takes the oldest copy");
-    let left = st
-        .player(me)
-        .deck
-        .iter()
-        .find(|c| c.card.as_str() == "10714120")
-        .map(|c| c.attack);
-    assert_eq!(left, Some(5), "returned printed copy stays in the deck");
 }
 
 #[test]

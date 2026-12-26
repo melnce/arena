@@ -3423,7 +3423,7 @@ fn okcheck_timing_eight() {
             secs.len()
         );
     }
-    let live = load_db();
+    let live = with_oldest_copy_drawn(load_db());
     let owner = owner_okcheck_case(&live);
     for (name, spec) in [
         ("owner Full off", off_strong.as_str()),
@@ -5795,6 +5795,8 @@ fn okcheck_cheap_native_job_agree() {
     }
 }
 
+/// Owner capture recorded before E55. Callers must pass a db with
+/// [`with_oldest_copy_drawn`]; live E55 diverges at ply 87.
 fn owner_okcheck_case(db: &CardDb) -> Case {
     let path = crate_dir().join("tests/data/okcheck_owner.json");
     let cap = load_json(&path);
@@ -5889,7 +5891,7 @@ fn unseen_forced_kills(
 #[cfg_attr(debug_assertions, ignore = "release: owner okcheck Full strength")]
 #[test]
 fn okcheck_owner_position_avoids_certain_kill() {
-    let db = load_db();
+    let db = with_oldest_copy_drawn(load_db());
     let case = owner_okcheck_case(&db);
     let off = FORMER_SERVED_STRONG_RACE;
     let on = SERVED_STRONG_NOW;
@@ -5944,7 +5946,7 @@ fn okcheck_owner_position_avoids_certain_kill() {
 #[test]
 #[ignore = "slow job: owner okcheck Full strength, workers 8"]
 fn okcheck_owner_position_job_agrees() {
-    let db = load_db();
+    let db = with_oldest_copy_drawn(load_db());
     let case = owner_okcheck_case(&db);
     let spec = SERVED_STRONG_NOW;
     assert_okcheck_native_job(&case.label, spec, &db, &case.state, case.seed);
@@ -6252,7 +6254,7 @@ fn end_deep_capture_native_job_and_flag() {
 #[test]
 #[ignore = "kill-aware games on owner line"]
 fn kill_aware_games_see_owner_certain_kill() {
-    let db = load_db();
+    let db = with_oldest_copy_drawn(load_db());
     let case = owner_okcheck_case(&db);
     let d = decide(FORMER_SERVED_STRONG_RACE, &db, &case, true, 8);
     let pe: Value = serde_json::from_str(d.plans_json.as_ref().expect("explain")).expect("pe");
