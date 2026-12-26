@@ -943,8 +943,8 @@ six that was held out: .16857 (own side) and .16704 (side to move).
 
 sha256 `2f96991ca0ddc3077fca5732ab65fd140a0a8da7f70646a0b885c7589c3c13b3`
 
-Reach it with `net=h0-value-v110`. `py/serve.py`'s defaults and the browser's Full-strength bot score
-their lines with it since brief X41.
+Reach it with `net=h0-value-v110`. `py/serve.py`'s defaults and the browser's Full-strength bot scored
+their lines with it from brief X41 until brief X44 ([`h0-value-v111`](#h0-value-v111) since).
 
 # `h0-own-v4`
 
@@ -958,7 +958,7 @@ Same 74 000 set-11 practice games and training recipe as [`h0-value-v110`](#h0-v
 sha256 `afa084353be3153b6445f87a45bd9ab919be38b999c3bd05b65dbf30233f2a86`
 
 Reach it with `net=h0-own-v4` (embedded like `h0-own-v1`). `h0-endpts-v5` and `h0-endpts-quick-v4`
-name `own_net=h0-own-v4`.
+name `own_net=h0-own-v4`. Succeeded by [`h0-own-v5`](#h0-own-v5) in brief X44.
 
 # `h0-order-v60`
 
@@ -1005,7 +1005,8 @@ Measured points for the position at the end of the bot's own turn (engine format
 
 sha256 `f8cc4801554b48bfd13dbff053fe40f1143a3be824fd7285dfe4561d31dd7aa1`
 
-Reach it with `endpts=h0-endpts-v5`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X41.
+Reach it with `endpts=h0-endpts-v5`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` from brief X41
+until brief X44 ([`h0-endpts-v6`](#h0-endpts-v6) since).
 
 # `h0-endpts-quick-v4`
 
@@ -1015,7 +1016,8 @@ Quick-bot endpts table (engine format version 1, `kind` `endpts`). The `h0-quick
 
 sha256 `e1c2aa6d5e7ac737f5b8b77429c17409ec2c8f4c467384918c180c628b42ba7d`
 
-Reach it with `endpts=h0-endpts-quick-v4`. Named by the built-in `h0-quick-v6` bot since brief X41.
+Reach it with `endpts=h0-endpts-quick-v4`. Named by the built-in `h0-quick-v6` bot from brief X41
+until brief X44 ([`h0-endpts-quick-v5`](#h0-endpts-quick-v5) since).
 
 # `h0-policy-v2`
 
@@ -1031,4 +1033,84 @@ games of the small race bot; first choice right in 63 % of the held-out decision
 sha256 `197e09b2a36bbc1d957167aee66431fb0718a3b403a05509aedd6d98fab8ad4f`
 
 Reach it with `pnet=h0-policy-v2`. Named by the built-in `h0-quick-v6` bot (and the served Full
-strength and Max nested `roundbot` / `planbot`) since brief X41.
+strength and Max nested `roundbot` / `planbot`) from brief X41 until brief X44
+([`h0-policy-v3`](#h0-policy-v3) since).
+
+# `h0-value-v111`
+
+The `h0-value-v111` value model (the leaf) — `arch: residual` on encoding 3, the same architecture as
+[`h0-value-v110`](#h0-value-v110) plus a 14th zone `own_hand_boosts` (`id_offset` 0, `count` 9,
+`hist_offset` 108): Spellboosts of the nine own-hand places, tied to the card. Copied byte-for-byte
+from `results/endpts/h0-value-v111.json`.
+
+## Provenance
+
+Date 2026-12-26. Engine of set 11 with the draw rule E55. Decks from 941 lists that players published
+on the official deck portal between 2026-12-24 and 2026-12-26 plus four lists of two Spell Rune
+players, weights near their shares, Spell Rune 30 to 35 % of the games, 35 % of the sides with 1 to
+5 other copies.
+
+`h0-value-v111` (side to move) and [`h0-own-v5`](#h0-own-v5) (own side after the turn) were trained
+from v110 / v4 with the new zone in two steps: 44 800 games of the quick bot with Spell Rune (in two
+thirds of them Tetra & Ladica or Daria was held back up to a number of Spellboosts; a level per such
+trial was taken out in training and is not part of the files) and 21 700 other games; then 41 280
+games in which both sides chose among 64 drawn turns. Squared error of the win probability on the
+held-out sixth of those games, Spell Rune in free play: .17859 to .17704 (own side) and .18001 to
+.17745 (side to move).
+
+sha256 `affe4288d855c188fc58d205333e601ef1e669acb45f665386ea7a38b7dc2e2a`
+
+Reach it with `net=h0-value-v111`. `py/serve.py`'s defaults and the browser's Full-strength bot score
+their lines with it since brief X44.
+
+# `h0-own-v5`
+
+The `h0-own-v5` own-side endpts leaf (`net=` / `mix.own_net=`). Same residual architecture as
+`h0-own-v4`, with the 14th zone. Copied byte-for-byte from `results/endpts/h0-own-v5.json`.
+
+## Provenance
+
+Same 2026-12-26 extra-zone training as [`h0-value-v111`](#h0-value-v111).
+
+sha256 `0b6a8d3b6be340c6636df1743c28a5070d946443ef77ecb64dd3df0dc02719d5`
+
+Reach it with `net=h0-own-v5` (embedded like `h0-own-v1`). `h0-endpts-v6` and `h0-endpts-quick-v5`
+name `own_net=h0-own-v5`.
+
+# `h0-endpts-v6`
+
+Measured points for the position at the end of the bot's own turn (engine format version 1, `kind`
+`endpts`). Copied byte-for-byte from `results/endpts/h0-endpts-v6.json`. `mix.own_net` is
+`h0-own-v5`.
+
+sha256 `23b16c1575307c13c049f281c3db6b39acae685a2a60a5dc2bc0483ff710e97f`
+
+Reach it with `endpts=h0-endpts-v6`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX` since brief X44.
+
+# `h0-endpts-quick-v5`
+
+Quick-bot endpts table (engine format version 1, `kind` `endpts`). The `h0-quick-v7` counterpart of
+[`h0-endpts-v6`](#h0-endpts-v6): `mix.own_net` = `h0-own-v5`. Copied byte-for-byte from
+`results/endpts/h0-endpts-quick-v5.json`.
+
+sha256 `08178d956cab2ecc0a7b2c307a95c981e4f27e45de6bda0a1b3f9cd49fc04f47`
+
+Reach it with `endpts=h0-endpts-quick-v5`. Named by the built-in `h0-quick-v7` bot since brief X44.
+
+# `h0-policy-v3`
+
+The `h0-policy-v3` policy network (`pnet=h0-policy-v3`) — the same architecture as
+[`h0-policy-v2`](#h0-policy-v2), with the 14th zone. Copied byte-for-byte from
+`results/endpts/h0-policy-v3.json`.
+
+## Provenance
+
+Date 2026-12-26. From v2 with the new zone in three steps, always learning the moves of a stronger
+player than itself: 26 400 games with 64 drawn turns a side, 14 800 more with the improved network,
+7 300 games of the small race bot; 3.4 million decisions. Loss on held-out moves of the race bot:
+.943 (v2), .878, .859, .831.
+
+sha256 `fe44ce1459e6f3e35a02750124359424cab080f96e9128ed70748424b5219b41`
+
+Reach it with `pnet=h0-policy-v3`. Named by the built-in `h0-quick-v7` bot (and the served Full
+strength and Max nested `roundbot` / `planbot`) since brief X44.

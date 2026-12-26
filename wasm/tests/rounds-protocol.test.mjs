@@ -254,9 +254,9 @@ let cheapServedMax = null;
   assert.match(servedStrong, /endpk=4/);
   assert.match(servedStrong, /roundp=24/);
   assert.match(servedStrong, /roundown=0.4/);
-  assert.match(servedStrong, /endpts=h0-endpts-v5/);
+  assert.match(servedStrong, /endpts=h0-endpts-v6/);
   assert.match(servedStrong, /hand=h0-hand-v2/);
-  assert.match(servedStrong, /roundbot=h0-quick-v6/);
+  assert.match(servedStrong, /roundbot=h0-quick-v7/);
   assert.match(servedStrong, /k=4/);
   assert.match(servedStrong, /roundline=1/);
   assert.match(servedStrong, /planfirst=1/);
@@ -270,7 +270,7 @@ let cheapServedMax = null;
   servedStrongHost.free();
   const strongPrinted = h0PrintedSpec(servedStrong);
   assert.match(strongPrinted, /hand=h0-hand-v2/);
-  assert.match(strongPrinted, /roundbot=h0-quick-v6/);
+  assert.match(strongPrinted, /roundbot=h0-quick-v7/);
   assert.match(strongPrinted, /roundown=0.4/);
   assert.match(strongPrinted, /roundline=1/);
   assert.equal(h0PrintedSpec(strongPrinted), strongPrinted);
@@ -293,9 +293,9 @@ let cheapServedMax = null;
   assert.match(servedMax, /endcost=0.001/);
   assert.match(servedMax, /endpk=4/);
   assert.match(servedMax, /roundline=1/);
-  assert.match(servedMax, /endpts=h0-endpts-v5/);
+  assert.match(servedMax, /endpts=h0-endpts-v6/);
   assert.match(servedMax, /hand=h0-hand-v2/);
-  assert.match(servedMax, /roundbot=h0-quick-v6/);
+  assert.match(servedMax, /roundbot=h0-quick-v7/);
   assert.match(servedMax, /okcheck=32/);
   assert.equal(servedMax.includes("roundk="), false);
   assert.equal(servedMax.includes("planadapt="), false);
@@ -305,7 +305,7 @@ let cheapServedMax = null;
   assert.equal(servedHost.plans(), 24);
   servedHost.free();
   const maxPrinted = h0PrintedSpec(servedMax);
-  assert.match(maxPrinted, /roundbot=h0-quick-v6/);
+  assert.match(maxPrinted, /roundbot=h0-quick-v7/);
   assert.equal(h0PrintedSpec(maxPrinted), maxPrinted);
 
   cheapServedFull = patchSpec(servedStrong, {
@@ -345,21 +345,21 @@ let cheapServedMax = null;
   const cheatM = serve.match(/^DEFAULT_CHEAT = "(.*)"$/m);
   assert.ok(cheatM, "DEFAULT_CHEAT missing from py/serve.py");
   const servedCheat = cheatM[1];
-  assert.match(servedCheat, /net=h0-value-v110/);
+  assert.match(servedCheat, /net=h0-value-v111/);
   assert.equal(servedCheat.includes("roundown"), false);
   assert.equal(specPlans(servedCheat), 0, "served cheat must parse");
 
-  const quickV6 =
-    "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v110,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v4,hand=h0-hand-v2,pnet=h0-policy-v2,pk=8,tknear=4";
-  assert.equal(specPlans(quickV6), 0, "h0-quick-v6 must parse");
-  assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v6"), 16);
-  assert.equal(h0PrintedSpec(h0PrintedSpec(quickV6)), h0PrintedSpec(quickV6));
-  assert.equal(specPlans("h0:net=h0-value-v110"), 0);
-  assert.equal(specPlans("h0:net=h0-own-v4"), 0);
-  assert.equal(specPlans("h0:net=h0-value-v110,endpts=h0-endpts-v5"), 0);
+  const quickV7 =
+    "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v111,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v5,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4";
+  assert.equal(specPlans(quickV7), 0, "h0-quick-v7 must parse");
+  assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v7"), 16);
+  assert.equal(h0PrintedSpec(h0PrintedSpec(quickV7)), h0PrintedSpec(quickV7));
+  assert.equal(specPlans("h0:net=h0-value-v111"), 0);
+  assert.equal(specPlans("h0:net=h0-own-v5"), 0);
+  assert.equal(specPlans("h0:net=h0-value-v111,endpts=h0-endpts-v6"), 0);
   assert.equal(specPlans("h0:mull=leaf,mullcards=h0-mullcards-v4"), 0);
   assert.equal(specPlans("h0:order=h0-order-v60"), 0);
-  assert.equal(specPlans("h0:k=1,pnet=h0-policy-v2,endpts=h0-endpts-quick-v4"), 0);
+  assert.equal(specPlans("h0:k=1,pnet=h0-policy-v3,endpts=h0-endpts-quick-v5"), 0);
 
   let threw = false;
   try {
