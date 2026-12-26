@@ -190,7 +190,10 @@ def test_pool_resolution_named() -> None:
     assert set(decks) == set(WGP)
     name, decks = matchup.resolve_selected_decks(_decks_dir(), "s11", None)
     assert name == "s11"
-    assert list(decks) == S11
+    assert set(decks) == set(S11)
+    stem_name, stems = matchup.resolve_deck_stems(_decks_dir(), "s11", None)
+    assert stem_name == "s11"
+    assert list(stems) == S11
     stem_name, stems = matchup.resolve_deck_stems(_decks_dir(), "wgp", None)
     assert stem_name == "wgp"
     assert list(stems) == WGP
