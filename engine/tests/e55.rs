@@ -96,6 +96,7 @@ fn return_to_deck_then_draw_any_copy() {
     let n = (oldest + returned) as f64;
     let p_old = oldest as f64 / n * 100.0;
     let p_new = returned as f64 / n * 100.0;
+    eprintln!("e55 draw copies: oldest={p_old:.2}% returned={p_new:.2}% ({oldest}/{returned})");
     assert!(
         (45.0..=55.0).contains(&p_old) && (45.0..=55.0).contains(&p_new),
         "each copy 45–55% over 4000 seeds; oldest={p_old:.2}% returned={p_new:.2}% ({oldest}/{returned})"
@@ -182,6 +183,7 @@ fn daria_boosted_tetra_as_likely_as_new_copies() {
     }
     let p_boost = boosted as f64 / N as f64 * 100.0;
     let p_each_new = (new_copies as f64 / 2.0) / N as f64 * 100.0;
+    eprintln!("e55 daria: boosted {p_boost:.2}% each-new {p_each_new:.2}% (boosted={boosted} new={new_copies})");
     assert!(
         (p_boost - p_each_new).abs() <= 1.5
             && (p_boost - 20.0).abs() <= 1.5

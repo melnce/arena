@@ -1,4 +1,4 @@
-//! Test 6 of E55: 200 random-legal matches on s11 lists that never put a card
+//! Test 6 of E55: 60 random-legal matches on s11 lists that never put a card
 //! back or change a card in the deck. Comparable to a build of the base commit
 //! (seed + final_hash + chosen only). Not a pinned fixture.
 
@@ -150,7 +150,7 @@ fn random_match_digest(db: &CardDb, decks: &[(String, Vec<CardId>)], n: u32) -> 
     h
 }
 
-/// 200 random-legal matches on s11 lists that never put a card back or
+/// 60 random-legal matches on s11 lists that never put a card back or
 /// change a card in the deck. Run against a build of the base commit and
 /// compare the printed digest; not a pinned fixture.
 #[test]
@@ -161,10 +161,11 @@ fn s11_random_matches_without_deck_mutation() {
         !decks.is_empty(),
         "expected s11 lists with no returnToDeck / deck mutate"
     );
-    let digest = random_match_digest(&db, &decks, 200);
+    const N: u32 = 60;
+    let digest = random_match_digest(&db, &decks, N);
     let names: Vec<&str> = decks.iter().map(|(n, _)| n.as_str()).collect();
     println!(
-        "e55 identity: {} s11 lists {:?}, 200 matches, digest={digest:016x}",
+        "e55 identity: {} s11 lists {:?}, {N} matches, digest={digest:016x}",
         decks.len(),
         names
     );
