@@ -81,7 +81,8 @@ type Point = { x: number; y: number };
 
 export type Hand = {
   touch: boolean;
-  tap(at: Point): Promise<void>;
+  /** `ms`: how long it stays down. A real finger takes 60 or more; without it, as short as it goes. */
+  tap(at: Point, ms?: number): Promise<void>;
   /** As fast as it goes. */
   doubleTap(at: Point): Promise<void>;
   /** Right click; a finger has none. */
@@ -114,8 +115,10 @@ export async function finger(page: Page): Promise<Hand> {
   return {
     touch: true,
     // Sent together: a slow machine must not make a long press of it.
-    tap: async (at) => {
-      await Promise.all([send("touchStart", at), send("touchEnd")]);
+    tap: async (at, ms) => {
+      const down = send("touchStart", at);
+      if (ms) await new Promise((lifted) => setTimeout(lifted, ms));
+      await Promise.all([down, send("touchEnd")]);
     },
     doubleTap: async (at) => {
       await Promise.all([send("touchStart", at), send("touchEnd"), send("touchStart", at), send("touchEnd")]);

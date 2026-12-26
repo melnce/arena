@@ -1,5 +1,5 @@
 /** The moves so far, beside the table: what they say, scrolling back, and reading a card named there. */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { advance, finger, openTable, startMatch } from "./v2-helpers.ts";
 
 const SWORD_FOREST = { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "4242" };
@@ -8,6 +8,12 @@ const list = (page: Page) => page.locator(".feed ol");
 const scrolled = (page: Page) => list(page).evaluate((el) => Math.round(el.scrollTop));
 const toEnd = (page: Page) => list(page).evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop));
 const latest = (page: Page) => page.getByRole("button", { name: "To the latest move" });
+
+declare global {
+  interface Window {
+    __clicks: string[];
+  }
+}
 
 test("each move names the cards it was made with and on", async ({ page }) => {
   await openTable(page);
@@ -123,6 +129,14 @@ test.describe("scrolling", () => {
     await page.mouse.move(box.x + 40, box.y + box.height / 2);
     await page.mouse.wheel(0, -20_000);
     await expect(page.locator(".feed-turn").first()).toBeInViewport();
+    // And to the very end again, also when the last bit of a glide comes after the press.
+    await latest(page).evaluate((arrow: HTMLElement) => {
+      const list = arrow.previousElementSibling!;
+      arrow.click();
+      queueMicrotask(() => (list.scrollTop -= 19));
+    });
+    await expect.poll(() => toEnd(page)).toBeLessThan(2);
+    await expect(latest(page)).toHaveCount(0);
   });
 });
 
@@ -141,7 +155,7 @@ test.describe("with a finger", () => {
     await hand.drag({ x, y: box.y + 60 }, { x, y: box.y + 220 });
     await expect.poll(() => toEnd(page)).toBeGreaterThan(90);
     await expect(page.locator(".reader")).toHaveCount(0);
-    await hand.tap(await centre(latest(page)));
+    await hand.tap(await centre(latest(page)), 60);
     await expect.poll(() => toEnd(page)).toBeLessThan(2);
 
     // One of these lines names two cards; each can be read.
@@ -164,7 +178,93 @@ test.describe("with a finger", () => {
     expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(moves);
     expect(errors).toEqual([]);
   });
+
+  // Chrome takes a finger that comes down while a list still glides for one that stops it, and sends no click.
+  test("a button beside the log works while the log still glides, and works once", async ({ page }) => {
+    await openTable(page);
+    const hand = await finger(page);
+    await startMatch(page, SWORD_FOREST);
+    await advance(page, 40);
+    const box = (await list(page).boundingBox())!;
+    const x = box.x + box.width / 2;
+    const flick = () => hand.drag({ x, y: box.y + 60 }, { x, y: box.y + 220 });
+    for (let n = 1; n <= 3; n++) {
+      await flick();
+      await hand.tap(await centre(latest(page)), 60);
+      await expect(latest(page)).toHaveCount(0);
+      await expect.poll(() => toEnd(page), `time ${n}`).toBeLessThan(2);
+    }
+    const dial = page.locator(".dial-button");
+    for (let n = 40; !(await dial.isEnabled()); n++) await advance(page, 1, n);
+    const moves = () => page.evaluate(() => window.__arena2!.actions().length);
+    const before = await moves();
+    await flick();
+    await hand.tap(await centre(dial), 60);
+    await page.waitForTimeout(300);
+    expect(await moves()).toBe(before + 1);
+    // In case the browser does send its click.
+    await glides(list(page));
+    await hand.tap(await centre(dial), 60);
+    await page.waitForTimeout(300);
+    expect(await moves()).toBe(before + 2);
+  });
+
+  test("a finger that stops the log reads nothing", async ({ page }) => {
+    await openTable(page);
+    const hand = await finger(page);
+    await startMatch(page, SWORD_FOREST);
+    await advance(page, 40);
+    const line = await centre(page.locator(".feed .move").last());
+    const reader = page.locator(".reader");
+    await glides(list(page));
+    await hand.tap(line, 60);
+    await page.waitForTimeout(200);
+    await expect(reader).toHaveCount(0);
+    await rests(list(page));
+    await hand.tap(line, 60);
+    await expect(reader).toHaveCount(1);
+    await hand.tap(line, 60);
+    await expect(reader).toHaveCount(0);
+    // An Undo makes the log shorter: it moves, and the browser does not say that it is at rest again.
+    await glides(list(page));
+    await rests(list(page), "without a word");
+    await page.waitForTimeout(600);
+    await hand.tap(line, 60);
+    await expect(reader).toHaveCount(1);
+  });
+
+  test("a button on the gliding list itself is left to the browser", async ({ page }) => {
+    await openTable(page);
+    const hand = await finger(page);
+    await page.locator(".setup-deck").first().click();
+    const decks = page.locator(".deck-grid");
+    await glides(decks);
+    await page.evaluate(() => {
+      window.__clicks = [];
+      window.addEventListener("click", (e) => window.__clicks.push(e.isTrusted ? "browser" : "own"), true);
+    });
+    await hand.tap(await centre(decks.locator("button").first()), 60);
+    await expect(decks).toHaveCount(0);
+    expect(await page.evaluate(() => window.__clicks)).toEqual(["browser"]);
+  });
 });
+
+/** For all the page can tell, the list now glides: the browser says so in every frame, until it `rests`. */
+const glides = (what: Locator) =>
+  what.evaluate((el: HTMLElement) => {
+    el.dataset.glides = "";
+    const step = () => {
+      if (el.dataset.glides == null) return;
+      el.dispatchEvent(new Event("scroll"));
+      requestAnimationFrame(step);
+    };
+    step();
+  });
+const rests = (what: Locator, how?: "without a word") =>
+  what.evaluate((el: HTMLElement, how) => {
+    delete el.dataset.glides;
+    if (!how) el.dispatchEvent(new Event("scrollend"));
+  }, how);
 
 async function centre(what: { boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null> }) {
   const box = (await what.boundingBox())!;
