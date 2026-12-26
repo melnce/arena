@@ -1,16 +1,16 @@
-//! Served `endpts=h0-endpts-v4`: built-in table with a mixture; name equals path.
+//! Served `endpts=h0-endpts-v5`: built-in table with a mixture; name equals path.
 
 use arena_engine::{
-    apply, builtin_endpts_v4, legal_actions, new_game, policy_rng, AnyPolicy, CardId, First,
+    apply, builtin_endpts_v5, legal_actions, new_game, policy_rng, AnyPolicy, CardId, First,
     GameConfig, H0Job, JobStep, KillDetOutcome, KillRollOutcome, Phase, Policy, WorldOutcome,
-    BUILTIN_ENDPTS_V4_NAME, H0,
+    BUILTIN_ENDPTS_V5_NAME, H0,
 };
 
 mod common;
 use common::*;
 
-const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
-const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
+const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
+const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
 
 fn patch_h0_spec(spec: &str, patches: &[(&str, &str)]) -> String {
     let spec = spec.trim();
@@ -155,18 +155,18 @@ fn served_strong_endpts_has_mix_and_matches_path() {
     let parsed = parse_h0(DEFAULT_STRONG);
     assert_eq!(parsed.plans, 24);
     assert_eq!(parsed.rounds, 2);
-    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V4_NAME));
+    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V5_NAME));
     let table = parsed.endpts.as_ref().expect("served strong has endpts");
     assert!(table.has_mix(), "built-in table must have a mixture");
-    assert!(builtin_endpts_v4().has_mix());
+    assert!(builtin_endpts_v5().has_mix());
 
     let named = cheap(DEFAULT_STRONG);
     let path = repo_root()
-        .join("engine/models/h0-endpts-v4.json")
+        .join("engine/models/h0-endpts-v5.json")
         .display()
         .to_string();
     let via_path = patch_h0_spec(&named, &[("endpts", &path)]);
-    assert!(via_path.contains("endpts=") && !via_path.contains("endpts=h0-endpts-v4"));
+    assert!(via_path.contains("endpts=") && !via_path.contains("endpts=h0-endpts-v5"));
 
     let db = load_db();
     let stems = meta_stems();
@@ -227,7 +227,7 @@ fn served_max_endpts_job_matches_choose() {
     assert_eq!(parsed.plans, 24);
     assert_eq!(parsed.rounds, 2);
     assert_eq!(parsed.oopen, 1);
-    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V4_NAME));
+    assert_eq!(parsed.endpts_path.as_deref(), Some(BUILTIN_ENDPTS_V5_NAME));
     assert!(
         parsed
             .endpts

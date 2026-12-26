@@ -19,17 +19,37 @@ use crate::ids::{AttackTarget, PlayerId};
 use crate::state::{ChoiceNode, Phase, State, TargetOpt};
 
 /// Committed name of the built-in policy model (`engine/models/h0-policy-v1.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_POLICY_NAME: &str = "h0-policy-v1";
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_POLICY_JSON: &str = include_str!("../../models/h0-policy-v1.json");
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_POLICY: OnceLock<Arc<PolicyNet>> = OnceLock::new();
 
 /// The built-in `h0-policy-v1` policy network, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_policy() -> Arc<PolicyNet> {
     BUILTIN_POLICY
         .get_or_init(|| {
             PolicyNet::from_json_named(BUILTIN_POLICY_NAME, BUILTIN_POLICY_JSON)
                 .expect("built-in h0-policy-v1 parses")
+        })
+        .clone()
+}
+
+/// Committed name of the set-11 policy model (`engine/models/h0-policy-v2.json`).
+pub const BUILTIN_POLICY_V2_NAME: &str = "h0-policy-v2";
+const BUILTIN_POLICY_V2_JSON: &str = include_str!("../../models/h0-policy-v2.json");
+static BUILTIN_POLICY_V2: OnceLock<Arc<PolicyNet>> = OnceLock::new();
+
+/// The built-in `h0-policy-v2` policy network, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_policy_v2() -> Arc<PolicyNet> {
+    BUILTIN_POLICY_V2
+        .get_or_init(|| {
+            PolicyNet::from_json_named(BUILTIN_POLICY_V2_NAME, BUILTIN_POLICY_V2_JSON)
+                .expect("built-in h0-policy-v2 parses")
         })
         .clone()
 }
@@ -204,10 +224,19 @@ impl PolicyNet {
 
     /// Resolve a committed name or a filesystem path.
     pub fn load_named(name_or_path: &str) -> Result<Arc<PolicyNet>, String> {
+        #[cfg(not(target_arch = "wasm32"))]
         if name_or_path == BUILTIN_POLICY_NAME {
             return Ok(builtin_policy());
         }
+        if name_or_path == BUILTIN_POLICY_V2_NAME {
+            return Ok(builtin_policy_v2());
+        }
         Self::load(name_or_path)
+    }
+
+    #[doc(hidden)]
+    pub fn vocab_ids(&self) -> &[u32] {
+        &self.vocab
     }
 
     fn parse(src: &str, text: &str) -> Result<Arc<PolicyNet>, String> {
