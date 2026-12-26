@@ -106,9 +106,9 @@ test("served Max parses in the browser (built-ins, plans, rounds)", async ({ pag
   expect(served).toContain("roundw=32");
   expect(served).toContain("roundp=32");
   expect(served).toContain("roundown=0.4");
-  expect(served).toContain("endw=4096");
+  expect(served).toContain("endw=1024");
   expect(served).toContain("endp=16");
-  expect(served).toContain("endcost=0.0003");
+  expect(served).toContain("endcost=0.001");
   expect(served).toContain("endpk=4");
   expect(served).toContain("endpts=h0-endpts-v4");
   expect(served).toContain("hand=h0-hand-v2");

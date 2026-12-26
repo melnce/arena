@@ -7,9 +7,11 @@ import {
   FORMER_SERVED_MAX_BESTOF,
   FORMER_SERVED_MAX_PLANS,
   FORMER_SERVED_MAX_OKCHECK,
+  FORMER_SERVED_MAX_ENDGAMES,
   FORMER_SERVED_MAX_RACE,
   FORMER_SERVED_STRONG_OCUT,
   FORMER_SERVED_STRONG_OKCHECK,
+  FORMER_SERVED_STRONG_ENDGAMES,
   FORMER_SERVED_STRONG_PLANS,
   FORMER_SERVED_STRONG_RACE,
 } from "../src/policy-labels.ts";
@@ -524,14 +526,14 @@ const endTimes = process.env.END_TIMES === "1";
 const END_TABLE = "/tmp/end-times/table.txt";
 const END_LOG = "/tmp/end-times/rows.jsonl";
 
-test("games-to-the-end vs PR #273 browser 8-worker times (Full/Max)", async ({ page }) => {
+test("fewer practice games vs main browser 8-worker times (Full/Max)", async ({ page }) => {
   test.skip(!endTimes, "set END_TIMES=1");
   test.setTimeout(14_400_000);
   const { strong, max } = readServeSpecs();
   const rows: Array<{ name: string; policy: string }> = [
-    { name: "Full former", policy: FORMER_SERVED_STRONG_OKCHECK },
+    { name: "Full main", policy: FORMER_SERVED_STRONG_ENDGAMES },
     { name: "Full now", policy: strong },
-    { name: "Max former", policy: FORMER_SERVED_MAX_OKCHECK },
+    { name: "Max main", policy: FORMER_SERVED_MAX_ENDGAMES },
     { name: "Max now", policy: max },
   ].filter((row) => {
     const want = process.env.END_SPECS;
@@ -549,7 +551,7 @@ test("games-to-the-end vs PR #273 browser 8-worker times (Full/Max)", async ({ p
   fs.mkdirSync("/tmp/end-times", { recursive: true });
   fs.writeFileSync(END_LOG, "");
   const lines: string[] = [
-    `games-to-the-end browser 8w (${sample.length} forest turns, nproc=${os.cpus().length}): s/turn mean/longest`,
+    `fewer practice games browser 8w (${sample.length} forest turns, nproc=${os.cpus().length}): s/turn mean/longest`,
   ];
   await bootLive(page, 8);
   await page.evaluate(() => {
