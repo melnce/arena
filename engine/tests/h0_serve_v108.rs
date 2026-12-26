@@ -12,8 +12,8 @@ use arena_engine::{
 mod common;
 use common::*;
 
-const DEFAULT_STRONG: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32";
-const DEFAULT_MAX: &str = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8,okcheck=32";
+const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=2048,endp=12,endcost=0.0005,endpk=4";
+const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=4096,endp=16,okcheck=32,endcost=0.0003,endpk=4";
 const DEFAULT_CHEAT: &str = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v108";
 
 fn parse_h0(spec: &str) -> H0 {
@@ -63,8 +63,8 @@ fn all_masks() -> Vec<[bool; 4]> {
 #[test]
 fn served_v108_strings_parse_builtins_only() {
     assert!(!DEFAULT_CHEAT.contains("roundown"));
-    assert!(!DEFAULT_STRONG.contains("planadapt"));
-    assert!(!DEFAULT_MAX.contains("planadapt"));
+    assert!(!DEFAULT_STRONG.contains("planadapt="));
+    assert!(!DEFAULT_MAX.contains("planadapt="));
     assert!(DEFAULT_STRONG.contains("roundline=1"));
     assert!(DEFAULT_MAX.contains("roundline=1"));
 
@@ -79,17 +79,22 @@ fn served_v108_strings_parse_builtins_only() {
     assert_eq!(strong.roundbot_path.as_deref(), Some(BUILTIN_QUICK_V5_NAME));
     assert_eq!(strong.planbot_path.as_deref(), Some(BUILTIN_QUICK_V5_NAME));
     assert_eq!(strong.determinizations, 4);
-    assert_eq!(strong.node_cap, 32_000);
+    assert_eq!(strong.node_cap, 8_000);
     assert_eq!(strong.plans, 24);
-    assert_eq!(strong.planw, 16);
+    assert_eq!(strong.planw, 4);
     assert_eq!(strong.planin, 30.0);
-    assert_eq!(strong.roundw, 256);
+    assert_eq!(strong.roundw, 32);
+    assert_eq!(strong.endw, 2048);
+    assert_eq!(strong.endp, 12);
+    assert_eq!(strong.endpk, 4);
+    assert!((strong.endcost - 0.0005).abs() < 1e-6);
     assert_eq!(strong.roundp, 24);
     assert_eq!(strong.roundin, 30.0);
     assert!((strong.roundown - 0.4).abs() < 1e-6);
     assert_eq!(strong.beam, 12);
     assert_eq!(strong.depth, 10);
     assert!(!strong.planadapt);
+    assert!(!strong.planadapt_chance);
     assert!(strong.roundline);
     assert!(strong.planfirst);
     assert!(strong.planbonus);
@@ -121,7 +126,10 @@ fn served_v108_strings_parse_builtins_only() {
     assert!(printed.contains("planrace=1"), "{printed}");
     assert!(printed.contains("planpol=8"), "{printed}");
     assert!(printed.contains("okcheck=32"), "{printed}");
-    assert!(!printed.contains("planadapt"), "{printed}");
+    assert!(printed.contains("endw=2048"), "{printed}");
+    assert!(printed.contains("endcost=0.0005"), "{printed}");
+    assert!(printed.contains("endpk=4"), "{printed}");
+    assert!(!printed.contains("planadapt="), "{printed}");
     assert!(!printed.contains(".json"), "{printed}");
     assert_eq!(
         AnyPolicy::parse_spec(&printed).unwrap(),
@@ -134,29 +142,34 @@ fn served_v108_strings_parse_builtins_only() {
     assert_eq!(max.roundbot_path.as_deref(), Some(BUILTIN_QUICK_V5_NAME));
     assert_eq!(max.planbot_path.as_deref(), Some(BUILTIN_QUICK_V5_NAME));
     assert_eq!(max.determinizations, 4);
-    assert_eq!(max.node_cap, 256_000);
-    assert_eq!(max.roundw, 1024);
+    assert_eq!(max.node_cap, 64_000);
+    assert_eq!(max.roundw, 32);
     assert_eq!(max.roundp, 32);
     assert_eq!(max.plans, 24);
     assert_eq!(max.planin, 40.0);
     assert_eq!(max.roundin, 40.0);
     assert_eq!(max.beam, 12);
     assert_eq!(max.depth, 10);
-    assert_eq!(max.endw, 512);
-    assert_eq!(max.endp, 8);
+    assert_eq!(max.endw, 4096);
+    assert_eq!(max.endp, 16);
+    assert_eq!(max.endpk, 4);
+    assert!((max.endcost - 0.0003).abs() < 1e-6);
     assert_eq!(max.planpol, 8);
     assert!(max.planrace);
     assert!((max.rounddrop - 0.01).abs() < 1e-6);
     assert!((max.roundeps - 0.02).abs() < 1e-6);
     assert!(max.roundgrow);
     assert!(!max.planadapt);
+    assert!(!max.planadapt_chance);
     assert!(max.roundline);
     assert!(max.planfirst);
     assert_eq!(max.planvar, 1);
     let max_printed = AnyPolicy::H0(max.clone()).spec();
     assert!(max_printed.contains("roundline=1"), "{max_printed}");
     assert!(max_printed.contains(BUILTIN_QUICK_V5_NAME), "{max_printed}");
-    assert!(max_printed.contains("endw=512"), "{max_printed}");
+    assert!(max_printed.contains("endw=4096"), "{max_printed}");
+    assert!(!max_printed.contains("planadapt="), "{max_printed}");
+    assert!(max_printed.contains("endpk=4"), "{max_printed}");
     assert!(!max_printed.contains("roundk="), "{max_printed}");
     assert_eq!(
         AnyPolicy::parse_spec(&max_printed).unwrap(),

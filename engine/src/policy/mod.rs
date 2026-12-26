@@ -68,10 +68,10 @@ pub use h0::job::plans::{
     PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
 pub use h0::job::planvar::{local_plan_lines, plan_legal_in_world0};
-pub use h0::job::roundend::{pack_end, unpack_end, END_WORLD, KILL_WORLD};
+pub use h0::job::roundend::{pack_end, unpack_end, END_DEEP, END_WORLD, KILL_WORLD};
 pub use h0::job::rounds::{
-    continuation_value, continuation_value_end, deal_round_world, play_quick_turn,
-    rounds_look_world, score_continuation, score_half_turn, ROUND_CLIP,
+    continuation_end_game, continuation_value, continuation_value_end, deal_round_world,
+    play_quick_turn, rounds_look_world, score_continuation, score_half_turn, ROUND_CLIP,
 };
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
@@ -662,11 +662,17 @@ fn h0_spec(h: &H0) -> String {
     if h.endnodes != def.endnodes {
         parts.push(format!("endnodes={}", h.endnodes));
     }
+    if h.endpk != def.endpk {
+        parts.push(format!("endpk={}", h.endpk));
+    }
     if h.endcap != def.endcap {
         parts.push(format!("endcap={}", h.endcap));
     }
     if h.planadapt {
-        parts.push("planadapt=1".to_string());
+        parts.push(format!(
+            "planadapt={}",
+            if h.planadapt_chance { 2 } else { 1 }
+        ));
     }
     if h.planfirst {
         parts.push("planfirst=1".to_string());
@@ -846,8 +852,10 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.endsys == b.endsys
         && a.endsd == b.endsd
         && a.endnodes == b.endnodes
+        && a.endpk == b.endpk
         && a.endcap == b.endcap
         && a.planadapt == b.planadapt
+        && a.planadapt_chance == b.planadapt_chance
         && a.planfirst == b.planfirst
         && a.planbonus == b.planbonus
         && a.planpol == b.planpol
@@ -1389,6 +1397,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.endnodes = v;
             }
+            "endpk" => {
+                let v: u32 = parse_num(val)?;
+                if v > 256 {
+                    return Err(format!("endpk out of range '{val}'"));
+                }
+                h.endpk = v;
+            }
             "endcap" => {
                 let v: u32 = parse_num(val)?;
                 if !(3..=60).contains(&v) {
@@ -1397,9 +1412,10 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 h.endcap = v;
             }
             "planadapt" => {
-                h.planadapt = match val {
-                    "0" => false,
-                    "1" => true,
+                (h.planadapt, h.planadapt_chance) = match val {
+                    "0" => (false, false),
+                    "1" => (true, false),
+                    "2" => (true, true),
                     other => return Err(format!("planadapt out of range '{other}'")),
                 };
             }
@@ -1834,6 +1850,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     if h.endnodes != h0::job::roundend::DEFAULT_ENDNODES {
         need_rounds_bot(&h, "endnodes", h.endnodes.to_string())?;
+    }
+    if h.endpk != 0 {
+        need_rounds_bot(&h, "endpk", h.endpk.to_string())?;
+        if h.roundbot.as_deref().is_some_and(|q| q.pnet.is_none()) {
+            return Err("endpk needs a roundbot with pnet=".to_string());
+        }
     }
     if h.endcap != h0::job::roundend::DEFAULT_ENDCAP {
         need_rounds_bot(&h, "endcap", h.endcap.to_string())?;

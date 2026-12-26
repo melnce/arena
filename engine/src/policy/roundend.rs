@@ -21,6 +21,11 @@ pub const DEFAULT_ENDCAP: u32 = 40;
 pub const END_WORLD: u32 = 1 << 20;
 /// Kill-check task: search of `enemy_kill` in race world `w` (`KILL_WORLD | w`).
 pub const KILL_WORLD: u32 = 1 << 21;
+/// Flag in the world number of a game to the end: the enemy's first answer searches for a kill
+/// with the budget of the kill check (`oknodes`, `oknear`).
+pub const END_DEEP: u32 = 1 << 22;
+/// Price of a kill-aware game, as a multiple of `endcost`.
+const DEEP_COST: f32 = 3.0;
 pub const END_STAGE: u32 = 100;
 pub const END_Z: f32 = 60.0;
 pub const END_PACK: f32 = 400.0;
@@ -566,7 +571,9 @@ pub(crate) fn run_end_stage(
         return rr;
     }
     // The games of this stage are played by the quick bot, too: only lines without a kill that it
-    // overlooks may take part (`okcheck>0`).
+    // overlooks may take part (`okcheck>0`). If even the line that the race has chosen has such a
+    // kill, all lines take part, and the enemy's first answer in their games searches for kills.
+    let mut deep = false;
     let mut rr = rr;
     let mut ks = std::mem::take(&mut h.plans_runtime.kills);
     let mut kill_bots = Vec::new();
@@ -583,13 +590,16 @@ pub(crate) fn run_end_stage(
         kc.lines(&mut ks, &mut rr.cont, &mut kill_bots, &live0, h.okcheck);
         super::rounds::rescore(&mut rr, look, share, n0);
         rr.explain.kills = Some(ks.counts());
-        let out = ks.unseen_kill(rr.chosen);
-        live0.retain(|&q| !ks.unseen_kill(q));
-        if out || live0.len() < 2 {
-            h.plans_runtime.kills = ks;
-            return rr;
+        deep = ks.unseen_kill(rr.chosen);
+        if !deep {
+            live0.retain(|&q| !ks.unseen_kill(q));
+            if live0.len() < 2 {
+                h.plans_runtime.kills = ks;
+                return rr;
+            }
         }
     }
+    let endcost = h.endcost * if deep { DEEP_COST } else { 1.0 };
     let mut st = new_end_state(n, live0, rr.chosen);
     snapshot_gap_vs_race(
         &look.means,
@@ -617,7 +627,7 @@ pub(crate) fn run_end_stage(
         h.endsys,
         h.endsd,
         h.endw,
-        h.endcost,
+        endcost,
     );
     snapshot_gap_vs_race(
         &look.means,
@@ -657,7 +667,12 @@ pub(crate) fn run_end_stage(
                 st.stopped = EndStop::Worlds;
                 break;
             };
-            let worlds: Vec<u32> = (st.m..q).map(|w| END_WORLD + w).collect();
+            let flag = if deep {
+                END_WORLD | END_DEEP
+            } else {
+                END_WORLD
+            };
+            let worlds: Vec<u32> = (st.m..q).map(|w| flag + w).collect();
             let play = st.live.clone();
             let out = run_end_batch(
                 h, db, origin, me, cands, &play, &worlds, plan_seed, &mut bots,
@@ -704,7 +719,7 @@ pub(crate) fn run_end_stage(
                 h.endsys,
                 h.endsd,
                 h.endw,
-                h.endcost,
+                endcost,
             );
             snapshot_gap_vs_race(
                 &look.means,
@@ -745,7 +760,7 @@ pub(crate) fn run_end_stage(
         look, &rr, &st, share, n0, h.roundsd, h.endsys, h.endsd, carried,
     );
     // The line that is played has to hold.
-    while !kill_bots.is_empty() && st.live.len() > 1 && !ks.holds(chosen, h.okcheck) {
+    while !deep && !kill_bots.is_empty() && st.live.len() > 1 && !ks.holds(chosen, h.okcheck) {
         let kc = super::rounds::KillCheck {
             h,
             db,
@@ -777,6 +792,7 @@ pub(crate) fn run_end_stage(
         games: st.n_games,
         worlds: st.m,
         stopped: st.stopped.as_str().to_string(),
+        deep,
     });
     out
 }
@@ -914,6 +930,7 @@ pub(crate) struct JobEnd {
     phase: EndKillPhase,
     kill_tasks: Vec<(usize, usize)>,
     skip_end: bool,
+    deep: bool,
     post_chosen: Option<usize>,
 }
 
@@ -985,6 +1002,7 @@ impl JobEnd {
             phase: EndKillPhase::Games,
             kill_tasks: Vec::new(),
             skip_end: false,
+            deep: false,
             post_chosen: None,
         };
         if je.okcheck > 0 {
@@ -1074,11 +1092,15 @@ impl JobEnd {
     fn after_pre_kill(&mut self) {
         super::rounds::rescore(&mut self.race, &self.look, self.share, self.n0);
         self.race.explain.kills = Some(self.kills.counts());
-        let out = self.kills.unseen_kill(self.race.chosen);
-        self.live.retain(|&q| !self.kills.unseen_kill(q));
-        if out || self.live.len() < 2 {
-            self.skip_end = true;
-            return;
+        self.deep = self.kills.unseen_kill(self.race.chosen);
+        if !self.deep {
+            self.live.retain(|&q| !self.kills.unseen_kill(q));
+            if self.live.len() < 2 {
+                self.skip_end = true;
+                return;
+            }
+        } else {
+            self.endcost *= DEEP_COST;
         }
         self.snapshot();
         self.drop_now();
@@ -1090,7 +1112,7 @@ impl JobEnd {
     }
 
     fn post_kill_tasks(&mut self) -> Vec<(u32, u32)> {
-        if self.okcheck == 0 || self.skip_end || self.live.len() <= 1 {
+        if self.deep || self.okcheck == 0 || self.skip_end || self.live.len() <= 1 {
             return Vec::new();
         }
         self.kills.sync(&self.race.cont);
@@ -1179,12 +1201,14 @@ impl JobEnd {
             return Vec::new();
         };
         let mut tasks = Vec::new();
+        let flag = if self.sabotage_race_worlds {
+            0
+        } else {
+            END_WORLD
+        };
+        let flag = if self.deep { flag | END_DEEP } else { flag };
         for w in self.m..q {
-            let world = if self.sabotage_race_worlds {
-                w
-            } else {
-                END_WORLD + w
-            };
+            let world = flag + w;
             for &qi in &self.live {
                 tasks.push((qi as u32, world));
             }
@@ -1287,7 +1311,7 @@ impl JobEnd {
             .current
             .iter()
             .map(|(_, w)| {
-                let raw = *w;
+                let raw = *w & !END_DEEP;
                 if raw >= END_WORLD {
                     raw - END_WORLD + 1
                 } else {
@@ -1383,6 +1407,7 @@ impl JobEnd {
             games: st.n_games,
             worlds: st.m,
             stopped: st.stopped.as_str().to_string(),
+            deep: self.deep,
         });
         if self.okcheck > 0 {
             out.explain.kills = Some(self.kills.counts());

@@ -37,6 +37,16 @@ function patchSpec(spec, patches) {
   return `h0:${parts.join(",")}`;
 }
 
+function withPlanadapt2(spec) {
+  if (!spec.includes("planfirst=1")) {
+    throw new Error(`withPlanadapt2 needs planfirst=1: ${spec}`);
+  }
+  if (spec.includes("planadapt=")) {
+    throw new Error(`withPlanadapt2 on a spec that already has planadapt: ${spec}`);
+  }
+  return spec.replace("planfirst=1", "planadapt=2,planfirst=1");
+}
+
 function loadDeck(stem) {
   return fs.readFileSync(path.join(repo, "oracle/decks", `${stem}.json`), "utf8");
 }
@@ -234,7 +244,14 @@ let cheapServedMax = null;
   const servedStrong = strongM[1];
   assert.equal(specPlans(servedStrong), 24, "served Full must parse plans=24");
   assert.match(servedStrong, /rounds=2/);
-  assert.match(servedStrong, /roundw=256/);
+  assert.match(servedStrong, /roundw=32/);
+  assert.match(servedStrong, /nodes=8000/);
+  assert.match(servedStrong, /planw=4/);
+  assert.match(servedStrong, /endw=2048/);
+  assert.match(servedStrong, /endp=12/);
+  assert.match(servedStrong, /endcost=0.0005/);
+  assert.equal(servedStrong.includes("planadapt="), false);
+  assert.match(servedStrong, /endpk=4/);
   assert.match(servedStrong, /roundp=24/);
   assert.match(servedStrong, /roundown=0.4/);
   assert.match(servedStrong, /endpts=h0-endpts-v4/);
@@ -245,7 +262,7 @@ let cheapServedMax = null;
   assert.match(servedStrong, /planfirst=1/);
   assert.match(servedStrong, /planvar=1/);
   assert.match(servedStrong, /okcheck=32/);
-  assert.equal(servedStrong.includes("planadapt"), false);
+  assert.equal(servedStrong.includes("planadapt="), false);
   assert.equal(servedStrong.includes(".json"), false);
   assert.equal(servedStrong.includes(".txt"), false);
   const servedStrongHost = PlansHost.fromSpec(servedStrong);
@@ -267,17 +284,21 @@ let cheapServedMax = null;
   const servedMax = maxM[1];
   assert.equal(specPlans(servedMax), 24, "served Max must parse plans=24");
   assert.match(servedMax, /rounds=2/);
-  assert.match(servedMax, /roundw=1024/);
-  assert.match(servedMax, /nodes=256000/);
+  assert.match(servedMax, /roundw=32/);
+  assert.match(servedMax, /nodes=64000/);
   assert.match(servedMax, /k=4/);
-  assert.match(servedMax, /endw=512/);
+  assert.match(servedMax, /planw=4/);
+  assert.match(servedMax, /endw=4096/);
+  assert.match(servedMax, /endp=16/);
+  assert.match(servedMax, /endcost=0.0003/);
+  assert.match(servedMax, /endpk=4/);
   assert.match(servedMax, /roundline=1/);
   assert.match(servedMax, /endpts=h0-endpts-v4/);
   assert.match(servedMax, /hand=h0-hand-v2/);
   assert.match(servedMax, /roundbot=h0-quick-v5/);
   assert.match(servedMax, /okcheck=32/);
   assert.equal(servedMax.includes("roundk="), false);
-  assert.equal(servedMax.includes("planadapt"), false);
+  assert.equal(servedMax.includes("planadapt="), false);
   assert.equal(servedMax.includes(".json"), false);
   assert.equal(servedMax.includes(".txt"), false);
   const servedHost = PlansHost.fromSpec(servedMax);
@@ -294,6 +315,8 @@ let cheapServedMax = null;
     plans: "8",
     planw: "4",
     planpol: "2",
+    endw: "16",
+    endp: "2",
     tkill: "0",
     tkroll: "0",
     hbcheck: "0",
@@ -381,9 +404,41 @@ assert.ok(fullN >= 4, `need 4 complete-spec positions, got ${fullN}`);
 assert.ok(followed >= 1, `need a followed step, got ${followed}`);
 
 assert.ok(cheapServedFull && cheapServedMax, "cheap served specs");
+assert.equal(cheapServedFull.includes("planadapt="), false);
+assert.equal(cheapServedMax.includes("planadapt="), false);
 const recorded = collectRecordedPositions();
 assert.ok(recorded.length >= 8, `need recorded review positions, got ${recorded.length}`);
 const identityCases = recorded.slice();
+{
+  const missilePath = path.join(repo, "engine/tests/data/planadapt_chance_capture.json");
+  assert.ok(fs.existsSync(missilePath), "planadapt chance capture");
+  const raw = fs.readFileSync(missilePath, "utf8");
+  const cap = JSON.parse(raw);
+  const seedM = raw.match(/"seed"\s*:\s*"?(\d+)"?/);
+  if (seedM) cap.seed = seedM[1];
+  const first =
+    cap.first === "b" || cap.first === "B" ? "b" : cap.first === "a" || cap.first === "A" ? "a" : "coin";
+  const g = new Game(
+    String(cap.seed),
+    JSON.stringify(cap.deckA),
+    JSON.stringify(cap.deckB),
+    first,
+  );
+  const actions = cap.actions ?? [];
+  for (let i = 0; i < 73 && i < actions.length; i++) {
+    const step = actions[i];
+    if (step && step.reseed != null) {
+      g.reseed(String(step.reseed));
+      continue;
+    }
+    const body = { ...step };
+    delete body.value;
+    delete body.bot_value;
+    g.apply(JSON.stringify(body));
+  }
+  assert.equal(g.winner(), null, "missile ply73 not terminal");
+  identityCases.unshift({ label: "missile-ply73", game: g, seed: "6" });
+}
 for (const c of cases) {
   if (identityCases.length >= 10) break;
   identityCases.push(c);
@@ -420,6 +475,20 @@ for (let i = 0; i < 10; i++) {
   const valued = JSON.parse(game.botActionValue(cheapServedFull, seed));
   const job = runJob(game, cheapServedFull, seed, undefined, false);
   assertNativeEqualsJob(`${label} cheap Full`, valued, job);
+}
+{
+  const missile = identityCases.find((c) => c.label === "missile-ply73");
+  assert.ok(missile, "missile ply73 in identity cases");
+  const spec = withPlanadapt2(cheapServedFull);
+  assert.match(spec, /planadapt=2/);
+  const valued = JSON.parse(missile.game.botActionValue(spec, missile.seed));
+  const job = runJob(missile.game, spec, missile.seed, undefined, false);
+  assertNativeEqualsJob("missile-ply73 cheap Full+planadapt=2", valued, job);
+  const cands = valued.candidates ?? valued.explain?.plans?.candidates ?? [];
+  assert.ok(
+    cands.some((c) => (c.adapted ?? 0) > 0),
+    "missile ply73 cheap Full+planadapt=2: a line adapts after an own draw/chance",
+  );
 }
 for (let i = 0; i < 3; i++) {
   const { label, game, seed } = identityCases[i];

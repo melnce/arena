@@ -369,6 +369,10 @@ thread_local! {
 }
 
 const ADAPT_CACHE_CAP: usize = 256;
+/// Other seeds with which an action is repeated to see whether chance decides it.
+const CHANCE_TRIES: u64 = 6;
+/// Marks the key of a line that is still open after its first chance.
+const SPLIT_MARK: u64 = 0x9E37_79B9_7F4A_7C15;
 
 fn with_adapt_worker<R>(h: &H0, f: impl FnOnce(&mut AdaptWorker) -> R) -> Option<R> {
     let q0 = h.roundbot.as_deref()?;
@@ -419,10 +423,12 @@ pub fn planadapt_split<'a>(
     plan: &'a [Action],
     me: PlayerId,
     illegal_ends: bool,
+    chance: bool,
 ) -> Option<&'a [Action]> {
     let turn = pos.turn;
     let deck0 = pos.player(me).deck.len();
     for (n, m) in plan.iter().enumerate() {
+        let before = chance.then(|| pos.clone());
         if pos.winner.is_some() || matches!(pos.phase, Phase::Terminal) {
             return None;
         }
@@ -458,7 +464,10 @@ pub fn planadapt_split<'a>(
             && !matches!(pos.phase, Phase::Terminal)
             && acting_player(pos) == me
             && pos.turn == turn;
-        if on && pos.player(me).deck.len() < deck0 {
+        if on
+            && (pos.player(me).deck.len() < deck0
+                || before.is_some_and(|b| up_to_chance(db, &b, m, pos)))
+        {
             let more = legal_actions(db, pos)
                 .iter()
                 .any(|a| !matches!(a, Action::EndTurn));
@@ -469,6 +478,21 @@ pub fn planadapt_split<'a>(
     }
     apply_plan(db, pos, &[], me, false);
     None
+}
+
+/// Could `a` have ended differently than in `after`? Only asked when the game's own
+/// generator was used; an action with one possible target uses it too, so the same
+/// action is repeated with other seeds and the positions are compared.
+fn up_to_chance(db: &CardDb, before: &State, a: &Action, after: &State) -> bool {
+    if before.rng.fingerprint() == after.rng.fingerprint() {
+        return false;
+    }
+    let got = crate::snapshot::hash(after);
+    (1..=CHANCE_TRIES).any(|s| {
+        let mut p = before.clone();
+        p.reseed(s);
+        apply(db, &mut p, a.clone()).is_ok() && crate::snapshot::hash(&p) != got
+    })
 }
 
 /// `planadapt`: apply a plan to a dealt world. After the first own action that
@@ -488,7 +512,14 @@ pub fn apply_plan_adapt(
         apply_plan(db, pos, plan, me, h.plans_sabotage_illegal_ends);
         return false;
     }
-    let Some(rest) = planadapt_split(db, pos, plan, me, h.plans_sabotage_illegal_ends) else {
+    let Some(rest) = planadapt_split(
+        db,
+        pos,
+        plan,
+        me,
+        h.plans_sabotage_illegal_ends,
+        h.planadapt_chance && !h.planadapt_sabotage_no_chance,
+    ) else {
         return false;
     };
     let mut other = pos.clone();
@@ -791,15 +822,7 @@ fn merge_equivalent_plans(
         .collect();
     let keys: Vec<[u64; MERGE_WORLDS as usize]> = cands
         .iter()
-        .map(|c| {
-            let mut hs = [0u64; MERGE_WORLDS as usize];
-            for (w, src) in worlds.iter().enumerate() {
-                let mut pos = src.clone();
-                apply_plan(db, &mut pos, &c.actions, me, h.plans_sabotage_illegal_ends);
-                hs[w] = crate::snapshot::hash(&pos);
-            }
-            hs
-        })
+        .map(|c| cand_end_key(h, db, &worlds, me, &c.actions))
         .collect();
     let n = cands.len();
     let mut used = vec![false; n];
@@ -1174,8 +1197,22 @@ fn cand_end_key(
     let mut hs = [0u64; MERGE_WORLDS as usize];
     for (w, src) in worlds.iter().enumerate() {
         let mut pos = src.clone();
-        apply_plan(db, &mut pos, actions, me, h.plans_sabotage_illegal_ends);
-        hs[w] = crate::snapshot::hash(&pos);
+        // `planadapt=2`: lines that are the same up to their first chance are one decision;
+        // after it the bot thinks again.
+        let open = h.planadapt_chance
+            && planadapt_split(
+                db,
+                &mut pos,
+                actions,
+                me,
+                h.plans_sabotage_illegal_ends,
+                true,
+            )
+            .is_some();
+        if !h.planadapt_chance {
+            apply_plan(db, &mut pos, actions, me, h.plans_sabotage_illegal_ends);
+        }
+        hs[w] = crate::snapshot::hash(&pos) ^ if open { SPLIT_MARK } else { 0 };
     }
     hs
 }

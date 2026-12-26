@@ -36,8 +36,8 @@ def _load_serve():
 
 serve = _load_serve()
 
-DEFAULT_STRONG = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32"
-DEFAULT_MAX = "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8,okcheck=32"
+DEFAULT_STRONG = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=2048,endp=12,endcost=0.0005,endpk=4"
+DEFAULT_MAX = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=4096,endp=16,okcheck=32,endcost=0.0003,endpk=4"
 DEFAULT_CHEAT = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v108"
 CHEAT_SPEC = "h0:nodes=200,info=all"
 
@@ -112,7 +112,7 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "rounds=" not in stripped
     assert "roundbot=" not in stripped
     assert stripped == (
-        "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
+        "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
         "okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,"
         "oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,"
         "mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,"
@@ -134,10 +134,12 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "roundavg=" not in stripped_strong
     assert "endw=" not in stripped_strong
     assert "endnodes=" not in stripped_strong
+    assert "endpk=" not in stripped_strong
+    assert "endcost=" not in stripped_strong
     assert "planbot=" not in stripped_strong
     assert "planpol=" not in stripped_strong
     assert stripped_strong == (
-        "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
+        "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
         "okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,"
         "oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,"
         "mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,"
@@ -161,7 +163,11 @@ def test_default_strong_parses_builtins_only() -> None:
     assert "planrace=1" in printed
     assert "planpol=8" in printed
     assert "okcheck=32" in printed
-    assert "planadapt" not in printed
+    assert "endw=2048" in printed
+    assert "endp=12" in printed
+    assert "endcost=0.0005" in printed
+    assert "endpk=4" in printed
+    assert "planadapt=" not in printed
     assert "roundk" not in printed
     assert arena.Bot(printed).spec() == printed
 
@@ -175,13 +181,16 @@ def test_default_max_parses_builtins_only() -> None:
     assert "h0-quick-v5" in printed
     assert "roundown=0.4" in printed
     assert "roundline=1" in printed
-    assert "endw=512" in printed
+    assert "endw=4096" in printed
+    assert "endp=16" in printed
+    assert "endcost=0.0003" in printed
+    assert "endpk=4" in printed
     assert "planfirst=1" in printed
     assert "planvar=1" in printed
     assert "planrace=1" in printed
     assert "planpol=8" in printed
     assert "okcheck=32" in printed
-    assert "planadapt" not in printed
+    assert "planadapt=" not in printed
     assert "roundk" not in printed
     assert arena.Bot(printed).spec() == printed
 

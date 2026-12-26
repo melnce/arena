@@ -1627,6 +1627,9 @@ pub struct H0 {
     /// `nodes=` of the quick bot after the first `2*rounds-1` half-turns (`0` = as in `roundbot`).
     /// Changes only `node_cap`, so it does nothing when the race's quick bot is a `pnet` bot.
     pub endnodes: u32,
+    /// Turns that a policy quick bot draws after the race's half-turns, in games to the end
+    /// (`0` = as many as before, its `pk`).
+    pub endpk: u32,
     /// Half-turns after which a still-going game is judged by the networks. Default 40.
     pub endcap: u32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
@@ -1635,6 +1638,8 @@ pub struct H0 {
     pub(crate) roundbot: Option<Box<H0>>,
     /// `planadapt=1`: after a plan draws, finish the turn with the new cards when that is better.
     pub planadapt: bool,
+    /// `planadapt=2`: the same after any own action whose result is up to chance (random hits).
+    pub planadapt_chance: bool,
     /// Extra plans: each legal first action, then the quick bot finishes (`0` = off).
     pub planfirst: bool,
     /// Extra plans: a second search after `BonusPp` (`0` = off).
@@ -1669,6 +1674,8 @@ pub struct H0 {
     pub end_sabotage_race_worlds: bool,
     /// Test sabotage: job end-stage leaves `endsys` out of the gap formula.
     pub end_sabotage_ignore_sys: bool,
+    /// Test sabotage: ignore `END_DEEP` so kill-aware games play as ordinary ones.
+    pub end_sabotage_ignore_deep: bool,
     /// Test sabotage: the kill check always answers "no". Not in `spec()`.
     pub okcheck_sabotage_never: bool,
     /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
@@ -1697,6 +1704,8 @@ pub struct H0 {
     pub planadapt_sabotage_mix_plan: bool,
     /// Test sabotage: leave `planadapt` off in the rounds stage. Not in `spec()`.
     pub planadapt_sabotage_skip_rounds: bool,
+    /// Test sabotage: `planadapt=2` does not split after chance. Not in `spec()`.
+    pub planadapt_sabotage_no_chance: bool,
     /// Test sabotage: keep the old line after a draw (`roundline`). Not in `spec()`.
     pub roundline_sabotage_keep_after_draw: bool,
     /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
@@ -1848,10 +1857,12 @@ impl Default for H0 {
             endsys: job::roundend::DEFAULT_ENDSYS,
             endsd: job::roundend::DEFAULT_ENDSD,
             endnodes: job::roundend::DEFAULT_ENDNODES,
+            endpk: 0,
             endcap: job::roundend::DEFAULT_ENDCAP,
             roundbot_path: None,
             roundbot: None,
             planadapt: false,
+            planadapt_chance: false,
             planfirst: false,
             planbonus: false,
             planpol: 0,
@@ -1869,6 +1880,7 @@ impl Default for H0 {
             roundeps_sabotage_ignore: false,
             end_sabotage_race_worlds: false,
             end_sabotage_ignore_sys: false,
+            end_sabotage_ignore_deep: false,
             okcheck_sabotage_never: false,
             roundline: false,
             keep_line: false,
@@ -1883,6 +1895,7 @@ impl Default for H0 {
             planadapt_sabotage_worse: false,
             planadapt_sabotage_mix_plan: false,
             planadapt_sabotage_skip_rounds: false,
+            planadapt_sabotage_no_chance: false,
             roundline_sabotage_keep_after_draw: false,
             plans_runtime: job::plans::PlansRuntime::default(),
             plans_block_look: false,

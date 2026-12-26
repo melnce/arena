@@ -372,21 +372,33 @@ fn deal_and_apply(
     pos
 }
 
-fn with_end_bot<R>(
-    quick: &mut H0,
-    endnodes: u32,
-    use_end: bool,
-    f: impl FnOnce(&mut H0) -> R,
-) -> R {
-    if use_end && endnodes > 0 && endnodes != quick.node_cap {
-        let saved = quick.node_cap;
-        quick.node_cap = endnodes;
-        let r = f(quick);
-        quick.node_cap = saved;
-        r
-    } else {
-        f(quick)
+/// The enemy's first answer in a kill-aware game to the end: the quick bot searches for a kill
+/// with the budget of the kill check, so that the game sees the kills that it overlooks.
+fn with_kill_search<R>(quick: &mut H0, judge: &H0, on: bool, f: impl FnOnce(&mut H0) -> R) -> R {
+    if !on {
+        return f(quick);
     }
+    let saved = (quick.tkill, quick.tknear);
+    (quick.tkill, quick.tknear) = (judge.oknodes, judge.oknear);
+    let r = f(quick);
+    (quick.tkill, quick.tknear) = saved;
+    r
+}
+
+fn with_end_bot<R>(quick: &mut H0, judge: &H0, use_end: bool, f: impl FnOnce(&mut H0) -> R) -> R {
+    if !use_end {
+        return f(quick);
+    }
+    let saved = (quick.node_cap, quick.pk);
+    if judge.endnodes > 0 {
+        quick.node_cap = judge.endnodes;
+    }
+    if judge.endpk > 0 {
+        quick.pk = judge.endpk;
+    }
+    let r = f(quick);
+    (quick.node_cap, quick.pk) = saved;
+    r
 }
 
 /// What the kill check knows about the worlds of the race (`okcheck>0`), one entry per line.
@@ -721,6 +733,7 @@ fn play_half_turns(
     me: PlayerId,
     cont_seed: u64,
     max_half: u32,
+    deep_first: bool,
 ) -> (u32, Vec<(u32, f32)>) {
     let race_ht = race_half_turns(judge);
     let rounds = judge.rounds.max(1);
@@ -738,8 +751,10 @@ fn play_half_turns(
         if !is_terminal(pos) && acting_player(pos) != me {
             let h = half + 1;
             let use_end = h > race_ht;
-            let (s, _) = with_end_bot(quick, judge.endnodes, use_end, |bot| {
-                play_quick_turn(db, pos, bot, mix_seed(cont_seed, turn_ix))
+            let (s, _) = with_kill_search(quick, judge, deep_first && h == 1, |bot| {
+                with_end_bot(bot, judge, use_end, |bot| {
+                    play_quick_turn(db, pos, bot, mix_seed(cont_seed, turn_ix))
+                })
             });
             searches += s;
             turn_ix += 1;
@@ -753,7 +768,7 @@ fn play_half_turns(
             if !is_terminal(pos) && acting_player(pos) == me {
                 let h = half + 1;
                 let use_end = h > race_ht;
-                let (s, _) = with_end_bot(quick, judge.endnodes, use_end, |bot| {
+                let (s, _) = with_end_bot(quick, judge, use_end, |bot| {
                     play_quick_turn(db, pos, bot, mix_seed(cont_seed, turn_ix))
                 });
                 searches += s;
@@ -776,7 +791,7 @@ fn play_half_turns(
     while half < max_half && !is_terminal(pos) {
         let h = half + 1;
         let use_end = h > race_ht;
-        let (s, played) = with_end_bot(quick, judge.endnodes, use_end, |bot| {
+        let (s, played) = with_end_bot(quick, judge, use_end, |bot| {
             play_quick_turn(db, pos, bot, mix_seed(cont_seed, turn_ix))
         });
         searches += s;
@@ -811,7 +826,7 @@ fn collect_avg_value(
     a: u32,
     b: u32,
 ) -> (f32, u32) {
-    let (searches, scored) = play_half_turns(judge, quick, db, pos, me, cont_seed, b);
+    let (searches, scored) = play_half_turns(judge, quick, db, pos, me, cont_seed, b, false);
     let mut words: Vec<f32> = scored
         .iter()
         .filter(|(h, _)| *h >= a && *h <= b)
@@ -890,7 +905,7 @@ fn continuation_value_end_adapt(
 }
 
 /// Play the race continuation, then on to a winner or `endcap`. Returns `(x, z, ended, searches)`.
-pub(crate) fn continuation_end_game(
+pub fn continuation_end_game(
     judge: &H0,
     quick: &mut H0,
     db: &CardDb,
@@ -902,6 +917,9 @@ pub(crate) fn continuation_end_game(
     mix_plan: Option<u32>,
     adapt_ix: Option<u32>,
 ) -> (f32, f32, bool, u32) {
+    // Kill-aware games (see `run_end_stage`): same world, deeper first answer of the enemy.
+    let deep = world & super::roundend::END_DEEP != 0 && !judge.end_sabotage_ignore_deep;
+    let world = world & !super::roundend::END_DEEP;
     reset_quick(quick);
     let mut pos = deal_and_apply(
         judge, db, origin, me, plan, plan_seed, world, mix_plan, adapt_ix,
@@ -911,7 +929,8 @@ pub(crate) fn continuation_end_game(
     let cap = judge.endcap.max(3);
     let play_to = b.max(cap);
     let cont_seed = continuation_seed(plan_seed, world, mix_plan);
-    let (searches, scored) = play_half_turns(judge, quick, db, &mut pos, me, cont_seed, play_to);
+    let (searches, scored) =
+        play_half_turns(judge, quick, db, &mut pos, me, cont_seed, play_to, deep);
     let need = (b + 1 - a) as usize;
     let mut avg_words: Vec<f32> = scored
         .iter()
