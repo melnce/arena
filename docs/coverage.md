@@ -616,6 +616,15 @@ Status:
 | `11143310` | Gifts of Fellowship | — | cost | — | expressible |
 | `11144110` | Fennie, Legendary Phoenix | fanfare | damage, cost | costLte | expressible |
 | `11144120` | Filene, Whitefrost Cheer | fanfare, evolve | summon, mode:crystallize, damage, destroy | overflow | expressible |
+| `11151110` | Snowball Scamps | fanfare, lastWords | damage | — | expressible |
+| `11151120` | Fiend of the Frozen Depths | fanfare | destroy | — | expressible |
+| `11151310` | Bladebound | — | damage | — | expressible |
+| `11152110` | Seductive Spideress | fanfare, evolve | damage, grantTraits | — | expressible |
+| `11152310` | Monstrous Resurrection | — | damage, reanimate | — | expressible |
+| `11153110` | Nhilm & Hejve, Wishful Twins | strike | damage, grantTraits | — | expressible |
+| `11153310` | Hellhound's Snow Day | — | summon | leaderTakenDamageThisTurn | expressible |
+| `11154110` | Vania, Moonlit Princess | fanfare, superEvolve, evolve | damage, crest | — | expressible |
+| `11154120` | Cerberus, Festive Hellfire | fanfare, evolve | addToHand, damage | — | expressible |
 | `90001210` | Divine Evidence | engage | draw, pay | — | expressible |
 | `90011110` | Fairy | — | — | — | expressible |
 | `90011120` | Springbloom Fairy | endOfTurn | evolve | — | expressible |
@@ -721,6 +730,7 @@ Status:
 | `crest:11063310` | Crest: Fruitless Testimony | startOfTurn | addToHand, restore | — | expressible |
 | `crest:11064110` | Crest: Lapinette, Calamity of Desolation | startOfTurn | summon | — | expressible |
 | `crest:11074120` | Crest: Dimensional Wanderer | when, lastWords | summon | — | expressible |
+| `crest:11154110` | Crest: Vania, Moonlit Princess | when | summon, grantTraits | turnOwner | expressible |
 | `faith:10614120` | Faith: Sathanid, Eld Lance | — | counter | — | expressible |
 | `faith:10624120` | Faith: Yidmetra, Eld Sword | — | counter | — | expressible |
 | `faith:10634120` | Faith: Calge-Danthla, Eld Crystals | enter/when | counter | — | expressible |
@@ -729,8 +739,8 @@ Status:
 
 ## Totals
 
-- rows: 712 (cards 660 authored in coverage including set-10 + set-11 Dragoncraft 1114*; crest/faith as listed)
-- expressible: 712
+- rows: 722 (cards 669 authored in coverage including set-10 + set-11 Dragoncraft + Abysscraft; crest/faith as listed)
+- expressible: 722
 - needs: 0
 - question: 0
 

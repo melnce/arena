@@ -1,0 +1,66 @@
+{
+  "id": "11154120",
+  "name": "Cerberus, Festive Hellfire",
+  "kind": "follower",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 2,
+  "attack": 2,
+  "defense": 2,
+  "text": "Fanfare: Deal 1 damage to your leader. Add a Coco, Left Paw Hellhound to your hand.\n\nEvolve: Deal 1 damage to your leader. Add a Mimi, Right Paw Hellhound to your hand.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Deal 1 damage to your leader. Add a Coco, Left Paw Hellhound to your hand.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1,
+          "printed": "Deal 1 damage to your leader."
+        },
+        {
+          "op": "addToHand",
+          "card": {
+            "named": "90054120"
+          },
+          "count": 1,
+          "printed": "Add a Coco, Left Paw Hellhound to your hand."
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Deal 1 damage to your leader. Add a Mimi, Right Paw Hellhound to your hand.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1,
+          "printed": "Deal 1 damage to your leader."
+        },
+        {
+          "op": "addToHand",
+          "card": {
+            "named": "90054110"
+          },
+          "count": 1,
+          "printed": "Add a Mimi, Right Paw Hellhound to your hand."
+        }
+      ]
+    }
+  ]
+}

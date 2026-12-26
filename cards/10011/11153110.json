@@ -1,0 +1,56 @@
+{
+  "id": "11153110",
+  "name": "Nhilm & Hejve, Wishful Twins",
+  "kind": "follower",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 4,
+  "attack": 2,
+  "defense": 6,
+  "text": "Storm\nStrike: Deal 1 damage to your leader. If attacking a follower, give this follower \"Can attack 2 times per turn\" until the end of the turn.",
+  "tribes": [],
+  "traits": {
+    "storm": true
+  },
+  "abilities": [
+    {
+      "on": "strike",
+      "printed": "Strike: Deal 1 damage to your leader. If attacking a follower, give this follower \"Can attack 2 times per turn\" until the end of the turn.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1,
+          "printed": "Deal 1 damage to your leader."
+        },
+        {
+          "printed": "If attacking a follower, give this follower \"Can attack 2 times per turn\" until the end of the turn.",
+          "op": "if",
+          "cond": {
+            "attackingFollower": true
+          },
+          "then": [
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "self"
+              },
+              "traits": {
+                "attacksPerTurn": 2
+              },
+              "printed": "give this follower \"Can attack 2 times per turn\" until the end of the turn.",
+              "until": "endOfTurn"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

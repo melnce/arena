@@ -1,0 +1,42 @@
+{
+  "id": "11151310",
+  "name": "Bladebound",
+  "kind": "spell",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 1,
+  "text": "Select an enemy follower on the field and deal it 4 damage. Deal 1 damage to your leader.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select an enemy follower on the field and deal it 4 damage. Deal 1 damage to your leader.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": 4,
+          "printed": "Select an enemy follower on the field and deal it 4 damage."
+        },
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1,
+          "printed": "Deal 1 damage to your leader."
+        }
+      ]
+    }
+  ]
+}

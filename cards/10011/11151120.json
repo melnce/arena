@@ -1,0 +1,35 @@
+{
+  "id": "11151120",
+  "name": "Fiend of the Frozen Depths",
+  "kind": "follower",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 6,
+  "attack": 2,
+  "defense": 12,
+  "text": "Fanfare: Select an enemy follower on the field and destroy it.\n\nWard",
+  "tribes": [],
+  "traits": {
+    "ward": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Select an enemy follower on the field and destroy it.",
+      "effects": [
+        {
+          "printed": "Select an enemy follower on the field and destroy it.",
+          "op": "destroy",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          }
+        }
+      ]
+    }
+  ]
+}

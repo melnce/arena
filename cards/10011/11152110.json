@@ -1,0 +1,57 @@
+{
+  "id": "11152110",
+  "name": "Seductive Spideress",
+  "kind": "follower",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 2,
+  "attack": 1,
+  "defense": 4,
+  "text": "Fanfare: Deal 1 damage to your leader.\n\nWard\n\nEvolve: Select an enemy follower on the field and give it \"Can't attack followers or leaders\" until the end of your opponent's turn.",
+  "tribes": [],
+  "traits": {
+    "ward": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Deal 1 damage to your leader.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1,
+          "printed": "Deal 1 damage to your leader."
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Select an enemy follower on the field and give it \"Can't attack followers or leaders\" until the end of your opponent's turn.",
+      "effects": [
+        {
+          "op": "grantTraits",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "traits": {
+            "cantAttackFollowers": true,
+            "cantAttackLeader": true
+          },
+          "printed": "Select an enemy follower on the field and give it \"Can't attack followers or leaders\" until the end of your opponent's turn.",
+          "until": "endOfOpponentTurn"
+        }
+      ]
+    }
+  ]
+}
