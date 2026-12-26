@@ -375,7 +375,7 @@ export async function costOf(his: string, bot: string, look: Look, { first, most
     const even = isEven(by, error);
     // It looks like something, but not surely: that is worth more deals than what looks like nothing.
     const unsure = even && !isEven(by, 0);
-    if (deals >= most || (!unsure && error <= Math.max(0.0175, Math.abs(by) / 5))) return { cost: even ? 0 : by, error, deals };
+    if (deals >= most || (!unsure && error <= Math.max(0.02, Math.abs(by) / 5))) return { cost: even ? 0 : by, error, deals };
   }
 }
 
