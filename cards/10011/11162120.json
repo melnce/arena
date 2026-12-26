@@ -1,0 +1,35 @@
+{
+  "id": "11162120",
+  "name": "Priest of the Holy Cudgel",
+  "kind": "follower",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 6,
+  "text": "Fanfare: Banish all enemy followers with 3 defense or less from the field.",
+  "attack": 4,
+  "defense": 5,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Banish all enemy followers with 3 defense or less from the field.",
+      "effects": [
+        {
+          "printed": "Banish all enemy followers with 3 defense or less from the field.",
+          "op": "banish",
+          "select": {
+            "pick": "all",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower",
+            "filter": {
+              "defenseLte": 3
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

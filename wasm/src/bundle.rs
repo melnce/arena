@@ -330,10 +330,10 @@ mod tests {
         }
 
         assert_eq!(
-            gain_text_cards, 44,
+            gain_text_cards, 47,
             "cards whose text matches (?i)gain crest:"
         );
-        assert_eq!(walked_cards, 47, "cards that walk a crest gain");
+        assert_eq!(walked_cards, 50, "cards that walk a crest gain");
         extra_ids.sort();
         assert_eq!(
             extra_ids,

@@ -249,7 +249,7 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 | `choose` | `pick: 1` `by: player` `10564110`; `pick: 2` `by: random` `10604110`; `pick: all` + `optionsFrom: fanfare` `10633310` Enhance (`options` XOR `optionsFrom`); `by: randomUnused` `10574110` |
 | `forEach` | omitted — measured 0 printed "for each" in the pool |
 | `repeat` | `10954110`, `10543310`, `10554120` |
-| `sequence` | `10703210` City of Babelon (official Q&A wrap-after-last); each `steps[]` item requires `printed` |
+| `sequence` | `10703210` City of Babelon (official Q&A wrap-after-last; `wrap` omitted = true); `wrap: false` `11104120` Gabriel (then nothing); each `steps[]` item requires `printed` |
 
 ## Card source
 
