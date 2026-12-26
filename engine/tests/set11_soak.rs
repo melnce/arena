@@ -98,3 +98,12 @@ fn set11_neutral_vs_meta_soak() {
         80_000,
     );
 }
+
+#[test]
+fn set11_haven_vs_meta_soak() {
+    set11_vs_meta_soak(
+        "haven",
+        "engine/tests/fixtures/decks/set11-haven.json",
+        81_000,
+    );
+}

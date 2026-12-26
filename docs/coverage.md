@@ -1,4 +1,4 @@
-# Coverage — Rotation pool (582 cards + 49 crests; set-11 Neutral + Reindeer in progress)
+# Coverage — Rotation pool (591 cards + 50 crests; set-11 Neutral + Haven authored)
 
 Judged from official Cygames `skill_text` in `cards/official/catalog.json` (markup stripped the same way as crests). The old repo is not the source of card texts. Ops and conditions are a clause-by-clause verb walk (`tools/coverage_lib.py`), not a keyword scan of the table itself.
 
@@ -614,7 +614,16 @@ Status:
 | `11103310` | Stealthy Snack Break | — | summon, crest, choose | — | expressible |
 | `11104110` | Alice, Wonderland Festival | fanfare, evolve | transform, crest | — | expressible |
 | `11104120` | Gabriel, Charitable Angel | when | grantTraits, buff, sequence | — | expressible |
+| `11161110` | Snowbound Sprinter | fanfare | summon | — | expressible |
 | `11161120` | Lightfooted Reindeer | — | buff, grantTraits, mode:enhance | — | expressible |
+| `11161310` | Blessing of the Fount | — | restore, draw, mode:enhance | — | expressible |
+| `11162110` | Crafty Merchant | fanfare, when | restore, damage | turnOwner | expressible |
+| `11162120` | Priest of the Holy Cudgel | fanfare | banish | — | expressible |
+| `11162310` | Punishment from Above | — | destroy | — | expressible |
+| `11163110` | Unica, Festival Dancer | endOfTurn | restore, mode:enhance | evolved | expressible |
+| `11163310` | Refined Baking | — | returnToDeck, crest | — | expressible |
+| `11164110` | Elana, Winter Prayer | evolve, superEvolve | summon, restore | — | expressible |
+| `11164120` | Aether, Wings of Snow White | fanfare, evolve | draw, damage | — | expressible |
 | `90001120` | Frosty Snowman | — | — | — | expressible |
 | `90001130` | Snow Knight | — | — | — | expressible |
 | `90001140` | Wild Snowman | — | — | — | expressible |
@@ -726,6 +735,7 @@ Status:
 | `crest:11074120` | Crest: Dimensional Wanderer | when, lastWords | summon | — | expressible |
 | `crest:11103310` | Crest: Stealthy Snack Break | — | restore | turnOwner | expressible |
 | `crest:11104110` | Crest: Alice, Wonderland Festival | — | buff, ep | turnOwner | expressible |
+| `crest:11163310` | Crest: Refined Baking | endOfTurn | draw, restore | — | expressible |
 | `faith:10614120` | Faith: Sathanid, Eld Lance | — | counter | — | expressible |
 | `faith:10624120` | Faith: Yidmetra, Eld Sword | — | counter | — | expressible |
 | `faith:10634120` | Faith: Calge-Danthla, Eld Crystals | enter/when | counter | — | expressible |
@@ -734,8 +744,8 @@ Status:
 
 ## Totals
 
-- rows: 717 (cards 650 authored in coverage including set-10 Neutrals + Forest/Sword/Rune/Portal + Dragon/Abyss/Haven + Mischief + Bunnies + Evidence; set-11 Neutral 8 + Reindeer + 4 tokens; crest/faith as listed)
-- expressible: 717
+- rows: 727 (cards including set-11 Neutral 8 + Haven 10 + snowman tokens + Elana's Prayer; crest/faith as listed)
+- expressible: 727
 - needs: 0
 - question: 0
 
