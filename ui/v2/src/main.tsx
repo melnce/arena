@@ -5,7 +5,7 @@ import { initCaptures } from "../../src/captures.ts";
 import { loadCatalog } from "../../src/catalog.ts";
 import { readShareParams } from "../../src/share.ts";
 import { installAudioUnlock } from "../../src/sound.ts";
-import { allDecks, deckById, loadDecks } from "./app/decks.ts";
+import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
 import { Match } from "./app/match.ts";
 import { Playback } from "./app/playback.ts";
@@ -24,6 +24,9 @@ async function boot(root: HTMLElement): Promise<void> {
   await init();
   await loadCatalog();
   await loadDecks();
+  const share = readShareParams();
+  if (share.deckA) await ensureDeck(share.deckA);
+  if (share.deckB) await ensureDeck(share.deckB);
 
   const settings = createSettings();
   chooseDecks(settings);

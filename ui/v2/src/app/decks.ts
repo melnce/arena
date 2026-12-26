@@ -64,6 +64,18 @@ export function deckById(id: string): Deck | undefined {
   return library.get(id);
 }
 
+/** A shared link may name a list that left the menu; the file stays under `/decks/`. */
+export async function ensureDeck(id: string): Promise<Deck | undefined> {
+  const have = library.get(id);
+  if (have) return have;
+  if (!id || id.startsWith("import-")) return undefined;
+  const res = await fetch(publicUrl(`decks/${id}.json`));
+  if (!res.ok) return undefined;
+  const deck = describe(id, readableName(id), parseDeckJson(await res.text()), true);
+  library.set(id, deck);
+  return deck;
+}
+
 /** Craft and portrait for any list, including one that came with a loaded position. */
 export function describeCards(id: string, cards: DeckList): Deck {
   return library.get(id) ?? describe(id, id || "Deck", cards, true);
