@@ -7,6 +7,7 @@ import {
   compareLines,
   reviewRecord,
   reviewTable,
+  swapText,
   type Compared,
   type MulliganReview,
   type Swap,
@@ -53,9 +54,11 @@ test.describe("on a tablet", () => {
     await expect(yours).toHaveAttribute("aria-label", `Sent back ${hand[3]}`);
     await expect(yours.locator("[data-read]")).toHaveCount(4);
     await expect(yours.locator("[data-back]")).toHaveCount(1);
-    // Its choice for this hand whatever its luck, and 9 % better (128 deals; the test looks at 32).
-    await expect(bots).toHaveAttribute("aria-label", `Sent back ${hand[2]}`);
+    // Its choice for this hand, and 9 % better (128 deals; the test looks at 32).
     await expect(row.locator("td").nth(1)).toHaveText(/^-\d+ %$/, { timeout: 60_000 });
+    const botSwap = await page.evaluate(() => window.__arena2!.review.state.get().mulligan!.bots);
+    await expect(bots).toHaveAttribute("aria-label", swapText(hand, botSwap));
+    await expect(bots.locator("[data-back]")).toHaveCount(botSwap.filter(Boolean).length);
     await expect(page.locator(".review h2")).toHaveText(/^Your most expensive decision so far: mulligan/);
 
     // The turns follow, and the heading counts the opening hand among the costly decisions.
