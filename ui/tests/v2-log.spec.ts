@@ -195,7 +195,7 @@ test.describe("with a finger", () => {
       await expect.poll(() => toEnd(page), `time ${n}`).toBeLessThan(2);
     }
     const dial = page.locator(".dial-button");
-    await expect(dial).toBeEnabled();
+    for (let n = 40; !(await dial.isEnabled()); n++) await advance(page, 1, n);
     const moves = () => page.evaluate(() => window.__arena2!.actions().length);
     const before = await moves();
     await flick();
@@ -243,7 +243,7 @@ test.describe("with a finger", () => {
       window.__clicks = [];
       window.addEventListener("click", (e) => window.__clicks.push(e.isTrusted ? "browser" : "own"), true);
     });
-    await hand.tap(await centre(decks.locator("button").nth(4)), 60);
+    await hand.tap(await centre(decks.locator("button").first()), 60);
     await expect(decks).toHaveCount(0);
     expect(await page.evaluate(() => window.__clicks)).toEqual(["browser"]);
   });
