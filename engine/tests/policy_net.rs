@@ -1730,7 +1730,7 @@ fn rune_spellboost_obs(want: usize) -> Vec<(Vec<f32>, Vec<u32>)> {
 #[test]
 fn extra_zone_first_hidden_matches_on_spellboost_hands() {
     let vocab = [
-        0u32, 1, 2, 3, 100_311_10, 108_341_10, 111_313_10, 111_341_20,
+        0u32, 1, 2, 3, 10_031_110, 10_834_110, 11_131_310, 11_134_120,
     ];
     let net = PolicyNet::from_json(&random_policy_json_with_hand_boosts(
         3, 16, 8, 12, 10, 6, 4, &vocab,
