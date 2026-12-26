@@ -416,42 +416,28 @@ fn deck_inst<'a>(state: &'a State, t: &TargetOpt) -> Option<&'a CardInstance> {
     }
 }
 
-fn copy_taken_targets(
-    db: &CardDb,
-    state: &State,
-    left: &[TargetOpt],
-    picked: usize,
-    emit: &mut [Pick],
-) -> usize {
+/// A random search takes the rolled copy itself, as it always did. The recorded pick gets its
+/// place among the copies of its id when one that differs stands before it (E55).
+fn name_copy(db: &CardDb, state: &State, left: &[TargetOpt], picked: usize, emit: &mut [Pick]) {
     let Some(taken) = deck_inst(state, &left[picked]) else {
-        return picked;
+        return;
     };
-    let card = taken.card;
-    // Pre-E55 deck search took the rolled instance (draw / randomFrom took the
-    // oldest copy of that id). Keep that split so as-recorded goldens match.
     if db.as_recorded.oldest_copy_drawn {
-        return picked;
+        return;
     }
-    let compare_sky = card_tracks_skybound(db, card);
-    let mut n = 0u8;
-    for (j, t) in left.iter().enumerate() {
-        let Some(c) = deck_inst(state, t) else {
-            continue;
-        };
-        if c.card != card {
-            continue;
+    let compare_sky = card_tracks_skybound(db, taken.card);
+    let (mut n, mut differs) = (0u8, false);
+    for c in left[..picked].iter().filter_map(|t| deck_inst(state, t)) {
+        if c.card == taken.card {
+            n = n.saturating_add(1);
+            differs |= !same_in_deck(c, taken, compare_sky);
         }
-        if j == picked || same_in_deck(c, taken, compare_sky) {
-            if n > 0 {
-                if let Some(p) = emit.last_mut() {
-                    p.copy = Some(n);
-                }
-            }
-            return j;
-        }
-        n = n.saturating_add(1);
     }
-    picked
+    if differs {
+        if let Some(p) = emit.last_mut() {
+            p.copy = Some(n);
+        }
+    }
 }
 
 fn draw_one(
@@ -10831,11 +10817,9 @@ fn random_pool_apply(
                 .map_err(Illegal::OraclePickNotLegal)?
         };
         let i = i.min(left.len() - 1);
-        let i = if deck_search {
-            copy_taken_targets(db, state, &left, i, &mut emit)
-        } else {
-            i
-        };
+        if deck_search {
+            name_copy(db, state, &left, i, &mut emit);
+        }
         state.picks.extend(emit);
         let picked = if distinct {
             left.remove(i)

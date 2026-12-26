@@ -78,7 +78,7 @@ struct State {
 
 No object identity is load-bearing. `clone()` is a deep copy of a few `Vec`s. Per-instance data lives on `CardInstance`.
 
-**Deck.** A draw is a uniform random pick from the multiset, never "the top card". Every copy is as likely as any other (E55), including copies that differ (Daria putting back a Spellboosted Tetra & Ladica; Moelle putting back a printed follower while the deck copies carry Crest: Thestae +1/+1). Of copies that are equal in everything that matters for a card in the deck, the first one is taken. Cards returned to deck keep modifiers (official Q&A, Way of the Maid `10021310`).
+**Deck.** A draw is a uniform random pick from the multiset, never "the top card". Every copy is as likely as any other (E55), including copies that differ (Daria putting back a Spellboosted Tetra & Ladica; Moelle putting back a printed follower while the deck copies carry Crest: Thestae +1/+1). Of copies that are equal in everything that matters for a card in the deck, a draw and `randomFrom` take the first one. A random search takes the rolled copy itself; the log names its place among the copies of that id when an older copy differs. Cards returned to deck keep modifiers (official Q&A, Way of the Maid `10021310`).
 
 ## RNG
 

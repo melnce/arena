@@ -13,11 +13,12 @@ const A: PlayerId = PlayerId::A;
 const B: PlayerId = PlayerId::B;
 
 /// Decks that put cards back, change cards in the deck, or copy them from there.
-const DECKS: [&str; 4] = [
+const DECKS: [&str; 5] = [
     "engine/tests/fixtures/decks/set11-rune.json",
     "oracle/decks/s11-rune-spell.json",
     "oracle/decks/elf-neanisu2.json",
     "oracle/decks/s11-forest-combo.json",
+    "oracle/decks/wgp-forest-tempo.json",
 ];
 
 /// Nothing in these decks changes a card before it is drawn. Only the mulligan puts cards back.
