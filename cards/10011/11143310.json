@@ -1,0 +1,31 @@
+{
+  "id": "11143310",
+  "name": "Gifts of Fellowship",
+  "kind": "spell",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 3,
+  "text": "Select a card in your hand and reduce its cost by 2.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select a card in your hand and reduce its cost by 2.",
+      "effects": [
+        {
+          "printed": "Select a card in your hand and reduce its cost by 2.",
+          "op": "cost",
+          "select": {
+            "pick": "choose",
+            "side": "ally",
+            "zone": "hand",
+            "kind": "card"
+          },
+          "delta": -2
+        }
+      ]
+    }
+  ]
+}

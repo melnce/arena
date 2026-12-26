@@ -44,6 +44,9 @@ pub struct CanonicalPlayer {
     pub hand: Vec<CanonicalHand>,
     pub leader_defense: i32,
     pub leader_max: i32,
+    /// Present only when [`State::track_leader_damage_this_turn`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leader_taken_damage_this_turn: Option<bool>,
     pub pp: i32,
     pub pp_bonus: i32,
     pub pp_max: i32,
@@ -149,13 +152,17 @@ fn vars_map(v: &BTreeMap<VarKey, i32>) -> Option<BTreeMap<String, i32>> {
     }
 }
 
-fn snap_player(p: &PlayerState, track_engage_history: bool) -> CanonicalPlayer {
+fn snap_player(
+    p: &PlayerState,
+    track_engage_history: bool,
+    track_leader_damage_this_turn: bool,
+) -> CanonicalPlayer {
     let mut field: [Option<CanonicalField>; FIELD_SIZE] = Default::default();
     for (i, slot) in p.field.iter().enumerate() {
         field[i] = slot.as_ref().map(|c| CanonicalField {
             attack: c.attack,
             attacks_left: c.flags.attacks_left,
-            can_attack: can_attack_now(c),
+            can_attack: can_attack_now(c, p.pp_max >= 7),
             card: c.card.as_str(),
             clue_count: if c.is_clue() && c.clue_count > 0 {
                 Some(c.clue_count)
@@ -194,6 +201,11 @@ fn snap_player(p: &PlayerState, track_engage_history: bool) -> CanonicalPlayer {
     } else {
         (None, None)
     };
+    let leader_taken_damage_this_turn = if track_leader_damage_this_turn {
+        Some(p.leader_taken_damage_this_turn)
+    } else {
+        None
+    };
     CanonicalPlayer {
         banished: multiset(&p.banished),
         cemetery: multiset(&p.cemetery),
@@ -217,6 +229,7 @@ fn snap_player(p: &PlayerState, track_engage_history: bool) -> CanonicalPlayer {
         hand,
         leader_defense: p.leader_defense,
         leader_max: p.leader_max,
+        leader_taken_damage_this_turn,
         pp: p.pp,
         pp_bonus: i32::from(p.bonus_pp.active),
         pp_max: p.pp_max,
@@ -226,7 +239,7 @@ fn snap_player(p: &PlayerState, track_engage_history: bool) -> CanonicalPlayer {
     }
 }
 
-fn can_attack_now(c: &crate::state::CardInstance) -> bool {
+fn can_attack_now(c: &crate::state::CardInstance, overflow: bool) -> bool {
     if c.kind != crate::card::CardKind::Follower {
         return false;
     }
@@ -234,6 +247,9 @@ fn can_attack_now(c: &crate::state::CardInstance) -> bool {
         return false;
     }
     if c.traits.cant_attack_followers == Some(true) && c.traits.cant_attack_leader == Some(true) {
+        return false;
+    }
+    if c.traits.cant_attack_unless_overflow == Some(true) && !overflow {
         return false;
     }
     if c.flags.summoning_sick && !c.is_storm() && !c.is_rush() && !c.evolved {
@@ -257,8 +273,16 @@ pub fn snapshot(state: &State) -> CanonicalState {
         active: state.active.as_str().into(),
         phase: phase_str(&state.phase),
         players: CanonicalPlayers {
-            a: snap_player(&state.players[0], state.track_engage_history),
-            b: snap_player(&state.players[1], state.track_engage_history),
+            a: snap_player(
+                &state.players[0],
+                state.track_engage_history,
+                state.track_leader_damage_this_turn,
+            ),
+            b: snap_player(
+                &state.players[1],
+                state.track_engage_history,
+                state.track_leader_damage_this_turn,
+            ),
         },
         turn: state.turn,
         winner: state.winner.map(|w| w.as_str().to_string()),
@@ -326,7 +350,7 @@ fn vars_id(h: &mut IdHash, v: &BTreeMap<VarKey, i32>) {
     h.put(u64::MAX);
 }
 
-fn field_id(h: &mut IdHash, c: &crate::state::CardInstance) {
+fn field_id(h: &mut IdHash, c: &crate::state::CardInstance, overflow: bool) {
     let t = &c.traits;
     let mut bits = 0u64;
     for (i, b) in [
@@ -350,11 +374,12 @@ fn field_id(h: &mut IdHash, c: &crate::state::CardInstance) {
         bits |= u64::from(b == Some(true)) << i;
     }
     bits |= u64::from(t.cant_be_destroyed_by_abilities == Some(true) && !c.is_earth_sigil()) << 13;
-    bits |= u64::from(can_attack_now(c)) << 14;
+    bits |= u64::from(can_attack_now(c, overflow)) << 14;
     bits |= u64::from(c.evolved) << 15;
     bits |= u64::from(c.super_evolved) << 16;
     bits |= u64::from(c.countdown.is_some()) << 17;
     bits |= u64::from(t.only_selectable == Some(true)) << 18;
+    bits |= u64::from(t.cant_attack_unless_overflow == Some(true)) << 19;
     h.put(u64::from(c.card.0) | (bits << 32));
     h.two(c.attack, c.defense);
     h.two(c.max_defense, c.flags.attacks_left);
@@ -377,7 +402,12 @@ fn field_id(h: &mut IdHash, c: &crate::state::CardInstance) {
     h.put(u64::MAX - 1);
 }
 
-fn player_id(h: &mut IdHash, p: &PlayerState, track_engage_history: bool) {
+fn player_id(
+    h: &mut IdHash,
+    p: &PlayerState,
+    track_engage_history: bool,
+    track_leader_damage_this_turn: bool,
+) {
     h.put(pile_id(&p.banished));
     h.put(pile_id(&p.cemetery));
     h.put(pile_id(&p.deck));
@@ -394,13 +424,16 @@ fn player_id(h: &mut IdHash, p: &PlayerState, track_engage_history: bool) {
             i32::from(p.engaged_clue_amulet_this_turn),
         );
     }
+    if track_leader_damage_this_turn {
+        h.two(i32::from(p.leader_taken_damage_this_turn), 0);
+    }
     for c in p.crests.iter() {
         h.two(c.countdown.unwrap_or(0), i32::from(c.countdown.is_some()));
         h.text(&c.id);
     }
     for slot in p.field.iter() {
         match slot {
-            Some(c) => field_id(h, c),
+            Some(c) => field_id(h, c, p.pp_max >= 7),
             None => h.put(7),
         }
     }
@@ -427,7 +460,12 @@ pub fn public_id(state: &State) -> u64 {
     h.put(state.active as u64 | (phase << 8) | (winner << 16) | (u64::from(state.turn) << 32));
     h.put(u64::from(state.track_engage_history));
     for p in &state.players {
-        player_id(&mut h, p, state.track_engage_history);
+        player_id(
+            &mut h,
+            p,
+            state.track_engage_history,
+            state.track_leader_damage_this_turn,
+        );
     }
     h.0
 }
@@ -497,6 +535,8 @@ struct SortedPlayer<'a> {
     hand: Vec<SortedHand<'a>>,
     leader_defense: i32,
     leader_max: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    leader_taken_damage_this_turn: Option<bool>,
     pp: i32,
     pp_bonus: i32,
     pp_max: i32,
@@ -596,6 +636,7 @@ impl<'a> SortedPlayer<'a> {
                 .collect(),
             leader_defense: p.leader_defense,
             leader_max: p.leader_max,
+            leader_taken_damage_this_turn: p.leader_taken_damage_this_turn,
             pp: p.pp,
             pp_bonus: p.pp_bonus,
             pp_max: p.pp_max,

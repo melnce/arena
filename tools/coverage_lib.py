@@ -64,6 +64,8 @@ COND_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"Engaged a Clue amulet this turn", re.I), "engagedClueAmuletThisTurn"),
     (re.compile(r"Engaged an amulet this turn", re.I), "engagedAmuletThisTurn"),
     (re.compile(r"during your turn|during the opponent", re.I), "turnOwner"),
+    (re.compile(r"If this card's cost is \d+ or less", re.I), "costLte"),
+    (re.compile(r"your leader has taken damage this turn", re.I), "leaderTakenDamageThisTurn"),
     (re.compile(r"super-evolved this match|evolved .{0,20}this match", re.I), "evolvedCountAtLeast"),
 ]
 

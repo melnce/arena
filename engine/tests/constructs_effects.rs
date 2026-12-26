@@ -627,6 +627,22 @@ fn construct_op_draw_player_opponent() {
 }
 
 #[test]
+fn construct_op_draw_orderBy() {
+    // no-op engine: draws the first follower, ignoring current cost
+    let (db, mut st) = db_st();
+    st.player_mut(PlayerId::A).deck.clear();
+    put_deck(&db, &mut st, PlayerId::A, "88001110");
+    put_deck(&db, &mut st, PlayerId::A, "89500011");
+    st.player_mut(PlayerId::A).hand.clear();
+    cast(&db, &mut st, "89201470");
+    assert!(
+        hand_has(&st, PlayerId::A, "89500011"),
+        "draw the highest current cost"
+    );
+    assert!(!hand_has(&st, PlayerId::A, "88001110"));
+}
+
+#[test]
 fn construct_op_ep_action_gain() {
     // no-op engine: ep unchanged. Gain 3 from 0 stops at the maximum of 2.
     let (db, mut st) = db_st();
@@ -858,6 +874,18 @@ fn construct_op_summon_controller_opponent() {
     cast(&db, &mut st, "89200640");
     assert!(field_has(&st, PlayerId::B, "88001110"));
     assert!(!field_has(&st, PlayerId::A, "88001110"));
+}
+
+#[test]
+fn construct_op_summon_crystallize() {
+    // no-op engine: the follower enters as a follower (4/5), not the Crystallize amulet
+    let (db, mut st) = db_st();
+    cast(&db, &mut st, "89201480");
+    let f = first_field(&st, PlayerId::A);
+    assert_eq!(f.card.as_str(), "10661110");
+    assert_eq!(f.kind, CardKind::Amulet, "summon the Crystallize form");
+    assert_eq!(f.cost, 2);
+    assert_ne!(f.attack, 4, "negative: not the follower body");
 }
 
 #[test]

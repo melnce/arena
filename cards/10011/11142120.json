@@ -1,0 +1,55 @@
+{
+  "id": "11142120",
+  "name": "Zell, Mistralreader",
+  "kind": "follower",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 2,
+  "attack": 2,
+  "defense": 2,
+  "text": "Fanfare: If you're in Overflow, draw a card.\n\nWard\n\nEvolve: Select an enemy follower on the field and deal it 2 damage.",
+  "tribes": [],
+  "traits": {
+    "ward": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: If you're in Overflow, draw a card.",
+      "effects": [
+        {
+          "printed": "If you're in Overflow, draw a card.",
+          "op": "if",
+          "cond": {
+            "overflow": true
+          },
+          "then": [
+            {
+              "op": "draw",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Select an enemy follower on the field and deal it 2 damage.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": 2,
+          "printed": "Select an enemy follower on the field and deal it 2 damage."
+        }
+      ]
+    }
+  ]
+}

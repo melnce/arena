@@ -1,0 +1,42 @@
+{
+  "id": "11141110",
+  "name": "Frost Dragon",
+  "kind": "follower",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 9,
+  "attack": 9,
+  "defense": 9,
+  "text": "Fanfare: Select 2 enemy followers on the field and deal them 9 damage. Draw 2 cards.\n\nWard",
+  "tribes": [],
+  "traits": {
+    "ward": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Select 2 enemy followers on the field and deal them 9 damage. Draw 2 cards.",
+      "effects": [
+        {
+          "op": "damage",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower",
+            "count": 2
+          },
+          "amount": 9,
+          "printed": "Select 2 enemy followers on the field and deal them 9 damage."
+        },
+        {
+          "printed": "Draw 2 cards.",
+          "op": "draw",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

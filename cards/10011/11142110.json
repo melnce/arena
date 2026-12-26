@@ -1,0 +1,39 @@
+{
+  "id": "11142110",
+  "name": "Dragonwear Craftsman",
+  "kind": "follower",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 6,
+  "attack": 6,
+  "defense": 5,
+  "text": "Fanfare: Gain 1 max play point.\n\nEvolve: Replicate the effects of this card's Fanfare ability.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Gain 1 max play point.",
+      "effects": [
+        {
+          "printed": "Gain 1 max play point.",
+          "op": "pp",
+          "action": "gainMax",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Replicate the effects of this card's Fanfare ability.",
+      "effects": [
+        {
+          "printed": "Replicate the effects of this card's Fanfare ability.",
+          "op": "replicate",
+          "ability": "fanfare"
+        }
+      ]
+    }
+  ]
+}

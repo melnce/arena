@@ -331,8 +331,13 @@ fn cannot_attack_reason(
     can_attack: bool,
     can_attack_leader: bool,
 ) -> Option<String> {
-    let no_fol = inst.traits.cant_attack_followers == Some(true);
-    let no_lead = inst.traits.cant_attack_leader == Some(true);
+    let overflow = state.player(player).pp_max >= 7;
+    let locked = inst.traits.cant_attack_unless_overflow == Some(true) && !overflow;
+    let no_fol = inst.traits.cant_attack_followers == Some(true) || locked;
+    let no_lead = inst.traits.cant_attack_leader == Some(true) || locked;
+    if locked {
+        return Some("Cannot attack unless Overflow.".into());
+    }
     if no_fol && no_lead {
         return Some("Cannot attack.".into());
     }
@@ -681,7 +686,9 @@ fn walk_condition(ctx: WalkCtx<'_>, cond: &Condition, gates: &mut Vec<GateInfo>)
         | Condition::AttackingLeader { .. }
         | Condition::BoundHas { .. }
         | Condition::Evolved { .. }
-        | Condition::CostEq { .. } => {}
+        | Condition::CostEq { .. }
+        | Condition::CostLte { .. }
+        | Condition::LeaderTakenDamageThisTurn { .. } => {}
         Condition::Rally { rally } => {
             if let Some(need) = amount_int(&rally.n) {
                 let have = ctx.state.player(ctx.player).rally;

@@ -419,7 +419,7 @@ This section enumerates the keyword abilities and major mechanics of SVWB. Each 
 
 **Drain.** When a follower with Drain deals attack damage to an enemy leader or follower, restore your leader by that amount (life steal). It applies only when the Drain follower is the _attacker_ — counter-damage while defending restores nothing — and only on combat damage, not effect damage. Restoration is immediate and capped at the leader's maximum. _Test case:_ (1) attacking the leader for 5 restores 5 (never above max); (2) the same follower dealing 5 back as a defender restores nothing; (3) its Clash or other effect damage restores nothing.
 
-**Ward.** The opponent must attack your Ward followers before any non-Ward target — they cannot attack your leader or your other followers while a Ward is in play. Multiple Wards must all be cleared first (the attacker chooses which Ward to hit). Ward is a continuous combat rule checked at attack-target selection; it never affects spells or abilities, and it applies symmetrically (your followers likewise cannot attack a warded opponent's leader). _Note:_ Lloyd (`90074120`) prints Ward plus "Your opponent can't select anything other than this card for abilities," authored as `traits.onlySelectable`. Ability-selection taunt applies only when Lloyd is itself a legal choice; it does not change attacks (Ward), random effects, hand selections, or selections among the opponent's own cards. _Official Q&A (Cleric of Crushing vs Lloyd):_ an unevolved Lloyd does not block selecting a super-evolved enemy follower for an ability that requires super-evolution. _Test case:_ with one Ward and one non-Ward, the opponent cannot attack the non-Ward; with two Wards they may attack either Ward but nothing beyond.
+**Ward.** The opponent must attack your Ward followers before any non-Ward target — they cannot attack your leader or your other followers while a Ward is in play. Multiple Wards must all be cleared first (the attacker chooses which Ward to hit). Ward is a continuous combat rule checked at attack-target selection; it never affects spells or abilities, and it applies symmetrically (your followers likewise cannot attack a warded opponent's leader). _Note:_ Lloyd (`90074120`) prints Ward plus "Your opponent can't select anything other than this card for abilities," authored as `traits.onlySelectable`. Ability-selection taunt applies only when Lloyd is itself a legal choice; it does not change attacks (Ward), random effects, hand selections, or selections among the opponent's own cards. After that pick, other legal targets (Orchis) become selectable (official Q&A, Sylvia vs Lloyd + Orchis). _Official Q&A (Cleric of Crushing vs Lloyd):_ an unevolved Lloyd does not block selecting a super-evolved enemy follower for an ability that requires super-evolution. _Test case:_ with one Ward and one non-Ward, the opponent cannot attack the non-Ward; with two Wards they may attack either Ward but nothing beyond.
 
 **Storm.** The follower can attack the enemy leader (or followers) the turn it is played — no summoning sickness, still subject to Ward. Storm supersedes Rush (a follower with both can attack the leader). Evolving a Storm follower keeps Storm, and a follower that gains Storm mid-turn can immediately attack the leader if it hasn't yet attacked. _Test case:_ a Storm follower attacks the leader immediately; a non-Storm follower cannot attack the leader that turn even after evolving (evolving grants only follower attacks, like Rush — the engine does **not** set the Rush keyword on evolve; see Achim `10272120` / Olivia `10104110` Q&A).
 
@@ -699,3 +699,43 @@ Hidden information mainly concerns cards in hand and deck:
 When card text says "Summon 2 copies of Fairy," that is base copies of the named card. When it says "summon an exact copy of this card" or "add an exact copy of a random card in your opponent's hand," that is an instance clone of the referenced card.
 
 **Bunnies of Desolation `90061140` (engine reading):** enter text is two sentences — banish a random lowest-cost card in your hand, then evolve by effect. An empty hand still evolves (separate sentences). Several Bunnies summoned by one effect (Destructive Propagation Enhance `11062310`) **all enter as that one effect**; their enter reactions then queue and resolve in **entry order** (oldest first) — the same model as Trap in the Woods vs three Knights (owner ruling 2026-09-10). "A random card among the lowest-cost cards" with a single pick is uniform among tied current costs.
+
+## Winterfest Wonders (set 10011) readings
+
+These are not owner rulings. They are the printed-text + official Q&A readings used to author the set.
+
+**Let Sleeping Dragons Lie `11141310`.** "Can't attack followers or leaders unless you're in Overflow" is continuous: the Dragon may attack as soon as you are in Overflow, including later in the game, and may not when you are not.
+
+**Fennie `11144110`.** Every card in the deck whose *current* cost is 6 or more is set to 5 (for good). "If this card's cost is 5 or less" is the cost she had when she was played, after every change: 7 does nothing, 5 or less deals 5 to all enemy followers.
+
+**Gifts of Fellowship `11143310`.** Any card in hand, for good, not below 0.
+
+**Filene `11144120`.** "A crystallized Filene" is the amulet you get by playing her Crystallize form: base cost 2, amulet, "Engage: Destroy this card. Select an enemy follower on the field and deal it 3 damage." Playing her for 2 play points uses ordinary Crystallize rules. Overflow: two *instead of* one. The Engage is a sacrifice Engage (same pattern as Detective's Lens / bug F24 of 2026-12-24 for Miraculous Al-mi'raj). Fanfare/Evolve summon that same Crystallize form (`summon` + `crystallize: true`); Cygames' SE id for the form is `11144122` and is not a separate catalog card.
+
+**Frost Dragon `11141110`.** With a single enemy follower, that one.
+
+**Fierce Landing `11142310`.** All enemies = followers and the leader.
+
+**"Your leader has taken damage this turn"** (Almina `11152120`, Hellhound's Snow Day `11153310`). Any damage to your leader in the current turn, from either side, read when the text resolves. Almina draws 2 *instead of* 1; Snow Day summons the Wild Snowman *instead of* the Snow Knight. 0 damage counts as damage taken (official FAQ; same idea as restore-by-0, Q&A Burnite).
+
+**Vania `11154110`.** The crest is gained first, so the Fanfare's own damage already summons a Bat. "During your turn" only. One Bat per damage event, and it gets Rush. Evolve: once 1 damage to both leaders; Super-Evolve: twice *instead* (two events, two Bats, not three).
+
+**Nhilm & Hejve `11153110`.** Each attack deals 1 to your own leader. Attacking a follower gives "Can attack 2 times per turn" until the end of the turn: that is a maximum, so at most two attacks in total (bug F15 of 2026-12-24).
+
+**Monstrous Resurrection `11152310`.** Reanimate first, then 3 to your own leader, also when nothing comes back.
+
+**Cerberus, Bladebound, Scamps, Spideress.** Damage to your own leader is real damage: it can kill you, and it counts for the texts above.
+
+**Seductive Spideress `11152110`.** The attack lock lasts until the end of the opponent's turn.
+
+**Festival Pup `11171110`.** Differently named allied Artifact followers that entered this match, as Warp Slash `10773310` counts.
+
+**Carnelia `11172120`.** Barrier is given in hand and is there when the card is played. Super-Evolve: an Artifact follower in hand with *current* cost 5 or less; an exact copy enters the field, the card stays in hand.
+
+**Lazuli `11173110`.** Both Enhance tiers apply at 10 (owner 2026-08-15): she evolves by effect, then you draw one random follower among those with the highest *current* cost in the deck, cost 0 until the end of the turn.
+
+**Innocent Shopping Spree `11173310`.** Equal defenses do nothing (official Q&A).
+
+**Orchis & Zwei `11174110`.** The crest is gained before Lloyd and Victoria enter, so both get Storm and Ward. Every allied Puppetry follower that enters afterwards, by play or summon, gets both; the crest has no countdown. The two Puppets from the Super-Evolve get Bane in hand and keep it.
+
+**Vesha `11174120`.** Discards the hand (discard texts react); end of your turn: destroys all enemy followers; Last Words summon a new Vesha, again and again.

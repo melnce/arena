@@ -1,0 +1,50 @@
+{
+  "id": "11144110",
+  "name": "Fennie, Legendary Phoenix",
+  "kind": "follower",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 7,
+  "attack": 5,
+  "defense": 5,
+  "text": "Fanfare: Set the cost of all cards in your deck that cost 6 or more to 5. If this card's cost is 5 or less, deal 5 damage to all enemy followers.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Set the cost of all cards in your deck that cost 6 or more to 5. If this card's cost is 5 or less, deal 5 damage to all enemy followers.",
+      "effects": [
+        {
+          "printed": "Set the cost of all cards in your deck that cost 6 or more to 5.",
+          "op": "cost",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "deck",
+            "kind": "card",
+            "filter": {
+              "costGte": 6
+            }
+          },
+          "set": 5
+        },
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": 5,
+          "printed": "If this card's cost is 5 or less, deal 5 damage to all enemy followers.",
+          "when": {
+            "costLte": 5
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "89201480",
+  "name": "C Summon crystallize",
+  "kind": "spell",
+  "class": "neutral",
+  "set": 89000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 0,
+  "text": "Summon a crystallized Prostrating Coward.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Summon a crystallized Prostrating Coward.",
+      "effects": [
+        {
+          "op": "summon",
+          "card": {
+            "named": "10661110"
+          },
+          "count": 1,
+          "crystallize": true,
+          "printed": "Summon a crystallized Prostrating Coward."
+        }
+      ]
+    }
+  ]
+}

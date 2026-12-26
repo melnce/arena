@@ -98,6 +98,9 @@
         "onlySelectable": {
           "type": "boolean"
         },
+        "cantAttackUnlessOverflow": {
+          "type": "boolean"
+        },
         "attacksPerTurn": {
           "type": "integer",
           "minimum": 1
@@ -267,6 +270,7 @@
             "cantBeDestroyedByAbilities",
             "cantBePlayed",
             "onlySelectable",
+            "cantAttackUnlessOverflow",
             "attacksPerTurn",
             "damageCap"
           ]
@@ -876,6 +880,30 @@
           },
           "required": [
             "costEq"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "costLte": {
+              "$ref": "#/$defs/Amount"
+            }
+          },
+          "required": [
+            "costLte"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "leaderTakenDamageThisTurn": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "leaderTakenDamageThisTurn"
           ]
         },
         {
@@ -1707,6 +1735,9 @@
                 "self",
                 "opponent"
               ]
+            },
+            "crystallize": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -1804,6 +1835,14 @@
               "enum": [
                 "self",
                 "opponent"
+              ]
+            },
+            "orderBy": {
+              "enum": [
+                "attack",
+                "defense",
+                "cost",
+                "baseCost"
               ]
             }
           },
@@ -3703,7 +3742,8 @@
                 "self_buffed_up",
                 "self_banished",
                 "ally_card_banished",
-                "enemy_follower_banished"
+                "enemy_follower_banished",
+                "leader_damaged"
               ]
             },
             "filter": {

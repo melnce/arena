@@ -1,0 +1,41 @@
+{
+  "id": "11143110",
+  "name": "Eyfa, Mistralrider",
+  "kind": "follower",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 3,
+  "attack": 3,
+  "defense": 3,
+  "text": "Fanfare: If you're in Overflow, summon a Wild Snowman.\n\nRush",
+  "tribes": [],
+  "traits": {
+    "rush": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: If you're in Overflow, summon a Wild Snowman.",
+      "effects": [
+        {
+          "printed": "If you're in Overflow, summon a Wild Snowman.",
+          "op": "if",
+          "cond": {
+            "overflow": true
+          },
+          "then": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001140"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

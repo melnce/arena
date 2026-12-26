@@ -56,6 +56,7 @@ Coverage is enforced by `python3 tools/constructs.py --check` (all families).
 | `op_draw_filter` | effect | `construct_op_draw_filter` | `engine/tests/constructs_effects.rs` |
 | `op_draw_distinctNames` | effect | `construct_op_draw_distinctNames` | `engine/tests/constructs_effects.rs` |
 | `op_draw_player_opponent` | effect | `construct_op_draw_player_opponent` | `engine/tests/constructs_effects.rs` |
+| `op_draw_orderBy` | effect | `construct_op_draw_orderBy` | `engine/tests/constructs_effects.rs` |
 | `op_ep_action_gain` | effect | `construct_op_ep_action_gain` | `engine/tests/constructs_effects.rs` |
 | `op_ep_action_spend` | effect | `construct_op_ep_action_spend` | `engine/tests/constructs_effects.rs` |
 | `op_pp_action_gainMax` | effect | `construct_op_pp_action_gainMax` | `engine/tests/constructs_effects.rs` |
@@ -75,6 +76,7 @@ Coverage is enforced by `python3 tools/constructs.py --check` (all families).
 | `op_grantTraits_until_endOfTurn` | effect | `construct_op_grantTraits_until_endOfTurn` | `engine/tests/constructs_effects.rs` |
 | `op_grantTraits_until_endOfOpponentTurn` | effect | `construct_op_grantTraits_until_endOfOpponentTurn` | `engine/tests/constructs_effects.rs` |
 | `op_summon_controller_opponent` | effect | `construct_op_summon_controller_opponent` | `engine/tests/constructs_effects.rs` |
+| `op_summon_crystallize` | effect | `construct_op_summon_crystallize` | `engine/tests/constructs_effects.rs` |
 | `op_addToDeck_position_random` | effect | `construct_op_addToDeck_position_random` | `engine/tests/constructs_effects.rs` |
 | `op_returnToDeck_position_random` | effect | `construct_op_returnToDeck_position_random` | `engine/tests/constructs_effects.rs` |
 | `op_choose_by_player` | effect | `construct_op_choose_by_player` | `engine/tests/constructs_effects.rs` |
@@ -169,6 +171,8 @@ Coverage is enforced by `python3 tools/constructs.py --check` (all families).
 | `condition_rally` | condition | `construct_condition_rally` | `engine/tests/constructs_conditions.rs` |
 | `condition_overflow` | condition | `construct_condition_overflow` | `engine/tests/constructs_conditions.rs` |
 | `condition_costEq` | condition | `construct_condition_costEq` | `engine/tests/constructs_conditions.rs` |
+| `condition_costLte` | condition | `construct_condition_costLte` | `engine/tests/constructs_conditions.rs` |
+| `condition_leaderTakenDamageThisTurn` | condition | `construct_condition_leaderTakenDamageThisTurn` | `engine/tests/constructs_conditions.rs` |
 | `condition_maxPpAtLeast` | condition | `construct_condition_maxPpAtLeast` | `engine/tests/constructs_conditions.rs` |
 | `condition_skyboundArt` | condition | `construct_condition_skyboundArt` | `engine/tests/constructs_conditions.rs` |
 | `condition_wasFused` | condition | `construct_condition_wasFused` | `engine/tests/constructs_conditions.rs` |
@@ -279,6 +283,7 @@ Coverage is enforced by `python3 tools/constructs.py --check` (all families).
 | `ability_event_self_banished` | ability | `construct_ability_event_self_banished` | `engine/tests/constructs_abilities.rs` |
 | `ability_event_ally_card_banished` | ability | `construct_ability_event_ally_card_banished` | `engine/tests/constructs_abilities.rs` |
 | `ability_event_enemy_follower_banished` | ability | `construct_ability_event_enemy_follower_banished` | `engine/tests/constructs_abilities.rs` |
+| `ability_event_leader_damaged` | ability | `construct_ability_event_leader_damaged` | `engine/tests/constructs_abilities.rs` |
 | `ability_oncePerTurn` | ability | `construct_ability_oncePerTurn` | `engine/tests/constructs_abilities.rs` |
 | `ability_when_turnOwner` | ability | `construct_ability_when_turnOwner` | `engine/tests/constructs_abilities.rs` |
 | `ability_zone_hand` | ability | `construct_ability_zone_hand` | `engine/tests/constructs_abilities.rs` |

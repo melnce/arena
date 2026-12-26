@@ -126,6 +126,7 @@ Booleans / small ints only. No `effects`.
 | `cantBePlayed` | `90071210` Gear of Ambition |
 | `damageCap` | `10464120` Vira (3) |
 | `onlySelectable` | `90074120` Lloyd — opponent must select this card for abilities while it is a legal choice; not attacks or random |
+| `cantAttackUnlessOverflow` | `11141310` Let Sleeping Dragons Lie — continuous; the follower may attack iff Overflow |
 Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `cantAttackLeader`.
 
 ## Abilities
@@ -186,6 +187,7 @@ Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `can
 | `ally_fuse` | `11074120` Dimensional Wanderer |
 | `ally_fuse_amulet` | `11072110` Extinctionist Socialite / `11073110` Extinctionist Dandy — see `FUSE_AMULET_TRIGGERS_ONCE_PER_ACTION` |
 | `leader_restored` | `10563110` Saint of Rehabilitation; `10961110` Follower of the Tenets; `10963110` Executor of the Vow — 0-heal still fires (official Q&A Burnite `10144110`) |
+| `leader_damaged` | `crest:11154110` Vania — including 0; "during your turn" is `when: {turnOwner: self}` |
 | `self_buffed_up` | `10812110` Ruflet |
 | `self_banished` | `11003210` Nacreheim ("When this card is banished from the field") |
 | `ally_card_banished` | `11054110` Nocturne / `11052110` Solemn Gravekeeper |
@@ -213,10 +215,10 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 | `banish` | `10574110`, `10443310` |
 | `returnToHand` | `10404110` invoked |
 | `returnToDeck` | `position` only `random` — `10021310`, `10564120`. `top`/`bottom` omitted (no pool card) |
-| `summon` | `10724110`; `controller: opponent` `crest:10564120` |
+| `summon` | `10724110`; `controller: opponent` `crest:10564120`; `crystallize: true` Filene `11144120` (the Crystallize amulet, official SE id `11144122`) |
 | `reanimate` | `10954110`, `10554110` |
 | `addToHand` | `10434120` Ars Magna |
-| `draw` | `10564120`; `filter` `10021310`; `player: opponent` `10832110` Sammy & Marie |
+| `draw` | `10564120`; `filter` `10021310`; `player: opponent` `10832110` Sammy & Marie; `orderBy` Lazuli `11173110` (highest current cost, ties random) |
 | `discard` | `10703210` |
 | `search` | omitted — measured 0 printed "search" in the pool. `10021310` is `draw` + filter |
 | `addToDeck` | `10901310` |
@@ -282,7 +284,7 @@ integer · `{count: Selector}` `10554120` · `{counter}` `90034330` faith · `{s
 
 ## Condition
 
-`all`/`any`/`not` · `countAtLeast` (`filter` `10521110` "If you selected a spell") · `counterAtLeast` · `evolved` `10574110` · `superEvolutionUnlocked` `10401120` Vyrn · `combo` `10012110` · `rally` `10724110` · `overflow` `10041310` · `maxPpAtLeast` `10042310` · `skyboundArt` `10434120` · `wasFused` `10933110` / `"both"` `90073110` · `did` `10653110` "If you selected one" · `boundHas` `10663210` Sublime Eld Tome ("If you selected an allied amulet") · `attackedLeaderLastTurn` `10944110` · `engagedAmuletThisTurn` `11032310` Discerning Melody · `engagedClueAmuletThisTurn` `11022310` Dichotomous Forensics / `11023310` No Life's Cross-Examination · `attackingFollower` `10843110` Giada / `crest:10864110` Verdilia ("attacks a follower") · `attackingLeader` Lu Woh crest `crest:10474110` "attacks a leader" · `turnOwner` `10724110` · `evolvedCountAtLeast` `10404110` · `playedBaseCostsThisMatch` `10904110` · `handHas` · `fieldHas` `crest:10954110` · `leaderDefenseLte` `10841110` Gido · `varAtLeast` `10833310` (`key` ∈ {X,Y,Z}) · `enterCountAtLeast` `{card, n}` `10931110` · `handSameCostAtLeast` `10554120` · `amountAtLeast` `10502120` Behemoth · `deckHasNoDuplicates` Bluerust Underling `10971110` / Cutthroat `10974110` "If there are no duplicates in your deck". Omitted: `survived` (ruling exists, no printed card), `ppAtLeast`, `isEvolvedFollowerEntering`.
+`all`/`any`/`not` · `countAtLeast` (`filter` `10521110` "If you selected a spell") · `counterAtLeast` · `evolved` `10574110` · `superEvolutionUnlocked` `10401120` Vyrn · `combo` `10012110` · `rally` `10724110` · `overflow` `10041310` · `costEq` Severed Ties (existing) · `costLte` Fennie `11144110` "If this card's cost is 5 or less" (the cost she had when played) · `leaderTakenDamageThisTurn` Almina `11152120` / Hellhound's Snow Day `11153310` — including 0; any source this turn · `maxPpAtLeast` `10042310` · `skyboundArt` `10434120` · `wasFused` `10933110` / `"both"` `90073110` · `did` `10653110` "If you selected one" · `boundHas` `10663210` Sublime Eld Tome ("If you selected an allied amulet") · `attackedLeaderLastTurn` `10944110` · `engagedAmuletThisTurn` `11032310` Discerning Melody · `engagedClueAmuletThisTurn` `11022310` Dichotomous Forensics / `11023310` No Life's Cross-Examination · `attackingFollower` `10843110` Giada / `crest:10864110` Verdilia ("attacks a follower") · `attackingLeader` Lu Woh crest `crest:10474110` "attacks a leader" · `turnOwner` `10724110` · `evolvedCountAtLeast` `10404110` · `playedBaseCostsThisMatch` `10904110` · `handHas` · `fieldHas` `crest:10954110` · `leaderDefenseLte` `10841110` Gido · `varAtLeast` `10833310` (`key` ∈ {X,Y,Z}) · `enterCountAtLeast` `{card, n}` `10931110` · `handSameCostAtLeast` `10554120` · `amountAtLeast` `10502120` Behemoth · `deckHasNoDuplicates` Bluerust Underling `10971110` / Cutthroat `10974110` "If there are no duplicates in your deck". Omitted: `survived` (ruling exists, no printed card), `ppAtLeast`, `isEvolvedFollowerEntering`.
 
 ## Modes
 

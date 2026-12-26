@@ -423,3 +423,82 @@ fn condition_reads_engage_history(c: &Condition) -> bool {
         _ => false,
     }
 }
+
+/// True when `card`'s printed abilities / modes contain
+/// `leaderTakenDamageThisTurn`.
+pub fn card_reads_leader_damage_this_turn(card: &Card) -> bool {
+    for a in card.abilities() {
+        if ability_reads_leader_damage(a) {
+            return true;
+        }
+    }
+    for m in card.modes() {
+        if mode_reads_leader_damage(m) {
+            return true;
+        }
+    }
+    false
+}
+
+fn mode_reads_leader_damage(mode: &Mode) -> bool {
+    match mode {
+        Mode::Enhance { effects, .. } | Mode::Accelerate { effects, .. } => {
+            effects.iter().any(effect_reads_leader_damage)
+        }
+        Mode::Crystallize { abilities, .. } => abilities
+            .as_ref()
+            .is_some_and(|abs| abs.iter().any(ability_reads_leader_damage)),
+    }
+}
+
+fn ability_reads_leader_damage(a: &Ability) -> bool {
+    if a.when_cond().is_some_and(condition_reads_leader_damage) {
+        return true;
+    }
+    a.effects().iter().any(effect_reads_leader_damage)
+}
+
+fn effect_reads_leader_damage(e: &Effect) -> bool {
+    if e.when_cond().is_some_and(condition_reads_leader_damage) {
+        return true;
+    }
+    match e {
+        Effect::Pay { effects, .. }
+        | Effect::Seq { effects, .. }
+        | Effect::Repeat { effects, .. }
+        | Effect::RandomSplit { effects, .. } => effects.iter().any(effect_reads_leader_damage),
+        Effect::If {
+            cond,
+            then,
+            else_effects,
+            ..
+        } => {
+            condition_reads_leader_damage(cond)
+                || then.iter().any(effect_reads_leader_damage)
+                || else_effects
+                    .as_ref()
+                    .is_some_and(|els| els.iter().any(effect_reads_leader_damage))
+        }
+        Effect::Choose {
+            options: Some(opts),
+            ..
+        } => opts
+            .iter()
+            .any(|o| o.effects.iter().any(effect_reads_leader_damage)),
+        Effect::Sequence { steps, .. } => steps
+            .iter()
+            .any(|s| s.effects.iter().any(effect_reads_leader_damage)),
+        Effect::GrantAbility { ability, .. } => ability_reads_leader_damage(ability),
+        _ => false,
+    }
+}
+
+fn condition_reads_leader_damage(c: &Condition) -> bool {
+    match c {
+        Condition::LeaderTakenDamageThisTurn { .. } => true,
+        Condition::All { all } => all.iter().any(condition_reads_leader_damage),
+        Condition::Any { any } => any.iter().any(condition_reads_leader_damage),
+        Condition::Not { not } => condition_reads_leader_damage(not),
+        _ => false,
+    }
+}

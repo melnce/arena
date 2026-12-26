@@ -1,0 +1,44 @@
+{
+  "id": "11141310",
+  "name": "Let Sleeping Dragons Lie",
+  "kind": "spell",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 3,
+  "text": "Summon a Vastwing Dragon and give it \"Can't attack followers or leaders unless you're in Overflow.\"",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Summon a Vastwing Dragon and give it \"Can't attack followers or leaders unless you're in Overflow.\"",
+      "effects": [
+        {
+          "op": "seq",
+          "printed": "Summon a Vastwing Dragon and give it \"Can't attack followers or leaders unless you're in Overflow.\"",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90041120"
+              },
+              "count": 1,
+              "as": "v"
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "bound",
+                "ref": "v"
+              },
+              "traits": {
+                "cantAttackUnlessOverflow": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

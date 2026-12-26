@@ -606,6 +606,16 @@ Status:
 | `11073310` | Calamity in Custody | fused, fanfare | summon, restore, destroy, pay | — | expressible |
 | `11074110` | Lineage, Calamity of Extinction | fused, fanfare | summon, leaderModifier, destroy | wasFused | expressible |
 | `11074120` | Dimensional Wanderer | when, lastWords, superEvolve | grantTraits, crest | — | expressible |
+| `11141110` | Frost Dragon | fanfare | draw, damage | — | expressible |
+| `11141120` | Mermaid of the Deep | fanfare, evolve | summon, buff | — | expressible |
+| `11141310` | Let Sleeping Dragons Lie | — | summon, grantTraits | overflow | expressible |
+| `11142110` | Dragonwear Craftsman | fanfare, evolve | replicate, pp | — | expressible |
+| `11142120` | Zell, Mistralreader | fanfare, evolve | draw, damage | overflow | expressible |
+| `11142310` | Fierce Landing | — | summon, damage | — | expressible |
+| `11143110` | Eyfa, Mistralrider | fanfare | summon | overflow | expressible |
+| `11143310` | Gifts of Fellowship | — | cost | — | expressible |
+| `11144110` | Fennie, Legendary Phoenix | fanfare | damage, cost | costLte | expressible |
+| `11144120` | Filene, Whitefrost Cheer | fanfare, evolve | summon, mode:crystallize, damage, destroy | overflow | expressible |
 | `90001210` | Divine Evidence | engage | draw, pay | — | expressible |
 | `90011110` | Fairy | — | — | — | expressible |
 | `90011120` | Springbloom Fairy | endOfTurn | evolve | — | expressible |
@@ -719,8 +729,8 @@ Status:
 
 ## Totals
 
-- rows: 702 (cards 650 authored in coverage including set-10 Neutrals + Forest/Sword/Rune/Portal + Dragon/Abyss/Haven + Mischief + Bunnies + Evidence; crest/faith as listed)
-- expressible: 702
+- rows: 712 (cards 660 authored in coverage including set-10 + set-11 Dragoncraft 1114*; crest/faith as listed)
+- expressible: 712
 - needs: 0
 - question: 0
 

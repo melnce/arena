@@ -612,6 +612,16 @@ fn construct_ability_event_leader_restored() {
 }
 
 #[test]
+fn construct_ability_event_leader_damaged() {
+    // no-op engine: silent when the allied leader is damaged
+    let db = load_db();
+    let mut st = started(&db, 4440);
+    watcher(&db, &mut st, "89800119");
+    play_costed(&db, &mut st, "10051120", 3);
+    assert_eq!(opp_def(&st), 19);
+}
+
+#[test]
 fn construct_ability_event_self_buffed_up() {
     // no-op engine: silent
     let db = load_db();
