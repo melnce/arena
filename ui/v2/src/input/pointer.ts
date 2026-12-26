@@ -19,6 +19,8 @@ const LONG_PRESS_MS = 400;
 const MAGNET = 0.45;
 /** Lists and texts that scroll under a finger. */
 const SCROLLS = ".reader-text, .feed ol, .dialog, .sheet";
+/** A list that moved this short a time ago still glides, unless the browser has said that it is at rest. */
+const GLIDE_MS = 500;
 
 type Press = {
   id: number;
@@ -30,6 +32,8 @@ type Press = {
   x: number;
   y: number;
   timer: number;
+  /** The list that still glided when this finger came down, which stops it. */
+  gliding: Node | null;
   /** This finger closed a pinned card text by going down. */
   closing: boolean;
   /** The text it closed. */
@@ -48,6 +52,8 @@ export function bindPointer(root: HTMLElement, app: App): void {
   let hoverTimer = 0;
   /** Where the mouse last moved to. */
   let mouse = { x: NaN, y: NaN };
+  /** The list that scrolled last, and when; null once it has come to rest. */
+  let scrolled: { list: Node; at: number } | null = null;
 
   const touchMap = () => shown.get().touch;
   const readable = (target: EventTarget | null) =>
@@ -87,6 +93,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
       x: e.clientX,
       y: e.clientY,
       timer: 0,
+      gliding: touch && scrolled && performance.now() - scrolled.at < GLIDE_MS ? scrolled.list : null,
       closing: closing && touch,
       closed: closing ? focus : null,
       read: false,
@@ -132,10 +139,17 @@ export function bindPointer(root: HTMLElement, app: App): void {
     let took = done.drag != null || done.read;
     if (done.drag) drop(done, e.clientX, e.clientY, lifted);
     else if (!done.read && Math.hypot(e.clientX - done.x, e.clientY - done.y) < DRAG_PX * 2) {
-      took = tap(done, e.target) || (done.closing && done.el != null);
+      took = tap(done, e.target) || (done.closing && done.el != null) || pressBeside(done.gliding, e.target);
     }
     if (took) handled = true;
   });
+
+  root.addEventListener("scroll", (e) => (scrolled = { list: e.target as Node, at: performance.now() }), {
+    capture: true,
+    passive: true,
+  });
+  // It does not come for a list that got shorter and moved for that, nor in an older Safari.
+  root.addEventListener("scrollend", () => (scrolled = null), { capture: true });
 
   // The browser sends a click after the finger lifts. By then a prompt may have opened right under
   // it, and its button would take the click that played the card. (Safari names the mouse as that
@@ -240,7 +254,20 @@ export function bindPointer(root: HTMLElement, app: App): void {
     }
     // Nothing to do with it: on a touch screen a tap then explains it, and the next one puts that away.
     if (!p.touch || !p.el || p.el.closest("button")) return false;
+    // On a list that still glided it did no more than stop it.
+    if (p.gliding?.contains(p.el)) return true;
     if (JSON.stringify(focusOf(p.el)) !== JSON.stringify(p.closed)) read(p.el, true);
+    return true;
+  }
+
+  /**
+   * A finger that comes down while a list still glides stops it, and Chrome then sends no click. On a button outside
+   * that list, such as End turn, it was meant for the button all the same.
+   */
+  function pressBeside(gliding: Node | null, target: EventTarget | null): boolean {
+    const button = gliding && (target as Element).closest("button");
+    if (!button || gliding.contains(button)) return false;
+    button.click();
     return true;
   }
 

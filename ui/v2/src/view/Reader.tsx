@@ -89,6 +89,11 @@ export function Log() {
     sized.observe(list.current!);
     return () => sized.disconnect();
   }, []);
+  const toLatest = () => {
+    setAtEnd(true);
+    // The last bit of a glide that this press has stopped may come after it.
+    list.current!.addEventListener("scrollend", toEnd, { once: true });
+  };
   const lines = matchLog(session!, played);
   return (
     <aside class="feed" aria-label="Moves so far" data-reads-aside>
@@ -108,7 +113,7 @@ export function Log() {
         )}
       </ol>
       {!atEnd && (
-        <button type="button" class="feed-latest" aria-label="To the latest move" onClick={() => setAtEnd(true)}>
+        <button type="button" class="feed-latest" aria-label="To the latest move" onClick={toLatest}>
           <Icon name="down" />
         </button>
       )}
