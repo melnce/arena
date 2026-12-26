@@ -110,9 +110,9 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("planw=4");
   expect(served).toContain("rounds=2");
   expect(served).toContain("roundw=32");
-  expect(served).toContain("endw=2048");
+  expect(served).toContain("endw=1024");
   expect(served).toContain("endp=12");
-  expect(served).toContain("endcost=0.0005");
+  expect(served).toContain("endcost=0.001");
   expect(served.includes("planadapt=")).toBe(false);
   expect(served).toContain("endpk=4");
   expect(served).toContain("roundp=24");

@@ -12,7 +12,7 @@ export const STORED_SERVED_MAX = "served:max";
 export const STORED_SERVED_CHEAT = "served:cheat";
 
 /** Wall-time bound used in the Max menu label and tooltip (Part D, rounded up). */
-export const MAX_TURN_SECONDS = 60;
+export const MAX_TURN_SECONDS = 40;
 
 export const MAX_POLICY_LABEL =
   `Max (slower, up to about ${MAX_TURN_SECONDS} seconds per turn)`;
@@ -75,6 +75,12 @@ export const FORMER_SERVED_STRONG_OKCHECK =
 /** Spec served as Max with the kill check until games to the end. */
 export const FORMER_SERVED_MAX_OKCHECK =
   "h0:nodes=256000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=1024,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=512,endp=8,okcheck=32";
+/** Spec served as Full strength with games to the end until fewer practice games. */
+export const FORMER_SERVED_STRONG_ENDGAMES =
+  "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=2048,endp=12,endcost=0.0005,endpk=4";
+/** Spec served as Max with games to the end until fewer practice games. */
+export const FORMER_SERVED_MAX_ENDGAMES =
+  "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=4096,endp=16,okcheck=32,endcost=0.0003,endpk=4";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
@@ -95,7 +101,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_STRONG_V108 ||
     stored === FORMER_SERVED_STRONG_PLANS ||
     stored === FORMER_SERVED_STRONG_RACE ||
-    stored === FORMER_SERVED_STRONG_OKCHECK
+    stored === FORMER_SERVED_STRONG_OKCHECK ||
+    stored === FORMER_SERVED_STRONG_ENDGAMES
   ) {
     return servedStrong;
   }
@@ -107,7 +114,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_MAX_V108 ||
     stored === FORMER_SERVED_MAX_PLANS ||
     stored === FORMER_SERVED_MAX_RACE ||
-    stored === FORMER_SERVED_MAX_OKCHECK
+    stored === FORMER_SERVED_MAX_OKCHECK ||
+    stored === FORMER_SERVED_MAX_ENDGAMES
   ) {
     return servedMax;
   }
