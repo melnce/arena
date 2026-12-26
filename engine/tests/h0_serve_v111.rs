@@ -557,7 +557,7 @@ fn play_served_game(a_stem: &str, b_stem: &str, seed: u64) {
         },
     )
     .expect("new_game");
-    let spec = DEFAULT_STRONG.replace("threads=8", "threads=1");
+    let spec = cheap_served(&DEFAULT_STRONG.replace("threads=8", "threads=1"));
     let mut a = parse_h0(&spec);
     let mut b = parse_h0(&spec);
     let _ = play_game(&db, &mut state, &mut a, &mut b, &mut policy_rng(seed));
