@@ -2250,9 +2250,9 @@ fn roundk_native_equals_job() {
 /// `cargo test --release --test h0_plan_lines -- --ignored`,
 /// `cargo test --release --test h0_serve_v108 -- --ignored`.
 /// Slow job of the owner position: `okcheck_owner_position_job_agrees` (ignored in CI).
-const SERVED_STRONG_NOW: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planadapt=2,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=2048,endp=12,endcost=0.0005,endpk=4";
+const SERVED_STRONG_NOW: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=2048,endp=12,endcost=0.0005,endpk=4";
 /// `py/serve.py` `DEFAULT_MAX` (same slow-test hand-run note as `SERVED_STRONG_NOW` above).
-const SERVED_MAX_NOW: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planadapt=2,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=4096,endp=16,okcheck=32,endcost=0.0003,endpk=4";
+const SERVED_MAX_NOW: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=4096,endp=16,okcheck=32,endcost=0.0003,endpk=4";
 /// Full strength as served in PR #273 (kill check, no games to the end).
 const FORMER_SERVED_STRONG_OKCHECK: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32";
 /// Max as served in PR #273.
@@ -2293,6 +2293,19 @@ fn drop_h0_key(spec: &str, key: &str) -> String {
         .filter(|p| !p.is_empty() && p.split('=').next() != Some(key))
         .collect();
     format!("h0:{}", parts.join(","))
+}
+
+/// Served string plus `planadapt=2` immediately before `planfirst=1`.
+fn with_planadapt2(spec: &str) -> String {
+    assert!(
+        spec.contains("planfirst=1"),
+        "with_planadapt2 needs planfirst=1: {spec}"
+    );
+    assert!(
+        !spec.contains("planadapt="),
+        "with_planadapt2 on a spec that already has planadapt: {spec}"
+    );
+    spec.replace("planfirst=1", "planadapt=2,planfirst=1")
 }
 
 fn cheap_served_rounds() -> String {
@@ -3268,8 +3281,8 @@ fn served_strong_threads_job_agree() {
     assert_eq!(h.endp, 12);
     assert_eq!(h.endpk, 4);
     assert!((h.endcost - 0.0005).abs() < 1e-6);
-    assert!(h.planadapt);
-    assert!(h.planadapt_chance);
+    assert!(!h.planadapt);
+    assert!(!h.planadapt_chance);
     assert!(h.roundline);
     assert!(h.planfirst);
     assert_eq!(h.planvar, 1);
@@ -3953,7 +3966,7 @@ fn served_x28d_cheap_threads_job_agree() {
         let h = parse_h0(&spec);
         assert_eq!(h.determinizations, 1, "{name} cheap k");
         assert!(h.roundline, "{name} roundline");
-        assert!(h.planadapt && h.planadapt_chance, "{name} planadapt=2");
+        assert!(!h.planadapt, "{name} served has no planadapt");
         assert!(h.planfirst, "{name} planfirst");
         assert_eq!(h.planvar, 1, "{name} planvar");
         let mut n = 0usize;
@@ -5720,8 +5733,7 @@ fn okcheck_cheap_native_job_agree() {
         let h = parse_h0(&spec);
         assert_eq!(h.okcheck, 32, "{name} okcheck");
         assert_eq!(h.depth, 10, "{name} depth");
-        assert!(h.planadapt, "{name} planadapt");
-        assert!(h.planadapt_chance, "{name} planadapt=2");
+        assert!(!h.planadapt, "{name} served has no planadapt");
         {
             let live = load_db();
             let missile = missile_ply73(&live);
@@ -6396,7 +6408,8 @@ fn missile_ply73(db: &CardDb) -> Case {
     }
 }
 
-/// Native, one thread: served Full / Max with `planadapt=2` on missile ply 73, seed 6.
+/// Native, one thread: served Full / Max, and the same strings with `planadapt=2`,
+/// on missile ply 73, seed 6.
 #[test]
 #[ignore = "served Full/Max planadapt=2 missile reference"]
 fn served_planadapt2_missile_reference() {
@@ -6405,17 +6418,50 @@ fn served_planadapt2_missile_reference() {
     assert_eq!(case.state.turn, 7, "turn after 73 actions");
     assert_eq!(acting_player(&case.state), PlayerId::A);
     let mut saw_draw = false;
-    for (name, spec, cont, run, searches) in [
-        ("Full", SERVED_STRONG_NOW, 248u64, 852u64, 1497u64),
-        ("Max", SERVED_MAX_NOW, 256, 1032, 1542),
+    for (name, spec, merged, cont, run, searches, adapt2) in [
+        (
+            "Full",
+            SERVED_STRONG_NOW.to_string(),
+            2u64,
+            576u64,
+            576u64,
+            3236u64,
+            false,
+        ),
+        ("Max", SERVED_MAX_NOW.to_string(), 2, 776, 776, 4380, false),
+        (
+            "Full+planadapt=2",
+            with_planadapt2(SERVED_STRONG_NOW),
+            10,
+            248,
+            852,
+            1497,
+            true,
+        ),
+        (
+            "Max+planadapt=2",
+            with_planadapt2(SERVED_MAX_NOW),
+            10,
+            256,
+            1032,
+            1542,
+            true,
+        ),
     ] {
-        let h = parse_h0(spec);
-        assert!(h.planadapt && h.planadapt_chance, "{name} planadapt=2");
-        if name == "Full" {
+        let h = parse_h0(&spec);
+        if adapt2 {
+            assert!(h.planadapt && h.planadapt_chance, "{name} planadapt=2");
+        } else {
+            assert!(
+                !h.planadapt && !h.planadapt_chance,
+                "{name} served has no planadapt"
+            );
+        }
+        if name.starts_with("Full") {
             assert_eq!(h.endw, 2048);
             assert!((h.endcost - 0.0005).abs() < 1e-6);
         }
-        let d = decide(spec, &db, &case, true, 1);
+        let d = decide(&spec, &db, &case, true, 1);
         let pe: Value = serde_json::from_str(d.plans_json.as_ref().expect("pe")).expect("pe");
         let cands = pe
             .get("candidates")
@@ -6424,7 +6470,7 @@ fn served_planadapt2_missile_reference() {
         assert_eq!(cands.len(), 66, "{name} n cands");
         assert_eq!(
             pe.get("merged").and_then(|m| m.as_u64()).unwrap_or(0),
-            10,
+            merged,
             "{name} merged"
         );
         assert_eq!(
@@ -6475,13 +6521,13 @@ fn served_planadapt2_missile_reference() {
             Some(searches),
             "{name} searches"
         );
-        if name == "Full" {
+        if name == "Full+planadapt=2" {
             saw_draw = some_cand_has_own_draw(&db, &case.state, cands);
         }
     }
     assert!(
         saw_draw,
-        "missile ply73 Full must have a line with an own draw before its end"
+        "missile ply73 Full+planadapt=2 must have a line with an own draw before its end"
     );
 }
 
@@ -6491,7 +6537,7 @@ fn served_planadapt2_missile_reference() {
 fn planadapt2_missile_cheap_native_job() {
     let db = load_db();
     let case = missile_ply73(&db);
-    let spec = cheap_okcheck(SERVED_STRONG_NOW);
+    let spec = with_planadapt2(&cheap_okcheck(SERVED_STRONG_NOW));
     assert!(parse_h0(&spec).planadapt_chance, "cheap Full planadapt=2");
     let d = decide(&spec, &db, &case, true, 1);
     let pe: Value = serde_json::from_str(d.plans_json.as_ref().expect("pe")).expect("pe");
