@@ -3310,7 +3310,10 @@ fn served_strong_threads_job_agree() {
             break;
         }
     }
-    assert!(n >= 10, "need 10 non-mulligan positions with plans, got {n}");
+    assert!(
+        n >= 10,
+        "need 10 non-mulligan positions with plans, got {n}"
+    );
 }
 
 /// Whole own-turn wall time at `threads=8` on the same `max-speed-turns`
