@@ -1237,11 +1237,11 @@ fn construct_op_sequence_steps() {
 #[test]
 fn construct_op_sequence_wrap() {
     // wrap omitted (Babelon / 89200380) repeats step 0 after the last step.
-    // wrap: false (Gabriel / 89201460) does nothing after the last step.
+    // wrap: false (Gabriel / 89201470) does nothing after the last step.
     let (db, mut st) = db_st();
     st.player_mut(PlayerId::A).hand.clear();
     give_pp(&mut st, PlayerId::A, 10, 10);
-    play_id(&db, &mut st, PlayerId::A, "89201460");
+    play_id(&db, &mut st, PlayerId::A, "89201470");
     end_turn(&db, &mut st);
     assert_eq!(b_hp(&st), 19, "step 0 deals 1");
     end_turn(&db, &mut st);
