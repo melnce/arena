@@ -2,7 +2,9 @@
 //! hand-rolled canonical walk of `State` except the RNG. Stable across
 //! runs of the same binary. `search_key_id` is an identity key only.
 
-use crate::card::{Ability, CardId, Traits, TriggerTag, Until, VarKey};
+use crate::card::{
+    Ability, Amount, CardId, CardSource, Condition, Effect, Traits, TriggerTag, Until, VarKey,
+};
 use crate::shared::CanonicalBytes;
 use crate::state::{
     BoundRef, CardInstance, ChoiceNode, CrestInstance, DestroyedRecord, InstanceFlags, LeaderMod,
@@ -1107,9 +1109,42 @@ fn hash_pending_play_choices(w: &mut Writer, state: &State, p: &PendingPlayChoic
     for step in &p.steps {
         match step {
             PlayPickStep::Target(e) | PlayPickStep::Mode(e) => {
-                w.debug(e);
+                hash_play_pick_effect(w, e);
             }
         }
+    }
+}
+
+/// `PlayPickStep` hashes effects via `Debug`. `AddToHand.player` must not
+/// appear at `None` or 90074320 (choose copy into hand) moves the search key.
+fn hash_play_pick_effect(w: &mut Writer, e: &Effect) {
+    match e {
+        Effect::AddToHand {
+            printed,
+            as_bind,
+            when,
+            card,
+            count,
+            player: None,
+        } => {
+            #[derive(Debug)]
+            #[allow(dead_code)]
+            struct AddToHand<'a> {
+                printed: &'a Option<String>,
+                as_bind: &'a Option<String>,
+                when: &'a Option<Box<Condition>>,
+                card: &'a CardSource,
+                count: &'a Amount,
+            }
+            w.debug(&AddToHand {
+                printed,
+                as_bind,
+                when,
+                card,
+                count,
+            });
+        }
+        _ => w.debug(e),
     }
 }
 

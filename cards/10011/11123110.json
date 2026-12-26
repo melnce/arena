@@ -1,0 +1,74 @@
+{
+  "id": "11123110",
+  "name": "Teena, Hoarfrost Blaze",
+  "kind": "follower",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 3,
+  "text": "Enhance (4): Recover 1 play point. Add a Snow Knight to your hand.\nEnhance (6): Recover 3 play points instead. Add a Wild Snowman to your hand.\n\nRush",
+  "attack": 3,
+  "defense": 3,
+  "traits": {
+    "rush": true
+  },
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 4,
+      "printed": "Enhance (4): Recover 1 play point. Add a Snow Knight to your hand.",
+      "effects": [
+        {
+          "printed": "Recover 1 play point.",
+          "op": "pp",
+          "action": "recover",
+          "amount": 1
+        },
+        {
+          "printed": "Add a Snow Knight to your hand.",
+          "op": "addToHand",
+          "card": {
+            "named": "90001130"
+          },
+          "count": 1
+        }
+      ]
+    },
+    {
+      "kind": "enhance",
+      "cost": 6,
+      "printed": "Enhance (6): Recover 3 play points instead. Add a Wild Snowman to your hand.",
+      "replacesBase": true,
+      "effects": [
+        {
+          "printed": "Recover 3 play points instead.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "pp",
+              "action": "recover",
+              "amount": 3
+            },
+            {
+              "op": "addToHand",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "printed": "Add a Wild Snowman to your hand.",
+          "op": "addToHand",
+          "card": {
+            "named": "90001140"
+          },
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

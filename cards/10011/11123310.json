@@ -1,0 +1,92 @@
+{
+  "id": "11123310",
+  "name": "Monika's Taste Test",
+  "kind": "spell",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 1,
+  "text": "Summon a Frosty Snowman.\nEnhance (3): Evolve it.\nEnhance (5): Summon 2 instead. Give all allied Snowman followers on the field +1/+1.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Summon a Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Summon a Frosty Snowman.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": 1,
+          "as": "s"
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 3,
+      "printed": "Enhance (3): Evolve it.",
+      "effects": [
+        {
+          "printed": "Evolve it.",
+          "op": "evolve",
+          "select": {
+            "pick": "bound",
+            "ref": "s"
+          },
+          "super": false
+        }
+      ]
+    },
+    {
+      "kind": "enhance",
+      "cost": 5,
+      "printed": "Enhance (5): Summon 2 instead. Give all allied Snowman followers on the field +1/+1.",
+      "replacesBase": true,
+      "effects": [
+        {
+          "printed": "Summon 2 instead.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001120"
+              },
+              "count": 2,
+              "as": "s"
+            },
+            {
+              "op": "evolve",
+              "select": {
+                "pick": "bound",
+                "ref": "s"
+              },
+              "super": false
+            }
+          ]
+        },
+        {
+          "printed": "Give all allied Snowman followers on the field +1/+1.",
+          "op": "buff",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower",
+            "filter": {
+              "tribe": "snowman"
+            }
+          },
+          "attack": 1,
+          "defense": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

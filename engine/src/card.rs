@@ -114,6 +114,7 @@ pub enum Tribe {
     Pixie,
     Puppetry,
     Snowman,
+    Levin,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -406,6 +407,9 @@ pub enum StatWhich {
     /// Leader `leader_max` / follower `max_defense` — Jerva `11044120`
     /// ("enemy leader's max defense minus its defense").
     MaxDefense,
+    /// Crest (or amulet) remaining countdown — Lecia & Nano crest `11124120`
+    /// ("X is this crest's count").
+    Countdown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1562,6 +1566,9 @@ pub enum Effect {
         when: Option<Box<Condition>>,
         card: CardSource,
         count: Amount,
+        /// Charitable Thief `11121110` "Add a Glittering Gold to your opponent's hand."
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        player: Option<CrestPlayer>,
     },
     Draw {
         #[serde(default, skip_serializing_if = "Option::is_none")]

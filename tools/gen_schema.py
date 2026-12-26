@@ -38,6 +38,7 @@ TRIBES = [
     "pixie",
     "puppetry",
     "snowman",
+    "levin",
 ]
 
 TRAIT_BOOLS = [
@@ -245,6 +246,7 @@ def amount_schema():
                                     "cost",
                                     "baseCost",
                                     "maxDefense",
+                                    "countdown",
                                 ]
                             },
                         },
@@ -553,6 +555,7 @@ def effect_schema():
         leaf("addToHand", {
             "card": {"$ref": "#/$defs/CardSource"},
             "count": {"$ref": "#/$defs/Amount"},
+            "player": {"enum": ["self", "opponent"]},
         }, ["card", "count"]),
         leaf("draw", {
             "count": {"$ref": "#/$defs/Amount"},

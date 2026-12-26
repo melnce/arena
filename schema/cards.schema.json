@@ -46,7 +46,8 @@
         "officer",
         "pixie",
         "puppetry",
-        "snowman"
+        "snowman",
+        "levin"
       ]
     },
     "Traits": {
@@ -527,7 +528,8 @@
                     "defense",
                     "cost",
                     "baseCost",
-                    "maxDefense"
+                    "maxDefense",
+                    "countdown"
                   ]
                 }
               },
@@ -1765,6 +1767,12 @@
             },
             "count": {
               "$ref": "#/$defs/Amount"
+            },
+            "player": {
+              "enum": [
+                "self",
+                "opponent"
+              ]
             }
           },
           "required": [

@@ -1,0 +1,44 @@
+{
+  "id": "11121120",
+  "name": "Jolly Pugilist",
+  "kind": "follower",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 5,
+  "text": "Fanfare: Draw a card. Your opponent draws a card. Restore 2 defense to both leaders.",
+  "attack": 6,
+  "defense": 6,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Draw a card. Your opponent draws a card. Restore 2 defense to both leaders.",
+      "effects": [
+        {
+          "printed": "Draw a card.",
+          "op": "draw",
+          "count": 1
+        },
+        {
+          "printed": "Your opponent draws a card.",
+          "op": "draw",
+          "count": 1,
+          "player": "opponent"
+        },
+        {
+          "printed": "Restore 2 defense to both leaders.",
+          "op": "restore",
+          "select": {
+            "pick": "all",
+            "side": "any",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

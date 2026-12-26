@@ -1,0 +1,80 @@
+{
+  "id": "11124110",
+  "name": "Albert, Frosted Lightning",
+  "kind": "follower",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 5,
+  "text": "Enhance (9): Summon a Wild Snowman and Snow Knight. Give this follower \"Strike: Deal X damage to all enemy followers. X is this follower's attack.\"\n\nStorm\nIgnores Ward.",
+  "attack": 3,
+  "defense": 5,
+  "traits": {
+    "storm": true,
+    "ignoresWard": true
+  },
+  "tribes": [
+    "levin"
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 9,
+      "printed": "Enhance (9): Summon a Wild Snowman and Snow Knight. Give this follower \"Strike: Deal X damage to all enemy followers. X is this follower's attack.\"",
+      "effects": [
+        {
+          "printed": "Summon a Wild Snowman and Snow Knight.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001140"
+              },
+              "count": 1
+            },
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "printed": "Give this follower \"Strike: Deal X damage to all enemy followers. X is this follower's attack.\"",
+          "op": "grantAbility",
+          "select": {
+            "pick": "self"
+          },
+          "ability": {
+            "on": "strike",
+            "printed": "Strike: Deal X damage to all enemy followers. X is this follower's attack.",
+            "effects": [
+              {
+                "printed": "Deal X damage to all enemy followers. X is this follower's attack.",
+                "op": "damage",
+                "select": {
+                  "pick": "all",
+                  "side": "enemy",
+                  "zone": "field",
+                  "kind": "follower"
+                },
+                "amount": {
+                  "stat": {
+                    "of": {
+                      "pick": "self"
+                    },
+                    "which": "attack"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
