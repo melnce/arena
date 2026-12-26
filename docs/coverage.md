@@ -1,4 +1,4 @@
-# Coverage — Rotation pool (573 cards + 47 crests)
+# Coverage — Rotation pool (591 cards + 50 crests; set-11 Neutral + Haven authored)
 
 Judged from official Cygames `skill_text` in `cards/official/catalog.json` (markup stripped the same way as crests). The old repo is not the source of card texts. Ops and conditions are a clause-by-clause verb walk (`tools/coverage_lib.py`), not a keyword scan of the table itself.
 
@@ -606,6 +606,14 @@ Status:
 | `11073310` | Calamity in Custody | fused, fanfare | summon, restore, destroy, pay | — | expressible |
 | `11074110` | Lineage, Calamity of Extinction | fused, fanfare | summon, leaderModifier, destroy | wasFused | expressible |
 | `11074120` | Dimensional Wanderer | when, lastWords, superEvolve | grantTraits, crest | — | expressible |
+| `11101110` | Delivery Goblin Mage | lastWords | draw | — | expressible |
+| `11101310` | Escort Mission | — | buff | — | expressible |
+| `11102110` | Rosso, Seraph of Charity | fanfare, evolve | summon, grantTraits | — | expressible |
+| `11102310` | Cupid Strike | — | damage | — | expressible |
+| `11103110` | Feena, Super Cute Santa | fanfare, evolve | damage, summon, replicate, mode:enhance | — | expressible |
+| `11103310` | Stealthy Snack Break | — | summon, crest, choose | — | expressible |
+| `11104110` | Alice, Wonderland Festival | fanfare, evolve | transform, crest | — | expressible |
+| `11104120` | Gabriel, Charitable Angel | when | grantTraits, buff, sequence | — | expressible |
 | `11141110` | Frost Dragon | fanfare | draw, damage | — | expressible |
 | `11141120` | Mermaid of the Deep | fanfare, evolve | summon, buff | — | expressible |
 | `11141310` | Let Sleeping Dragons Lie | — | summon, grantTraits | overflow | expressible |
@@ -625,6 +633,16 @@ Status:
 | `11153310` | Hellhound's Snow Day | — | summon | leaderTakenDamageThisTurn | expressible |
 | `11154110` | Vania, Moonlit Princess | fanfare, superEvolve, evolve | damage, crest | — | expressible |
 | `11154120` | Cerberus, Festive Hellfire | fanfare, evolve | addToHand, damage | — | expressible |
+| `11161110` | Snowbound Sprinter | fanfare | summon | — | expressible |
+| `11161120` | Lightfooted Reindeer | — | buff, grantTraits, mode:enhance | — | expressible |
+| `11161310` | Blessing of the Fount | — | restore, draw, mode:enhance | — | expressible |
+| `11162110` | Crafty Merchant | fanfare, when | restore, damage | turnOwner | expressible |
+| `11162120` | Priest of the Holy Cudgel | fanfare | banish | — | expressible |
+| `11162310` | Punishment from Above | — | destroy | — | expressible |
+| `11163110` | Unica, Festival Dancer | endOfTurn | restore, mode:enhance | evolved | expressible |
+| `11163310` | Refined Baking | — | returnToDeck, crest | — | expressible |
+| `11164110` | Elana, Winter Prayer | evolve, superEvolve | summon, restore | — | expressible |
+| `11164120` | Aether, Wings of Snow White | fanfare, evolve | draw, damage | — | expressible |
 | `11171110` | Festival Pup | fanfare | buff | — | expressible |
 | `11171120` | Resting Mechanic | fanfare, evolve | addToHand, summon | — | expressible |
 | `11171310` | Imprudent Excavation | — | summon | — | expressible |
@@ -635,6 +653,9 @@ Status:
 | `11173310` | Innocent Shopping Spree | — | damage, restore | — | expressible |
 | `11174110` | Orchis & Zwei, Wintry Hearts | fanfare, superEvolve | addToHand, summon, grantTraits, crest | — | expressible |
 | `11174120` | Vesha, Herald of Tranquility | fanfare, lastWords, endOfTurn | summon, destroy, discard | — | expressible |
+| `90001120` | Frosty Snowman | — | — | — | expressible |
+| `90001130` | Snow Knight | — | — | — | expressible |
+| `90001140` | Wild Snowman | — | — | — | expressible |
 | `90001210` | Divine Evidence | engage | draw, pay | — | expressible |
 | `90011110` | Fairy | — | — | — | expressible |
 | `90011120` | Springbloom Fairy | endOfTurn | evolve | — | expressible |
@@ -675,6 +696,7 @@ Status:
 | `90061130` | Regal Falcon | — | — | — | expressible |
 | `90061140` | Bunnies of Desolation | enter/when, lastWords | damage, banish, evolve | — | expressible |
 | `90064210` | Rings of Moonlight | endOfTurn | damage | — | expressible |
+| `90064220` | Elana's Prayer | when | buff | turnOwner | expressible |
 | `90064320` | Depths of the Eld Tome | — | addToHand, damage, destroy | — | expressible |
 | `90071110` | Puppet | — | destroy | — | expressible |
 | `90071120` | Enhanced Puppet | — | destroy | — | expressible |
@@ -740,7 +762,10 @@ Status:
 | `crest:11063310` | Crest: Fruitless Testimony | startOfTurn | addToHand, restore | — | expressible |
 | `crest:11064110` | Crest: Lapinette, Calamity of Desolation | startOfTurn | summon | — | expressible |
 | `crest:11074120` | Crest: Dimensional Wanderer | when, lastWords | summon | — | expressible |
+| `crest:11103310` | Crest: Stealthy Snack Break | — | restore | turnOwner | expressible |
+| `crest:11104110` | Crest: Alice, Wonderland Festival | — | buff, ep | turnOwner | expressible |
 | `crest:11154110` | Crest: Vania, Moonlit Princess | when | summon, grantTraits | turnOwner | expressible |
+| `crest:11163310` | Crest: Refined Baking | endOfTurn | draw, restore | — | expressible |
 | `crest:11174110` | Crest: Orchis & Zwei, Wintry Hearts | when | grantTraits | — | expressible |
 | `faith:10614120` | Faith: Sathanid, Eld Lance | — | counter | — | expressible |
 | `faith:10624120` | Faith: Yidmetra, Eld Sword | — | counter | — | expressible |
@@ -750,8 +775,8 @@ Status:
 
 ## Totals
 
-- rows: 733 (cards 679 authored in coverage including set-10 + set-11 Dragon/Abyss/Portal; crest/faith as listed)
-- expressible: 733
+- rows: 758 (cards including set-11 Neutral, Haven, Dragon, Abyss, Portal, snowman tokens, Elana's Prayer; crest/faith as listed)
+- expressible: 758
 - needs: 0
 - question: 0
 

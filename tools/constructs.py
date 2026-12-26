@@ -159,6 +159,7 @@ def enumerate_effect_slugs(schema: dict) -> list[str]:
     slugs.append("op_repeat_times_amount")
     slugs.append("op_if_else")
     slugs.append("op_sequence_steps")
+    slugs.append("op_sequence_wrap")
     slugs.append("op_select_as")
     slugs.append("op_as")
     slugs.append("op_when")

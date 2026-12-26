@@ -2922,6 +2922,9 @@
                   "effects"
                 ]
               }
+            },
+            "wrap": {
+              "type": "boolean"
             }
           },
           "required": [

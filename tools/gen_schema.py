@@ -711,6 +711,7 @@ def effect_schema():
                     required=["printed", "effects"],
                 ),
             },
+            "wrap": {"type": "boolean"},
         }, ["steps"]),
     ]
     return {"oneOf": effects}

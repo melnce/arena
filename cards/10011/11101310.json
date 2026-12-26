@@ -1,0 +1,32 @@
+{
+  "id": "11101310",
+  "name": "Escort Mission",
+  "kind": "spell",
+  "class": "neutral",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 1,
+  "text": "Select a follower in your hand and give it +0/+2.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select a follower in your hand and give it +0/+2.",
+      "effects": [
+        {
+          "printed": "Select a follower in your hand and give it +0/+2.",
+          "op": "buff",
+          "select": {
+            "pick": "choose",
+            "side": "ally",
+            "zone": "hand",
+            "kind": "follower"
+          },
+          "attack": 0,
+          "defense": 2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}
