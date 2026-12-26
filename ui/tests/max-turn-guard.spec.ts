@@ -9,7 +9,7 @@ import { readServeSpecs } from "./pool-determinism-helpers.ts";
 
 test("Max guard is six minutes; menu label describes today's Max", () => {
   expect(MAX_TURN_GUARD_MS).toBe(360_000);
-  expect(MAX_POLICY_LABEL).toBe("Max (slower, up to about 80 seconds per turn)");
+  expect(MAX_POLICY_LABEL).toBe("Max (slower, up to about 60 seconds per turn)");
   expect(FULL_STRENGTH_TIME_HINT).toMatch(
     /May use up to about (?:\d+ seconds|two minutes) of wall time per turn\./,
   );
@@ -96,6 +96,6 @@ test("Full strength tooltip names think time; Max stays slower than Full", async
   const maxTitle = await page.locator(`#vsBotPolicy option[value="${max}"]`).getAttribute("title");
   expect(fullTitle).toContain(FULL_STRENGTH_TIME_HINT);
   expect(maxTitle).toContain("Slower than Full strength");
-  expect(maxTitle).toContain("may use up to about 80 seconds of wall time per turn");
+  expect(maxTitle).toContain("may use up to about 60 seconds of wall time per turn");
   expect(maxTitle).toContain("Slower than Full strength");
 });
