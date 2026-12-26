@@ -5966,14 +5966,24 @@ fn apply_effect(
             apply_each_captured(state, &ts, |st, t| transform_opt(db, st, t, into, events))?;
             maybe_bind(state, e, &ts);
         }
-        Effect::Sequence { steps, .. } => {
+        Effect::Sequence { steps, wrap, .. } => {
             if steps.is_empty() {
                 return Ok(());
             }
+            let wrapping = wrap != &Some(false);
             let idx = sequence_index_of(state, source);
-            let i = (idx as usize) % steps.len();
-            set_sequence_index(state, source, ((i + 1) % steps.len()) as u32);
-            push_effects(state, controller, source, steps[i].effects.clone());
+            if wrapping {
+                let i = (idx as usize) % steps.len();
+                set_sequence_index(state, source, ((i + 1) % steps.len()) as u32);
+                push_effects(state, controller, source, steps[i].effects.clone());
+            } else {
+                let i = idx as usize;
+                if i >= steps.len() {
+                    return Ok(());
+                }
+                set_sequence_index(state, source, (i + 1) as u32);
+                push_effects(state, controller, source, steps[i].effects.clone());
+            }
         }
         Effect::AddToDeck {
             card,

@@ -1,0 +1,60 @@
+{
+  "id": "89201460",
+  "name": "C Sequence No Wrap",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 89000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 0,
+  "text": "At the end of your turn, deal 1 damage, then 3 damage, in sequence, then nothing.",
+  "attack": 2,
+  "defense": 2,
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "endOfTurn",
+      "whose": "own",
+      "printed": "At the end of your turn, deal 1 damage, then 3 damage, in sequence, then nothing.",
+      "effects": [
+        {
+          "printed": "deal 1 damage, then 3 damage, in sequence, then nothing.",
+          "op": "sequence",
+          "wrap": false,
+          "steps": [
+            {
+              "printed": "deal 1 damage",
+              "effects": [
+                {
+                  "op": "damage",
+                  "select": {
+                    "pick": "all",
+                    "side": "enemy",
+                    "zone": "leader",
+                    "kind": "leader"
+                  },
+                  "amount": 1
+                }
+              ]
+            },
+            {
+              "printed": "deal 3 damage",
+              "effects": [
+                {
+                  "op": "damage",
+                  "select": {
+                    "pick": "all",
+                    "side": "enemy",
+                    "zone": "leader",
+                    "kind": "leader"
+                  },
+                  "amount": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1886,6 +1886,11 @@ pub enum Effect {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         when: Option<Box<Condition>>,
         steps: Vec<SequenceStep>,
+        /// Babelon (`10703210`) wraps after the last step. Gabriel (`11104120`)
+        /// does not: after the last unused step, nothing. Omitted at default
+        /// (wrap) so existing Sequence JSON and Debug stay bit-identical.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wrap: Option<bool>,
     },
 }
 

@@ -1,0 +1,50 @@
+{
+  "id": "11102110",
+  "name": "Rosso, Seraph of Charity",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 6,
+  "text": "Fanfare: Summon 2 copies of Lightfooted Reindeer.\n\nEvolve: Select another allied follower on the field and give it Barrier.",
+  "attack": 4,
+  "defense": 4,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon 2 copies of Lightfooted Reindeer.",
+      "effects": [
+        {
+          "printed": "Summon 2 copies of Lightfooted Reindeer.",
+          "op": "summon",
+          "card": {
+            "named": "11161120"
+          },
+          "count": 2
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Select another allied follower on the field and give it Barrier.",
+      "effects": [
+        {
+          "printed": "Select another allied follower on the field and give it Barrier.",
+          "op": "grantTraits",
+          "select": {
+            "pick": "choose",
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower",
+            "other": true
+          },
+          "traits": {
+            "barrier": true
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}
