@@ -153,9 +153,10 @@ What the review found goes into the game record beside its match (`Review.record
 | Read | point at it | hold it, or tap something that has no action |
 | Read a card named in the log or the review | point at its name | tap or hold its name |
 
-Two browser habits are handled in `pointer.ts` and covered by tests: Chrome swallows the tap that
-follows a quick drag unless `touchmove` is cancelled, and the click that follows a tap would land on
-whatever the tap has just opened.
+Three browser habits are handled in `pointer.ts` and covered by tests: Chrome swallows the tap that follows a quick
+drag unless `touchmove` is cancelled; the click that follows a tap would land on whatever the tap has just opened;
+and a finger that comes down while a list still glides stops it, but gets no click. On that list this is all it
+does. A button beside the list, such as End turn, is then pressed by `pointer.ts` itself.
 
 ## Tests
 
