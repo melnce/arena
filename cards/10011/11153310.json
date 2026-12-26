@@ -1,0 +1,47 @@
+{
+  "id": "11153310",
+  "name": "Hellhound's Snow Day",
+  "kind": "spell",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 2,
+  "text": "Summon a Snow Knight. If your leader has taken damage this turn, summon a Wild Snowman instead.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Summon a Snow Knight. If your leader has taken damage this turn, summon a Wild Snowman instead.",
+      "effects": [
+        {
+          "printed": "Summon a Snow Knight. If your leader has taken damage this turn, summon a Wild Snowman instead.",
+          "op": "if",
+          "cond": {
+            "leaderTakenDamageThisTurn": true
+          },
+          "then": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001140"
+              },
+              "count": 1,
+              "printed": "summon a Wild Snowman instead."
+            }
+          ],
+          "else": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 1,
+              "printed": "Summon a Snow Knight."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

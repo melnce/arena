@@ -216,6 +216,9 @@ impl CardInstance {
     pub fn cant_be_played(&self) -> bool {
         self.traits.cant_be_played == Some(true)
     }
+    pub fn is_only_selectable(&self) -> bool {
+        self.traits.only_selectable == Some(true)
+    }
     pub fn is_earth_sigil(&self) -> bool {
         self.statics.tribes.contains(&Tribe::EarthSigil)
     }
@@ -383,6 +386,10 @@ pub struct PlayerState {
     /// True once an allied Clue amulet was Engaged this turn. Same
     /// snapshot / search_key rules as `engaged_amulet_this_turn`.
     pub engaged_clue_amulet_this_turn: bool,
+    /// True once this player's leader took damage this turn (including 0).
+    /// Enters hash / search_key / snapshot JSON only when
+    /// [`State::track_leader_damage_this_turn`] is true.
+    pub leader_taken_damage_this_turn: bool,
 }
 
 impl PlayerState {
@@ -427,6 +434,7 @@ impl PlayerState {
             turn_ends: Memo::default(),
             engaged_amulet_this_turn: false,
             engaged_clue_amulet_this_turn: false,
+            leader_taken_damage_this_turn: false,
         }
     }
 
@@ -837,6 +845,10 @@ pub struct State {
     /// because card creation never leaves it (`RandomFrom` draws from the deck;
     /// `Named` / `RandomNamed` ids are in `named_reachable`).
     pub track_engage_history: bool,
+    /// Per-game constant: true iff some card in either starting deck (or its
+    /// named_reachable closure) reads `leaderTakenDamageThisTurn`. Gates whether
+    /// `leader_taken_damage_this_turn` enters hash / search_key / snapshot JSON.
+    pub track_leader_damage_this_turn: bool,
 }
 
 #[derive(Debug, Clone)]

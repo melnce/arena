@@ -77,21 +77,35 @@ async function startVsBot(page: Page, human: "a" | "b" | "coin", seed: string) {
   });
 }
 
+const S11_MENU = [
+  { id: "s11-sword-enhance", label: "Enhance Sword" },
+  { id: "s11-rune-spell", label: "Spell Rune" },
+  { id: "s11-haven-elana", label: "Elana Haven" },
+  { id: "s11-abyss-vania", label: "Vania Abyss" },
+  { id: "s11-dragon-fennie", label: "Fennie Dragon" },
+  { id: "s11-portal-puppet-artifact", label: "Puppet Artifact Portal" },
+  { id: "s11-forest-tempo", label: "Tempo Forest" },
+  { id: "s11-portal-puppet", label: "Puppet Portal" },
+  { id: "s11-portal-fusion", label: "Fusion Portal" },
+  { id: "s11-portal-cutthroat", label: "Cutthroat Portal" },
+  { id: "s11-haven-bunny", label: "Bunny Haven" },
+  { id: "s11-forest-alice", label: "Alice Forest" },
+  { id: "s11-abyss-midrange", label: "Midrange Abyss" },
+  { id: "s11-haven-amulet", label: "Amulet Haven" },
+  { id: "s11-forest-combo", label: "Combo Forest" },
+  { id: "s11-abyss-snow", label: "Snow Abyss" },
+  { id: "s11-dragon-aggro", label: "Aggro Dragon" },
+  { id: "s11-forest-evolve", label: "Evolve Forest" },
+  { id: "s11-sword-clue", label: "Clue Sword" },
+  { id: "s11-sword-pirate", label: "Pirate Sword" },
+  { id: "s11-rune-test-subject", label: "Test Subject Rune" },
+  { id: "s11-sword-rally", label: "Rally Sword" },
+  { id: "s11-rune-earth", label: "Earth Rune" },
+  { id: "s11-dragon-discard", label: "Discard Dragon" },
+] as const;
+
 const WGP_MENU = [
-  { id: "wgp-forest-combo", label: "Forest Combo (WGP)" },
-  { id: "wgp-rune-test-subject", label: "Test Subject Rune (WGP)" },
   { id: "wgp-haven-bunny", label: "Bunny Haven (WGP)" },
-  { id: "wgp-dragon-ramp", label: "Dragon Ramp (WGP)" },
-  { id: "wgp-portal-fusion", label: "Fusion Portal (WGP)" },
-  { id: "wgp-rune-dawnblossom", label: "Dawnblossom Rune (WGP)" },
-  { id: "wgp-abyss-midrange", label: "Abyss Midrange (WGP)" },
-  { id: "wgp-sword-pirate", label: "Pirate Sword (WGP)" },
-  { id: "wgp-rune-earth", label: "Earth Rune (WGP)" },
-  { id: "wgp-forest-tempo", label: "Forest Tempo (WGP)" },
-  { id: "wgp-portal-artifact", label: "Artifact Portal (WGP)" },
-  { id: "wgp-rune-chimera", label: "Chimera Rune (WGP)" },
-  { id: "wgp-portal-highlander", label: "Highlander Portal (WGP)" },
-  { id: "wgp-rune-spell", label: "Spell Rune (WGP)" },
 ] as const;
 
 const OTHER_LEGAL_MENU = [
@@ -99,12 +113,37 @@ const OTHER_LEGAL_MENU = [
   { id: "basic-portal", label: "basic-portal" },
   { id: "basic-rune", label: "basic-rune" },
   { id: "meta-dragon-aggro", label: "meta-dragon-aggro" },
-  { id: "meta-rune-crystal", label: "meta-rune-crystal" },
 ] as const;
 
-const EXPECTED_MENU = [...WGP_MENU, ...OTHER_LEGAL_MENU];
+const EXPECTED_MENU = [...S11_MENU, ...WGP_MENU, ...OTHER_LEGAL_MENU];
 
-test("deck menu lists only Rotation-legal decks, WGP first, and omits sidecars", async ({
+test("s11 lists are 40 cards, Rotation-legal, at most 3 copies", () => {
+  const catalog = JSON.parse(
+    fs.readFileSync(path.join(repo, "cards/official/catalog.json"), "utf8"),
+  ) as Record<string, { name?: string; rotation?: boolean }>;
+  for (const { id } of S11_MENU) {
+    const raw = loadDeckStem(id);
+    expect(Object.keys(raw), id).toEqual([...Object.keys(raw)].sort());
+    let total = 0;
+    const names = new Map<string, number>();
+    for (const [cid, n] of Object.entries(raw)) {
+      expect(n, `${id} ${cid}`).toBeGreaterThanOrEqual(1);
+      expect(n, `${id} ${cid}`).toBeLessThanOrEqual(3);
+      const rec = catalog[cid];
+      expect(rec, `${id} missing ${cid}`).toBeTruthy();
+      expect(rec.rotation, `${id} ${cid} ${rec?.name}`).toBeTruthy();
+      total += n;
+      const name = rec.name ?? cid;
+      names.set(name, (names.get(name) ?? 0) + n);
+    }
+    expect(total, id).toBe(40);
+    for (const [name, n] of names) {
+      expect(n, `${id} ${name}`).toBeLessThanOrEqual(3);
+    }
+  }
+});
+
+test("deck menu lists only Rotation-legal decks, s11 then WGP, and omits sidecars", async ({
   page,
 }) => {
   await boot(page);
@@ -134,8 +173,8 @@ test("saved choice of a rotated-out deck falls back to the first menu deck", asy
   });
   await boot(page);
   await openSettings(page);
-  await expect(page.locator("#blueDeckSelect")).toHaveValue("wgp-forest-combo");
-  await expect(page.locator("#redDeckSelect")).toHaveValue("wgp-forest-combo");
+  await expect(page.locator("#blueDeckSelect")).toHaveValue("s11-sword-enhance");
+  await expect(page.locator("#redDeckSelect")).toHaveValue("s11-sword-enhance");
 });
 
 test("vs-bot: blue/red deck mapping stays fixed; labels follow human side", async ({ page }) => {
@@ -211,10 +250,10 @@ function sortedMultiset(ids: string[]): string[] {
   return [...ids].sort();
 }
 
-const WGP_PORTAL = expandDeck(loadDeckStem("wgp-portal-fusion"));
+const BASIC_FOREST = expandDeck(loadDeckStem("basic-forest"));
 const WGP_HAVEN = expandDeck(loadDeckStem("wgp-haven-bunny"));
 
-test("vs-bot: WGP portal fusion loads 40 cards and the bot plays its first turn", async ({
+test("vs-bot: WGP haven bunny loads 40 cards and the bot plays its first turn", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -222,8 +261,8 @@ test("vs-bot: WGP portal fusion loads 40 cards and the bot plays its first turn"
   await openSettings(page);
   await page.locator("#modeSelect").selectOption("vs-bot");
   await page.locator("#humanSideSelect").selectOption("a");
-  await page.locator("#blueDeckSelect").selectOption("wgp-portal-fusion");
-  await page.locator("#redDeckSelect").selectOption("wgp-haven-bunny");
+  await page.locator("#blueDeckSelect").selectOption("wgp-haven-bunny");
+  await page.locator("#redDeckSelect").selectOption("basic-forest");
   await page.locator("#seedInput").fill("99002");
   await page.locator("#firstSelect").selectOption("b");
   await page.locator("#vsBotPolicy").selectOption("random");
@@ -233,8 +272,8 @@ test("vs-bot: WGP portal fusion loads 40 cards and the bot plays its first turn"
     timeout: 15_000,
   });
   const cards = await playerCardIds(page);
-  expect(sortedMultiset(cards.a)).toEqual(WGP_PORTAL);
-  expect(sortedMultiset(cards.b)).toEqual(WGP_HAVEN);
+  expect(sortedMultiset(cards.a)).toEqual(WGP_HAVEN);
+  expect(sortedMultiset(cards.b)).toEqual(BASIC_FOREST);
   const mull = page.locator("#blueMulliganConfirm");
   await expect(mull).toBeVisible({ timeout: 15_000 });
   await mull.click();

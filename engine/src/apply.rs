@@ -62,12 +62,16 @@ pub fn new_game(db: &CardDb, cfg: GameConfig) -> Result<State, LoadError> {
     // can read it — otherwise Set-10-free games keep main-identical hash /
     // search_key / snapshot JSON. Closure is complete: RandomFrom draws from
     // the deck; Named / RandomNamed ids are in named_reachable.
-    let track_engage_history = cfg
+    let reachable: Vec<crate::card::CardId> = cfg
         .deck_a
         .iter()
         .chain(cfg.deck_b.iter())
         .flat_map(|id| std::iter::once(*id).chain(support::named_reachable(db, *id)))
-        .any(|id| db.card_reads_engage_history(id));
+        .collect();
+    let track_engage_history = reachable.iter().any(|id| db.card_reads_engage_history(*id));
+    let track_leader_damage_this_turn = reachable
+        .iter()
+        .any(|id| db.card_reads_leader_damage_this_turn(*id));
     let mut state = State {
         players: [PlayerState::new(), PlayerState::new()],
         turn: 0,
@@ -102,6 +106,7 @@ pub fn new_game(db: &CardDb, cfg: GameConfig) -> Result<State, LoadError> {
         combat_attacker: None,
         combat_defender_id: None,
         track_engage_history,
+        track_leader_damage_this_turn,
     };
     fill_deck(db, &mut state, PlayerId::A, &cfg.deck_a)?;
     fill_deck(db, &mut state, PlayerId::B, &cfg.deck_b)?;
@@ -131,7 +136,7 @@ pub fn new_game(db: &CardDb, cfg: GameConfig) -> Result<State, LoadError> {
     } else {
         for p in PlayerId::ALL {
             for _ in 0..4 {
-                let _ = draw_one(&mut state, p, None, &[]).map_err(|e| {
+                let _ = draw_one(&mut state, p, None, &[], None).map_err(|e| {
                     LoadError::Unsupported(Unsupported {
                         card: "draw".into(),
                         construct: e.to_string(),
@@ -242,11 +247,12 @@ fn draw_one(
     who: PlayerId,
     filter: Option<&Filter>,
     exclude_names: &[CardId],
+    order_by: Option<OrderBy>,
 ) -> Result<Option<DrawOutcome>, Illegal> {
     if state.winner.is_some() {
         return Ok(None);
     }
-    let idxs: Vec<usize> = {
+    let mut idxs: Vec<usize> = {
         let p = state.player(who);
         p.deck
             .iter()
@@ -260,6 +266,17 @@ fn draw_one(
             .map(|(i, _)| i)
             .collect()
     };
+    if let Some(order) = order_by {
+        let key = |c: &CardInstance| match order {
+            OrderBy::Attack => c.attack,
+            OrderBy::Defense => c.defense,
+            OrderBy::Cost => c.cost,
+            OrderBy::BaseCost => c.base_cost,
+        };
+        if let Some(best) = idxs.iter().map(|&i| key(&state.player(who).deck[i])).max() {
+            idxs.retain(|&i| key(&state.player(who).deck[i]) == best);
+        }
+    }
     if idxs.is_empty() {
         if filter.is_none() {
             // deck-out only on an unfiltered turn/effect draw from empty deck
@@ -640,9 +657,9 @@ fn attack_targets(
     let can_leader = can_leader && (inst.is_storm() || !inst.flags.summoning_sick);
     let _ = can_leader;
     let can_leader = inst.is_storm() || !inst.flags.summoning_sick;
-    if inst.traits.cant_attack_leader == Some(true)
-        && inst.traits.cant_attack_followers == Some(true)
-    {
+    let overflow = state.player(me).pp_max >= 7;
+    let (no_fol, no_lead) = attack_banned(inst, overflow);
+    if no_fol && no_lead {
         return Vec::new();
     }
     let opp = me.opponent();
@@ -657,7 +674,7 @@ fn attack_targets(
         if f.ambush_blocks() || f.is_intimidate() {
             continue;
         }
-        if inst.traits.cant_attack_followers == Some(true) {
+        if no_fol {
             continue;
         }
         if f.is_ward() && !inst.ignores_ward() {
@@ -668,10 +685,19 @@ fn attack_targets(
     }
     let ward_gate = !wards.is_empty() && !inst.ignores_ward();
     let mut out = if ward_gate { wards } else { others };
-    if can_leader && inst.traits.cant_attack_leader != Some(true) && !ward_gate {
+    if can_leader && !no_lead && !ward_gate {
         out.push(AttackTarget::Leader);
     }
     out
+}
+
+/// Printed `cantAttack*` plus Let Sleeping Dragons Lie's Overflow gate.
+fn attack_banned(inst: &CardInstance, overflow: bool) -> (bool, bool) {
+    let locked = inst.traits.cant_attack_unless_overflow == Some(true) && !overflow;
+    (
+        inst.traits.cant_attack_followers == Some(true) || locked,
+        inst.traits.cant_attack_leader == Some(true) || locked,
+    )
 }
 
 fn playable(
@@ -1038,6 +1064,7 @@ fn choose_ok_one(
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::Countdown { select, .. }
         | Effect::Transform { select, .. } => choose_select_ok(db, state, me, hand_i, select),
@@ -1232,7 +1259,7 @@ fn apply_mulligan(
     }
     state.player_mut(player).hand = keep.into();
     for _ in 0..returning.len() {
-        let _ = draw_one(state, player, None, &[])?;
+        let _ = draw_one(state, player, None, &[], None)?;
     }
     for inst in returning {
         state.player_mut(player).deck.push(inst);
@@ -2476,7 +2503,7 @@ fn resume_target(
             if left > 0 {
                 state.bind_append = true;
                 if let Some(ChoiceNode::Targets { mut options, .. }) =
-                    effect_choice_node(db, state, controller, source, e)
+                    effect_choice_node_ex(db, state, controller, source, e, false)
                 {
                     if let Some(name) = e.as_bind() {
                         if let Some(refs) = state.bindings.get(name) {
@@ -2485,6 +2512,7 @@ fn resume_target(
                             });
                         }
                     }
+                    gate_only_selectable(state, controller, &mut options);
                     if !options.is_empty() {
                         push_work(
                             state,
@@ -2559,6 +2587,7 @@ fn begin_turn(state: &mut State, who: PlayerId, events: &mut Vec<Event>) -> Resu
     for p in &mut state.players {
         p.engaged_amulet_this_turn = false;
         p.engaged_clue_amulet_this_turn = false;
+        p.leader_taken_damage_this_turn = false;
     }
     let turn = {
         let p = state.player_mut(who);
@@ -3839,7 +3868,7 @@ fn run_aftermath(
     events: &mut Vec<Event>,
 ) -> Result<(), Illegal> {
     match a {
-        Aftermath::AfterStrikes => after_strikes(state, events),
+        Aftermath::AfterStrikes => after_strikes(db, state, events),
         Aftermath::AfterCombat {
             attacker_player,
             attacker_id,
@@ -3876,7 +3905,7 @@ fn run_aftermath(
             // readable (nothing else may see them as present).
             state.crest_step2_lost.clear();
             let who = state.active;
-            if let Some(out) = draw_one(state, who, None, &[])? {
+            if let Some(out) = draw_one(state, who, None, &[], None)? {
                 events.push(Event::Draw {
                     player: who,
                     card: out.card,
@@ -4437,6 +4466,7 @@ fn effect_accepts_play_capture(e: &Effect) -> bool {
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::GrantAbility { select, .. }
         | Effect::RemoveAbilities { select, .. }
@@ -4484,7 +4514,8 @@ fn reopen_play_target_pick(
         _ => return Err(Illegal::NotLegal),
     };
 
-    let node = effect_choice_node(db, state, controller, source, e).ok_or(Illegal::NotLegal)?;
+    let node =
+        effect_choice_node_ex(db, state, controller, source, e, false).ok_or(Illegal::NotLegal)?;
     let left = pending.remaining.saturating_sub(1);
     let pending_choice = PendingChoice {
         kind: PendingKind::PlaySelect,
@@ -4497,6 +4528,7 @@ fn reopen_play_target_pick(
                     .iter()
                     .any(|cap| play_captured_matches_opt(state, cap, opt))
             });
+            gate_only_selectable(state, controller, &mut options);
             ChoiceNode::Targets {
                 options,
                 pending: pending_choice,
@@ -5009,6 +5041,17 @@ fn effect_choice_node(
     source: SourceRef,
     e: &Effect,
 ) -> Option<ChoiceNode> {
+    effect_choice_node_ex(db, state, controller, source, e, true)
+}
+
+fn effect_choice_node_ex(
+    db: &CardDb,
+    state: &State,
+    controller: PlayerId,
+    source: SourceRef,
+    e: &Effect,
+    gate: bool,
+) -> Option<ChoiceNode> {
     match e {
         Effect::Choose {
             by: ChooseBy::Player,
@@ -5047,6 +5090,7 @@ fn effect_choice_node(
         | Effect::Discard { select, .. }
         | Effect::Evolve { select, .. }
         | Effect::GrantTraits { select, .. }
+        | Effect::GrantTribes { select, .. }
         | Effect::RemoveTraits { select, .. }
         | Effect::GrantAbility { select, .. }
         | Effect::RemoveAbilities { select, .. }
@@ -5059,7 +5103,7 @@ fn effect_choice_node(
         } => {
             if let Selector::Pool(p) = &**select {
                 if p.pick == PoolPick::Choose {
-                    let opts = pool_target_opts(db, state, controller, source, p);
+                    let mut opts = pool_target_opts(db, state, controller, source, p);
                     if opts.is_empty() {
                         return None; // fizzle
                     }
@@ -5069,6 +5113,9 @@ fn effect_choice_node(
                         .map(|a| eval_amount(db, state, controller, Some(source), a).max(1) as u8)
                         .unwrap_or(1);
                     let remaining = n.max(1).min(opts.len() as u8);
+                    if gate {
+                        gate_only_selectable(state, controller, &mut opts);
+                    }
                     return Some(ChoiceNode::Targets {
                         options: opts,
                         pending: PendingChoice {
@@ -5082,7 +5129,7 @@ fn effect_choice_node(
         }
         Effect::AddToHand { card, .. } | Effect::Summon { card, .. } => {
             if let Some(p) = card_source_choose_pool(card) {
-                let opts = pool_target_opts(db, state, controller, source, p);
+                let mut opts = pool_target_opts(db, state, controller, source, p);
                 if opts.is_empty() {
                     return None;
                 }
@@ -5092,6 +5139,9 @@ fn effect_choice_node(
                     .map(|a| eval_amount(db, state, controller, Some(source), a).max(1) as u8)
                     .unwrap_or(1);
                 let remaining = n.max(1).min(opts.len() as u8);
+                if gate {
+                    gate_only_selectable(state, controller, &mut opts);
+                }
                 return Some(ChoiceNode::Targets {
                     options: opts,
                     pending: PendingChoice {
@@ -5591,17 +5641,27 @@ fn apply_effect(
             card,
             count,
             controller: ctrl,
+            crystallize,
             ..
         } => {
             let n = eval_amount(db, state, controller, Some(source), count).max(0);
             let who = side_resolve::player_for_controller(*ctrl, controller);
+            let as_crystallize = *crystallize == Some(true);
             let mut summoned = Vec::new();
             let mut used_names = Vec::new();
             for _ in 0..n {
                 // sequential one-at-a-time — ruling 2026-09-05
-                if let Some(t) =
-                    summon_source(db, state, who, card, source, false, &used_names, events)?
-                {
+                if let Some(t) = summon_source(
+                    db,
+                    state,
+                    who,
+                    card,
+                    source,
+                    false,
+                    &used_names,
+                    as_crystallize,
+                    events,
+                )? {
                     if let TargetOpt::Slot { player, slot } = t {
                         if let Some(c) = state.field_inst(player, slot) {
                             used_names.push(c.card);
@@ -5612,24 +5672,28 @@ fn apply_effect(
             }
             maybe_bind(state, e, &summoned);
         }
-        Effect::AddToHand { card, count, .. } => {
+        Effect::AddToHand {
+            card,
+            count,
+            player,
+            ..
+        } => {
+            let who = side_resolve::player_for_crest_player(*player, controller);
             let mut added = Vec::new();
             match card {
                 CardSource::Copy { copy_of, exact } => {
                     // One resolve: copy each target (Wolfraud's 6 deck
                     // instances). Do not loop `count` times on `ts.first()`.
-                    let ts = resolve_select_rolling(db, state, controller, source, copy_of)?;
+                    let ts = resolve_select_rolling(db, state, who, source, copy_of)?;
                     for t in &ts {
-                        if let Some(h) = copy_target_to_hand(db, state, controller, t, *exact)? {
+                        if let Some(h) = copy_target_to_hand(db, state, who, t, *exact)? {
                             added.push(h);
                         }
                     }
                     if ts.is_empty() && !old_rules(db) {
                         // Primal Beast Absorption `10443310`: the bound card was banished first.
                         if let Some(c) = bound_copy_from_banished(state, copy_of) {
-                            if let Some(h) =
-                                copy_instance_to_hand(db, state, controller, c, *exact)?
-                            {
+                            if let Some(h) = copy_instance_to_hand(db, state, who, c, *exact)? {
                                 added.push(h);
                             }
                         }
@@ -5638,7 +5702,7 @@ fn apply_effect(
                 _ => {
                     let n = eval_amount(db, state, controller, Some(source), count).max(0);
                     for _ in 0..n {
-                        if let Some(t) = add_source_to_hand(db, state, controller, source, card)? {
+                        if let Some(t) = add_source_to_hand(db, state, who, source, card)? {
                             added.push(t);
                         }
                     }
@@ -5651,6 +5715,7 @@ fn apply_effect(
             filter,
             distinct_names,
             player,
+            order_by,
             ..
         } => {
             let who = side_resolve::player_for_crest_player(*player, controller);
@@ -5658,7 +5723,7 @@ fn apply_effect(
             let mut exclude: Vec<CardId> = Vec::new();
             let mut drawn = Vec::new();
             for _ in 0..n {
-                if let Some(out) = draw_one(state, who, filter.as_ref(), &exclude)? {
+                if let Some(out) = draw_one(state, who, filter.as_ref(), &exclude, *order_by)? {
                     if distinct_names == &Some(true) {
                         exclude.push(out.card);
                     }
@@ -5714,6 +5779,13 @@ fn apply_effect(
             let ts = resolve_select(db, state, controller, source, select);
             for t in &ts {
                 grant_traits_opt(db, state, controller, t, traits, until.as_ref());
+            }
+            maybe_bind(state, e, &ts);
+        }
+        Effect::GrantTribes { select, tribes, .. } => {
+            let ts = resolve_select(db, state, controller, source, select);
+            for t in &ts {
+                grant_tribes_opt(state, t, tribes);
             }
             maybe_bind(state, e, &ts);
         }
@@ -5946,14 +6018,24 @@ fn apply_effect(
             apply_each_captured(state, &ts, |st, t| transform_opt(db, st, t, into, events))?;
             maybe_bind(state, e, &ts);
         }
-        Effect::Sequence { steps, .. } => {
+        Effect::Sequence { steps, wrap, .. } => {
             if steps.is_empty() {
                 return Ok(());
             }
+            let wrapping = wrap != &Some(false);
             let idx = sequence_index_of(state, source);
-            let i = (idx as usize) % steps.len();
-            set_sequence_index(state, source, ((i + 1) % steps.len()) as u32);
-            push_effects(state, controller, source, steps[i].effects.clone());
+            if wrapping {
+                let i = (idx as usize) % steps.len();
+                set_sequence_index(state, source, ((i + 1) % steps.len()) as u32);
+                push_effects(state, controller, source, steps[i].effects.clone());
+            } else {
+                let i = idx as usize;
+                if i >= steps.len() {
+                    return Ok(());
+                }
+                set_sequence_index(state, source, (i + 1) as u32);
+                push_effects(state, controller, source, steps[i].effects.clone());
+            }
         }
         Effect::AddToDeck {
             card,
@@ -6126,7 +6208,7 @@ fn apply_counter(
             // (glossary). Full field → excess skipped, the sigil is lost.
             let sediment = CardId::parse("90031210").expect("sediment id");
             let src = CardSource::Named { named: sediment };
-            summon_source(db, state, who, &src, source, false, &[], events)?;
+            summon_source(db, state, who, &src, source, false, &[], false, events)?;
             if state.player(who).earth_slot.is_some() && n > 1 {
                 state.player_mut(who).earth = n;
             }
@@ -6177,7 +6259,7 @@ fn apply_counter(
 /// official Q&A Medusa): a super-evolved attacker whose Strike or Clash destroyed its target deals
 /// the 1 damage now. The Last Words raised by that wave are next in the queue and resolve before
 /// the damage exchange, because `AfterCombat` is the next frame.
-fn after_strikes(state: &mut State, events: &mut Vec<Event>) {
+fn after_strikes(db: &CardDb, state: &mut State, events: &mut Vec<Event>) {
     if let Some(WorkFrame::Aftermath(Aftermath::AfterCombat {
         attacker_player,
         defender_id: Some(defender_id),
@@ -6187,7 +6269,7 @@ fn after_strikes(state: &mut State, events: &mut Vec<Event>) {
     {
         let (opp, id) = (attacker_player.opponent(), *defender_id);
         if state.find_field(opp, id).is_none() {
-            deal_leader(state, opp, 1, events);
+            deal_leader(db, state, opp, 1, events);
         }
     }
 }
@@ -6234,7 +6316,7 @@ fn combat_damage(
     let opp = me.opponent();
     match target {
         AttackTarget::Leader => {
-            let dealt = deal_leader(state, opp, att.attack.max(0), events);
+            let dealt = deal_leader(db, state, opp, att.attack.max(0), events);
             if att.is_drain() {
                 restore_leader(db, state, me, dealt, events);
             }
@@ -6248,7 +6330,7 @@ fn combat_damage(
                     None => {
                         // New order: `after_strikes` has already dealt the knockback.
                         if knockback && old_rules(db) {
-                            deal_leader(state, opp, 1, events);
+                            deal_leader(db, state, opp, 1, events);
                         }
                         return Ok(());
                     }
@@ -6290,7 +6372,7 @@ fn combat_damage(
             settle_deaths(db, state, events)?;
             let target_dead = state.find_field(opp, def.id).is_none();
             if knockback && target_dead {
-                deal_leader(state, opp, 1, events);
+                deal_leader(db, state, opp, 1, events);
             }
         }
     }
@@ -6316,7 +6398,7 @@ fn deal_to_opt(
 ) -> Result<(), Illegal> {
     match t {
         TargetOpt::Leader { player } => {
-            let _ = deal_leader(state, *player, n, events);
+            let _ = deal_leader(db, state, *player, n, events);
         }
         TargetOpt::Slot { player, slot } => {
             let _ = deal_follower(db, state, *player, *slot, n, *player, events);
@@ -6326,7 +6408,13 @@ fn deal_to_opt(
     Ok(())
 }
 
-fn deal_leader(state: &mut State, who: PlayerId, raw: i32, events: &mut Vec<Event>) -> i32 {
+fn deal_leader(
+    db: &CardDb,
+    state: &mut State,
+    who: PlayerId,
+    raw: i32,
+    events: &mut Vec<Event>,
+) -> i32 {
     let bonus = state.player(who).damage_taken_bonus();
     let mut amt = raw + bonus;
     if let Some(cap) = state.player(who).damage_cap() {
@@ -6334,14 +6422,21 @@ fn deal_leader(state: &mut State, who: PlayerId, raw: i32, events: &mut Vec<Even
     }
     amt = amt.max(0);
     // Barrier on leader is modeled as a leader_mod? skip — no M1 card
+    let track = state.track_leader_damage_this_turn;
     let p = state.player_mut(who);
     p.leader_defense = (p.leader_defense - amt).max(0);
     let lethal = p.leader_defense <= 0;
+    // 0 damage still counts as damage taken (official FAQ; Almina / Snow Day).
+    if track {
+        p.leader_taken_damage_this_turn = true;
+    }
     events.push(Event::Damage {
         target: EventTarget::Leader(who),
         amount: amt,
         lethal,
     });
+    // Crests such as Vania fire even on 0. No listeners in games without those cards.
+    raise_when(db, state, who, EventName::LeaderDamaged, None, who);
     if lethal {
         check_leader_lethal(state);
     }
@@ -6607,6 +6702,30 @@ fn grant_traits_to(
     more_attacks
 }
 
+fn grant_tribes_opt(state: &mut State, t: &TargetOpt, tribes: &[crate::card::Tribe]) {
+    // Reanimate's Departed grant: on the instance only — a later printed copy
+    // does not inherit it (official glossary). Bergent `11134110` is the same
+    // shape for Snowman.
+    let inst = match t {
+        TargetOpt::Slot { player, slot } => state.field_inst_mut(*player, *slot),
+        TargetOpt::Hand { player, pos } => state.player_mut(*player).hand.get_mut(*pos as usize),
+        TargetOpt::Deck { player, id } => state
+            .player_mut(*player)
+            .deck
+            .iter_mut()
+            .find(|c| c.id == *id),
+        _ => None,
+    };
+    let Some(c) = inst else {
+        return;
+    };
+    for tribe in tribes {
+        if !c.statics.tribes.contains(tribe) {
+            c.statics.tribes.push(*tribe);
+        }
+    }
+}
+
 fn grant_traits_opt(
     db: &CardDb,
     state: &mut State,
@@ -6720,6 +6839,11 @@ fn cost_opt(
     let inst = match t {
         TargetOpt::Hand { player, pos } => state.player_mut(*player).hand.get_mut(*pos as usize),
         TargetOpt::Slot { player, slot } => state.field_inst_mut(*player, *slot),
+        TargetOpt::Deck { player, id } => state
+            .player_mut(*player)
+            .deck
+            .iter_mut()
+            .find(|c| c.id == *id),
         _ => None,
     };
     if let Some(inst) = inst {
@@ -7381,7 +7505,7 @@ fn split_damage(
                 let _ = deal_follower(db, state, player, slot, take, ctrl, events);
             }
             Some(TargetOpt::Leader { player }) => {
-                let _ = deal_leader(state, player, take, events);
+                let _ = deal_leader(db, state, player, take, events);
             }
             _ => {}
         }
@@ -7415,6 +7539,7 @@ fn summon_source(
     source: SourceRef,
     exact: bool,
     used_names: &[CardId],
+    as_crystallize: bool,
     events: &mut Vec<Event>,
 ) -> Result<Option<TargetOpt>, Illegal> {
     if state.player(who).first_empty_slot().is_none() {
@@ -7594,6 +7719,9 @@ fn summon_source(
     };
     let _ = exact;
     let mut inst = inst;
+    if as_crystallize {
+        crystallize(db, &mut inst);
+    }
     inst.flags.summoning_sick = true;
     forget_attacks(db, &mut inst);
     // Clue: full field skips merge entirely (unlike Earth Sigil).
@@ -8964,6 +9092,32 @@ fn pool_target_opts(
     pool_candidates(db, state, controller, Some(source), p, None)
 }
 
+/// Lloyd (`90074120`): while an enemy `onlySelectable` card is among the
+/// current legal choices, the opponent may select only those cards.
+/// Random, attacks, hand, and allied-only selections are untouched.
+fn gate_only_selectable(state: &State, controller: PlayerId, options: &mut Vec<TargetOpt>) {
+    let taunts: Vec<TargetOpt> = options
+        .iter()
+        .filter(|opt| is_enemy_only_selectable(state, controller, opt))
+        .cloned()
+        .collect();
+    if !taunts.is_empty() {
+        *options = taunts;
+    }
+}
+
+fn is_enemy_only_selectable(state: &State, controller: PlayerId, opt: &TargetOpt) -> bool {
+    let TargetOpt::Slot { player, slot } = *opt else {
+        return false;
+    };
+    if player == controller {
+        return false;
+    }
+    state
+        .field_inst(player, slot)
+        .is_some_and(CardInstance::is_only_selectable)
+}
+
 fn pool_candidates(
     db: &CardDb,
     state: &State,
@@ -9704,6 +9858,22 @@ pub(crate) fn eval_amount(
             {
                 return source_instance_cost(state, source).unwrap_or(0);
             }
+            // "X is this crest's count" — Lecia & Nano crest `11124120`.
+            // `source_as_target` maps Crest → Leader, so pick:self would miss.
+            if stat.which == StatWhich::Countdown
+                && matches!(src, SourceRef::Crest { .. })
+                && matches!(stat.of.as_ref(), Selector::Ref(r) if r.pick == RefPick::Self_)
+            {
+                return match src {
+                    SourceRef::Crest {
+                        player,
+                        granted_order,
+                    } => crest_by_order(state, player, granted_order)
+                        .and_then(|c| c.countdown)
+                        .unwrap_or(0),
+                    _ => 0,
+                };
+            }
             resolve_select(db, state, who, src, &stat.of)
                 .first()
                 .and_then(|t| inst_stat(state, t, stat.which))
@@ -9734,7 +9904,7 @@ fn inst_stat(state: &State, t: &TargetOpt, which: StatWhich) -> Option<i32> {
         return Some(match which {
             StatWhich::Defense => state.player(*player).leader_defense,
             StatWhich::MaxDefense => state.player(*player).leader_max,
-            StatWhich::Attack | StatWhich::Cost | StatWhich::BaseCost => 0,
+            StatWhich::Attack | StatWhich::Cost | StatWhich::BaseCost | StatWhich::Countdown => 0,
         });
     }
     let c = match t {
@@ -9751,6 +9921,7 @@ fn inst_stat(state: &State, t: &TargetOpt, which: StatWhich) -> Option<i32> {
         StatWhich::Cost => c.cost,
         StatWhich::BaseCost => c.base_cost,
         StatWhich::MaxDefense => c.max_defense,
+        StatWhich::Countdown => c.countdown.unwrap_or(0),
     })
 }
 
@@ -9883,6 +10054,14 @@ pub(crate) fn eval_cond(
             source_instance_cost(state, source)
                 == Some(eval_amount(db, state, who, source, cost_eq))
         }
+        Condition::CostLte { cost_lte } => {
+            // Fennie `11144110`: cost she had when played, after every change.
+            source_instance_cost(state, source)
+                .is_some_and(|c| c <= eval_amount(db, state, who, source, cost_lte))
+        }
+        Condition::LeaderTakenDamageThisTurn {
+            leader_taken_damage_this_turn,
+        } => state.player(who).leader_taken_damage_this_turn == *leader_taken_damage_this_turn,
         Condition::MaxPpAtLeast { max_pp_at_least } => {
             // Dragonsign / schema `maxPpAtLeast` — current pp_max vs n at resolution.
             state.player(who).pp_max >= eval_amount(db, state, who, source, &max_pp_at_least.n)

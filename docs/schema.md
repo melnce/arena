@@ -8,7 +8,7 @@ Regenerate the schema JSON with `python3 tools/gen_schema.py`.
 
 ## Official integer maps (from Cygames `common` / `specific_effect_card_info`)
 
-Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`), then cross-checked against cards whose kind/class/tribe is known. Authored `kind` is still only `follower` / `spell` / `amulet` — official type 2 and type 3 both map to `amulet`. Extra official tribes (`luminous`, `levin`, `shikigami`) appear in the catalog; the closed authored-card enum stays the 13 pool tribes below unless an authored file needs one.
+Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`), then cross-checked against cards whose kind/class/tribe is known. Authored `kind` is still only `follower` / `spell` / `amulet` — official type 2 and type 3 both map to `amulet`. Extra official tribes (`luminous`, `levin`, `shikigami`) appear in the catalog; the closed authored-card enum stays the 15 pool tribes below unless an authored file needs one.
 
 | official int | authored name | evidence |
 |---|---|---|
@@ -31,7 +31,7 @@ Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`)
 | `tribe` 0 | none (omit from `tribes[]`) | Deepwood Bounty `90011310` (`tribes: [0]`) |
 | `tribe` 2 | `officer` | Knight `90021110` |
 | `tribe` 3 | `luminous` | catalog `data.tribe_names` (no M0 example) |
-| `tribe` 4 | `levin` | catalog `data.tribe_names` (no M0 example) |
+| `tribe` 4 | `levin` | Albert, Frosted Lightning `11124110` |
 | `tribe` 5 | `pixie` | Fairy `90011110` |
 | `tribe` 6 | `departed` | Rotting Zombie `90051140` |
 | `tribe` 8 | `earth sigil` | Magic Sediment `90031210` |
@@ -45,6 +45,7 @@ Derived from the live card-list API (`cards/official/catalog.json` `_meta.maps`)
 | `tribe` 19 | `encroacher` | Sathanid `10614120` |
 | `tribe` 20 | `anathema` | Gildaria `10724110` |
 | `tribe` 21 | `clue` | Divine Evidence `90001210`, Nacreheim `11003210` |
+| `tribe` 22 | `snowman` | Frosty Snowman `90001120` |
 | SE type 1 | `crest` | Slaus `10574110` / `10412312` |
 | SE type 2 | `crystallize` | Venerating Dyer `10662110` cost 1 |
 | SE type 3 | `accelerate` | Shoddy Plaything `10671110` cost 2 |
@@ -101,7 +102,7 @@ Evolved stats are not authored. Measured: official records have no per-card evo 
 
 ## Tribes
 
-`anathema` `10724110` · `artifact` `90071210` · `clue` `90001210` · `departed` `90051140` · `earth sigil` `90031210` · `encroacher` `10604110` · `golem` (Emperor of Elements `10533110`) · `loot` `90021310` · `marine` `10541120` · `mysteria` `10833110` · `officer` `90021120` · `pixie` `90011110` · `puppetry` `90071110`
+`anathema` `10724110` · `artifact` `90071210` · `clue` `90001210` · `departed` `90051140` · `earth sigil` `90031210` · `encroacher` `10604110` · `golem` (Emperor of Elements `10533110`) · `loot` `90021310` · `marine` `10541120` · `mysteria` `10833110` · `officer` `90021120` · `pixie` `90011110` · `puppetry` `90071110` · `snowman` `90001120`
 
 ## Traits
 
@@ -124,6 +125,8 @@ Booleans / small ints only. No `effects`.
 | `cantBeDestroyedByAbilities` | `10654110` |
 | `cantBePlayed` | `90071210` Gear of Ambition |
 | `damageCap` | `10464120` Vira (3) |
+| `onlySelectable` | `90074120` Lloyd — opponent must select this card for abilities while it is a legal choice; not attacks or random |
+| `cantAttackUnlessOverflow` | `11141310` Let Sleeping Dragons Lie — continuous; the follower may attack iff Overflow |
 Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `cantAttackLeader`.
 
 ## Abilities
@@ -184,6 +187,7 @@ Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `can
 | `ally_fuse` | `11074120` Dimensional Wanderer |
 | `ally_fuse_amulet` | `11072110` Extinctionist Socialite / `11073110` Extinctionist Dandy — see `FUSE_AMULET_TRIGGERS_ONCE_PER_ACTION` |
 | `leader_restored` | `10563110` Saint of Rehabilitation; `10961110` Follower of the Tenets; `10963110` Executor of the Vow — 0-heal still fires (official Q&A Burnite `10144110`) |
+| `leader_damaged` | `crest:11154110` Vania — including 0; "during your turn" is `when: {turnOwner: self}` |
 | `self_buffed_up` | `10812110` Ruflet |
 | `self_banished` | `11003210` Nacreheim ("When this card is banished from the field") |
 | `ally_card_banished` | `11054110` Nocturne / `11052110` Solemn Gravekeeper |
@@ -211,14 +215,15 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 | `banish` | `10574110`, `10443310` |
 | `returnToHand` | `10404110` invoked |
 | `returnToDeck` | `position` only `random` — `10021310`, `10564120`. `top`/`bottom` omitted (no pool card) |
-| `summon` | `10724110`; `controller: opponent` `crest:10564120` |
+| `summon` | `10724110`; `controller: opponent` `crest:10564120`; `crystallize: true` Filene `11144120` (the Crystallize amulet, official SE id `11144122`) |
 | `reanimate` | `10954110`, `10554110` |
-| `addToHand` | `10434120` Ars Magna |
-| `draw` | `10564120`; `filter` `10021310`; `player: opponent` `10832110` Sammy & Marie |
+| `addToHand` | `10434120` Ars Magna; `player: opponent` Charitable Thief `11121110` |
+| `draw` | `10564120`; `filter` `10021310`; `player: opponent` `10832110` Sammy & Marie; `orderBy` Lazuli `11173110` (highest current cost, ties random) |
 | `discard` | `10703210` |
 | `search` | omitted — measured 0 printed "search" in the pool. `10021310` is `draw` + filter |
 | `addToDeck` | `10901310` |
 | `evolve` | effect-granted `10724110` Fanfare; `super: true` `10464120` |
+| `grantTribes` | Bergent `11134110` "give them the Snowman trait" — instance only |
 | `grantTraits` / `removeTraits` | `10724110` Rush; `10624110` Bane; `until: endOfTurn` `10461120` Lamretta / `10442310` Maximum Love Bomb / `10843110` Giada; `until: endOfOpponentTurn` `10721310` Measured Attunement / `10821120` Shaili / Friendly Blue Ogre `10552120` / `10962110` Agent of the Testaments |
 | `grantAbility` | `10704110` quoted end-of-turn banish |
 | `removeAbilities` | `90051140` (optional `on: ["lastWords"]` removes only Last Words) |
@@ -246,7 +251,7 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 | `choose` | `pick: 1` `by: player` `10564110`; `pick: 2` `by: random` `10604110`; `pick: all` + `optionsFrom: fanfare` `10633310` Enhance (`options` XOR `optionsFrom`); `by: randomUnused` `10574110` |
 | `forEach` | omitted — measured 0 printed "for each" in the pool |
 | `repeat` | `10954110`, `10543310`, `10554120` |
-| `sequence` | `10703210` City of Babelon (official Q&A wrap-after-last); each `steps[]` item requires `printed` |
+| `sequence` | `10703210` City of Babelon (official Q&A wrap-after-last; `wrap` omitted = true); `wrap: false` `11104120` Gabriel (then nothing); each `steps[]` item requires `printed` |
 
 ## Card source
 
@@ -260,7 +265,7 @@ Common optional fields on every effect: `printed`, `as` (bind the result set), `
 
 integer · `{count: Selector}` `10554120` · `{counter}` `90034330` faith · `{stat: {of, which}}` `10714110` · `{var}` `10131320` · `{add}/{sub}/{max}/{min}` `10811110` Marlone (sub) · `{neg}` `10714110` · `{distinctNames}` `10773310` · `{enteredThisMatch}` `10773310` · `{sumHighestBaseCosts: {n, select}}` `10502120` Behemoth ("the sum of the 3 highest base costs in your hand"). `{turn}` omitted (no pool card).
 
-`stat.which` ∈ `{attack, defense, cost, baseCost, maxDefense}`. `maxDefense` is the leader's max defense (`leader_max`) or a follower's `max_defense` — Jerva, Wyrm Unyielding `11044120` ("X is the enemy leader's max defense minus its defense").
+`stat.which` ∈ `{attack, defense, cost, baseCost, maxDefense, countdown}`. `maxDefense` is the leader's max defense (`leader_max`) or a follower's `max_defense` — Jerva, Wyrm Unyielding `11044120` ("X is the enemy leader's max defense minus its defense"). `countdown` is this crest's remaining count — Lecia & Nano crest `11124120` ("X is this crest's count").
 
 ## Selector
 
@@ -280,7 +285,7 @@ integer · `{count: Selector}` `10554120` · `{counter}` `90034330` faith · `{s
 
 ## Condition
 
-`all`/`any`/`not` · `countAtLeast` (`filter` `10521110` "If you selected a spell") · `counterAtLeast` · `evolved` `10574110` · `superEvolutionUnlocked` `10401120` Vyrn · `combo` `10012110` · `rally` `10724110` · `overflow` `10041310` · `maxPpAtLeast` `10042310` · `skyboundArt` `10434120` · `wasFused` `10933110` / `"both"` `90073110` · `did` `10653110` "If you selected one" · `boundHas` `10663210` Sublime Eld Tome ("If you selected an allied amulet") · `attackedLeaderLastTurn` `10944110` · `engagedAmuletThisTurn` `11032310` Discerning Melody · `engagedClueAmuletThisTurn` `11022310` Dichotomous Forensics / `11023310` No Life's Cross-Examination · `attackingFollower` `10843110` Giada / `crest:10864110` Verdilia ("attacks a follower") · `attackingLeader` Lu Woh crest `crest:10474110` "attacks a leader" · `turnOwner` `10724110` · `evolvedCountAtLeast` `10404110` · `playedBaseCostsThisMatch` `10904110` · `handHas` · `fieldHas` `crest:10954110` · `leaderDefenseLte` `10841110` Gido · `varAtLeast` `10833310` (`key` ∈ {X,Y,Z}) · `enterCountAtLeast` `{card, n}` `10931110` · `handSameCostAtLeast` `10554120` · `amountAtLeast` `10502120` Behemoth · `deckHasNoDuplicates` Bluerust Underling `10971110` / Cutthroat `10974110` "If there are no duplicates in your deck". Omitted: `survived` (ruling exists, no printed card), `ppAtLeast`, `isEvolvedFollowerEntering`.
+`all`/`any`/`not` · `countAtLeast` (`filter` `10521110` "If you selected a spell") · `counterAtLeast` · `evolved` `10574110` · `superEvolutionUnlocked` `10401120` Vyrn · `combo` `10012110` · `rally` `10724110` · `overflow` `10041310` · `costEq` Severed Ties (existing) · `costLte` Fennie `11144110` "If this card's cost is 5 or less" (the cost she had when played) · `leaderTakenDamageThisTurn` Almina `11152120` / Hellhound's Snow Day `11153310` — including 0; any source this turn · `maxPpAtLeast` `10042310` · `skyboundArt` `10434120` · `wasFused` `10933110` / `"both"` `90073110` · `did` `10653110` "If you selected one" · `boundHas` `10663210` Sublime Eld Tome ("If you selected an allied amulet") · `attackedLeaderLastTurn` `10944110` · `engagedAmuletThisTurn` `11032310` Discerning Melody · `engagedClueAmuletThisTurn` `11022310` Dichotomous Forensics / `11023310` No Life's Cross-Examination · `attackingFollower` `10843110` Giada / `crest:10864110` Verdilia ("attacks a follower") · `attackingLeader` Lu Woh crest `crest:10474110` "attacks a leader" · `turnOwner` `10724110` · `evolvedCountAtLeast` `10404110` · `playedBaseCostsThisMatch` `10904110` · `handHas` · `fieldHas` `crest:10954110` · `leaderDefenseLte` `10841110` Gido · `varAtLeast` `10833310` (`key` ∈ {X,Y,Z}) · `enterCountAtLeast` `{card, n}` `10931110` · `handSameCostAtLeast` `10554120` · `amountAtLeast` `10502120` Behemoth · `deckHasNoDuplicates` Bluerust Underling `10971110` / Cutthroat `10974110` "If there are no duplicates in your deck". Omitted: `survived` (ruling exists, no printed card), `ppAtLeast`, `isEvolvedFollowerEntering`.
 
 ## Modes
 

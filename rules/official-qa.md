@@ -1,6 +1,6 @@
 # Official Cygames per-card Q&A
 
-Fetched 2026-12-24 from https://shadowverse-wb.com (lang=en). 160 Q&A entries across 129 cards (982 catalog ids).
+Fetched 2026-12-26 from https://shadowverse-wb.com (lang=en). 163 Q&A entries across 132 cards (1064 catalog ids).
 
 ## 10001210 Detective's Lens
 
@@ -845,6 +845,24 @@ For example, if the field consists of a 10/5 Caravan Mammoth, 4/5 Quake Goliath,
 **Q:** Does Lineage, Calamity of Extinction's Fanfare ability destroy the selected follower as well?
 
 **A:** Yes, it does.
+
+## 11101310 Escort Mission
+
+**Q:** If I play a No Life, Dichotomous Detective with attack equal to its defense, what will its Fanfare ability do?
+
+**A:** It will summon an exact copy but nothing else.
+
+## 11103110 Feena, Super Cute Santa
+
+**Q:** If I play a Feena, Super Cute Santa with Enhance (5) and evolve it, will its Evolve ability replicate the effects of its Enhance (5) ability as well?
+
+**A:** No, it won't.
+
+## 11173310 Innocent Shopping Spree
+
+**Q:** What happens if I play Innocent Shopping Spree when both leaders have the same defense?
+
+**A:** Nothing.
 
 ## 90004130 Demon of Purgatory
 

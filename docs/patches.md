@@ -1,5 +1,19 @@
 # Balance patch log
 
+## 2026-12-24 (UTC) — card set 11 release
+
+- **Source:** live Cygames card list (`https://shadowverse-wb.com/web/CardList/cardList`), read 2026-12-26; set **Winterfest Wonders** (`10011`) released 2026-12-24; set `10005` left Rotation the same day.
+- **Arena commit:** _(filled at merge)_
+
+| group | change |
+|---|---|
+| set `10011` (78 collectibles) | new records in `cards/official/catalog.json` |
+| tokens `90001120` Frosty Snowman, `90001130` Snow Knight, `90001140` Wild Snowman, `90064220` Elana's Prayer | new token records (Snowmen carry tribe `snowman` / official int 22) |
+| set `10005` (76 collectibles) | `rotation` `true → false` |
+| `10361120` Knight of the Holy Order | text `Whenever this follower is given + attack or defense on the field` → `Once on each of your turns, when this follower is given + attack or defense on the field` (not authored here) |
+
+No authored card-file edits for the Knight. Deck files and `oracle/decks/POOLS.json` stay; the site menu keeps only Rotation-legal lists (`wgp-haven-bunny`, `meta-dragon-aggro`, `basic-*`). Pool recount from the refreshed catalog: **518** rotation + **65** reachable tokens = **583**; **38** Crest + **5** Faith (= **43**).
+
 ## 2026-11-26 (UTC)
 
 - **Source:** live Cygames card list (`https://shadowverse-wb.com/web/CardList/cardList`), read 2026-12-24; World Grand Prix (10 and 12 December 2026) was played on this patch.
@@ -15,8 +29,6 @@
 | `11043110` | Obliviationist Mugger | 3/3 → 4/4; Evolve deals **4** damage (was 3) |
 
 Rewordings only (same damage / same ops): `10953110` Rampaging Commander (`Fanfare: Deal 3 damage to all enemy followers and both leaders.`); `10842310` Art of Decay (`Deal 4 damage to a random enemy follower and the enemy leader.`); `10654110` Armes and `11073110` Extinctionist Dandy (line breaks / order of lines).
-
-The patch of 2026-12-24 (set 10011, set 10005 leaving Rotation, one nerf) is left out on the owner's word, 2026-12-24.
 
 ## 2026-10-28 (UTC) — card set 10 release
 

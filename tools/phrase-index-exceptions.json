@@ -25,6 +25,14 @@
     ]
   },
   {
+    "phrase": "Return your hand to deck",
+    "reason": "Noble Philosopher 10932120 binds the returned cards so X is the number returned; Daria, Polar Ascension 11134120 draws a fixed 6 with no later reference.",
+    "ids": [
+      "10932120",
+      "11134120"
+    ]
+  },
+  {
     "phrase": "Summon N instead",
     "reason": "Official JP on Phalanx 10921310: \u300e\u30b9\u30c6\u30a3\u30fc\u30eb\u30ca\u30a4\u30c8\u300f1\u679a\u3092\u81ea\u5206\u306e\u5834\u306b\u51fa\u3059\u3002\u305d\u308c\u306f\u3010\u5b88\u8b77\u3011\u3092\u6301\u3064\u3002\u3010\u30a8\u30f3\u30cf\u30f3\u30b9_6\u30111\u679a\u3067\u306f\u306a\u304f5\u679a\u3002 \u2014 Enhance substitutes the count only; \u305d\u308c\u306f\u3010\u5b88\u8b77\u3011\u3092\u6301\u3064 still applies to what was summoned.",
     "ids": [

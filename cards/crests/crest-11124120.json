@@ -1,0 +1,61 @@
+{
+  "id": "crest:11124120",
+  "name": "Crest: Lecia & Nano, Twilight Gifts",
+  "grantedBy": [
+    "11124120"
+  ],
+  "faith": false,
+  "text": "Countdown (2)\nWhenever an allied Snowman follower enters the field, delay the count of this crest by 1.\nAt the end of your turn, deal X damage to a random enemy follower. X is this crest's count.",
+  "countdown": 2,
+  "abilities": [
+    {
+      "on": "when",
+      "event": "ally_follower_enter",
+      "filter": {
+        "tribe": "snowman"
+      },
+      "printed": "Whenever an allied Snowman follower enters the field, delay the count of this crest by 1.",
+      "effects": [
+        {
+          "printed": "delay the count of this crest by 1.",
+          "op": "countdown",
+          "select": {
+            "filter": {
+              "card": "11124120"
+            },
+            "kind": "card",
+            "pick": "all",
+            "side": "ally",
+            "zone": "crests"
+          },
+          "delta": 1
+        }
+      ]
+    },
+    {
+      "on": "endOfTurn",
+      "whose": "own",
+      "printed": "At the end of your turn, deal X damage to a random enemy follower. X is this crest's count.",
+      "effects": [
+        {
+          "printed": "deal X damage to a random enemy follower. X is this crest's count.",
+          "op": "damage",
+          "select": {
+            "pick": "random",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": {
+            "stat": {
+              "of": {
+                "pick": "self"
+              },
+              "which": "countdown"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

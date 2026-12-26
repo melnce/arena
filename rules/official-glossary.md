@@ -1,6 +1,6 @@
 # Official Cygames keyword glossary
 
-Fetched 2026-11-01 from https://shadowverse-wb.com/web/System/glossaryList. 79 entries (English headings; Japanese is the original client text).
+Fetched 2026-12-26 from https://shadowverse-wb.com/web/System/glossaryList. 79 entries (English headings; Japanese is the original client text).
 
 ## Accelerate
 

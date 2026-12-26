@@ -1,0 +1,36 @@
+{
+  "id": "90054110",
+  "name": "Mimi, Right Paw Hellhound",
+  "kind": "follower",
+  "class": "abysscraft",
+  "set": 90000,
+  "rarity": "legendary",
+  "token": true,
+  "cost": 1,
+  "text": "Rush\nLast Words: Deal 2 damage to the enemy leader.",
+  "attack": 2,
+  "defense": 1,
+  "tribes": [],
+  "traits": {
+    "rush": true
+  },
+  "abilities": [
+    {
+      "on": "lastWords",
+      "printed": "Last Words: Deal 2 damage to the enemy leader.",
+      "effects": [
+        {
+          "printed": "Deal 2 damage to the enemy leader.",
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "enemy",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 2
+        }
+      ]
+    }
+  ]
+}

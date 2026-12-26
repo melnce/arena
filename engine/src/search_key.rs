@@ -99,7 +99,12 @@ fn write_canonical(w: &mut Writer, state: &State) {
         None => w.u8(0),
     }
     for p in &state.players {
-        hash_player(w, p, state.track_engage_history);
+        hash_player(
+            w,
+            p,
+            state.track_engage_history,
+            state.track_leader_damage_this_turn,
+        );
     }
     w.u32(state.picks.len() as u32);
     for pick in &state.picks {
@@ -568,7 +573,12 @@ fn hash_opt_target(w: &mut Writer, t: Option<&TargetOpt>) {
     }
 }
 
-fn hash_player(w: &mut Writer, p: &PlayerState, track_engage_history: bool) {
+fn hash_player(
+    w: &mut Writer,
+    p: &PlayerState,
+    track_engage_history: bool,
+    track_leader_damage_this_turn: bool,
+) {
     w.i32(p.leader_defense);
     w.i32(p.leader_max);
     w.i32(p.pp);
@@ -617,6 +627,10 @@ fn hash_player(w: &mut Writer, p: &PlayerState, track_engage_history: bool) {
         w.u8(1);
         w.bool(p.engaged_amulet_this_turn);
         w.bool(p.engaged_clue_amulet_this_turn);
+    }
+    if track_leader_damage_this_turn {
+        w.u8(1);
+        w.bool(p.leader_taken_damage_this_turn);
     }
 }
 

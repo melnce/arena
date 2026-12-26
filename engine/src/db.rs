@@ -66,6 +66,8 @@ pub struct CardDb {
     /// (`engagedAmuletThisTurn` / `engagedClueAmuletThisTurn`). Rebuilt with
     /// the other indexes after every load.
     reads_engage_history: FxSet<CardId>,
+    /// Cards whose printed text reads `leaderTakenDamageThisTurn`.
+    reads_leader_damage_this_turn: FxSet<CardId>,
     #[doc(hidden)]
     pub as_recorded: AsRecorded,
 }
@@ -86,6 +88,7 @@ impl CardDb {
             static_crests: FxSet::default(),
             needs: NeedsTable::default(),
             reads_engage_history: FxSet::default(),
+            reads_leader_damage_this_turn: FxSet::default(),
             as_recorded: AsRecorded::default(),
         }
     }
@@ -131,6 +134,7 @@ impl CardDb {
         db.rebuild_static_index();
         db.rebuild_needs_index();
         db.rebuild_engage_history_index();
+        db.rebuild_leader_damage_index();
         Ok(db)
     }
 
@@ -149,6 +153,7 @@ impl CardDb {
         self.rebuild_static_index();
         self.rebuild_needs_index();
         self.rebuild_engage_history_index();
+        self.rebuild_leader_damage_index();
         Ok(())
     }
 
@@ -178,6 +183,7 @@ impl CardDb {
         self.rebuild_static_index();
         self.rebuild_needs_index();
         self.rebuild_engage_history_index();
+        self.rebuild_leader_damage_index();
     }
 
     fn load_file(&mut self, path: &Path, skip_existing: bool) -> Result<(), LoadError> {
@@ -499,6 +505,22 @@ impl CardDb {
     #[inline]
     pub fn card_reads_engage_history(&self, id: CardId) -> bool {
         self.reads_engage_history.contains(&id)
+    }
+
+    fn rebuild_leader_damage_index(&mut self) {
+        let mut reads = FxSet::default();
+        for (id, card) in &self.cards {
+            if support::card_reads_leader_damage_this_turn(card) {
+                reads.insert(*id);
+            }
+        }
+        self.reads_leader_damage_this_turn = reads;
+    }
+
+    /// True when this card's printed text reads `leaderTakenDamageThisTurn`.
+    #[inline]
+    pub fn card_reads_leader_damage_this_turn(&self, id: CardId) -> bool {
+        self.reads_leader_damage_this_turn.contains(&id)
     }
 }
 
