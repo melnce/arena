@@ -120,7 +120,7 @@ pub struct InstStatic {
 }
 
 /// A `grantTraits` that expires at a turn boundary.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TempTraitGrant {
     pub traits: Traits,
     pub until: crate::card::Until,

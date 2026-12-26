@@ -219,6 +219,7 @@ impl GameRng {
                     what,
                     among: among.map(str::to_string),
                     chose: PickChose::Id(candidates[i].clone()),
+                    copy: None,
                 });
                 Ok(i)
             }
@@ -233,7 +234,19 @@ impl GameRng {
                 let pick = picks[*index].clone();
                 *index += 1;
                 let chose = pick.chose.as_key();
-                match candidates.iter().position(|c| c == &chose) {
+                let copy_n = pick.copy.filter(|&n| n > 0).unwrap_or(0);
+                let mut seen = 0u8;
+                let mut found = None;
+                for (i, c) in candidates.iter().enumerate() {
+                    if c == &chose {
+                        if seen == copy_n {
+                            found = Some(i);
+                            break;
+                        }
+                        seen = seen.saturating_add(1);
+                    }
+                }
+                match found {
                     Some(i) => Ok(i),
                     None => Err(OraclePickNotLegal {
                         what: pick.what,
@@ -265,6 +278,7 @@ impl GameRng {
                     what,
                     among: among.map(str::to_string),
                     chose: PickChose::Id(candidates[i].as_str()),
+                    copy: None,
                 });
                 Ok(i)
             }

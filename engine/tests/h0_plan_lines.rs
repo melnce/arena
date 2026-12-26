@@ -81,24 +81,28 @@ fn parse_picks(s: &str) -> Vec<Pick> {
                     what: PickWhat::RandomTarget,
                     among: None,
                     chose: PickChose::Id(chose),
+                    copy: None,
                 }
             } else if b[0] == b'm' {
                 Pick {
                     what: PickWhat::MultisetPick,
                     among: None,
                     chose: PickChose::Id(x[1..].to_string()),
+                    copy: None,
                 }
             } else if b[0] == b'r' {
                 Pick {
                     what: PickWhat::Reanimate,
                     among: None,
                     chose: PickChose::Id(x[1..].to_string()),
+                    copy: None,
                 }
             } else {
                 Pick {
                     what: PickWhat::Draw,
                     among: None,
                     chose: PickChose::Id(x.to_string()),
+                    copy: None,
                 }
             }
         })

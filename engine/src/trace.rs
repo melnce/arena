@@ -55,12 +55,20 @@ impl PickChose {
     }
 }
 
+fn skip_copy(c: &Option<u8>) -> bool {
+    matches!(c, None | Some(0))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pick {
     pub what: PickWhat,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub among: Option<String>,
     pub chose: PickChose,
+    /// 0-based index among copies of `chose` in the candidate list, deck order (E55).
+    /// Omitted when 0 (the first copy).
+    #[serde(default, skip_serializing_if = "skip_copy")]
+    pub copy: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

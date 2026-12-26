@@ -126,11 +126,13 @@ fn sloth_scripted_slot0_then_slot0_replays() {
             what: PickWhat::RandomTarget,
             among: None,
             chose: PickChose::Slot { slot: 0 },
+            copy: None,
         },
         Pick {
             what: PickWhat::RandomTarget,
             among: None,
             chose: PickChose::Slot { slot: 0 },
+            copy: None,
         },
     ])
     .expect("slot0 then slot0");
@@ -147,11 +149,13 @@ fn sloth_scripted_slot0_then_slot1_replays_as_raw_alias() {
             what: PickWhat::RandomTarget,
             among: None,
             chose: PickChose::Slot { slot: 0 },
+            copy: None,
         },
         Pick {
             what: PickWhat::RandomTarget,
             among: None,
             chose: PickChose::Slot { slot: 1 },
+            copy: None,
         },
     ];
     let st = sloth_scripted_with(with_rules_before_2026_12_24(load_db()), picks)
@@ -166,11 +170,13 @@ fn sloth_scripted_slot0_then_slot2_is_oracle_failure() {
             what: PickWhat::RandomTarget,
             among: None,
             chose: PickChose::Slot { slot: 0 },
+            copy: None,
         },
         Pick {
             what: PickWhat::RandomTarget,
             among: None,
             chose: PickChose::Slot { slot: 2 },
+            copy: None,
         },
     ])
     .unwrap_err();
@@ -242,6 +248,7 @@ fn pick_highest_tie_replays_either_recorded_slot() {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: PickChose::Slot { slot },
+                copy: None,
             }],
             6,
         );

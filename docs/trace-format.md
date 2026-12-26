@@ -98,6 +98,7 @@ Every random decision, by outcome.
 
 ```jsonc
 {"what":"draw","chose":"10131320"}
+{"what":"draw","chose":"10834110","copy":2}  // third copy of that id among the candidates (E55); omitted when 0
 {"what":"random_target","among":"enemy_followers","chose":{"slot":2}}
 {"what":"random_card","chose":"10131320"}   // `CardSource.randomNamed` summon (uniform among listed ids; `among` omitted)
 {"what":"random_split","chose":[2,0,1]}   // counts for `keys` in schema order (e.g. X,Y,Z); one independent uniform draw per faith point in live play, recorded as the final bucket counts
@@ -107,7 +108,7 @@ Every random decision, by outcome.
 {"what":"multiset_pick","among":"deck","chose":"10001110"}
 ```
 
-`ScriptedRng` matches `chose` against its candidate list. If `chose` is not a candidate, the run fails with `oracle picked X; not legal here`.
+`ScriptedRng` matches `chose` against its candidate list. If `chose` is not a candidate, the run fails with `oracle picked X; not legal here`. Optional `copy` (E55) is how many copies of that id stand before the taken one among the candidates, in deck order; left out when 0. A scripted pick with `copy: k` takes the k-th copy (counted from 0); without `copy`, the first. A `copy` that does not exist is `OraclePickNotLegal`.
 
 **`random_target` slots** are numbered among **surviving** board cards at roll time: followers already at 0 defense or marked for destruction, and amulets at countdown 0, are skipped; the order of the rest is preserved. The `chose.slot` is that survivor index, not the raw field slot. Live play still picks by index into the candidate list; only the recorded/matched label uses the survivor index. Scripted replay also accepts a raw field slot as an alias when that label is not already a survivor key of another candidate (M1 traces).
 

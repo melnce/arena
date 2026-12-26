@@ -369,6 +369,7 @@ fn pick_index_among_ids_matches_among_live_and_scripted() {
         what: PickWhat::Draw,
         among: Some("deck".into()),
         chose: PickChose::Id("88001120".into()),
+        copy: None,
     }];
     for among in [None, Some("deck")] {
         let mut sa = GameRng::scripted(picks.clone(), 0);
@@ -389,6 +390,7 @@ fn pick_index_among_ids_matches_among_live_and_scripted() {
         what: PickWhat::Draw,
         among: None,
         chose: PickChose::Id("99999999".into()),
+        copy: None,
     }];
     for among in [None, Some("deck")] {
         let mut sa = GameRng::scripted(bad.clone(), 0);
