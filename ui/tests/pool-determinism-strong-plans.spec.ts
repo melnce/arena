@@ -104,9 +104,10 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("planw=4");
   expect(served).toContain("rounds=2");
   expect(served).toContain("roundw=32");
-  expect(served).toContain("endw=1024");
+  expect(served).toContain("endw=2048");
   expect(served).toContain("endp=12");
-  expect(served).toContain("endcost=0.001");
+  expect(served).toContain("endcost=0.0005");
+  expect(served).toContain("planadapt=2");
   expect(served).toContain("endpk=4");
   expect(served).toContain("roundp=24");
   expect(served).toContain("roundown=0.4");
@@ -123,7 +124,7 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("planpol=8");
   expect(served).toContain("okcheck=32");
   expect(served).toContain("planrace=1");
-  expect(served.includes("planadapt")).toBe(false);
+  expect(served.includes("planadapt=2")).toBe(true);
   expect(served.includes(".json")).toBe(false);
 });
 
@@ -280,5 +281,59 @@ test("one own turn: cheapened Full + rounddrop/roundeps/roundgrow/planrace, nati
   expect(byCores[0], "1 worker vs native").toEqual(native);
   expect(byCores[1], "3 workers vs native").toEqual(native);
   expect(byCores[2], "8 workers vs native").toEqual(native);
+});
+
+test("missile ply73: cheap Full with planadapt=2, native vs plan driver 1w/8w", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const missilePath = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../engine/tests/data/planadapt_chance_capture.json",
+  );
+  const cap = JSON.parse(fs.readFileSync(missilePath, "utf8")) as {
+    seed: string;
+    deckA: Record<string, number>;
+    deckB: Record<string, number>;
+    first: string;
+    actions: unknown[];
+  };
+  const pos = {
+    id: "missile-ply73",
+    seed: String(cap.seed),
+    deckA: cap.deckA,
+    deckB: cap.deckB,
+    first: cap.first,
+    actions: (cap.actions ?? []).slice(0, 73),
+    botSeed: "6",
+    humanSide: "b" as const,
+  };
+  const spec = patchSpec(cheapServedStrong(SERVED_STRONG), { depth: "10", nodes: "2000" });
+  expect(spec).toContain("planadapt=2");
+  expect(spec).toContain("depth=10");
+  const side = "a";
+  const native = await nativePlayBotTurn(page, pos, spec, side);
+  expect(native.length, "need a complete own turn").toBeGreaterThan(0);
+
+  const byCores: unknown[][] = [];
+  for (const cores of [1, 8]) {
+    await boot(page, `localbot=0&botcores=${cores}`);
+    const body = await bodyFromLog(page, pos);
+    const out = await page.evaluate(
+      async ({ body: b, policy, seed, cores: n, botSide }) => {
+        return window.__arena!.benchPlayBotTurn(b, policy, seed, n, botSide);
+      },
+      {
+        body,
+        policy: spec,
+        seed: pos.botSeed,
+        cores,
+        botSide: side,
+      },
+    );
+    byCores.push(out.decisions.map((d) => d.action));
+  }
+  expect(byCores[0], "1 worker vs native").toEqual(native);
+  expect(byCores[1], "8 workers vs native").toEqual(native);
 });
 
