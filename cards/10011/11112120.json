@@ -1,0 +1,31 @@
+{
+  "id": "11112120",
+  "name": "Reindeer Candlebearer",
+  "kind": "follower",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 1,
+  "text": "Enhance (2): Summon a Frosty Snowman.",
+  "attack": 1,
+  "defense": 1,
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 2,
+      "printed": "Enhance (2): Summon a Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Summon a Frosty Snowman.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

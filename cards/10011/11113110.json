@@ -1,0 +1,89 @@
+{
+  "id": "11113110",
+  "name": "Lily, Niveous Nostalgia",
+  "kind": "follower",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 3,
+  "text": "Fanfare: Summon a Frosty Snowman.\n\nWhenever an allied Snowman follower enters the field, give it +1/+0 and Rush.\n\nEvolve: Add a Wild Snowman and Snow Knight to your hand.",
+  "attack": 1,
+  "defense": 3,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon a Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Summon a Frosty Snowman.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": 1
+        }
+      ]
+    },
+    {
+      "on": "when",
+      "event": "ally_follower_enter",
+      "filter": {
+        "tribe": "snowman"
+      },
+      "printed": "Whenever an allied Snowman follower enters the field, give it +1/+0 and Rush.",
+      "effects": [
+        {
+          "printed": "give it +1/+0 and Rush.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "buff",
+              "select": {
+                "pick": "entering"
+              },
+              "attack": 1,
+              "defense": 0
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "entering"
+              },
+              "traits": {
+                "rush": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Add a Wild Snowman and Snow Knight to your hand.",
+      "effects": [
+        {
+          "printed": "Add a Wild Snowman and Snow Knight to your hand.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "addToHand",
+              "card": {
+                "named": "90001140"
+              },
+              "count": 1
+            },
+            {
+              "op": "addToHand",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

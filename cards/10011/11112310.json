@@ -1,0 +1,39 @@
+{
+  "id": "11112310",
+  "name": "Nomadic Lessons",
+  "kind": "spell",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 3,
+  "text": "Select an enemy follower on the field and deal it 4 damage. Draw a spell.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select an enemy follower on the field and deal it 4 damage. Draw a spell.",
+      "effects": [
+        {
+          "printed": "Select an enemy follower on the field and deal it 4 damage.",
+          "op": "damage",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": 4
+        },
+        {
+          "printed": "Draw a spell.",
+          "op": "draw",
+          "count": 1,
+          "filter": {
+            "kind": "spell"
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

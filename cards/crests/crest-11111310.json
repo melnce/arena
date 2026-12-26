@@ -1,0 +1,31 @@
+{
+  "id": "crest:11111310",
+  "name": "Crest: Path of Scales",
+  "grantedBy": [
+    "11111310"
+  ],
+  "faith": false,
+  "text": "Countdown (2)\nAt the end of your turn, give all enemy followers on the field -0/-5.",
+  "countdown": 2,
+  "abilities": [
+    {
+      "on": "endOfTurn",
+      "whose": "own",
+      "printed": "At the end of your turn, give all enemy followers on the field -0/-5.",
+      "effects": [
+        {
+          "printed": "give all enemy followers on the field -0/-5.",
+          "op": "buff",
+          "select": {
+            "pick": "all",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "attack": 0,
+          "defense": -5
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "crest:11114110",
+  "name": "Crest: Rayne, Illuminated Smith",
+  "grantedBy": [
+    "11114110"
+  ],
+  "faith": false,
+  "text": "Countdown (2)\nLast Words: Summon a Frosty Snowman, evolve it, and give it Storm.",
+  "countdown": 2,
+  "abilities": [
+    {
+      "on": "lastWords",
+      "printed": "Last Words: Summon a Frosty Snowman, evolve it, and give it Storm.",
+      "effects": [
+        {
+          "printed": "Summon a Frosty Snowman, evolve it, and give it Storm.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001120"
+              },
+              "count": 1,
+              "as": "s"
+            },
+            {
+              "op": "evolve",
+              "select": {
+                "pick": "bound",
+                "ref": "s"
+              },
+              "super": false
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "bound",
+                "ref": "s"
+              },
+              "traits": {
+                "storm": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

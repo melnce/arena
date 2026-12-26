@@ -1,0 +1,36 @@
+{
+  "id": "11112110",
+  "name": "Midwinter Leaf Man",
+  "kind": "follower",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 3,
+  "text": "Fanfare: Select another allied follower on the field and give it Barrier.",
+  "attack": 2,
+  "defense": 3,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Select another allied follower on the field and give it Barrier.",
+      "effects": [
+        {
+          "printed": "Select another allied follower on the field and give it Barrier.",
+          "op": "grantTraits",
+          "select": {
+            "pick": "choose",
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower",
+            "other": true
+          },
+          "traits": {
+            "barrier": true
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

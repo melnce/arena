@@ -1,0 +1,45 @@
+{
+  "id": "11113310",
+  "name": "Deck the Tree",
+  "kind": "spell",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 1,
+  "text": "Select an allied card on the field and return it to hand. Combo (3) - Draw a card.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select an allied card on the field and return it to hand. Combo (3) - Draw a card.",
+      "effects": [
+        {
+          "printed": "Select an allied card on the field and return it to hand.",
+          "op": "returnToHand",
+          "select": {
+            "side": "ally",
+            "zone": "field",
+            "kind": "card",
+            "pick": "choose"
+          }
+        },
+        {
+          "printed": "Combo (3) - Draw a card.",
+          "op": "if",
+          "cond": {
+            "combo": {
+              "n": 3
+            }
+          },
+          "then": [
+            {
+              "op": "draw",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

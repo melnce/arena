@@ -1,0 +1,26 @@
+{
+  "id": "11111310",
+  "name": "Path of Scales",
+  "kind": "spell",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 7,
+  "text": "Gain Crest: Path of Scales.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Gain Crest: Path of Scales.",
+      "effects": [
+        {
+          "printed": "Gain Crest: Path of Scales.",
+          "op": "crest",
+          "gain": "crest:11111310",
+          "player": "self"
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}
