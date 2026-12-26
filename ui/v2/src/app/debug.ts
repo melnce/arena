@@ -1,5 +1,5 @@
 /** `window.__arena2`: what the browser tests drive. Not used by the client itself. */
-import { setReviewCoresForTest, setReviewSpecForTest, TEST_REVIEW_SPEC } from "../../../src/review-session.ts";
+import { quickReviewsForTest } from "../../../src/review-session.ts";
 import { toPositionLog } from "../../../src/session.ts";
 import type { NeutralAction, PlayerId, PositionLog, SessionConfig } from "../../../src/types.ts";
 import type { App } from "../view/context.ts";
@@ -40,8 +40,7 @@ function hooks({ match, settings, screen, review, playback }: App) {
     },
     /** Reviews with a quick look at each decision instead of the bot's full strength. */
     quickReviews: () => {
-      setReviewSpecForTest(TEST_REVIEW_SPEC);
-      setReviewCoresForTest(1);
+      quickReviewsForTest(1);
       review.effort = { cores: 1, deals: 32 };
     },
   };

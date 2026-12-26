@@ -46,10 +46,7 @@ declare global {
       };
       tryReplayLog(log: unknown): { ok: true } | { ok: false; error: string };
       armVsBot(opts: { humanSide: "a" | "b"; botPolicy: string }): void;
-      setReviewSpec(spec: string | null): void;
-      setReviewCores(n: number | null): void;
-      reviewSpec(): string;
-      testReviewSpec(): string;
+      quickReviews(cores: number): void;
       startReview(): void;
       closeReview(): void;
       reviewOpen(): boolean;
@@ -58,6 +55,7 @@ declare global {
         key: string;
         rows: Array<{
           turn: number;
+          name: string;
           startAt: number;
           same: boolean;
           cost: number;

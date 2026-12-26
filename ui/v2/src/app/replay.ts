@@ -1,7 +1,7 @@
 /** From the review to one of its turns on the table, and back again. */
 import type { App } from "../view/context.ts";
 
-export function replayTurn({ match, review, toast }: App, turn: { turn: number; startAt: number }): void {
+export function replayTurn({ match, review, toast }: App, turn: { startAt: number }): void {
   const log = review.leaveFor(turn);
   const warning = log && match.replayTurn(log);
   if (warning) toast(warning);

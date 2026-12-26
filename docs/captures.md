@@ -42,12 +42,12 @@ in the same file, as `review`:
 
 | Field | Holds |
 |---|---|
-| `policy` | the bot that judged |
+| `policy` | the bot the human is compared with; how both are judged: `docs/ui-v2.md`, "The review" |
 | `created` | when |
 | `total` | how many turns the human had |
 | `better` | the turns in which the human did better than the bot, as the review says on the screen (2 % or more); 0 is the opening hand |
 | `mulligan` | `at`, `cost`, and both swaps (`human`, `bot`; true = sent back), or null |
-| `turns[]` | `turn`, `at` (where in `actions` it begins), `cost` (win chance lost to the bot's turn, negative when the human's was better), both lines as actions (`human`, `bot`) and in words (`human_text`, `bot_text`) |
+| `turns[]` | the decisions, one or more of each turn: `turn`, `at` (where in `actions` it begins), `after` (the action of the same turn whose luck it follows, or null), `cost` (win chance lost to the bot's line however luck fell, negative when the human's was better, 0 when it is under 2 % or under two standard errors), `error` (its standard error) from `deals` games to the end with each line, both lines to the end of the turn as actions (`human`, `bot`) and in words (`human_text`, `bot_text`), and the step of each whose luck ends this decision (`human_luck`, `bot_luck`, or null) |
 
 The title of the commit says it too ("8 of 8 turns reviewed, better than the bot: turn 5 (+2 %), turn 7 (+18 %)"),
 so the turns that beat the bot are one command away:
@@ -56,8 +56,9 @@ so the turns that beat the bot are one command away:
 git fetch origin captures && git log FETCH_HEAD --grep "better than the bot" --format="%cI %s"
 ```
 
-A match that is never reviewed has no `review`. The review is only as good as its bot: play both lines on before
-drawing conclusions from one turn.
+A match that is never reviewed has no `review`. In reviews from before 26 December 2026 (no `after` in `turns[]`) the
+cost of a turn still holds the luck it met. The review is only as good as its bot: play both lines on with a stronger
+one before drawing conclusions from one turn.
 
 ## Vercel function
 

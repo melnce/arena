@@ -2,12 +2,15 @@ import { expect, test } from "@playwright/test";
 import {
   formatCostLabel,
   formatCostPct,
-  mostExpensiveTurns,
-  nextRoundsBatch,
+  hasRow,
+  isEven,
+  lead,
+  mostExpensive,
   playerBeatBot,
   playerPaidCost,
   summaryLine,
   turnCost,
+  unpackPlayedOn,
   winChance,
 } from "../src/review-values.ts";
 
@@ -26,56 +29,83 @@ test("win chance and cost labels", () => {
   expect(playerBeatBot(0.12)).toBe(false);
   expect(formatCostLabel(-0.03).note).toBe("better than the bot");
   expect(formatCostLabel(0.12).note).toBeUndefined();
+  // Not to be told from nothing: even, however large it looks.
+  expect([isEven(0.05, 0.03), isEven(-0.05, 0.03), isEven(0.07, 0.03), isEven(0.019, 0), isEven(0.021, 0)]).toEqual([
+    true, true, false, true, false,
+  ]);
+});
+
+test("a deal played on to the end comes in one number", () => {
+  // `pack_end`: the word (60 is as good as won, a game won before that is 80) and 400 times who won.
+  const read = (word: number, tag: number) => {
+    const deal = unpackPlayedOn(word + 400 * tag);
+    return [deal.word, deal.result].map((x) => Math.round(1000 * x) / 1000);
+  };
+  expect(read(80, 1)).toEqual([1, 1]);
+  expect(read(-80, -1)).toEqual([0, 0]);
+  expect(read(12, -1)).toEqual([0.6, 0]);
+  expect(read(-12, 0)).toEqual([0.4, 0.5]);
+  // Nobody has won after forty half-turns: the tag holds the word at that point, 62 above it.
+  expect(read(12, 62 + 30)).toEqual([0.6, 0.75]);
+  expect(read(-80, 62 - 60)).toEqual([0, 0]);
+});
+
+test("the lead of one line over another: words when there are few deals, results when there are many", () => {
+  /** `n` deals in which `a` is ahead by `word` at first sight, and wins `more` of them. */
+  const play = (n: number, word: number, more: number) => {
+    const deals = Array.from({ length: n }, (_, i) => i);
+    const noise = (i: number) => (i % 2 ? 0.2 : -0.2);
+    return lead(
+      deals.map((i) => ({ word: 0.4 + word + noise(i), result: i % 10 < 4 + 10 * more ? 1 : 0 })),
+      deals.map((i) => ({ word: 0.4, result: (i + 3) % 10 < 4 ? 1 : 0 })),
+    );
+  };
+  // They agree, and with more deals that is surer.
+  const agreed = [10, 40, 160, 640, 2560].map((n) => play(n, 0.1, 0.1));
+  for (const { by } of agreed) expect(by).toBeCloseTo(0.1, 5);
+  const errors = agreed.map(({ error }) => error);
+  expect(errors).toEqual([...errors].sort((a, b) => b - a));
+  expect(errors[0]).toBeGreaterThan(0.05);
+  expect(errors[4]).toBeLessThan(0.02);
+  // The word promises 10 %, and nothing comes of it.
+  const promises = [40, 160, 640, 2560].map((n) => play(n, 0.1, 0).by);
+  expect(promises).toEqual([...promises].sort((a, b) => b - a));
+  expect(promises[0]).toBeGreaterThan(0.05);
+  expect(promises[3]).toBeLessThan(0.02);
+  // The same line twice is even, and that is known at once.
+  const same = Array.from({ length: 64 }, (_, i) => ({ word: 0.5, result: i % 2 }));
+  expect(lead(same, same)).toEqual({ by: 0, error: expect.any(Number) });
+  expect(lead(same, same).error).toBeLessThan(0.0125);
 });
 
 test("summary names the three largest costs in original order", () => {
   const rows = [
-    { turn: 8, cost: 0.12 },
-    { turn: 5, cost: 0.005 },
-    { turn: 6, cost: 0.07 },
-    { turn: 9, cost: 0.04 },
-    { turn: 3, cost: -0.03 },
+    { name: "8", cost: 0.12 },
+    { name: "5", cost: 0.005 },
+    { name: "6", cost: 0.07 },
+    { name: "9 after Fairy", cost: 0.04 },
+    { name: "2", cost: 0.03 },
+    { name: "3", cost: -0.03 },
   ];
   expect(playerPaidCost(0.12)).toBe(true);
   expect(playerPaidCost(0.005)).toBe(false);
   expect(playerPaidCost(-0.03)).toBe(false);
-  const top = mostExpensiveTurns(rows, 3);
-  expect(top.map((r) => r.turn)).toEqual([8, 6, 9]);
-  expect(summaryLine(rows)).toBe("Your three most expensive turns: 8, 6, 9 (-12 %, -7 %, -4 %)");
-  expect(nextRoundsBatch(0, 64)).toBe(8);
-  expect(nextRoundsBatch(8, 64)).toBe(8);
-  expect(nextRoundsBatch(60, 64)).toBe(4);
-  expect(nextRoundsBatch(0, 192)).toBe(8);
-  expect(nextRoundsBatch(188, 192)).toBe(4);
-  expect(nextRoundsBatch(0, 256)).toBe(8);
-  expect(nextRoundsBatch(252, 256)).toBe(4);
+  expect(mostExpensive(rows).map((r) => r.name)).toEqual(["8", "6", "9 after Fairy"]);
+  expect(summaryLine(rows)).toBe("Your three most expensive turns: 8, 6, 9 after Fairy (-12 %, -7 %, -4 %)");
+  expect(summaryLine([rows[1]!, rows[0]!])).toBe("Your most expensive turn: 8 (-12 %)");
+  expect(summaryLine([rows[0]!, rows[2]!, rows[5]!])).toBe("Your two most expensive turns: 8, 6 (-12 %, -7 %)");
 });
 
-test("summary and marks skip even and better-than-bot turns", () => {
+test("even and better-than-bot turns are in no summary, and a later decision without a cost has no row", () => {
   expect(summaryLine([])).toBe("Every turn within 2 % of the bot's line.");
-  expect(
-    summaryLine([
-      { turn: 2, cost: 0.01 },
-      { turn: 4, cost: -0.05 },
-      { turn: 7, cost: 0 },
-    ]),
-  ).toBe("Every turn within 2 % of the bot's line.");
-  expect(mostExpensiveTurns([{ turn: 4, cost: -0.05 }, { turn: 2, cost: 0.01 }])).toEqual([]);
-
-  const one = [
-    { turn: 1, cost: 0.005 },
-    { turn: 8, cost: 0.12 },
-    { turn: 3, cost: -0.03 },
+  const rows = [
+    { name: "2", cost: 0.01, after: null },
+    { name: "4", cost: -0.05, after: null },
+    { name: "4 after Fairy", cost: 0.01, after: 31 },
+    { name: "7", cost: 0, after: null },
+    { name: "7 after Fairy", cost: -0.03, after: 55 },
   ];
-  expect(mostExpensiveTurns(one).map((r) => r.turn)).toEqual([8]);
-  expect(summaryLine(one)).toBe("Your most expensive turn: 8 (-12 %)");
-
-  const two = [
-    { turn: 8, cost: 0.12 },
-    { turn: 5, cost: 0.019 },
-    { turn: 6, cost: 0.07 },
-    { turn: 3, cost: -0.04 },
-  ];
-  expect(mostExpensiveTurns(two).map((r) => r.turn)).toEqual([8, 6]);
-  expect(summaryLine(two)).toBe("Your two most expensive turns: 8, 6 (-12 %, -7 %)");
+  expect(summaryLine(rows)).toBe("Every turn within 2 % of the bot's line.");
+  expect(mostExpensive(rows)).toEqual([]);
+  expect(rows.filter(hasRow).map((r) => r.name)).toEqual(["2", "4", "7", "7 after Fairy"]);
 });

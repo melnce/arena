@@ -1,7 +1,7 @@
 /** The review as it is read: the opening hand first, then the turns, the costliest ones marked. */
 import type { CaptureReview } from "../../../src/captures.ts";
-import type { ReviewRowView } from "../../../src/review-session.ts";
-import { formatCostLabel, formatCostPct, mostExpensiveTurns, playerBeatBot } from "../../../src/review-values.ts";
+import type { Decision } from "../../../src/review-driver.ts";
+import { formatCostLabel, formatCostPct, hasRow, mostExpensive, playerBeatBot } from "../../../src/review-values.ts";
 import { moveText, type MoveLine } from "./log.ts";
 
 /** Card by card, in the order they were dealt: true = sent back. */
@@ -16,19 +16,26 @@ export type MulliganReview = {
   cost: number | null;
 };
 
-export type TurnReview = Omit<ReviewRowView, "you" | "better" | "expensive" | "ms"> & TwoLines;
+export type TurnReview = Omit<Decision, "ms"> & TwoLines;
 
 /** Your turn and the bot's from the same position, move by move. */
 export type TwoLines = { you: Compared[]; better: Compared[] };
 
 /** `only`: the other line has no such move at this place. */
-export type Compared = MoveLine & { only: boolean };
+export type Compared = MoveLine & {
+  only: boolean;
+  /** Luck decided what this move did, and with it ends the decision; whatever comes `later` is another one. */
+  luck?: boolean;
+  later?: boolean;
+};
 
 /** The mulligan's place in the list: the engine, too, calls the time before the first turn 0. */
 export const MULLIGAN = 0;
 
 export type ReviewRow = {
   turn: number;
+  /** The move of the same turn whose luck this decision follows. */
+  after: string | null;
   startAt: number;
   cost: string;
   note?: string;
@@ -39,40 +46,56 @@ export type ReviewTable = { heading: string; rows: ReviewRow[] };
 
 /** `all`: every decision of the match has been looked at. */
 export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[], all: boolean): ReviewTable {
-  const known = turns.map(({ turn, cost }) => ({ turn, cost }));
-  if (mulligan?.cost != null) known.unshift({ turn: MULLIGAN, cost: mulligan.cost });
-  const top = mostExpensiveTurns(known);
-  const expensive = (turn: number) => top.some((t) => t.turn === turn);
-  const rows: ReviewRow[] = turns.map(({ turn, startAt, costText, note, same, you, better }) => ({
-    turn,
-    startAt,
-    cost: costText,
-    note,
-    same,
-    you,
-    better,
-    expensive: expensive(turn),
+  const known: Known[] = turns.map((t) => ({ turn: t.turn, after: followed(t, turns), startAt: t.startAt, cost: t.cost }));
+  if (mulligan?.cost != null) known.unshift({ turn: MULLIGAN, after: null, startAt: mulligan.startAt, cost: mulligan.cost });
+  const top = mostExpensive(known);
+  const expensive = (startAt: number) => top.some((t) => t.startAt === startAt);
+  const rows: ReviewRow[] = turns.filter(hasRow).map((t) => ({
+    turn: t.turn,
+    after: followed(t, turns),
+    startAt: t.startAt,
+    ...formatCostLabel(t.cost),
+    same: t.same,
+    you: t.you,
+    better: t.better,
+    expensive: expensive(t.startAt),
   }));
   if (mulligan) {
     const { startAt, cards, yours, bots, cost } = mulligan;
     rows.unshift({
       turn: MULLIGAN,
+      after: null,
       startAt,
       ...(cost == null ? { cost: "…" } : formatCostLabel(cost)),
       hand: { cards, yours, bots },
-      expensive: expensive(MULLIGAN),
+      expensive: expensive(startAt),
     });
   }
   return { heading: heading(top, known.length, all), rows };
 }
 
-function heading(top: { turn: number; cost: number }[], known: number, all: boolean): string {
+type Known = Pick<ReviewRow, "turn" | "after" | "startAt"> & { cost: number };
+
+/** "Mysterian Missile", or "the 2nd Mysterian Missile" when luck has already decided what another one did. */
+function followed({ turn, startAt }: TurnReview, turns: TurnReview[]): string | null {
+  const lucky = turns
+    .filter((t) => t.turn === turn && t.startAt < startAt)
+    .map(({ you }) => you.find((move) => move.luck)?.who.name || "luck");
+  const name = lucky.at(-1);
+  if (name === undefined) return null;
+  const nth = lucky.filter((other) => other === name).length;
+  return nth === 1 ? name : `the ${nth}${["nd", "rd"][nth - 2] ?? "th"} ${name}`;
+}
+
+function heading(top: Known[], known: number, all: boolean): string {
   if (known === 0) return "Your decisions, compared with the bot’s";
   const soFar = all ? "" : " so far";
-  if (top.length === 0) return `Every decision${soFar} within 2 % of the bot’s`;
-  const list = top
-    .map(({ turn, cost }) => `${turn === MULLIGAN ? "mulligan" : `turn ${turn}`} (${formatCostPct(cost)})`)
-    .map((decision) => decision.replaceAll(" ", "\u00a0")); // lines break between them only
+  if (top.length === 0) return `No costly decision${soFar}`;
+  const list = top.map(({ turn, after, cost }) => {
+    // Lines break between the decisions, or within the name of a card, but not before a number.
+    const which = turn === MULLIGAN ? "mulligan" : `turn\u00a0${turn}${after ? ` after ${after}` : ""}`;
+    return `${which}\u00a0(${formatCostPct(cost).replace(" ", "\u00a0")})`;
+  });
   return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}${soFar}: ${list.join(", ")}`;
 }
 
@@ -82,17 +105,23 @@ export function reviewRecord(
   turns: TurnReview[],
 ): Pick<CaptureReview, "better" | "mulligan" | "turns"> {
   const hand = mulligan?.cost == null ? null : { ...mulligan, turn: MULLIGAN, cost: mulligan.cost };
+  const better = [...(hand ? [hand] : []), ...turns].filter(({ cost }) => playerBeatBot(cost)).map(({ turn }) => turn);
   return {
-    better: [...(hand ? [hand] : []), ...turns].filter(({ cost }) => playerBeatBot(cost)).map(({ turn }) => turn),
+    better: [...new Set(better)],
     mulligan: hand && { at: hand.startAt, cost: hand.cost, human: hand.yours, bot: hand.bots },
-    turns: turns.map(({ turn, startAt, cost, hisSteps, botActions, you, better }) => ({
-      turn,
-      at: startAt,
-      cost,
-      human: hisSteps,
-      bot: botActions,
-      human_text: you.map(moveText),
-      bot_text: better.map(moveText),
+    turns: turns.map((t) => ({
+      turn: t.turn,
+      at: t.startAt,
+      after: t.after,
+      cost: t.cost,
+      error: t.error,
+      deals: t.deals,
+      human: t.hisSteps,
+      bot: t.botActions,
+      human_luck: t.hisLuck,
+      bot_luck: t.botLuck,
+      human_text: t.you.map(moveText),
+      bot_text: t.better.map(moveText),
     })),
   };
 }
@@ -114,6 +143,22 @@ export function alignSwap(cards: string[], swap: Swap, like: Swap): Swap {
   cards.forEach((_, i) => like[i] && take(i));
   cards.forEach((_, i) => take(i));
   return out;
+}
+
+/** Both lines as far as they are one decision, compared, and what followed. `luck`: the step of each that ends it. */
+export function compareDecision(you: MoveLine[], better: MoveLine[], luck: { you: number | null; better: number | null }): TwoLines {
+  const [yours, bots] = [cut(you, luck.you), cut(better, luck.better)];
+  const judged = compareLines(yours.judged, bots.judged);
+  return { you: [...judged.you, ...yours.later], better: [...judged.better, ...bots.later] };
+}
+
+function cut(line: MoveLine[], luck: number | null) {
+  // A step that only picks a target belongs to the move before it.
+  const last = luck == null ? line.length : line.filter((move) => move.key <= luck).length - 1;
+  return {
+    judged: line.slice(0, last + 1).map((move, i) => (i === last ? { ...move, luck: true } : move)),
+    later: line.slice(last + 1).map((move) => ({ ...move, only: false, later: true })),
+  };
 }
 
 /** Marks where two lines part: whatever is not in the longest run of moves that both make in the same order. */

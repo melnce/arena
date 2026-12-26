@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Review driver: bot line == native Game.botAction (arena.Bot), look/rounds values match.
+// Review driver: bot line == native Game.botAction (arena.Bot), and a line can be played on to the end in dealt worlds.
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,13 +18,8 @@ const { Game, PlansHost, mixSeed } = require(path.join(pkgDir, "arena_wasm.js"))
 const SPEC =
   "h0:nodes=400,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=4,planw=4,planin=12,rounds=2,roundw=8,roundp=8,roundin=12,roundbot=h0-quick-v1,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8";
 const PLAY = "h0:nodes=80";
-const END_TURN = '[{"t":"EndTurn"}]';
 const VALUE_SALT = 0x52455649;
-const PLANW = 4;
-const ROUNDW = 8;
-const ROUNDN0 = 8;
-const SHARE = [0.65, 0.85, 0.45, 0.75, 0.7];
-const WV = 80;
+const TO_THE_END = 1 << 20;
 
 function loadDeck(stem) {
   return fs.readFileSync(path.join(repo, "oracle/decks", `${stem}.json`), "utf8");
@@ -141,96 +136,18 @@ function playTurnHost(game, spec, seed) {
   return { acts, game: g };
 }
 
-function mean(xs) {
-  if (!xs.length) return 0;
-  return xs.reduce((a, b) => a + b, 0) / xs.length;
-}
-
-function sampleSd(xs) {
-  if (xs.length < 2) return 0;
-  const m = mean(xs);
-  let v = 0;
-  for (const x of xs) v += (x - m) ** 2;
-  return Math.sqrt(v / (xs.length - 1));
-}
-
-function se(xs) {
-  return xs.length ? sampleSd(xs) / Math.sqrt(xs.length) : 0;
-}
-
-function blendC(share, n, n0) {
-  return n <= 0 ? 0 : (share * n) / (n + n0);
-}
-
-function terminalScore(g, me) {
-  if (g.winner() == null && g.phase() !== "terminal") return null;
-  const w = g.winner();
-  if (w === me) return WV;
-  if (w != null) return -WV;
-  return 0;
-}
-
-function valueEnd(g, spec, seed, me, phase) {
-  const term = terminalScore(g, me);
-  if (term != null) return { score: term, nLook: 0, nRound: 0, look: [], rounds: [] };
-  const look = [];
-  for (let w = 0; w < PLANW; w++) {
-    look.push(g.plansLookWorld(spec, END_TURN, seed, w));
+/** The line as a plan: the engine's own actions, then the end of the turn. */
+function planOf(game, acts) {
+  const g = game.clone();
+  const plan = [];
+  for (const act of acts) {
+    if (Object.prototype.hasOwnProperty.call(act, "end_turn")) break;
+    const index = JSON.parse(g.legal()).findIndex((a) => JSON.stringify(a) === JSON.stringify(act));
+    assert.ok(index >= 0, `legal: ${JSON.stringify(act)}`);
+    plan.push(JSON.parse(g.engineActionAt(undefined, index)));
+    g.apply(JSON.stringify(act));
   }
-  const L = mean(look);
-  const share = SHARE[phase] ?? SHARE[0];
-  const rounds = [];
-  let n = 0;
-  while (n < ROUNDW) {
-    const batch = n === 0 ? 8 : 8;
-    const take = Math.min(batch, ROUNDW - n);
-    for (let w = n; w < n + take; w++) {
-      rounds.push(g.roundsLookWorld(spec, END_TURN, seed, w));
-    }
-    n += take;
-    const c = blendC(share, n, ROUNDN0);
-    // single-end SE is not the stop rule; tests pair below
-    if (n >= 8) break;
-  }
-  const c = blendC(share, rounds.length, ROUNDN0);
-  return { score: (1 - c) * L + c * mean(rounds), nLook: look.length, nRound: rounds.length, look, rounds };
-}
-
-function valuePair(bot, his, spec, seed, me, phase) {
-  if (bot.hash() === his.hash()) {
-    const t = terminalScore(bot, me) ?? 0;
-    return { same: true, scoreBot: t, scoreHis: t, cost: 0 };
-  }
-  const botV = valueEnd(bot, spec, seed, me, phase);
-  const hisV = valueEnd(his, spec, seed, me, phase);
-  const n = Math.min(botV.rounds.length, hisV.rounds.length);
-  const share = SHARE[phase] ?? SHARE[0];
-  const Lbot = botV.look.length ? mean(botV.look) : botV.score;
-  const Lhis = hisV.look.length ? mean(hisV.look) : hisV.score;
-  let used = n;
-  if (n >= 8) {
-    for (let k = 8; k <= n; k += 8) {
-      const c = blendC(share, k, ROUNDN0);
-      const diffs = [];
-      for (let w = 0; w < k; w++) {
-        const rb = botV.rounds[w] ?? botV.score;
-        const rh = hisV.rounds[w] ?? hisV.score;
-        diffs.push((1 - c) * Lbot + c * rb - ((1 - c) * Lhis + c * rh));
-      }
-      if (se(diffs) < 1.5) {
-        used = k;
-        break;
-      }
-      used = k;
-    }
-  }
-  const c = blendC(share, used, ROUNDN0);
-  const rBot = mean(botV.rounds.slice(0, used));
-  const rHis = mean(hisV.rounds.slice(0, used));
-  const scoreBot = botV.look.length ? (1 - c) * Lbot + c * rBot : botV.score;
-  const scoreHis = hisV.look.length ? (1 - c) * Lhis + c * rHis : hisV.score;
-  const p = (s) => Math.min(1, Math.max(0, 0.5 + s / 120));
-  return { same: false, scoreBot, scoreHis, cost: p(scoreBot) - p(scoreHis), used };
+  return JSON.stringify([...plan, { t: "EndTurn" }]);
 }
 
 const deck = loadDeck("basic-forest");
@@ -256,34 +173,21 @@ assert.deepEqual(host.acts, native.acts, "PlansHost line equals native botAction
 assert.equal(host.game.hash(), native.game.hash());
 
 const valueSeed = mixSeed(String(20261221), VALUE_SALT + origin.turn());
-const phase = origin.endptsPhase(side);
-
-const samePair = valuePair(native.game, native.game, SPEC, valueSeed, side, phase);
-assert.equal(samePair.same, true);
-assert.equal(samePair.cost, 0);
-
-const his = origin.clone();
-const legal = JSON.parse(his.legal());
-const end = legal.find((a) => Object.prototype.hasOwnProperty.call(a, "end_turn"));
-if (end && JSON.stringify(native.acts[0]) !== JSON.stringify(end)) {
-  his.apply(JSON.stringify(end));
-}
-const pair = valuePair(native.game, his.hash() === native.game.hash() ? origin.clone() : his, SPEC, valueSeed, side, phase);
-if (!pair.same) {
-  assert.ok(Number.isFinite(pair.scoreBot));
-  assert.ok(Number.isFinite(pair.scoreHis));
-  const botLook0 = native.game.winner() == null
-    ? native.game.plansLookWorld(SPEC, END_TURN, valueSeed, 0)
-    : null;
-  if (botLook0 != null) {
-    assert.equal(native.game.plansLookWorld(SPEC, END_TURN, valueSeed, 0), botLook0);
-    assert.equal(
-      native.game.roundsLookWorld(SPEC, END_TURN, valueSeed, 0),
-      native.game.roundsLookWorld(SPEC, END_TURN, valueSeed, 0),
-    );
+const lines = [planOf(origin, native.acts), planOf(origin, [])];
+const played = lines.map((plan) =>
+  Array.from({ length: 24 }, (_, n) => origin.roundsLookWorld(SPEC, plan, valueSeed, TO_THE_END + n)),
+);
+for (const [i, values] of played.entries()) {
+  for (const [n, value] of values.entries()) {
+    // The word after three half-turns, and 400 times who won (or 62 above the last word, if nobody has).
+    const won = Math.round(value / 400);
+    assert.ok(Math.abs(value - 400 * won) <= 80, `word in ${value}`);
+    assert.ok([-1, 0, 1].includes(won) || (won >= 2 && won <= 122), `result in ${value}`);
+    assert.equal(origin.roundsLookWorld(SPEC, lines[i], valueSeed, TO_THE_END + n), value, "the same deal twice");
   }
 }
+const wins = played.map((values) => values.filter((v) => Math.round(v / 400) === 1).length);
+assert.ok(played.flat().some((v) => Math.round(v / 400) === -1), "some of these games are lost");
+assert.ok(wins[0] > wins[1], "the bot's line wins more of them than ending the turn at once");
 
-console.log(
-  `review-protocol: ${native.acts.length} acts, same=${samePair.same}, pair.same=${pair.same} cost=${pair.cost}`,
-);
+console.log(`review-protocol: ${native.acts.length} acts, won ${wins[0]} of 24 with them, ${wins[1]} without`);

@@ -1,6 +1,7 @@
 /** The game record on the `captures` branch: a match against the bot goes there, and its review after it. */
 import { expect, test, type Page } from "@playwright/test";
-import type { GameCapture } from "../src/captures.ts";
+import type { CaptureReview, GameCapture } from "../src/captures.ts";
+import { hasRow } from "../src/review-values.ts";
 import { openTable, startMatch } from "./v2-helpers.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -17,6 +18,7 @@ async function playOut(page: Page): Promise<void> {
 }
 
 const progress = (page: Page) => page.locator(".review-progress");
+const turnsIn = (review: CaptureReview) => new Set(review.turns.map(({ turn }) => turn)).size;
 
 /** Reads what this browser has stored of its only match, after changing it if asked to. */
 const stored = (page: Page, otherEnding = false) =>
@@ -62,32 +64,41 @@ test("the review follows its match into the game record, also what there is of i
   await expect.poll(() => sent.length).toBe(2);
   const { review: begun, ...match } = sent[1]!;
   expect(match).toEqual(sent[0]);
-  expect(begun!.turns.length).toBeGreaterThanOrEqual(2);
-  expect(begun!.turns.length).toBeLessThan(begun!.total);
+  expect(turnsIn(begun!)).toBeGreaterThanOrEqual(2);
+  expect(turnsIn(begun!)).toBeLessThan(begun!.total);
 
   // Opened again and left alone, it goes up once more, whole.
   await button(page, "Review my turns").click();
   await expect(progress(page)).toHaveText(/^(\d+) of \1 turns$/, { timeout: 120_000 });
   await expect.poll(() => sent.length).toBe(3);
   const review = sent[2]!.review!;
-  expect(review.turns.length).toBe(review.total);
+  expect(turnsIn(review)).toBe(review.total);
   expect(review.mulligan).toMatchObject({ human: expect.any(Array), bot: expect.any(Array) });
-  for (const { at, human } of review.turns) expect(sent[0]!.actions.slice(at, at + human.length)).toEqual(human);
+  const played = sent[0]!.actions;
+  for (const { at, human } of review.turns) expect(played.slice(at, at + human.length)).toEqual(human);
+  // A turn begins with a decision of its own, and another follows wherever luck had a part in it.
+  review.turns.forEach(({ turn, at, after }, i) => {
+    const before = review.turns[i - 1];
+    if (after == null) expect(before?.turn).not.toBe(turn);
+    else expect([turn, at, after]).toEqual([before!.turn, after + 1, before!.at + before!.human_luck!]);
+  });
+  expect(review.turns.some(({ after }) => after != null)).toBe(true);
 
   // It says what the list on the screen says.
   const rows = await page.locator(".review tbody tr").evaluateAll((rows) =>
     rows.map((r) => ({
-      turn: Number(r.children[0]!.textContent!.replace("Mulligan", "0").replace("Turn ", "")),
+      turn: Number(r.children[0]!.textContent!.replace("Mulligan", "0").match(/\d+/)![0]),
       better: r.children[1]!.textContent!.includes("better than the bot"),
       told: [r.children[2]!, r.children[3]!].map((cell) =>
         [...cell.querySelectorAll(".move")].map((m) => [m.querySelector("b")!.textContent, ...[...m.querySelectorAll(".card-name")].map((n) => n.textContent)]),
       ),
     })),
   );
-  expect(review.better).toEqual(rows.filter((r) => r.better).map((r) => r.turn));
-  expect(review.better.length).toBeGreaterThan(0);
-  for (const { turn, told } of rows.slice(1)) {
-    const { human_text, bot_text } = review.turns.find((t) => t.turn === turn)!;
+  expect(review.better).toEqual([...new Set(rows.filter((r) => r.better).map((r) => r.turn))]);
+  const listed = review.turns.filter(hasRow);
+  expect(rows.slice(1).map((r) => r.turn)).toEqual(listed.map((t) => t.turn));
+  for (const [i, { told }] of rows.slice(1).entries()) {
+    const { human_text, bot_text } = listed[i]!;
     for (const [i, texts] of [human_text, bot_text].entries()) {
       if (told[i]!.length === 0) continue; // "The same as the bot"
       expect(texts.length).toBe(told[i]!.length);

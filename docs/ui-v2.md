@@ -108,11 +108,31 @@ again, the bot swaps what it swapped in the match.
 Each turn is told move by move with the strips of the log, yours beside the bot's. A gold bar marks what only
 one of the two lines has at that place (`compareLines`).
 
-The turns are valued by the review both clients share (`ui/src/review-session.ts`), the opening hand by
-`app/mulligan-review.ts`: up to 400 deals, each played on to your fourth turn with your swap and with the
-bot's. The points the bot itself chooses its swap by are no measure of the cost. Checked on 25 December
-2026 with 48 swaps of 16 opening hands, 120 games each to the end: the value at the fourth turn agrees with
-the results (chi-square 40 for 48 swaps), those points do not (344, about seven times too large).
+**What a turn cost, however luck fell** (`ui/src/review-driver.ts`, for both clients):
+
+- A turn is one decision until luck speaks in it: a card is drawn, a random follower is hit. A step is luck when
+  it ends differently with another seed. What follows is decided knowing how it went, so it is a decision of its
+  own, against what the bot would do from there. In the list a die marks the step, what comes after it is faded,
+  and the later decision has a row of its own ("Turn 7 after Mysterian Missile") if there was something in it.
+- Both lines are played on from where they part to the end of the match, in the same new deals (64 to 2,048 of
+  them). Each deal has its own luck, also for what the lines themselves draw and hit. So the luck of the match
+  itself counts for nobody, and the same play costs nothing even if it hit something else.
+- The judge is the served bot with `planadapt=2` (`judgeSpec` in `ui/src/review-spec.ts`): after luck the better of
+  the line's own rest and what the quick bot would do is played. Without it a line that shoots first and then
+  decides is played on as a fixed list: of eleven decisions with luck, four came out 11 to 19 % off. A strong bot
+  would finish such a turn 4 % better than the quick one (25 positions); that is left out for both lines alike.
+- The cost puts together what the networks say after three half-turns and who won in the end, each for as much as
+  it is sure (`lead` in `ui/src/review-values.ts`), as the bot does when it chooses between two lines. Under 2 %, or
+  under two standard errors, it is "even". Checked on 26 December 2026 with 47 decisions: the estimate from 64, 128
+  and 256 deals differs from the results of the others by 0.8, 0.9 and 1.1 of its own error.
+
+Until then the ends of both turns were compared as they had come out. In ten matches luck had a part in 37 of 89
+turns, and those held 393 of the 539 percent that were counted against the player.
+
+The opening hand is valued by `app/mulligan-review.ts`: up to 400 deals, each played on to your fourth turn with
+your swap and with the bot's. The points the bot itself chooses its swap by are no measure of the cost. Checked
+on 25 December 2026 with 48 swaps of 16 opening hands, 120 games each to the end: the value at the fourth turn
+agrees with the results (chi-square 40 for 48 swaps), those points do not (344, about seven times too large).
 
 What the review found goes into the game record beside its match (`Review.record`, `storeReview` in
 `ui/src/captures.ts`; `docs/captures.md`), so that whoever improves the bot sees the turns that beat it.

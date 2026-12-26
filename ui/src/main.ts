@@ -60,13 +60,10 @@ import {
   clearReviewCache,
   describeLogActions,
   isReviewRunning,
+  quickReviewsForTest,
   reviewPositionLog,
-  reviewSpec,
   reviewUiSnapshot,
-  setReviewCoresForTest,
-  setReviewSpecForTest,
   startReview,
-  TEST_REVIEW_SPEC,
 } from "./review-session.ts";
 import { deckJson } from "./review-driver.ts";
 import {
@@ -368,10 +365,7 @@ function exposeArena(): void {
       paint();
       void maybeBots();
     },
-    setReviewSpec: (spec: string | null) => setReviewSpecForTest(spec),
-    setReviewCores: (n: number | null) => setReviewCoresForTest(n),
-    reviewSpec: () => reviewSpec(),
-    testReviewSpec: () => TEST_REVIEW_SPEC,
+    quickReviews: (cores: number) => quickReviewsForTest(cores),
     startReview: () => void openTurnsReview(),
     closeReview: () => stopReviewWork(),
     reviewOpen: () => isReviewPanelOpen(),

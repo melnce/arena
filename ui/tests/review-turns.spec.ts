@@ -29,8 +29,7 @@ async function boot(page: Page) {
 async function loadVsBotFinished(page: Page, log: PositionLog) {
   await page.evaluate((raw) => window.__arena!.loadLog(raw), log);
   await page.evaluate((policy) => {
-    window.__arena!.setReviewSpec(window.__arena!.testReviewSpec());
-    window.__arena!.setReviewCores(2);
+    window.__arena!.quickReviews(2);
     window.__arena!.armVsBot({ humanSide: "a", botPolicy: policy });
   }, CHEAP_BOT);
   await expect(page.locator("#gameOverOverlay")).toBeVisible({ timeout: 15_000 });
@@ -83,11 +82,11 @@ test.describe("review my turns", () => {
     const sorted = [...turns].sort((a, b) => a - b);
     expect(turns).toEqual(sorted);
     expect(state!.rows.some((r) => r.same && r.you.includes("the same line"))).toBeTruthy();
-    expect(state!.summary).toMatch(/most expensive/);
-    const top = state!.rows.filter((r) => r.expensive).map((r) => r.turn);
+    // In so few deals only a large cost is sure.
+    const top = state!.rows.filter((r) => r.expensive);
     expect(top.length).toBeLessThanOrEqual(3);
-    expect(top.length).toBeGreaterThan(0);
-    for (const t of top) expect(state!.summary).toContain(String(t));
+    expect(state!.summary).toMatch(top.length > 0 ? /most expensive/ : /^Every turn within 2 %/);
+    for (const { name } of top) expect(state!.summary).toContain(name);
 
     const samples = await page.evaluate((raw) => window.__arena!.describeLogActions(raw), {
       seed: log.seed,

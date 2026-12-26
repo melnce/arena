@@ -220,11 +220,12 @@ function reviewTag({ review }: Record<string, unknown>): string {
   if (!isReview(review)) return "";
   const { mulligan, turns, total, better } = review;
   const where = better.map((turn) => {
-    const decision = turn === 0 ? mulligan : turns.find((t) => t.turn === turn);
-    return `${turn === 0 ? "mulligan" : `turn ${turn}`} (+${Math.round(-100 * Number(decision?.cost))} %)`;
+    // A turn may hold several decisions.
+    const costs = (turn === 0 ? [mulligan] : turns.filter((t) => t.turn === turn)).map((d) => Number(d?.cost));
+    return `${turn === 0 ? "mulligan" : `turn ${turn}`} (+${Math.round(-100 * Math.min(...costs))} %)`;
   });
   const found = where.length > 0 ? `, better than the bot: ${where.join(", ")}` : "";
-  return `, ${turns.length} of ${total} turns reviewed${found}`;
+  return `, ${new Set(turns.map((t) => t.turn)).size} of ${total} turns reviewed${found}`;
 }
 
 async function putCapture(
