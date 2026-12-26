@@ -2,7 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { boot, bodyFromLog, readServeSpecs, type ReplayLog } from "./pool-determinism-helpers.ts";
+import {
+  boot,
+  bodyFromLog,
+  readServeSpecs,
+  withPlanadapt2,
+  type ReplayLog,
+} from "./pool-determinism-helpers.ts";
 
 const FIXTURE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -107,7 +113,7 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("endw=2048");
   expect(served).toContain("endp=12");
   expect(served).toContain("endcost=0.0005");
-  expect(served).toContain("planadapt=2");
+  expect(served.includes("planadapt=")).toBe(false);
   expect(served).toContain("endpk=4");
   expect(served).toContain("roundp=24");
   expect(served).toContain("roundown=0.4");
@@ -124,7 +130,7 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("planpol=8");
   expect(served).toContain("okcheck=32");
   expect(served).toContain("planrace=1");
-  expect(served.includes("planadapt=2")).toBe(true);
+  expect(served.includes("planadapt=")).toBe(false);
   expect(served.includes(".json")).toBe(false);
 });
 
@@ -308,7 +314,9 @@ test("missile ply73: cheap Full with planadapt=2, native vs plan driver 1w/8w", 
     botSeed: "6",
     humanSide: "b" as const,
   };
-  const spec = patchSpec(cheapServedStrong(SERVED_STRONG), { depth: "10", nodes: "2000" });
+  const spec = withPlanadapt2(
+    patchSpec(cheapServedStrong(SERVED_STRONG), { depth: "10", nodes: "2000" }),
+  );
   expect(spec).toContain("planadapt=2");
   expect(spec).toContain("depth=10");
   const side = "a";
