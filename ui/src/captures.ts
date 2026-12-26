@@ -21,7 +21,7 @@ export type BotMetaEntry = {
 
 /** What "Review my turns" made of the human's decisions, for whoever improves the bot. */
 export type CaptureReview = {
-  /** The bot that judged them. */
+  /** The bot they are compared with. */
   policy: string;
   created: string;
   /** Turns the human had. `turns` holds the decisions looked at so far, one or more of each turn. */

@@ -7,6 +7,14 @@ export const REVIEW_SPEC =
 /** Mix salt so the deals a decision is valued in are never those it was made in. */
 export const REVIEW_VALUE_SALT = 0x52455649;
 
+/**
+ * Who judges both lines: the same bot, but when luck has spoken it may finish a turn differently, as anyone would
+ * in a match (`planadapt=2`), whatever the served string says.
+ */
+export function judgeSpec(bot: string): string {
+  return `${bot.replace(/,planadapt=\d+/, "")},planadapt=2`;
+}
+
 /** In how many deals the two lines of a decision are played on: so many, then twice as many, until it is clear. */
 export type Deals = { first: number; most: number };
 
@@ -16,6 +24,6 @@ export const FULL_REVIEW: ReviewEffort = { spec: REVIEW_SPEC, deals: { first: 64
 
 /** For tests that are not about how well it judges. */
 export const QUICK_REVIEW: ReviewEffort = {
-  spec: "h0:nodes=800,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=4,planw=4,planin=12,rounds=2,roundw=8,roundp=8,roundin=12,roundbot=h0-quick-v5,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8,planadapt=2",
+  spec: "h0:nodes=800,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=4,planw=4,planin=12,rounds=2,roundw=8,roundp=8,roundin=12,roundbot=h0-quick-v5,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8",
   deals: { first: 16, most: 16 },
 };

@@ -42,7 +42,7 @@ in the same file, as `review`:
 
 | Field | Holds |
 |---|---|
-| `policy` | the bot that judged |
+| `policy` | the bot the human is compared with; how both are judged: `docs/ui-v2.md`, "The review" |
 | `created` | when |
 | `total` | how many turns the human had |
 | `better` | the turns in which the human did better than the bot, as the review says on the screen (2 % or more); 0 is the opening hand |

@@ -10,13 +10,15 @@ import {
   type Decision,
   type ReviewLog,
 } from "../src/review-driver.ts";
-import { FULL_REVIEW, QUICK_REVIEW } from "../src/review-spec.ts";
+import { FULL_REVIEW, judgeSpec, QUICK_REVIEW } from "../src/review-spec.ts";
 import { isEven, lead, unpackPlayedOn } from "../src/review-values.ts";
 import type { LogStep, NeutralAction } from "../src/types.ts";
 import { deck, loadEngine, playMatch } from "./v2-engine.ts";
 import { openTable } from "./v2-helpers.ts";
 
 const [RUNE, FOREST] = ["wgp-rune-test-subject", "wgp-forest-combo"];
+/** The quick bot of these tests plays a turn on as it was planned. Its judge thinks again after luck. */
+const JUDGE = `${QUICK_REVIEW.spec},planadapt=2`;
 
 const logOf = (seed: number, actions: LogStep[]): ReviewLog => ({
   seed: String(seed),
@@ -64,7 +66,7 @@ function costFrom(here: ReviewLog, turn: number, his: LogStep[], bot: LogStep[])
   const game = positionAfter(here, here.actions);
   const [a, b] = [bot, his].map((line) =>
     Array.from({ length: QUICK_REVIEW.deals.most }, (_, n) =>
-      unpackPlayedOn(game.roundsLookWorld(QUICK_REVIEW.spec, planOf(game, line), reviewValueSeed(here.seed, turn), (1 << 20) + n)),
+      unpackPlayedOn(game.roundsLookWorld(JUDGE, planOf(game, line), reviewValueSeed(here.seed, turn), (1 << 20) + n)),
     ),
   );
   game.free();
@@ -122,6 +124,15 @@ test("luck that fell alike is no difference: only what follows it is judged", as
     if (++found === 2) return;
   }
   throw new Error("luck had no part in the bot's play");
+});
+
+test("the judge thinks again after luck, whatever the served bot does", () => {
+  for (const bot of [FULL_REVIEW.spec, "h0:nodes=1,planadapt=1,depth=3", "h0:nodes=1,planadapt=2"]) {
+    const keys = judgeSpec(bot).split(",");
+    expect(keys.filter((key) => key.startsWith("planadapt="))).toEqual(["planadapt=2"]);
+    expect(keys.filter((key) => !key.startsWith("planadapt="))).toEqual(bot.split(",").filter((key) => !key.startsWith("planadapt=")));
+  }
+  expect(judgeSpec(QUICK_REVIEW.spec)).toBe(JUDGE);
 });
 
 test("deals are played until the cost is clear", async () => {

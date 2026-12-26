@@ -115,9 +115,12 @@ one of the two lines has at that place (`compareLines`).
   own, against what the bot would do from there. In the list a die marks the step, what comes after it is faded,
   and the later decision has a row of its own ("Turn 7 after Mysterian Missile") if there was something in it.
 - Both lines are played on from where they part to the end of the match, in the same new deals (64 to 2,048 of
-  them). Each deal has its own luck, also for what the lines themselves draw and hit; after such a step the engine
-  takes the better of the line's own rest and what the quick bot would do (`planadapt=2`). So the luck of the
-  match itself counts for nobody, and the same play costs nothing even if it hit something else.
+  them). Each deal has its own luck, also for what the lines themselves draw and hit. So the luck of the match
+  itself counts for nobody, and the same play costs nothing even if it hit something else.
+- The judge is the served bot with `planadapt=2` (`judgeSpec` in `ui/src/review-spec.ts`): after luck the better of
+  the line's own rest and what the quick bot would do is played. Without it a line that shoots first and then
+  decides is played on as a fixed list: of eleven decisions with luck, four came out 11 to 19 % off. A strong bot
+  would finish such a turn 4 % better than the quick one (25 positions); that is left out for both lines alike.
 - The cost puts together what the networks say after three half-turns and who won in the end, each for as much as
   it is sure (`lead` in `ui/src/review-values.ts`), as the bot does when it chooses between two lines. Under 2 %, or
   under two standard errors, it is "even". Checked on 26 December 2026 with 47 decisions: the estimate from 64, 128

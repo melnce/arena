@@ -15,7 +15,7 @@ import {
 } from "../pkg/arena_wasm.js";
 import type { BestofPool } from "./bestof-driver.ts";
 import { decidePlans, drivePlansJobOnGame } from "./plans-driver.ts";
-import { REVIEW_VALUE_SALT, type Deals, type ReviewEffort } from "./review-spec.ts";
+import { judgeSpec, REVIEW_VALUE_SALT, type Deals, type ReviewEffort } from "./review-spec.ts";
 import { isEven, lead, unpackPlayedOn, type PlayedOn } from "./review-values.ts";
 import type { LogStep, NeutralAction, PlayerId } from "./types.ts";
 import { isReseedStep } from "./types.ts";
@@ -416,7 +416,7 @@ export async function* reviewTurn(
         try {
           const plans = [planOf(parted, hisSteps.slice(from.his)), planOf(parted, botActions.slice(from.bot))] as const;
           const here = from.his === 0 ? pool : await poolAt(startAt + from.his);
-          judged = await costOf(...plans, lookWith(here, parted, spec, reviewValueSeed(seed, number)), deals);
+          judged = await costOf(...plans, lookWith(here, parted, judgeSpec(spec), reviewValueSeed(seed, number)), deals);
         } finally {
           parted.free();
         }
