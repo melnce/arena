@@ -8,6 +8,12 @@ import type { EngineEvent, FullState, LogStep, NeutralAction } from "../src/type
 const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let ready = false;
 
+/** Must come before the first use of the engine. */
+export function loadEngine(): void {
+  if (!ready) initSync({ module: readFileSync(path.join(UI, "pkg/arena_wasm_bg.wasm")) });
+  ready = true;
+}
+
 /** The deck's cards as JSON. */
 export const deck = (id: string) => readFileSync(path.join(UI, "public/decks", `${id}.json`), "utf8");
 
@@ -20,8 +26,7 @@ export function* playMatch(
   seed: number,
   reroll: (full: FullState, log: readonly LogStep[]) => string | null = () => null,
 ): Generator<Step & { log: readonly LogStep[] }> {
-  if (!ready) initSync({ module: readFileSync(path.join(UI, "pkg/arena_wasm_bg.wasm")) });
-  ready = true;
+  loadEngine();
   const game = new Game(String(seed), deck(deckA), deck(deckB), "a");
   const full = () => JSON.parse(game.full()) as FullState;
   const log: LogStep[] = [];

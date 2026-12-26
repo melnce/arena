@@ -1,4 +1,11 @@
-/** Post-game turn review: bot line vs the player's, then look/rounds values. */
+/**
+ * "Review my turns": the player's decisions against the bot's, each with what it cost.
+ *
+ * A turn is one decision until luck speaks in it: a card is drawn, a random follower is hit. Whatever follows is
+ * decided knowing how that went, so it is a decision of its own. And each one is judged as it was made, without
+ * knowing what luck would do: his line and the bot's are played on from where they part, in the same new deals, up
+ * to the end of the game. How luck fell in the match itself counts for nobody.
+ */
 
 import {
   Game,
@@ -8,75 +15,56 @@ import {
 } from "../pkg/arena_wasm.js";
 import type { BestofPool } from "./bestof-driver.ts";
 import { decidePlans, drivePlansJobOnGame } from "./plans-driver.ts";
-import {
-  END_TURN_PLAN_JSON,
-  parseReviewLook,
-  REVIEW_SPEC,
-  REVIEW_VALUE_SALT,
-} from "./review-spec.ts";
-import {
-  blendC,
-  blendScore,
-  mean,
-  nextRoundsBatch,
-  PAIRED_SE_STOP,
-  standardError,
-  turnCost,
-} from "./review-values.ts";
+import { REVIEW_VALUE_SALT, type Deals, type ReviewEffort } from "./review-spec.ts";
+import { isEven, lead, unpackPlayedOn, type PlayedOn } from "./review-values.ts";
 import type { LogStep, NeutralAction, PlayerId } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 
-export { REVIEW_SPEC, parseReviewLook, END_TURN_PLAN_JSON, REVIEW_VALUE_SALT };
-
 const BOT_TURN_CAP = 40;
+/** World numbers from here on are games to the end (`END_WORLD` in `engine/src/policy/roundend.rs`). */
+const TO_THE_END = 1 << 20;
+/** A coin would have to fall on the same side twelve times in a row for its luck to be missed. */
+const LUCK_TRIES = 12;
 
-function throwIfAborted(abort?: () => boolean): void {
-  if (abort?.()) throw new Error("review aborted");
-}
-
-export type ReviewLookWorld = (
-  kind: "plans" | "rounds",
-  origin: WasmGame,
-  spec: string,
-  seed: string,
-  world: number,
-  which?: string,
-) => number | Promise<number>;
-
-export type ReviewPool = Pick<BestofPool, "job" | "applyPlanAction"> & {
-  copyPlanFromLive?(planSlot?: number): Promise<void>;
-  planHash?(planSlot?: number): Promise<string>;
-  lookWorld?(
-    kind: "plans" | "rounds",
-    spec: string,
-    planJson: string,
-    planSeed: string,
-    world: number,
-    planSlot?: number,
-  ): Promise<number>;
-};
+export type ReviewPool = Pick<BestofPool, "job" | "applyPlanAction" | "copyPlanFromLive" | "lookWorlds">;
 
 export type HumanTurnSpan = {
   turn: number;
   startAt: number;
-  stopAt: number;
   hisEndAt: number;
-  endedInTurn: boolean;
   actions: NeutralAction[];
 };
 
-export type ReviewTurnResult = {
+export type ReviewLog = {
+  seed: string;
+  deckA: string;
+  deckB: string;
+  first: string;
+  actions: LogStep[];
+  human: PlayerId;
+};
+
+export type Decision = {
   turn: number;
+  /** Where in the log it begins. */
   startAt: number;
-  same: boolean;
-  cost: number;
-  scoreBot: number;
-  scoreHis: number;
-  botActions: NeutralAction[];
-  hisActions: NeutralAction[];
-  /** His turn as logged: with every reroll of the luck in it, without its end. */
+  /** The step of the same turn whose luck it follows, by its place in the log. Null: the first of its turn. */
+  after: number | null;
+  /** Both lines, without the end of the turn. His with every reroll of the luck in it, as logged. */
   hisSteps: LogStep[];
-  endedInTurn: boolean;
+  botActions: NeutralAction[];
+  /** The step of each line whose luck ends this decision; what follows it is not judged here. Null: to its end. */
+  hisLuck: number | null;
+  botLuck: number | null;
+  /** Both lines come to the same position. */
+  same: boolean;
+  /**
+   * Win chance lost against the bot's line, 0 if there is nothing in it (`isEven`). `error` is its standard error,
+   * `deals` how often both lines were played on.
+   */
+  cost: number;
+  error: number;
+  deals: number;
   ms: number;
 };
 
@@ -126,7 +114,7 @@ function isMulligan(act: NeutralAction): boolean {
   return "mulligan" in act;
 }
 
-function isEndTurn(act: NeutralAction): boolean {
+function isEndTurn(act: LogStep): boolean {
   return "end_turn" in act;
 }
 
@@ -164,7 +152,6 @@ export function humanTurnsFromLog(
       const turn = game.turn();
       const collected: NeutralAction[] = [];
       let hisEndAt = i;
-      let endedInTurn = false;
       while (i < actions.length) {
         const st = cleanAction(actions[i]!);
         if (isReseedStep(st)) {
@@ -179,21 +166,9 @@ export function humanTurnsFromLog(
         collected.push(a);
         i += 1;
         if (!end) hisEndAt = i;
-        if (end) break;
-        if (game.winner() != null || game.phase() === "terminal") {
-          endedInTurn = true;
-          hisEndAt = i;
-          break;
-        }
+        if (end || game.winner() != null || game.phase() === "terminal") break;
       }
-      out.push({
-        turn,
-        startAt,
-        stopAt: i,
-        hisEndAt,
-        endedInTurn,
-        actions: collected,
-      });
+      out.push({ turn, startAt, hisEndAt, actions: collected });
     }
   } finally {
     game.free();
@@ -201,208 +176,16 @@ export function humanTurnsFromLog(
   return out;
 }
 
-export function reviewValueSeed(gameSeed: string, turn: number): string {
-  return mixSeed(gameSeed, REVIEW_VALUE_SALT + turn);
+export function reviewValueSeed(gameSeed: string, decision: number): string {
+  return mixSeed(gameSeed, REVIEW_VALUE_SALT + decision);
 }
 
-export function reviewBotSeed(gameSeed: string, turn: number): string {
-  return mixSeed(gameSeed, 0xb07 + turn);
+export function reviewBotSeed(gameSeed: string, decision: number): string {
+  return mixSeed(gameSeed, 0xb07 + decision);
 }
 
 function seedPlus(seed: string, n: number): string {
   return (BigInt(seed) + BigInt(n)).toString();
-}
-
-function withoutTrailingEndTurn(actions: NeutralAction[]): NeutralAction[] {
-  if (actions.length === 0) return actions;
-  const last = actions[actions.length - 1]!;
-  if (isEndTurn(last)) return actions.slice(0, -1);
-  return actions;
-}
-
-function decideOnGameWithHost(
-  host: PlansHost,
-  game: WasmGame,
-  spec: string,
-  seed: string,
-): NeutralAction {
-  const outcome = JSON.parse(host.beginDecision(game)) as {
-    kind: string;
-    action?: NeutralAction;
-    carried?: unknown[];
-  };
-  if (outcome.kind === "follow" && outcome.action) return outcome.action;
-  const carried =
-    outcome.carried && outcome.carried.length > 0 ? JSON.stringify(outcome.carried) : undefined;
-  const r = drivePlansJobOnGame(game, spec, seed, carried);
-  const restJson = JSON.stringify(r.rest ?? []);
-  const judged =
-    typeof r.value === "number" && Number.isFinite(r.value) ? r.value : undefined;
-  host.install(restJson, judged);
-  return r.action;
-}
-
-/** Play the review spec on `game` (already at S) until it would end the turn. */
-export function playBotTurnOnGame(
-  game: WasmGame,
-  spec: string,
-  seed: string,
-  side: string,
-): NeutralAction[] {
-  const host = PlansHost.fromSpec(spec);
-  const acts: NeutralAction[] = [];
-  try {
-    for (let n = 0; n < BOT_TURN_CAP; n++) {
-      if (!game.botTurnStillActive(side)) break;
-      const act = decideOnGameWithHost(host, game, spec, seedPlus(seed, n));
-      acts.push(act);
-      if (isEndTurn(act)) break;
-      game.apply(JSON.stringify(act));
-      if (game.winner() != null || game.phase() === "terminal") break;
-    }
-  } finally {
-    host.free();
-  }
-  return acts;
-}
-
-function lookOnGame(
-  game: WasmGame,
-  spec: string,
-  seed: string,
-  world: number,
-  kind: "plans" | "rounds",
-): number {
-  if (kind === "rounds") {
-    return game.roundsLookWorld(spec, END_TURN_PLAN_JSON, seed, world);
-  }
-  return game.plansLookWorld(spec, END_TURN_PLAN_JSON, seed, world);
-}
-
-function terminalScore(game: WasmGame, human: string, wv: number): number | null {
-  if (game.winner() == null && game.phase() !== "terminal") return null;
-  const w = game.winner();
-  if (w === human) return wv;
-  if (w != null) return -wv;
-  return 0;
-}
-
-export type PairValue = {
-  same: boolean;
-  cost: number;
-  scoreBot: number;
-  scoreHis: number;
-  nLook: number;
-  nRound: number;
-};
-
-async function evalWorld(
-  look: ReviewLookWorld | undefined,
-  origin: WasmGame,
-  spec: string,
-  seed: string,
-  world: number,
-  kind: "plans" | "rounds",
-  which?: string,
-): Promise<number> {
-  if (look) return look(kind, origin, spec, seed, world, which);
-  return lookOnGame(origin, spec, seed, world, kind);
-}
-
-/** Value two end positions (human still acting, or terminal). */
-export async function valueEndPair(
-  botEnd: WasmGame,
-  hisEnd: WasmGame,
-  spec: string,
-  seed: string,
-  human: string,
-  phase: number,
-  look?: ReviewLookWorld,
-  botWhich?: string,
-  hisWhich?: string,
-  abort?: () => boolean,
-): Promise<PairValue> {
-  throwIfAborted(abort);
-  const keys = parseReviewLook(spec);
-  const botTerm = terminalScore(botEnd, human, keys.wv);
-  const hisTerm = terminalScore(hisEnd, human, keys.wv);
-  if (botEnd.hash() === hisEnd.hash()) {
-    const s = botTerm ?? 0;
-    return { same: true, cost: 0, scoreBot: s, scoreHis: s, nLook: 0, nRound: 0 };
-  }
-  const share = keys.roundshare[phase] ?? keys.roundshare[0]!;
-
-  if (botTerm != null && hisTerm != null) {
-    return {
-      same: false,
-      cost: turnCost(botTerm, hisTerm),
-      scoreBot: botTerm,
-      scoreHis: hisTerm,
-      nLook: 0,
-      nRound: 0,
-    };
-  }
-
-  const lookBot: number[] = [];
-  const lookHis: number[] = [];
-  if (botTerm == null || hisTerm == null) {
-    throwIfAborted(abort);
-    const worlds = Array.from({ length: keys.planw }, (_, w) => w);
-    const [botVals, hisVals] = await Promise.all([
-      botTerm == null
-        ? Promise.all(worlds.map((w) => evalWorld(look, botEnd, spec, seed, w, "plans", botWhich)))
-        : Promise.resolve([] as number[]),
-      hisTerm == null
-        ? Promise.all(worlds.map((w) => evalWorld(look, hisEnd, spec, seed, w, "plans", hisWhich)))
-        : Promise.resolve([] as number[]),
-    ]);
-    lookBot.push(...botVals);
-    lookHis.push(...hisVals);
-  }
-  const Lbot = botTerm ?? mean(lookBot);
-  const Lhis = hisTerm ?? mean(lookHis);
-
-  const rBot: number[] = [];
-  const rHis: number[] = [];
-  let n = 0;
-  while (n < keys.roundw) {
-    throwIfAborted(abort);
-    const batch = nextRoundsBatch(n, keys.roundw);
-    if (batch <= 0) break;
-    const batchWorlds = Array.from({ length: batch }, (_, i) => n + i);
-    const [botVals, hisVals] = await Promise.all([
-      botTerm == null
-        ? Promise.all(
-            batchWorlds.map((w) => evalWorld(look, botEnd, spec, seed, w, "rounds", botWhich)),
-          )
-        : Promise.resolve(batchWorlds.map(() => botTerm)),
-      hisTerm == null
-        ? Promise.all(
-            batchWorlds.map((w) => evalWorld(look, hisEnd, spec, seed, w, "rounds", hisWhich)),
-          )
-        : Promise.resolve(batchWorlds.map(() => hisTerm)),
-    ]);
-    rBot.push(...botVals);
-    rHis.push(...hisVals);
-    n += batch;
-    const c = blendC(share, n, keys.roundn0);
-    const diffs: number[] = [];
-    for (let w = 0; w < n; w++) {
-      diffs.push(blendScore(Lbot, rBot[w]!, c) - blendScore(Lhis, rHis[w]!, c));
-    }
-    if (n >= 8 && standardError(diffs) < PAIRED_SE_STOP) break;
-  }
-  const c = blendC(share, n, keys.roundn0);
-  const scoreBot = blendScore(Lbot, mean(rBot), c);
-  const scoreHis = blendScore(Lhis, mean(rHis), c);
-  return {
-    same: false,
-    cost: turnCost(scoreBot, scoreHis),
-    scoreBot,
-    scoreHis,
-    nLook: lookBot.length || lookHis.length,
-    nRound: n,
-  };
 }
 
 function canon(value: unknown): unknown {
@@ -432,177 +215,222 @@ function chooseOptionMatch(a: unknown, b: unknown): boolean {
   return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 }
 
-function actionsMatch(a: NeutralAction, b: NeutralAction): boolean {
+function actionsMatch(a: LogStep, b: LogStep): boolean {
   if ("choose" in a && "choose" in b) {
     return a.choose.player === b.choose.player && chooseOptionMatch(a.choose.option, b.choose.option);
   }
   return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 }
 
-function legalIndex(game: WasmGame, act: NeutralAction): number {
+/** The engine's own form of an action, as its plans are written. */
+function engineAction(game: WasmGame, act: NeutralAction): string {
   const legal = JSON.parse(game.legal()) as NeutralAction[];
   const i = legal.findIndex((a) => actionsMatch(a, act));
-  if (i >= 0) return i;
-  throw new Error(`review: action not legal ${JSON.stringify(act)}`);
+  if (i < 0) throw new Error(`review: action not legal ${JSON.stringify(act)}`);
+  return game.engineActionAt(undefined, i);
 }
 
-export async function playBotTurnWithPool(
+/** Plays the bot's turn on `game` until it would end it, in the workers or, without them, on this thread. */
+async function playBotTurn(
   game: WasmGame,
   spec: string,
   seed: string,
   side: string,
-  pool: ReviewPool,
-  planSlot = 0,
-  abort?: () => boolean,
+  pool: ReviewPool | null,
+  abort: () => boolean,
 ): Promise<NeutralAction[]> {
-  if (!pool.copyPlanFromLive) throw new Error("review pool missing copyPlanFromLive");
-  await pool.copyPlanFromLive(planSlot);
   const acts: NeutralAction[] = [];
-  const hostSide = `review:${side}`;
-  for (let n = 0; n < BOT_TURN_CAP; n++) {
-    if (abort?.()) break;
-    if (!game.botTurnStillActive(side)) break;
-    const decided = await decidePlans({
-      policy: spec,
-      seed: seedPlus(seed, n),
-      game,
-      side: hostSide,
-      pool,
-      planSlot,
-    });
-    acts.push(decided);
-    if (isEndTurn(decided)) break;
-    const idx = legalIndex(game, decided);
-    const engine = game.engineActionAt(undefined, idx);
-    await pool.applyPlanAction(engine, planSlot);
-    game.apply(JSON.stringify(decided));
-    if (game.winner() != null || game.phase() === "terminal") break;
+  const host = pool ? null : PlansHost.fromSpec(spec);
+  try {
+    await pool?.copyPlanFromLive!(0);
+    for (let n = 0; n < BOT_TURN_CAP && game.botTurnStillActive(side); n++) {
+      throwIfAborted(abort);
+      const act = pool
+        ? await decidePlans({ policy: spec, seed: seedPlus(seed, n), game, side: `review:${side}`, pool, planSlot: 0 })
+        : decideOnThisThread(host!, game, spec, seedPlus(seed, n));
+      if (isEndTurn(act)) break;
+      acts.push(act);
+      await pool?.applyPlanAction(engineAction(game, act), 0);
+      game.apply(JSON.stringify(act));
+    }
+  } finally {
+    host?.free();
   }
   return acts;
 }
 
-async function applyActionsToPlanSlot(
-  atStart: WasmGame,
-  actions: NeutralAction[],
-  pool: ReviewPool,
-  planSlot: number,
-  abort?: () => boolean,
-): Promise<void> {
-  if (!pool.copyPlanFromLive) throw new Error("review pool missing copyPlanFromLive");
-  await pool.copyPlanFromLive(planSlot);
-  const g = atStart.clone();
+function decideOnThisThread(host: PlansHost, game: WasmGame, spec: string, seed: string): NeutralAction {
+  const outcome = JSON.parse(host.beginDecision(game)) as {
+    kind: string;
+    action?: NeutralAction;
+    carried?: unknown[];
+  };
+  if (outcome.kind === "follow" && outcome.action) return outcome.action;
+  const carried =
+    outcome.carried && outcome.carried.length > 0 ? JSON.stringify(outcome.carried) : undefined;
+  const r = drivePlansJobOnGame(game, spec, seed, carried);
+  const judged = typeof r.value === "number" && Number.isFinite(r.value) ? r.value : undefined;
+  host.install(JSON.stringify(r.rest ?? []), judged);
+  return r.action;
+}
+
+function throwIfAborted(abort: () => boolean): void {
+  if (abort()) throw new Error("review aborted");
+}
+
+type Luck = { at: number; before: string; after: string };
+
+/** The steps of a line that would have gone otherwise with other luck, and where the line ends. */
+function trace(start: WasmGame, steps: LogStep[]): { luck: Luck[]; end: string } {
+  const game = start.clone();
+  const luck: Luck[] = [];
   try {
-    for (const act of withoutTrailingEndTurn(actions)) {
-      if (abort?.()) break;
-      const idx = legalIndex(g, act);
-      const engine = g.engineActionAt(undefined, idx);
-      await pool.applyPlanAction(engine, planSlot);
-      g.apply(JSON.stringify(act));
+    for (const [at, step] of steps.entries()) {
+      const chance = !isReseedStep(step) && isChance(game, step);
+      const before = chance ? game.hash() : "";
+      replayLogOnto(game, [step]);
+      if (chance) luck.push({ at, before, after: game.hash() });
     }
+    return { luck, end: game.hash() };
   } finally {
-    g.free();
+    game.free();
   }
 }
 
-export type ReviewLog = {
-  seed: string;
-  deckA: string;
-  deckB: string;
-  first: string;
-  actions: LogStep[];
-  human: PlayerId;
-};
-
-export async function reviewOneTurn(
-  log: ReviewLog,
-  span: HumanTurnSpan,
-  spec: string,
-  opts?: {
-    pool?: ReviewPool;
-    look?: ReviewLookWorld;
-    botSeed?: string;
-    abort?: () => boolean;
-  },
-): Promise<ReviewTurnResult> {
-  const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
-  const botSeed = opts?.botSeed ?? reviewBotSeed(log.seed, span.turn);
-  const valueSeed = reviewValueSeed(log.seed, span.turn);
-  const root = makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, log.actions, span.startAt);
-  const his = makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, log.actions, span.hisEndAt);
-  const hisSteps = log.actions.slice(span.startAt, span.hisEndAt).map(cleanAction);
-  // The pool cannot follow a reroll within the turn, so his end is then looked at from here.
-  const rerolled = hisSteps.some(isReseedStep);
-  try {
-    const phase = root.endptsPhase(log.human);
-    let botActions: NeutralAction[];
-    let look = opts?.look;
-    if (opts?.pool) {
-      botActions = await playBotTurnWithPool(
-        root,
-        spec,
-        botSeed,
-        log.human,
-        opts.pool,
-        0,
-        opts.abort,
-      );
-      if (!opts.abort?.() && opts.pool.lookWorld) {
-        const atS = makeGameFromLog(
-          log.seed,
-          log.deckA,
-          log.deckB,
-          log.first,
-          log.actions,
-          span.startAt,
-        );
-        try {
-          if (!rerolled) await applyActionsToPlanSlot(atS, span.actions, opts.pool, 1, opts.abort);
-        } finally {
-          atS.free();
-        }
-        const poolLook = opts.pool.lookWorld.bind(opts.pool);
-        look = (kind, origin, lookSpec, seed, world, which) =>
-          rerolled && which === "his"
-            ? lookOnGame(origin, lookSpec, seed, world, kind)
-            : poolLook(kind, lookSpec, END_TURN_PLAN_JSON, seed, world, which === "his" ? 1 : 0);
-      }
-    } else {
-      botActions = playBotTurnOnGame(root, spec, botSeed, log.human);
+function isChance(game: WasmGame, step: LogStep): boolean {
+  const ends = new Set<string>();
+  for (let n = 1; n <= LUCK_TRIES && ends.size < 2; n++) {
+    const other = game.clone();
+    try {
+      other.reseed(String(n));
+      replayLogOnto(other, [step]);
+      ends.add(other.hash());
+    } finally {
+      other.free();
     }
-    throwIfAborted(opts?.abort);
-    const botLine = withoutTrailingEndTurn(botActions);
-    // `root` is the bot's end (end_turn not applied).
-    const pair = await valueEndPair(
-      root,
-      his,
-      spec,
-      valueSeed,
-      log.human,
-      phase,
-      look,
-      look && opts?.pool?.lookWorld ? "bot" : undefined,
-      look && opts?.pool?.lookWorld ? "his" : undefined,
-      opts?.abort,
-    );
-    throwIfAborted(opts?.abort);
-    const ms =
-      (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
-    return {
-      turn: span.turn,
-      startAt: span.startAt,
-      same: pair.same,
-      cost: pair.same ? 0 : pair.cost,
-      scoreBot: pair.scoreBot,
-      scoreHis: pair.scoreHis,
-      botActions: botLine,
-      hisActions: withoutTrailingEndTurn(span.actions),
-      hisSteps,
-      endedInTurn: span.endedInTurn,
-      ms,
-    };
+  }
+  return ends.size > 1;
+}
+
+/** Where two lines part, and the step of each whose luck then ends the decision (null: it goes to the end). */
+function parting(start: WasmGame, his: LogStep[], bot: LogStep[]) {
+  const [h, b] = [trace(start, his), trace(start, bot)];
+  const sameChoice = (n: number) => {
+    const [x, y] = [h.luck[n], b.luck[n]];
+    return x && y && x.before === y.before && actionsMatch(his[x.at]!, bot[y.at]!);
+  };
+  // Luck that both met with the same step in the same position, and that fell alike, is no difference.
+  let n = 0;
+  while (sameChoice(n) && h.luck[n]!.after === b.luck[n]!.after) n++;
+  const after = ({ luck }: { luck: Luck[] }) => (n === 0 ? 0 : luck[n - 1]!.at + 1);
+  const [hisLuck, botLuck] = [h.luck[n]?.at ?? null, b.luck[n]?.at ?? null];
+  /** They come to the same position. */
+  const same = hisLuck == null && botLuck == null && h.end === b.end;
+  /** Nothing to choose between: the same, or the same up to luck that then fell differently. */
+  const alike = same || sameChoice(n);
+  return { from: { his: after(h), bot: after(b) }, hisLuck, botLuck, same, alike };
+}
+
+/** A line as the bot writes its own: the engine's actions, and the end of the turn. */
+export function planOf(start: WasmGame, steps: LogStep[]): string {
+  const game = start.clone();
+  const plan: unknown[] = [];
+  try {
+    for (const step of steps) {
+      if (!isReseedStep(step)) plan.push(JSON.parse(engineAction(game, step)));
+      replayLogOnto(game, [step]);
+    }
+    return JSON.stringify([...plan, { t: "EndTurn" }]);
   } finally {
-    root.free();
-    his.free();
+    game.free();
+  }
+}
+
+/** Plays each plan on in each of these dealt worlds: `[world][plan]`. */
+export type Look = (plans: string[], worlds: number[]) => Promise<number[][]>;
+
+/** By the workers of `pool`, which must hold the same position as `game`, or here, between two frames. */
+export function lookWith(pool: ReviewPool | null, game: WasmGame, spec: string, seed: string): Look {
+  if (pool?.lookWorlds) return (plans, worlds) => pool.lookWorlds!(spec, plans, seed, worlds);
+  return async (plans, worlds) => {
+    const values: number[][] = [];
+    for (const world of worlds) {
+      await new Promise((painted) => setTimeout(painted));
+      values.push(plans.map((plan) => game.roundsLookWorld(spec, plan, seed, world)));
+    }
+    return values;
+  };
+}
+
+/** What `his` loses against `bot`, played on in as many deals as it takes to know it well enough. */
+export async function costOf(his: string, bot: string, look: Look, { first, most }: Deals) {
+  const played: Record<"his" | "bot", PlayedOn[]> = { his: [], bot: [] };
+  for (let deals = first; ; deals = Math.min(2 * deals, most)) {
+    const fresh = Array.from({ length: deals - played.his.length }, (_, i) => TO_THE_END + played.his.length + i);
+    for (const [h, b] of await look([his, bot], fresh)) {
+      played.his.push(unpackPlayedOn(h!));
+      played.bot.push(unpackPlayedOn(b!));
+    }
+    const { by, error } = lead(played.bot, played.his);
+    const even = isEven(by, error);
+    // It looks like something, but not surely: that is worth more deals than what looks like nothing.
+    const unsure = even && !isEven(by, 0);
+    if (deals >= most || (!unsure && error <= Math.max(0.0175, Math.abs(by) / 5))) return { cost: even ? 0 : by, error, deals };
+  }
+}
+
+/** The decisions of one turn, one after the other, from the first that is not yet `known`. */
+export async function* reviewTurn(
+  { seed, deckA, deckB, first, actions, human }: ReviewLog,
+  { turn, startAt: turnStart, hisEndAt }: HumanTurnSpan,
+  {
+    spec,
+    deals,
+    poolAt,
+    abort,
+  }: ReviewEffort & {
+    /** Workers that hold the position after so many steps of the log, or null to do without. */
+    poolAt: (at: number) => Promise<ReviewPool | null>;
+    abort: () => boolean;
+  },
+  known: Decision[] = [],
+): AsyncGenerator<Decision> {
+  const last = known.at(-1);
+  if (last?.hisLuck === null) return;
+  let after = last ? last.startAt + last.hisLuck! : null;
+  let startAt = after == null ? turnStart : after + 1;
+  for (let nth = known.length; ; nth++) {
+    const t0 = performance.now();
+    const number = turn + 1000 * nth;
+    const start = makeGameFromLog(seed, deckA, deckB, first, actions, startAt);
+    const game = start.clone();
+    try {
+      if (!start.botTurnStillActive(human)) return;
+      const hisSteps = actions.slice(startAt, hisEndAt).map(cleanAction);
+      const pool = await poolAt(startAt);
+      const botActions = await playBotTurn(game, spec, reviewBotSeed(seed, number), human, pool, abort);
+      const { from, hisLuck, botLuck, same, alike } = parting(start, hisSteps, botActions);
+      let judged = { cost: 0, error: 0, deals: 0 };
+      if (!alike) {
+        const parted = makeGameFromLog(seed, deckA, deckB, first, actions, startAt + from.his);
+        try {
+          const plans = [planOf(parted, hisSteps.slice(from.his)), planOf(parted, botActions.slice(from.bot))] as const;
+          const here = from.his === 0 ? pool : await poolAt(startAt + from.his);
+          judged = await costOf(...plans, lookWith(here, parted, spec, reviewValueSeed(seed, number)), deals);
+        } finally {
+          parted.free();
+        }
+      }
+      throwIfAborted(abort);
+      const ms = performance.now() - t0;
+      yield { turn, startAt, after, hisSteps, botActions, hisLuck, botLuck, same, ...judged, ms };
+      if (hisLuck == null) return;
+      after = startAt + hisLuck;
+      startAt = after + 1;
+    } finally {
+      start.free();
+      game.free();
+    }
   }
 }
 

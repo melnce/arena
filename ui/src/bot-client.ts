@@ -1207,30 +1207,30 @@ function makeBestofPool(pool: Worker[], W: number, gamePool: boolean): BestofPoo
       if (reply.type !== "planHash") throw new Error("planHash failed");
       return reply.hash;
     },
-    async lookWorld(kind, spec, planJson, planSeed, world, planSlot) {
-      const home = Math.max(0, world) % Math.max(1, W);
-      const id = allocId();
-      const fields = {
-        which: planSlot != null ? ("plan" as const) : undefined,
-        planSlot,
-        policy: spec,
-      };
-      const reply = await poolJob(
-        pool,
-        home,
-        id,
-        {
-          type: kind === "rounds" ? "roundsLookWorld" : "plansLookWorld",
-          id,
-          planJson,
-          planSeed,
-          world,
-          ...fields,
-        },
-        (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
+    async lookWorlds(spec, plans, planSeed, worlds) {
+      const values: number[][] = worlds.map(() => []);
+      let next = 0;
+      // On a tablet the workers are not equally fast: each takes the next world when it is done.
+      await Promise.all(
+        Array.from({ length: W }, async (_, i) => {
+          while (next < worlds.length) {
+            const n = next++;
+            for (const planJson of plans) {
+              const id = allocId();
+              const reply = await poolJob(
+                pool,
+                i,
+                id,
+                { type: "roundsLookWorld", id, planJson, planSeed, world: worlds[n], policy: spec },
+                (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
+              );
+              if (reply.type !== "planJudgeWorld") throw new Error("look world failed");
+              values[n]!.push(reply.value);
+            }
+          }
+        }),
       );
-      if (reply.type !== "planJudgeWorld") throw new Error("look world failed");
-      return reply.value;
+      return values;
     },
   };
 }

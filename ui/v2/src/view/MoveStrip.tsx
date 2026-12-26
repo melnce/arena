@@ -1,20 +1,30 @@
 /** A move in the log and in the review: the card that makes it, and below it what it does. */
 import { moveWords, type MoveLine, type Name } from "../model/log.ts";
 import { LineArt } from "./art.tsx";
+import { Icon } from "./glyphs.tsx";
 
 type Props = {
   line: MoveLine;
   /** It has not been made, the bot would make it. */
   planned?: boolean;
   marked?: boolean;
+  /** Luck decided what it did. */
+  luck?: boolean;
+  /** It came after that, and is not what this is about. */
+  later?: boolean;
 };
 
-export function MoveStrip({ line, planned, marked }: Props) {
+export function MoveStrip({ line, planned, marked, luck, later }: Props) {
   const { who, at } = line;
   const words = moveWords(line, planned);
   return (
-    <li class="strip move" data-read={who.card} data-marked={marked || undefined}>
+    <li class="strip move" data-read={who.card} data-marked={marked || undefined} data-later={later || undefined}>
       {who.card && <LineArt card={who.card} />}
+      {luck && (
+        <span class="move-luck" role="img" aria-label="Luck">
+          <Icon name="dice" />
+        </span>
+      )}
       <b>{who.name || words}</b>
       <span class="move-what">
         {who.name && words}

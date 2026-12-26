@@ -1,6 +1,6 @@
 /** The opening hand in the review: your swap and the bot's, both played on in the same deals. */
 import { configuredBotCores, makeReviewBenchPool } from "../../../src/bot-client.ts";
-import { makeGameFromLog, reviewBotSeed, reviewValueSeed } from "../../../src/review-driver.ts";
+import { lookWith, makeGameFromLog, reviewBotSeed, reviewValueSeed } from "../../../src/review-driver.ts";
 import { REVIEW_SPEC } from "../../../src/review-spec.ts";
 import { mean, standardError, turnCost } from "../../../src/review-values.ts";
 import type { Session } from "../../../src/session.ts";
@@ -44,20 +44,16 @@ export async function* reviewMulligan(
 
     const before = { seed, deckA, deckB, first: cfg.first, actions: actions.slice(0, startAt), hash: game.hash() };
     const pool = await makeReviewBenchPool(before, LOOK, cores).catch(() => null);
-    const deal = reviewValueSeed(seed, MULLIGAN);
-    const value = async (swap: Swap, n: number): Promise<number> => {
-      const plan = JSON.stringify([{ t: "Mulligan", swap }]);
-      if (pool?.lookWorld) return pool.lookWorld("rounds", LOOK, plan, deal, n);
-      await new Promise((painted) => setTimeout(painted));
-      return game.roundsLookWorld(LOOK, plan, deal, n);
-    };
+    const look = lookWith(pool, game, LOOK, reviewValueSeed(seed, MULLIGAN));
+    const plans = [yours, bots].map((swap) => JSON.stringify([{ t: "Mulligan", swap }]));
     const his: number[] = [];
     const its: number[] = [];
     do {
       const batch = Array.from({ length: BATCH }, (_, i) => his.length + i);
-      const [a, b] = await Promise.all([yours, bots].map((swap) => Promise.all(batch.map((n) => value(swap, n)))));
-      his.push(...a!);
-      its.push(...b!);
+      for (const [a, b] of await look(plans, batch)) {
+        his.push(a!);
+        its.push(b!);
+      }
     } while (his.length < deals && standardError(his.map((v, i) => v - its[i]!)) > ENOUGH);
     yield { ...review, cost: turnCost(mean(its), mean(his)) };
   } finally {

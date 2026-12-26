@@ -1,8 +1,19 @@
 /** "Review my turns": your opening hand and every turn against the bot's, the way to one of them and back. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { MoveLine } from "../v2/src/model/log.ts";
-import { alignSwap, compareLines, reviewRecord, reviewTable, type MulliganReview, type Swap } from "../v2/src/model/review.ts";
+import {
+  alignSwap,
+  compareDecision,
+  compareLines,
+  reviewRecord,
+  reviewTable,
+  type Compared,
+  type MulliganReview,
+  type Swap,
+  type TurnReview,
+} from "../v2/src/model/review.ts";
 import { humanTurnsFromLog, makeGameFromLog } from "../src/review-driver.ts";
+import { hasRow } from "../src/review-values.ts";
 import type { FullState, LogStep } from "../src/types.ts";
 import { deck, playMatch } from "./v2-engine.ts";
 import { advance, finger, openTable, startMatch, tableHash } from "./v2-helpers.ts";
@@ -10,8 +21,11 @@ import { advance, finger, openTable, startMatch, tableHash } from "./v2-helpers.
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 /** A finished match against the bot, you on side a, with this swap of your opening hand. */
-async function finishedMatch(page: Page, { first = "a" as "a" | "b", swap = [true, false, false, true] as Swap } = {}) {
-  await startMatch(page, { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "4242", first });
+async function finishedMatch(
+  page: Page,
+  { deckA = "wgp-sword-pirate", first = "a" as "a" | "b", swap = [true, false, false, true] as Swap } = {},
+) {
+  await startMatch(page, { deckA, deckB: "wgp-forest-combo", seed: "4242", first });
   if (first === "b") await advance(page, 1);
   const hand = await page.evaluate(() => window.__arena2!.full()!.players.a.hand.map((c) => c.name));
   await page.evaluate((swap) => window.__arena2!.act({ mulligan: { player: "a", swap } }), swap);
@@ -48,7 +62,7 @@ test.describe("on a tablet", () => {
     await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 120_000 });
     const costs = await page.locator(".review tbody tr").evaluateAll((rows) =>
       rows.map((r) => ({
-        what: r.children[0]!.textContent!.toLowerCase(),
+        what: r.children[0]!.textContent!.replace(/^[MT]/, (first) => first.toLowerCase()),
         cost: r.children[1]!.firstChild!.textContent!,
         marked: r.hasAttribute("data-expensive"),
       })),
@@ -59,19 +73,22 @@ test.describe("on a tablet", () => {
     for (const c of costs.filter((c) => c.marked)) expect(heading).toContain(`${c.what} (${c.cost})`);
     expect(heading).not.toContain("so far");
 
-    // One line for each move, yours and the bot's, with the card that makes it.
-    const turns = await page.evaluate(() =>
-      window.__arena2!.review.state.get().turns!.rows.map(({ turn, same, you, better }) => ({ turn, same, you, better })),
-    );
-    const told = (cell: Locator) => cell.locator(".move b").allTextContents();
-    const names = (moves: MoveLine[]) => moves.map(({ who }) => who.name || "Extra play point");
-    for (const [i, { same, you, better }] of turns.entries()) {
+    // One line for each move, yours and the bot's, with the card that makes it. A die where luck ends the decision.
+    const decisions = (await page.evaluate(() => window.__arena2!.review.state.get().turns!.rows)).filter(hasRow);
+    const told = (cell: Locator) =>
+      cell.locator(".move").evaluateAll((moves) =>
+        moves.map((m) => [m.querySelector("b")!.textContent, !!m.querySelector('[aria-label="Luck"]'), m.hasAttribute("data-later")]),
+      );
+    const inWords = (moves: Compared[]) => moves.map(({ who, luck, later }) => [who.name || "Extra play point", !!luck, !!later]);
+    await expect(page.locator(".review tbody tr")).toHaveCount(1 + decisions.length);
+    for (const [i, { same, you, better }] of decisions.entries()) {
       const cells = page.locator(".review tbody tr").nth(i + 1).locator("td");
-      expect([await told(cells.nth(2)), await told(cells.nth(3))]).toEqual(same ? [[], []] : [names(you), names(better)]);
+      expect([await told(cells.nth(2)), await told(cells.nth(3))]).toEqual(same ? [[], []] : [inWords(you), inWords(better)]);
       if (same) await expect(cells.nth(2)).toHaveText("The same as the bot");
     }
+    expect(decisions.some(({ you }) => you.some((m) => m.luck) && you.some((m) => m.later))).toBe(true);
     expect(await tellsWhatTheLogTells(page, logged)).toBeGreaterThan(2);
-    expect(turns.some((t) => t.you.some((m) => m.only) && t.better.some((m) => m.only))).toBe(true);
+    expect(decisions.some((t) => t.you.some((m) => m.only) && t.better.some((m) => m.only))).toBe(true);
 
     // Every card in it can be read: pointed at, or tapped. A finger scrolls the list and reads nothing.
     const strips = page.locator(".review .move[data-read]");
@@ -238,18 +255,23 @@ const yourTurnsInTheLog = (page: Page) =>
     return turns;
   });
 
-/** The review's "You played" is the log's account of the same turn. Returns how many turns it told. */
+/** The review's "You played" is the log's account of the same turn, or of the rest of it. Returns how many turns it told. */
 async function tellsWhatTheLogTells(page: Page, logged: Record<string, string[]>): Promise<number> {
   const rows = await page.locator(".review tbody tr").evaluateAll((rows) =>
     rows.slice(1).map((r) => ({
-      turn: r.children[0]!.textContent!.replace("Turn ", ""),
+      turn: r.children[0]!.textContent!.match(/^Turn (\d+)/)![1]!,
+      whole: !r.children[0]!.textContent!.includes("after"),
       you: [...r.children[2]!.querySelectorAll(".move")].map((m) => m.textContent!),
       text: r.children[2]!.textContent!,
     })),
   );
   const told = rows.filter((r) => r.text !== "The same as the bot");
-  for (const { turn, you } of told) expect(you, `turn ${turn}`).toEqual(logged[turn]);
-  return told.length;
+  for (const { turn, whole, you } of told) {
+    const turnInTheLog = logged[turn]!;
+    if (!whole) expect(you.length, `turn ${turn}`).toBeLessThan(turnInTheLog.length);
+    expect(you, `turn ${turn}`).toEqual(whole ? turnInTheLog : turnInTheLog.slice(turnInTheLog.length - you.length));
+  }
+  return told.filter((r) => r.whole).length;
 }
 
 test("copies of a card, the marks and the heading of the review", () => {
@@ -261,8 +283,9 @@ test("copies of a card, the marks and the heading of the review", () => {
   expect(alignSwap(["x", "y", "x", "x"], swap("1111"), swap("0000"))).toEqual(swap("1111"));
 
   const mulligan = (cost: number | null): MulliganReview => ({ startAt: 0, cards: [], yours: swap("0000"), bots: swap("0001"), cost });
-  const turn = (turn: number, cost: number) => ({
-    turn, startAt: turn, same: false, cost, costText: "", you: [], better: [], hisSteps: [], botActions: [],
+  const turn = (turn: number, cost: number, more: Partial<TurnReview> = {}): TurnReview => ({
+    turn, startAt: 10 * turn, after: null, same: false, cost, error: 0.01, deals: 64, you: [], better: [],
+    hisSteps: [], botActions: [], hisLuck: null, botLuck: null, ...more,
   });
   const read = (...args: Parameters<typeof reviewTable>) => {
     const { heading, rows } = reviewTable(...args);
@@ -270,8 +293,8 @@ test("copies of a card, the marks and the heading of the review", () => {
   };
   expect(read(null, [], false)).toEqual(["Your decisions, compared with the bot’s"]);
   expect(read(mulligan(null), [], false)).toEqual(["Your decisions, compared with the bot’s"]);
-  expect(read(mulligan(0.01), [turn(1, 0)], false)).toEqual(["Every decision so far within 2 % of the bot’s"]);
-  expect(read(mulligan(0.01), [turn(1, 0)], true)).toEqual(["Every decision within 2 % of the bot’s"]);
+  expect(read(mulligan(0.01), [turn(1, 0)], false)).toEqual(["No costly decision so far"]);
+  expect(read(mulligan(0.01), [turn(1, 0), turn(2, -0.05)], true)).toEqual(["No costly decision"]);
   expect(read(mulligan(0.06), [turn(1, -0.05)], false)).toEqual(["Your most expensive decision so far: mulligan (-6 %)", 0]);
   expect(read(mulligan(0.06), [turn(1, -0.05), turn(2, 0.01)], true)).toEqual(["Your most expensive decision: mulligan (-6 %)", 0]);
   expect(read(mulligan(0.03), [turn(1, 0.04), turn(2, 0.02), turn(3, 0.2), turn(4, 0.05)], true)).toEqual([
@@ -281,6 +304,27 @@ test("copies of a card, the marks and the heading of the review", () => {
   // The game record names every decision that says "better than the bot".
   expect(reviewRecord(mulligan(-0.05), [turn(1, -0.01), turn(2, -0.3), turn(3, 0.2)]).better).toEqual([0, 2]);
   expect(reviewRecord(mulligan(null), [turn(1, 0)])).toMatchObject({ better: [], mulligan: null });
+
+  // After luck in the same turn comes another decision, named after the move that luck had a part in.
+  const lucky = (name: string) => [{ key: 0, seat: "a", act: "play", form: null, who: { name }, at: [], only: false, luck: true }] as Compared[];
+  const long = [
+    turn(7, 0.03, { you: lucky("Missile") }),
+    turn(7, 0, { startAt: 72, after: 71, you: lucky("Missile") }),
+    turn(7, 0.1, { startAt: 74, after: 73, you: lucky("Fairy") }),
+    turn(7, -0.04, { startAt: 76, after: 75 }),
+    turn(8, 0, {}),
+  ];
+  expect(reviewTable(null, long, true).rows.map(({ turn, after, cost }) => [turn, after, cost])).toEqual([
+    [7, null, "-3 %"],
+    [7, "the 2nd Missile", "-10 %"], // the decision after the first one cost nothing: it has no row
+    [7, "Fairy", "+4 %"],
+    [8, null, "even"],
+  ]);
+  expect(read(null, long, true)).toEqual(["Your most expensive decisions: turn 7 (-3 %), turn 7 after the 2nd Missile (-10 %)", 7, 7]);
+  // The game record has them all, and names a turn once.
+  const record = reviewRecord(null, [...long, turn(7, -0.05, { startAt: 78, after: 77 })]);
+  expect(record.turns.map(({ at, after }) => [at, after])).toEqual([[70, null], [72, 71], [74, 73], [76, 75], [80, null], [78, 77]]);
+  expect(record.better).toEqual([7]);
 });
 
 test("two lines of play: marked is what only one of them has, or has at another place", () => {
@@ -301,10 +345,27 @@ test("two lines of play: marked is what only one of them has, or has at another 
   expect(compareLines(aimed("x"), aimed("y")).you[0]!.only).toBe(true);
 });
 
+test("luck in a line: it ends what is compared", () => {
+  const line = (moves: string) =>
+    [...moves].map((name, i): MoveLine => ({ key: 2 * i, seat: "a", act: "play", form: null, who: { name }, at: [] }));
+  // Capitals are marked, * is luck, what follows it is in brackets.
+  const read = (you: string, better: string, luck: { you: number | null; better: number | null }) => {
+    const tell = (moves: Compared[]) =>
+      moves.map(({ who: { name }, only, luck, later }) => (later ? `(${name})` : (only ? name.toUpperCase() : name) + (luck ? "*" : ""))).join("");
+    const lines = compareDecision(line(you), line(better), luck);
+    return [tell(lines.you), tell(lines.better)];
+  };
+  expect(read("abc", "abx", { you: null, better: null })).toEqual(["abC", "abX"]);
+  expect(read("abcd", "abd", { you: 2, better: null })).toEqual(["ab*(c)(d)", "abD"]);
+  // Step 3 picks a target for the move of step 2.
+  expect(read("abcd", "axcd", { you: 3, better: 0 })).toEqual(["aB*(c)(d)", "a*(x)(c)(d)"]);
+  expect(read("ab", "ab", { you: 2, better: 2 })).toEqual(["ab*", "ab*"]);
+});
+
 test("from the review into a turn and back to the review", async ({ page }) => {
   test.setTimeout(180_000);
   const errors = await openTable(page);
-  const { end } = await finishedMatch(page);
+  const { end } = await finishedMatch(page, { deckA: "wgp-rune-test-subject" }); // luck has a part in most of its turns
   const rows = page.locator(".review tbody tr");
   const marked = page.locator('.review tr[aria-current="true"] td:first-child');
   const table = () => page.evaluate(() => ({ turn: window.__arena2!.full()!.turn, active: window.__arena2!.full()!.active }));
@@ -327,9 +388,28 @@ test("from the review into a turn and back to the review", async ({ page }) => {
   const turns = await rows.locator("td:first-child").allTextContents();
   expect(turns.length).toBeGreaterThan(3);
 
+  // A decision that follows luck in the same turn: the table is as it was after that luck.
+  const later = await page.evaluate(() => {
+    const { review } = window.__arena2!;
+    const turns = review.state.get().turns!;
+    const later = turns.rows.find(({ after }) => after != null)!;
+    // As if it had been costly: only then has it a row.
+    review.state.set({ turns: { ...turns, rows: turns.rows.map((r) => (r === later ? { ...r, cost: 0.2 } : r)) } });
+    return later;
+  });
+  const row = rows.filter({ has: page.locator("td:first-child small") }).first();
+  const name = `Turn ${later.turn} after `;
+  await expect(row.locator("td:first-child")).toHaveText(new RegExp(`^${name}`));
+  await row.getByRole("button", { name: "Open" }).click();
+  expect(await table()).toEqual({ turn: later.turn, active: "a" });
+  expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(later.startAt);
+  await button(page, "Back to review").click();
+  expect(await tableHash(page)).toBe(end);
+  await expect(rows.locator("td:first-child")).toHaveText(turns);
+
   // Another turn, played out to the end this time: the result knows the way back too.
   await rows.last().getByRole("button", { name: "Open" }).click();
-  expect(`Turn ${(await table()).turn}`).toBe(turns.at(-1));
+  expect(turns.at(-1)).toMatch(new RegExp(`^Turn ${(await table()).turn}\\b`));
   await advance(page, 400);
   const result = page.locator(".dialog--result");
   await expect(result.getByRole("button")).toHaveText(["Back to review", "See the table", "Undo"]);

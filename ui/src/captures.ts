@@ -24,7 +24,7 @@ export type CaptureReview = {
   /** The bot that judged them. */
   policy: string;
   created: string;
-  /** Turns the human had. `turns` holds those looked at so far. */
+  /** Turns the human had. `turns` holds the decisions looked at so far, one or more of each turn. */
   total: number;
   /** Where the human did better than the bot: numbers of turns, 0 is the opening hand. */
   better: number[];
@@ -37,10 +37,18 @@ export type ReviewedTurn = {
   turn: number;
   /** Where in `actions` it begins. */
   at: number;
-  /** Win chance lost to the bot's turn, 0.05 for 5 %. Below 0 the human's was better. */
+  /** The action of the same turn whose luck it follows. Null: the first decision of its turn. */
+  after: number | null;
+  /** Win chance lost to the bot's line, 0.05 for 5 %, however luck fell. Below 0 the human's was better. */
   cost: number;
+  /** Its standard error, and in how many deals both lines were played to the end. */
+  error: number;
+  deals: number;
+  /** Both lines to the end of the turn. The decision ends with the step whose luck is up to chance, if there is one. */
   human: LogStep[];
   bot: NeutralAction[];
+  human_luck: number | null;
+  bot_luck: number | null;
   human_text: string[];
   bot_text: string[];
 };

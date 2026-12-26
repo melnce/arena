@@ -27,7 +27,11 @@ export function ReviewPanel() {
                 ? `Looking at turn ${Math.min(turns.done + 1, turns.total)} of ${turns.total}`
                 : `${turns.done} of ${turns.total} turns`}
         </p>
-        <p class="review-hint">Point at a card or tap it to read it. A gold bar marks where your turn and the bot’s differ.</p>
+        <p class="review-hint">
+          Point at a card or tap it to read it. A gold bar marks where your turn and the bot’s differ. A die marks
+          luck: how it fell does not count, and what came after it is judged by itself, in a row of its own if it
+          made a difference.
+        </p>
         <div class="review-rows">
           <table>
             <thead>
@@ -41,7 +45,7 @@ export function ReviewPanel() {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <Decision key={row.turn} row={row} opened={row.turn === opened} />
+                <Decision key={row.startAt} row={row} opened={row.startAt === opened} />
               ))}
             </tbody>
           </table>
@@ -76,10 +80,11 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
             {row.turn}
           </>
         )}
+        {row.after && <small> after {row.after}</small>}
       </td>
       <td>
         {row.cost}
-        {row.note && <small>{row.note}</small>}
+        {row.note && <small> {row.note}</small>}
       </td>
       {"hand" in row ? (
         <>
@@ -111,7 +116,7 @@ function Line({ moves, planned }: { moves: Compared[]; planned?: boolean }) {
   return (
     <ol class="review-line">
       {moves.map((move) => (
-        <MoveStrip key={move.key} line={move} planned={planned} marked={move.only} />
+        <MoveStrip key={move.key} line={move} planned={planned} marked={move.only} luck={move.luck} later={move.later} />
       ))}
     </ol>
   );

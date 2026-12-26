@@ -1,16 +1,8 @@
-/** Blend, win-chance, cost, and summary for post-game turn review. */
+/** What a decision cost in win chance, and how the review says it. */
 
+/** The bot's points: 60 for a game as good as won, -60 for one as good as lost. */
 export const SCORE_TO_P = 120;
 export const EVEN_COST = 0.02;
-export const PAIRED_SE_STOP = 1.5;
-export const ROUNDS_FIRST_BATCH = 8;
-export const ROUNDS_NEXT_BATCH = 8;
-
-export function clamp01(x: number): number {
-  if (x < 0) return 0;
-  if (x > 1) return 1;
-  return x;
-}
 
 export function mean(xs: number[]): number {
   if (xs.length === 0) return 0;
@@ -19,40 +11,60 @@ export function mean(xs: number[]): number {
   return s / xs.length;
 }
 
-export function sampleSd(xs: number[]): number {
-  const n = xs.length;
-  if (n < 2) return 0;
+function squares(xs: number[]): number {
   const m = mean(xs);
-  let v = 0;
-  for (const x of xs) {
-    const d = x - m;
-    v += d * d;
-  }
-  return Math.sqrt(v / (n - 1));
+  return xs.reduce((sum, x) => sum + (x - m) ** 2, 0);
 }
 
 export function standardError(xs: number[]): number {
-  if (xs.length === 0) return 0;
-  return sampleSd(xs) / Math.sqrt(xs.length);
-}
-
-/** `c = share[phase] * n / (n + roundn0)` as in `rounds`. */
-export function blendC(share: number, n: number, n0: number): number {
-  if (n <= 0) return 0;
-  return (share * n) / (n + n0);
-}
-
-export function blendScore(look: number, cont: number, c: number): number {
-  return (1 - c) * look + c * cont;
+  return xs.length < 2 ? 0 : Math.sqrt(squares(xs) / (xs.length - 1) / xs.length);
 }
 
 export function winChance(score: number): number {
-  return clamp01(0.5 + score / SCORE_TO_P);
+  return Math.min(1, Math.max(0, 0.5 + score / SCORE_TO_P));
 }
 
-/** `p(bot's end) - p(his end)`. */
+/** `p(the bot's) - p(his)`. */
 export function turnCost(botScore: number, hisScore: number): number {
   return winChance(botScore) - winChance(hisScore);
+}
+
+/** One deal played on to the end, as win chances. */
+export type PlayedOn = {
+  /** What the bot's networks say after three half-turns. */
+  word: number;
+  /** Who won in the end: 1 or 0, or their word if nobody has after forty half-turns. */
+  result: number;
+};
+
+/** The engine sends both in one number (`pack_end` in `engine/src/policy/roundend.rs`). */
+export function unpackPlayedOn(packed: number): PlayedOn {
+  const tag = Math.round(packed / 400);
+  return { word: winChance(packed - 400 * tag), result: winChance(tag >= 2 ? tag - 62 : 60 * tag) };
+}
+
+/**
+ * How much better `a` is than `b`, both played on in the same deals, and how far off that may be (standard error).
+ * The words have little noise but miss part of what decides a game, the results miss nothing but are noisy: each
+ * counts for as much as it is sure, as when the bot itself chooses between two lines (`end_gap`, same file).
+ */
+export function lead(a: PlayedOn[], b: PlayedOn[]): { by: number; error: number } {
+  const word = spread(a.map((deal, i) => deal.word - b[i]!.word), 0.15);
+  const result = spread(a.map((deal, i) => deal.result - b[i]!.result), 0.42);
+  const wordCounts = 1 / (word.variance * (0.2 ** 2 + 1 / a.length));
+  const resultCounts = a.length / result.variance;
+  const all = wordCounts + resultCounts;
+  return { by: (wordCounts * word.mean + resultCounts * result.mean) / all, error: Math.sqrt(1 / all) };
+}
+
+/** A few deals alone say little about how much they differ: the `usual` difference counts as four more of them. */
+function spread(xs: number[], usual: number): { mean: number; variance: number } {
+  return { mean: mean(xs), variance: (4 * usual ** 2 + squares(xs)) / (3 + xs.length) };
+}
+
+/** Less than 2 %, or not to be told from nothing: less than two standard errors. */
+export function isEven(cost: number, error: number): boolean {
+  return Math.abs(cost) < Math.max(EVEN_COST, 2 * error);
 }
 
 export function formatCostLabel(cost: number): { cost: string; note?: string } {
@@ -63,7 +75,7 @@ export function formatCostLabel(cost: number): { cost: string; note?: string } {
 
 /** Display string for a signed win-chance delta already in [−1, 1]. */
 export function formatCostPct(cost: number): string {
-  if (Math.abs(cost) < EVEN_COST) return "even";
+  if (isEven(cost, 0)) return "even";
   const pct = Math.round(cost * 100);
   if (pct === 0) return "even";
   if (pct <= -1) return `+${-pct} %`;
@@ -74,36 +86,29 @@ export function playerBeatBot(cost: number): boolean {
   return cost <= -EVEN_COST && Math.round(cost * 100) <= -1;
 }
 
-export type RankedTurn = { turn: number; cost: number };
-
 /** True when the displayed cost is a player loss of at least 2 % (`-N %`). */
 export function playerPaidCost(cost: number): boolean {
   return formatCostPct(cost).startsWith("-");
 }
 
+/** The first decision of a turn has a row in the list, a later one only if there was something in it. */
+export function hasRow({ after, cost }: { after: number | null; cost: number }): boolean {
+  return after == null || formatCostPct(cost) !== "even";
+}
+
+/** The `n` that cost the player most, in the order they were made. */
+export function mostExpensive<T extends { cost: number }>(rows: T[], n = 3): T[] {
+  const top = rows.filter((r) => playerPaidCost(r.cost)).sort((a, b) => b.cost - a.cost).slice(0, n);
+  return rows.filter((r) => top.includes(r));
+}
+
 const COUNT_WORD = ["", "", "two", "three"] as const;
 
-/** Up to `n` largest player-paid costs, original order of those turns. */
-export function mostExpensiveTurns(rows: RankedTurn[], n = 3): RankedTurn[] {
-  const ranked = rows
-    .map((r, i) => ({ ...r, i }))
-    .filter((r) => playerPaidCost(r.cost))
-    .sort((a, b) => b.cost - a.cost || a.turn - b.turn || a.i - b.i);
-  return ranked.slice(0, n).sort((a, b) => a.i - b.i);
-}
-
-export function summaryLine(rows: RankedTurn[]): string {
-  const top = mostExpensiveTurns(rows, 3);
+export function summaryLine(rows: { name: string; cost: number }[]): string {
+  const top = mostExpensive(rows);
   if (top.length === 0) return "Every turn within 2 % of the bot's line.";
-  const turns = top.map((r) => String(r.turn)).join(", ");
+  const names = top.map((r) => r.name).join(", ");
   const costs = top.map((r) => formatCostPct(r.cost)).join(", ");
-  if (top.length === 1) return `Your most expensive turn: ${turns} (${costs})`;
-  const most = COUNT_WORD[top.length] ?? String(top.length);
-  return `Your ${most} most expensive turns: ${turns} (${costs})`;
-}
-
-export function nextRoundsBatch(have: number, roundw: number): number {
-  if (have >= roundw) return 0;
-  const size = have === 0 ? ROUNDS_FIRST_BATCH : ROUNDS_NEXT_BATCH;
-  return Math.min(size, roundw - have);
+  if (top.length === 1) return `Your most expensive turn: ${names} (${costs})`;
+  return `Your ${COUNT_WORD[top.length]} most expensive turns: ${names} (${costs})`;
 }

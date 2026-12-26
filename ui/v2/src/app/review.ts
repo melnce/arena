@@ -14,7 +14,7 @@ import { HISTORY_LIMIT, toPositionLog, type Session } from "../../../src/session
 import type { PositionLog } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
 import { lineOfPlay } from "../model/log.ts";
-import { compareLines, reviewRecord, type MulliganReview, type TurnReview, type TwoLines } from "../model/review.ts";
+import { compareDecision, reviewRecord, type MulliganReview, type TurnReview, type TwoLines } from "../model/review.ts";
 import { reviewMulligan, type Effort } from "./mulligan-review.ts";
 
 const NOTHING_YET = { mulligan: null, turns: null, opened: null };
@@ -26,7 +26,7 @@ export class Review {
     open: boolean;
     mulligan: MulliganReview | null;
     turns: Turns | null;
-    /** The turn last put on the table from this list. */
+    /** Where the decision begins that was last put on the table from this list. */
     opened: number | null;
   }>({ open: false, ...NOTHING_YET });
 
@@ -41,7 +41,7 @@ export class Review {
   private recordedAs: string | null = null;
   /** Changes when the work in progress is no longer wanted. */
   private run = 0;
-  /** Both lines of each turn looked at so far. */
+  /** Both lines of each decision looked at so far, by where it begins. */
   private readonly lines = new Map<number, TwoLines>();
 
   async open(session: Session): Promise<void> {
@@ -85,14 +85,15 @@ export class Review {
     return { ...turns, rows: turns.rows.map((row) => ({ ...row, ...this.linesOf(session, row) })) };
   }
 
-  private linesOf({ cfg, actions }: Session, { turn, startAt, hisSteps, botActions }: ReviewRowView): TwoLines {
-    const known = this.lines.get(turn);
+  private linesOf({ cfg, actions }: Session, { startAt, hisSteps, botActions, hisLuck, botLuck }: ReviewRowView): TwoLines {
+    const known = this.lines.get(startAt);
     if (known) return known;
     const [deckA, deckB] = [JSON.stringify(cfg.deckA), JSON.stringify(cfg.deckB)];
     const game = makeGameFromLog(cfg.seed.toString(), deckA, deckB, cfg.first, actions, startAt);
     try {
-      const lines = compareLines(lineOfPlay(game, hisSteps), lineOfPlay(game, botActions));
-      this.lines.set(turn, lines);
+      const [you, better] = [lineOfPlay(game, hisSteps), lineOfPlay(game, botActions)];
+      const lines = compareDecision(you, better, { you: hisLuck, better: botLuck });
+      this.lines.set(startAt, lines);
       return lines;
     } finally {
       game.free();
@@ -122,10 +123,10 @@ export class Review {
   }
 
   /** Makes room for one of its turns: the game at that point, with what followed on Redo. */
-  leaveFor({ turn, startAt }: { turn: number; startAt: number }): PositionLog | null {
+  leaveFor({ startAt }: { startAt: number }): PositionLog | null {
     if (!this.subject) return null;
     this.close();
-    this.state.set({ opened: turn });
+    this.state.set({ opened: startAt });
     const log = toPositionLog(this.subject);
     // Redo holds only so many steps, and the turn itself must stay within reach of them.
     return { ...log, actions: log.actions.slice(0, startAt + HISTORY_LIMIT), at: startAt };

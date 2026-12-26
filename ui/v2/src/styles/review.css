@@ -8,6 +8,7 @@
   color: var(--bone-2);
 }
 .review-hint {
+  text-wrap: balance;
   font-size: var(--text-s);
   color: var(--bone-3);
 }
