@@ -1,8 +1,9 @@
 //! Policy network load / rows / search (`pnet=`).
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use arena_engine::{
     acting_player, apply, apply_known_legal, deal_plan_world, decode_engine_action,
@@ -20,12 +21,20 @@ fn tiny_json() -> String {
     random_policy_json(1, 16, 8, 12, 10, 6, 32, 4)
 }
 
-fn write_tiny() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("arena-pnet-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
-    let path = dir.join("tiny.json");
-    fs::write(&path, tiny_json()).expect("write tiny");
+/// Writes a file once for all tests of this process. They run side by side, and writing it again would empty it
+/// under a test that is just reading it.
+fn write_once(name: &str, text: impl FnOnce() -> String) -> PathBuf {
+    static WRITTEN: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+    let path = std::env::temp_dir().join(format!("arena-pnet-{}-{name}", std::process::id()));
+    let mut written = WRITTEN.lock().expect("a write failed");
+    if written.insert(name.to_string()) {
+        fs::write(&path, text()).expect("write");
+    }
     path
+}
+
+fn write_tiny() -> PathBuf {
+    write_once("tiny.json", tiny_json)
 }
 
 fn pnet_spec(path: &str, pk: u32) -> String {
@@ -711,10 +720,9 @@ fn policy_net_times() {
 
 fn write_pnet_bot(pk: u32) -> (PathBuf, PathBuf) {
     let model = write_tiny();
-    let dir = std::env::temp_dir().join(format!("arena-pnet-botfile-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
-    let bot = dir.join("pnet-bot.txt");
-    fs::write(&bot, pnet_spec(&model.display().to_string(), pk)).expect("write bot");
+    let bot = write_once(&format!("bot-{pk}.txt"), || {
+        pnet_spec(&model.display().to_string(), pk)
+    });
     (model, bot)
 }
 
