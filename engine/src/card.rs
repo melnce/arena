@@ -437,7 +437,7 @@ pub enum FieldHasKind {
 // Traits
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct Traits {
@@ -478,6 +478,40 @@ pub struct Traits {
     /// of cards without the trait stay bit-identical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only_selectable: Option<bool>,
+}
+
+/// `search_key` hashes some in-flight effects via `Debug` (`PlayPickStep`,
+/// `WorkFrame::Aftermath`). New Traits fields must not change that string
+/// while at their default (`None`), or committed h0 pins diverge. Mirror the
+/// pre–onlySelectable derived Debug when the field is None; append it only
+/// when set.
+impl fmt::Debug for Traits {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut ds = f.debug_struct("Traits");
+        ds.field("ward", &self.ward)
+            .field("bane", &self.bane)
+            .field("rush", &self.rush)
+            .field("storm", &self.storm)
+            .field("ambush", &self.ambush)
+            .field("aura", &self.aura)
+            .field("intimidate", &self.intimidate)
+            .field("drain", &self.drain)
+            .field("barrier", &self.barrier)
+            .field("ignores_ward", &self.ignores_ward)
+            .field("cant_attack_followers", &self.cant_attack_followers)
+            .field("cant_attack_leader", &self.cant_attack_leader)
+            .field(
+                "cant_be_destroyed_by_abilities",
+                &self.cant_be_destroyed_by_abilities,
+            )
+            .field("cant_be_played", &self.cant_be_played)
+            .field("attacks_per_turn", &self.attacks_per_turn)
+            .field("damage_cap", &self.damage_cap);
+        if self.only_selectable.is_some() {
+            ds.field("only_selectable", &self.only_selectable);
+        }
+        ds.finish()
+    }
 }
 
 impl Traits {
@@ -1415,7 +1449,7 @@ pub enum MaxDefenseChange {
 }
 
 #[allow(clippy::large_enum_variant)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub enum Effect {
@@ -1892,6 +1926,602 @@ pub enum Effect {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wrap: Option<bool>,
     },
+}
+
+/// `search_key` hashes some in-flight effects via `Debug` (`PlayPickStep`,
+/// `WorkFrame::Aftermath`). New Sequence fields must not change that string
+/// while at their default (`None`), or committed h0 pins diverge. Mirror the
+/// pre-wrap derived Debug when `wrap` is None; append it only when set.
+impl fmt::Debug for Effect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Effect::Damage {
+                printed,
+                as_bind,
+                when,
+                select,
+                amount,
+                split,
+            } => f
+                .debug_struct("Damage")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("amount", amount)
+                .field("split", split)
+                .finish(),
+            Effect::Restore {
+                printed,
+                as_bind,
+                when,
+                select,
+                amount,
+            } => f
+                .debug_struct("Restore")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("amount", amount)
+                .finish(),
+            Effect::Buff {
+                printed,
+                as_bind,
+                when,
+                select,
+                attack,
+                defense,
+                until_end_of_turn,
+            } => f
+                .debug_struct("Buff")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("attack", attack)
+                .field("defense", defense)
+                .field("until_end_of_turn", until_end_of_turn)
+                .finish(),
+            Effect::SetStats {
+                printed,
+                as_bind,
+                when,
+                select,
+                attack,
+                defense,
+            } => f
+                .debug_struct("SetStats")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("attack", attack)
+                .field("defense", defense)
+                .finish(),
+            Effect::SwapStats {
+                printed,
+                as_bind,
+                when,
+                select,
+            } => f
+                .debug_struct("SwapStats")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .finish(),
+            Effect::Select {
+                printed,
+                as_bind,
+                when,
+                select,
+            } => f
+                .debug_struct("Select")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .finish(),
+            Effect::Destroy {
+                printed,
+                as_bind,
+                when,
+                select,
+            } => f
+                .debug_struct("Destroy")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .finish(),
+            Effect::Banish {
+                printed,
+                as_bind,
+                when,
+                select,
+            } => f
+                .debug_struct("Banish")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .finish(),
+            Effect::ReturnToHand {
+                printed,
+                as_bind,
+                when,
+                select,
+            } => f
+                .debug_struct("ReturnToHand")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .finish(),
+            Effect::ReturnToDeck {
+                printed,
+                as_bind,
+                when,
+                select,
+                position,
+            } => f
+                .debug_struct("ReturnToDeck")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("position", position)
+                .finish(),
+            Effect::Summon {
+                printed,
+                as_bind,
+                when,
+                card,
+                count,
+                controller,
+            } => f
+                .debug_struct("Summon")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("card", card)
+                .field("count", count)
+                .field("controller", controller)
+                .finish(),
+            Effect::Reanimate {
+                printed,
+                as_bind,
+                when,
+                max_cost,
+            } => f
+                .debug_struct("Reanimate")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("max_cost", max_cost)
+                .finish(),
+            Effect::AddToHand {
+                printed,
+                as_bind,
+                when,
+                card,
+                count,
+            } => f
+                .debug_struct("AddToHand")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("card", card)
+                .field("count", count)
+                .finish(),
+            Effect::Draw {
+                printed,
+                as_bind,
+                when,
+                count,
+                filter,
+                distinct_names,
+                player,
+            } => f
+                .debug_struct("Draw")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("count", count)
+                .field("filter", filter)
+                .field("distinct_names", distinct_names)
+                .field("player", player)
+                .finish(),
+            Effect::Discard {
+                printed,
+                as_bind,
+                when,
+                select,
+            } => f
+                .debug_struct("Discard")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .finish(),
+            Effect::AddToDeck {
+                printed,
+                as_bind,
+                when,
+                card,
+                count,
+                position,
+            } => f
+                .debug_struct("AddToDeck")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("card", card)
+                .field("count", count)
+                .field("position", position)
+                .finish(),
+            Effect::Evolve {
+                printed,
+                as_bind,
+                when,
+                select,
+                super_evolve,
+            } => f
+                .debug_struct("Evolve")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("super_evolve", super_evolve)
+                .finish(),
+            Effect::GrantTraits {
+                printed,
+                as_bind,
+                when,
+                select,
+                traits,
+                until,
+            } => f
+                .debug_struct("GrantTraits")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("traits", traits)
+                .field("until", until)
+                .finish(),
+            Effect::RemoveTraits {
+                printed,
+                as_bind,
+                when,
+                select,
+                traits,
+            } => f
+                .debug_struct("RemoveTraits")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("traits", traits)
+                .finish(),
+            Effect::GrantAbility {
+                printed,
+                as_bind,
+                when,
+                select,
+                ability,
+            } => f
+                .debug_struct("GrantAbility")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("ability", ability)
+                .finish(),
+            Effect::RemoveAbilities {
+                printed,
+                as_bind,
+                when,
+                select,
+                on,
+            } => f
+                .debug_struct("RemoveAbilities")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("on", on)
+                .finish(),
+            Effect::Cost {
+                printed,
+                as_bind,
+                when,
+                select,
+                delta,
+                set,
+                until_end_of_turn,
+            } => f
+                .debug_struct("Cost")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("delta", delta)
+                .field("set", set)
+                .field("until_end_of_turn", until_end_of_turn)
+                .finish(),
+            Effect::Pp {
+                printed,
+                as_bind,
+                when,
+                action,
+                amount,
+            } => f
+                .debug_struct("Pp")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("action", action)
+                .field("amount", amount)
+                .finish(),
+            Effect::Ep {
+                printed,
+                as_bind,
+                when,
+                action,
+                super_ep,
+                amount,
+            } => f
+                .debug_struct("Ep")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("action", action)
+                .field("super_ep", super_ep)
+                .field("amount", amount)
+                .finish(),
+            Effect::Crest {
+                printed,
+                as_bind,
+                when,
+                gain,
+                player,
+            } => f
+                .debug_struct("Crest")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("gain", gain)
+                .field("player", player)
+                .finish(),
+            Effect::RemoveCrests {
+                printed,
+                as_bind,
+                when,
+                select,
+                banish,
+            } => f
+                .debug_struct("RemoveCrests")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("banish", banish)
+                .finish(),
+            Effect::Countdown {
+                printed,
+                as_bind,
+                when,
+                select,
+                delta,
+            } => f
+                .debug_struct("Countdown")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("delta", delta)
+                .finish(),
+            Effect::Counter {
+                printed,
+                as_bind,
+                when,
+                key,
+                how,
+                amount,
+            } => f
+                .debug_struct("Counter")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("key", key)
+                .field("how", how)
+                .field("amount", amount)
+                .finish(),
+            Effect::Pay {
+                printed,
+                as_bind,
+                when,
+                resource,
+                amount,
+                effects,
+            } => f
+                .debug_struct("Pay")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("resource", resource)
+                .field("amount", amount)
+                .field("effects", effects)
+                .finish(),
+            Effect::Transform {
+                printed,
+                as_bind,
+                when,
+                select,
+                into,
+            } => f
+                .debug_struct("Transform")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("into", into)
+                .finish(),
+            Effect::LeaderModifier {
+                printed,
+                as_bind,
+                when,
+                select,
+                max_defense,
+                damage_cap,
+                damage_taken_bonus,
+                until,
+            } => f
+                .debug_struct("LeaderModifier")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("select", select)
+                .field("max_defense", max_defense)
+                .field("damage_cap", damage_cap)
+                .field("damage_taken_bonus", damage_taken_bonus)
+                .field("until", until)
+                .finish(),
+            Effect::Replicate {
+                printed,
+                as_bind,
+                when,
+                ability,
+                activate,
+            } => f
+                .debug_struct("Replicate")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("ability", ability)
+                .field("activate", activate)
+                .finish(),
+            Effect::Invoke {
+                printed,
+                as_bind,
+                when,
+            } => f
+                .debug_struct("Invoke")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .finish(),
+            Effect::SpellboostHand {
+                printed,
+                as_bind,
+                when,
+                times,
+                select,
+            } => f
+                .debug_struct("SpellboostHand")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("times", times)
+                .field("select", select)
+                .finish(),
+            Effect::RandomSplit {
+                printed,
+                as_bind,
+                when,
+                keys,
+                times,
+                effects,
+            } => f
+                .debug_struct("RandomSplit")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("keys", keys)
+                .field("times", times)
+                .field("effects", effects)
+                .finish(),
+            Effect::Seq {
+                printed,
+                as_bind,
+                when,
+                effects,
+            } => f
+                .debug_struct("Seq")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("effects", effects)
+                .finish(),
+            Effect::If {
+                printed,
+                as_bind,
+                when,
+                cond,
+                then,
+                else_effects,
+            } => f
+                .debug_struct("If")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("cond", cond)
+                .field("then", then)
+                .field("else_effects", else_effects)
+                .finish(),
+            Effect::Choose {
+                printed,
+                as_bind,
+                when,
+                pick,
+                by,
+                options,
+                options_from,
+            } => f
+                .debug_struct("Choose")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("pick", pick)
+                .field("by", by)
+                .field("options", options)
+                .field("options_from", options_from)
+                .finish(),
+            Effect::Repeat {
+                printed,
+                as_bind,
+                when,
+                times,
+                effects,
+            } => f
+                .debug_struct("Repeat")
+                .field("printed", printed)
+                .field("as_bind", as_bind)
+                .field("when", when)
+                .field("times", times)
+                .field("effects", effects)
+                .finish(),
+            Effect::Sequence {
+                printed,
+                as_bind,
+                when,
+                steps,
+                wrap,
+            } => {
+                let mut ds = f.debug_struct("Sequence");
+                ds.field("printed", printed)
+                    .field("as_bind", as_bind)
+                    .field("when", when)
+                    .field("steps", steps);
+                if wrap.is_some() {
+                    ds.field("wrap", wrap);
+                }
+                ds.finish()
+            }
+        }
+    }
 }
 
 impl Effect {
@@ -3322,5 +3952,59 @@ fn walk_condition(c: &Condition, used: &mut BTreeSet<String>) {
             walk_amount(&amount_at_least.n, used);
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod debug_default_fields {
+    use super::*;
+
+    #[test]
+    fn sequence_debug_omits_default_wrap() {
+        let default_wrap = Effect::Sequence {
+            printed: None,
+            as_bind: None,
+            when: None,
+            steps: Vec::new(),
+            wrap: None,
+        };
+        let debug = format!("{default_wrap:?}");
+        assert!(
+            !debug.contains("wrap"),
+            "default wrap must be absent from Debug: {debug}"
+        );
+
+        let no_wrap = Effect::Sequence {
+            printed: None,
+            as_bind: None,
+            when: None,
+            steps: Vec::new(),
+            wrap: Some(false),
+        };
+        let debug = format!("{no_wrap:?}");
+        assert!(
+            debug.contains("wrap: Some(false)"),
+            "non-default wrap must appear in Debug: {debug}"
+        );
+    }
+
+    #[test]
+    fn traits_debug_omits_default_only_selectable() {
+        let empty = Traits::default();
+        let debug = format!("{empty:?}");
+        assert!(
+            !debug.contains("only_selectable"),
+            "default only_selectable must be absent from Debug: {debug}"
+        );
+
+        let lloyd = Traits {
+            only_selectable: Some(true),
+            ..Traits::default()
+        };
+        let debug = format!("{lloyd:?}");
+        assert!(
+            debug.contains("only_selectable: Some(true)"),
+            "non-default only_selectable must appear in Debug: {debug}"
+        );
     }
 }
