@@ -611,12 +611,16 @@ def _write_memory_gate_export(root: Path, rows_per_shard: int) -> int:
     )
 
 
+class _PeakResetFailed(Exception):
+    """clear_refs did not reset VmHWM; the import peak would hide the load."""
+
+
 def _memory_peak_subprocess(
     data_dirs: list[Path],
     out: Path,
     extra_args: list[str],
 ) -> int:
-    """Return Linux ru_maxrss (kB) after one train_value run. Nothing is subtracted."""
+    """Return VmHWM (kB) after one train_value run, with the import peak cleared."""
     argv_parts = ['"--data"'] + [repr(str(d)) for d in data_dirs]
     argv_parts += [
         '"--model"',
@@ -631,8 +635,9 @@ def _memory_peak_subprocess(
     argv_parts += [repr(a) for a in extra_args]
     argv_py = ", ".join(argv_parts)
     script = f"""
+import gc
 import importlib.util
-import resource
+import sys
 
 import numpy as np
 import torch
@@ -640,14 +645,44 @@ import torch
 spec = importlib.util.spec_from_file_location("tv", "{_TRAIN}")
 tv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tv)
+
+def vm_rss_hwm():
+    rss = hwm = 0
+    for line in open("/proc/self/status"):
+        if line.startswith("VmRSS:"):
+            rss = int(line.split()[1])
+        elif line.startswith("VmHWM:"):
+            hwm = int(line.split()[1])
+    return rss, hwm
+
+gc.collect()
+try:
+    with open("/proc/self/clear_refs", "w") as f:
+        f.write("5")
+except OSError as e:
+    print(f"memory-gate reset failed: cannot write /proc/self/clear_refs: {{e}}", file=sys.stderr)
+    sys.exit(2)
+
+rss, hwm = vm_rss_hwm()
+if rss <= 0 or abs(hwm - rss) > 0.05 * rss:
+    print(
+        f"memory-gate reset failed: VmHWM after clear_refs not within 5% of VmRSS "
+        f"(VmHWM={{hwm}} kB, VmRSS={{rss}} kB)",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
 tv.main([{argv_py}])
-print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+_, hwm = vm_rss_hwm()
+print(hwm)
 """
     proc = subprocess.run(
         [sys.executable, "-c", script],
         capture_output=True,
         text=True,
     )
+    if proc.returncode == 2:
+        raise _PeakResetFailed((proc.stderr or proc.stdout).strip())
     if proc.returncode != 0:
         raise AssertionError(
             f"memory subprocess failed:\nstdout={proc.stdout}\nstderr={proc.stderr}"
@@ -655,11 +690,14 @@ print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     return int(proc.stdout.strip().splitlines()[-1])
 
 
-# Largest local control-run ratio was 0.367 (lbfgs); +0.15 → 0.52, round to 0.05.
-_MEMORY_GATE_LIMIT = 0.55
+# Largest honest control-run ratio plus ~0.15, rounded up to 0.05.
+_MEMORY_GATE_LIMITS = {"adam": 1.20, "lbfgs": 1.40}
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="memory gate uses Linux ru_maxrss (kB)")
+@pytest.mark.skipif(
+    sys.platform != "linux",
+    reason="memory gate uses /proc/self/clear_refs and VmHWM",
+)
 def test_memory_gate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     import torch
 
@@ -676,26 +714,34 @@ def test_memory_gate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
         ("adam", ["--epochs", "3"]),
         ("lbfgs", ["--optimizer", "lbfgs", "--lbfgs-iters", "3"]),
     ]
-    for name, extra in cases:
-        peak_big = _memory_peak_subprocess(big_dirs, tmp_path / f"{name}-big.json", extra)
-        peak_small = _memory_peak_subprocess(
-            small_dirs, tmp_path / f"{name}-small.json", extra
-        )
-        ratio = (peak_big - peak_small) * 1024 / disk_delta
-        detail = (
-            f"{name} memory ratio {ratio:.3f} "
-            f"(peak_big={peak_big} kB, peak_small={peak_small} kB, "
-            f"disk_big={disk_big}, disk_small={disk_small}, "
-            f"torch={torch.__version__})"
-        )
-        with capsys.disabled():
-            print(detail, flush=True)
-        # (peak_big - peak_small) / (disk_big - disk_small): imports, library
-        # pages and fixed buffers sit in both ru_maxrss peaks and cancel.
-        assert ratio <= _MEMORY_GATE_LIMIT, (
-            f"{detail} > {_MEMORY_GATE_LIMIT} "
-            f"({rows_big * 2} vs {rows_small * 2} rows, two-shard preallocated load)"
-        )
+    try:
+        for name, extra in cases:
+            peak_big = _memory_peak_subprocess(
+                big_dirs, tmp_path / f"{name}-big.json", extra
+            )
+            peak_small = _memory_peak_subprocess(
+                small_dirs, tmp_path / f"{name}-small.json", extra
+            )
+            ratio = (peak_big - peak_small) * 1024 / disk_delta
+            limit = _MEMORY_GATE_LIMITS[name]
+            detail = (
+                f"{name} memory ratio {ratio:.3f} "
+                f"(peak_big={peak_big} kB, peak_small={peak_small} kB, "
+                f"disk_big={disk_big}, disk_small={disk_small}, "
+                f"torch={torch.__version__})"
+            )
+            with capsys.disabled():
+                print(detail, flush=True)
+            # Write 5 to /proc/self/clear_refs after imports so VmHWM drops to
+            # post-import RSS; otherwise the torch-import peak is both peaks
+            # and the ratio is 0. (peak_big - peak_small) / (disk_big -
+            # disk_small) then measures the extra data, not that constant.
+            assert ratio <= limit, (
+                f"{detail} > {limit} "
+                f"({rows_big * 2} vs {rows_small * 2} rows, two-shard preallocated load)"
+            )
+    except _PeakResetFailed as e:
+        pytest.skip(str(e))
 
 
 def _lbfgs_teacher_bundle(db, root: Path, tmp_path: Path) -> dict[str, Any]:
