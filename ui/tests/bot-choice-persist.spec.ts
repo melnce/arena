@@ -31,6 +31,9 @@ import {
   FORMER_SERVED_STRONG_SET11,
   FORMER_SERVED_MAX_SET11,
   FORMER_SERVED_CHEAT_SET11,
+  FORMER_SERVED_STRONG_V111,
+  FORMER_SERVED_MAX_V111,
+  FORMER_SERVED_CHEAT_V111,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
   STORED_SERVED_MAX,
@@ -103,6 +106,7 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: FORMER_SERVED_STRONG_ENDGAMES, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG_FEWER, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG_SET11, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V111, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_BESTOF, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_ROUNDS, fallback: fallbackTablet, want: servedMax },
@@ -114,11 +118,13 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: FORMER_SERVED_MAX_ENDGAMES, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_FEWER, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_SET11, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V111, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: FORMER_SERVED_CHEAT_OCUT, fallback: fallbackDesktop, want: servedCheat },
     { stored: FORMER_SERVED_CHEAT_V107, fallback: fallbackDesktop, want: servedCheat },
     { stored: FORMER_SERVED_CHEAT_V108, fallback: fallbackDesktop, want: servedCheat },
     { stored: FORMER_SERVED_CHEAT_SET11, fallback: fallbackDesktop, want: servedCheat },
+    { stored: FORMER_SERVED_CHEAT_V111, fallback: fallbackDesktop, want: servedCheat },
     { stored: SUNDAY_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: SUNDAY_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: "h0:nodes=999999999", fallback: fallbackDesktop, want: fallbackDesktop },
@@ -405,6 +411,34 @@ test.describe("desktop: former served spec", () => {
     await page.addInitScript((spec) => {
       localStorage.setItem("svwb.botPolicy", spec);
     }, FORMER_SERVED_CHEAT_SET11);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
+  });
+
+  test("former served Full strength (v111) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V111);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (v111) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V111);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served cheat (v111) → current DEFAULT_CHEAT", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_CHEAT_V111);
     await boot(page);
     await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
   });
