@@ -327,6 +327,17 @@ jobs:
         working-directory: ui
         run: npx playwright test
 
+      - name: Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-ui
+          path: |
+            ui/test-results/
+            ui/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
   py:
     runs-on: ubuntu-24.04
     # Push run of PR #122 (2026-10-07) measured 20 m 53 s.
