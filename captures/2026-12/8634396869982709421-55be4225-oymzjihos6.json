@@ -911,5 +911,873 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v111,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v6,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v7,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v7,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
+  "created": "2026-12-27T19:49:33.903Z",
+  "total": 8,
+  "better": [
+   7
+  ],
+  "mulligan": {
+   "at": 1,
+   "cost": 0.0027203490042634337,
+   "human": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "bot": [
+    false,
+    false,
+    false,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 3,
+    "after": null,
+    "cost": 0.029277736498359255,
+    "error": 0.010356731852279562,
+    "deals": 64,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10931110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "fuse": {
+       "host_pos": 1,
+       "partner_pos": [],
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "card": "10931310"
+       },
+       "player": "a"
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Obsessed Test Subject: Play"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Sephie, Maven Convict: Fuse → Miscalculated Experiment"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 10,
+    "after": null,
+    "cost": 0.02579167860942043,
+    "error": 0.01115256627307011,
+    "deals": 64,
+    "human": [
+     {
+      "fuse": {
+       "player": "a",
+       "host_pos": 1,
+       "partner_pos": []
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "card": "10833110"
+       }
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "fuse": {
+       "host_pos": 1,
+       "partner_pos": [],
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "card": "10931310"
+       },
+       "player": "a"
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Sephie, Maven Convict: Fuse → Tico, Mysterian Spellcrafter"
+    ],
+    "bot_text": [
+     "Sephie, Maven Convict: Fuse → Miscalculated Experiment"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 16,
+    "after": null,
+    "cost": 0,
+    "error": 0.01847740825764548,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10931310"
+      }
+     },
+     {
+      "fuse": {
+       "player": "a",
+       "host_pos": 1,
+       "partner_pos": []
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "card": "10031320"
+       }
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10932310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Miscalculated Experiment: Play",
+     "Sephie, Maven Convict: Fuse → Truth Summons",
+     "Obsessed Test Subject: Attack → Tico, Mysterian Spellcrafter",
+     "Obsessed Test Subject: Attack → the leader"
+    ],
+    "bot_text": [
+     "Humane Love: Play",
+     "Obsessed Test Subject: Attack → the leader",
+     "Obsessed Test Subject: Attack → Tico, Mysterian Spellcrafter"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 26,
+    "after": null,
+    "cost": 0,
+    "error": 0.017024719888987988,
+    "deals": 1024,
+    "human": [
+     {
+      "fuse": {
+       "player": "a",
+       "host_pos": 1,
+       "partner_pos": []
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "card": "10031320"
+       }
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10803310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10932110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Sephie, Maven Convict: Fuse → Truth Summons",
+     "Wills United: Play → Reanimate (2).",
+     "Obsessed Test Subject: Attack → Sammy & Marie, Flowers of Joy"
+    ],
+    "bot_text": [
+     "Enamored Researcher: Play",
+     "Obsessed Test Subject: Attack → Sammy & Marie, Flowers of Joy"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 38,
+    "after": null,
+    "cost": 0,
+    "error": 0.01924841381316706,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10932310"
+      }
+     },
+     {
+      "fuse": {
+       "player": "a",
+       "host_pos": 1,
+       "partner_pos": []
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "card": "10031320"
+       }
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10932310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "fuse": {
+       "host_pos": 1,
+       "partner_pos": [],
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "card": "10031320"
+       },
+       "player": "a"
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Humane Love: Play",
+     "Sephie, Maven Convict: Fuse → Truth Summons",
+     "Obsessed Test Subject: Attack → Snow Knight"
+    ],
+    "bot_text": [
+     "Humane Love: Play",
+     "Sephie, Maven Convict: Fuse → Truth Summons",
+     "Obsessed Test Subject: Attack → Snow Knight"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 47,
+    "after": null,
+    "cost": 0.1580263468230484,
+    "error": 0.026843900279553426,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11134110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10932110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "fuse": {
+       "host_pos": 0,
+       "partner_pos": [],
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "card": "11132120"
+       },
+       "player": "a"
+      }
+     },
+     {
+      "confirm": {
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bergent, Destructive Festival: Play",
+     "Obsessed Test Subject: Evolve",
+     "Obsessed Test Subject: Attack → the leader"
+    ],
+    "bot_text": [
+     "Enamored Researcher: Play",
+     "Sephie, Maven Convict: Fuse → Frozen Fae Owl",
+     "Obsessed Test Subject: Evolve",
+     "Obsessed Test Subject: Attack → the leader",
+     "Extra play point"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 61,
+    "after": null,
+    "cost": 0.47546265447606006,
+    "error": 0.05282597081801515,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10931110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 4
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10933310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10803310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10932110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10931110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 2
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 2,
+    "bot_luck": null,
+    "human_text": [
+     "Obsessed Test Subject: Play",
+     "Obsessed Test Subject: Attack → Phylene, Cleansing Revenant",
+     "Obsidian Raven: Play",
+     "Obsessed Test Subject: Attack → Guardian Golem"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Wills United: Play → Reanimate (2).",
+     "Enamored Researcher: Play",
+     "Obsessed Test Subject: Attack → Guardian Golem",
+     "Obsessed Test Subject: Play",
+     "Enamored Researcher: Evolve → Obsessed Test Subject",
+     "Obsessed Test Subject: Attack → Guardian Golem",
+     "Enamored Researcher: Attack → Guardian Golem",
+     "Obsessed Test Subject: Attack → Phylene, Cleansing Revenant",
+     "Obsessed Test Subject: Attack → Ginger, Disastrous Word"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 64,
+    "after": 63,
+    "cost": -0.03532605341976714,
+    "error": 0.015656384839779224,
+    "deals": 512,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Obsessed Test Subject: Attack → Guardian Golem"
+    ],
+    "bot_text": [
+     "Obsessed Test Subject: Super-evolve",
+     "Extra play point",
+     "Obsessed Test Subject: Attack → Guardian Golem"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 75,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10932110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10831310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10934110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "10803310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Enamored Researcher: Enhance",
+     "Enamored Researcher: Super-evolve → Obsessed Test Subject",
+     "Extra play point",
+     "Stormy Blast: Play → Snow Knight",
+     "Enamored Researcher: Attack → Snow Knight",
+     "Obsessed Test Subject: Attack → Ginger, Disastrous Word",
+     "Obsessed Test Subject: Attack → Tetra & Ladica, Forest BFFs"
+    ],
+    "bot_text": [
+     "Sephie, Maven Convict: Play",
+     "Extra play point",
+     "Sephie, Maven Convict: Super-evolve",
+     "Wills United: Play → Reanimate (2).",
+     "Sephie, Maven Convict: Attack → Snow Knight",
+     "Obsessed Test Subject: Attack → the leader"
+    ]
+   }
+  ]
  }
 }
