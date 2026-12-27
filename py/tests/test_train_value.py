@@ -648,9 +648,16 @@ def vm_rss() -> int:
     return 0
 
 rss0 = vm_rss()
+hwm0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 tv.main([{argv_py}])
-hwm = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-print((hwm - rss0) * 1024 / {disk_bytes})
+hwm1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+rss1 = vm_rss()
+# ru_maxrss never drops, so the torch-import peak stays in hwm1 even when
+# training never exceeded it. Count only what grew after import, or the live
+# RSS above post-import RSS (GHA has read (hwm-rss0)/disk as 1.547 and 1.613
+# against a 1.5 then 1.6 ceiling from that import peak).
+delta_kb = max(hwm1 - hwm0, rss1 - rss0, 0)
+print(delta_kb * 1024 / {disk_bytes})
 """
     proc = subprocess.run(
         [sys.executable, "-c", script],
@@ -676,8 +683,6 @@ def test_memory_gate(tmp_path: Path) -> None:
     for name, extra in cases:
         out = tmp_path / f"{name}.json"
         ratio = _memory_ratio_subprocess(data_dirs, disk_bytes, out, extra)
-        # ru_maxrss keeps the torch-import peak; VmRSS after import can sit a
-        # few percent below that, which on GHA has read 1.547 against 1.5.
         assert ratio <= 1.6, (
             f"{name} memory ratio {ratio:.3f} > 1.6 "
             f"(disk {disk_bytes} bytes, {rows_per_shard * 2} rows, two-shard preallocated load)"
