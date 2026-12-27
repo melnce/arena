@@ -51,6 +51,8 @@ def _replay(db, cap: dict[str, Any], n: int):
         cap["deckA"],
         cap["deckB"],
         cap.get("first") or "coin",
+        # Played and pinned before E56: Hark to the Night Song with five shadows paid six then.
+        boundary_deaths="as_recorded",
     )
     for step in cap["actions"][:n]:
         audit.apply_step(game, step)
