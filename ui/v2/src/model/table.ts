@@ -241,7 +241,8 @@ function seatView(
       const ref = handRef(seat, pos);
       const about = snap.hand[seat].find((h) => h.pos === pos);
       const playable = touch.play.has(ref);
-      const special = conditionGateMet(about?.gates) || (!!about?.form && about.form !== "normal");
+      const otherForm = !!about?.form && about.form !== "normal";
+      const special = otherForm || conditionGateMet(about?.gates);
       const cost = badgeCost(about, inst.cost);
       return {
         ref,
@@ -250,7 +251,8 @@ function seatView(
         name: inst.name,
         faceDown: handHidden,
         cost,
-        costTone: special ? "base" : tone(inst.base_cost - cost),
+        // Another form has a price of its own, neither better nor worse.
+        costTone: otherForm ? "base" : tone(inst.base_cost - cost),
         stats: statsOf(inst),
         spellboost:
           inst.spellboost_count >= 1 && cardHasSpellboost(inst, lookupText(inst.card).tags)
