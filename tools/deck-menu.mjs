@@ -40,9 +40,25 @@ const S11_LABELS = {
   "s11-dragon-discard": "Discard Dragon",
 };
 
-/** Visible menu name. S11 lists have no suffix; WGP lists keep " (WGP)". */
+const S11BOT_LABELS = {
+  "s11bot-portal-puppet-artifact": "Puppet Artifact Portal (bot)",
+  "s11bot-abyss-midrange": "Midrange Abyss (bot)",
+  "s11bot-portal-extinction": "Extinction Puppet Portal (bot)",
+  "s11bot-abyss-vania": "Vania Abyss (bot)",
+  "s11bot-forest-tempo": "Tempo Forest (bot)",
+  "s11bot-haven-bunny": "Bunny Haven (bot)",
+  "s11bot-sword-midrange": "Midrange Sword (bot)",
+  "s11bot-haven-verdilia": "Verdilia Haven (bot)",
+  "s11bot-sword-clue": "Clue Sword (bot)",
+  "s11bot-rune-test-subject": "Test Subject Rune (bot)",
+  "s11bot-dragon-aggro": "Aggro Dragon (bot)",
+  "s11bot-rune-spell": "Spell Rune (bot)",
+};
+
+/** Visible menu name. S11 lists have no suffix; bot and WGP lists keep their suffix. */
 export function menuLabel(id) {
   if (S11_LABELS[id]) return S11_LABELS[id];
+  if (S11BOT_LABELS[id]) return S11BOT_LABELS[id];
   const m = /^wgp-([a-z]+)-(.+)$/.exec(id);
   if (!m) return id;
   const classLabel = titleCase(m[1]);
@@ -94,26 +110,26 @@ export function s11Order(pools) {
   return list.map(String);
 }
 
+export function s11botOrder(pools) {
+  const list = pools && Array.isArray(pools.s11bot) ? pools.s11bot : [];
+  return list.map(String);
+}
+
 export function wgpOrder(pools) {
   const list = pools && Array.isArray(pools.wgp) ? pools.wgp : [];
   return list.map(String);
 }
 
-export function compareMenuOrder(a, b, s11, wgp) {
-  const ia = s11.indexOf(a);
-  const ib = s11.indexOf(b);
-  const aS = ia >= 0;
-  const bS = ib >= 0;
-  if (aS && bS) return ia - ib;
-  if (aS) return -1;
-  if (bS) return 1;
-  const ja = wgp.indexOf(a);
-  const jb = wgp.indexOf(b);
-  const aW = ja >= 0;
-  const bW = jb >= 0;
-  if (aW && bW) return ja - jb;
-  if (aW) return -1;
-  if (bW) return 1;
+export function compareMenuOrder(a, b, s11, s11bot, wgp) {
+  for (const tier of [s11, s11bot, wgp]) {
+    const ia = tier.indexOf(a);
+    const ib = tier.indexOf(b);
+    const aIn = ia >= 0;
+    const bIn = ib >= 0;
+    if (aIn && bIn) return ia - ib;
+    if (aIn) return -1;
+    if (bIn) return 1;
+  }
   if (a < b) return -1;
   if (a > b) return 1;
   return 0;
@@ -122,6 +138,7 @@ export function compareMenuOrder(a, b, s11, wgp) {
 export function buildMenuEntries({ decksDir, catalog, pools, sidecarStems }) {
   const skip = sidecarStems ?? new Set();
   const s11 = s11Order(pools);
+  const s11bot = s11botOrder(pools);
   const wgp = wgpOrder(pools);
   const files = fs
     .readdirSync(decksDir)
@@ -140,6 +157,6 @@ export function buildMenuEntries({ decksDir, catalog, pools, sidecarStems }) {
       category: "deck",
     });
   }
-  legal.sort((a, b) => compareMenuOrder(a.id, b.id, s11, wgp));
+  legal.sort((a, b) => compareMenuOrder(a.id, b.id, s11, s11bot, wgp));
   return legal;
 }

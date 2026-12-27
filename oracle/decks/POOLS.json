@@ -68,6 +68,20 @@
     "s11-rune-earth",
     "s11-dragon-discard"
   ],
+  "s11bot": [
+    "s11bot-portal-puppet-artifact",
+    "s11bot-abyss-midrange",
+    "s11bot-portal-extinction",
+    "s11bot-abyss-vania",
+    "s11bot-forest-tempo",
+    "s11bot-haven-bunny",
+    "s11bot-sword-midrange",
+    "s11bot-haven-verdilia",
+    "s11bot-sword-clue",
+    "s11bot-rune-test-subject",
+    "s11bot-dragon-aggro",
+    "s11bot-rune-spell"
+  ],
   "wgp": [
     "wgp-forest-combo",
     "wgp-rune-test-subject",

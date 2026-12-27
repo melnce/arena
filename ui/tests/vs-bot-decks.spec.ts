@@ -104,6 +104,21 @@ const S11_MENU = [
   { id: "s11-dragon-discard", label: "Discard Dragon" },
 ] as const;
 
+const S11BOT_MENU = [
+  { id: "s11bot-portal-puppet-artifact", label: "Puppet Artifact Portal (bot)" },
+  { id: "s11bot-abyss-midrange", label: "Midrange Abyss (bot)" },
+  { id: "s11bot-portal-extinction", label: "Extinction Puppet Portal (bot)" },
+  { id: "s11bot-abyss-vania", label: "Vania Abyss (bot)" },
+  { id: "s11bot-forest-tempo", label: "Tempo Forest (bot)" },
+  { id: "s11bot-haven-bunny", label: "Bunny Haven (bot)" },
+  { id: "s11bot-sword-midrange", label: "Midrange Sword (bot)" },
+  { id: "s11bot-haven-verdilia", label: "Verdilia Haven (bot)" },
+  { id: "s11bot-sword-clue", label: "Clue Sword (bot)" },
+  { id: "s11bot-rune-test-subject", label: "Test Subject Rune (bot)" },
+  { id: "s11bot-dragon-aggro", label: "Aggro Dragon (bot)" },
+  { id: "s11bot-rune-spell", label: "Spell Rune (bot)" },
+] as const;
+
 const WGP_MENU = [
   { id: "wgp-haven-bunny", label: "Bunny Haven (WGP)" },
 ] as const;
@@ -115,13 +130,13 @@ const OTHER_LEGAL_MENU = [
   { id: "meta-dragon-aggro", label: "meta-dragon-aggro" },
 ] as const;
 
-const EXPECTED_MENU = [...S11_MENU, ...WGP_MENU, ...OTHER_LEGAL_MENU];
+const EXPECTED_MENU = [...S11_MENU, ...S11BOT_MENU, ...WGP_MENU, ...OTHER_LEGAL_MENU];
 
-test("s11 lists are 40 cards, Rotation-legal, at most 3 copies", () => {
+test("s11 and s11bot lists are 40 cards, Rotation-legal, at most 3 copies", () => {
   const catalog = JSON.parse(
     fs.readFileSync(path.join(repo, "cards/official/catalog.json"), "utf8"),
   ) as Record<string, { name?: string; rotation?: boolean }>;
-  for (const { id } of S11_MENU) {
+  for (const { id } of [...S11_MENU, ...S11BOT_MENU]) {
     const raw = loadDeckStem(id);
     expect(Object.keys(raw), id).toEqual([...Object.keys(raw)].sort());
     let total = 0;
@@ -143,7 +158,7 @@ test("s11 lists are 40 cards, Rotation-legal, at most 3 copies", () => {
   }
 });
 
-test("deck menu lists only Rotation-legal decks, s11 then WGP, and omits sidecars", async ({
+test("deck menu lists only Rotation-legal decks, s11 then s11bot then WGP, and omits sidecars", async ({
   page,
 }) => {
   await boot(page);

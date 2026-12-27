@@ -16,7 +16,7 @@ These decks are **not** in the `all` pool (that set is frozen for engine identit
 
 **Mulligan:** there is no fitted `h0-mullcards-v1` table for these fingerprints — lookup returns `None` and the bot uses search alone during mulligan. That is intentional.
 
-Refresh `meta` with `py/meta_decks.py` without removing `pro-*`, `wgp-*`, or `s11-*` files; the script preserves the `pro`, `wgp`, and `s11` pools in `POOLS.json`.
+Refresh `meta` with `py/meta_decks.py` without removing `pro-*`, `wgp-*`, `s11-*`, or `s11bot-*` files; the script preserves the `pro`, `wgp`, `s11`, and `s11bot` pools in `POOLS.json`.
 
 ## `wgp` pool (World Grand Prix 2026)
 
@@ -47,7 +47,7 @@ The site deck menu only offers Rotation-legal lists. After set 5 left Rotation, 
 
 Twenty-four public lists from the official deck portal after the 2026-12-24 release (collected 2026-12-24 to 2026-12-26), one typical list for each deck type that is played now. These decks are **not** in the `all` pool.
 
-The site menu is pool `s11` first (labels below, no suffix), then remaining Rotation-legal `wgp` lists, then the rest as today. The default deck for both players is the first menu entry (`s11-sword-enhance`).
+The site menu is pool `s11` first (labels below, no suffix), then pool `s11bot` (labels below, `(bot)` suffix), then remaining Rotation-legal `wgp` lists, then the rest as today. The default deck for both players is the first menu entry (`s11-sword-enhance`).
 
 | file | label | share of the published lists |
 |------|-------|------------------------------|
@@ -75,3 +75,22 @@ The site menu is pool `s11` first (labels below, no suffix), then remaining Rota
 | `s11-sword-rally` | Rally Sword | 0.8 % |
 | `s11-rune-earth` | Earth Rune | 0.8 % |
 | `s11-dragon-discard` | Discard Dragon | 0.6 % |
+
+## `s11bot` pool (found by the bot, set 11)
+
+Twelve lists from the bot's own deck search on **2026-12-27**: a model of the strength of all lists of a class, learned from practice games, that goes uphill card by card; the winners were played by a stronger bot on the same deals against the best published list of their type. They are a snapshot of the first days of the set. These decks are **not** in the `all` pool.
+
+| file | label | points better than the best published list of its type (bot against bot) | official deck link |
+|------|-------|-----------------------------------------------------------------------------|-------------------|
+| `s11bot-portal-puppet-artifact` | Puppet Artifact Portal (bot) | +3 | https://shadowverse-wb.com/en/deck/detail/?hash=1.7.cQnG.ejlM.ejlM.ejlM.f5jk.f5jk.f5jk.f5wE.f5wE.f69s.f69s.f69s.f6C-.f6PU.f6PU.f6PU.f6Pe.f6Pe.f6Pe.fUp-.fUp-.fUp-.fUq8.fUq8.fUq8.ftEe.ftEe.ftEe.gEzE.gF9u.gF9u.gdKc.gdaE.gddM.gddM.gddM.gdps.ge3U.ge3U.ge3U |
+| `s11bot-abyss-midrange` | Midrange Abyss (bot) | +4 | https://shadowverse-wb.com/en/deck/detail/?hash=1.5.f0oG.f11k.f11k.f11k.f1KU.f1KU.f1KU.f1W-.f1W-.f1W-.f1X8.f1X8.f1X8.fPCm.fPCm.fPCm.fPxU.fPxU.fPxU.fndG.fndG.fnsk.fnsk.fnsk.foL-.foL-.foL-.foM8.foM8.foM8.f-3-.gAme.gAme.gAme.gYxM.gZA-.gZA-.gZB8.gZB8.gZB8 |
+| `s11bot-portal-extinction` | Extinction Puppet Portal (bot) | +6 | https://shadowverse-wb.com/en/deck/detail/?hash=1.7.cQnG.cQnG.cQnG.cR2I.cR2I.cR2I.ejYs.ejlM.ejlM.fDkE.fUp-.fUp-.fUp-.fUq8.fUq8.fUq8.fslO.fslO.ftEe.ftEe.ftEe.gEw6.gF9k.gF9k.gF9k.gFCs.gFCs.gFCs.gFSU.gFe-.gdaE.gdaE.gdaE.gddM.gddM.gddM.gdps.ge3U.ge3U.ge3U |
+| `s11bot-abyss-vania` | Vania Abyss (bot) | +2 | https://shadowverse-wb.com/en/deck/detail/?hash=1.5.eegM.f11k.f1KU.f1KU.f1KU.f1W-.f1W-.f1W-.f1X8.f1X8.f1X8.fPCm.fPCm.fPCm.fPxU.fPxU.fo6M.foM8.foM8.foM8.f-3-.f-3-.f-3-.gAme.gAme.gAme.gYS6.gYVE.gYVE.gYxM.gYxM.gYxM.gY-U.gY-U.gZA-.gZA-.gZA-.gZB8.gZB8.gZB8 |
+| `s11bot-forest-tempo` | Tempo Forest (bot) | +2 | https://shadowverse-wb.com/en/deck/detail/?hash=1.1.eVLU.eqqU.et1G.et1G.et1G.fGAU.fGAU.fGAU.fGAe.fGAe.fGAe.fds6.fds6.fe5k.fea-.fea-.fea-.g0WE.g0WE.g0WE.g0ZM.g0ZM.g0_U.g0_U.g0_U.gOh6.gOh6.gOh6.gOwu.gOwu.gOwu.gPAM.gPAM.gPAM.gPP-.gPP-.gPP-.gPQ8.gPQ8.gPQ8 |
+| `s11bot-haven-bunny` | Bunny Haven (bot) | +7 | https://shadowverse-wb.com/en/deck/detail/?hash=1.6.cOMQ.cOc2.f3lA.fRes.fRes.fRes.fS86.fS9g.fSNk.fSNk.fSNk.fSNu.fSNu.fSNu.fq4w.fqJ8.fqJ8.fqJ8.fqoE.fqoE.fqoE.f-3-.f-3-.f-3-.gCjU.gCjU.gCmc.gCmc.gCmc.gCz6.gCz6.gCz6.gD0E.gDCk.gDCk.gDCk.gbNc.gbNc.gbNc.gbQk |
+| `s11bot-sword-midrange` | Midrange Sword (bot) | +7 | https://shadowverse-wb.com/en/deck/detail/?hash=1.2.cEZs.cEZs.cEZs.eXnk.eXnk.eXnk.eXnu.eXnu.evTW.evTW.evi-.evi-.evi-.evyc.ewCE.ewCE.ewCE.ewCO.ewCO.ewCO.fIAc.fIck.fIck.fIck.fIcu.fIcu.fIcu.gRM-.gRM-.gRM-.gRN8.gRN8.gRcc.gRcc.gRfk.gRfk.gRsE.gRsE.gRsO.gRsO |
+| `s11bot-haven-verdilia` | Verdilia Haven (bot) | +6 | https://shadowverse-wb.com/en/deck/detail/?hash=1.6.erJu.f3lA.f3lA.fDkO.fDkO.fRes.fRes.fRes.fS9g.fS9g.fSNk.fSNk.fSNk.fSNu.fSNu.fSNu.fq4w.fq4w.fq4w.fqJ8.fqM6.fqM6.fqM6.fqYc.fqaA.fqoE.fqoE.fqoE.gCjU.gCmc.gCmc.gCz6.gCz6.gCz6.gD0E.gDCk.gbNc.gbNc.gbNc.gbQk |
+| `s11bot-sword-clue` | Clue Sword (bot) | +4 | https://shadowverse-wb.com/en/deck/detail/?hash=1.2.cEZs.cEZs.cEZs.eXnk.eXnk.eXnk.eXnu.eXnu.evTW.evi-.evi-.ewCE.ewCE.ewCE.ewCO.ewCO.ewCO.fDkE.fDkE.fHts.fIck.fIck.fIck.f-LA.g2is.g2is.g2is.g2yU.g2yU.g2yU.g3C6.g3C6.g3C6.g3FE.g3FE.g3Rk.g3Rk.g3Rk.gRfk.gRsO |
+| `s11bot-rune-test-subject` | Test Subject Rune (bot) | +4 | https://shadowverse-wb.com/en/deck/detail/?hash=1.3.cH3E.fDXk.fDXk.fDXk.fKNE.fKNE.fKNE.fKZk.fKZk.fKpM.fKpM.fKpM.fKsU.fKsU.fL2-.fikc.fikc.fikc.fink.fink.fi-E.fi-E.fi-E.fj1M.fj1M.fj1M.fjDs.fjDs.fjDs.fjG-.fjG-.fjG-.fjTU.fjTU.fjTU.gTck.gTck.gTck.gTpO.gUIU |
+| `s11bot-dragon-aggro` | Aggro Dragon (bot) | +6 | https://shadowverse-wb.com/en/deck/detail/?hash=1.4.cJSM.ecgE.ecgE.ecgE.ecgO.fDE-.flAs.flAs.flAs.flD-.flD-.flD-.flQU.flQU.flQU.flg6.flg6.flg6.fljE.fljE.fljE.flvk.flvk.flvk.flvu.g7bM.g7bM.g7bM.g7r8.g7r8.g7r8.g8KO.g8KO.g8KO.gMk6.gMk6.gMnE.gWku.gWku.gWku |
+| `s11bot-rune-spell` | Spell Rune (bot) | +5 | https://shadowverse-wb.com/en/deck/detail/?hash=1.3.cH3E.cH3E.cH3E.eZYE.eZYE.fKK6.fKK6.fKK6.fKNE.fKNE.fKNE.fKZk.fKZk.fKZk.fKpM.fKpM.fKpM.fKsU.fKsU.fKsU.fL2-.fL2-.fL2-.fL38.fL38.fjTe.fjTe.fjTe.gTck.gTck.gTck.gTpO.gTpO.gTpO.gU5-.gU5-.gUIU.gUIe.gUIe.gUIe |
