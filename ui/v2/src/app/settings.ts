@@ -33,6 +33,8 @@ export type Settings = {
   watchB: string;
   watchSpeed: number;
   hideBotHand: boolean;
+  /** The bot's hand lies open when a match is looked through again. */
+  replayBotHand: boolean;
   flipToActive: boolean;
   animations: Animations;
   damageNumbers: boolean;
@@ -105,6 +107,7 @@ const PERSIST: { [K in keyof Settings]: [key: string, write: (value: Settings[K]
   watchB: ["arena2.watchB", storableBot],
   watchSpeed: ["svwb.watchSpeed", String],
   hideBotHand: ["arena2.hideBotHand", flag],
+  replayBotHand: ["arena2.replayBotHand", flag],
   flipToActive: ["svwb.activeOnBottom", flag],
   animations: ["arena2.animations", String],
   damageNumbers: ["svwb.floatingCombatText", flag],
@@ -128,6 +131,7 @@ export function createSettings(): Store<Settings> & { change(patch: Partial<Sett
     watchB: storedBot("arena2.watchB", "h0", custom),
     watchSpeed: speed >= 1 && speed <= 20 ? speed : 5,
     hideBotHand: bool("arena2.hideBotHand", true),
+    replayBotHand: bool("arena2.replayBotHand", true),
     flipToActive: bool("svwb.activeOnBottom", false),
     animations: oneOf(
       readKey("arena2.animations"),

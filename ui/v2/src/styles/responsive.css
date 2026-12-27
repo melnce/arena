@@ -25,6 +25,25 @@
   .crest b {
     bottom: -6px;
   }
+  /* The line through a match has its turns too. */
+  .tools-turn {
+    display: none;
+  }
+}
+
+/* The match history on an upright phone: how a match went above its two decks. */
+@media (max-width: 600px) {
+  .past {
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: 8px;
+  }
+  .past-ending,
+  .past-facts {
+    grid-row: 1;
+  }
+  .past-deck {
+    min-height: 40px;
+  }
 }
 
 /* The review on an upright phone: each decision above what you and the bot did, not beside it. */
@@ -137,13 +156,24 @@
     --card-h: calc(20 * var(--u));
     --card-w: calc(var(--card-h) * 0.7715);
   }
+  [data-replay][data-hands="open"] {
+    --piece-h: calc(16.4 * var(--u));
+    --piece-w: calc(var(--piece-h) / 1.22);
+  }
+  [data-replay] .field[data-side="top"] {
+    align-self: end;
+  }
+  [data-replay] .field[data-side="bottom"] {
+    align-self: start;
+  }
   .table {
-    --split: calc(50% - 12.75 * var(--u));
+    --split: calc(50% - 12.75 * var(--u) - var(--line, 0px) / 2);
+    --between: calc(36 * var(--u));
     --under-menu: calc(10.2 * var(--u));
     grid-template-columns: minmax(0, 1fr);
   }
   .table[data-hands="open"] {
-    --split: calc(50% + 0.45 * var(--u) + var(--under-menu) / 2);
+    --split: calc(50% + 0.45 * var(--u) + var(--under-menu) / 2 - var(--line, 0px) / 2);
   }
   /* Two open hands: the far one starts below the menu. */
   .table[data-hands="open"] .middle {
@@ -159,7 +189,7 @@
     gap: calc(1.4 * var(--u));
   }
   .seam {
-    height: calc(36 * var(--u));
+    height: var(--between);
   }
   .floor-light {
     inset: 0 -100%;
@@ -265,6 +295,10 @@
 @media (max-aspect-ratio: 1/1) and (max-width: 600px) {
   .table {
     --under-menu: 50px;
+    --between: 158px;
+  }
+  [data-replay] {
+    --between: max(158px, calc(40 * var(--u)));
   }
   .crest {
     width: calc(5.4 * var(--u));
@@ -289,6 +323,18 @@
   .corner[data-side="bottom"] .crests {
     grid-area: 1 / 2;
   }
+  /* Against the bot, the far leader stands beside the menu, and the way back is among the tools. */
+  .table[data-hands="closed"] .menu .button {
+    display: none;
+  }
+  .table[data-hands="closed"] .tools-back {
+    display: grid;
+  }
+  .table--setup .menu .button {
+    position: fixed;
+    right: var(--edge-gap);
+    bottom: var(--edge-gap);
+  }
   /* Beside the settings button. */
   .setup > .segmented {
     inset-inline: 52px 6px;
@@ -308,13 +354,16 @@
   .hand[data-hidden] {
     top: 52px;
   }
-  .seam {
-    height: 158px;
-  }
   .dial {
     --dial: 104px;
   }
   .tools {
     --gap: 4px;
+  }
+  .tools-row {
+    display: contents;
+  }
+  .tools {
+    grid-template-columns: auto auto;
   }
 }

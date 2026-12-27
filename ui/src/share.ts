@@ -1,4 +1,4 @@
-import type { Mode } from "./types.ts";
+import type { Mode, SessionConfig } from "./types.ts";
 
 export type ShareParams = {
   seed?: string;
@@ -27,7 +27,7 @@ export function writeShareParams(params: {
   seed: string;
   deckA: string;
   deckB: string;
-  mode: Mode;
+  mode: SessionConfig["mode"];
 }): void {
   if (typeof window === "undefined" || typeof history === "undefined") return;
   const url = new URL(window.location.href);

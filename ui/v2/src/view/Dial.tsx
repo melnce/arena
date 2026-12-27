@@ -8,6 +8,7 @@ import { useStore } from "../lib/store.ts";
 import type { SeatView, TableView } from "../model/table.ts";
 import { useApp } from "./context.ts";
 import { Icon } from "./glyphs.tsx";
+import { ReplayButton } from "./Replay.tsx";
 
 const BEADS = 10;
 
@@ -16,7 +17,7 @@ export function Dial({ table }: { table: TableView }) {
   const skipTo = useStore(playback.state, (s) => s.skipTo);
   const endTurn = useStore(shown, (s) => s.touch?.endTurn ?? null);
   const idle = useStore(shown, ({ touch: t }) => !!t && t.play.size + t.fuse.size + t.engage.size + t.aim.size === 0);
-  const watching = useStore(shown, (s) => s.session?.cfg.mode === "watch");
+  const mode = useStore(shown, (s) => s.session?.cfg.mode);
   const { top, bottom } = table;
   const active = bottom.active ? "bottom" : top.active ? "top" : "none";
   return (
@@ -30,8 +31,10 @@ export function Dial({ table }: { table: TableView }) {
           <Beads seat={top} from={-1} />
           <Beads seat={bottom} from={1} />
         </svg>
-        {watching ? (
+        {mode === "watch" ? (
           <WatchButton />
+        ) : mode === "replay" ? (
+          <ReplayButton table={table} />
         ) : skipTo ? (
           <button key="skip" type="button" class="dial-button" data-skip onClick={() => playback.finish()}>
             <span class="dial-label">Skip</span>
@@ -103,7 +106,7 @@ function WatchButton() {
       type="button"
       class="dial-button"
       disabled={over}
-      onClick={() => (playing ? match.pauseWatch() : match.playWatch())}
+      onClick={() => match.playOrPause()}
     >
       <Icon name={playing ? "pause" : "play"} />
       <span class="dial-label">{over ? "Match over" : playing ? "Pause" : "Play"}</span>

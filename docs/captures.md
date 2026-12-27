@@ -33,7 +33,11 @@ Browser captures add `source: "browser"`, `session_id`, `bot_meta` (per bot ply:
 `device`. Bot steps may carry `bot_value` on the action object when the server
 returned a root value. Other fields align with the local server: `policy`,
 `strong` (the UI build’s `__SERVED_STRONG__`), `engine`, `humanSide`, `winner`,
-`final`, timestamps, and the action log.
+`final`, timestamps, and the action log. Since 28 December 2026 there are also `deckAId` and `deckBId`, the ids of
+the lists in the deck menu.
+
+The device keeps the latest 3,000 matches. They are also the match history of the client (`docs/ui-v2.md`). A line
+that is tried out from a match of the history is not a match and is not recorded.
 
 ## The review of a match
 
@@ -84,6 +88,12 @@ Environment variables (Vercel project settings):
 | `ARENA_CAPTURE_BRANCH` | Default `captures` |
 
 Missing key or token → `503`. Wrong key → `401`.
+
+`GET /api/capture` is the way back, with the same key. Alone it answers `{"names": ["2026-12/<game_id>-<session_id>", …]}`
+with every match on the branch (GitHub lists up to 1,000 files of a month). With `?name=…`, up to 25 times, it
+answers `{"matches": […]}`. When the match history is opened, the client asks for the names and then for the matches
+this device does not have, 20 at a time (`fetchOtherMatches` in `ui/src/captures.ts`). A match that is already there is
+not asked for again, so a review made on another device later does not come over.
 
 ## Putting the upload key on a device
 

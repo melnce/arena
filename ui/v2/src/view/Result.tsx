@@ -2,14 +2,15 @@
 import { useState } from "preact/hooks";
 import { useStore } from "../lib/store.ts";
 import type { Outcome } from "../model/table.ts";
+import { reviewMatch, watchReplay } from "../app/replay.ts";
 import { useApp } from "./context.ts";
-import { BackToReview } from "./Review.tsx";
+import { BackToMatch } from "./Review.tsx";
 
 export function Result({ outcome }: { outcome: Outcome }) {
   const app = useApp();
-  const { match, shown, review } = app;
+  const { match, shown } = app;
   const [open, setOpen] = useState(true);
-  const replaying = useStore(shown, (s) => s.replaying);
+  const behind = useStore(shown, (s) => s.behind);
   const vsBot = match.session?.cfg.mode === "vs-bot";
   if (!open) {
     return (
@@ -24,8 +25,8 @@ export function Result({ outcome }: { outcome: Outcome }) {
         <h1>{outcome.title}</h1>
         <p>{outcome.reason}</p>
         <div class="dialog-actions">
-          {replaying ? (
-            <BackToReview look="button--go button--large" />
+          {behind ? (
+            <BackToMatch look="button--go button--large" />
           ) : (
             <>
               <button type="button" class="button button--go button--large" onClick={() => match.rematch(false)}>
@@ -36,19 +37,20 @@ export function Result({ outcome }: { outcome: Outcome }) {
               </button>
             </>
           )}
-          {vsBot && (
-            <button
-              type="button"
-              class="button"
-              onClick={() => match.session && void review.open(match.session).catch((e) => app.toast(String(e)))}
-            >
-              Review my turns
-            </button>
+          {vsBot && !behind && (
+            <>
+              <button type="button" class="button" onClick={() => reviewMatch(app)}>
+                Review my turns
+              </button>
+              <button type="button" class="button" onClick={() => void watchReplay(app)}>
+                Watch replay
+              </button>
+            </>
           )}
           <button type="button" class="button" onClick={() => setOpen(false)}>
             See the table
           </button>
-          {!replaying && (
+          {!behind && (
             <button type="button" class="button" onClick={() => match.leave()}>
               Change decks
             </button>

@@ -10,23 +10,28 @@ import {
   resetPlansDriver,
 } from "../../../src/bot-client.ts";
 import {
+  captureSessionId,
   onGameEnd,
   onSessionStart,
   setCaptureSessionRef,
   storeCaptureFromSession,
+  type CaptureReview,
 } from "../../../src/captures.ts";
 import * as legal from "../../../src/legal.ts";
 import { endMaxBotTurn, resetMaxTurnGuard } from "../../../src/max-turn-guard.ts";
 import {
   applyAction,
   botStep,
+  branchOff,
   canRedo,
   canUndo,
   createSession,
   disposeSession,
+  goTo,
   isHumanActing,
   redo,
   replayPosition,
+  replaySession,
   rerollCheckpoint,
   restoreCheckpoint,
   setCheckpoint,
@@ -51,12 +56,15 @@ import { askingCard, type Named } from "../model/moves.ts";
 import type { Ref } from "../model/refs.ts";
 import { otherSeat } from "../model/refs.ts";
 import { takeSnapshot, type Snapshot } from "../model/snapshot.ts";
+import { turnsOf, type TurnSpan } from "../model/turns.ts";
 import { botSource, takeBotStep } from "./bot-step.ts";
 import { deckById, describeCards, type Deck } from "./decks.ts";
 import { LOCAL_SERVER, LocalServer } from "./local-server.ts";
 import type { SettingsStore } from "./settings.ts";
 
 const MAX_BOT_ACTIONS = 80;
+/** Between two moves of a match that is played back. */
+const REPLAY_BEAT_MS = 350;
 
 /**
  * The moves that led from the state before to this one, and how they came about: made here just now, made
@@ -66,6 +74,18 @@ export type Via = { steps: HistStep[]; pace: "own" | "bot" | "watch" | "again" }
 
 /** Whoever looks on. The bot's moves come one at a time for them, and the chime waits until they have seen all. */
 export type Audience = { beat(): Promise<void>; caughtUp(): Promise<void> };
+
+/** A match against the bot as it was played. */
+export type Played = {
+  /** Its session in the game record. Null: it is not in there. */
+  id: string | null;
+  cfg: SessionConfig;
+  actions: LogStep[];
+  /** It went on, but under rules that the engine does not know any more. */
+  cutShort?: boolean;
+  /** What is known of it from an earlier review. */
+  review?: CaptureReview;
+};
 
 export type MatchState = {
   session: Session | null;
@@ -86,8 +106,10 @@ export type MatchState = {
   canUndo: boolean;
   canRedo: boolean;
   checkpoint: { turn: number; rerolls: number } | null;
-  /** A turn of a finished match is being played again; the match waits for `backToMatch`. */
-  replaying: boolean;
+  /** A match that is over and is looked through again. */
+  replay: { turns: TurnSpan[]; cutShort: boolean } | null;
+  /** What is on the table came out of a match that is over, and which waits for `backToMatch`. */
+  behind: "review" | "replay" | null;
   /** Bumped on every change, including ones inside the session object. */
   revision: number;
 };
@@ -111,8 +133,12 @@ export class Match {
   onError: (message: string) => void = () => {};
   audience: Audience = { beat: () => wait(0), caughtUp: () => wait(0) };
 
-  /** The finished match behind a replayed turn. */
+  /** The match that is over, behind a turn of it that is played again or another line that is tried. */
   private waiting: Session | null = null;
+  /** The match that is looked through. */
+  private replayed: Played | null = null;
+  /** Set while a replay goes on by itself. */
+  private playing: object | null = null;
   private readonly settings: SettingsStore;
   private botLoop: Session | null = null;
   private reported: Session | null = null;
@@ -135,13 +161,22 @@ export class Match {
       canUndo: false,
       canRedo: false,
       checkpoint: null,
-      replaying: false,
+      replay: null,
+      behind: null,
       revision: 0,
     });
   }
 
   get session(): Session | null {
     return this.state.get().session;
+  }
+
+  /** The match against the bot that is on the table, all of it. */
+  get played(): Played | null {
+    const { session } = this;
+    if (session?.cfg.mode === "replay") return this.replayed;
+    if (session?.cfg.mode !== "vs-bot") return null;
+    return { id: captureSessionId(), cfg: session.cfg, actions: session.actions.slice() };
   }
 
   // --- starting -----------------------------------------------------------
@@ -187,16 +222,9 @@ export class Match {
   }
 
   start(cfg: SessionConfig): void {
-    resetBotWorkerGameState();
-    resetMaxTurnGuard();
-    this.server.gameError = null;
+    this.callBot(cfg);
     onSessionStart(cfg, this.session);
     this.adopt(createSession(cfg));
-    if (cfg.mode === "vs-bot") {
-      // The PC server may have been started since the last match.
-      void this.server.probe();
-      if (/^h0(:|$)/.test(cfg.policyA) && botWorkerEnabled()) prewarmBotWorker();
-    }
     writeShareParams({
       seed: cfg.seed.toString(),
       deckA: cfg.deckAId,
@@ -205,6 +233,16 @@ export class Match {
     });
     if (cfg.mode === "watch") this.playWatch();
     void this.runBots();
+  }
+
+  private callBot({ mode, policyA }: SessionConfig): void {
+    resetBotWorkerGameState();
+    resetMaxTurnGuard();
+    this.server.gameError = null;
+    if (mode !== "vs-bot") return;
+    // The PC server may have been started since the last match.
+    void this.server.probe();
+    if (/^h0(:|$)/.test(policyA) && botWorkerEnabled()) prewarmBotWorker();
   }
 
   /** Opens a saved position; both sides are then yours to play. */
@@ -222,7 +260,37 @@ export class Match {
     return warning ?? null;
   }
 
-  /** From the replayed turn back to the finished match, as it was left. */
+  /** Puts a match that is over on the table to look through it, from the opening hands on. */
+  replay(played: Played): void {
+    const hideBotHand = !this.settings.get().replayBotHand;
+    const session = replaySession({ ...played.cfg, hideBotHand }, played.actions);
+    this.keepUnfinished();
+    this.replayed = played;
+    this.adopt(session);
+  }
+
+  /** Plays on from here in another way, against the bot of the settings. What was played waits behind it. */
+  takeOver(): void {
+    const match = this.session;
+    if (match?.cfg.mode !== "replay") return;
+    const { bot } = this.settings.get();
+    const branch = branchOff(match, { mode: "vs-bot", policyA: bot, policyB: bot, unrecorded: true });
+    this.callBot(branch.cfg);
+    this.adopt(branch, match);
+    this.swapAsPlayed(branch);
+    void this.runBots();
+  }
+
+  /** While a match is looked through. */
+  showBotHand(open: boolean): void {
+    const { session } = this;
+    if (session?.cfg.mode !== "replay") return;
+    this.settings.change({ replayBotHand: open });
+    session.cfg.hideBotHand = !open;
+    this.refresh();
+  }
+
+  /** From a turn or a line of it back to the match that is over, as it was left. */
   backToMatch(): void {
     if (this.waiting) this.adopt(this.waiting);
   }
@@ -244,6 +312,7 @@ export class Match {
     this.waiting = waiting;
     this.botLoop = null;
     this.reported = null;
+    this.playing = null;
     clearTimeout(this.watchTimer);
     setCaptureSessionRef(session);
     this.state.set({
@@ -251,7 +320,11 @@ export class Match {
       aiming: null,
       thinkingSince: null,
       watchPlaying: false,
-      replaying: waiting != null,
+      replay:
+        session?.cfg.mode === "replay"
+          ? { turns: turnsOf(everyStep(session)), cutShort: !!this.replayed!.cutShort }
+          : null,
+      behind: waiting && (waiting.cfg.mode === "replay" ? "replay" : "review"),
       decks: session && {
         a: describeCards(session.cfg.deckAId, session.cfg.deckA),
         b: describeCards(session.cfg.deckBId, session.cfg.deckB),
@@ -314,11 +387,7 @@ export class Match {
     try {
       applyAction(s, action);
       this.applied("own");
-      const botSwap = this.botSwapInReplay(s);
-      if (botSwap) {
-        applyAction(s, botSwap);
-        this.applied("own");
-      }
+      this.swapAsPlayed(s);
     } catch (err) {
       this.onError(err instanceof Error ? err.message : String(err));
       return;
@@ -353,7 +422,7 @@ export class Match {
     s.suppressFloater = false;
     this.state.set({ aiming: null });
     this.refresh({ steps: s.past.slice(-1), pace });
-    if (s.cfg.mode === "vs-bot" && s.game.phase() === "terminal") {
+    if (s.cfg.mode === "vs-bot" && !s.cfg.unrecorded && s.game.phase() === "terminal") {
       this.reportToServer(s);
       onGameEnd(s);
     }
@@ -381,20 +450,32 @@ export class Match {
 
   undo(): void {
     if (!this.state.get().canUndo) return;
-    this.moveInHistory((s) => undo(s) && (!this.botSwapInReplay(s) || undo(s) || !redo(s)));
+    this.moveInHistory((s) => undo(s) && (!this.botSwap(s) || undo(s) || !redo(s)));
   }
 
   /** The moves are shown again, so one step back and one on tells what just happened. */
   redo(): void {
-    this.moveInHistory((s) => redo(s) && (!this.botSwapInReplay(s) || redo(s)), true);
+    this.moveInHistory((s) => redo(s) && (!this.botSwap(s) || redo(s)), true);
   }
 
-  /** Playing your opening hand again, you are not asked for the bot's: its swap stays as it was. */
-  private botSwapInReplay(s: Session): NeutralAction | null {
+  /** In a replay, to the position after this many steps of the match. */
+  goTo(at: number): void {
+    this.moveInHistory((s) => goTo(s, at));
+  }
+
+  /** Your opening hand can be played again, but the bot's swap stays as it was. This is it, if it comes next. */
+  private botSwap(s: Session): NeutralAction | null {
     const match = this.waiting;
     if (!match || s.game.phase() !== "mulligan" || s.game.acting() === match.cfg.humanSide) return null;
-    const theirs = match.actions.find((a) => "mulligan" in a && a.mulligan.player !== match.cfg.humanSide);
-    return (theirs as NeutralAction | undefined) ?? null;
+    const swaps = everyStep(match).map(({ action }) => action).filter((a) => "mulligan" in a);
+    return swaps.find((a) => a.mulligan.player !== match.cfg.humanSide) ?? null;
+  }
+
+  private swapAsPlayed(s: Session): void {
+    const swap = this.botSwap(s);
+    if (!swap) return;
+    applyAction(s, swap, { human: false });
+    this.applied("own");
   }
 
   setCheckpoint(): void {
@@ -466,14 +547,36 @@ export class Match {
   // --- watching -----------------------------------------------------------
 
   playWatch(): void {
-    if (this.session?.cfg.mode !== "watch") return;
+    const mode = this.session?.cfg.mode;
+    if (mode !== "watch" && mode !== "replay") return;
     this.state.set({ watchPlaying: true });
-    this.scheduleWatch();
+    if (mode === "watch") this.scheduleWatch();
+    else void this.playBack();
+  }
+
+  playOrPause(): void {
+    if (this.state.get().watchPlaying) this.pauseWatch();
+    else this.playWatch();
   }
 
   pauseWatch(): void {
     clearTimeout(this.watchTimer);
+    this.playing = null;
     this.state.set({ watchPlaying: false });
+  }
+
+  /** A replay does not go by the clock: each move is seen to its end before the next. */
+  private async playBack(): Promise<void> {
+    const s = this.session!;
+    const playing = (this.playing = {});
+    while (redo(s)) {
+      this.refresh({ steps: s.past.slice(-1), pace: "again" });
+      await this.audience.beat();
+      await this.audience.caughtUp();
+      await wait(REPLAY_BEAT_MS);
+      if (this.playing !== playing) return;
+    }
+    this.pauseWatch();
   }
 
   stepWatch(): void {
@@ -505,6 +608,11 @@ export class Match {
       return false;
     }
   }
+}
+
+/** Made or taken back, from the first on. */
+function everyStep({ past, future }: Session) {
+  return [...past, ...future.slice().reverse()];
 }
 
 /** Undo leads to a decision of yours; before the first there is only the bot's opening hand. */

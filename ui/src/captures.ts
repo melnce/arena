@@ -6,8 +6,11 @@ import { isReseedStep } from "./types.ts";
 const DB_NAME = "arena-captures";
 const STORE = "captures";
 const DB_VERSION = 2;
-const MAX_RECORDS = 300;
+/** They are the match history too. At 12 KB each, this many are a few years of it. */
+const MAX_RECORDS = 3000;
 const UPLOAD_INTERVAL_MS = 5 * 60 * 1000;
+/** Matches of other devices come so many at a time. */
+const FETCH_AT_ONCE = 20;
 
 export type BotBackend = "worker" | "worker-retry" | "main" | "server";
 
@@ -59,6 +62,9 @@ export type GameCapture = {
   seed: string;
   deckA: Record<string, number>;
   deckB: Record<string, number>;
+  /** Since 28 December 2026. A list may change or go; the match keeps what it was called. */
+  deckAId?: string;
+  deckBId?: string;
   first: string;
   actions: LogStep[];
   policy: string;
@@ -157,6 +163,9 @@ export function newSessionId(): string {
   for (const b of bytes) n = (n << 8n) | BigInt(b);
   return n.toString(36).padStart(10, "0").slice(-10);
 }
+
+/** Matches between two people or two bots are not, nor is another line tried out from a match that is over. */
+const isRecorded = ({ mode, unrecorded }: SessionConfig): boolean => mode === "vs-bot" && !unrecorded;
 
 function captureKey(): string | null {
   try {
@@ -308,6 +317,8 @@ async function buildCaptureFromParts(
     seed,
     deckA: cfg.deckA,
     deckB: cfg.deckB,
+    deckAId: cfg.deckAId,
+    deckBId: cfg.deckBId,
     first: cfg.first,
     actions: annotateActionsForCapture(actions, meta),
     policy: botPolicyForCfg(cfg),
@@ -342,7 +353,7 @@ async function buildCaptureFromSession(s: Session): Promise<GameCapture> {
 }
 
 function takeSessionSnapshot(s: Session): SessionSnapshot | null {
-  if (s.cfg.mode !== "vs-bot") return null;
+  if (!isRecorded(s.cfg)) return null;
   if (!hasPostMulliganBotAction(s)) return null;
   if (!activeSessionId || !activeCreated) return null;
   return {
@@ -456,14 +467,32 @@ async function idbGet(key: string): Promise<StoredRecord | null> {
   }
 }
 
-async function idbGetAll(): Promise<StoredRecord[]> {
+/** `flag`: only those that have gone up (1) or have yet to (0). */
+async function idbGetAll(flag?: 0 | 1): Promise<StoredRecord[]> {
   const db = await openDb();
   if (!db) return [];
   try {
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, "readonly");
-      const req = tx.objectStore(STORE).getAll();
+      const store = db.transaction(STORE, "readonly").objectStore(STORE);
+      const req = (flag == null ? store : store.index("byUploaded")).getAll(flag);
       req.onsuccess = () => resolve((req.result as StoredRecord[]) ?? []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    idbAvailable = false;
+    return [];
+  } finally {
+    db.close();
+  }
+}
+
+async function idbKeys(): Promise<string[]> {
+  const db = await openDb();
+  if (!db) return [];
+  try {
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction(STORE, "readonly").objectStore(STORE).getAllKeys();
+      req.onsuccess = () => resolve(req.result as string[]);
       req.onerror = () => reject(req.error);
     });
   } catch {
@@ -602,11 +631,61 @@ async function persistSnapshot(snap: SessionSnapshot): Promise<void> {
   await persistCapture(capture);
 }
 
+/** Done when whatever is on its way into the store is there. */
+let storing: Promise<unknown> = Promise.resolve();
+
 export async function storeCaptureFromSession(s: Session): Promise<void> {
-  if (s.cfg.mode !== "vs-bot") return;
+  if (!isRecorded(s.cfg)) return;
   if (!hasPostMulliganBotAction(s) && s.game.phase() !== "terminal") return;
-  const capture = await buildCaptureFromSession(s);
-  await persistCapture(capture);
+  const stored = buildCaptureFromSession(s).then(persistCapture);
+  storing = Promise.allSettled([storing, stored]);
+  await stored;
+}
+
+/** Every match in the record of this device, the one just over included. */
+export async function recordedMatches(): Promise<GameCapture[]> {
+  await storing;
+  return (await idbGetAll()).map(({ capture }) => capture).filter(({ actions }) => actions.length > 0);
+}
+
+/**
+ * Brings what was played on other devices into the record of this one. They have sent it up with the same key.
+ * `onSome` hears after every few matches how many are still to come.
+ */
+export async function fetchOtherMatches(onSome: (left: number) => Promise<void>): Promise<void> {
+  const key = captureKey();
+  if (!key) return;
+  const ask = async (query: string) => {
+    const res = await fetch(`/api/capture${query}`, { headers: { "x-capture-key": key } });
+    if (!res.ok) throw new Error(`the record answers ${res.status}`);
+    return (await res.json()) as { names?: string[]; matches?: GameCapture[] };
+  };
+  const [{ names = [] }, here] = [await ask(""), new Set(await idbKeys())];
+  // The month comes first in a name, so these are the latest.
+  const missing = names.filter((name) => !here.has(name.slice(name.indexOf("/") + 1))).sort().reverse();
+  missing.length = Math.min(missing.length, Math.max(0, MAX_RECORDS - here.size));
+  while (missing.length > 0) {
+    const { matches = [] } = await ask(`?${new URLSearchParams(missing.splice(0, FETCH_AT_ONCE).map((name) => ["name", name]))}`);
+    for (const capture of matches) {
+      await idbPut({
+        key: `${capture.game_id}-${capture.session_id}`,
+        capture,
+        uploaded: true,
+        uploadedFlag: 1,
+        uploadedAt: capture.updated,
+        storedAt: capture.updated,
+        lastUploadedActionsLen: captureActionsLen(capture),
+        lastUploadedFinal: capture.final,
+        lastUploadedReviewed: captureReviewed(capture),
+      });
+    }
+    await onSome(missing.length);
+  }
+}
+
+/** What was played, without what the record has written beside it. */
+export function playedSteps({ actions }: Pick<GameCapture, "actions">): LogStep[] {
+  return actions.map((step) => stepBody(step) as LogStep);
 }
 
 export function recordBotStep(
@@ -616,7 +695,7 @@ export function recordBotStep(
   value: number | null,
   error?: string | null,
 ): void {
-  if (s.cfg.mode !== "vs-bot") return;
+  if (!isRecorded(s.cfg)) return;
   const ply = s.actions.length - 1;
   if (ply < 0) return;
   const entry: BotMetaEntry = { ply, backend, ms, value };
@@ -652,13 +731,12 @@ export function captureSessionId(): string | null {
 
 /** Puts the review of a recorded match beside it, unless a fuller one is there. It goes up with the next upload. */
 export async function storeReview(
-  s: Session,
+  { cfg, actions }: Pick<Session, "cfg" | "actions">,
   sessionId: string,
   review: CaptureReview,
   sendNow: boolean,
 ): Promise<void> {
-  const { seed, deckA, deckB, first } = s.cfg;
-  const actions = s.actions.slice();
+  const { seed, deckA, deckB, first } = cfg;
   const key = `${await makeGameId(seed.toString(), deckA, deckB, first)}-${sessionId}`;
   await idbUpdate(key, (record) => {
     const reviewed = record.capture.actions;
@@ -753,16 +831,8 @@ export async function flushCaptures(): Promise<void> {
   }
   uploadInFlight = true;
   try {
-    const all = await idbGetAll();
-    const pending = all.filter((r) => !r.uploaded).sort((a, b) => a.storedAt.localeCompare(b.storedAt));
+    const pending = (await idbGetAll(0)).sort((a, b) => a.storedAt.localeCompare(b.storedAt));
     for (const rec of pending) {
-      const ok = await uploadOne(rec);
-      if (!ok && uploadRejected) break;
-      if (!ok && lastError === "offline") break;
-    }
-    const uploaded = all.filter((r) => r.uploaded);
-    for (const rec of uploaded) {
-      if (shouldSkipUpload(rec)) continue;
       const ok = await uploadOne(rec);
       if (!ok && uploadRejected) break;
       if (!ok && lastError === "offline") break;

@@ -84,7 +84,10 @@ export function clearReviewCache(): void {
   cache = null;
 }
 
-function sessionLog(s: Session): ReviewLog {
+/** A match that is over, as it was played. */
+type Match = Pick<Session, "cfg" | "actions">;
+
+function sessionLog(s: Match): ReviewLog {
   return {
     seed: s.cfg.seed.toString(),
     deckA: deckJson(s.cfg.deckA),
@@ -92,12 +95,27 @@ function sessionLog(s: Session): ReviewLog {
     first: s.cfg.first,
     actions: s.actions.slice(),
     human: s.cfg.humanSide,
+    boundaryDeaths: s.cfg.boundaryDeaths,
   };
+}
+
+function gameAt(log: ReviewLog, at: number) {
+  return makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, log.actions, at, log.boundaryDeaths);
+}
+
+/** The table may have been left in the middle of a turn. Then there is no end of it to compare. */
+function turnsToReview(log: ReviewLog): HumanTurnSpan[] {
+  const { seed, deckA, deckB, first, actions, human, boundaryDeaths } = log;
+  const spans = humanTurnsFromLog(seed, deckA, deckB, first, actions, human, boundaryDeaths);
+  const end = gameAt(log, actions.length);
+  const whole = end.phase() === "terminal" || "end_turn" in (spans.at(-1)?.actions.at(-1) ?? {});
+  end.free();
+  return whole ? spans : spans.slice(0, -1);
 }
 
 function textForLine(log: ReviewLog, startAt: number, actions: LogStep[]): string {
   if (actions.length === 0) return "";
-  const g = makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, log.actions, startAt);
+  const g = gameAt(log, startAt);
   try {
     return lineTextOnGame(g, actions);
   } finally {
@@ -155,9 +173,11 @@ export function reviewPositionLog(): {
   };
 }
 
+/** `known`: decisions of this match that have been looked at before. */
 export async function startReview(
-  s: Session,
+  s: Match,
   onUpdate: (state: ReviewUiState) => void,
+  known: Decision[] = [],
 ): Promise<void> {
   const log = sessionLog(s);
   const key = cacheKey(log.seed, log.actions.length, log.human);
@@ -175,15 +195,8 @@ export async function startReview(
         first: s.cfg.first,
         humanSide: s.cfg.humanSide,
       },
-      spans: humanTurnsFromLog(
-        log.seed,
-        log.deckA,
-        log.deckB,
-        log.first,
-        log.actions,
-        log.human,
-      ),
-      rows: [],
+      spans: turnsToReview(log),
+      rows: known.map((decision) => rowOf(log, decision)),
       done: new Set(),
     };
   }
@@ -226,11 +239,11 @@ export async function startReview(
 }
 
 /** Workers that hold the match as it was after its first `at` steps. */
-async function poolAfter({ human: _, ...log }: ReviewLog, at: number, spec: string, cores: number) {
-  const actions = log.actions.slice(0, at);
-  const game = makeGameFromLog(log.seed, log.deckA, log.deckB, log.first, actions);
+async function poolAfter(log: ReviewLog, at: number, spec: string, cores: number) {
+  const { human: _, ...match } = log;
+  const game = gameAt(log, at);
   try {
-    return await makeReviewBenchPool({ ...log, actions, hash: game.hash() }, spec, cores);
+    return await makeReviewBenchPool({ ...match, actions: log.actions.slice(0, at), hash: game.hash() }, spec, cores);
   } finally {
     game.free();
   }

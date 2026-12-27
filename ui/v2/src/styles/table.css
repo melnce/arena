@@ -1,6 +1,6 @@
 .table {
   /* Height of the line between the two fields. My open hand pushes it up. */
-  --split: calc(50% + 0.75 * var(--u) - 10.25 * var(--v));
+  --split: calc(50% + 0.75 * var(--u) - var(--card-h) / 2 + var(--lower, 0px));
   position: relative;
   width: 100vw;
   height: 100dvh;
@@ -12,8 +12,10 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-.table--setup,
 .table[data-hands="open"] {
+  --split: calc(50% + 0.45 * var(--u) + var(--lower, 0px));
+}
+.table--setup {
   --split: 50%;
 }
 
@@ -122,6 +124,10 @@
 .tools-row {
   display: flex;
   gap: var(--gap);
+}
+/* Small upright screens have no room for it in the menu. */
+.tools-back {
+  display: none;
 }
 .tools-note {
   min-height: 1.35em;

@@ -7,18 +7,14 @@
  * to the end of the game. How luck fell in the match itself counts for nobody.
  */
 
-import {
-  Game,
-  PlansHost,
-  mixSeed,
-  type Game as WasmGame,
-} from "../pkg/arena_wasm.js";
+import { PlansHost, mixSeed, type Game as WasmGame } from "../pkg/arena_wasm.js";
 import type { BestofPool } from "./bestof-driver.ts";
 import { decidePlans, drivePlansJobOnGame } from "./plans-driver.ts";
 import { judgeSpec, REVIEW_VALUE_SALT, type Deals, type ReviewEffort } from "./review-spec.ts";
 import { isEven, lead, unpackPlayedOn, type PlayedOn } from "./review-values.ts";
-import type { LogStep, NeutralAction, PlayerId } from "./types.ts";
+import type { LogStep, NeutralAction, PlayerId, SessionConfig } from "./types.ts";
 import { isReseedStep } from "./types.ts";
+import { createWasmGame } from "./wasm-game.ts";
 
 const BOT_TURN_CAP = 40;
 /** World numbers from here on are games to the end (`END_WORLD` in `engine/src/policy/roundend.rs`). */
@@ -42,7 +38,11 @@ export type ReviewLog = {
   first: string;
   actions: LogStep[];
   human: PlayerId;
+  /** The rules it was played under, if they are not today's; see `PositionLog.boundaryDeaths`. */
+  boundaryDeaths?: Rules;
 };
+
+type Rules = SessionConfig["boundaryDeaths"];
 
 export type Decision = {
   turn: number;
@@ -99,8 +99,9 @@ export function makeGameFromLog(
   first: string,
   actions: LogStep[],
   until?: number,
+  boundaryDeaths?: Rules,
 ): WasmGame {
-  const game = new Game(seed, deckA, deckB, first);
+  const game = createWasmGame(seed, deckA, deckB, first, boundaryDeaths);
   try {
     replayLogOnto(game, actions, until);
     return game;
@@ -130,8 +131,9 @@ export function humanTurnsFromLog(
   first: string,
   actions: LogStep[],
   human: PlayerId,
+  boundaryDeaths?: Rules,
 ): HumanTurnSpan[] {
-  const game = new Game(seed, deckA, deckB, first);
+  const game = createWasmGame(seed, deckA, deckB, first, boundaryDeaths);
   const out: HumanTurnSpan[] = [];
   try {
     let i = 0;
@@ -381,7 +383,7 @@ export async function costOf(his: string, bot: string, look: Look, { first, most
 
 /** The decisions of one turn, one after the other, from the first that is not yet `known`. */
 export async function* reviewTurn(
-  { seed, deckA, deckB, first, actions, human }: ReviewLog,
+  { seed, deckA, deckB, first, actions, human, boundaryDeaths }: ReviewLog,
   { turn, startAt: turnStart, hisEndAt }: HumanTurnSpan,
   {
     spec,
@@ -402,7 +404,7 @@ export async function* reviewTurn(
   for (let nth = known.length; ; nth++) {
     const t0 = performance.now();
     const number = turn + 1000 * nth;
-    const start = makeGameFromLog(seed, deckA, deckB, first, actions, startAt);
+    const start = makeGameFromLog(seed, deckA, deckB, first, actions, startAt, boundaryDeaths);
     const game = start.clone();
     try {
       if (!start.botTurnStillActive(human)) return;
@@ -412,7 +414,7 @@ export async function* reviewTurn(
       const { from, hisLuck, botLuck, same, alike } = parting(start, hisSteps, botActions);
       let judged = { cost: 0, error: 0, deals: 0 };
       if (!alike) {
-        const parted = makeGameFromLog(seed, deckA, deckB, first, actions, startAt + from.his);
+        const parted = makeGameFromLog(seed, deckA, deckB, first, actions, startAt + from.his, boundaryDeaths);
         try {
           const plans = [planOf(parted, hisSteps.slice(from.his)), planOf(parted, botActions.slice(from.bot))] as const;
           const here = from.his === 0 ? pool : await poolAt(startAt + from.his);

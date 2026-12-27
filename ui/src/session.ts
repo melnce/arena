@@ -7,6 +7,7 @@ import type {
   NeutralAction,
   PlayerId,
   PositionLog,
+  ReseedStep,
   SessionConfig,
 } from "./types.ts";
 import { isReseedStep } from "./types.ts";
@@ -32,21 +33,18 @@ export function lastLocalBotStepMeta(): LocalBotStepMeta {
 /** Ring limit — same as the old practice tool. */
 export const HISTORY_LIMIT = 200;
 
-export type HistStep = {
-  before: Game;
+type PlayedStep = {
   action: NeutralAction;
   events: EngineEvent[];
   human: boolean;
   botSeqBefore: number;
+  /** New luck that came right before it. In a recorded match it goes back and forth with the step. */
+  reseeds?: ReseedStep[];
 };
 
-export type FutureStep = {
-  after: Game;
-  action: NeutralAction;
-  events: EngineEvent[];
-  human: boolean;
-  botSeqBefore: number;
-};
+export type HistStep = PlayedStep & { before: Game };
+
+export type FutureStep = PlayedStep & { after: Game };
 
 export type Session = {
   cfg: SessionConfig;
@@ -196,16 +194,11 @@ function rebuildDerived(s: Session): void {
 function undoOne(s: Session): boolean {
   const step = s.past.pop();
   if (!step) return false;
-  s.future.push({
-    after: s.game,
-    action: step.action,
-    events: step.events,
-    human: step.human,
-    botSeqBefore: step.botSeqBefore,
-  });
-  s.game = step.before;
+  const { before, ...played } = step;
+  s.future.push({ ...played, after: s.game });
+  s.game = before;
   s.botSeq = step.botSeqBefore;
-  s.actions.pop();
+  s.actions.length -= 1 + (step.reseeds?.length ?? 0);
   s.suppressFloater = true;
   rebuildDerived(s);
   return true;
@@ -214,16 +207,11 @@ function undoOne(s: Session): boolean {
 function redoOne(s: Session): boolean {
   const item = s.future.pop();
   if (!item) return false;
-  s.past.push({
-    before: s.game,
-    action: item.action,
-    events: item.events,
-    human: item.human,
-    botSeqBefore: item.botSeqBefore,
-  });
-  s.game = item.after;
+  const { after, ...played } = item;
+  s.past.push({ ...played, before: s.game });
+  s.game = after;
   s.botSeq = item.human ? item.botSeqBefore : item.botSeqBefore + 1;
-  s.actions.push(item.action);
+  s.actions.push(...(item.reseeds ?? []), item.action);
   s.suppressFloater = true;
   rebuildDerived(s);
   return true;
@@ -348,7 +336,7 @@ export function toPositionLog(s: Session, meta?: ToPositionLogMeta): PositionLog
   let at: number | undefined;
   if (meta?.includeRedoTail && s.future.length > 0) {
     // future is a stack: undo pushes, redo pops from the end — export oldest-first.
-    const tail = s.future.slice().reverse().map((f) => f.action);
+    const tail = s.future.slice().reverse().flatMap((f) => [...(f.reseeds ?? []), f.action]);
     actions = [...applied, ...tail];
     at = applied.length;
   }
@@ -434,10 +422,62 @@ export function replayPosition(log: PositionLog): ReplayPositionResult {
   return { session: s, warning };
 }
 
+/**
+ * A match that is over, before its first step: all of it waits on redo, however long it is. It ends early where the
+ * engine no longer takes a step, as in a match from before a change of rules.
+ */
+export function replaySession(cfg: SessionConfig, log: readonly LogStep[]): Session {
+  const s = createSession({ ...cfg, mode: "replay" });
+  let game = s.game;
+  let botSeqBefore = 0;
+  let reseeds: ReseedStep[] = [];
+  for (const action of log) {
+    if (isReseedStep(action)) {
+      reseeds.push(action);
+      continue;
+    }
+    const after = game.clone();
+    for (const { reseed } of reseeds) after.reseed(String(reseed));
+    const human = after.acting() === cfg.humanSide;
+    try {
+      const events = JSON.parse(after.apply(JSON.stringify(action))) as EngineEvent[];
+      s.future.push({ after, action, events, human, botSeqBefore, reseeds });
+    } catch {
+      after.free();
+      break;
+    }
+    if (!human) botSeqBefore += 1;
+    reseeds = [];
+    game = after;
+  }
+  s.future.reverse();
+  return s;
+}
+
+/** To the position after `at` steps of the log, as far as undo and redo reach. */
+export function goTo(s: Session, at: number): boolean {
+  const from = s.actions.length;
+  while (s.actions.length > at && undoOne(s));
+  while (s.actions.length < at && redoOne(s));
+  return s.actions.length !== from;
+}
+
+/** The match as far as it stands, to be played on in another way while `s` stays as it is. */
+export function branchOff(s: Session, change: Partial<SessionConfig>): Session {
+  const branch = createSession({ ...s.cfg, ...change });
+  branch.game.free();
+  branch.game = s.game.clone();
+  branch.past = s.past.map((step) => ({ ...step, before: step.before.clone() }));
+  branch.actions = s.actions.slice();
+  branch.botSeq = s.botSeq;
+  rebuildDerived(branch);
+  return branch;
+}
+
 export function isHumanActing(s: Session): boolean {
   const acting = s.game.acting() as PlayerId;
   if (s.cfg.mode === "hotseat") return true;
-  if (s.cfg.mode === "watch") return false;
+  if (s.cfg.mode === "watch" || s.cfg.mode === "replay") return false;
   return acting === s.cfg.humanSide;
 }
 

@@ -16,6 +16,9 @@ export type Deck = {
 };
 
 const library = new Map<string, Deck>();
+/** What every list there has been is called, by its cards. */
+const names = new Map<string, string>();
+const cardsOf = (cards: DeckList): string => JSON.stringify(Object.entries(cards).sort());
 
 function describe(id: string, name: string, cards: DeckList, imported: boolean): Deck {
   const count = new Map<string, number>();
@@ -79,6 +82,21 @@ export async function ensureDeck(id: string): Promise<Deck | undefined> {
 /** Craft and portrait for any list, including one that came with a loaded position. */
 export function describeCards(id: string, cards: DeckList): Deck {
   return library.get(id) ?? describe(id, id || "Deck", cards, true);
+}
+
+/** Without them a past match still knows its crafts. */
+export async function loadDeckNames(): Promise<void> {
+  if (names.size > 0) return;
+  const lists = await fetch(publicUrl("decks/lists.json")).then((r) => r.json() as Promise<Array<{ name: string; cards: DeckList }>>);
+  for (const { name, cards } of lists) names.set(cardsOf(cards), name);
+}
+
+/** A list as a past match was played with it. `id`: what it was called, if the record says so. */
+export function deckAsPlayed(cards: DeckList, id = ""): Deck {
+  const deck = describe(id, "", cards, true);
+  const known = library.get(id)?.name ?? readableName(id.replace(/^import-/, ""));
+  const craft = deck.craft.charAt(0).toUpperCase() + deck.craft.slice(1);
+  return { ...deck, name: names.get(cardsOf(cards)) || known || craft };
 }
 
 export function importDeck(fileName: string, json: string): Deck {

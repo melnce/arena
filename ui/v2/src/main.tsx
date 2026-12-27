@@ -7,8 +7,10 @@ import { readShareParams } from "../../src/share.ts";
 import { installAudioUnlock } from "../../src/sound.ts";
 import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
+import { History } from "./app/history.ts";
 import { Match } from "./app/match.ts";
 import { Playback } from "./app/playback.ts";
+import { openPastMatch } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
 import { bindHotkeys } from "./input/hotkeys.ts";
@@ -44,11 +46,13 @@ async function boot(root: HTMLElement): Promise<void> {
     stage,
     settings,
     review,
+    history: new History(),
     screen,
     toast: (message) => screen.set({ toast: message }),
   };
   match.onError = app.toast;
   clearReviewOnNewMatch(app);
+  keepReplayInAddress(app);
   bindPointer(root, app);
   bindHotkeys(app);
   exposeDebug(app);
@@ -58,6 +62,7 @@ async function boot(root: HTMLElement): Promise<void> {
   root.replaceChildren(); // the loading note
   render(<App app={app} />, root);
   openSharedMatch(app);
+  void openLinkedMatch(app).catch((err) => app.toast(String(err)));
 }
 
 /** Decks from a shared link, else the last ones used, else the first two offered. */
@@ -83,13 +88,41 @@ function openSharedMatch({ match, toast }: AppHandles): void {
   }
 }
 
+/** A link that names a match in the record, and `at` how many steps into it. */
+async function openLinkedMatch(app: AppHandles): Promise<void> {
+  const link = new URLSearchParams(location.search);
+  const key = link.get("match");
+  if (!key) return;
+  await app.history.load();
+  if (!app.history.has(key)) await app.history.fetchOthers();
+  if (!app.history.has(key)) return app.toast("That match is not in the record of this device.");
+  openPastMatch(app, key);
+  app.match.goTo(Number(link.get("at") ?? 0));
+}
+
+/** While a match is looked through the address names it, so that a reload comes back to it. */
+function keepReplayInAddress({ match, history }: AppHandles): void {
+  let named: string | null = null;
+  match.state.subscribe(() => {
+    const { replay, behind } = match.state.get();
+    const key = replay || behind === "replay" ? history.state.get().opened : null;
+    if (key === named) return;
+    named = key;
+    const url = new URL(location.href);
+    for (const name of ["match", "at", "seed", "deckA", "deckB", "a", "b", "mode"]) url.searchParams.delete(name);
+    if (key) url.searchParams.set("match", key);
+    window.history.replaceState(null, "", url);
+  });
+}
+
 function clearReviewOnNewMatch({ match, review }: AppHandles): void {
   let session = match.session;
   match.state.subscribe(() => {
     if (match.session === session) return;
     session = match.session;
-    // A replayed turn, and the way back from it, also change the session; the review stays.
-    if (session?.cfg.mode === "vs-bot") review.clearUnlessAbout(session);
+    // A turn of a match that is over, or another line of it, and the way back also change the session; the review stays.
+    const { played } = match;
+    if (played && !match.state.get().behind) review.clearUnlessAbout(played.id);
   });
 }
 

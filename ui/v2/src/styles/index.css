@@ -17,6 +17,8 @@
 @import "./reader.css";
 @import "./prompts.css";
 @import "./review.css";
+@import "./replay.css";
+@import "./history.css";
 @import "./setup.css";
 @import "./sheet.css";
 @import "./stage.css";

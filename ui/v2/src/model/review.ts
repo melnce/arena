@@ -99,6 +99,33 @@ function heading(top: Known[], known: number, all: boolean): string {
   return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}${soFar}: ${list.join(", ")}`;
 }
 
+/** The turns with the most expensive decisions, and what the worst of each cost. 0 is the opening hand. */
+export function costlyTurns({ mulligan, turns }: Pick<CaptureReview, "mulligan" | "turns">): Map<number, string> {
+  const known = [...(mulligan ? [{ turn: MULLIGAN, cost: mulligan.cost }] : []), ...turns];
+  const worst = new Map<number, number>();
+  for (const { turn, cost } of mostExpensive(known)) worst.set(turn, Math.max(cost, worst.get(turn) ?? 0));
+  return new Map([...worst].map(([turn, cost]) => [turn, formatCostPct(cost)]));
+}
+
+/** Decisions out of the game record, as they were when they had just been looked at. */
+export function decisionsOf(review: CaptureReview): Decision[] {
+  return review.turns.map((t) => ({
+    turn: t.turn,
+    startAt: t.at,
+    after: t.after,
+    hisSteps: t.human,
+    botActions: t.bot,
+    hisLuck: t.human_luck,
+    botLuck: t.bot_luck,
+    // Lines that part are played on, unless it is only by luck.
+    same: t.deals === 0 && t.human_luck == null && t.bot_luck == null,
+    cost: t.cost,
+    error: t.error,
+    deals: t.deals,
+    ms: 0,
+  }));
+}
+
 /** What the game record keeps of it, for whoever improves the bot. */
 export function reviewRecord(
   mulligan: MulliganReview | null,

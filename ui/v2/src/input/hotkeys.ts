@@ -1,7 +1,9 @@
-/** Keyboard: the same keys as in the old client. */
+/** Keyboard: the same keys as in the old client, and the arrows and the space bar in a replay. */
+import { turn } from "../app/replay.ts";
 import { NOTHING_READ, type App } from "../view/context.ts";
 
-export function bindHotkeys({ match, screen, review }: App): void {
+export function bindHotkeys(app: App): void {
+  const { match, screen, review } = app;
   window.addEventListener("keydown", (e) => {
     const typing = e.target instanceof Element && e.target.closest("input, textarea, select");
     if (e.key === "Escape") {
@@ -31,6 +33,10 @@ export function bindHotkeys({ match, screen, review }: App): void {
       run(() => match.restoreCheckpoint());
     } else if (e.key === "F8") {
       run(() => match.reroll());
+    } else if (match.state.get().replay && !review.state.get().open && !screen.get().panel) {
+      if (e.key === "ArrowLeft") run(() => (e.shiftKey ? turn(app, -1) : match.undo()));
+      else if (e.key === "ArrowRight") run(() => (e.shiftKey ? turn(app, 1) : match.redo()));
+      else if (e.key === " " && !(e.target as Element).closest("button")) run(() => match.playOrPause());
     }
   });
 }

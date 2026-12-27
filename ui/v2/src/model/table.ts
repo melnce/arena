@@ -2,7 +2,7 @@
 import { getCatalog, lookupText } from "../../../src/catalog.ts";
 import { badgeCost, cardHasSpellboost, conditionGateMet, usablePp } from "../../../src/info.ts";
 import type { Session } from "../../../src/session.ts";
-import type { CardInstance, PlayerId, PlayerState } from "../../../src/types.ts";
+import type { CardInstance, PlayerId, PlayerState, SessionConfig } from "../../../src/types.ts";
 import type { Deck } from "../app/decks.ts";
 import type { Touch } from "./actions.ts";
 import { choiceDialog, choicePrompt, type ChoiceDialog, type Prompt } from "./prompts.ts";
@@ -136,11 +136,19 @@ export type TableInput = {
   flipToActive: boolean;
 };
 
+/** You against the bot, now or looked through again. */
+const againstBot = ({ mode }: SessionConfig): boolean => mode === "vs-bot" || mode === "replay";
+
+/** The seat whose hand is not to be seen. */
+export function hiddenSeat(cfg: SessionConfig): PlayerId | null {
+  return againstBot(cfg) && cfg.hideBotHand ? otherSeat(cfg.humanSide) : null;
+}
+
 export function buildTable(input: TableInput): TableView {
   const { session, snap, touch, aiming } = input;
   const { mode, humanSide } = session.cfg;
   const bottomSeat: PlayerId =
-    mode === "vs-bot" ? humanSide : mode === "hotseat" && input.flipToActive ? snap.acting : "a";
+    againstBot(session.cfg) ? humanSide : mode === "hotseat" && input.flipToActive ? snap.acting : "a";
   const yourMove = mode === "hotseat" || (mode === "vs-bot" && snap.acting === humanSide);
   const targets = new Set<Ref>(
     aiming ? (touch.aim.get(aiming)?.keys() ?? []) : yourMove ? touch.choose.keys() : [],
@@ -182,10 +190,9 @@ function aimingText(aiming: Ref, snap: Snapshot): string {
   return `${attacker?.name ?? "This follower"} attacks…`;
 }
 
-export function seatName(session: Session, seat: PlayerId): string {
-  const { mode, humanSide } = session.cfg;
-  if (mode === "vs-bot") return seat === humanSide ? "You" : "Bot";
-  if (mode === "watch") return seat === "a" ? "Bot A" : "Bot B";
+export function seatName({ cfg }: Session, seat: PlayerId): string {
+  if (againstBot(cfg)) return seat === cfg.humanSide ? "You" : "Bot";
+  if (cfg.mode === "watch") return seat === "a" ? "Bot A" : "Bot B";
   return seat === "a" ? "Blue" : "Red";
 }
 
@@ -195,7 +202,7 @@ function outcome({ session, snap }: TableInput): Outcome | null {
   if (!winner) return { title: "Draw", reason: "Both leaders fell", won: null };
   const loser = players[otherSeat(winner)];
   const reason = loser.leader_defense > 0 && loser.deck.length === 0 ? "Deck-out" : "Lethal";
-  if (session.cfg.mode === "vs-bot") {
+  if (againstBot(session.cfg)) {
     const won = winner === session.cfg.humanSide;
     return { title: won ? "You win" : "The bot wins", reason, won };
   }
@@ -210,8 +217,7 @@ function seatView(
 ): SeatView {
   const p = snap.full.players[seat];
   const info = snap.info[seat];
-  const { mode, humanSide, hideBotHand } = session.cfg;
-  const handHidden = mode === "vs-bot" && hideBotHand && seat !== humanSide;
+  const handHidden = seat === hiddenSeat(session.cfg);
   const picked = new Set(snap.choice?.picked ?? []);
   const mayAct = yourMove && snap.acting === seat;
   const orb = (superEvolve: boolean): EvolveOrb => {

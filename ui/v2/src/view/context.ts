@@ -1,6 +1,7 @@
 /** What every component can reach: the match, the settings, and what is open on screen. */
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
+import type { History } from "../app/history.ts";
 import type { Match, MatchState } from "../app/match.ts";
 import type { Playback } from "../app/playback.ts";
 import type { Review } from "../app/review.ts";
@@ -9,7 +10,7 @@ import { createStore, type Store } from "../lib/store.ts";
 import type { Focus } from "../model/reader.ts";
 import type { Stage } from "./stage.tsx";
 
-export type Panel = "log" | "settings" | null;
+export type Panel = "log" | "settings" | "history" | null;
 
 export type ScreenState = {
   panel: Panel;
@@ -31,6 +32,7 @@ export type App = {
   stage: Stage;
   settings: SettingsStore;
   review: Review;
+  history: History;
   screen: Store<ScreenState>;
   toast(message: string): void;
 };

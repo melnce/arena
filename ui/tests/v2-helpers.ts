@@ -233,3 +233,66 @@ export async function makeMove(page: Page, hand: Hand, action: NeutralAction, tu
   await hand.tap(await middleOf(page, ".dial-button"));
   return "end turn";
 }
+
+/** Phones on their side and upright (the smallest and a tall one), tablets both ways round, desktops. */
+export const SCREENS = [
+  [667, 375], [740, 360], [360, 640], [412, 915], [768, 1024], [1024, 768], [1180, 820], [1280, 800], [1920, 950],
+] as const;
+
+/** The most a corner can hold: five crests with a number, and a craft with its own count. */
+export const fillCorners = (page: Page) =>
+  page.evaluate(() => {
+    const { state } = window.__arena2!.match;
+    const { decks, snap } = structuredClone(state.get());
+    const crest = Object.values(snap!.full.players).flatMap((p) => p.crests)[0]!;
+    for (const seat of ["a", "b"] as const) {
+      snap!.full.players[seat].crests = Array.from({ length: 5 }, () => ({ ...crest, countdown: 10 }));
+      snap!.full.players[seat].rally = 27;
+      decks![seat].craft = "swordcraft";
+    }
+    state.set({ snap, decks });
+  });
+
+/** Runs in the page: names what leaves the screen, covers something else, or sticks out of its line. */
+export async function layoutFaults(): Promise<string[]> {
+  // Cards slide in from outside; measure where they end up.
+  const passing = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
+  await Promise.allSettled(passing.map((a) => a.finished));
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+  const shown = (selector: string) =>
+    [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility({ visibilityProperty: true }));
+  const inside = (a: Box, b: Box) =>
+    a.left >= b.left - 1 && a.top >= b.top - 1 && a.right <= b.right + 1 && a.bottom <= b.bottom + 1;
+  const name = (el: Element) => el.closest("[data-ref]")?.getAttribute("data-ref") ?? (el.className || el.textContent!);
+
+  const parts = [
+    ".menu button", ".tools .icon-button", ".crest, .counts", ".orb, .leader", ".seat-name:not(:empty)",
+    ".piece", ".turn", ".hand .card, .card-back", ".dial-button, .pp-value, .bonus", ".feed",
+    ".segmented button", ".setup-portrait", ".setup-deck, .setup-bot select", ".setup-start", ".setup-seed input",
+  ].flatMap((selector) =>
+    shown(selector).map((el) => {
+      const { left, top, right, bottom, width } = el.getBoundingClientRect();
+      // A card picture has clear margins around the printed frame.
+      const clear = el.matches(".card") ? width * 0.08 : 0;
+      return { el, selector, box: { left: left + clear, top, right: right - clear, bottom } };
+    }),
+  );
+  const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const out = parts.filter((p) => !inside(p.box, screen)).map((p) => `${name(p.el)} leaves the screen`);
+  const covers = parts.flatMap((p, i) =>
+    parts
+      .slice(i + 1)
+      .filter(
+        (q) =>
+          q.selector !== p.selector &&
+          Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left) > 2 &&
+          Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top) > 2,
+      )
+      .map((q) => `${name(p.el)} covers ${name(q.el)}`),
+  );
+  const cut = shown(".feed :is(.move b, .move-what)")
+    .filter((el) => !inside(el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()))
+    .map((el) => `${name(el)} is cut`);
+  return [...out, ...covers, ...cut];
+}

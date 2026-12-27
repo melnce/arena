@@ -13,6 +13,9 @@ const MAX_BODY = 1_048_576;
 const GAME_ID_RE = /^[0-9]+-[0-9a-f]{8}$/;
 const SESSION_ID_RE = /^[0-9a-z]{10}$/;
 const CREATED_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+/** Where a match lies, without `captures/` and `.json`. */
+const NAME_RE = /^\d{4}-\d{2}\/[0-9]+-[0-9a-f]{8}-[0-9a-z]{10}$/;
+const MAX_NAMES = 25;
 
 export function canonicalDeckJson(deck: Record<string, number>): string {
   const keys = Object.keys(deck).sort();
@@ -258,6 +261,49 @@ async function putCapture(
   return { commit };
 }
 
+type Asker = { headers: { get(name: string): string | null } };
+
+function refusal(request: Asker, cfg: CaptureConfig): Response | null {
+  if (!cfg.captureKey || !cfg.ghToken) return jsonResponse(503, { error: "uploads not configured" });
+  const known = constantTimeKeyOk(request.headers.get("x-capture-key"), cfg.captureKey);
+  return known ? null : jsonResponse(401, { error: "unauthorized" });
+}
+
+/** Every match on the branch. GitHub lists up to a thousand files of a month. */
+async function storedNames(cfg: CaptureConfig, fetchFn: FetchFn): Promise<string[]> {
+  const list = async (path: string) => {
+    const url = `https://api.github.com/repos/${cfg.repo}/contents/${path}?ref=${encodeURIComponent(cfg.branch)}`;
+    const res = await fetchFn(url, { headers: ghHeaders(cfg.ghToken) });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new GhError(res.status, await res.text().catch(() => res.statusText));
+    return ((await res.json()) as Array<{ name: string }>).map(({ name }) => name);
+  };
+  const months = (await list("captures")).filter((name) => /^\d{4}-\d{2}$/.test(name));
+  const names = await Promise.all(months.map(async (month) => (await list(`captures/${month}`)).map((file) => `${month}/${file}`)));
+  return names.flat().map((name) => name.replace(/\.json$/, "")).filter((name) => NAME_RE.test(name));
+}
+
+/** The way back, for the match history of another device: the names of all matches, or the matches asked for by name. */
+export async function handleCaptureGet(
+  request: Asker & { url: string },
+  cfg: CaptureConfig,
+  fetchFn: FetchFn,
+): Promise<Response> {
+  const refused = refusal(request, cfg);
+  if (refused) return refused;
+  const names = new URL(request.url, "http://localhost").searchParams.getAll("name");
+  if (names.length > MAX_NAMES || !names.every((name) => NAME_RE.test(name))) {
+    return jsonResponse(400, { error: "names invalid" });
+  }
+  try {
+    if (names.length === 0) return jsonResponse(200, { names: await storedNames(cfg, fetchFn) });
+    const stored = await Promise.all(names.map((name) => readStoredCapture(cfg, `captures/${name}.json`, fetchFn)));
+    return jsonResponse(200, { matches: stored.flatMap((file) => (file.exists ? [file.capture] : [])) });
+  } catch (err) {
+    return jsonResponse(502, { error: "GitHub error", ...(err instanceof GhError ? { status: err.status } : {}) });
+  }
+}
+
 export async function handleCapturePost(
   request: { method: string; headers: { get(name: string): string | null }; text(): Promise<string> },
   cfg: CaptureConfig,
@@ -266,13 +312,8 @@ export async function handleCapturePost(
   if (request.method !== "POST") {
     return jsonResponse(405, { error: "method not allowed" });
   }
-  if (!cfg.captureKey || !cfg.ghToken) {
-    return jsonResponse(503, { error: "uploads not configured" });
-  }
-  const key = request.headers.get("x-capture-key");
-  if (!constantTimeKeyOk(key, cfg.captureKey)) {
-    return jsonResponse(401, { error: "unauthorized" });
-  }
+  const refused = refusal(request, cfg);
+  if (refused) return refused;
   const raw = await request.text();
   const validated = validateCaptureBody(raw);
   if (!validated.ok) {
@@ -319,5 +360,5 @@ export async function handleCapturePost(
 
 function jsonResponse(status: number, body: Record<string, unknown>): Response {
   const text = JSON.stringify(body);
-  return new Response(text, { status, headers: { "content-type": "application/json" } });
+  return new Response(text, { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
