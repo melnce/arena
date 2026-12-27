@@ -686,9 +686,7 @@ fn walk_condition(ctx: WalkCtx<'_>, cond: &Condition, gates: &mut Vec<GateInfo>)
         | Condition::AttackingLeader { .. }
         | Condition::BoundHas { .. }
         | Condition::Evolved { .. }
-        | Condition::CostEq { .. }
-        | Condition::CostLte { .. }
-        | Condition::LeaderTakenDamageThisTurn { .. } => {}
+        | Condition::CostEq { .. } => {}
         Condition::Rally { rally } => {
             if let Some(need) = amount_int(&rally.n) {
                 let have = ctx.state.player(ctx.player).rally;
@@ -945,7 +943,58 @@ fn push_evaluated(
         Condition::TurnOwner { .. } => {
             push_gate(gates, "turnOwner", "your turn", 0, 0, met, true);
         }
-        _ => {}
+        Condition::LeaderTakenDamageThisTurn { .. } => {
+            push_gate(
+                gates,
+                "leaderTakenDamageThisTurn",
+                "your leader has taken damage this turn",
+                0,
+                0,
+                met,
+                true,
+            );
+        }
+        Condition::EngagedAmuletThisTurn { .. } => {
+            push_gate(
+                gates,
+                "engagedAmuletThisTurn",
+                "engaged an amulet this turn",
+                0,
+                0,
+                met,
+                true,
+            );
+        }
+        Condition::EngagedClueAmuletThisTurn { .. } => {
+            push_gate(
+                gates,
+                "engagedClueAmuletThisTurn",
+                "engaged a Clue amulet this turn",
+                0,
+                0,
+                met,
+                true,
+            );
+        }
+        Condition::CostLte { cost_lte } => {
+            let n = eval_amount(db, eval_state, player, Some(source), cost_lte);
+            let label = format!("this card costs {n} or less");
+            push_gate(gates, "costLte", &label, 0, 0, met, true);
+        }
+        // Dealt with in `walk_condition`. No `_` here: a new condition without a gate would leave
+        // its card green for good.
+        Condition::All { .. }
+        | Condition::Any { .. }
+        | Condition::Not { .. }
+        | Condition::Combo { .. }
+        | Condition::Rally { .. }
+        | Condition::Overflow { .. }
+        | Condition::Did { .. }
+        | Condition::AttackingFollower { .. }
+        | Condition::AttackingLeader { .. }
+        | Condition::BoundHas { .. }
+        | Condition::Evolved { .. }
+        | Condition::CostEq { .. } => {}
     }
 }
 

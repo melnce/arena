@@ -409,7 +409,7 @@ impl GameInner {
     /// `pnet=` choose with a JSON model (no filesystem). Same RNG as native `choose`.
     pub fn pnet_choose(&self, model_json: &str, pk: u32, seed: u64) -> Result<String, String> {
         let net = PolicyNet::from_json(model_json)?;
-        let mut h = parse_h0_policy("h0:k=1,endpts=h0-endpts-quick-v5,tkill=0")?;
+        let mut h = parse_h0_policy("h0:k=1,endpts=h0-endpts-quick-v6,tkill=0")?;
         h.inject_pnet(net, false);
         h.pk = pk.clamp(1, 256);
         let legal = legal_actions(self.db, &self.state);
