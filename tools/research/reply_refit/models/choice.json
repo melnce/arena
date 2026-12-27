@@ -1,0 +1,12 @@
+{
+  "chosen": "warm_v59_both",
+  "chosen_val_logloss": 1.1083181274019929,
+  "candidates": [
+    {
+      "name": "warm_v59_both",
+      "val_logloss": 1.1083181274019929,
+      "epoch": 8
+    }
+  ],
+  "model": "/tmp/reply-refit-work/models-full/oorder-refit1.json"
+}
