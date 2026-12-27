@@ -21,6 +21,51 @@ import { advance, finger, openTable, startMatch, tableHash } from "./v2-helpers.
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+/** First seed where a turn cannot be replayed without per-turn luck (main after the PR #283 networks). */
+const REROLLED_MATCH_SEED_START = 4;
+
+/** Seeds to try, starting at {@link REROLLED_MATCH_SEED_START} and wrapping, so later bot networks still find a fit. */
+function rerolledMatchSeeds(): number[] {
+  const start = REROLLED_MATCH_SEED_START;
+  return [
+    ...Array.from({ length: 61 - start }, (_, i) => start + i),
+    ...Array.from({ length: start - 1 }, (_, i) => i + 1),
+  ];
+}
+
+/** A match with new luck after your first move of each turn. One of those turns cannot be made with the old luck. */
+function rerolledMatch(deckA: string, deckB: string): { seed: number; log: LogStep[] } {
+  for (const seed of rerolledMatchSeeds()) {
+    let turn = 0;
+    const luck = ({ phase, active, turn: now }: FullState, log: readonly LogStep[]) => {
+      if (phase !== "main" || active !== "a" || turn === now || !log.length || "end_turn" in log.at(-1)!) return null;
+      turn = now;
+      return String(seed * 1000 + now);
+    };
+    let log: LogStep[] = [];
+    for (const step of playMatch(deckA, deckB, seed, luck)) log = [...step.log];
+    const match = [String(seed), deck(deckA), deck(deckB), "a", log] as const;
+    for (const { startAt, actions } of humanTurnsFromLog(...match, "a")) {
+      const game = makeGameFromLog(...match, startAt);
+      try {
+        for (const action of actions) game.apply(JSON.stringify(action));
+      } catch {
+        return { seed, log };
+      } finally {
+        game.free();
+      }
+    }
+  }
+  throw new Error("no such match came up");
+}
+
+let rerolledMatchReady: { seed: number; log: LogStep[] };
+
+test.beforeAll(() => {
+  test.setTimeout(120_000);
+  rerolledMatchReady = rerolledMatch("wgp-sword-pirate", "wgp-forest-combo");
+});
+
 /** A finished match against the bot, you on side a, with this swap of your opening hand. */
 async function finishedMatch(
   page: Page,
@@ -201,7 +246,7 @@ test("new luck in the middle of a turn: the review tells the turn as it went, an
   test.setTimeout(180_000);
   const [deckA, deckB] = ["wgp-sword-pirate", "wgp-forest-combo"];
   const errors = await openTable(page);
-  const { seed, log } = rerolledMatch(deckA, deckB);
+  const { seed, log } = rerolledMatchReady;
   await page.evaluate(
     ({ seed, actions, a, b }) => {
       const [deckA, deckB] = [JSON.parse(a), JSON.parse(b)];
@@ -218,32 +263,6 @@ test("new luck in the middle of a turn: the review tells the turn as it went, an
   expect(await tellsWhatTheLogTells(page, logged)).toBeGreaterThan(2);
   expect(errors).toEqual([]);
 });
-
-/** A match with new luck after your first move of each turn. One of those turns cannot be made with the old luck. */
-function rerolledMatch(deckA: string, deckB: string): { seed: number; log: LogStep[] } {
-  for (let seed = 1; seed <= 60; seed++) {
-    let turn = 0;
-    const luck = ({ phase, active, turn: now }: FullState, log: readonly LogStep[]) => {
-      if (phase !== "main" || active !== "a" || turn === now || !log.length || "end_turn" in log.at(-1)!) return null;
-      turn = now;
-      return String(seed * 1000 + now);
-    };
-    let log: LogStep[] = [];
-    for (const step of playMatch(deckA, deckB, seed, luck)) log = [...step.log];
-    const match = [String(seed), deck(deckA), deck(deckB), "a", log] as const;
-    for (const { startAt, actions } of humanTurnsFromLog(...match, "a")) {
-      const game = makeGameFromLog(...match, startAt);
-      try {
-        for (const action of actions) game.apply(JSON.stringify(action));
-      } catch {
-        return { seed, log };
-      } finally {
-        game.free();
-      }
-    }
-  }
-  throw new Error("no such match came up");
-}
 
 /** By turn: what the log beside the table says you did. */
 const yourTurnsInTheLog = (page: Page) =>
