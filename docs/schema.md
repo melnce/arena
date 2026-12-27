@@ -188,7 +188,7 @@ Blanket `cantAttack` is omitted (no pool card). Use `cantAttackFollowers` + `can
 | `ally_fuse_amulet` | `11072110` Extinctionist Socialite / `11073110` Extinctionist Dandy — see `FUSE_AMULET_TRIGGERS_ONCE_PER_ACTION` |
 | `leader_restored` | `10563110` Saint of Rehabilitation; `10961110` Follower of the Tenets; `10963110` Executor of the Vow — 0-heal still fires (official Q&A Burnite `10144110`) |
 | `leader_damaged` | `crest:11154110` Vania — including 0; "during your turn" is `when: {turnOwner: self}` |
-| `self_buffed_up` | `10812110` Ruflet |
+| `self_buffed_up` | `10812110` Ruflet, `10814120` Tia — every evolution counts too (E56) |
 | `self_banished` | `11003210` Nacreheim ("When this card is banished from the field") |
 | `ally_card_banished` | `11054110` Nocturne / `11052110` Solemn Gravekeeper |
 | `enemy_follower_banished` | `11064120` Parareligious Idol |
