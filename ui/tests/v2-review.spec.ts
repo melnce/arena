@@ -197,11 +197,22 @@ test("the opening hand is still in reach after a match of more than 200 moves", 
   expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(0);
 });
 
+/** First seed where a turn cannot be replayed without per-turn luck (main after the PR #283 networks). */
+const REROLLED_MATCH_SEED_START = 4;
+
+let rerolledMatchReady: { seed: number; log: LogStep[] };
+
+test.beforeAll(() => {
+  test.setTimeout(120_000);
+  const [deckA, deckB] = ["wgp-sword-pirate", "wgp-forest-combo"];
+  rerolledMatchReady = rerolledMatch(deckA, deckB);
+});
+
 test("new luck in the middle of a turn: the review tells the turn as it went, and finishes", async ({ page }) => {
   test.setTimeout(180_000);
   const [deckA, deckB] = ["wgp-sword-pirate", "wgp-forest-combo"];
   const errors = await openTable(page);
-  const { seed, log } = rerolledMatch(deckA, deckB);
+  const { seed, log } = rerolledMatchReady;
   await page.evaluate(
     ({ seed, actions, a, b }) => {
       const [deckA, deckB] = [JSON.parse(a), JSON.parse(b)];
@@ -219,9 +230,18 @@ test("new luck in the middle of a turn: the review tells the turn as it went, an
   expect(errors).toEqual([]);
 });
 
+/** Seeds to try, starting at {@link REROLLED_MATCH_SEED_START} and wrapping, so later bot networks still find a fit. */
+function rerolledMatchSeeds(): number[] {
+  const start = REROLLED_MATCH_SEED_START;
+  return [
+    ...Array.from({ length: 61 - start }, (_, i) => start + i),
+    ...Array.from({ length: start - 1 }, (_, i) => i + 1),
+  ];
+}
+
 /** A match with new luck after your first move of each turn. One of those turns cannot be made with the old luck. */
 function rerolledMatch(deckA: string, deckB: string): { seed: number; log: LogStep[] } {
-  for (let seed = 1; seed <= 60; seed++) {
+  for (const seed of rerolledMatchSeeds()) {
     let turn = 0;
     const luck = ({ phase, active, turn: now }: FullState, log: readonly LogStep[]) => {
       if (phase !== "main" || active !== "a" || turn === now || !log.length || "end_turn" in log.at(-1)!) return null;
