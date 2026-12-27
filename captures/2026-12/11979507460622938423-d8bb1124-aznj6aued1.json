@@ -940,5 +940,541 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
+  "created": "2026-12-27T23:37:21.017Z",
+  "total": 9,
+  "better": [],
+  "mulligan": {
+   "at": 0,
+   "cost": 0.02313921540556474,
+   "human": [
+    false,
+    false,
+    true,
+    false
+   ],
+   "bot": [
+    true,
+    true,
+    true,
+    false
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 2,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 2,
+    "at": 6,
+    "after": null,
+    "cost": 0.04614518058091846,
+    "error": 0.017797500804695637,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10831310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11133310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Stormy Blast: Play → Cerberus, Festive Hellfire"
+    ],
+    "bot_text": [
+     "Flurrying Guidance: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 12,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10831110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10831110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Lilith, Devilish Cutie"
+    ],
+    "bot_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Lilith, Devilish Cutie"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 20,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11133310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10832110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11133310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Flurrying Guidance: Play",
+     "Sammy & Marie, Flowers of Joy: Play"
+    ],
+    "bot_text": [
+     "Flurrying Guidance: Play",
+     "Sammy & Marie, Flowers of Joy: Play"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 30,
+    "after": null,
+    "cost": 0,
+    "error": 0.018267650521778665,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10833110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90031310"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10833110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 2,
+    "bot_luck": 4,
+    "human_text": [
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Attack → Bat",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Tico, Mysterian Spellcrafter: Evolve",
+     "Tico, Mysterian Spellcrafter: Attack → Nhilm & Hejve, Wishful Twins"
+    ],
+    "bot_text": [
+     "Tico, Mysterian Spellcrafter: Play",
+     "Tico, Mysterian Spellcrafter: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Bat",
+     "Tico, Mysterian Spellcrafter: Attack → Nhilm & Hejve, Wishful Twins",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 33,
+    "after": 32,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90031310"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Mysterian Missile: Play",
+     "Tico, Mysterian Spellcrafter: Evolve",
+     "Tico, Mysterian Spellcrafter: Attack → Nhilm & Hejve, Wishful Twins"
+    ],
+    "bot_text": [
+     "Mysterian Missile: Play",
+     "Tico, Mysterian Spellcrafter: Evolve",
+     "Tico, Mysterian Spellcrafter: Attack → Nhilm & Hejve, Wishful Twins"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 41,
+    "after": null,
+    "cost": 0.028873948045940897,
+    "error": 0.01386467229674692,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10833310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "10031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10831110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11132120",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10831110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 0,
+    "human_text": [
+     "Amethyst's Naptime: Play",
+     "Foresight: Play",
+     "Foresight: Play",
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Skeleton",
+     "Mirage Strike: Play → Highwire Feline",
+     "Meowskers, Roly-Poly Mk II & Djeana: Evolve → Skeleton"
+    ],
+    "bot_text": [
+     "Foresight: Play",
+     "Frozen Fae Owl: Play",
+     "Frozen Fae Owl: Evolve",
+     "Amethyst's Naptime: Play",
+     "Mirage Strike: Play → Highwire Feline",
+     "Frozen Fae Owl: Attack → Skeleton",
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Skeleton"
+    ]
+   }
+  ]
  }
 }
