@@ -262,6 +262,11 @@ jobs:
           ARENA_WASM_PKG: wasm/pkg-node
         run: node wasm/tests/policy.test.mjs
 
+      - name: node wasm large residual
+        env:
+          ARENA_WASM_PKG: wasm/pkg-node
+        run: node wasm/tests/large-residual.test.mjs
+
   ui:
     runs-on: ubuntu-24.04
     # 43 min measured on 2026-12-25 (PR #270), about 3 more for the tests of the moves; two-thirds rule

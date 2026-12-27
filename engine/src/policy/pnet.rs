@@ -112,6 +112,22 @@ struct ZoneSpec {
     id_offset: usize,
     count: usize,
     hist_offset: Option<usize>,
+    stride: usize,
+}
+
+impl ZoneSpec {
+    fn stride_or_1(&self) -> usize {
+        self.stride.max(1)
+    }
+
+    fn hist_index(&self, slot: usize) -> Option<usize> {
+        self.hist_offset.map(|h| h + slot * self.stride_or_1())
+    }
+
+    fn slot_of_feat(&self, i: usize) -> usize {
+        let h = self.hist_offset.unwrap_or(0);
+        (i - h) / self.stride_or_1()
+    }
 }
 
 /// One legal action in the reference's neutral row.
@@ -402,9 +418,13 @@ impl PolicyNet {
         let mut feat_zone = vec![255u8; feat_len];
         let mut id_zone = vec![255u8; IDS_LEN_V3];
         for (zi, z) in zones.iter().enumerate() {
-            if let Some(h) = z.hist_offset {
+            if z.hist_offset.is_some() {
                 for k in 0..z.count {
-                    feat_zone[h + k] = zi as u8;
+                    if let Some(i) = z.hist_index(k) {
+                        if i < feat_zone.len() {
+                            feat_zone[i] = zi as u8;
+                        }
+                    }
                 }
             } else {
                 for k in 0..z.count {
@@ -597,7 +617,7 @@ impl PolicyNet {
             let z = *self.feat_zone.get(i).unwrap_or(&255);
             if z != 255 && v != 0.0 {
                 let zone = &self.zones[z as usize];
-                let slot = i - zone.hist_offset.unwrap_or(0);
+                let slot = zone.slot_of_feat(i);
                 let id = ids.get(zone.id_offset + slot).copied().unwrap_or(0);
                 let c = self.card_index(id) as usize;
                 let col = self.feature_len + z as usize * self.vlen + c;
@@ -610,7 +630,44 @@ impl PolicyNet {
     /// Sparse first layer from the non-zero entries of a full observation (tests).
     #[doc(hidden)]
     pub fn first_hidden_sparse_obs(&self, feats: &[f32], ids: &[u32]) -> Vec<f32> {
-        self.first_hidden_dense(feats, ids)
+        let mut items: Vec<(u32, f32)> = Vec::with_capacity(256);
+        let id_len = self.id_zone.len().min(ids.len());
+        for pos in 0..id_len {
+            let z = self.id_zone[pos];
+            if z == 255 {
+                continue;
+            }
+            let id = ids[pos];
+            if id == 0 {
+                continue;
+            }
+            let c = self.card_index(id) as usize;
+            let col = self.feature_len + z as usize * self.vlen + c;
+            items.push((col as u32, 1.0));
+        }
+        let nfeat = self.feature_len.min(feats.len());
+        for i in 0..nfeat {
+            let v = feats[i];
+            if v == 0.0 {
+                continue;
+            }
+            if i < self.live.len() && self.live[i] {
+                let d = clip5((v - self.mean[i]) / self.std[i]) - self.zero[i];
+                if d != 0.0 {
+                    items.push((i as u32, d));
+                }
+            }
+            let z = *self.feat_zone.get(i).unwrap_or(&255);
+            if z != 255 {
+                let zone = &self.zones[z as usize];
+                let slot = zone.slot_of_feat(i);
+                let id = ids.get(zone.id_offset + slot).copied().unwrap_or(0);
+                let c = self.card_index(id) as usize;
+                let col = self.feature_len + z as usize * self.vlen + c;
+                items.push((col as u32, v));
+            }
+        }
+        self.first_hidden_from_items(&items)
     }
 
     /// Context card after `a`, looked up before it is applied. 0 at the start of a turn.
@@ -839,7 +896,7 @@ impl PolicyNet {
                 let z = *self.feat_zone.get(i).unwrap_or(&255);
                 if z != 255 {
                     let zone = &self.zones[z as usize];
-                    let slot = i - zone.hist_offset.unwrap_or(0);
+                    let slot = zone.slot_of_feat(i);
                     let c = s.ids_idx.get(zone.id_offset + slot).copied().unwrap_or(0) as usize;
                     let col = self.feature_len + z as usize * self.vlen + c;
                     s.items.push((col as u32, val));
@@ -1369,7 +1426,7 @@ fn parse_zones(
         return Err(format!("{src}: bad field 'zones' (want {n_zones})"));
     }
     let mut out = Vec::with_capacity(n_zones);
-    for z in arr {
+    for (zi, z) in arr.iter().enumerate() {
         let o = z
             .as_object()
             .ok_or_else(|| format!("{src}: bad field 'zones'"))?;
@@ -1390,11 +1447,36 @@ fn parse_zones(
                     as usize,
             ),
         };
+        let stride = match o.get("stride") {
+            None | Some(serde_json::Value::Null) => 1usize,
+            Some(v) => {
+                let Some(n) = v.as_u64() else {
+                    return Err(format!("{src}: bad field 'stride'"));
+                };
+                if n < 1 {
+                    return Err(format!("{src}: bad field 'stride'"));
+                }
+                usize::try_from(n).map_err(|_| format!("{src}: bad field 'stride'"))?
+            }
+        };
+        if zi < 13 && stride != 1 {
+            return Err(format!("{src}: bad field 'stride'"));
+        }
         if id_offset.saturating_add(count) > IDS_LEN_V3 {
             return Err(format!("{src}: bad field 'zones' (id range)"));
         }
         if let Some(h) = hist_offset {
-            if h.saturating_add(count) > feature_len {
+            if count == 0 || stride < 1 {
+                return Err(format!("{src}: bad field 'zones' (hist range)"));
+            }
+            let last = match (count - 1)
+                .checked_mul(stride)
+                .and_then(|d| h.checked_add(d))
+            {
+                Some(last) => last,
+                None => return Err(format!("{src}: bad field 'zones' (hist range)")),
+            };
+            if last >= feature_len {
                 return Err(format!("{src}: bad field 'zones' (hist range)"));
             }
         }
@@ -1402,6 +1484,7 @@ fn parse_zones(
             id_offset,
             count,
             hist_offset,
+            stride,
         });
     }
     Ok(out)
@@ -1492,6 +1575,33 @@ pub fn encoding3_zones_with_hand_boosts() -> Vec<serde_json::Value> {
         "count": 9,
         "hist_offset": 108,
     }));
+    z
+}
+
+/// Encoding-3 zones plus Spellboost and board-stride extra zones (attack / defence / evolved / sequence / granted).
+pub fn encoding3_zones_with_board_strides() -> Vec<serde_json::Value> {
+    let mut z = encoding3_zones_with_hand_boosts();
+    let board = |name: &str, id_offset: usize, hist: usize| {
+        serde_json::json!({
+            "name": name,
+            "id_offset": id_offset,
+            "count": 5,
+            "hist_offset": hist,
+            "stride": 20,
+        })
+    };
+    z.extend([
+        board("own_board_atk", 110, 153),
+        board("own_board_def", 110, 154),
+        board("own_board_evo", 110, 156),
+        board("own_board_step", 110, 170),
+        board("own_board_given", 110, 171),
+        board("opp_board_atk", 105, 253),
+        board("opp_board_def", 105, 254),
+        board("opp_board_evo", 105, 256),
+        board("opp_board_step", 105, 270),
+        board("opp_board_given", 105, 271),
+    ]);
     z
 }
 
@@ -1593,6 +1703,21 @@ pub fn random_policy_json_with_hand_boosts(
         vocab,
         &encoding3_zones_with_hand_boosts(),
     )
+}
+
+/// Like [`random_policy_json_with_vocab`] with caller-supplied zones (stride extras, etc.).
+pub fn random_policy_json_with_zones(
+    seed: u64,
+    h: usize,
+    e: usize,
+    m: usize,
+    a: usize,
+    o: usize,
+    kdim: usize,
+    vocab: &[u32],
+    zones: &[serde_json::Value],
+) -> String {
+    random_policy_json_with_vocab_zones(seed, h, e, m, a, o, kdim, vocab, zones)
 }
 
 fn random_policy_json_with_vocab_zones(

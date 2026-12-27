@@ -309,8 +309,8 @@ opponent-hand id region is always `0`.
 | `own_hand_skybound` | 117 | 9 |
 | `own_hand_fused` | 126 | 9 |
 | `own_hand_cant_play` | 135 | 9 |
-| `own_hand_once_used` | 144 | 9 |
-| `own_board` | 153 | 100 (5 × 20: atk/def/max/evo/super/traits/cap/attacks/once/seq/bound/kind) |
+| `own_hand_once_used` | 144 | 9 (encodings 1–2; encoding 3 reuses these nine slots, see below) |
+| `own_board` | 153 | 100 (5 × 20: atk/def/max/evo/super/traits/cap/attacks/once/seq/bound/kind; encoding 3: place 18 is `granted_count` not `bound`) |
 | `opp_board` | 253 | 100 |
 | `own_deck_hist` | 353 | 96 |
 | `opp_known_pool_hist` | 449 | 96 |
@@ -393,7 +393,29 @@ the declared encoding. `h0-linear-v1.json` has no `encoding` field and is
 unchanged.
 
 Version **3** (961 features, 230 id slots) is opt-in. Features `0..566` and
-ids `0..219` are byte-identical to version 2. Six blocks are appended:
+ids `0..219` are byte-identical to version 2 except the nine slots 144..152
+and board place 18 of each field slot (encoding 2 still writes `own_hand_once_used`
+and `bound` there). Encoding 3 writes public match facts at those indices
+instead (`Observation::LAYOUT_V3_AT_144`; board place 18 is `granted_count`):
+
+| Name | Offset | Value |
+|---|---:|---|
+| `own_crest_abilities` | 144 | sum of `granted.len()` over the perspective player's crests |
+| `opp_crest_abilities` | 145 | same for the opponent |
+| `own_base_costs_played` | 146 | how many distinct base costs in 1..=8 that side has played this match |
+| `opp_base_costs_played` | 147 | opponent |
+| `own_crest_steps` | 148 | sum of `sequence_index` over own crests |
+| `opp_crest_steps` | 149 | opponent |
+| `own_leader_effects` | 150 | `leader_mods.len()` |
+| `opp_leader_effects` | 151 | opponent |
+| `free_152` | 152 | always 0 |
+| board place 18 `granted_count` | 153+18, 173, … / 253+18, … | `granted.len()` of that follower or amulet |
+
+These are public: crest grants, played costs, crest sequence, leader mods, and
+abilities given to cards on the board. The opponent's hidden cards stay hidden.
+Shipped value nets still count these inputs as 0 (`unseen_zero`); shipped
+policy nets list them in `dead_inputs`. Six blocks are appended after the
+version-2 prefix:
 
 | Name | Offset | Width | Value |
 |---|---:|---:|---|
@@ -423,7 +445,14 @@ refused when given explicitly). Encoding-3 models require `arch: linear` or
 allowed on encoding 3 only: each extra entry needs `name`, `id_offset`, `count`,
 and a non-null `hist_offset`; it is read like a deck zone (slot `k` adds the
 zone row for the card at `ids[id_offset + k]`, times the raw feature
-`hist_offset + k`). `h0-value-v111` / `h0-own-v5` add `own_hand_boosts`
+`hist_offset + k * stride`). `stride` is an integer ≥ 1 (default 1). The first
+13 fixed zones may not set `stride` other than 1. A loader message names
+`stride` when the value is 0, negative, or not an integer, and names the hist
+range when `hist_offset + (count - 1) * stride` is not a valid feature index.
+Two extra zones may share one board block (for example own-board attack at
+`hist_offset` 153, `stride` 20, `id_offset` 110 owns features 153, 173, 193,
+213, 233); every feature is still a plain linear input as well.
+`h0-value-v111` / `h0-own-v5` add `own_hand_boosts`
 (`id_offset` 0, `count` 9, `hist_offset` 108) so Spellboosts of the own hand
 are tied to the card. The number of zones is the file's (`zone_w`, `emb`,
 width of `w1`). Rows `5..` of `zone_w` must have index-0 weight exactly `0`.
@@ -1725,7 +1754,7 @@ Model file (one JSON object, f32 values as JSON numbers):
   "feature_len": 545 | 567 | 961,
   "feat_mean": [feature_len], "feat_std": [feature_len],
   "vocab": [ids ascending, index 0 = 0],
-  "zones": [{"name", "id_offset", "count", "hist_offset" | null} × 5 or × 13+],
+  "zones": [{"name", "id_offset", "count", "hist_offset" | null, "stride"?} × 5 or × 13+],
   "scale": 60.0,
   "linear": {"w": [feature_len], "zone_w": [5 or n_zones][vocab], "b": f}
     | "mlp": {"emb": [vocab][emb], "w1": [hidden][545 + 5·emb],

@@ -6,12 +6,12 @@ use std::sync::OnceLock;
 
 use arena_engine::{
     acting_player, apply, apply_neutral, board_info, bot_plan_view_key, bot_turn_still_active,
-    by_name, decode_engine_action, encode_engine_action, endpts_phase, follow_index, hand_info,
-    hash, judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions,
-    legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision,
+    by_name, decode_engine_action, encode_engine_action, encode_with_vocab, endpts_phase,
+    follow_index, hand_info, hash, judge_plan_end, judge_plan_terminal, judge_plan_world,
+    legal_actions, legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision,
     parse_h0_policy, plan_base_from_spec, player_info, policy_rng, refuse_bestof,
-    rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First, GameConfig, H0Job,
-    NeutralAction, PlayerId, Policy, PolicyNet, State,
+    rollout_continues, snapshot_json, to_neutral, vocab, CardDb, CardId, First, GameConfig, H0Job,
+    NeutralAction, PlayerId, Policy, PolicyNet, State, ValueNet,
 };
 
 use crate::bundle::card_db;
@@ -385,6 +385,15 @@ impl GameInner {
     pub fn bot_action(&self, policy: &str, seed: u64) -> Result<String, String> {
         let chosen = pick_bot_action(self, policy, seed)?;
         serde_json::to_string(&chosen).map_err(|e| e.to_string())
+    }
+
+    /// Residual / linear value of the current position from a JSON model.
+    pub fn value_from_json(&self, model_json: &str) -> Result<f32, String> {
+        let net = ValueNet::from_json(model_json)?;
+        let who = acting_player(&self.state);
+        let v = vocab(&self.state);
+        let obs = encode_with_vocab(&self.state, who, &v, net.encoding, Some(self.db));
+        Ok(net.value(&obs))
     }
 
     /// Policy-network logits for the acting player (one per engine legal action).

@@ -93,13 +93,35 @@ pub fn legal_list_hash(db: &CardDb, state: &arena_engine::State) -> u64 {
     h
 }
 
+fn encoding3_remapped_slot(i: usize) -> bool {
+    if (144..153).contains(&i) {
+        return true;
+    }
+    for base in [153usize, 253] {
+        if i >= base && i < base + 100 && (i - base) % 20 == 18 {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn encoding_v3_hash(db: &CardDb, state: &arena_engine::State) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     for me in [PlayerId::A, PlayerId::B] {
         let obs = encode_version(state, me, EncodingVersion::V3, Some(db));
+        // Goldens recorded encoding 3 when 144..152 were `own_hand_once_used`
+        // and board place 18 was `bound` (encoding 2's values). Keep hashing
+        // those so the golden files stay put; `hidden_inputs` covers the live
+        // numbers.
+        let v2 = encode_version(state, me, EncodingVersion::V2, Some(db));
         h = fnv_u64(h, obs.features.len() as u64);
-        for f in &obs.features {
-            h = fnv_u64(h, u64::from(f.to_bits()));
+        for (i, f) in obs.features.iter().enumerate() {
+            let bits = if encoding3_remapped_slot(i) {
+                v2.features.get(i).copied().unwrap_or(0.0).to_bits()
+            } else {
+                f.to_bits()
+            };
+            h = fnv_u64(h, u64::from(bits));
         }
         h = fnv_u64(h, obs.ids.len() as u64);
         for id in &obs.ids {

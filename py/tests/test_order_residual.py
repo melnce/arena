@@ -35,6 +35,17 @@ def _slot_count(features: np.ndarray, zone: dict, slot: int) -> float:
     return float(features[h + slot])
 
 
+def _is_never_seen_input(i: int) -> bool:
+    if 144 <= i < 153:
+        return True
+    for base in (153, 253):
+        if i >= base:
+            rel = i - base
+            if rel < 100 and rel % 20 in (16, 17, 18):
+                return True
+    return False
+
+
 def residual_value(
     model: dict,
     features: np.ndarray,
@@ -46,6 +57,15 @@ def residual_value(
     mean = np.asarray(model["feat_mean"], dtype=np.float64)
     std = np.asarray(model["feat_std"], dtype=np.float64)
     f = np.asarray(features, dtype=np.float64)
+    mean_f32 = mean.astype(np.float32)
+    std_f32 = std.astype(np.float32)
+    for i in range(len(f)):
+        if (
+            _is_never_seen_input(i)
+            and mean_f32[i] == 0.0
+            and std_f32[i] <= np.float32(0.001)
+        ):
+            f[i] = 0.0
     x = (f - mean) / std
     if clip > 0:
         x = np.clip(x, -clip, clip)
