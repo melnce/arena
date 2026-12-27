@@ -611,12 +611,12 @@ def _write_memory_gate_export(root: Path, rows_per_shard: int) -> int:
     )
 
 
-def _memory_ratio_subprocess(
+def _memory_peak_subprocess(
     data_dirs: list[Path],
-    disk_bytes: int,
     out: Path,
     extra_args: list[str],
-) -> float:
+) -> int:
+    """Return Linux ru_maxrss (kB) after one train_value run. Nothing is subtracted."""
     argv_parts = ['"--data"'] + [repr(str(d)) for d in data_dirs]
     argv_parts += [
         '"--model"',
@@ -640,17 +640,8 @@ import torch
 spec = importlib.util.spec_from_file_location("tv", "{_TRAIN}")
 tv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tv)
-
-def vm_rss() -> int:
-    for line in open("/proc/self/status"):
-        if line.startswith("VmRSS:"):
-            return int(line.split()[1])
-    return 0
-
-rss0 = vm_rss()
 tv.main([{argv_py}])
-hwm = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-print((hwm - rss0) * 1024 / {disk_bytes})
+print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
 """
     proc = subprocess.run(
         [sys.executable, "-c", script],
@@ -661,26 +652,49 @@ print((hwm - rss0) * 1024 / {disk_bytes})
         raise AssertionError(
             f"memory subprocess failed:\nstdout={proc.stdout}\nstderr={proc.stderr}"
         )
-    return float(proc.stdout.strip().splitlines()[-1])
+    return int(proc.stdout.strip().splitlines()[-1])
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="memory gate uses /proc VmRSS")
-def test_memory_gate(tmp_path: Path) -> None:
-    rows_per_shard = 100_000
-    disk_bytes = _write_memory_gate_export(tmp_path, rows_per_shard)
-    data_dirs = [tmp_path / "data-e0", tmp_path / "data-e10"]
+# Largest local control-run ratio was 0.367 (lbfgs); +0.15 → 0.52, round to 0.05.
+_MEMORY_GATE_LIMIT = 0.55
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="memory gate uses Linux ru_maxrss (kB)")
+def test_memory_gate(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import torch
+
+    rows_big = 100_000
+    rows_small = 2_000
+    big_root = tmp_path / "big"
+    small_root = tmp_path / "small"
+    disk_big = _write_memory_gate_export(big_root, rows_big)
+    disk_small = _write_memory_gate_export(small_root, rows_small)
+    disk_delta = disk_big - disk_small
+    big_dirs = [big_root / "data-e0", big_root / "data-e10"]
+    small_dirs = [small_root / "data-e0", small_root / "data-e10"]
     cases = [
         ("adam", ["--epochs", "3"]),
         ("lbfgs", ["--optimizer", "lbfgs", "--lbfgs-iters", "3"]),
     ]
     for name, extra in cases:
-        out = tmp_path / f"{name}.json"
-        ratio = _memory_ratio_subprocess(data_dirs, disk_bytes, out, extra)
-        # ru_maxrss keeps the torch-import peak; VmRSS after import can sit a
-        # few percent below that, which on GHA has read 1.547 against 1.5.
-        assert ratio <= 1.6, (
-            f"{name} memory ratio {ratio:.3f} > 1.6 "
-            f"(disk {disk_bytes} bytes, {rows_per_shard * 2} rows, two-shard preallocated load)"
+        peak_big = _memory_peak_subprocess(big_dirs, tmp_path / f"{name}-big.json", extra)
+        peak_small = _memory_peak_subprocess(
+            small_dirs, tmp_path / f"{name}-small.json", extra
+        )
+        ratio = (peak_big - peak_small) * 1024 / disk_delta
+        detail = (
+            f"{name} memory ratio {ratio:.3f} "
+            f"(peak_big={peak_big} kB, peak_small={peak_small} kB, "
+            f"disk_big={disk_big}, disk_small={disk_small}, "
+            f"torch={torch.__version__})"
+        )
+        with capsys.disabled():
+            print(detail, flush=True)
+        # (peak_big - peak_small) / (disk_big - disk_small): imports, library
+        # pages and fixed buffers sit in both ru_maxrss peaks and cancel.
+        assert ratio <= _MEMORY_GATE_LIMIT, (
+            f"{detail} > {_MEMORY_GATE_LIMIT} "
+            f"({rows_big * 2} vs {rows_small * 2} rows, two-shard preallocated load)"
         )
 
 
