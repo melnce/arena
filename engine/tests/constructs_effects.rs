@@ -377,12 +377,15 @@ fn construct_op_counter() {
 
 #[test]
 fn construct_op_pay() {
-    // no-op engine: 5 damage lands; the play-corpse's 1 shadow is enough
+    // no-op engine: 5 damage lands without the 2 shadows
     let (db, mut st) = db_st();
     st.player_mut(PlayerId::A).shadows = 1;
     cast(&db, &mut st, "89200270");
+    assert_eq!(b_hp(&st), 20, "a spell does not count its own shadow (E56)");
+    st.player_mut(PlayerId::A).shadows = 2;
+    cast(&db, &mut st, "89200270");
     assert_eq!(b_hp(&st), 15);
-    assert_eq!(st.player(PlayerId::A).shadows, 0);
+    assert_eq!(st.player(PlayerId::A).shadows, 1, "2 and its own, less 2");
 }
 
 #[test]
@@ -704,15 +707,19 @@ fn pay_unaffordable(id: &str, prep: fn(&mut arena_engine::State)) {
 
 #[test]
 fn construct_op_pay_resource_shadows() {
-    // no-op engine: 5 damage lands with 0 shadows
+    // no-op engine: 5 damage lands with 1 shadow
     let (db, mut st) = db_st();
-    st.player_mut(PlayerId::A).shadows = 0;
-    cast(&db, &mut st, "89200530");
-    assert_eq!(b_hp(&st), 20, "corpse shadow 1 < pay 2");
     st.player_mut(PlayerId::A).shadows = 1;
     cast(&db, &mut st, "89200530");
+    assert_eq!(
+        b_hp(&st),
+        20,
+        "1 < pay 2: a spell does not count its own shadow (E56)"
+    );
+    st.player_mut(PlayerId::A).shadows = 2;
+    cast(&db, &mut st, "89200530");
     assert_eq!(b_hp(&st), 15);
-    assert_eq!(st.player(PlayerId::A).shadows, 0);
+    assert_eq!(st.player(PlayerId::A).shadows, 1, "2 and its own, less 2");
 }
 
 #[test]

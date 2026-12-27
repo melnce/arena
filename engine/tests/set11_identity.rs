@@ -6,6 +6,10 @@
 //! overlay. The 14 decks of pool `wgp` plus the 8 `engine/tests/fixtures/decks/set10-*.json`
 //! decks, both seats. Verification reads **only** `golden.json`.
 //!
+//! Rewritten with E56 (27 December 2026). 5 of the 352 games changed: 93 (Hark to the Night Song
+//! with five shadows) and 128, 132, 136, 157 (Tia evolves). Under `rules_before_2026_12_27` all
+//! 352 are what they were.
+//!
 //! Walk/digest helpers are [`common::identity`] (same method as `set10_identity`).
 //! Release runtime target: < 60 s.
 

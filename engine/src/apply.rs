@@ -760,6 +760,12 @@ fn old_rules(db: &CardDb) -> bool {
     db.as_recorded.rules_before_2026_12_24
 }
 
+/// The rules before E56: evolving was no "given + attack or defense", and a spell counted its own
+/// shadow for its own Necromancy.
+fn before_e56(db: &CardDb) -> bool {
+    old_rules(db) || db.as_recorded.rules_before_2026_12_27
+}
+
 /// The abilities the card carries in its current form: a crystallized follower has the
 /// abilities of its Crystallize mode, not the printed follower text (Miraculous Al-mi'raj
 /// `10962120`: "Engage (1): Advance this amulet's count by 1").
@@ -2157,6 +2163,10 @@ fn apply_evolve_action(
         push_effects(state, who, src, fx);
     }
     if let Some(evolved) = state.field_inst(who, slot.0).cloned() {
+        // E56: the +2/+2 or +3/+3 of evolving is "given + attack or defense" like any other.
+        if !before_e56(db) {
+            raise_when(db, state, who, EventName::SelfBuffedUp, Some(&evolved), who);
+        }
         raise_when(db, state, who, EventName::AllyEvolve, Some(&evolved), who);
         if supered {
             raise_when(
@@ -5644,6 +5654,16 @@ fn apply_effect(
             ..
         } => {
             let n = eval_amount(db, state, controller, Some(source), amount);
+            // E56: a played spell does not count itself for its own Necromancy. Its shadow is on
+            // the counter from the moment it is played, but the price is there only if it was
+            // there without it.
+            if *resource == PayResource::Shadows
+                && !before_e56(db)
+                && is_played_spell(state, source)
+                && state.player(controller).shadows <= n
+            {
+                return Ok(());
+            }
             if pay_resource(db, state, controller, *resource, n, events)? {
                 if *resource == PayResource::Earth {
                     raise_when(
@@ -6280,6 +6300,18 @@ fn resource_payable(state: &State, who: PlayerId, res: PayResource, n: i32) -> b
         PayResource::Faith => p.faith >= n,
         PayResource::Clues => allied_clue_count(state, who) >= n,
     }
+}
+
+/// The source is a spell that was played. Last Words and discarded cards use the same kind of
+/// source; the card in the cemetery tells them apart (a follower that died is no spell).
+fn is_played_spell(state: &State, source: SourceRef) -> bool {
+    let SourceRef::Spell { player, card } = source else {
+        return false;
+    };
+    let mut newest_first = state.player(player).cemetery.iter().rev();
+    newest_first
+        .find(|c| c.card == card)
+        .is_some_and(|c| c.kind == CardKind::Spell)
 }
 
 fn pay_resource(

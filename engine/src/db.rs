@@ -39,6 +39,10 @@ pub struct AsRecorded {
     /// Recordings from before E55 (26 December 2026): a draw of an id always took the oldest
     /// copy in the deck. Default `false` is every copy equally likely.
     pub oldest_copy_drawn: bool,
+    /// Recordings from before E56 (27 December 2026): evolving was not "given + attack or defense",
+    /// and a played spell counted its own shadow for its own Necromancy. `rules_before_2026_12_24`
+    /// includes it.
+    pub rules_before_2026_12_27: bool,
 }
 
 #[derive(Debug, Clone)]
