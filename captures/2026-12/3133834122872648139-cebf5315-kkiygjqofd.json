@@ -1300,7 +1300,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
-  "created": "2026-12-27T22:52:27.497Z",
+  "created": "2026-12-27T22:52:46.841Z",
   "total": 12,
   "better": [],
   "mulligan": {
@@ -1740,6 +1740,534 @@
      "Vania, Moonlit Princess: Evolve",
      "Bat: Attack → Bergent, Destructive Festival",
      "Bat: Attack → Onion Patch"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 60,
+    "after": null,
+    "cost": 0.5011306072206104,
+    "error": 0.04817484193919565,
+    "deals": 64,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10851120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11151110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ],
+    "bot_text": [
+     "Lilith, Devilish Cutie: Play",
+     "Extra play point",
+     "Snowball Scamps: Play",
+     "Bat: Attack → Tico, Mysterian Spellcrafter",
+     "Lilith, Devilish Cutie: Super-evolve",
+     "Lilith, Devilish Cutie: Attack → Tico, Mysterian Spellcrafter",
+     "Snowball Scamps: Attack → Daria, Polar Ascension",
+     "Bat: Attack → Wild Snowman"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 69,
+    "after": null,
+    "cost": 0.037893646079554665,
+    "error": 0.0181294699021024,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10754110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90051120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10851120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 4
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10851120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Attack → Guardian Golem",
+     "Bat: Play",
+     "Lilith, Devilish Cutie: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Cerberus, Festive Hellfire: Attack → Guardian Golem",
+     "Bat: Attack → Guardian Golem",
+     "Lilith, Devilish Cutie: Attack → Guardian Golem",
+     "Bat: Attack → Onion Patch",
+     "Bat: Attack → Ginger, Disastrous Word",
+     "Adahime, Anathema of Death: Attack → Ginger, Disastrous Word"
+    ],
+    "bot_text": [
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Play",
+     "Lilith, Devilish Cutie: Attack → Guardian Golem",
+     "Lilith, Devilish Cutie: Attack → Guardian Golem",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Cerberus, Festive Hellfire: Attack → Guardian Golem",
+     "Bat: Attack → Guardian Golem",
+     "Bat: Attack → Guardian Golem",
+     "Adahime, Anathema of Death: Attack → Ginger, Disastrous Word",
+     "Bat: Attack → Onion Patch"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 88,
+    "after": null,
+    "cost": 0,
+    "error": 0.01797988142045866,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10954120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ],
+    "bot_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers.",
+     "Bat: Play"
+    ]
+   },
+   {
+    "turn": 10,
+    "at": 96,
+    "after": null,
+    "cost": 0,
+    "error": 0.008131200126137878,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11154110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11153110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "90051120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Vania, Moonlit Princess: Play",
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → Crystalspawn",
+     "Bat: Attack → Crystalspawn",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Bat: Play"
+    ],
+    "bot_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Bat: Play",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Vania, Moonlit Princess: Play",
+     "Bat: Attack → Crystalspawn",
+     "Nhilm & Hejve, Wishful Twins: Attack → Crystalspawn",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
     ]
    }
   ]
