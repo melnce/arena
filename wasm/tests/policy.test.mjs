@@ -52,14 +52,14 @@ const want = '{"end_turn":{"player":"a"}}';
 assert.equal(a, want, "native=wasm pin");
 
 const partC =
-  "h0:k=2,alloc=world,threads=1,tt=0,deal=block,endpts=h0-endpts-quick-v5,tkill=0,plans=4,planw=2,rounds=1,roundw=4,roundp=2,roundbot=h0-quick-v1";
+  "h0:k=2,alloc=world,threads=1,tt=0,deal=block,endpts=h0-endpts-quick-v6,tkill=0,plans=4,planw=2,rounds=1,roundw=4,roundp=2,roundbot=h0-quick-v1";
 const c1 = JSON.parse(g.pnetInjectChoose(model, partC, 7, 8, 0, 0, 0));
 const c2 = JSON.parse(g.pnetInjectChoose(model, partC, 7, 8, 0, 0, 0));
 assert.deepEqual(c1.action, c2.action, "part C inject same seed same choice");
 assert.equal(typeof c1.value === "number" || c1.value === null, true, "part C value");
 
 const pol =
-  "h0:k=2,alloc=world,threads=1,tt=0,deal=block,endpts=h0-endpts-quick-v5,tkill=0,plans=4,planw=2,rounds=1,roundw=4,roundp=2,roundbot=h0-quick-v1";
+  "h0:k=2,alloc=world,threads=1,tt=0,deal=block,endpts=h0-endpts-quick-v6,tkill=0,plans=4,planw=2,rounds=1,roundw=4,roundp=2,roundbot=h0-quick-v1";
 const p1 = JSON.parse(g.pnetInjectChoose(model, pol, 7, 8, 2, 4, 8));
 const p2 = JSON.parse(g.pnetInjectChoose(model, pol, 7, 8, 2, 4, 8));
 assert.deepEqual(p1.action, p2.action, "planpol inject same seed same choice");

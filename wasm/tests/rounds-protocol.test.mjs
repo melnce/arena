@@ -254,9 +254,11 @@ let cheapServedMax = null;
   assert.match(servedStrong, /endpk=4/);
   assert.match(servedStrong, /roundp=24/);
   assert.match(servedStrong, /roundown=0.4/);
-  assert.match(servedStrong, /endpts=h0-endpts-v6/);
+  assert.match(servedStrong, /endpts=h0-endpts-v7/);
   assert.match(servedStrong, /hand=h0-hand-v2/);
-  assert.match(servedStrong, /roundbot=h0-quick-v7/);
+  assert.match(servedStrong, /roundbot=h0-quick-v8/);
+  assert.match(servedStrong, /planvarp=24/);
+  assert.match(servedStrong, /planvarin=60/);
   assert.match(servedStrong, /k=4/);
   assert.match(servedStrong, /roundline=1/);
   assert.match(servedStrong, /planfirst=1/);
@@ -270,7 +272,8 @@ let cheapServedMax = null;
   servedStrongHost.free();
   const strongPrinted = h0PrintedSpec(servedStrong);
   assert.match(strongPrinted, /hand=h0-hand-v2/);
-  assert.match(strongPrinted, /roundbot=h0-quick-v7/);
+  assert.match(strongPrinted, /roundbot=h0-quick-v8/);
+  assert.match(strongPrinted, /planvarin=60/);
   assert.match(strongPrinted, /roundown=0.4/);
   assert.match(strongPrinted, /roundline=1/);
   assert.equal(h0PrintedSpec(strongPrinted), strongPrinted);
@@ -293,9 +296,11 @@ let cheapServedMax = null;
   assert.match(servedMax, /endcost=0.001/);
   assert.match(servedMax, /endpk=4/);
   assert.match(servedMax, /roundline=1/);
-  assert.match(servedMax, /endpts=h0-endpts-v6/);
+  assert.match(servedMax, /endpts=h0-endpts-v7/);
   assert.match(servedMax, /hand=h0-hand-v2/);
-  assert.match(servedMax, /roundbot=h0-quick-v7/);
+  assert.match(servedMax, /roundbot=h0-quick-v8/);
+  assert.match(servedMax, /planvarp=24/);
+  assert.match(servedMax, /planvarin=60/);
   assert.match(servedMax, /okcheck=32/);
   assert.equal(servedMax.includes("roundk="), false);
   assert.equal(servedMax.includes("planadapt="), false);
@@ -305,7 +310,7 @@ let cheapServedMax = null;
   assert.equal(servedHost.plans(), 24);
   servedHost.free();
   const maxPrinted = h0PrintedSpec(servedMax);
-  assert.match(maxPrinted, /roundbot=h0-quick-v7/);
+  assert.match(maxPrinted, /roundbot=h0-quick-v8/);
   assert.equal(h0PrintedSpec(maxPrinted), maxPrinted);
 
   cheapServedFull = patchSpec(servedStrong, {
@@ -345,21 +350,21 @@ let cheapServedMax = null;
   const cheatM = serve.match(/^DEFAULT_CHEAT = "(.*)"$/m);
   assert.ok(cheatM, "DEFAULT_CHEAT missing from py/serve.py");
   const servedCheat = cheatM[1];
-  assert.match(servedCheat, /net=h0-value-v111/);
+  assert.match(servedCheat, /net=h0-value-v112/);
   assert.equal(servedCheat.includes("roundown"), false);
   assert.equal(specPlans(servedCheat), 0, "served cheat must parse");
 
-  const quickV7 =
-    "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v111,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v5,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4";
-  assert.equal(specPlans(quickV7), 0, "h0-quick-v7 must parse");
-  assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v7"), 16);
-  assert.equal(h0PrintedSpec(h0PrintedSpec(quickV7)), h0PrintedSpec(quickV7));
-  assert.equal(specPlans("h0:net=h0-value-v111"), 0);
-  assert.equal(specPlans("h0:net=h0-own-v5"), 0);
-  assert.equal(specPlans("h0:net=h0-value-v111,endpts=h0-endpts-v6"), 0);
+  const quickV8 =
+    "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v112,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v6,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4";
+  assert.equal(specPlans(quickV8), 0, "h0-quick-v8 must parse");
+  assert.equal(specPlans("h0:alloc=world,plans=16,rounds=2,roundbot=h0-quick-v8"), 16);
+  assert.equal(h0PrintedSpec(h0PrintedSpec(quickV8)), h0PrintedSpec(quickV8));
+  assert.equal(specPlans("h0:net=h0-value-v112"), 0);
+  assert.equal(specPlans("h0:net=h0-own-v6"), 0);
+  assert.equal(specPlans("h0:net=h0-value-v112,endpts=h0-endpts-v7"), 0);
   assert.equal(specPlans("h0:mull=leaf,mullcards=h0-mullcards-v4"), 0);
   assert.equal(specPlans("h0:order=h0-order-v60"), 0);
-  assert.equal(specPlans("h0:k=1,pnet=h0-policy-v3,endpts=h0-endpts-quick-v5"), 0);
+  assert.equal(specPlans("h0:k=1,pnet=h0-policy-v3,endpts=h0-endpts-quick-v6"), 0);
 
   let threw = false;
   try {
@@ -503,6 +508,32 @@ function handBoosted(game) {
   );
 }
 
+function boardCountdownOrStep(game) {
+  const full = JSON.parse(game.full());
+  for (const side of ["a", "b"]) {
+    const p = full.players[side];
+    for (const c of p.crests ?? []) {
+      if (c && (c.countdown != null || (c.sequence_index ?? 0) > 0)) return true;
+    }
+    for (const c of p.field ?? []) {
+      if (c && (c.countdown != null || (c.sequence_index ?? 0) > 0)) return true;
+    }
+  }
+  return false;
+}
+
+function handFusedOrCostChanged(game) {
+  const full = JSON.parse(game.full());
+  for (const side of ["a", "b"]) {
+    for (const c of full.players[side].hand ?? []) {
+      if (!c) continue;
+      if (c.flags?.was_fused) return true;
+      if (c.cost != null && c.base_cost != null && c.cost !== c.base_cost) return true;
+    }
+  }
+  return false;
+}
+
 function collectS11Positions() {
   const rune = loadDeck("s11-rune-spell");
   const other = loadDeck("s11-dragon-fennie");
@@ -518,14 +549,17 @@ function collectS11Positions() {
     for (let step = 0; step < 80 && g.winner() === null; step++) {
       const legal = JSON.parse(g.legal());
       if (!legal.length) break;
-      if (g.phase() !== "mulligan" && legal.length >= 2 && handBoosted(g)) {
+      if (g.phase() !== "mulligan" && legal.length >= 2) {
+        const clone = g.clone();
         out.push({
           label: `s11-rune-spell-vs-dragon@${step}`,
-          game: g.clone(),
+          game: clone,
           seed: seed + 999 + step,
-          boosted: true,
+          boosted: handBoosted(clone),
+          countdown: boardCountdownOrStep(clone),
+          fusedOrCost: handFusedOrCostChanged(clone),
         });
-        if (out.length >= 10) break;
+        if (out.length >= 24) break;
       }
       const act = legal[(seed * 31 + step) % legal.length];
       g = g.clone();
@@ -548,18 +582,27 @@ function collectS11Positions() {
         game: g,
         seed: seed + 999,
         boosted: handBoosted(g),
+        countdown: boardCountdownOrStep(g),
+        fusedOrCost: handFusedOrCostChanged(g),
       });
     }
   }
-  out.sort((x, y) => Number(y.boosted) - Number(x.boosted));
+  out.sort(
+    (x, y) =>
+      Number(y.countdown) - Number(x.countdown) ||
+      Number(y.fusedOrCost) - Number(x.fusedOrCost) ||
+      Number(y.boosted) - Number(x.boosted),
+  );
   return out;
 }
 
 {
   const s11 = collectS11Positions();
   assert.ok(s11.length >= 10, `need 10 s11 positions, got ${s11.length}`);
-  const nBoost = s11.filter((c) => c.boosted).length;
-  assert.ok(nBoost >= 4, `need 4 Spellboosted-hand positions, got ${nBoost}`);
+  const nCount = s11.filter((c) => c.countdown).length;
+  const nFused = s11.filter((c) => c.fusedOrCost).length;
+  assert.ok(nCount >= 4, `need 4 countdown/step board positions, got ${nCount}`);
+  assert.ok(nFused >= 2, `need 2 fused/changed-cost hand positions, got ${nFused}`);
   for (const { label, game, seed } of s11.slice(0, 10)) {
     const valued = JSON.parse(game.botActionValue(cheapServedFull, seed));
     const job = runJob(game, cheapServedFull, seed, undefined, false);
