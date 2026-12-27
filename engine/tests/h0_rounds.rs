@@ -2250,9 +2250,9 @@ fn roundk_native_equals_job() {
 /// `cargo test --release --test h0_plan_lines -- --ignored`,
 /// `cargo test --release --test h0_serve_v108 -- --ignored`.
 /// Slow job of the owner position: `okcheck_owner_position_job_agrees` (ignored in CI).
-const SERVED_STRONG_NOW: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
+const SERVED_STRONG_NOW: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v111,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v6,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v7,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v7,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
 /// `py/serve.py` `DEFAULT_MAX` (same slow-test hand-run note as `SERVED_STRONG_NOW` above).
-const SERVED_MAX_NOW: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
+const SERVED_MAX_NOW: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v111,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v6,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v7,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v7,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
 /// Full strength as served in PR #273 (kill check, no games to the end).
 const FORMER_SERVED_STRONG_OKCHECK: &str = "h0:nodes=32000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v59,oorder=h0-order-v59,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v108,mull=leaf,mulls=256,mullcards=h0-mullcards-v3,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v4,hand=h0-hand-v2,plans=24,planw=16,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=256,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v5,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v5,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32";
 /// Max as served in PR #273.
@@ -3293,7 +3293,7 @@ fn served_strong_threads_job_agree() {
     assert_eq!(h.planpol, 8);
     assert_eq!(h.okcheck, 32);
     assert!(h.planrace);
-    assert_eq!(h.roundbot_path.as_deref(), Some("h0-quick-v6"));
+    assert_eq!(h.roundbot_path.as_deref(), Some("h0-quick-v7"));
     let mut n = 0usize;
     for case in cases.iter() {
         if matches!(case.state.phase, Phase::Mulligan { .. }) {
@@ -3423,7 +3423,7 @@ fn okcheck_timing_eight() {
             secs.len()
         );
     }
-    let live = with_oldest_copy_drawn(load_db());
+    let live = load_db();
     let owner = owner_okcheck_case(&live);
     for (name, spec) in [
         ("owner Full off", off_strong.as_str()),
@@ -5795,8 +5795,6 @@ fn okcheck_cheap_native_job_agree() {
     }
 }
 
-/// Owner capture recorded before E55. Callers must pass a db with
-/// [`with_oldest_copy_drawn`]; live E55 diverges at ply 87.
 fn owner_okcheck_case(db: &CardDb) -> Case {
     let path = crate_dir().join("tests/data/okcheck_owner.json");
     let cap = load_json(&path);
@@ -5891,7 +5889,7 @@ fn unseen_forced_kills(
 #[cfg_attr(debug_assertions, ignore = "release: owner okcheck Full strength")]
 #[test]
 fn okcheck_owner_position_avoids_certain_kill() {
-    let db = with_oldest_copy_drawn(load_db());
+    let db = load_db();
     let case = owner_okcheck_case(&db);
     let off = FORMER_SERVED_STRONG_RACE;
     let on = SERVED_STRONG_NOW;
@@ -5946,7 +5944,7 @@ fn okcheck_owner_position_avoids_certain_kill() {
 #[test]
 #[ignore = "slow job: owner okcheck Full strength, workers 8"]
 fn okcheck_owner_position_job_agrees() {
-    let db = with_oldest_copy_drawn(load_db());
+    let db = load_db();
     let case = owner_okcheck_case(&db);
     let spec = SERVED_STRONG_NOW;
     assert_okcheck_native_job(&case.label, spec, &db, &case.state, case.seed);
@@ -6254,7 +6252,7 @@ fn end_deep_capture_native_job_and_flag() {
 #[test]
 #[ignore = "kill-aware games on owner line"]
 fn kill_aware_games_see_owner_certain_kill() {
-    let db = with_oldest_copy_drawn(load_db());
+    let db = load_db();
     let case = owner_okcheck_case(&db);
     let d = decide(FORMER_SERVED_STRONG_RACE, &db, &case, true, 8);
     let pe: Value = serde_json::from_str(d.plans_json.as_ref().expect("explain")).expect("pe");

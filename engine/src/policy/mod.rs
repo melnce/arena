@@ -36,17 +36,18 @@ pub use crate::hand::{
     BUILTIN_HAND_V2_NAME,
 };
 pub use endpts::{
-    builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v4, builtin_endpts_v2,
-    builtin_endpts_v5, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
+    builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v5, builtin_endpts_v2,
+    builtin_endpts_v6, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
     own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
-    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V4_NAME,
-    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V5_NAME, NUMBER_NAMES,
+    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V5_NAME,
+    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V6_NAME, NUMBER_NAMES,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use endpts::{
-    builtin_endpts_quick_v2, builtin_endpts_quick_v3, builtin_endpts_v3, builtin_endpts_v4,
-    BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V3_NAME,
-    BUILTIN_ENDPTS_V4_NAME,
+    builtin_endpts_quick_v2, builtin_endpts_quick_v3, builtin_endpts_quick_v4, builtin_endpts_v3,
+    builtin_endpts_v4, builtin_endpts_v5, BUILTIN_ENDPTS_QUICK_V2_NAME,
+    BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_QUICK_V4_NAME, BUILTIN_ENDPTS_V3_NAME,
+    BUILTIN_ENDPTS_V4_NAME, BUILTIN_ENDPTS_V5_NAME,
 };
 pub use explain::{
     choose_path_code, CandidateRecord, ChoosePath, DrawnExplain, ExplainRecord, LostRerankRecord,
@@ -80,19 +81,20 @@ pub use h0::job::{
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
-    builtin_order_v59, builtin_order_v60, builtin_own_v1, builtin_own_v4, builtin_value_v106,
-    builtin_value_v110, fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats,
+    builtin_order_v59, builtin_order_v60, builtin_own_v1, builtin_own_v5, builtin_value_v106,
+    builtin_value_v111, fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats,
     ValueVersion, Weights, Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME,
-    BUILTIN_ORDER_V59_NAME, BUILTIN_ORDER_V60_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V4_NAME,
-    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V110_NAME, H0,
+    BUILTIN_ORDER_V59_NAME, BUILTIN_ORDER_V60_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V5_NAME,
+    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V111_NAME, H0,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use h0::{
-    builtin_own_v2, builtin_own_v3, builtin_value_v107, builtin_value_v108, builtin_value_v64,
-    builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73, builtin_value_v75,
-    builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89, builtin_value_v92,
-    builtin_value_v97, BUILTIN_OWN_V2_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_VALUE_V107_NAME,
-    BUILTIN_VALUE_V108_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    builtin_own_v2, builtin_own_v3, builtin_own_v4, builtin_value_v107, builtin_value_v108,
+    builtin_value_v110, builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69,
+    builtin_value_v73, builtin_value_v75, builtin_value_v77, builtin_value_v83, builtin_value_v87,
+    builtin_value_v89, builtin_value_v92, builtin_value_v97, BUILTIN_OWN_V2_NAME,
+    BUILTIN_OWN_V3_NAME, BUILTIN_OWN_V4_NAME, BUILTIN_VALUE_V107_NAME, BUILTIN_VALUE_V108_NAME,
+    BUILTIN_VALUE_V110_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
@@ -112,10 +114,13 @@ pub use mulligan::{
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
 pub use net::{NetArch, ValueNet};
 #[cfg(not(target_arch = "wasm32"))]
-pub use pnet::{builtin_policy, BUILTIN_POLICY_NAME};
-pub use pnet::{builtin_policy_v2, PolicyNet, BUILTIN_POLICY_V2_NAME};
+pub use pnet::{builtin_policy, builtin_policy_v2, BUILTIN_POLICY_NAME, BUILTIN_POLICY_V2_NAME};
+pub use pnet::{builtin_policy_v3, PolicyNet, BUILTIN_POLICY_V3_NAME};
 #[doc(hidden)]
-pub use pnet::{encode_f16_array, random_policy_json, random_policy_json_with_vocab, ActionRow};
+pub use pnet::{
+    encode_f16_array, random_policy_json, random_policy_json_with_hand_boosts,
+    random_policy_json_with_vocab, ActionRow,
+};
 
 /// Sparse first-layer sum. AVX / simd128 / scalar; same bits.
 #[doc(hidden)]
@@ -1998,6 +2003,12 @@ pub const BUILTIN_QUICK_V6_NAME: &str = "h0-quick-v6";
 pub const BUILTIN_QUICK_V6_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v110,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v4,hand=h0-hand-v2,pnet=h0-policy-v2,pk=8,tknear=4";
 static BUILTIN_QUICK_V6: OnceLock<H0> = OnceLock::new();
 
+/// Committed name of the v7 quick bot (`roundbot=h0-quick-v7`).
+pub const BUILTIN_QUICK_V7_NAME: &str = "h0-quick-v7";
+/// Spec body stored under [`BUILTIN_QUICK_V7_NAME`]: [`BUILTIN_QUICK_V6_SPEC`] with the extra-zone nets.
+pub const BUILTIN_QUICK_V7_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v111,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v5,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4";
+static BUILTIN_QUICK_V7: OnceLock<H0> = OnceLock::new();
+
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
     BUILTIN_QUICK
@@ -2070,6 +2081,18 @@ pub fn builtin_quick_v6() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-quick-v7` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v7() -> H0 {
+    BUILTIN_QUICK_V7
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V7_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v7 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v7 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
@@ -2088,6 +2111,9 @@ fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     }
     if val == BUILTIN_QUICK_V6_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v6())));
+    }
+    if val == BUILTIN_QUICK_V7_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v7())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()

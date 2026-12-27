@@ -417,10 +417,16 @@ slots.
 Export: `arena.matchup(..., encoding=3)`, `py/matchup.py --encoding 3`, or
 `py/iterate.py --encoding 3` (`mlp` is dropped from the default `--models` and
 refused when given explicitly). Encoding-3 models require `arch: linear` or
-`arch: residual` and exactly thirteen zones (the five standard zones plus `own_crests`,
+`arch: residual` and at least thirteen zones (the five standard zones plus `own_crests`,
 `opp_crests`, `own_amulet_soon`, `opp_amulet_soon`, `own_entered`,
-`opp_entered`, `own_cemetery`, `opp_cemetery`). Rows `5..12` of `zone_w` must
-have index-0 weight exactly `0`.
+`opp_entered`, `own_cemetery`, `opp_cemetery`). Further zones after those 13 are
+allowed on encoding 3 only: each extra entry needs `name`, `id_offset`, `count`,
+and a non-null `hist_offset`; it is read like a deck zone (slot `k` adds the
+zone row for the card at `ids[id_offset + k]`, times the raw feature
+`hist_offset + k`). `h0-value-v111` / `h0-own-v5` add `own_hand_boosts`
+(`id_offset` 0, `count` 9, `hist_offset` 108) so Spellboosts of the own hand
+are tied to the card. The number of zones is the file's (`zone_w`, `emb`,
+width of `w1`). Rows `5..` of `zone_w` must have index-0 weight exactly `0`.
 
 ## search_key (M5)
 
@@ -1719,9 +1725,9 @@ Model file (one JSON object, f32 values as JSON numbers):
   "feature_len": 545 | 567 | 961,
   "feat_mean": [feature_len], "feat_std": [feature_len],
   "vocab": [ids ascending, index 0 = 0],
-  "zones": [{"name", "id_offset", "count", "hist_offset" | null} × 5 or × 13],
+  "zones": [{"name", "id_offset", "count", "hist_offset" | null} × 5 or × 13+],
   "scale": 60.0,
-  "linear": {"w": [feature_len], "zone_w": [5 or 13][vocab], "b": f}
+  "linear": {"w": [feature_len], "zone_w": [5 or n_zones][vocab], "b": f}
     | "mlp": {"emb": [vocab][emb], "w1": [hidden][545 + 5·emb],
               "b1": [hidden], "w2": [hidden], "b2": f},
   "trained_on": {"dirs", "rows", "games", "holdout": {…metrics}}

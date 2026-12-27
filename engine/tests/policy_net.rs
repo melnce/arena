@@ -7,11 +7,12 @@ use std::sync::{Arc, Mutex};
 
 use arena_engine::{
     acting_player, apply, apply_known_legal, deal_plan_world, decode_engine_action,
-    encode_f16_array, kill_det, kill_roll, legal_actions, play_quick_turn, policy_rng,
-    random_policy_json, random_policy_json_with_vocab, to_neutral, vocab, world, Action, AnyPolicy,
-    AttackTarget, CardId, ChoiceNode, ChoosePath, First, GameConfig, H0Job, JobStep, PendingKind,
-    Phase, PlanCandExplain, PlayerId, Policy, PolicyNet, Slot, State, TargetOpt, WorldOutcome,
-    BUILTIN_POLICY_NAME, H0,
+    encode_f16_array, encode_with_vocab, kill_det, kill_roll, legal_actions, play_quick_turn,
+    policy_rng, random_policy_json, random_policy_json_with_hand_boosts,
+    random_policy_json_with_vocab, to_neutral, vocab, world, Action, AnyPolicy, AttackTarget,
+    CardId, ChoiceNode, ChoosePath, EncodingVersion, First, GameConfig, H0Job, JobStep,
+    PendingKind, Phase, PlanCandExplain, PlayerId, Policy, PolicyNet, Slot, State, TargetOpt,
+    WorldOutcome, BUILTIN_POLICY_NAME, H0,
 };
 
 mod common;
@@ -1347,8 +1348,8 @@ fn pnet_plans_end_planpol_native_equals_job() {
 /// Current `py/serve.py` Full strength. `plan_lines_positions.txt` has only four
 /// POSITION blocks, so identity uses the same recorded review fixtures as the
 /// other planpol native=job tests (11 moments).
-const SERVED_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
-const SERVED_MAX: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v110,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v5,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v6,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v6,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
+const SERVED_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v111,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v6,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v7,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v7,roundline=1,planvarp=8,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4";
+const SERVED_MAX: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v111,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v6,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v7,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v7,roundline=1,planvarp=8,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=1024,endp=16,okcheck=32,endcost=0.001,endpk=4";
 
 fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
     let spec = spec.trim();
@@ -1669,4 +1670,101 @@ fn quick_v5_native_equals_job() {
     let printed = AnyPolicy::H0(v5).spec();
     assert!(printed.contains("tkill=300"), "{printed}");
     assert!(printed.contains("tknear=4"), "{printed}");
+}
+
+fn rune_spellboost_obs(want: usize) -> Vec<(Vec<f32>, Vec<u32>)> {
+    let db = load_db();
+    let rune = load_deck_file(repo_root().join("oracle/decks/s11-rune-spell.json"));
+    let other = load_deck_file(repo_root().join("oracle/decks/s11-dragon-fennie.json"));
+    let mut out = Vec::new();
+    for seed in 1u64..400 {
+        if out.len() >= want {
+            break;
+        }
+        let Ok(mut st) = arena_engine::new_game(
+            &db,
+            GameConfig {
+                seed: 11_001 + seed * 19,
+                deck_a: rune.clone(),
+                deck_b: other.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        skip_mull(&db, &mut st);
+        let mut rng = policy_rng(seed.wrapping_mul(41) + 3);
+        for _ in 0..80 {
+            if out.len() >= want {
+                break;
+            }
+            if matches!(st.phase, Phase::Terminal) {
+                break;
+            }
+            let who = acting_player(&st);
+            if who == PlayerId::A
+                && st
+                    .player(who)
+                    .hand
+                    .iter()
+                    .any(|c| c.card.0 != 0 && c.spellboost_count > 0)
+            {
+                let v = vocab(&st);
+                let ob = encode_with_vocab(&st, who, &v, EncodingVersion::V3, Some(&db));
+                out.push((ob.features, ob.ids));
+            }
+            let legal = legal_actions(&db, &st);
+            if legal.is_empty() {
+                break;
+            }
+            let i = (rng.next_u64() as usize) % legal.len();
+            if apply(&db, &mut st, legal[i].clone()).is_err() {
+                break;
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn extra_zone_first_hidden_matches_on_spellboost_hands() {
+    let vocab = [
+        0u32, 1, 2, 3, 10_031_110, 10_834_110, 11_131_310, 11_134_120,
+    ];
+    let net = PolicyNet::from_json(&random_policy_json_with_hand_boosts(
+        3, 16, 8, 12, 10, 6, 4, &vocab,
+    ))
+    .expect("14-zone pnet");
+    assert_eq!(net.zone_count(), 14);
+    let obs = rune_spellboost_obs(20);
+    assert!(
+        obs.len() >= 20,
+        "need 20 s11-rune-spell Spellboost positions, got {}",
+        obs.len()
+    );
+    for (feats, ids) in &obs {
+        let dense = net.first_hidden_dense(feats, ids);
+        let sparse = net.first_hidden_sparse_obs(feats, ids);
+        assert_eq!(dense.len(), sparse.len());
+        for (a, b) in dense.iter().zip(&sparse) {
+            assert_eq!(a.to_bits(), b.to_bits(), "dense vs sparse first hidden");
+        }
+        let mut zeroed = feats.clone();
+        for i in 108..117 {
+            if i < zeroed.len() {
+                zeroed[i] = 0.0;
+            }
+        }
+        let without = net.first_hidden_dense(&zeroed, ids);
+        let max = dense
+            .iter()
+            .zip(&without)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
+        assert!(
+            max > 1e-6,
+            "own_hand_boosts must change the first hidden (max |Δ|={max})"
+        );
+    }
 }

@@ -1045,6 +1045,16 @@ impl ValueNet {
         self.scale * pre.tanh()
     }
 
+    #[doc(hidden)]
+    pub fn zone_count(&self) -> usize {
+        self.zones.len()
+    }
+
+    #[doc(hidden)]
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
     fn forward(&self, x: &[f32], obs: &Observation, clip: f32) -> f32 {
         let pre = match self.arch {
             NetArch::Linear => self.linear_pre(x, obs),
@@ -1557,6 +1567,39 @@ fn req_zones_legacy(
     Ok(out)
 }
 
+fn parse_zone_fields(
+    src: &str,
+    o: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(String, usize, usize, Option<usize>), String> {
+    let name = req_str(src, o, "name")?.to_string();
+    let id_offset = req_usize(src, o, "id_offset")?;
+    let count = req_usize(src, o, "count")?;
+    let hist_offset = match o.get("hist_offset") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => Some(as_usize(v).ok_or_else(|| format!("{src}: bad field 'hist_offset'"))?),
+    };
+    Ok((name, id_offset, count, hist_offset))
+}
+
+fn check_zone_ranges(
+    src: &str,
+    id_offset: usize,
+    count: usize,
+    hist_offset: Option<usize>,
+    ids_cap: usize,
+    feature_len: usize,
+) -> Result<(), String> {
+    if id_offset.saturating_add(count) > ids_cap {
+        return Err(format!("{src}: bad field 'zones' (id range)"));
+    }
+    if let Some(h) = hist_offset {
+        if h.saturating_add(count) > feature_len || count > HIST_WIDTH {
+            return Err(format!("{src}: bad field 'zones' (hist range)"));
+        }
+    }
+    Ok(())
+}
+
 fn req_zones_v3(
     src: &str,
     obj: &serde_json::Map<String, serde_json::Value>,
@@ -1567,25 +1610,21 @@ fn req_zones_v3(
         .get("zones")
         .and_then(|v| v.as_array())
         .ok_or_else(|| format!("{src}: missing field 'zones'"))?;
-    if arr.len() != expected.len() {
+    if arr.len() < expected.len() {
         return Err(format!(
             "{src}: bad field 'zones' (want {})",
             expected.len()
         ));
     }
     let ids_cap = EncodingVersion::V3.ids_len();
-    let mut out = Vec::with_capacity(expected.len());
-    for (z, (exp_name, exp_id, exp_count, exp_hist)) in arr.iter().zip(expected.iter()) {
+    let mut out = Vec::with_capacity(arr.len());
+    for (z, (exp_name, exp_id, exp_count, exp_hist)) in
+        arr.iter().zip(expected.iter()).take(expected.len())
+    {
         let o = z
             .as_object()
             .ok_or_else(|| format!("{src}: bad field 'zones'"))?;
-        let name = req_str(src, o, "name")?.to_string();
-        let id_offset = req_usize(src, o, "id_offset")?;
-        let count = req_usize(src, o, "count")?;
-        let hist_offset = match o.get("hist_offset") {
-            None | Some(serde_json::Value::Null) => None,
-            Some(v) => Some(as_usize(v).ok_or_else(|| format!("{src}: bad field 'hist_offset'"))?),
-        };
+        let (name, id_offset, count, hist_offset) = parse_zone_fields(src, o)?;
         if name != *exp_name
             || id_offset != *exp_id
             || count != *exp_count
@@ -1593,14 +1632,23 @@ fn req_zones_v3(
         {
             return Err(format!("{src}: bad field 'zones'"));
         }
-        if id_offset.saturating_add(count) > ids_cap {
-            return Err(format!("{src}: bad field 'zones' (id range)"));
+        check_zone_ranges(src, id_offset, count, hist_offset, ids_cap, feature_len)?;
+        out.push(ZoneSpec {
+            name,
+            id_offset,
+            count,
+            hist_offset,
+        });
+    }
+    for z in arr.iter().skip(expected.len()) {
+        let o = z
+            .as_object()
+            .ok_or_else(|| format!("{src}: bad field 'zones'"))?;
+        let (name, id_offset, count, hist_offset) = parse_zone_fields(src, o)?;
+        if hist_offset.is_none() {
+            return Err(format!("{src}: extra zone '{name}' needs hist_offset"));
         }
-        if let Some(h) = hist_offset {
-            if h.saturating_add(count) > feature_len || count > HIST_WIDTH {
-                return Err(format!("{src}: bad field 'zones' (hist range)"));
-            }
-        }
+        check_zone_ranges(src, id_offset, count, hist_offset, ids_cap, feature_len)?;
         out.push(ZoneSpec {
             name,
             id_offset,

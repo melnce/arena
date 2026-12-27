@@ -66,30 +66,30 @@ pub use play::{play_game, play_game_record, End, MulliganRecord, Outcome};
 pub use policy::{accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_scalar};
 pub use policy::{
     action_plays_printed_one, action_plays_thestae, builtin_endpts, builtin_endpts_quick,
-    builtin_endpts_quick_v4, builtin_endpts_v2, builtin_endpts_v5, builtin_mullcards,
+    builtin_endpts_quick_v5, builtin_endpts_v2, builtin_endpts_v6, builtin_mullcards,
     builtin_mullcards_v4, builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order,
-    builtin_order_by_name, builtin_order_v59, builtin_order_v60, builtin_own_v1, builtin_own_v4,
-    builtin_policy_v2, builtin_quick, builtin_quick_v2, builtin_quick_v3, builtin_quick_v4,
-    builtin_quick_v5, builtin_quick_v6, builtin_value_v106, builtin_value_v110, by_name,
-    combo3_applies, deck_fingerprint_counts, deck_fingerprint_player, endpts_phase, endpts_report,
-    filter_cand_xrules, filter_cand_xrules_drops, fingerprint_starting, fuse_is_noop,
-    keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts, load_mullcards,
-    mix_combine, mulligan_seat, names, numbers as endpts_numbers, own_turn as endpts_own_turn,
-    phase_from_t, pp4_applies, score_hand, thestae1_applies, world, world_skip, ActionRow,
-    AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan, DrawnExplain, EndptsOpts,
-    EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep, KillDetOutcome,
-    KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode, MulliganTable,
-    NeedsTable, NetArch, Policy, PolicyNet, PvEnd, PvLeaf, Random, Recorder, Sample, SkippedAmount,
-    ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops,
-    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V4_NAME,
-    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V5_NAME, BUILTIN_MULLCARDS_NAME,
+    builtin_order_by_name, builtin_order_v59, builtin_order_v60, builtin_own_v1, builtin_own_v5,
+    builtin_policy_v3, builtin_quick, builtin_quick_v2, builtin_quick_v3, builtin_quick_v4,
+    builtin_quick_v5, builtin_quick_v6, builtin_quick_v7, builtin_value_v106, builtin_value_v111,
+    by_name, combo3_applies, deck_fingerprint_counts, deck_fingerprint_player, endpts_phase,
+    endpts_report, filter_cand_xrules, filter_cand_xrules_drops, fingerprint_starting,
+    fuse_is_noop, keep1_applies, kill_det, kill_det_skip, kill_roll, kill_roll_skip, load_endpts,
+    load_mullcards, mix_combine, mulligan_seat, names, numbers as endpts_numbers,
+    own_turn as endpts_own_turn, phase_from_t, pp4_applies, score_hand, thestae1_applies, world,
+    world_skip, ActionRow, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath, DeckMulligan,
+    DrawnExplain, EndptsOpts, EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep,
+    KillDetOutcome, KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode,
+    MulliganTable, NeedsTable, NetArch, Policy, PolicyNet, PvEnd, PvLeaf, Random, Recorder, Sample,
+    SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops,
+    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V5_NAME,
+    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V6_NAME, BUILTIN_MULLCARDS_NAME,
     BUILTIN_MULLCARDS_V4_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME,
-    BUILTIN_ORDER_V59_NAME, BUILTIN_ORDER_V60_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V4_NAME,
-    BUILTIN_POLICY_V2_NAME, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME,
+    BUILTIN_ORDER_V59_NAME, BUILTIN_ORDER_V60_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V5_NAME,
+    BUILTIN_POLICY_V3_NAME, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME,
     BUILTIN_QUICK_V2_SPEC, BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC, BUILTIN_QUICK_V4_NAME,
     BUILTIN_QUICK_V4_SPEC, BUILTIN_QUICK_V5_NAME, BUILTIN_QUICK_V5_SPEC, BUILTIN_QUICK_V6_NAME,
-    BUILTIN_QUICK_V6_SPEC, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V110_NAME, H0, NUMBER_NAMES,
-    THESTAE, THESTAE_CREST,
+    BUILTIN_QUICK_V6_SPEC, BUILTIN_QUICK_V7_NAME, BUILTIN_QUICK_V7_SPEC, BUILTIN_VALUE_V106_NAME,
+    BUILTIN_VALUE_V111_NAME, H0, NUMBER_NAMES, THESTAE, THESTAE_CREST,
 };
 pub use policy::{
     apply_plan, apply_plan_adapt, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active,
@@ -108,21 +108,27 @@ pub use policy::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{
-    builtin_endpts_quick_v2, builtin_endpts_quick_v3, builtin_endpts_v3, builtin_endpts_v4,
-    builtin_mullcards_v2, builtin_mullcards_v3, builtin_own_v2, builtin_own_v3, builtin_policy,
-    builtin_value_v107, builtin_value_v108, builtin_value_v64, builtin_value_v65,
-    builtin_value_v66, builtin_value_v69, builtin_value_v73, builtin_value_v75, builtin_value_v77,
-    builtin_value_v83, builtin_value_v87, builtin_value_v89, builtin_value_v92, builtin_value_v97,
-    BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_ENDPTS_V3_NAME,
-    BUILTIN_ENDPTS_V4_NAME, BUILTIN_MULLCARDS_V2_NAME, BUILTIN_MULLCARDS_V3_NAME,
-    BUILTIN_OWN_V2_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_POLICY_NAME, BUILTIN_VALUE_V107_NAME,
-    BUILTIN_VALUE_V108_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    builtin_endpts_quick_v2, builtin_endpts_quick_v3, builtin_endpts_quick_v4, builtin_endpts_v3,
+    builtin_endpts_v4, builtin_endpts_v5, builtin_mullcards_v2, builtin_mullcards_v3,
+    builtin_own_v2, builtin_own_v3, builtin_own_v4, builtin_policy, builtin_policy_v2,
+    builtin_value_v107, builtin_value_v108, builtin_value_v110, builtin_value_v64,
+    builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73, builtin_value_v75,
+    builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89, builtin_value_v92,
+    builtin_value_v97, BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME,
+    BUILTIN_ENDPTS_QUICK_V4_NAME, BUILTIN_ENDPTS_V3_NAME, BUILTIN_ENDPTS_V4_NAME,
+    BUILTIN_ENDPTS_V5_NAME, BUILTIN_MULLCARDS_V2_NAME, BUILTIN_MULLCARDS_V3_NAME,
+    BUILTIN_OWN_V2_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_OWN_V4_NAME, BUILTIN_POLICY_NAME,
+    BUILTIN_POLICY_V2_NAME, BUILTIN_VALUE_V107_NAME, BUILTIN_VALUE_V108_NAME,
+    BUILTIN_VALUE_V110_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
 };
 #[doc(hidden)]
-pub use policy::{encode_f16_array, random_policy_json, random_policy_json_with_vocab};
+pub use policy::{
+    encode_f16_array, random_policy_json, random_policy_json_with_hand_boosts,
+    random_policy_json_with_vocab,
+};
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
 pub use rng::{policy_rng, GameRng, Xoshiro256ss};
