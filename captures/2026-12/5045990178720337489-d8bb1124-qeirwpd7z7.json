@@ -1124,9 +1124,11 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
-  "created": "2026-12-27T23:29:11.343Z",
+  "created": "2026-12-27T23:30:04.540Z",
   "total": 8,
-  "better": [],
+  "better": [
+   8
+  ],
   "mulligan": {
    "at": 1,
    "cost": -0.008284373838454484,
@@ -1968,6 +1970,542 @@
      "Tico, Mysterian Spellcrafter: Attack → Nhilm & Hejve, Wishful Twins",
      "Crystalspawn: Attack → Bat",
      "Crystalspawn: Attack → Bat"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 55,
+    "after": 54,
+    "cost": 0.07365973239069826,
+    "error": 0.01766002989104498,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 8,
+       "card": "10831110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10934120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10831110",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10934120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 2,
+    "human_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Nhilm & Hejve, Wishful Twins",
+     "Tico, Mysterian Spellcrafter: Attack → Wild Snowman",
+     "Mysterian Missile: Play",
+     "Phylene, Cleansing Revenant: Play"
+    ],
+    "bot_text": [
+     "Tico, Mysterian Spellcrafter: Attack → Nhilm & Hejve, Wishful Twins",
+     "Extra play point",
+     "Mysterian Missile: Play",
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Bat",
+     "Phylene, Cleansing Revenant: Play",
+     "Mirage Strike: Play → Wild Snowman"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 71,
+    "after": null,
+    "cost": 0.5094101114477632,
+    "error": 0.06075292350172877,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11134110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10934120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11133310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11133310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "card": "10934120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10833110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bergent, Destructive Festival: Play",
+     "Onion Patch: Attack → Bat",
+     "Onion Patch: Attack → Rampaging Commander",
+     "Onion Patch: Attack → Rampaging Commander",
+     "Phylene, Cleansing Revenant: Play",
+     "Bergent, Destructive Festival: Evolve",
+     "Mirage Strike: Play → Rampaging Commander",
+     "Extra play point",
+     "Flurrying Guidance: Play",
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Mirage Strike: Play → Rampaging Commander",
+     "Flurrying Guidance: Play",
+     "Extra play point",
+     "Wild Snowman: Evolve",
+     "Phylene, Cleansing Revenant: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Mysterian Missile: Play",
+     "Wild Snowman: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 92,
+    "after": null,
+    "cost": 0,
+    "error": 0.01836634332566383,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11132120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10833110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10831310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11132120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10831310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10031310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 1,
+    "human_text": [
+     "Frozen Fae Owl: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Onion Patch: Attack → Bat",
+     "Mysterian Missile: Play",
+     "Stormy Blast: Play → Itsurugi & Taketsumi, Brothers"
+    ],
+    "bot_text": [
+     "Onion Patch: Attack → Bat",
+     "Frozen Fae Owl: Play",
+     "Stormy Blast: Play → Itsurugi & Taketsumi, Brothers",
+     "Daria, Polar Ascension: Play",
+     "Daria, Polar Ascension: Super-evolve",
+     "Daria, Polar Ascension: Attack → Itsurugi & Taketsumi, Brothers",
+     "Foresight: Play"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 93,
+    "after": 92,
+    "cost": -0.265625,
+    "error": 0.04874367645933605,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10833110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10831310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10834110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Tico, Mysterian Spellcrafter: Play",
+     "Onion Patch: Attack → Bat",
+     "Mysterian Missile: Play",
+     "Stormy Blast: Play → Itsurugi & Taketsumi, Brothers"
+    ],
+    "bot_text": [
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Tetra & Ladica, Forest BFFs: Super-evolve",
+     "Tetra & Ladica, Forest BFFs: Attack → Itsurugi & Taketsumi, Brothers",
+     "Onion Patch: Attack → Bat"
     ]
    }
   ]
