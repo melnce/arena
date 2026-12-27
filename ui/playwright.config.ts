@@ -33,7 +33,9 @@ export default defineConfig({
     browserName: "chromium",
     headless: true,
     screenshot: "only-on-failure",
-    trace: "retain-on-failure",
+    // Snapshots of the page, not a film of every test. Full traces made the ui
+    // job more than 10% slower than main.
+    trace: { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: false },
   },
   webServer: {
     command: "npm run preview -- --host 127.0.0.1 --port 4173",
