@@ -275,6 +275,76 @@ pub const LAYOUT_V3_EXTRA: &[LayoutField] = &[
     },
 ];
 
+/// Encoding 3 reuses indices 144..152 (encoding 1/2: `own_hand_once_used`).
+/// These are public match facts; the opponent's hidden cards stay hidden.
+pub const LAYOUT_V3_AT_144: &[LayoutField] = &[
+    LayoutField {
+        name: "own_crest_abilities",
+        offset: 144,
+        width: 1,
+    },
+    LayoutField {
+        name: "opp_crest_abilities",
+        offset: 145,
+        width: 1,
+    },
+    LayoutField {
+        name: "own_base_costs_played",
+        offset: 146,
+        width: 1,
+    },
+    LayoutField {
+        name: "opp_base_costs_played",
+        offset: 147,
+        width: 1,
+    },
+    LayoutField {
+        name: "own_crest_steps",
+        offset: 148,
+        width: 1,
+    },
+    LayoutField {
+        name: "opp_crest_steps",
+        offset: 149,
+        width: 1,
+    },
+    LayoutField {
+        name: "own_leader_effects",
+        offset: 150,
+        width: 1,
+    },
+    LayoutField {
+        name: "opp_leader_effects",
+        offset: 151,
+        width: 1,
+    },
+    LayoutField {
+        name: "free_152",
+        offset: 152,
+        width: 1,
+    },
+];
+
+/// Layout fields for one encoding. Encoding 3 names indices 144..152 as the
+/// public crest / cost / leader numbers; encodings 1 and 2 keep `own_hand_once_used`.
+pub fn layout_for(version: EncodingVersion) -> Vec<LayoutField> {
+    let mut out = Vec::new();
+    for f in LAYOUT {
+        if version == EncodingVersion::V3 && f.name == "own_hand_once_used" {
+            out.extend_from_slice(LAYOUT_V3_AT_144);
+        } else {
+            out.push(*f);
+        }
+    }
+    if matches!(version, EncodingVersion::V2 | EncodingVersion::V3) {
+        out.extend_from_slice(LAYOUT_V2_EXTRA);
+    }
+    if version == EncodingVersion::V3 {
+        out.extend_from_slice(LAYOUT_V3_EXTRA);
+    }
+    out
+}
+
 /// Leaf observation encoding version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EncodingVersion {
@@ -402,6 +472,7 @@ impl Observation {
     pub const LAYOUT: &'static [LayoutField] = LAYOUT;
     pub const LAYOUT_V2_EXTRA: &'static [LayoutField] = LAYOUT_V2_EXTRA;
     pub const LAYOUT_V3_EXTRA: &'static [LayoutField] = LAYOUT_V3_EXTRA;
+    pub const LAYOUT_V3_AT_144: &'static [LayoutField] = LAYOUT_V3_AT_144;
     pub const IDS_LEN: usize = IDS_LEN;
     pub const IDS_LEN_V3: usize = IDS_LEN_V3;
     pub const IDS_OPP_HAND: usize = IDS_OPP_HAND;
@@ -495,12 +566,17 @@ pub fn encode_into(
         feat[117 + i] = c.skybound as f32;
         feat[126 + i] = f32::from(c.flags.was_fused);
         feat[135 + i] = f32::from(c.cant_be_played());
-        feat[144 + i] = f32::from(!c.once_used.is_empty());
+        if version != EncodingVersion::V3 {
+            feat[144 + i] = f32::from(!c.once_used.is_empty());
+        }
         ids[IDS_OWN_HAND + i] = c.card.0;
     }
+    if version == EncodingVersion::V3 {
+        feat[144..153].copy_from_slice(&hidden_numbers(state, me));
+    }
 
-    write_board(feat, 153, ids, IDS_OWN_BOARD, state, me);
-    write_board(feat, 253, ids, IDS_OPP_BOARD, state, opp);
+    write_board(feat, 153, ids, IDS_OWN_BOARD, state, me, version);
+    write_board(feat, 253, ids, IDS_OPP_BOARD, state, opp, version);
 
     let own_deck = deck_hist(state.player(me), vocab);
     let opp_pool = match version {
@@ -594,6 +670,23 @@ fn write_scalars(feat: &mut [f32], off: usize, p: &PlayerState) {
     feat[off + 28] = f32::from(p.evolved_this_turn);
 }
 
+/// Public encoding-3 numbers at features 144..152. Crest grants, played
+/// base costs, crest sequence indices, and leader mods are all visible;
+/// the opponent's hidden cards are not counted.
+fn hidden_numbers(state: &State, me: PlayerId) -> [f32; 9] {
+    let mut v = [0.0f32; 9];
+    for (k, who) in [me, me.opponent()].into_iter().enumerate() {
+        let p = state.player(who);
+        v[k] = p.crests.iter().map(|c| c.granted.len()).sum::<usize>() as f32;
+        v[2 + k] = (1..=8)
+            .filter(|n| p.played_base_costs_this_match.contains(n))
+            .count() as f32;
+        v[4 + k] = p.crests.iter().map(|c| c.sequence_index).sum::<u32>() as f32;
+        v[6 + k] = p.leader_mods.len() as f32;
+    }
+    v
+}
+
 fn write_board(
     feat: &mut [f32],
     off: usize,
@@ -601,6 +694,7 @@ fn write_board(
     id_off: usize,
     state: &State,
     who: PlayerId,
+    version: EncodingVersion,
 ) {
     for slot in 0..FIELD_SIZE {
         let base = off + slot * BOARD_WIDTH;
@@ -608,11 +702,16 @@ fn write_board(
             continue;
         };
         ids[id_off + slot] = c.card.0;
-        write_board_slot(&mut feat[base..base + BOARD_WIDTH], c, is_bound(state, c));
+        let slot18 = if version == EncodingVersion::V3 {
+            c.granted.len() as f32
+        } else {
+            f32::from(is_bound(state, c))
+        };
+        write_board_slot(&mut feat[base..base + BOARD_WIDTH], c, slot18);
     }
 }
 
-fn write_board_slot(f: &mut [f32], c: &CardInstance, bound: bool) {
+fn write_board_slot(f: &mut [f32], c: &CardInstance, slot18: f32) {
     f[0] = c.attack as f32;
     f[1] = c.defense as f32;
     f[2] = c.max_defense as f32;
@@ -631,7 +730,8 @@ fn write_board_slot(f: &mut [f32], c: &CardInstance, bound: bool) {
     f[15] = c.flags.attacks_left as f32;
     f[16] = f32::from(!c.once_used.is_empty());
     f[17] = c.sequence_index as f32;
-    f[18] = f32::from(bound);
+    // Encoding 3: granted_count. Encodings 1/2: bound (0/1).
+    f[18] = slot18;
     f[19] = match c.kind {
         CardKind::Follower => 1.0,
         CardKind::Amulet => 2.0,
@@ -1033,8 +1133,8 @@ pub(crate) fn encode_sparse_flags<const FLAGS: u8>(
     for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
         out.put(135 + i, f32::from(c.cant_be_played()));
     }
-    for (i, c) in hand.iter().take(HAND_LIMIT).enumerate() {
-        out.put(144 + i, f32::from(!c.once_used.is_empty()));
+    for (i, v) in hidden_numbers(state, me).iter().enumerate() {
+        out.put(144 + i, *v);
     }
     for (feat_off, who) in [(153usize, me), (253, opp)] {
         for (slot, c) in state.player(who).field.iter().enumerate() {
@@ -1045,7 +1145,7 @@ pub(crate) fn encode_sparse_flags<const FLAGS: u8>(
                 continue;
             };
             let mut f = [0.0f32; BOARD_WIDTH];
-            write_board_slot(&mut f, c, is_bound(state, c));
+            write_board_slot(&mut f, c, c.granted.len() as f32);
             for (i, v) in f.iter().enumerate() {
                 out.put(feat_off + slot * BOARD_WIDTH + i, *v);
             }

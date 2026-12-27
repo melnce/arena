@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use arena_engine::{
-    encode::EncodingVersion, AnyPolicy, CardDb, CardId, End, First, MulliganRecord, Observation,
-    Outcome, PlayerId, Sample,
+    encode::EncodingVersion, AnyPolicy, CardDb, CardId, End, First, MulliganRecord, Outcome,
+    PlayerId, Sample,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -580,7 +580,7 @@ fn write_meta(
     encoding: EncodingVersion,
     decks: &[String],
 ) -> Result<(), String> {
-    let mut layout: Vec<serde_json::Value> = Observation::LAYOUT
+    let layout: Vec<serde_json::Value> = arena_engine::encode::layout_for(encoding)
         .iter()
         .map(|f| {
             serde_json::json!({
@@ -590,24 +590,6 @@ fn write_meta(
             })
         })
         .collect();
-    if matches!(encoding, EncodingVersion::V2 | EncodingVersion::V3) {
-        for f in Observation::LAYOUT_V2_EXTRA {
-            layout.push(serde_json::json!({
-                "name": f.name,
-                "offset": f.offset,
-                "width": f.width,
-            }));
-        }
-    }
-    if encoding == EncodingVersion::V3 {
-        for f in Observation::LAYOUT_V3_EXTRA {
-            layout.push(serde_json::json!({
-                "name": f.name,
-                "offset": f.offset,
-                "width": f.width,
-            }));
-        }
-    }
     let feature_len = encoding.feature_len();
     let ids_len = encoding.ids_len();
     let meta = serde_json::json!({
