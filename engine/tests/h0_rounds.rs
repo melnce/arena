@@ -2320,6 +2320,7 @@ fn cheap_served_rounds() -> String {
         "planbonus",
         "planvar",
         "planvarp",
+        "planvarin",
         "planbot",
         "roundline",
         "planpol",
