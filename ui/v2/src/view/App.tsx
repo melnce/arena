@@ -31,10 +31,7 @@ export function App({ app }: { app: AppHandles }) {
 }
 
 function Screen() {
-  const { shown, settings, screen, match } = useApp();
-  // cfg is mutated in place (a loaded position painted as vs-bot). Revision is
-  // what announces that; `shown` may keep the same session object.
-  useStore(match.state, (s) => s.revision);
+  const { shown, settings, screen } = useApp();
   const { session, snap, touch, aiming, decks } = useStore(shown, (s) => s);
   const flipToActive = useStore(settings, (s) => s.flipToActive);
   const panel = useStore(screen, (s) => s.panel);

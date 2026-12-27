@@ -1,5 +1,5 @@
 /** A value with subscribers. The only state primitive in this client. */
-import { useLayoutEffect, useReducer, useRef } from "preact/hooks";
+import { useEffect, useReducer, useRef } from "preact/hooks";
 
 export type Store<T> = {
   get(): T;
@@ -33,9 +33,7 @@ export function useStore<T, S>(store: Store<T>, select: (value: T) => S): S {
   last.current = selected;
   const pick = useRef(select);
   pick.current = select;
-  // Layout, not paint: a change in the same turn as first draw (load, then armBot)
-  // must be seen before the browser test looks at the page.
-  useLayoutEffect(() => {
+  useEffect(() => {
     const compare = () => {
       if (!Object.is(last.current, pick.current(store.get()))) bump();
     };

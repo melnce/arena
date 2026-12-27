@@ -265,8 +265,9 @@ test("new luck in the middle of a turn: the review tells the turn as it went, an
   ).toEqual({ phase: "terminal", busy: false, mode: "vs-bot" });
   const logged = await yourTurnsInTheLog(page);
   const result = page.locator(".dialog--result");
-  // CSS, not the page's whole accessibility tree: a long log makes that slow, and
-  // "Blue wins" here is the dialog drawn as hotseat and never painted vs-bot.
+  // Inside the result dialog, not the page's whole accessibility tree: a long
+  // feed makes that lookup slow, and a hotseat heading here would mean the
+  // dialog never painted vs-bot.
   await expect(result.locator("h1")).toHaveText(/You win|The bot wins|Draw/);
   await result.getByRole("button", { name: "Review my turns", exact: true }).click();
   await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 150_000 });
