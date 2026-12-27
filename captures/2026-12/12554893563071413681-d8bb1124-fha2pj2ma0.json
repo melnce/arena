@@ -569,5 +569,681 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
+  "created": "2026-12-27T23:12:04.013Z",
+  "total": 5,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": 0.0005524000954917896,
+   "human": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bot": [
+    true,
+    false,
+    true,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 4,
+    "after": null,
+    "cost": 0,
+    "error": 0.01961344158165943,
+    "deals": 64,
+    "human": [],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10831110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": [
+     "Extra play point",
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Lilith, Devilish Cutie"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 8,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10831110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10831110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Lilith, Devilish Cutie"
+    ],
+    "bot_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Lilith, Devilish Cutie",
+     "Extra play point"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 15,
+    "after": null,
+    "cost": 0,
+    "error": 0.015289831805951393,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10031310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 0,
+    "human_text": [
+     "Amethyst's Naptime: Play",
+     "Meowskers, Roly-Poly Mk II & Djeana: Attack → Cerberus, Festive Hellfire"
+    ],
+    "bot_text": [
+     "Amethyst's Naptime: Play",
+     "Meowskers, Roly-Poly Mk II & Djeana: Attack → Coco, Left Paw Hellhound",
+     "Extra play point",
+     "Foresight: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 16,
+    "after": 15,
+    "cost": 0,
+    "error": 0.017225478071787762,
+    "deals": 128,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Attack → Cerberus, Festive Hellfire"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Meowskers, Roly-Poly Mk II & Djeana: Attack → Bat"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 23,
+    "after": null,
+    "cost": 0,
+    "error": 0.01728814293493153,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10631310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10832110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10031310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10631310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 1,
+    "human_text": [
+     "Foresight: Play",
+     "Advent of the Eld Crystals: Play",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Sammy & Marie, Flowers of Joy: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Coco, Left Paw Hellhound",
+     "Crystalspawn: Attack → Bat"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Foresight: Play",
+     "Advent of the Eld Crystals: Play",
+     "Crystalspawn: Attack → Bat",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Sammy & Marie, Flowers of Joy: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Coco, Left Paw Hellhound"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 24,
+    "after": 23,
+    "cost": 0,
+    "error": 0.01606282170803106,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10631310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10832110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10631310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 1,
+    "bot_luck": 3,
+    "human_text": [
+     "Advent of the Eld Crystals: Play",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Sammy & Marie, Flowers of Joy: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Coco, Left Paw Hellhound",
+     "Crystalspawn: Attack → Bat"
+    ],
+    "bot_text": [
+     "Advent of the Eld Crystals: Play",
+     "Extra play point",
+     "Crystalspawn: Attack → Bat",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Sammy & Marie, Flowers of Joy: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Coco, Left Paw Hellhound",
+     "Crystalspawn: Attack → Nhilm & Hejve, Wishful Twins"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 26,
+    "after": 25,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Sammy & Marie, Flowers of Joy: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Coco, Left Paw Hellhound",
+     "Crystalspawn: Attack → Bat"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Crystalspawn: Attack → Bat",
+     "Sammy & Marie, Flowers of Joy: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Coco, Left Paw Hellhound"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 36,
+    "after": null,
+    "cost": 0,
+    "error": 0.010458415206966772,
+    "deals": 64,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10934120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10631310",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11132120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 3,
+    "human_text": [
+     "Extra play point",
+     "Phylene, Cleansing Revenant: Play",
+     "Phylene, Cleansing Revenant: Evolve",
+     "Phylene, Cleansing Revenant: Attack → Nhilm & Hejve, Wishful Twins"
+    ],
+    "bot_text": [
+     "Advent of the Eld Crystals: Play",
+     "Extra play point",
+     "Crystalspawn: Attack → Bat",
+     "Amethyst's Naptime: Play",
+     "Frozen Fae Owl: Play",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Crystalspawn: Attack → Vania, Moonlit Princess",
+     "Frozen Fae Owl: Evolve"
+    ]
+   }
+  ]
  }
 }
