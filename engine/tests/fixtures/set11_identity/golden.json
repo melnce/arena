@@ -1,5 +1,5 @@
 {
-  "main_sha": "fd772f90c90fe5e6d39cf061538dfdbb829341d8",
+  "main_sha": "49d41e61b858fb3463959200092a4b9c8e0c3668",
   "generated_by": "ARENA_SET11_IDENTITY_WRITE=1 cargo test --release --test set11_identity -- --nocapture on unmodified main (today's rules, no overlay; pool \"wgp\" + set10-*.json fixtures; freezes decks+seeds into engine/tests/fixtures/set11_identity/golden.json)",
   "games_per_deck_seat": 8,
   "base_seed": 11011000,
@@ -1673,8 +1673,8 @@
       "seed": 11016013,
       "deck_a": 6,
       "deck_b": 5,
-      "digest": "0x6b55db44fe72eb96",
-      "final_hash": "0x00d1f071c3145cb2"
+      "digest": "0x035ebfa9db47d7ca",
+      "final_hash": "0x6a17b32d5c0e2240"
     },
     {
       "seed": 11016014,
@@ -1918,8 +1918,8 @@
       "seed": 11019000,
       "deck_a": 8,
       "deck_b": 9,
-      "digest": "0xa7f014897a98b935",
-      "final_hash": "0xfd6bdfb659ac43dc"
+      "digest": "0x6a4d3bab76c099a9",
+      "final_hash": "0x729fb945ef498842"
     },
     {
       "seed": 11019001,
@@ -1946,8 +1946,8 @@
       "seed": 11019004,
       "deck_a": 8,
       "deck_b": 9,
-      "digest": "0x441d0dee259b1e10",
-      "final_hash": "0xfb52b24bdf8ca101"
+      "digest": "0xf271894fdf221978",
+      "final_hash": "0x0b8551025c6f79ee"
     },
     {
       "seed": 11019005,
@@ -1974,8 +1974,8 @@
       "seed": 11019008,
       "deck_a": 8,
       "deck_b": 9,
-      "digest": "0x1e45cc1777232692",
-      "final_hash": "0x1b38c039deb1cae1"
+      "digest": "0x2b2d45d9d3554f75",
+      "final_hash": "0xc7388c9fb5c967d7"
     },
     {
       "seed": 11019009,
@@ -2121,8 +2121,8 @@
       "seed": 11020013,
       "deck_a": 10,
       "deck_b": 9,
-      "digest": "0x79bc33c944e1d794",
-      "final_hash": "0xc4db5567f32cd064"
+      "digest": "0x0bc8da7bfe630821",
+      "final_hash": "0xdceb5918ef4941c8"
     },
     {
       "seed": 11020014,
@@ -3483,5 +3483,5 @@
       "final_hash": "0xff36ae34a7c4b792"
     }
   ],
-  "schedule_digest": "0x1f2d3d217d623d30"
+  "schedule_digest": "0x1fcb18f13a742bf8"
 }
