@@ -1004,5 +1004,971 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
+  "created": "2026-12-27T22:43:48.252Z",
+  "total": 8,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": 0.038165491221162196,
+   "human": [
+    false,
+    true,
+    false,
+    true
+   ],
+   "bot": [
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 4,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": [
+     "Extra play point"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 7,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11002110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Dynames, Angel of Piety: Play → Meowskers, Roly-Poly Mk II & Djeana"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Dynames, Angel of Piety: Play → Meowskers, Roly-Poly Mk II & Djeana"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 13,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11153310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bladebound: Play → Tico, Mysterian Spellcrafter",
+     "Hellhound's Snow Day: Play",
+     "Wild Snowman: Attack → the leader",
+     "Dynames, Angel of Piety: Attack → the leader"
+    ],
+    "bot_text": [
+     "Bladebound: Play → Tico, Mysterian Spellcrafter",
+     "Hellhound's Snow Day: Play",
+     "Dynames, Angel of Piety: Attack → the leader",
+     "Wild Snowman: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 23,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11153110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ],
+    "bot_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 34,
+    "after": null,
+    "cost": 0,
+    "error": 0.019046569992653698,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10752110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Highwire Feline: Play → Tico, Mysterian Spellcrafter",
+     "Highwire Feline: Evolve → Tico, Mysterian Spellcrafter"
+    ],
+    "bot_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Bat: Attack → Tico, Mysterian Spellcrafter",
+     "Bat: Attack → Tico, Mysterian Spellcrafter",
+     "Vania, Moonlit Princess: Attack → Tico, Mysterian Spellcrafter"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 48,
+    "after": null,
+    "cost": 0.06642933361129841,
+    "error": 0.018813380618291572,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10754110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": null,
+    "human_text": [
+     "Adahime, Anathema of Death: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Daria, Polar Ascension",
+     "Cerberus, Festive Hellfire: Attack → Frozen Fae Owl"
+    ],
+    "bot_text": [
+     "Vania, Moonlit Princess: Play",
+     "Extra play point",
+     "Vania, Moonlit Princess: Super-evolve",
+     "Bat: Attack → Daria, Polar Ascension",
+     "Vania, Moonlit Princess: Attack → Daria, Polar Ascension",
+     "Bat: Attack → Frozen Fae Owl",
+     "Bat: Attack → Frozen Fae Owl"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 49,
+    "after": 48,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Daria, Polar Ascension",
+     "Cerberus, Festive Hellfire: Attack → Frozen Fae Owl"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Daria, Polar Ascension",
+     "Cerberus, Festive Hellfire: Attack → Frozen Fae Owl"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 62,
+    "after": null,
+    "cost": 0.13863777277549907,
+    "error": 0.023126872627639707,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "90001210"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10754110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 1
+      }
+     }
+    ],
+    "human_luck": 1,
+    "bot_luck": 7,
+    "human_text": [
+     "Divine Evidence: Play",
+     "Divine Evidence: Engage",
+     "Extra play point",
+     "Adahime, Anathema of Death: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Lilith, Devilish Cutie: Attack → Frozen Fae Owl"
+    ],
+    "bot_text": [
+     "Vania, Moonlit Princess: Play",
+     "Extra play point",
+     "Vania, Moonlit Princess: Super-evolve",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Bat: Attack → Frozen Fae Owl",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Divine Evidence: Play",
+     "Divine Evidence: Engage"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 64,
+    "after": 63,
+    "cost": 0.17137206747054595,
+    "error": 0.02694765995943714,
+    "deals": 512,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10754110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 1,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Adahime, Anathema of Death: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Lilith, Devilish Cutie: Attack → Frozen Fae Owl"
+    ],
+    "bot_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Super-evolve",
+     "Bat: Attack → Frozen Fae Owl",
+     "Extra play point",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 66,
+    "after": 65,
+    "cost": 0.035392185065424075,
+    "error": 0.015821464667215044,
+    "deals": 1024,
+    "human": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Lilith, Devilish Cutie: Attack → Frozen Fae Owl"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Attack → Frozen Fae Owl",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Meowskers, Roly-Poly Mk II & Djeana"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 80,
+    "after": null,
+    "cost": 0.05657947454762848,
+    "error": 0.014146499934706605,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10652310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ],
+    "bot_text": [
+     "Bat: Play",
+     "Allure of the Mightiest: Play → Tetra & Ladica, Forest BFFs",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader"
+    ]
+   }
+  ]
  }
 }
