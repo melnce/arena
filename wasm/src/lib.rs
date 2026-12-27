@@ -118,6 +118,14 @@ impl Game {
         self.inner.bot_action(&policy, seed).map_err(JsValue::from)
     }
 
+    /// Value-net evaluation from a JSON model (current position, acting seat).
+    #[wasm_bindgen(js_name = valueFromJson)]
+    pub fn value_from_json(&self, model_json: String) -> Result<f32, JsValue> {
+        self.inner
+            .value_from_json(&model_json)
+            .map_err(JsValue::from)
+    }
+
     /// Policy-network logits from a JSON model (one number per engine legal).
     #[wasm_bindgen(js_name = policyLogitsFromJson)]
     pub fn policy_logits_from_json(
@@ -240,6 +248,17 @@ pub fn version() -> String {
 #[wasm_bindgen(js_name = randomPolicyJson)]
 pub fn random_policy_json_tiny(seed: u32) -> String {
     arena_engine::random_policy_json(u64::from(seed), 16, 8, 12, 10, 6, 32, 4)
+}
+
+/// Seeded residual encoding-3 model (`hidden`, `n_zones`, `emb_dim`) for stack tests.
+#[wasm_bindgen(js_name = randomResidualJson)]
+pub fn random_residual_json_wasm(seed: u32, hidden: u32, n_zones: u32, emb_dim: u32) -> String {
+    arena_engine::random_residual_json(
+        u64::from(seed),
+        hidden as usize,
+        n_zones as usize,
+        emb_dim as usize,
+    )
 }
 
 /// simd128 vs scalar of `accumulate` (hidden 7/8/32/64/65, lists of 0/1/300).

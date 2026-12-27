@@ -112,14 +112,15 @@ pub use mulligan::{
     deck_fingerprint_counts, deck_fingerprint_player, mulligan_seat, DeckMulligan, MulliganTable,
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
-pub use net::{NetArch, ValueNet};
+pub use net::{random_residual_json, NetArch, ValueNet};
 #[cfg(not(target_arch = "wasm32"))]
 pub use pnet::{builtin_policy, builtin_policy_v2, BUILTIN_POLICY_NAME, BUILTIN_POLICY_V2_NAME};
 pub use pnet::{builtin_policy_v3, PolicyNet, BUILTIN_POLICY_V3_NAME};
 #[doc(hidden)]
 pub use pnet::{
-    encode_f16_array, random_policy_json, random_policy_json_with_hand_boosts,
-    random_policy_json_with_vocab, ActionRow,
+    encode_f16_array, encoding3_zones, encoding3_zones_with_board_strides,
+    encoding3_zones_with_hand_boosts, random_policy_json, random_policy_json_with_hand_boosts,
+    random_policy_json_with_vocab, random_policy_json_with_zones, ActionRow,
 };
 
 /// Sparse first-layer sum. AVX / simd128 / scalar; same bits.

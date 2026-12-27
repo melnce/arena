@@ -126,8 +126,9 @@ pub use policy::{
 };
 #[doc(hidden)]
 pub use policy::{
-    encode_f16_array, random_policy_json, random_policy_json_with_hand_boosts,
-    random_policy_json_with_vocab,
+    encode_f16_array, encoding3_zones, encoding3_zones_with_board_strides,
+    encoding3_zones_with_hand_boosts, random_policy_json, random_policy_json_with_hand_boosts,
+    random_policy_json_with_vocab, random_policy_json_with_zones, random_residual_json,
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};

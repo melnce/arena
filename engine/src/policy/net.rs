@@ -26,6 +26,23 @@ pub struct ZoneSpec {
     pub id_offset: usize,
     pub count: usize,
     pub hist_offset: Option<usize>,
+    /// Slot `k` reads feature `hist_offset + k * stride`. Default 1.
+    pub stride: usize,
+}
+
+impl ZoneSpec {
+    fn stride_or_1(&self) -> usize {
+        self.stride.max(1)
+    }
+
+    fn hist_index(&self, slot: usize) -> Option<usize> {
+        self.hist_offset.map(|h| h + slot * self.stride_or_1())
+    }
+
+    fn slot_of_feat(&self, i: usize) -> usize {
+        let h = self.hist_offset.unwrap_or(0);
+        (i - h) / self.stride_or_1()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,8 +87,8 @@ struct ResidualMlp {
     w1_zone_col: Vec<f32>,
 }
 
-const RESIDUAL_HIDDEN_STACK: usize = 256;
-const RESIDUAL_ZONE_EMB_STACK: usize = 128;
+const RESIDUAL_HIDDEN_STACK: usize = 512;
+const RESIDUAL_ZONE_EMB_STACK: usize = 1024;
 
 /// The residual net as one sparse layer: `pre` and `h` start at their values for an empty observation, and every
 /// non-zero feature and every occupied zone slot adds its column. Same function as [`ValueNet::residual_pre_sparse`];
@@ -135,8 +152,10 @@ pub struct ValueNet {
     feat_std: Vec<f32>,
     /// Per-feature: training never activated this input (`feat_mean` 0 and
     /// `feat_std` at the 0.001 floor) among `once_used` / `sequence_index` /
-    /// `bound` on both boards and `own_hand_once_used`. Counted as 0 in every
-    /// evaluation path. A larger `feat_std` keeps the real value.
+    /// board place 18 and features 144..152. Counted as 0 in every evaluation
+    /// path. A larger `feat_std` keeps the real value. Encoding 3 writes public
+    /// crest / cost / leader / `granted_count` numbers at those indices; shipped
+    /// nets still treat them as 0.
     unseen_zero: Vec<bool>,
     vocab: Vec<u32>,
     /// `vocab.binary_search(&id)` for every id in `vocab`, precomputed (see [`ValueNet::id_index`]).
@@ -409,9 +428,15 @@ impl ValueNet {
                 let mut id_zone = vec![255u8; crate::encode::IDS_LEN_V3];
                 for (z, zone) in zones.iter().enumerate() {
                     for slot in 0..zone.count {
-                        match zone.hist_offset {
-                            Some(off) => feat_zone[off + slot] = z as u8,
-                            None => id_zone[zone.id_offset + slot] = z as u8,
+                        match zone.hist_index(slot) {
+                            Some(i) if i < feat_zone.len() => feat_zone[i] = z as u8,
+                            Some(_) => {}
+                            None => {
+                                let pos = zone.id_offset + slot;
+                                if pos < id_zone.len() {
+                                    id_zone[pos] = z as u8;
+                                }
+                            }
                         }
                     }
                 }
@@ -472,8 +497,8 @@ impl ValueNet {
     }
 
     fn slot_count(&self, obs: &Observation, zone: &ZoneSpec, slot: usize) -> f32 {
-        match zone.hist_offset {
-            Some(off) => obs.features.get(off + slot).copied().unwrap_or(0.0),
+        match zone.hist_index(slot) {
+            Some(i) => obs.features.get(i).copied().unwrap_or(0.0),
             None => 1.0,
         }
     }
@@ -633,7 +658,15 @@ impl ValueNet {
         }
 
         let mut e_stack = [0.0f32; RESIDUAL_ZONE_EMB_STACK];
-        let e = &mut e_stack[..n_zone_emb];
+        let mut e_vec: Vec<f32>;
+        let e: &mut [f32] = if n_zone_emb <= RESIDUAL_ZONE_EMB_STACK {
+            let e = &mut e_stack[..n_zone_emb];
+            e.fill(0.0);
+            e
+        } else {
+            e_vec = vec![0.0; n_zone_emb];
+            &mut e_vec
+        };
         for (z, zone) in self.zones.iter().enumerate() {
             let zone_w_row = &lin.zone_w[z];
             let emb_table = &mlp.emb[z];
@@ -791,7 +824,8 @@ impl ValueNet {
             let z = f.feat_zone[i];
             if z != 255 {
                 let zone = &self.zones[z as usize];
-                let k = idx[zone.id_offset + i - zone.hist_offset.unwrap_or(0)] as usize;
+                let slot = zone.slot_of_feat(i);
+                let k = idx[zone.id_offset + slot] as usize;
                 let c = self.feature_len + z as usize * f.vlen + k;
                 pre += f.w[c] * v;
                 items.push((c as u32, v));
@@ -898,7 +932,7 @@ impl ValueNet {
             let z = f.feat_zone[i];
             if z != 255 {
                 let zone = &self.zones[z as usize];
-                let slot = i - zone.hist_offset.unwrap_or(0);
+                let slot = zone.slot_of_feat(i);
                 let id = obs.ids.get(zone.id_offset + slot).copied().unwrap_or(0);
                 let c = self.feature_len + z as usize * f.vlen + self.id_index(id);
                 pre += f.w[c] * v;
@@ -1197,6 +1231,11 @@ fn parse_residual_mlp(
     let hidden = w1.len();
     if hidden == 0 {
         return Err(format!("{src}: bad field 'w1'"));
+    }
+    if hidden > RESIDUAL_HIDDEN_STACK {
+        return Err(format!(
+            "{src}: bad field 'w1' (hidden {hidden}, max {RESIDUAL_HIDDEN_STACK})"
+        ));
     }
     let b1 = req_f32_vec(src, mlp, "b1", hidden)?;
     let w2 = req_f32_vec(src, mlp, "w2", hidden)?;
@@ -1549,28 +1588,55 @@ fn req_zones_legacy(
             None | Some(serde_json::Value::Null) => None,
             Some(v) => Some(as_usize(v).ok_or_else(|| format!("{src}: bad field 'hist_offset'"))?),
         };
+        let stride = parse_stride(src, o)?;
+        if stride != 1 {
+            return Err(format!("{src}: bad field 'stride'"));
+        }
         if id_offset.saturating_add(count) > ids_cap {
             return Err(format!("{src}: bad field 'zones' (id range)"));
         }
-        if let Some(h) = hist_offset {
-            if h.saturating_add(count) > feature_len || count > HIST_WIDTH {
-                return Err(format!("{src}: bad field 'zones' (hist range)"));
-            }
-        }
+        check_zone_ranges(
+            src,
+            id_offset,
+            count,
+            hist_offset,
+            stride,
+            ids_cap,
+            feature_len,
+        )?;
         out.push(ZoneSpec {
             name,
             id_offset,
             count,
             hist_offset,
+            stride,
         });
     }
     Ok(out)
 }
 
+fn parse_stride(
+    src: &str,
+    o: &serde_json::Map<String, serde_json::Value>,
+) -> Result<usize, String> {
+    match o.get("stride") {
+        None | Some(serde_json::Value::Null) => Ok(1),
+        Some(v) => {
+            let Some(n) = v.as_u64() else {
+                return Err(format!("{src}: bad field 'stride'"));
+            };
+            if n < 1 {
+                return Err(format!("{src}: bad field 'stride'"));
+            }
+            usize::try_from(n).map_err(|_| format!("{src}: bad field 'stride'"))
+        }
+    }
+}
+
 fn parse_zone_fields(
     src: &str,
     o: &serde_json::Map<String, serde_json::Value>,
-) -> Result<(String, usize, usize, Option<usize>), String> {
+) -> Result<(String, usize, usize, Option<usize>, usize), String> {
     let name = req_str(src, o, "name")?.to_string();
     let id_offset = req_usize(src, o, "id_offset")?;
     let count = req_usize(src, o, "count")?;
@@ -1578,7 +1644,8 @@ fn parse_zone_fields(
         None | Some(serde_json::Value::Null) => None,
         Some(v) => Some(as_usize(v).ok_or_else(|| format!("{src}: bad field 'hist_offset'"))?),
     };
-    Ok((name, id_offset, count, hist_offset))
+    let stride = parse_stride(src, o)?;
+    Ok((name, id_offset, count, hist_offset, stride))
 }
 
 fn check_zone_ranges(
@@ -1586,6 +1653,7 @@ fn check_zone_ranges(
     id_offset: usize,
     count: usize,
     hist_offset: Option<usize>,
+    stride: usize,
     ids_cap: usize,
     feature_len: usize,
 ) -> Result<(), String> {
@@ -1593,7 +1661,17 @@ fn check_zone_ranges(
         return Err(format!("{src}: bad field 'zones' (id range)"));
     }
     if let Some(h) = hist_offset {
-        if h.saturating_add(count) > feature_len || count > HIST_WIDTH {
+        if count == 0 || stride < 1 {
+            return Err(format!("{src}: bad field 'zones' (hist range)"));
+        }
+        let last = match (count - 1)
+            .checked_mul(stride)
+            .and_then(|d| h.checked_add(d))
+        {
+            Some(last) => last,
+            None => return Err(format!("{src}: bad field 'zones' (hist range)")),
+        };
+        if last >= feature_len || count > HIST_WIDTH {
             return Err(format!("{src}: bad field 'zones' (hist range)"));
         }
     }
@@ -1624,7 +1702,7 @@ fn req_zones_v3(
         let o = z
             .as_object()
             .ok_or_else(|| format!("{src}: bad field 'zones'"))?;
-        let (name, id_offset, count, hist_offset) = parse_zone_fields(src, o)?;
+        let (name, id_offset, count, hist_offset, stride) = parse_zone_fields(src, o)?;
         if name != *exp_name
             || id_offset != *exp_id
             || count != *exp_count
@@ -1632,28 +1710,49 @@ fn req_zones_v3(
         {
             return Err(format!("{src}: bad field 'zones'"));
         }
-        check_zone_ranges(src, id_offset, count, hist_offset, ids_cap, feature_len)?;
+        if stride != 1 {
+            return Err(format!("{src}: bad field 'stride'"));
+        }
+        check_zone_ranges(
+            src,
+            id_offset,
+            count,
+            hist_offset,
+            stride,
+            ids_cap,
+            feature_len,
+        )?;
         out.push(ZoneSpec {
             name,
             id_offset,
             count,
             hist_offset,
+            stride,
         });
     }
     for z in arr.iter().skip(expected.len()) {
         let o = z
             .as_object()
             .ok_or_else(|| format!("{src}: bad field 'zones'"))?;
-        let (name, id_offset, count, hist_offset) = parse_zone_fields(src, o)?;
+        let (name, id_offset, count, hist_offset, stride) = parse_zone_fields(src, o)?;
         if hist_offset.is_none() {
             return Err(format!("{src}: extra zone '{name}' needs hist_offset"));
         }
-        check_zone_ranges(src, id_offset, count, hist_offset, ids_cap, feature_len)?;
+        check_zone_ranges(
+            src,
+            id_offset,
+            count,
+            hist_offset,
+            stride,
+            ids_cap,
+            feature_len,
+        )?;
         out.push(ZoneSpec {
             name,
             id_offset,
             count,
             hist_offset,
+            stride,
         });
     }
     Ok(out)
@@ -1694,6 +1793,100 @@ fn as_usize(v: &serde_json::Value) -> Option<usize> {
             .or_else(|| n.as_i64().map(|x| x as usize)),
         _ => None,
     }
+}
+
+/// Seeded residual encoding-3 model for tests. `n_zones` must be at least 13;
+/// extra histogram zones pad after the fixed layout (count 1, `hist_offset` 577+).
+#[doc(hidden)]
+pub fn random_residual_json(seed: u64, hidden: usize, n_zones: usize, emb_dim: usize) -> String {
+    let mut zones = crate::policy::pnet::encoding3_zones();
+    assert!(n_zones >= zones.len(), "n_zones must be at least 13");
+    for i in zones.len()..n_zones {
+        zones.push(serde_json::json!({
+            "name": format!("extra_{i}"),
+            "id_offset": 9,
+            "count": 1,
+            "hist_offset": 577 + (i - 13),
+        }));
+    }
+    let feature_len = crate::encode::LEN_V3;
+    let vocab = vec![0u32, 1];
+    let vlen = vocab.len();
+    let mut rng = seed;
+    let mut next = || {
+        rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
+        ((rng >> 33) as i32 as f32) * (1.0 / 2147483648.0) * 0.02
+    };
+    let mut w = vec![0.0f32; feature_len];
+    for x in &mut w {
+        *x = next();
+    }
+    let mut zone_w = Vec::with_capacity(n_zones);
+    for z in 0..n_zones {
+        let mut row = vec![0.0f32; vlen];
+        if z >= 5 {
+            row[0] = 0.0;
+            for x in row.iter_mut().skip(1) {
+                *x = next();
+            }
+        } else {
+            for x in &mut row {
+                *x = next();
+            }
+        }
+        zone_w.push(row);
+    }
+    let mut emb = Vec::with_capacity(n_zones);
+    for _ in 0..n_zones {
+        let mut table = Vec::with_capacity(vlen);
+        for i in 0..vlen {
+            let mut row = vec![0.0f32; emb_dim];
+            if i != 0 {
+                for x in &mut row {
+                    *x = next();
+                }
+            }
+            table.push(row);
+        }
+        emb.push(table);
+    }
+    let in_dim = feature_len + n_zones * emb_dim;
+    let mut w1 = Vec::with_capacity(hidden);
+    for _ in 0..hidden {
+        let mut row = vec![0.0f32; in_dim];
+        for x in &mut row {
+            *x = next();
+        }
+        w1.push(row);
+    }
+    let mut b1 = vec![0.0f32; hidden];
+    for x in &mut b1 {
+        *x = next();
+    }
+    let mut w2 = vec![0.0f32; hidden];
+    for x in &mut w2 {
+        *x = next();
+    }
+    let b2 = next();
+    let mut mean = vec![0.0f32; feature_len];
+    let mut std = vec![1.0f32; feature_len];
+    for i in 0..feature_len {
+        mean[i] = next() * 0.05;
+        std[i] = 0.5 + next().abs();
+    }
+    serde_json::json!({
+        "arch": "residual",
+        "encoding": 3,
+        "feature_len": feature_len,
+        "feat_mean": mean,
+        "feat_std": std,
+        "vocab": vocab,
+        "zones": zones,
+        "scale": 1.0,
+        "linear": {"w": w, "zone_w": zone_w, "b": next()},
+        "mlp": {"emb": emb, "w1": w1, "b1": b1, "w2": w2, "b2": b2},
+    })
+    .to_string()
 }
 
 #[cfg(test)]
