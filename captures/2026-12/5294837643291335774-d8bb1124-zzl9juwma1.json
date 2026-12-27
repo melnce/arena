@@ -809,5 +809,771 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
+  "created": "2026-12-27T23:22:19.929Z",
+  "total": 6,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": 0.0344639219523718,
+   "human": [
+    false,
+    false,
+    false,
+    true
+   ],
+   "bot": [
+    true,
+    false,
+    false,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 3,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11132120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11132120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Frozen Fae Owl: Play"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Frozen Fae Owl: Play"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 8,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10631310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10631310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Advent of the Eld Crystals: Play",
+     "Crystalspawn: Attack → Gremory, Doom Dispeller",
+     "Crystalspawn: Attack → Gremory, Doom Dispeller",
+     "Frozen Fae Owl: Attack → Gremory, Doom Dispeller"
+    ],
+    "bot_text": [
+     "Advent of the Eld Crystals: Play",
+     "Frozen Fae Owl: Attack → Gremory, Doom Dispeller",
+     "Crystalspawn: Attack → Gremory, Doom Dispeller",
+     "Crystalspawn: Attack → Gremory, Doom Dispeller"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 16,
+    "after": null,
+    "cost": 0.03669644161688948,
+    "error": 0.01774041614478224,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11133310"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 0,
+    "human_text": [
+     "Flurrying Guidance: Play"
+    ],
+    "bot_text": [
+     "Amethyst's Naptime: Play"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 24,
+    "after": null,
+    "cost": 0.04706636507296997,
+    "error": 0.017692136105357355,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11132120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11133310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10832110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11132120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11133310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 3,
+    "human_text": [
+     "Frozen Fae Owl: Play",
+     "Flurrying Guidance: Play",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Sammy & Marie, Flowers of Joy: Evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → Cerberus, Festive Hellfire"
+    ],
+    "bot_text": [
+     "Frozen Fae Owl: Play",
+     "Flurrying Guidance: Play",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Frozen Fae Owl: Evolve",
+     "Frozen Fae Owl: Attack → Cerberus, Festive Hellfire"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 39,
+    "after": null,
+    "cost": 0.04075028628075768,
+    "error": 0.019149880639380248,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10833310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10833110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10833110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 3,
+    "bot_luck": 4,
+    "human_text": [
+     "Amethyst's Naptime: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Tico, Mysterian Spellcrafter: Evolve",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Mirage Strike: Play → Nhilm & Hejve, Wishful Twins",
+     "Tico, Mysterian Spellcrafter: Attack → Vania, Moonlit Princess"
+    ],
+    "bot_text": [
+     "Amethyst's Naptime: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Tico, Mysterian Spellcrafter: Evolve",
+     "Tico, Mysterian Spellcrafter: Attack → Vania, Moonlit Princess",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Mirage Strike: Play → Coco, Left Paw Hellhound"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 43,
+    "after": 42,
+    "cost": 0,
+    "error": 0.018662485166629994,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 1,
+    "human_text": [
+     "Mysterian Missile: Play",
+     "Mirage Strike: Play → Nhilm & Hejve, Wishful Twins",
+     "Tico, Mysterian Spellcrafter: Attack → Vania, Moonlit Princess"
+    ],
+    "bot_text": [
+     "Tico, Mysterian Spellcrafter: Attack → Vania, Moonlit Princess",
+     "Mysterian Missile: Play",
+     "Mirage Strike: Play → Nhilm & Hejve, Wishful Twins"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 44,
+    "after": 43,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Mirage Strike: Play → Nhilm & Hejve, Wishful Twins",
+     "Tico, Mysterian Spellcrafter: Attack → Vania, Moonlit Princess"
+    ],
+    "bot_text": [
+     "Mirage Strike: Play → Nhilm & Hejve, Wishful Twins",
+     "Tico, Mysterian Spellcrafter: Attack → Vania, Moonlit Princess"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 55,
+    "after": null,
+    "cost": 0.04003819715941383,
+    "error": 0.016926446914057303,
+    "deals": 128,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10834120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10834120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 4,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 3,
+    "human_text": [
+     "Extra play point",
+     "Ginger, Disastrous Word: Play",
+     "Ginger, Disastrous Word: Super-evolve",
+     "Guardian Golem: Attack → Bat",
+     "Guardian Golem: Attack → Wild Snowman",
+     "Guardian Golem: Attack → Coco, Left Paw Hellhound",
+     "Ginger, Disastrous Word: Attack → Nhilm & Hejve, Wishful Twins"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Ginger, Disastrous Word: Play",
+     "Guardian Golem: Attack → Nhilm & Hejve, Wishful Twins",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Guardian Golem: Attack → Nhilm & Hejve, Wishful Twins",
+     "Sammy & Marie, Flowers of Joy: Attack → Coco, Left Paw Hellhound",
+     "Ginger, Disastrous Word: Super-evolve",
+     "Guardian Golem: Attack → Bat",
+     "Ginger, Disastrous Word: Attack → Wild Snowman"
+    ]
+   }
+  ]
  }
 }
