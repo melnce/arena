@@ -197,6 +197,9 @@ fn instance_json(c: &CardInstance) -> Value {
         "tribes": c.statics.tribes,
         "once_used": c.once_used,
     });
+    if c.sequence_index > 0 {
+        v["sequence_index"] = json!(c.sequence_index);
+    }
     if c.is_clue() || c.clue_count > 0 {
         v["clue_count"] = json!(c.clue_count);
     }
@@ -211,14 +214,18 @@ fn instance_json(c: &CardInstance) -> Value {
 }
 
 fn crest_json(c: &CrestInstance) -> Value {
-    json!({
+    let mut v = json!({
         "id": c.id,
         "countdown": c.countdown,
         "faith": c.faith,
         "once_used": c.once_used,
         "granted_order": c.granted_order,
         "granted": c.granted,
-    })
+    });
+    if c.sequence_index > 0 {
+        v["sequence_index"] = json!(c.sequence_index);
+    }
+    v
 }
 
 fn leader_mod(m: &LeaderMod) -> Value {

@@ -535,56 +535,53 @@ function handFusedOrCostChanged(game) {
 }
 
 function collectS11Positions() {
-  const rune = loadDeck("s11-rune-spell");
-  const other = loadDeck("s11-dragon-fennie");
-  const extra = [
-    ["s11-sword-enhance", "s11-portal-puppet"],
+  // Fusion / cost-changed hands show up later; cap per game so we see several pairings.
+  const pairs = [
+    ["s11-rune-spell", "s11-dragon-fennie"],
+    ["s11-portal-fusion", "s11-portal-puppet"],
     ["s11-haven-elana", "s11-abyss-vania"],
+    ["s11-sword-enhance", "s11-portal-puppet"],
     ["s11-forest-tempo", "s11-sword-clue"],
   ];
   const out = [];
-  for (let seed = 1; seed < 80 && out.length < 24; seed++) {
-    const g0 = new Game(9001 + seed * 17, rune, other, "a");
-    let g = g0;
-    for (let step = 0; step < 80 && g.winner() === null; step++) {
+  for (let pi = 0; pi < pairs.length; pi++) {
+    const [sa, sb] = pairs[pi];
+    const a = loadDeck(sa);
+    const b = loadDeck(sb);
+    const seed = 20261226 + pi * 97;
+    let g = new Game(seed, a, b, "a");
+    let nCdGame = 0;
+    let nFusedGame = 0;
+    let nGeneric = 0;
+    const play = "h0:nodes=40,threads=1,alloc=world";
+    for (let step = 0; step < 140 && g.winner() === null; step++) {
       const legal = JSON.parse(g.legal());
       if (!legal.length) break;
       if (g.phase() !== "mulligan" && legal.length >= 2) {
         const clone = g.clone();
-        out.push({
-          label: `s11-rune-spell-vs-dragon@${step}`,
-          game: clone,
-          seed: seed + 999 + step,
-          boosted: handBoosted(clone),
-          countdown: boardCountdownOrStep(clone),
-          fusedOrCost: handFusedOrCostChanged(clone),
-        });
-        if (out.length >= 24) break;
+        const countdown = boardCountdownOrStep(clone);
+        const fusedOrCost = handFusedOrCostChanged(clone);
+        const keep =
+          (countdown && nCdGame < 8) ||
+          (fusedOrCost && nFusedGame < 8) ||
+          (step >= 24 && nGeneric < 3);
+        if (keep) {
+          out.push({
+            label: `${sa}-vs-${sb}@${step}`,
+            game: clone,
+            seed: seed + step * 17,
+            boosted: handBoosted(clone),
+            countdown,
+            fusedOrCost,
+          });
+          if (countdown) nCdGame += 1;
+          else if (fusedOrCost) nFusedGame += 1;
+          else nGeneric += 1;
+        }
       }
-      const act = legal[(seed * 31 + step) % legal.length];
+      const act = JSON.parse(g.botAction(play, seed + step));
       g = g.clone();
       g.apply(JSON.stringify(act));
-    }
-  }
-  for (const [sa, sb] of extra) {
-    if (out.length >= 16) break;
-    const a = loadDeck(sa);
-    const b = loadDeck(sb);
-    for (const targetTurn of [4, 5, 6]) {
-      const seed = 20261226 + sa.length * 97 + targetTurn * 13;
-      const g0 = new Game(seed, a, b, "a");
-      const g = replayToTurn(g0, targetTurn, seed);
-      if (g.winner() !== null) continue;
-      const legal = JSON.parse(g.legal());
-      if (legal.length < 2) continue;
-      out.push({
-        label: `${sa}-vs-${sb}@t${targetTurn}`,
-        game: g,
-        seed: seed + 999,
-        boosted: handBoosted(g),
-        countdown: boardCountdownOrStep(g),
-        fusedOrCost: handFusedOrCostChanged(g),
-      });
     }
   }
   out.sort(
