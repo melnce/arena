@@ -661,7 +661,7 @@ try:
         f.write("5")
 except OSError as e:
     print(f"memory-gate reset failed: cannot write /proc/self/clear_refs: {{e}}", file=sys.stderr)
-    sys.exit(2)
+    sys.exit(77)
 
 rss, hwm = vm_rss_hwm()
 if rss <= 0 or abs(hwm - rss) > 0.05 * rss:
@@ -670,7 +670,7 @@ if rss <= 0 or abs(hwm - rss) > 0.05 * rss:
         f"(VmHWM={{hwm}} kB, VmRSS={{rss}} kB)",
         file=sys.stderr,
     )
-    sys.exit(2)
+    sys.exit(77)
 
 tv.main([{argv_py}])
 _, hwm = vm_rss_hwm()
@@ -681,8 +681,9 @@ print(hwm)
         capture_output=True,
         text=True,
     )
-    if proc.returncode == 2:
-        raise _PeakResetFailed((proc.stderr or proc.stdout).strip())
+    msg = (proc.stderr or proc.stdout).strip()
+    if proc.returncode == 77 and msg.startswith("memory-gate reset failed"):
+        raise _PeakResetFailed(msg)
     if proc.returncode != 0:
         raise AssertionError(
             f"memory subprocess failed:\nstdout={proc.stdout}\nstderr={proc.stderr}"
