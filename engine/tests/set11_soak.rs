@@ -1,6 +1,6 @@
 //! Set-11 soak: ≥200 seeded games per synthetic Neutral / Forest / Sword /
 //! Rune / Dragon / Abyss / Haven / Portal deck vs two meta decks, plus 20
-//! games per published `s11` list against its neighbour in the pool.
+//! games per published `s11` and `s11bot` list against its neighbour in the pool.
 
 use arena_engine::{
     apply, hash, legal_actions, new_game, policy_rng, zone_count, First, GameConfig, Phase,
@@ -164,27 +164,26 @@ fn set11_portal_vs_meta_soak() {
     );
 }
 
-fn s11_stems() -> Vec<String> {
+fn pool_stems(key: &str) -> Vec<String> {
     let text =
         std::fs::read_to_string(repo_root().join("oracle/decks/POOLS.json")).expect("POOLS.json");
     let pools: serde_json::Value = serde_json::from_str(&text).expect("pools json");
-    pools["s11"]
+    pools[key]
         .as_array()
-        .expect("s11 pool")
+        .unwrap_or_else(|| panic!("{key} pool"))
         .iter()
         .map(|v| v.as_str().expect("deck stem").to_string())
         .collect()
 }
 
-#[test]
-fn s11_pool_neighbour_soak() {
+fn neighbour_soak(pool: &str, expected: usize, seed_base: u64) {
     let n: u32 = std::env::var("ARENA_S11_NEIGHBOUR_SOAK_GAMES")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(20);
     let db = load_db();
-    let stems = s11_stems();
-    assert_eq!(stems.len(), 24, "s11 pool size");
+    let stems = pool_stems(pool);
+    assert_eq!(stems.len(), expected, "{pool} pool size");
     let decks: Vec<Vec<arena_engine::CardId>> = stems
         .iter()
         .map(|s| load_deck_file(format!("oracle/decks/{s}.json")))
@@ -200,16 +199,26 @@ fn s11_pool_neighbour_soak() {
     for (i, da) in decks.iter().enumerate() {
         let neighbour = &decks[(i + 1) % decks.len()];
         for g in 0..n {
-            let seed = 90_000 + (i as u64) * 100 + u64::from(g);
+            let seed = seed_base + (i as u64) * 100 + u64::from(g);
             actions += u64::from(play_pair(&db, seed, da, neighbour));
             games += 1;
         }
     }
     eprintln!(
-        "s11_neighbour_soak {games} games ({} decks × {n}): mean_actions={} elapsed={:.2}s",
+        "{pool}_neighbour_soak {games} games ({} decks × {n}): mean_actions={} elapsed={:.2}s",
         stems.len(),
         actions / u64::from(games.max(1)),
         start.elapsed().as_secs_f64()
     );
     assert_eq!(games, n * stems.len() as u32);
+}
+
+#[test]
+fn s11_pool_neighbour_soak() {
+    neighbour_soak("s11", 24, 90_000);
+}
+
+#[test]
+fn s11bot_pool_neighbour_soak() {
+    neighbour_soak("s11bot", 12, 91_000);
 }
