@@ -18,6 +18,12 @@ export async function openTable(page: Page, animations: Animations = "off", rate
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !m.location().url.startsWith("http") && errors.push(m.text()));
+  // Optional load: FLAKE_CPU=6 (or higher) throttles Chromium the way a busy CI runner does.
+  const throttle = Number(process.env.FLAKE_CPU ?? 0);
+  if (throttle > 1) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
+  }
   await page.goto("/?localbot=0");
   await page.waitForFunction(() => window.__arena2 != null, null, { timeout: 30_000 });
   await expect(page.locator(".boot")).toHaveCount(0);

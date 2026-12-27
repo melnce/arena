@@ -111,7 +111,7 @@ export type SeatView = {
   crests: CrestView[];
 };
 
-export type Outcome = { title: string; reason: string; won: boolean | null };
+export type Outcome = { title: string; reason: string; won: boolean | null; review: boolean };
 
 export type TableView = {
   phase: Phase;
@@ -192,14 +192,16 @@ export function seatName(session: Session, seat: PlayerId): string {
 function outcome({ session, snap }: TableInput): Outcome | null {
   if (snap.phase !== "terminal") return null;
   const { winner, players } = snap.full;
-  if (!winner) return { title: "Draw", reason: "Both leaders fell", won: null };
+  if (!winner) {
+    return { title: "Draw", reason: "Both leaders fell", won: null, review: session.cfg.mode === "vs-bot" };
+  }
   const loser = players[otherSeat(winner)];
   const reason = loser.leader_defense > 0 && loser.deck.length === 0 ? "Deck-out" : "Lethal";
   if (session.cfg.mode === "vs-bot") {
     const won = winner === session.cfg.humanSide;
-    return { title: won ? "You win" : "The bot wins", reason, won };
+    return { title: won ? "You win" : "The bot wins", reason, won, review: true };
   }
-  return { title: `${seatName(session, winner)} wins`, reason, won: null };
+  return { title: `${seatName(session, winner)} wins`, reason, won: null, review: false };
 }
 
 function seatView(

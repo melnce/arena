@@ -264,7 +264,11 @@ test("new luck in the middle of a turn: the review tells the turn as it went, an
     })),
   ).toEqual({ phase: "terminal", busy: false, mode: "vs-bot" });
   const logged = await yourTurnsInTheLog(page);
-  await button(page, "Review my turns").click();
+  const result = page.locator(".dialog--result");
+  // CSS, not the page's whole accessibility tree: a long log makes that slow, and
+  // "Blue wins" here is the dialog drawn as hotseat and never painted vs-bot.
+  await expect(result.locator("h1")).toHaveText(/You win|The bot wins|Draw/);
+  await result.getByRole("button", { name: "Review my turns", exact: true }).click();
   await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 150_000 });
   await expect(page.locator(".toast")).not.toHaveAttribute("data-shown");
   expect(await tellsWhatTheLogTells(page, logged)).toBeGreaterThan(2);
@@ -281,11 +285,15 @@ test("a loaded match that the bot finished still offers a review", async ({ page
   await page.evaluate(
     ({ seed, actions, a, b }) => {
       window.__arena2!.load({ v: 1, kind: "replay-log", seed, deckA: JSON.parse(a), deckB: JSON.parse(b), first: "a", actions });
-      window.__arena2!.armBot("a", "h0");
     },
     { seed: "2", actions: log, a: deck(deckA), b: deck(deckB) },
   );
-  await expect(button(page, "Review my turns")).toBeVisible();
+  const result = page.locator(".dialog--result");
+  await expect(result.locator("h1")).toHaveText(/Blue wins|Red wins|Draw/);
+  await expect(result.getByRole("button", { name: "Review my turns", exact: true })).toHaveCount(0);
+  await page.evaluate(() => window.__arena2!.armBot("a", "h0"));
+  await expect(result.locator("h1")).toHaveText(/You win|The bot wins|Draw/);
+  await expect(result.getByRole("button", { name: "Review my turns", exact: true })).toBeVisible();
 });
 
 test("undo and redo at the end of a match against the bot lead back to the review", async ({ page }) => {

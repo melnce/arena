@@ -10,7 +10,10 @@ export function Result({ outcome }: { outcome: Outcome }) {
   const { match, shown, review } = app;
   const [open, setOpen] = useState(true);
   const replaying = useStore(shown, (s) => s.replaying);
-  const vsBot = match.session?.cfg.mode === "vs-bot";
+  // Same as Screen: a loaded result is first drawn as hotseat; armBot then
+  // mutates cfg. Without revision this dialog would keep that first draw.
+  useStore(match.state, (s) => s.revision);
+  const canReview = outcome.review || match.session?.cfg.mode === "vs-bot";
   if (!open) {
     return (
       <button type="button" class="button button--go button--large result-tab" onClick={() => setOpen(true)}>
@@ -19,7 +22,13 @@ export function Result({ outcome }: { outcome: Outcome }) {
     );
   }
   return (
-    <div class="dialog dialog--result" role="dialog" aria-label={outcome.title} data-won={outcome.won ?? undefined}>
+    <div
+      class="dialog dialog--result"
+      role="dialog"
+      aria-modal="true"
+      aria-label={outcome.title}
+      data-won={outcome.won ?? undefined}
+    >
       <div class="dialog-body">
         <h1>{outcome.title}</h1>
         <p>{outcome.reason}</p>
@@ -36,7 +45,7 @@ export function Result({ outcome }: { outcome: Outcome }) {
               </button>
             </>
           )}
-          {vsBot && (
+          {canReview && (
             <button
               type="button"
               class="button"
