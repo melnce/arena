@@ -430,7 +430,7 @@ export class Match {
     return s.cfg.mode === "vs-bot" && s.game.phase() !== "terminal" && !isHumanActing(s);
   }
 
-  private async runBots(): Promise<void> {
+  async runBots(): Promise<void> {
     const s = this.session;
     if (!s || this.botLoop === s || !this.botToAct(s)) return;
     this.botLoop = s;
