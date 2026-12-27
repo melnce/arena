@@ -35,8 +35,10 @@ function hooks({ match, settings, screen, review, playback }: App) {
     /** Makes a loaded position a match against the bot from here on. */
     armBot: (humanSide: PlayerId, policy: string) => {
       Object.assign(need().cfg, { mode: "vs-bot", humanSide, policyA: policy, policyB: policy, hideBotHand: true });
-      match.undo();
-      match.redo();
+      // Paint only. Undo/redo jumps off the result, and the way back can hide it while playback is busy.
+      match.refresh();
+      playback.finish();
+      void match.runBots();
     },
     /** Reviews with a quick look at each decision instead of the bot's full strength. */
     quickReviews: () => {
