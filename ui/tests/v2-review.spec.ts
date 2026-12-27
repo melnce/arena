@@ -256,12 +256,55 @@ test("new luck in the middle of a turn: the review tells the turn as it went, an
     },
     { seed: String(seed), actions: log, a: deck(deckA), b: deck(deckB) },
   );
+  expect(
+    await page.evaluate(() => ({
+      phase: window.__arena2!.full()?.phase ?? null,
+      busy: window.__arena2!.playback.state.get().busy,
+      mode: window.__arena2!.match.session?.cfg.mode ?? null,
+    })),
+  ).toEqual({ phase: "terminal", busy: false, mode: "vs-bot" });
   const logged = await yourTurnsInTheLog(page);
   await button(page, "Review my turns").click();
   await expect(page.locator(".review-progress")).toHaveText(/^(\d+) of \1 turns$/, { timeout: 150_000 });
   await expect(page.locator(".toast")).not.toHaveAttribute("data-shown");
   expect(await tellsWhatTheLogTells(page, logged)).toBeGreaterThan(2);
   expect(errors).toEqual([]);
+});
+
+test("a loaded match that the bot finished still offers a review", async ({ page }) => {
+  const [deckA, deckB] = ["wgp-sword-pirate", "wgp-forest-combo"];
+  let log: LogStep[] = [];
+  for (const step of playMatch(deckA, deckB, 2)) log = [...step.log];
+  const last = log.at(-1) as { attack?: { player: string } };
+  expect(last.attack?.player, "this seed is one the bot finished").toBe("b");
+  await openTable(page);
+  await page.evaluate(
+    ({ seed, actions, a, b }) => {
+      window.__arena2!.load({ v: 1, kind: "replay-log", seed, deckA: JSON.parse(a), deckB: JSON.parse(b), first: "a", actions });
+      window.__arena2!.armBot("a", "h0");
+    },
+    { seed: "2", actions: log, a: deck(deckA), b: deck(deckB) },
+  );
+  await expect(button(page, "Review my turns")).toBeVisible();
+});
+
+test("undo and redo at the end of a match against the bot lead back to the review", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openTable(page);
+  await startMatch(page, { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "7", mode: "vs-bot" });
+  await page.evaluate(async () => {
+    const { match, act, botAction, full, actions } = window.__arena2!;
+    while (full()!.phase !== "terminal") {
+      if (match.humanMayAct) act(botAction("h0", String(actions().length)));
+      else await new Promise((go) => setTimeout(go, 5));
+    }
+  });
+  const result = page.locator(".dialog--result");
+  await expect(button(page, "Review my turns")).toBeVisible();
+  await result.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(result).toHaveCount(0);
+  await button(page, "Redo").click();
+  await expect(button(page, "Review my turns")).toBeVisible();
 });
 
 /** By turn: what the log beside the table says you did. */
