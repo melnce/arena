@@ -50,6 +50,7 @@ the rules in this section; it fails when one is broken.
 - Sizes hang on `--u`, one hundred-and-sixtieth of the window's width or one ninetieth of its height,
   whichever is smaller. Change `--piece-h`, `--card-h` and `--dial` to change proportions.
 - The floor takes its colours from the two decks' crafts (`data-craft`), its middle line from `--split`.
+- **Watch two bots** plays each side at the strength chosen for it, the same way as Play the bot: one action at a time, on the workers.
 
 ## How a move is shown
 

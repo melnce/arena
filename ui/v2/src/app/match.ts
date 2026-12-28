@@ -21,7 +21,6 @@ import * as legal from "../../../src/legal.ts";
 import { endMaxBotTurn, resetMaxTurnGuard } from "../../../src/max-turn-guard.ts";
 import {
   applyAction,
-  botStep,
   branchOff,
   canRedo,
   canUndo,
@@ -144,6 +143,8 @@ export class Match {
   private botLoop: Session | null = null;
   private reported: Session | null = null;
   private watchTimer = 0;
+  /** The decision of a watched match that is on its way, or null. */
+  private watchJob: object | null = null;
 
   constructor(settings: SettingsStore) {
     this.settings = settings;
@@ -241,14 +242,15 @@ export class Match {
     void this.runBots();
   }
 
-  private callBot({ mode, policyA }: SessionConfig): void {
+  private callBot({ mode, policyA, policyB }: SessionConfig): void {
     resetBotWorkerGameState();
     resetMaxTurnGuard();
     this.server.gameError = null;
-    if (mode !== "vs-bot") return;
+    if (mode !== "vs-bot" && mode !== "watch") return;
     // The PC server may have been started since the last match.
     void this.server.probe();
-    if (/^h0(:|$)/.test(policyA) && botWorkerEnabled()) prewarmBotWorker();
+    const h0 = (p: string) => /^h0(:|$)/.test(p);
+    if ((h0(policyA) || (mode === "watch" && h0(policyB))) && botWorkerEnabled()) prewarmBotWorker();
   }
 
   /** Opens a saved position; both sides are then yours to play. */
@@ -342,6 +344,7 @@ export class Match {
     this.botLoop = null;
     this.reported = null;
     this.playing = null;
+    this.watchJob = null;
     clearTimeout(this.watchTimer);
     setCaptureSessionRef(session);
     this.state.set({
@@ -579,7 +582,7 @@ export class Match {
     const mode = this.session?.cfg.mode;
     if (mode !== "watch" && mode !== "replay") return;
     this.state.set({ watchPlaying: true });
-    if (mode === "watch") this.scheduleWatch();
+    if (mode === "watch") void this.playWatchLoop();
     else void this.playBack();
   }
 
@@ -591,7 +594,8 @@ export class Match {
   pauseWatch(): void {
     clearTimeout(this.watchTimer);
     this.playing = null;
-    this.state.set({ watchPlaying: false });
+    this.watchJob = null;
+    this.state.set({ watchPlaying: false, thinkingSince: null });
   }
 
   /** A replay does not go by the clock: each move is seen to its end before the next. */
@@ -609,32 +613,63 @@ export class Match {
   }
 
   stepWatch(): void {
-    this.pauseWatch();
-    this.watchOnce();
-  }
-
-  private scheduleWatch(): void {
+    const inFlight = this.watchJob !== null;
+    this.playing = null;
     clearTimeout(this.watchTimer);
-    const delay = watchDelay(this.settings.get().watchSpeed);
-    const next = () => {
-      if (!this.state.get().watchPlaying) return;
-      if (this.watchOnce()) this.scheduleWatch();
-      else this.pauseWatch();
-    };
-    if (delay === 0) requestAnimationFrame(next);
-    else this.watchTimer = window.setTimeout(next, delay);
+    this.state.set({ watchPlaying: false });
+    if (inFlight) return;
+    const s = this.session;
+    if (s) void this.watchOne(s);
   }
 
-  private watchOnce(): boolean {
+  /** One loop per press of Play. A second press does not start another. */
+  private async playWatchLoop(): Promise<void> {
     const s = this.session;
-    if (!s || s.cfg.mode !== "watch" || s.game.phase() === "terminal") return false;
+    if (!s || s.cfg.mode !== "watch") return;
+    if (this.playing) return;
+    const playing = (this.playing = {});
     try {
-      botStep(s);
+      while (this.playing === playing && this.watchJob) await wait(50);
+      while (this.playing === playing && this.session === s && s.game.phase() !== "terminal") {
+        if (!(await this.watchOne(s))) break;
+        if (this.playing !== playing) return;
+        await this.audience.beat();
+        if (this.playing !== playing) return;
+        const delay = watchDelay(this.settings.get().watchSpeed);
+        if (delay > 0) {
+          await wait(delay);
+          if (this.playing !== playing) return;
+        }
+      }
+    } finally {
+      if (this.playing === playing) this.pauseWatch();
+    }
+  }
+
+  /** One action of a watched match, at that side's strength. */
+  private async watchOne(s: Session): Promise<boolean> {
+    if (this.watchJob || s.cfg.mode !== "watch" || s.game.phase() === "terminal") return false;
+    const job = (this.watchJob = {});
+    const isCurrent = () => this.session === s && this.watchJob === job;
+    try {
+      const source = botSource(s, this.server);
+      if (source !== "main") this.state.set({ thinkingSince: performance.now() });
+      const step = await takeBotStep(s, this.server, source, isCurrent);
+      if (!isCurrent()) return false;
+      this.state.set({ thinkingSince: null });
+      if (step.stale) return false;
+      if (endsTurnOf(step.events, "a") || endsTurnOf(step.events, "b")) endMaxBotTurn();
       this.applied("watch");
       return true;
     } catch (err) {
       this.onError(err instanceof Error ? err.message : String(err));
+      this.pauseWatch();
       return false;
+    } finally {
+      if (this.watchJob === job) {
+        this.watchJob = null;
+        if (this.session === s) this.state.set({ thinkingSince: null });
+      }
     }
   }
 }

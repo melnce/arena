@@ -1416,8 +1416,10 @@ replay as a wasm move). On any failure (network, timeout 90 s, non-200,
 JSON, or `applyAction` throwing illegal) the client falls back to wasm
 **with that same seed** (`botStepWithSeed`) so rng consumption stays
 one-seed-per-decision, logs one `console.warn`, and pins the badge to
-`bot: browser (server error: …)` for the rest of the game. Watch mode,
-the watch step button, hotseat, undo/redo/reroll are untouched.
+`bot: browser (server error: …)` for the rest of the game. Hotseat,
+undo/redo/reroll are untouched. Watch mode on the old page still uses a
+plain wasm `botAction`; the new page plays each watched side at its
+chosen strength, the same way as Play the bot.
 
 When a vs-bot session reaches `phase() === "terminal"` and the local
 server is in use (toggle on, not `?localbot=0`, health probe succeeded),

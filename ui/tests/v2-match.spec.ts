@@ -1,5 +1,6 @@
 /** Everything around the cards: history, reading, the bot, watching, links, positions. */
 import { expect, test, type Page } from "@playwright/test";
+import { readServeSpecs } from "./pool-determinism-helpers.ts";
 import {
   advance,
   fillCorners,
@@ -16,6 +17,61 @@ import {
 const SWORD_FOREST = { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "4242" };
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+function patchSpec(spec: string, patches: Record<string, string>): string {
+  const parts = spec
+    .slice(3)
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (const [k, v] of Object.entries(patches)) {
+    const i = parts.findIndex((p) => p.split("=")[0] === k);
+    if (i >= 0) parts[i] = `${k}=${v}`;
+    else parts.push(`${k}=${v}`);
+  }
+  return `h0:${parts.join(",")}`;
+}
+
+/** Served Full strength keys at a CI-safe node budget, still with plans and `drawfirst`. */
+function cheapServedStrong(spec: string): string {
+  return patchSpec(spec, {
+    nodes: "2000",
+    threads: "1",
+    roundw: "16",
+    plans: "8",
+    planw: "4",
+    planpol: "2",
+    endw: "16",
+    endp: "2",
+    endscreen: "4",
+    tkill: "0",
+    tkroll: "0",
+    hbcheck: "0",
+    hbk: "0",
+    okill: "0",
+    lostrank: "0",
+  });
+}
+
+function firstTurnOfB(actions: Array<Record<string, { player?: string }>>): typeof actions {
+  let i = 0;
+  while (i < actions.length && "mulligan" in actions[i]!) i++;
+  while (
+    i < actions.length &&
+    !("end_turn" in actions[i]! && actions[i]!.end_turn?.player === "a")
+  ) {
+    i++;
+  }
+  if (i < actions.length) i++;
+  const out: typeof actions = [];
+  while (i < actions.length) {
+    const a = actions[i]!;
+    out.push(a);
+    if ("end_turn" in a && a.end_turn?.player === "b") break;
+    i++;
+  }
+  return out;
+}
 
 test.describe("history", () => {
   test("undo, redo, mark, return and reroll", async ({ page }) => {
@@ -236,12 +292,145 @@ test("watching two bots: pause, step, play to the end", async ({ page }) => {
   await page.waitForTimeout(1200);
   expect(await played()).toBe(paused);
   await button(page, "Step").click();
-  expect(await played()).toBe(paused + 1);
+  await expect.poll(played).toBe(paused + 1);
   await button(page, "Undo").click();
   expect(await played()).toBe(paused);
   await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 20 }));
   await button(page, "Play").click();
   await expect(page.locator(".dialog--result h1")).toHaveText(/Bot [AB] wins|Draw/, { timeout: 120_000 });
+});
+
+test("watching two bots: Full strength does not take the extra play point on B's first turn", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const spec = cheapServedStrong(readServeSpecs().strong);
+  expect(spec).toContain("vardraw=1");
+  expect(spec).toContain("drawfirst=1");
+  expect(spec).toContain("plans=");
+  await openTable(page);
+  await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 20 }));
+  await startMatch(page, {
+    deckA: "s11-rune-spell",
+    deckB: "s11-dragon-fennie",
+    seed: "5151",
+    first: "a",
+    mode: "watch",
+    policy: spec,
+  });
+  await expect
+    .poll(
+      async () => {
+        const actions = await page.evaluate(
+          () => window.__arena2!.actions() as Array<Record<string, { player?: string }>>,
+        );
+        return firstTurnOfB(actions).some((a) => "end_turn" in a && a.end_turn?.player === "b");
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(true);
+  const bTurn = await page.evaluate(() => {
+    const actions = window.__arena2!.actions() as Array<Record<string, { player?: string }>>;
+    let i = 0;
+    while (i < actions.length && "mulligan" in actions[i]!) i++;
+    while (i < actions.length && !("end_turn" in actions[i]! && actions[i]!.end_turn?.player === "a")) i++;
+    if (i < actions.length) i++;
+    const out: typeof actions = [];
+    while (i < actions.length) {
+      const a = actions[i]!;
+      out.push(a);
+      if ("end_turn" in a && a.end_turn?.player === "b") break;
+      i++;
+    }
+    return out.map((a) => Object.keys(a)[0]);
+  });
+  expect(bTurn, `B's first turn: ${bTurn.join(",")}`).not.toContain("bonus_pp");
+});
+
+test("watching two bots: each side is asked with its own strength", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    const policies: string[] = [];
+    (window as unknown as { __watchPolicies: string[] }).__watchPolicies = policies;
+    const orig = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (msg: unknown, ...rest: unknown[]) {
+      if (msg && typeof msg === "object" && "policy" in msg && typeof (msg as { policy: unknown }).policy === "string") {
+        policies.push((msg as { policy: string }).policy);
+      }
+      return orig.apply(this, [msg, ...rest] as never);
+    };
+  });
+  const plans = cheapServedStrong(readServeSpecs().strong);
+  await openTable(page);
+  await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 20 }));
+  await startMatch(page, {
+    deckA: "s11-rune-spell",
+    deckB: "s11-dragon-fennie",
+    seed: "5151",
+    first: "a",
+    mode: "watch",
+    policyA: "h0",
+    policyB: plans,
+  });
+  await expect
+    .poll(
+      async () => {
+        const seen = await page.evaluate(
+          () => (window as unknown as { __watchPolicies: string[] }).__watchPolicies ?? [],
+        );
+        return (
+          seen.some((p) => p === "h0" || (p.startsWith("h0:") && !p.includes("plans="))) &&
+          seen.some((p) => p.includes("plans=") && p.includes("drawfirst=1"))
+        );
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(true);
+});
+
+test("watching two bots: pause drops a thinking decision; Step twice is one action", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openTable(page);
+  await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 20 }));
+  await startMatch(page, {
+    ...SWORD_FOREST,
+    mode: "watch",
+    policy: "h0:nodes=128000,horizon=3,k=4",
+  });
+  await page.waitForFunction(() => window.__arena2!.match.state.get().thinkingSince != null, null, {
+    timeout: 60_000,
+  });
+  const n = await page.evaluate(() => window.__arena2!.actions().length);
+  await button(page, "Pause").click();
+  await page.waitForTimeout(3000);
+  expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(n);
+  await button(page, "Step").click();
+  await button(page, "Step").click();
+  await expect.poll(() => page.evaluate(() => window.__arena2!.actions().length), { timeout: 120_000 }).toBe(n + 1);
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(n + 1);
+});
+
+test("watching two bots: a new match started while a bot thinks has only its own actions", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openTable(page);
+  await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 20 }));
+  await startMatch(page, {
+    ...SWORD_FOREST,
+    mode: "watch",
+    policy: "h0:nodes=128000,horizon=3,k=4",
+  });
+  await page.waitForFunction(() => window.__arena2!.match.state.get().thinkingSince != null, null, {
+    timeout: 60_000,
+  });
+  await startMatch(page, { ...SWORD_FOREST, seed: "99", mode: "hotseat", policy: "first-legal" });
+  await page.waitForTimeout(3000);
+  expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(0);
+  expect(await page.evaluate(() => window.__arena2!.match.session!.cfg.mode)).toBe("hotseat");
 });
 
 for (const mode of ["hotseat", "vs-bot"] as const) {
