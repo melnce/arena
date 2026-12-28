@@ -17,7 +17,7 @@ import { humanTurnsFromLog, makeGameFromLog } from "../src/review-driver.ts";
 import { hasRow } from "../src/review-values.ts";
 import type { FullState, LogStep } from "../src/types.ts";
 import { deck, playMatch } from "./v2-engine.ts";
-import { advance, finger, openTable, startMatch, tableHash } from "./v2-helpers.ts";
+import { advance, finger, openTable, playOut, startMatch, tableHash } from "./v2-helpers.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
@@ -66,6 +66,9 @@ test.beforeAll(() => {
   rerolledMatchReady = rerolledMatch("wgp-sword-pirate", "wgp-forest-combo");
 });
 
+/** Until the bot has made its moves. */
+const yourMove = (page: Page) => page.waitForFunction(() => window.__arena2!.match.humanMayAct, null, { timeout: 60_000 });
+
 /** A finished match against the bot, you on side a, with this swap of your opening hand. */
 async function finishedMatch(
   page: Page,
@@ -79,6 +82,7 @@ async function finishedMatch(
   await page.evaluate(() => {
     window.__arena2!.quickReviews();
     window.__arena2!.armBot("a", "h0");
+    window.__arena2!.settings.change({ bot: "h0" });
   });
   return { hand, end: await tableHash(page) };
 }
@@ -196,13 +200,14 @@ for (const { first, swap, name } of [
     await dealt.nth(1).click();
     await buttons.first().click();
     await expect(page.locator(".dialog--hand")).toHaveCount(0);
+    await yourMove(page);
     expect(await page.evaluate(() => window.__arena2!.full()!.turn)).toBe(1);
     const bots = played.findIndex((a) => "mulligan" in a && a.mulligan.player === "b");
     expect((await actions())[bots]).toEqual(played[bots]);
     const mine: Swap = [false, true, false, false];
     expect((await actions())[1 - bots]).toEqual({ mulligan: { player: "a", swap: mine } });
 
-    // One step back is your opening hand again, one step on is the first turn.
+    // One step back is your opening hand again, one step on is your first turn.
     const turn = await tableHash(page);
     await button(page, "Undo").click();
     expect(await names()).toEqual(hand);
@@ -440,6 +445,8 @@ test("from the review into a turn and back to the review", async ({ page }) => {
   test.setTimeout(180_000);
   const errors = await openTable(page);
   const { end } = await finishedMatch(page, { deckA: "wgp-rune-test-subject" }); // luck has a part in most of its turns
+  const actions = () => page.evaluate(() => window.__arena2!.actions());
+  const match = await actions();
   const rows = page.locator(".review tbody tr");
   const marked = page.locator('.review tr[aria-current="true"] td:first-child');
   const table = () => page.evaluate(() => ({ turn: window.__arena2!.full()!.turn, active: window.__arena2!.full()!.active }));
@@ -449,10 +456,19 @@ test("from the review into a turn and back to the review", async ({ page }) => {
   await rows.nth(1).getByRole("button", { name: "Open" }).click();
   await expect(page.locator(".review")).toHaveCount(0);
   expect(await table()).toEqual({ turn: 1, active: "a" });
-  await expect(button(page, "Redo")).toBeEnabled();
-  // Played differently this time.
+  // One step on is what was played then.
+  const { length: begin } = await actions();
+  await button(page, "Redo").click();
+  const { length: on } = await actions();
+  expect(on).toBeGreaterThan(begin);
+  expect(await actions()).toEqual(match.slice(0, on));
+  await button(page, "Undo").click();
+  expect((await actions()).length).toBe(begin);
+  // Played differently this time. The bot answers by itself, and Redo knows no more.
   await page.locator(".dial-button").click();
-  expect(await table()).toEqual({ turn: 1, active: "b" });
+  await yourMove(page);
+  expect(await table()).toEqual({ turn: 2, active: "a" });
+  await expect(button(page, "Redo")).toBeDisabled();
   await button(page, "Back to review").click();
   await expect(marked).toHaveText("Turn 1");
   expect(await tableHash(page)).toBe(end);
@@ -476,7 +492,7 @@ test("from the review into a turn and back to the review", async ({ page }) => {
   await expect(row.locator("td:first-child")).toHaveText(new RegExp(`^${name}`));
   await row.getByRole("button", { name: "Open" }).click();
   expect(await table()).toEqual({ turn: later.turn, active: "a" });
-  expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(later.startAt);
+  expect((await actions()).length).toBe(later.startAt);
   await button(page, "Back to review").click();
   expect(await tableHash(page)).toBe(end);
   await expect(rows.locator("td:first-child")).toHaveText(turns);
@@ -484,7 +500,7 @@ test("from the review into a turn and back to the review", async ({ page }) => {
   // Another turn, played out to the end this time: the result knows the way back too.
   await rows.last().getByRole("button", { name: "Open" }).click();
   expect(turns.at(-1)).toMatch(new RegExp(`^Turn ${(await table()).turn}\\b`));
-  await advance(page, 400);
+  await playOut(page);
   const result = page.locator(".dialog--result");
   await expect(result.getByRole("button")).toHaveText(["Back to review", "See the table", "Undo"]);
   await result.getByRole("button", { name: "Back to review" }).click();

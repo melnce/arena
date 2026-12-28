@@ -1,5 +1,4 @@
 /** A match that is over, on the table again: from the history or its result, turn by turn, and from its review. */
-import { HISTORY_LIMIT, toPositionLog } from "../../../src/session.ts";
 import { nextTurn } from "../model/turns.ts";
 import { NOTHING_READ, type App } from "../view/context.ts";
 
@@ -40,14 +39,10 @@ export function reviewMatch({ match, review, toast }: App): void {
   if (played) void review.open(played).catch((e) => toast(String(e)));
 }
 
-/** One of the turns in the review: a replay goes there, and of the match just over it comes to the table to be played again. */
-export function openTurn({ match, review, toast }: App, { startAt }: { startAt: number }): void {
+/** One of the decisions in the review, to be played again in another way. */
+export function openTurn({ match, review }: App, { startAt }: { startAt: number }): void {
   review.leaveFor(startAt);
-  if (match.state.get().replay) return match.goTo(startAt);
-  const log = toPositionLog(match.session!);
-  // Redo holds only so many steps, and the turn itself must stay within reach of them.
-  const warning = match.replayTurn({ ...log, actions: log.actions.slice(0, startAt + HISTORY_LIMIT), at: startAt });
-  if (warning) toast(warning);
+  match.playAgain(startAt);
 }
 
 export function backToMatch(app: App): void {
