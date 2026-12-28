@@ -1,7 +1,7 @@
 //! JSON for `Event` and the full `State`. Engine types are not all `Serialize`.
 
 use arena_engine::card::{CardId, TriggerTag};
-use arena_engine::event::{Event, EventTarget, ZoneLabel};
+use arena_engine::event::{Event, EventTarget, Fighter, ZoneLabel};
 use arena_engine::ids::PlayerId;
 use arena_engine::state::{
     BoundRef, CardInstance, ChoiceNode, CrestInstance, DestroyedRecord, LeaderMod, PendingKind,
@@ -39,6 +39,9 @@ fn event_json(event: &Event) -> Value {
             "summon": {"player": pl(*player), "card": card.as_str(), "slot": slot.0}
         }),
         Event::Enter { slot } => json!({"enter": {"slot": slot.0}}),
+        Event::Combat { attacker, defender } => json!({
+            "combat": {"attacker": fighter(attacker), "defender": defender.as_ref().map(fighter)}
+        }),
         Event::Damage {
             target,
             amount,
@@ -416,6 +419,10 @@ fn play_form(form: &PlayForm) -> Value {
         PlayForm::Accelerate { paid } => json!({"accelerate": paid}),
         PlayForm::Crystallize { paid } => json!({"crystallize": paid}),
     }
+}
+
+fn fighter(f: &Fighter) -> Value {
+    json!({"player": pl(f.player), "slot": f.slot.0, "attack": f.attack, "defense": f.defense})
 }
 
 fn event_target(t: &EventTarget) -> Value {

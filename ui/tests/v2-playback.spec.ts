@@ -357,6 +357,69 @@ function comesUp(deckA: string, deckB: string, what: (step: Step) => string | nu
   throw new Error("it never came up");
 }
 
+/** An attack of a Snowman under Crest: Bergent, which gives it +1/+0, and whether it lives to tell. */
+const underTheCrest = (lives: boolean) => (step: Step) => {
+  const { action, before, after } = step;
+  if (!("attack" in action)) return null;
+  const { player, attacker_slot } = action.attack;
+  const { id, card, tribes } = before.players[player].field[attacker_slot]!;
+  const crest = before.players[player].crests.some((c) => c.id === "crest:11134110");
+  const alive = after.players[player].field.some((c) => c?.id === id);
+  return crest && tribes.includes("snowman") && alive === lives ? card : null;
+};
+
+for (const lives of [false, true]) {
+  test(`an attacker shows what a crest gives it before it hits, and ${lives ? "keeps it" : "still when it dies"}`, async ({ page }) => {
+    const { n, card, ...match } = comesUp("s11-rune-spell", "s11-forest-tempo", underTheCrest(lives));
+    const errors = await openTable(page);
+    await startMatch(page, match);
+    await advance(page, n - 1);
+    await page.waitForTimeout(300);
+    await animate(page, 0.5);
+    const { told, waited, strayed } = await page.evaluate(async ([n, card]) => {
+      const { act, botAction, full, playback } = window.__arena2!;
+      const next = botAction("h0", String(n));
+      const { player, attacker_slot } = (next as { attack: { player: "a" | "b"; attacker_slot: number } }).attack;
+      const { id, attack } = full()!.players[player].field[attacker_slot]!;
+      const told: string[] = [];
+      const height = () => document.querySelector(`[data-uid="${id}"]`)!.getBoundingClientRect().y;
+      let [given, hit, stood, strayed] = [0, 0, 0, 0];
+      new MutationObserver((changes) => {
+        for (const el of changes.flatMap((c) => [...c.addedNodes]) as HTMLElement[]) {
+          const stat = el.closest?.<HTMLElement>(`[data-uid="${id}"] .stat--attack`);
+          if (stat) told.push(`attack ${Number(stat.textContent) - attack} more, ${stat.dataset.tone}`);
+          if (el.matches?.(".light")) {
+            told.push(`light, ${el.dataset.kind}`);
+            given = performance.now();
+            stood = height();
+          }
+          if (el.matches?.(".number") && !hit) {
+            told.push("hits");
+            hit = performance.now();
+          }
+          // It breaks in two halves.
+          if (el.matches?.(`.stage > .piece[data-card="${card}"]`)) {
+            told.push(`half of it, attack ${Number(el.querySelector(".stat--attack")!.textContent) - attack} more`);
+          }
+        }
+      }).observe(document.querySelector(".table")!, { childList: true, subtree: true });
+      act(next);
+      while (playback.state.get().busy) {
+        if (given && !hit && performance.now() < given + 300 / 0.5) strayed = Math.max(strayed, Math.abs(height() - stood));
+        await new Promise((go) => setTimeout(go, 5));
+      }
+      return { told, waited: hit - given, strayed };
+    }, [n - 1, card] as const);
+    const half = "half of it, attack 1 more";
+    expect(told).toEqual(["attack 1 more, up", "light, gain", "hits", ...(lives ? [] : [half, half])]);
+    // In a match at normal speed a good third of a second from the new number to the hit. It waits until then.
+    expect(waited).toBeGreaterThan(350 / 0.5);
+    expect(strayed).toBeLessThan(1);
+    await expect.poll(() => leftBehind(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
 const choosing = ({ phase }: FullState) => typeof phase === "object" && "choice" in phase;
 
 test("an amulet that is the price of its own effect is held up while the target is chosen", async ({ page }) => {

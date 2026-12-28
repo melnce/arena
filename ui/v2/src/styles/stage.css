@@ -142,6 +142,41 @@
   background: radial-gradient(closest-side, #fff 30%, #d9c6ff 52%, rgb(122 72 230 / 0.6) 74%, transparent);
 }
 
+/* A follower is given attack or defense while it attacks, or loses some. Its numbers at the foot stay clear. */
+.light,
+.beams {
+  z-index: 1;
+  --core: 236 254 255;
+  --glow: 104 222 255;
+  --haze: 134 118 255;
+}
+:is(.light, .beams)[data-kind="loss"] {
+  --core: 255 214 222;
+  --glow: 226 72 104;
+  --haze: 104 34 92;
+}
+.light::before {
+  content: "";
+  position: absolute;
+  inset: -16% -15% -8%;
+  background:
+    radial-gradient(circle at 50% 56%, rgb(var(--core)) 7%, rgb(var(--glow) / 0.9) 17%, rgb(var(--glow) / 0.35) 31%, transparent 45%),
+    radial-gradient(closest-side, rgb(var(--glow) / 0.28), rgb(var(--haze) / 0.5) 70%, rgb(var(--haze) / 0.72) 86%, transparent);
+  -webkit-mask: linear-gradient(#000 62%, transparent 80%);
+  mask: linear-gradient(#000 62%, transparent 80%);
+}
+.beams {
+  --beam: linear-gradient(transparent, rgb(var(--core) / 0.95) 40%, rgb(var(--glow) / 0.7) 70%, transparent);
+  background:
+    var(--beam) 9% 70% / 3% 60%,
+    var(--beam) 25% 15% / 2.2% 78%,
+    var(--beam) 40% 45% / 4.6% 70%,
+    var(--beam) 56% 0 / 2.6% 86%,
+    var(--beam) 71% 60% / 4% 64%,
+    var(--beam) 90% 30% / 2.4% 70%;
+  background-repeat: no-repeat;
+}
+
 .number {
   z-index: 3;
   translate: -50% -50%;

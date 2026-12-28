@@ -10,12 +10,17 @@ export type Spot = number | PlayerId;
 
 export type Hit = { on: Spot; amount: number; heal: boolean };
 
+/** What a follower has got between the start of an attack and its blow: +1/+0 from a crest, +2/+2 from its Strike. */
+export type Given = { uid: number; attack: number; defense: number };
+
 export type Scene = {
   move: Move | null;
   /** Played for its Enhance, Accelerate or Crystallize cost. */
   form: string | null;
   /** What the end of a turn still does. Hits in one group land together. */
   closing: Hit[][];
+  /** To the two who fight, before the blow lands. */
+  given: Given[];
   hits: Hit[][];
   destroyed: Set<number>;
   /** One card turned into another where it stood. */
@@ -38,6 +43,7 @@ export function readScene(move: Move | null, events: EngineEvent[], before: Full
     move,
     form: null,
     closing: [],
+    given: [],
     hits: [],
     destroyed: new Set(),
     turned: [],
@@ -65,6 +71,7 @@ export function readScene(move: Move | null, events: EngineEvent[], before: Full
     }
     if (!QUIET.has(kind)) last = null;
     if (kind === "play") scene.form = formOf((about as { form?: unknown }).form);
+    else if (kind === "combat" && move?.act === "attack") scene.given = readGiven(about, move, before, scene.hits.flat());
     else if (kind === "summon") fields.enter(about);
     else if (kind === "destroy") {
       const uid = fields.leave(about);
@@ -91,6 +98,19 @@ export function readScene(move: Move | null, events: EngineEvent[], before: Full
   return scene;
 }
 
+/** The position with that in it. */
+export function withGiven(full: FullState, given: Given[]): FullState {
+  const field = (seat: PlayerId) =>
+    full.players[seat].field.map((c) => {
+      const got = c && given.find(({ uid }) => uid === c.id);
+      if (!got) return c;
+      const { attack, defense } = got;
+      return { ...c, attack: c.attack + attack, defense: c.defense + defense, max_defense: c.max_defense + defense };
+    });
+  const { a, b } = full.players;
+  return { ...full, players: { a: { ...a, field: field("a") }, b: { ...b, field: field("b") } } };
+}
+
 /** These say nothing about the table, so hits on both sides of them may still land together. */
 const QUIET = new Set(["counter", "trigger_fired"]);
 
@@ -106,6 +126,30 @@ function readHit(kind: string, about: { target: Target; amount: number }, fields
   if (heal && amount === 0) return null;
   const on = "leader" in target ? target.leader : fields.at(target.player, target.slot);
   return on == null ? null : { on, amount, heal };
+}
+
+/** The numbers a follower fights with. */
+type Fighter = { player: PlayerId; attack: number; defense: number };
+
+/** What the two were hit for meanwhile is not taken from them: those hits are shown for themselves. */
+function readGiven(
+  { attacker, defender }: { attacker: Fighter; defender: Fighter | null },
+  { by, at }: Move,
+  before: FullState,
+  hits: Hit[],
+): Given[] {
+  const fighters = [
+    { who: by, now: attacker },
+    { who: at, now: defender },
+  ];
+  return fighters.flatMap(({ who, now }) => {
+    if (!who || !now || !("uid" in who)) return [];
+    const { uid } = who;
+    const was = before.players[now.player].field.find((c) => c?.id === uid)!;
+    const lost = hits.reduce((sum, h) => sum + (h.on !== uid ? 0 : h.heal ? -h.amount : h.amount), 0);
+    const [attack, defense] = [now.attack - was.attack, now.defense + lost - was.defense];
+    return attack || defense ? [{ uid, attack, defense }] : [];
+  });
 }
 
 function formOf(form: unknown): string | null {

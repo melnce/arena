@@ -1,9 +1,9 @@
 /** What the log and the animations make of a move, held against the engine over whole matches. No browser. */
 import { expect, test } from "@playwright/test";
 import type { EngineEvent, FullState } from "../src/types.ts";
-import { readMove } from "../v2/src/model/moves.ts";
-import { readScene } from "../v2/src/model/scene.ts";
-import { playMatch } from "./v2-engine.ts";
+import { readMove, type Move } from "../v2/src/model/moves.ts";
+import { readScene, withGiven } from "../v2/src/model/scene.ts";
+import { playMatch, type Step } from "./v2-engine.ts";
 
 const cards = (full: FullState, zone: "field" | "hand") =>
   (["a", "b"] as const).flatMap((seat) => full.players[seat][zone].flatMap((c) => (c ? [c.id] : [])));
@@ -54,4 +54,68 @@ test("every hit lands on a card or a leader, and every card that leaves the fiel
   expect(seen.destroyed).toBeGreaterThan(80);
   expect(seen).toMatchObject({ aimedAt: seen.single });
   expect(seen.single).toBeGreaterThan(10);
+});
+
+/** A follower wherever it is by now: a dead one lies in the cemetery with the numbers it died with. */
+const anywhere = (full: FullState, uid: number) =>
+  (["a", "b"] as const)
+    .flatMap((seat) => [...full.players[seat].field, ...full.players[seat].cemetery, ...full.players[seat].banished])
+    .find((c) => c?.id === uid)!;
+
+const attackOf = ({ action, before }: Step): Move | null => ("attack" in action ? readMove(action, before, () => []) : null);
+
+test("what a Strike or a crest gives an attacker is known before the blow, also if it does not survive it", () => {
+  test.setTimeout(120_000);
+  const seen = { given: 0, gone: 0 };
+  // Crest: Bergent gives Snowmen +1/+0, High-Spirited Marauder gives it to itself.
+  for (const [a, b] of [["s11-rune-spell", "s11-forest-tempo"], ["s11-dragon-aggro", "s11-abyss-midrange"]] as const) {
+    for (let seed = 1; seed <= 5; seed++) {
+      for (const step of playMatch(a, b, seed)) {
+        const move = attackOf(step);
+        if (!move) continue;
+        const at = `${a} against ${b}, seed ${seed}: ${JSON.stringify(step.action)} ${JSON.stringify(step.events)}`;
+        const { uid } = move.by!;
+        const { given } = readScene(move, step.events, step.before, step.after);
+        // Both decks give nothing after the blow, so this is what it ends with.
+        expect(anywhere(withGiven(step.before, given), uid).attack, at).toBe(anywhere(step.after, uid).attack);
+        if (!given.length) continue;
+        expect(given, at).toEqual([{ uid, attack: 1, defense: 0 }]);
+        seen.given++;
+        if (!cards(step.after, "field").includes(uid)) seen.gone++;
+      }
+    }
+  }
+  expect(seen.given).toBeGreaterThan(20);
+  expect(seen.gone).toBeGreaterThan(10);
+});
+
+test("what was given is told apart from hits before the blow", () => {
+  const isFight = (step: Step) => "attack" in step.action && step.action.attack.target !== "leader";
+  const step = [...playMatch("wgp-sword-pirate", "wgp-forest-combo", 4242)].find(isFight)!;
+  const { before, after, events } = step;
+  const move = attackOf(step)!;
+  const [by, at] = [move.by!.uid, (move.at as { uid: number }).uid];
+  const blow = events.findIndex((e) => "combat" in e);
+  type Fighter = { player: "a" | "b"; slot: number; attack: number; defense: number };
+  const { attacker, defender } = events[blow]!.combat as { attacker: Fighter; defender: Fighter };
+  const read = (first: EngineEvent[], combat: { attacker: Fighter; defender: Fighter }) =>
+    readScene(move, [...first, { combat }, ...events.slice(blow + 1)], before, after).given;
+  expect(read([], { attacker, defender })).toEqual([]);
+
+  // A Strike that hits the target for 3 and heals it by 1, and gives the attacker +2/+2.
+  const target = { player: defender.player, slot: defender.slot };
+  const hits = [{ damage: { target, amount: 3, lethal: false } }, { restore: { target, amount: 1 } }];
+  const stronger = { ...attacker, attack: attacker.attack + 2, defense: attacker.defense + 2 };
+  expect(read(hits, { attacker: stronger, defender: { ...defender, defense: defender.defense - 2 } })).toEqual([
+    { uid: by, attack: 2, defense: 2 },
+  ]);
+  // Both sides can be given something, and it can be less than nothing.
+  const weaker = { ...defender, attack: defender.attack - 3 };
+  expect(read(hits, { attacker: stronger, defender: { ...weaker, defense: weaker.defense - 2 } })).toEqual([
+    { uid: by, attack: 2, defense: 2 },
+    { uid: at, attack: -3, defense: 0 },
+  ]);
+  const plain = anywhere(before, by);
+  const strong = { attack: plain.attack + 2, defense: plain.defense + 2, max_defense: plain.max_defense + 2 };
+  expect(anywhere(withGiven(before, [{ uid: by, attack: 2, defense: 2 }]), by)).toEqual({ ...plain, ...strong });
 });

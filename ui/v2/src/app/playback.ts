@@ -8,19 +8,26 @@ import { drawNow } from "../lib/draw-now.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import { Take, TakeOver } from "../lib/take.ts";
 import { readMove } from "../model/moves.ts";
-import { readScene, type Scene } from "../model/scene.ts";
+import { readScene, withGiven, type Scene } from "../model/scene.ts";
 import type { HistStep } from "../../../src/session.ts";
 import type { ModeChoiceInfo } from "../../../src/types.ts";
 import { watchDelay, type Audience, type Match, type MatchState, type Via } from "./match.ts";
 import type { Animations, SettingsStore } from "./settings.ts";
 
-export type Step = { from: MatchState; to: MatchState; scene: Scene; pace: Via["pace"] };
+export type Step = {
+  from: MatchState;
+  to: MatchState;
+  scene: Scene;
+  /** The table when an attack lands, if a Strike or a crest has changed numbers by then. */
+  blow: MatchState | null;
+  pace: Via["pace"];
+};
 
 export type Performer = {
   /** This move comes up soon. */
   expect(step: Step): void;
-  /** Shows a move and calls `draw` when the table changes. Done when the next move may begin. */
-  play(step: Step, take: Take, draw: () => void): Promise<void>;
+  /** Shows a move and draws the table whenever it changes, `to` last. Done when the next move may begin. */
+  play(step: Step, take: Take, draw: (state: MatchState) => void): Promise<void>;
   /** Animations are off: the move happens at once, and may leave a note of it. */
   tell(step: Step, draw: () => void): void;
   /** The table is now at this state, without a move that led there. */
@@ -131,7 +138,8 @@ export class Playback implements Audience {
     const told = steps.map((step, i): Step => {
       const following = steps[i + 1];
       const to = following ? this.match.before(following) : next;
-      const made = { from, to, pace, scene: sceneOf(step, from, to) };
+      const scene = sceneOf(step, from, to);
+      const made = { from, to, pace, scene, blow: blowOf(scene, from) };
       from = to;
       return made;
     });
@@ -152,7 +160,7 @@ export class Playback implements Audience {
       this.take = take;
       this.note();
       try {
-        await this.performer.play(step, take, () => this.draw(step.to));
+        await this.performer.play(step, take, (state) => this.draw(state));
       } catch (err) {
         // Nothing that goes wrong in an animation may keep the table from moving on.
         if (!(err instanceof TakeOver)) console.error(err);
@@ -213,4 +221,9 @@ function sceneOf({ action, events, before }: HistStep, from: MatchState, to: Mat
   // A choice is part of the move that asks for it.
   move.by ??= from.asking;
   return readScene(move, events, from.snap!.full, to.snap!.full);
+}
+
+function blowOf({ given }: Scene, from: MatchState): MatchState | null {
+  const snap = from.snap!;
+  return given.length ? { ...from, snap: { ...snap, full: withGiven(snap.full, given) } } : null;
 }
