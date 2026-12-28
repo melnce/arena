@@ -12,7 +12,7 @@ import { QUICK_REVIEW } from "../src/review-spec.ts";
 import type { LogStep, PlayerId, PositionLog } from "../src/types.ts";
 import { turnsOf } from "../v2/src/model/turns.ts";
 import { deck, loadEngine, playMatch } from "./v2-engine.ts";
-import { allShown, fillCorners, finger, layoutFaults, openTable, pointOn, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
+import { allShown, fillCorners, finger, layoutFaults, openTable, playOut, pointOn, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const lines = (page: Page) => page.locator(".past");
@@ -119,16 +119,6 @@ function positions({ seed, deckA, deckB, first = "a", actions }: Pick<GameCaptur
   game.free();
   return { hashes, turns: turnsOf(steps) };
 }
-
-/** Against the bot to the end, with this policy on your side. */
-const playOut = (page: Page, policy: string) =>
-  page.evaluate(async (policy) => {
-    const { match, act, botAction, full, actions } = window.__arena2!;
-    while (full()!.phase !== "terminal") {
-      if (match.humanMayAct) act(botAction(policy, String(actions().length)));
-      else await new Promise((go) => setTimeout(go, 5));
-    }
-  }, policy);
 
 async function openHistory(page: Page, count?: number): Promise<void> {
   await button(page, "Match history").click();

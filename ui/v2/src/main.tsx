@@ -1,8 +1,8 @@
 /** Boot: engine, cards and decks, then the screen. */
 import { render } from "preact";
-import init from "../../pkg/arena_wasm.js";
 import { initCaptures } from "../../src/captures.ts";
 import { loadCatalog } from "../../src/catalog.ts";
+import { loadEngine } from "../../src/engine.ts";
 import { readShareParams } from "../../src/share.ts";
 import { installAudioUnlock } from "../../src/sound.ts";
 import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
@@ -25,7 +25,7 @@ async function boot(root: HTMLElement): Promise<void> {
   initCaptures();
   installAudioUnlock();
   keepScreenOn();
-  await init();
+  await loadEngine();
   await loadCatalog();
   await loadDecks();
   const share = readShareParams();

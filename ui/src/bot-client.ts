@@ -1,7 +1,9 @@
 import { createWasmGame } from "./wasm-game.ts";
+import BotWorker from "./bot-worker.ts?worker&inline";
 import type {
   DecideReply,
   DecideRequest,
+  EngineMessage,
   JobTarget,
   PoolJobReply,
   PrepareReply,
@@ -33,6 +35,7 @@ import {
   resetPlansDriver,
   specPlans,
 } from "./plans-driver.ts";
+import { loadedEngine } from "./engine.ts";
 import { maxTurnGuardFired } from "./max-turn-guard.ts";
 import { stripPlanFollowKeys } from "./policy-labels.ts";
 
@@ -288,37 +291,38 @@ export function botPoolState(): {
   };
 }
 
-function spawnWorkerAt(index: number): Worker {
-  const w = new Worker(new URL("./bot-worker.ts", import.meta.url), { type: "module" });
-  workers[index] = w;
+/** Workers that did not start or have crashed. They answer nothing, and say so only once. */
+const lost = new WeakSet<Worker>();
+
+/**
+ * A worker needs nothing from the site: its code is part of the page, and it runs on the engine of the page.
+ * When the site is updated, the files of the version that is still open are gone.
+ */
+function newWorker(): Worker {
+  const w = new BotWorker();
+  w.addEventListener("error", () => lost.add(w));
+  w.postMessage({ type: "engine", engine: loadedEngine() } satisfies EngineMessage);
   return w;
 }
 
-function spawnBenchWorkerAt(index: number): Worker {
-  const w = new Worker(new URL("./bot-worker.ts", import.meta.url), { type: "module" });
-  benchWorkers[index] = w;
-  return w;
+/** So many workers, each of them alive. */
+function fillPool(pool: Worker[], want: number): void {
+  for (let i = 0; i < want; i++) {
+    const w = pool[i];
+    if (w && !lost.has(w)) continue;
+    w?.terminate();
+    pool[i] = newWorker();
+  }
 }
 
 function ensureBenchWorkerPool(coreCount: number): void {
-  const want = coreCount;
-  while (benchWorkers.length < want) {
-    spawnBenchWorkerAt(benchWorkers.length);
-  }
-  for (let i = 0; i < want; i++) {
-    if (!benchWorkers[i]) spawnBenchWorkerAt(i);
-  }
+  fillPool(benchWorkers, coreCount);
 }
 
 function ensureWorkerPool(coreCount?: number): void {
   const want = coreCount ?? configuredBotCores();
   const hadWorkers = workers.some((w) => w != null);
-  while (workers.length < want) {
-    spawnWorkerAt(workers.length);
-  }
-  for (let i = 0; i < want; i++) {
-    if (!workers[i]) spawnWorkerAt(i);
-  }
+  fillPool(workers, want);
   if (!hadWorkers && want > 0) workerGeneration += 1;
 }
 
@@ -385,6 +389,7 @@ function postAndWait<T extends WorkerOutbound>(
   expectId: number,
   match: (data: WorkerOutbound) => T | null,
 ): Promise<T> {
+  if (lost.has(worker)) return Promise.reject(new Error("worker crashed"));
   return new Promise((resolve, reject) => {
     const onMessage = (ev: MessageEvent<WorkerOutbound>) => {
       const data = ev.data;

@@ -5,12 +5,8 @@ import { isReseedStep } from "./types.ts";
 import { stripPlanFollowKeys } from "./policy-labels.ts";
 import { createWasmGame } from "./wasm-game.ts";
 
-let wasmReady: Promise<void> | null = null;
-
-function ensureWasm(): Promise<void> {
-  if (!wasmReady) wasmReady = init().then(() => undefined);
-  return wasmReady;
-}
+/** The first message: the engine of the page. */
+export type EngineMessage = { type: "engine"; engine: WebAssembly.Module };
 
 export type DecideRequest = {
   type: "decide";
@@ -176,6 +172,7 @@ export type BenchReply =
   | { type: "bench-error"; id: number; message: string };
 
 export type WorkerInbound =
+  | EngineMessage
   | DecideRequest
   | PrepareRequest
   | PoolJobRequest
@@ -578,8 +575,9 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
   const msg = ev.data;
   inboundChain = inboundChain
     .then(async () => {
-      await ensureWasm();
-      if (msg.type === "decide") {
+      if (msg.type === "engine") {
+        await init({ module_or_path: msg.engine });
+      } else if (msg.type === "decide") {
         self.postMessage(handleDecide(msg));
       } else if (msg.type === "prepare") {
         self.postMessage(handlePrepare(msg));
