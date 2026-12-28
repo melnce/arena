@@ -187,6 +187,12 @@ pub(crate) struct LookResult {
     pub values: Vec<Vec<f32>>,
 }
 
+/// Is the value of the search final (no further lines, no race)? With `lostrace` a lost one is not:
+/// the search may have overlooked the way out.
+pub(super) fn settled(h: &H0, v: f32) -> bool {
+    v >= EXTREME || (v <= -EXTREME && !h.lostrace)
+}
+
 /// Bot's own actions of a line up to and including `EndTurn`; `None` if the line
 /// never ends the turn.
 pub fn own_part(actions: &[Action]) -> Option<Vec<Action>> {
@@ -812,14 +818,17 @@ fn merge_equivalent_plans(
     origin: &State,
     me: PlayerId,
     plan_seed: u64,
-    cands: Vec<Cand>,
+    mut cands: Vec<Cand>,
 ) -> (Vec<Cand>, u32) {
-    if cands.len() < 2 {
+    if cands.len() < 2 && !h.trim {
         return (cands, 0);
     }
     let worlds: Vec<State> = (0..MERGE_WORLDS)
         .map(|w| deal_plan_world(h, origin, me, plan_seed, w, None, false, None, None))
         .collect();
+    for c in &mut cands {
+        trim_plan(h, db, &worlds, me, &mut c.actions);
+    }
     let keys: Vec<[u64; MERGE_WORLDS as usize]> = cands
         .iter()
         .map(|c| cand_end_key(h, db, &worlds, me, &c.actions))
@@ -1217,6 +1226,24 @@ fn cand_end_key(
     hs
 }
 
+/// `trim`: a line loses an extra play point that it does not spend (the position after the turn is
+/// the same without it in every look world).
+fn trim_plan(h: &H0, db: &CardDb, worlds: &[State], me: PlayerId, actions: &mut Vec<Action>) {
+    if !h.trim || !actions.contains(&Action::BonusPp) {
+        return;
+    }
+    let bare: Vec<Action> = actions
+        .iter()
+        .filter(|a| !matches!(a, Action::BonusPp))
+        .cloned()
+        .collect();
+    if !bare.is_empty()
+        && cand_end_key(h, db, worlds, me, &bare) == cand_end_key(h, db, worlds, me, actions)
+    {
+        *actions = bare;
+    }
+}
+
 fn drop_known_ends(
     h: &H0,
     db: &CardDb,
@@ -1234,7 +1261,8 @@ fn drop_known_ends(
         known.insert(cand_end_key(h, db, &worlds, me, &c.actions));
     }
     let mut keep = Vec::new();
-    for c in incoming {
+    for mut c in incoming {
+        trim_plan(h, db, &worlds, me, &mut c.actions);
         let k = cand_end_key(h, db, &worlds, me, &c.actions);
         if known.contains(&k) {
             continue;
@@ -1964,9 +1992,9 @@ pub(super) fn after_search(
         h.plans.max(1) as usize,
         carried.as_deref(),
         legal,
-        false,
+        h.lostrace && search_v <= -EXTREME,
     );
-    if search_v.abs() < EXTREME {
+    if !settled(h, search_v) {
         built.extend(bonus_cands(
             h,
             db,
@@ -1994,7 +2022,7 @@ pub(super) fn after_search(
     }
     let with_src = lines_on(h);
     let need_look =
-        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && search_v.abs() < EXTREME);
+        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && !settled(h, search_v));
     if !need_look {
         let chosen = 0usize;
         let first = &cands[0].actions[0];
@@ -2078,7 +2106,7 @@ pub(super) fn after_search(
         chosen = r.chosen;
         judged = r.score;
     }
-    if search_v.abs() < EXTREME {
+    if !settled(h, search_v) {
         run_planvar(
             h,
             db,
@@ -2657,9 +2685,9 @@ pub(super) fn begin_job_look(
         h.plans.max(1) as usize,
         carried.as_deref(),
         legal,
-        false,
+        h.lostrace && search_v <= -EXTREME,
     );
-    if search_v.abs() < EXTREME {
+    if !settled(h, search_v) {
         built.extend(bonus_cands(
             h,
             db,
@@ -2686,7 +2714,7 @@ pub(super) fn begin_job_look(
         return Err(search_pick);
     }
     let need_look =
-        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && search_v.abs() < EXTREME);
+        cands.len() > 1 || (h.planvar > 0 && !cands.is_empty() && !settled(h, search_v));
     if !need_look {
         let first = &cands[0].actions[0];
         let ix = legal_index(legal, first).unwrap_or(search_pick);

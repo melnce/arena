@@ -126,6 +126,14 @@ impl Xoshiro256ss {
 #[derive(Debug, Clone)]
 pub enum GameRng {
     Live(Xoshiro256ss),
+    /// Practice games that are compared with each other (lab, `rsync=1`): a draw takes the card of the
+    /// deck with the smallest hash of `(order, instance id)`, as from a deck whose order is fixed,
+    /// and all other rolls start afresh with every turn.
+    Synced {
+        g: Xoshiro256ss,
+        order: u64,
+        drawn: u32,
+    },
     Scripted {
         picks: Vec<Pick>,
         index: usize,
@@ -151,6 +159,36 @@ impl GameRng {
         *self = GameRng::live(seed);
     }
 
+    pub fn synced(seed: u64) -> Self {
+        GameRng::Synced {
+            g: Xoshiro256ss::from_seed(seed),
+            order: seed,
+            drawn: 0,
+        }
+    }
+
+    /// Start of a turn: rolls of a synced generator depend only on the number of the turn.
+    pub fn next_turn(&mut self, turn: u32, second: bool) {
+        if let GameRng::Synced { g, order, .. } = self {
+            let mut z =
+                *order ^ (u64::from(turn) * 2 + u64::from(second) + 1).wrapping_mul(SPLITMIX_M1);
+            *g = Xoshiro256ss::from_seed(splitmix64(&mut z));
+        }
+    }
+
+    /// Index of the card that a synced generator draws among the instance ids of the candidates.
+    pub fn synced_draw(&mut self, ids: &[u32]) -> Option<usize> {
+        let GameRng::Synced { order, drawn, .. } = self else {
+            return None;
+        };
+        *drawn += 1;
+        let key = |id: u32| {
+            let mut z = *order ^ u64::from(id).wrapping_mul(SPLITMIX_M2);
+            splitmix64(&mut z)
+        };
+        (0..ids.len()).min_by_key(|&i| key(ids[i]))
+    }
+
     pub fn is_scripted(&self) -> bool {
         matches!(self, GameRng::Scripted { .. })
     }
@@ -161,6 +199,11 @@ impl GameRng {
     pub fn fingerprint(&self) -> u64 {
         match self {
             GameRng::Live(g) => g.fingerprint(),
+            GameRng::Synced { g, order, drawn } => {
+                g.fingerprint()
+                    ^ order.rotate_left(9)
+                    ^ u64::from(*drawn).wrapping_mul(SPLITMIX_GAMMA)
+            }
             GameRng::Scripted {
                 index, fallback, ..
             } => fallback
@@ -173,20 +216,20 @@ impl GameRng {
     pub fn peek_what(&self) -> Option<PickWhat> {
         match self {
             GameRng::Scripted { picks, index, .. } => picks.get(*index).map(|p| p.what),
-            GameRng::Live(_) => None,
+            GameRng::Live(_) | GameRng::Synced { .. } => None,
         }
     }
 
     pub fn peek_chose_key(&self) -> Option<String> {
         match self {
             GameRng::Scripted { picks, index, .. } => picks.get(*index).map(|p| p.chose.as_key()),
-            GameRng::Live(_) => None,
+            GameRng::Live(_) | GameRng::Synced { .. } => None,
         }
     }
 
     pub fn gen_range(&mut self, n: u32) -> u32 {
         match self {
-            GameRng::Live(g) => g.gen_range(n),
+            GameRng::Live(g) | GameRng::Synced { g, .. } => g.gen_range(n),
             GameRng::Scripted { fallback, .. } => fallback.gen_range(n),
         }
     }
@@ -213,7 +256,7 @@ impl GameRng {
             return Ok(0);
         }
         match self {
-            GameRng::Live(g) => {
+            GameRng::Live(g) | GameRng::Synced { g, .. } => {
                 let i = g.gen_range(candidates.len() as u32) as usize;
                 emit.push(Pick {
                     what,
@@ -272,7 +315,7 @@ impl GameRng {
             return Ok(0);
         }
         match self {
-            GameRng::Live(g) => {
+            GameRng::Live(g) | GameRng::Synced { g, .. } => {
                 let i = g.gen_range(candidates.len() as u32) as usize;
                 emit.push(Pick {
                     what,
@@ -319,7 +362,7 @@ impl GameRng {
                     }),
                 }
             }
-            GameRng::Live(_) => Err(OraclePickNotLegal {
+            GameRng::Live(_) | GameRng::Synced { .. } => Err(OraclePickNotLegal {
                 what: PickWhat::RandomSplit,
                 chose: "<live>".into(),
                 candidates: vec![],

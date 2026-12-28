@@ -334,7 +334,7 @@ fn pick_after_world_merge(
     h.stats.pairs_skipped += pairs_skipped_add;
     h.stats.unscored += unscored_inc;
     h.last_value = Some(pick_last_value);
-    if lost_rerank_rec.is_some() {
+    if lost_rerank_rec.is_some() && !h.lostrace {
         h.plans_block_look = true;
     }
     if let Some(rec) = explain_rec {
@@ -2530,7 +2530,7 @@ impl H0Job {
         let me = self.me;
         let (plan_seed, search_pick, search_v, merged, lr, cands) = {
             let look = self.look.as_ref()?;
-            if look.search_v().abs() >= 70.0 {
+            if plans::settled(self.owned.as_ref()?, look.search_v()) {
                 return None;
             }
             (

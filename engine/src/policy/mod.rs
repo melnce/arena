@@ -705,6 +705,15 @@ fn h0_spec(h: &H0) -> String {
     if h.planpolk != def.planpolk {
         parts.push(format!("planpolk={}", h.planpolk));
     }
+    if h.lostrace {
+        parts.push("lostrace=1".to_string());
+    }
+    if h.trim {
+        parts.push("trim=1".to_string());
+    }
+    if h.rsync {
+        parts.push("rsync=1".to_string());
+    }
     if h.planvar != def.planvar {
         parts.push(format!("planvar={}", h.planvar));
     }
@@ -730,6 +739,9 @@ fn h0_spec(h: &H0) -> String {
         }
         if h.ptemp != 1.0 {
             parts.push(format!("ptemp={}", h.ptemp));
+        }
+        if h.psync != 0 {
+            parts.push(format!("psync={}", h.psync));
         }
         if h.tknear != 0 {
             parts.push(format!("tknear={}", h.tknear));
@@ -877,6 +889,10 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.planpol == b.planpol
         && a.planpoln == b.planpoln
         && a.planpolk == b.planpolk
+        && a.lostrace == b.lostrace
+        && a.trim == b.trim
+        && a.rsync == b.rsync
+        && a.psync == b.psync
         && a.planvar == b.planvar
         && a.planvarof == b.planvarof
         && a.planvarp == b.planvarp
@@ -1601,6 +1617,35 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 h.pk = v;
                 pk_set = true;
             }
+            "lostrace" => {
+                h.lostrace = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("lostrace out of range '{other}'")),
+                };
+            }
+            "trim" => {
+                h.trim = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("trim out of range '{other}'")),
+                };
+            }
+            "rsync" => {
+                h.rsync = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("rsync out of range '{other}'")),
+                };
+            }
+            "psync" => {
+                h.psync = match val {
+                    "0" => 0,
+                    "1" => 1,
+                    "2" => 2,
+                    other => return Err(format!("psync out of range '{other}'")),
+                };
+            }
             "ptemp" => {
                 let v: f32 = val.parse().map_err(|_| format!("bad ptemp '{val}'"))?;
                 if !v.is_finite() || !(0.1..=5.0).contains(&v) {
@@ -1770,6 +1815,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         }
         need_rounds_bot(&h, "planpolk", h.planpolk.to_string())?;
     }
+    if h.rsync {
+        need_rounds_bot(&h, "rsync", "1".to_string())?;
+    }
     if h.planvar > 0 {
         need_rounds_bot(&h, "planvar", h.planvar.to_string())?;
     }
@@ -1925,6 +1973,8 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         return Err("ptemp needs pnet=".to_string());
     } else if tknear_set {
         return Err("tknear needs pnet=".to_string());
+    } else if h.psync != 0 {
+        return Err("psync needs pnet=".to_string());
     }
     Ok(h)
 }
@@ -2017,6 +2067,12 @@ pub const BUILTIN_QUICK_V8_NAME: &str = "h0-quick-v8";
 /// Spec body stored under [`BUILTIN_QUICK_V8_NAME`]: [`BUILTIN_QUICK_V7_SPEC`] with the million-game nets.
 pub const BUILTIN_QUICK_V8_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v112,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v6,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4";
 static BUILTIN_QUICK_V8: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v9 quick bot (`roundbot=h0-quick-v9`).
+pub const BUILTIN_QUICK_V9_NAME: &str = "h0-quick-v9";
+/// Spec body stored under [`BUILTIN_QUICK_V9_NAME`]: [`BUILTIN_QUICK_V8_SPEC`] with `psync=2`.
+pub const BUILTIN_QUICK_V9_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v112,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v6,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4,psync=2";
+static BUILTIN_QUICK_V9: OnceLock<H0> = OnceLock::new();
 
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
@@ -2114,6 +2170,18 @@ pub fn builtin_quick_v8() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-quick-v9` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v9() -> H0 {
+    BUILTIN_QUICK_V9
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V9_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v9 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v9 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
@@ -2138,6 +2206,9 @@ fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     }
     if val == BUILTIN_QUICK_V8_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v8())));
+    }
+    if val == BUILTIN_QUICK_V9_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v9())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()

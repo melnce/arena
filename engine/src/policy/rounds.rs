@@ -15,7 +15,7 @@ use crate::ids::PlayerId;
 use crate::policy::endpts::endpts_phase;
 use crate::policy::explain::{ChoosePath, RoundsExplain};
 use crate::policy::Policy;
-use crate::rng::policy_rng;
+use crate::rng::{policy_rng, GameRng};
 use crate::state::{Phase, State};
 use std::cell::RefCell;
 
@@ -40,6 +40,8 @@ const NEXT_BATCH: u32 = 4;
 const GROW_AT: &[u32] = &[8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512];
 const GROW_AFTER: u32 = 256;
 const EXTREME: f32 = 70.0;
+/// Seed of the deck order in a world of the race (`rsync`).
+const RSYNC_SALT: u64 = 0x51C;
 pub(crate) const CARRIED_SLACK: f32 = 2.0;
 pub const ROUND_CLIP: f32 = 80.0;
 const QUICK_ACTION_CAP: u32 = 100;
@@ -128,7 +130,7 @@ pub fn deal_round_world(
     }
     let deal = mix_seed(plan_seed, 0x3fff);
     let block = h.deal == Deal::Block && h.hread.is_none();
-    determinize_block_hand(
+    let mut out = determinize_block_hand(
         state,
         me,
         root,
@@ -139,7 +141,11 @@ pub fn deal_round_world(
         block,
         h.hread_deal(),
         h.hand_deal(),
-    )
+    );
+    if h.rsync {
+        out.rng = GameRng::synced(mix_seed(root, RSYNC_SALT));
+    }
+    out
 }
 
 /// One quick-bot turn from `pos`. `seed` is mixed with the action index.
@@ -178,7 +184,10 @@ pub fn play_quick_turn(
         } else {
             reset_quick(bot);
             bot.capture_line = true;
-            let mut rng = policy_rng(mix_seed(seed, u64::from(n)));
+            // `psync`: the dice go by the number of the search, not of the action, so that one more
+            // action before a drawn card does not change them.
+            let nth = if bot.psync > 0 { searches } else { n };
+            let mut rng = policy_rng(mix_seed(seed, u64::from(nth)));
             searches += 1;
             let idx = bot.choose(db, pos, &legal, &mut rng);
             let a = legal.get(idx).cloned().unwrap_or_else(|| legal[0].clone());
@@ -1249,6 +1258,7 @@ fn select_round_plans(
     roundin: f32,
     roundp: usize,
     allow_single: bool,
+    lostrace: bool,
 ) -> Vec<usize> {
     if look.live.len() < 2 && !allow_single {
         return Vec::new();
@@ -1258,7 +1268,7 @@ fn select_round_plans(
         .iter()
         .map(|&q| look.means[q])
         .fold(f32::NEG_INFINITY, f32::max);
-    if !best_l.is_finite() || best_l.abs() >= EXTREME {
+    if !best_l.is_finite() || best_l >= EXTREME || (best_l <= -EXTREME && !lostrace) {
         return Vec::new();
     }
     let mut eligible: Vec<usize> = look
@@ -1436,6 +1446,7 @@ pub(crate) fn after_look_held(
         h.roundin,
         h.roundp.max(1) as usize,
         allow_single,
+        h.lostrace,
     );
     if selected.is_empty() || (selected.len() < 2 && !allow_single) {
         return None;
@@ -1900,6 +1911,7 @@ impl JobRounds {
             h.roundin,
             h.roundp.max(1) as usize,
             allow_single,
+            h.lostrace,
         );
         if selected.is_empty() || (selected.len() < 2 && !allow_single) {
             return None;
