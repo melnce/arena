@@ -52,6 +52,7 @@ import type {
 } from "../../../src/types.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import { indexActions, type Touch } from "../model/actions.ts";
+import { readAhead } from "../model/log.ts";
 import { askingCard, type Named } from "../model/moves.ts";
 import type { Ref } from "../model/refs.ts";
 import { otherSeat } from "../model/refs.ts";
@@ -267,6 +268,14 @@ export class Match {
     this.keepUnfinished();
     this.replayed = played;
     this.adopt(session);
+    this.readLog(session);
+  }
+
+  /** To read the log of a whole match takes a while. It is done in small bits, so that the first leap does not wait for it. */
+  private readLog(session: Session): void {
+    if (this.session !== session) return;
+    const end = performance.now() + 6;
+    if (!readAhead(session, () => performance.now() < end)) setTimeout(() => this.readLog(session), 10);
   }
 
   /** Plays on from here in another way, against the bot of the settings. What was played waits behind it. */

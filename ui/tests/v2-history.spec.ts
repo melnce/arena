@@ -8,7 +8,7 @@ import { Game } from "../pkg/arena_wasm.js";
 import { canonicalDeckJson, type GameCapture } from "../src/captures.ts";
 import { humanTurnsFromLog, reviewTurn, type Decision } from "../src/review-driver.ts";
 import { QUICK_REVIEW } from "../src/review-spec.ts";
-import type { LogStep, PlayerId } from "../src/types.ts";
+import type { LogStep, PlayerId, PositionLog } from "../src/types.ts";
 import { turnsOf } from "../v2/src/model/turns.ts";
 import { deck, loadEngine, playMatch } from "./v2-engine.ts";
 import { allShown, fillCorners, finger, layoutFaults, openTable, pointOn, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
@@ -249,6 +249,43 @@ test.describe("on a tablet", () => {
     await expect(lines(page).first()).toHaveAttribute("aria-current", "true");
     expect(await inRecord(page)).toEqual(before);
     expect(sent.filter((request) => request.method() === "POST")).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("the log of a match has been read before anyone leaps to its end", async ({ page }) => {
+    const errors = await openTable(page);
+    const match = record(played(8));
+    await putAway(page, [match]);
+    await openHistory(page);
+    await lines(page).first().click();
+    const asked = await page.evaluate(async () => {
+      const { match } = window.__arena2!;
+      const engine = Object.getPrototypeOf(match.session!.game) as Game;
+      const { full } = engine;
+      let asked = 0;
+      engine.full = function () {
+        asked++;
+        return full.call(this);
+      };
+      const quiet = async () => {
+        for (let before = -1; before < asked; await new Promise((go) => setTimeout(go, 300))) before = asked;
+      };
+      await quiet();
+      asked = 0;
+      match.goTo(match.session!.future.length);
+      await quiet();
+      return asked;
+    });
+    expect(await at(page)).toBe(match.actions.length);
+    expect(asked).toBeLessThan(5);
+    // It says what the log of the same moves says at a table where they have just been made.
+    const moves = () => page.locator(".feed .move").allTextContents();
+    const [, , ...told] = await moves();
+    expect(told.length).toBeGreaterThan(20);
+    const { seed, deckA, deckB, actions } = match;
+    const log: PositionLog = { v: 1, kind: "replay-log", seed, deckA, deckB, deckAId: "", deckBId: "", first: "a", actions };
+    await page.evaluate((log) => window.__arena2!.load(log), log);
+    expect(await moves()).toEqual(told);
     expect(errors).toEqual([]);
   });
 

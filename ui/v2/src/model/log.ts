@@ -83,6 +83,19 @@ export function matchLog(session: Session, played: readonly LogStep[]): LogLine[
   return linesOf(played.map((action) => notes.get(action)), hiddenSeat(cfg), cfg.mode === "replay");
 }
 
+/** Reads the moves that wait on redo before anyone asks for them, for as long as there is time. True once all are read. */
+export function readAhead({ game, future }: Session, isTime: () => boolean): boolean {
+  let before = game;
+  for (const { action, events, after } of [...future].reverse()) {
+    if (!notes.has(action)) {
+      if (!isTime()) return false;
+      notes.set(action, noteOf({ action, before, events }));
+    }
+    before = after;
+  }
+  return true;
+}
+
 /** Moves that need not have been made, such as the bot's in the review. */
 export function lineOfPlay(from: Game, steps: LogStep[]): MoveLine[] {
   const game = from.clone();

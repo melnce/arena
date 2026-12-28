@@ -149,8 +149,9 @@ first, with a score for the decks you choose. With the upload key it also brings
 that with the match just over.
 
 - **A replay is a session** (mode `replay`, `replaySession` in `ui/src/session.ts`). Each step is played once when
-  the match is opened and then waits on Redo, so the way through it is Undo and Redo, however long it was. Nobody
-  can act in it, and nothing of it is recorded.
+  the match is opened and then waits on Redo, so the way through it is Undo and Redo, however long it was. Its log
+  is read in small bits right after that (`readAhead` in `model/log.ts`), so that the first leap is as quick as the
+  next ones. Nobody can act in it, and nothing of it is recorded.
 - **It is played by the rules of its time.** `History.open` tries today's and `as_recorded` and takes those under
   which the match ends as it did. If neither does, it is shown as far as it goes, and says so.
 - **The line between the fields is the match** (`view/Replay.tsx`, `model/turns.ts`): a piece for each turn, the
