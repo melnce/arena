@@ -662,6 +662,7 @@ export class Match {
       this.applied("watch");
       return true;
     } catch (err) {
+      if (!isCurrent()) return false;
       this.onError(err instanceof Error ? err.message : String(err));
       this.pauseWatch();
       return false;

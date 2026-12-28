@@ -1606,18 +1606,23 @@ export async function botStepWorker(
     specBestof(menu) > 1 ? menu : runtimeBotPolicyFor(s);
   lastMeta = {};
 
+  // Workers hold one position at a time. A new decision never shares the old pool.
+  if (pendingId != null) terminateBotWorker();
   ensureWorkerPool();
-  pendingId = nextRequestId++;
+  const generation = workerGeneration;
+  const id = nextRequestId++;
+  pendingId = id;
   thinking = true;
   notifyThinkingChange();
 
   const sentHash = s.game.hash();
   const sentActions = s.actions.length;
   const sentBotSeq = s.botSeq;
+  const mine = () => pendingId === id;
 
   const dropStale = (): boolean => {
     if (opts?.isCurrent && !opts.isCurrent()) {
-      lastMeta = { stale: true };
+      if (mine()) lastMeta = { stale: true };
       return true;
     }
     try {
@@ -1626,11 +1631,11 @@ export async function botStepWorker(
         s.actions.length !== sentActions ||
         s.botSeq !== sentBotSeq
       ) {
-        lastMeta = { stale: true };
+        if (mine()) lastMeta = { stale: true };
         return true;
       }
     } catch {
-      lastMeta = { stale: true };
+      if (mine()) lastMeta = { stale: true };
       return true;
     }
     return false;
@@ -1646,15 +1651,19 @@ export async function botStepWorker(
     const finish = (events: EngineEvent[]) => {
       if (settled) return;
       settled = true;
-      pendingId = null;
-      thinking = false;
-      notifyThinkingChange();
       if (pollTimer != null) window.clearInterval(pollTimer);
+      if (mine()) {
+        pendingId = null;
+        thinking = false;
+        notifyThinkingChange();
+      }
       resolve(events);
     };
 
     const onStale = () => {
-      if (!poolSkipStaleTerminate()) terminateBotWorker();
+      if (!poolSkipStaleTerminate() && workerGeneration === generation) {
+        terminateBotWorker();
+      }
       finish([]);
     };
 
@@ -1670,7 +1679,7 @@ export async function botStepWorker(
             : specPlans(menu) > 0
               ? await decidePlansWithRetry(s, body, menu, seed.toString())
               : await decideInWorker(body, policy, seed.toString(), spinMs);
-        if (dropStale()) {
+        if (dropStale() || !mine()) {
           onStale();
           return;
         }

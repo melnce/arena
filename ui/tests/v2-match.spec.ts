@@ -329,21 +329,10 @@ test("watching two bots: Full strength does not take the extra play point on B's
       { timeout: 120_000 },
     )
     .toBe(true);
-  const bTurn = await page.evaluate(() => {
-    const actions = window.__arena2!.actions() as Array<Record<string, { player?: string }>>;
-    let i = 0;
-    while (i < actions.length && "mulligan" in actions[i]!) i++;
-    while (i < actions.length && !("end_turn" in actions[i]! && actions[i]!.end_turn?.player === "a")) i++;
-    if (i < actions.length) i++;
-    const out: typeof actions = [];
-    while (i < actions.length) {
-      const a = actions[i]!;
-      out.push(a);
-      if ("end_turn" in a && a.end_turn?.player === "b") break;
-      i++;
-    }
-    return out.map((a) => Object.keys(a)[0]);
-  });
+  const actions = await page.evaluate(
+    () => window.__arena2!.actions() as Array<Record<string, { player?: string }>>,
+  );
+  const bTurn = firstTurnOfB(actions).map((a) => Object.keys(a)[0]);
   expect(bTurn, `B's first turn: ${bTurn.join(",")}`).not.toContain("bonus_pp");
 });
 
@@ -411,6 +400,70 @@ test("watching two bots: pause drops a thinking decision; Step twice is one acti
   await expect.poll(() => page.evaluate(() => window.__arena2!.actions().length), { timeout: 120_000 }).toBe(n + 1);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(n + 1);
+});
+
+const SLOW_WATCH = "h0:nodes=128000,horizon=3,k=4";
+
+test("watching two bots: Pause and Play in one task keeps using the workers", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openTable(page);
+  await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 20 }));
+  await startMatch(page, { ...SWORD_FOREST, mode: "watch", policy: SLOW_WATCH });
+  await page.waitForFunction(() => window.__arena2!.match.state.get().thinkingSince != null, null, {
+    timeout: 60_000,
+  });
+  const n = await page.evaluate(() => window.__arena2!.actions().length);
+  await page.evaluate(() => {
+    window.__arena2!.match.pauseWatch();
+    window.__arena2!.match.playWatch();
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.__arena2!.actions().length), { timeout: 120_000 })
+    .toBeGreaterThan(n);
+  const backend = await page.evaluate(() => window.__arena2!.lastBotWorkerStep().backend);
+  expect(backend, `backend after Pause+Play: ${backend}`).not.toBe("main");
+});
+
+test("watching two bots: a new watched match while a bot thinks goes on on the workers", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openTable(page);
+  await page.evaluate(() => window.__arena2!.settings.change({ watchSpeed: 20 }));
+  await startMatch(page, { ...SWORD_FOREST, mode: "watch", policy: SLOW_WATCH });
+  await page.waitForFunction(() => window.__arena2!.match.state.get().thinkingSince != null, null, {
+    timeout: 60_000,
+  });
+  await page.evaluate(() => {
+    const s = window.__arena2!.match.session!;
+    window.__arena2!.start({
+      seed: "99",
+      deckA: s.cfg.deckA,
+      deckB: s.cfg.deckB,
+      deckAId: s.cfg.deckAId,
+      deckBId: s.cfg.deckBId,
+      first: "a",
+      mode: "watch",
+      humanSide: "a",
+      hideBotHand: true,
+      policyA: s.cfg.policyA,
+      policyB: s.cfg.policyB,
+    });
+  });
+  await expect
+    .poll(
+      async () => {
+        const actions = await page.evaluate(
+          () => window.__arena2!.actions() as Array<Record<string, unknown>>,
+        );
+        return actions.filter((a) => !("mulligan" in a)).length;
+      },
+      { timeout: 120_000 },
+    )
+    .toBeGreaterThan(0);
+  const backend = await page.evaluate(() => window.__arena2!.lastBotWorkerStep().backend);
+  expect(backend, `backend of the new match: ${backend}`).not.toBe("main");
+  expect(await page.evaluate(() => window.__arena2!.match.session!.cfg.seed.toString())).toBe("99");
 });
 
 test("watching two bots: a new match started while a bot thinks has only its own actions", async ({
