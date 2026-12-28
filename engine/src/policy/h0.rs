@@ -1799,6 +1799,17 @@ pub struct H0 {
     pub planpoln: u32,
     /// Turns drawn in each `planpol` world (`planpolk=`; default 32).
     pub planpolk: u32,
+    /// `lostrace=1`: a position in which the search sees only lost lines still gets its other lines,
+    /// the look and the race.
+    pub lostrace: bool,
+    /// `trim=1`: lines lose an extra play point that they switch on but do not spend.
+    pub trim: bool,
+    /// `rsync=1`: in every dealt world of the race both decks have a fixed order and all other rolls
+    /// start afresh with every turn, so that the lines that are compared draw the same cards.
+    pub rsync: bool,
+    /// Dice of the drawn turns (`pnet=`): 0 = a stream of numbers, 1 = named by the action and the
+    /// step, 2 = named by the action, one roll a turn.
+    pub psync: u32,
     /// After rounds, this many generations of one-step-away lines (`0`–`4`, default `0`).
     pub planvar: u32,
     /// How many top plans seed each `planvar` generation. Default `1`.
@@ -2017,6 +2028,10 @@ impl Default for H0 {
             planpol: 0,
             planpoln: 6,
             planpolk: 32,
+            lostrace: false,
+            trim: false,
+            rsync: false,
+            psync: 0,
             planvar: 0,
             planvarof: 1,
             planvarp: 24,

@@ -244,6 +244,16 @@ jobs:
             filter: ""
             ignored: true
             timeout: 90
+          - suite: h0_serve_v112
+            test: h0_serve_v112
+            filter: ""
+            ignored: true
+            timeout: 90
+          - suite: h0_serve_v113
+            test: h0_serve_v113
+            filter: ""
+            ignored: true
+            timeout: 90
           - suite: h0_serve_strong
             test: h0_rounds
             filter: served_strong_threads_job_agree
@@ -355,7 +365,9 @@ jobs:
             "h0_exact_games": 45,
             "h0_zb_equiv": 25,
             "h0_plan_lines": 90,
-            "h0_serve_roundline": 90
+            "h0_serve_roundline": 90,
+            "h0_serve_v112": 90,
+            "h0_serve_v113": 90
           }'
 
           failed_jobs=""
@@ -470,7 +482,9 @@ jobs:
             "h0_exact_games": 45,
             "h0_zb_equiv": 25,
             "h0_plan_lines": 90,
-            "h0_serve_roundline": 90
+            "h0_serve_roundline": 90,
+            "h0_serve_v112": 90,
+            "h0_serve_v113": 90
           }'
 
           failed_jobs=""
