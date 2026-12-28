@@ -432,22 +432,31 @@ test("watching two bots: pause drops a thinking decision; Step twice is one acti
     mode: "watch",
     policy: "h0:nodes=128000,horizon=3,k=4",
   });
-  await page.waitForFunction(() => window.__arena2!.match.state.get().thinkingSince != null, null, {
-    timeout: 60_000,
-  });
-  const n = await page.evaluate(() => window.__arena2!.actions().length);
-  await button(page, "Pause").click();
+  const actions = () => page.evaluate(() => window.__arena2!.actions().length);
+  // Paused in the very moment in which a bot thinks: nothing can finish in between.
+  const paused = await page.waitForFunction(
+    () => {
+      const { match, actions } = window.__arena2!;
+      if (match.state.get().thinkingSince == null) return null;
+      const n = actions().length;
+      match.pauseWatch();
+      return { n };
+    },
+    null,
+    { timeout: 60_000 },
+  );
+  const { n } = (await paused.jsonValue())!;
   await page.waitForTimeout(3000);
-  expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(n);
-  // One task, like Pause+Play: two Playwright clicks can land after the first
-  // step has already finished, and then both actions go through.
+  expect(await actions()).toBe(n);
+  // The second press comes while the first decision is on its way.
   await page.evaluate(() => {
-    window.__arena2!.match.stepWatch();
-    window.__arena2!.match.stepWatch();
+    const { match } = window.__arena2!;
+    match.stepWatch();
+    match.stepWatch();
   });
-  await expect.poll(() => page.evaluate(() => window.__arena2!.actions().length), { timeout: 120_000 }).toBe(n + 1);
+  await expect.poll(actions, { timeout: 120_000 }).toBe(n + 1);
   await page.waitForTimeout(1500);
-  expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(n + 1);
+  expect(await actions()).toBe(n + 1);
 });
 
 const SLOW_WATCH = "h0:nodes=128000,horizon=3,k=4";
