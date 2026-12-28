@@ -15,6 +15,7 @@ pub const DEFAULT_ENDW: u32 = 0;
 pub const DEFAULT_ENDP: u32 = 8;
 pub const DEFAULT_ENDCOST: f32 = 0.003;
 pub const DEFAULT_ENDSYS: f32 = 0.2;
+pub const DEFAULT_ENDSCREENN: u32 = 32;
 pub const DEFAULT_ENDSD: f32 = 50.0;
 pub const DEFAULT_ENDNODES: u32 = 0;
 pub const DEFAULT_ENDCAP: u32 = 40;
@@ -99,6 +100,30 @@ pub fn expected_info(mu: f32, s: f32) -> f32 {
     expected_race_gain(-mu.abs(), s)
 }
 
+/// Noise of the race and of this stage, in points of the race's scale.
+#[derive(Clone, Copy, Debug)]
+pub struct EndNoise {
+    /// Spread of the difference of two lines in one race world (`roundsd`).
+    pub roundsd: f32,
+    /// Systematic error of the race's word as a share of that spread (`endsys`).
+    pub endsys: f32,
+    /// Systematic error of the race's word in points, however quiet the race is (`endabs`).
+    pub endabs: f32,
+    /// Spread of the difference of two lines in one game to the end (`endsd`).
+    pub endsd: f32,
+}
+
+impl EndNoise {
+    fn of(h: &H0, early: bool) -> Self {
+        Self {
+            roundsd: h.roundsd,
+            endsys: h.endsys,
+            endabs: if early { h.endabs } else { 0.0 },
+            endsd: h.endsd,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct EndPair {
     pub gap: f32,
@@ -140,10 +165,14 @@ pub fn end_gap(
     b: usize,
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
 ) -> EndPair {
+    let EndNoise {
+        roundsd,
+        endsys,
+        endabs,
+        endsd,
+    } = noise;
     if a == b {
         return EndPair {
             gap: 0.0,
@@ -174,7 +203,7 @@ pub fn end_gap(
     let la = look_means.get(a).copied().unwrap_or(0.0);
     let lb = look_means.get(b).copied().unwrap_or(0.0);
     let g0 = c * md + (1.0 - c) * (la - lb);
-    let v0 = sw2 * (endsys * endsys + share * share / (kf + n0));
+    let v0 = sw2 * (endsys * endsys + share * share / (kf + n0)) + endabs * endabs;
     let mf = m as f32;
     let (mean_e, sz2) = if m == 0 {
         (0.0, endsd * endsd)
@@ -232,13 +261,9 @@ fn pair_of(
     b: usize,
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
 ) -> EndPair {
-    end_gap(
-        look_means, race_cont, xs, zs, a, b, share, n0, roundsd, endsys, endsd,
-    )
+    end_gap(look_means, race_cont, xs, zs, a, b, share, n0, noise)
 }
 
 fn gap_of(
@@ -250,14 +275,9 @@ fn gap_of(
     b: usize,
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
 ) -> f32 {
-    pair_of(
-        look_means, race_cont, xs, zs, a, b, share, n0, roundsd, endsys, endsd,
-    )
-    .gap
+    pair_of(look_means, race_cont, xs, zs, a, b, share, n0, noise).gap
 }
 
 /// Lowest-index live line (`0` for itself).
@@ -274,20 +294,14 @@ pub fn end_leader(
     live: &[usize],
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
 ) -> usize {
     let pref = end_ref(live);
     live.iter()
         .copied()
         .max_by(|&a, &b| {
-            let ga = gap_of(
-                look_means, race_cont, xs, zs, a, pref, share, n0, roundsd, endsys, endsd,
-            );
-            let gb = gap_of(
-                look_means, race_cont, xs, zs, b, pref, share, n0, roundsd, endsys, endsd,
-            );
+            let ga = gap_of(look_means, race_cont, xs, zs, a, pref, share, n0, noise);
+            let gb = gap_of(look_means, race_cont, xs, zs, b, pref, share, n0, noise);
             ga.partial_cmp(&gb)
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then(b.cmp(&a))
@@ -337,6 +351,71 @@ pub fn select_end_lines(
     live
 }
 
+/// Lines of the stage after the screening (`endscreen>0`): the best `endp` by race and games
+/// together; the race's choice and the carried line always stay.
+pub fn screened_lines(
+    look_means: &[f32],
+    race_cont: &[Vec<f32>],
+    xs: &[Vec<f32>],
+    zs: &[Vec<f32>],
+    all: &[usize],
+    race_chosen: usize,
+    endp: usize,
+    carried: Option<usize>,
+    share: f32,
+    n0: f32,
+    noise: EndNoise,
+) -> Vec<usize> {
+    let mut order: Vec<(f32, usize)> = all
+        .iter()
+        .map(|&q| {
+            let g = gap_of(
+                look_means,
+                race_cont,
+                xs,
+                zs,
+                q,
+                race_chosen,
+                share,
+                n0,
+                noise,
+            );
+            (g, q)
+        })
+        .collect();
+    order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    order
+        .into_iter()
+        .enumerate()
+        .filter(|&(i, (_, q))| i < endp || q == race_chosen || Some(q) == carried)
+        .map(|(_, (_, q))| q)
+        .collect()
+}
+
+/// `endabs` and `endscreen` count only in the first `endearly` turns of the bot (`0` = in all).
+pub(crate) fn end_early(h: &H0, origin: &State, me: PlayerId) -> bool {
+    h.endearly == 0 || crate::policy::endpts::own_turn(origin, me) <= h.endearly
+}
+
+/// Worlds of the screening at this position (`0` = none).
+pub(crate) fn screen_worlds(h: &H0, origin: &State, me: PlayerId) -> u32 {
+    if h.endw > 0 && h.roundbot.is_some() && end_early(h, origin, me) {
+        h.endscreen
+    } else {
+        0
+    }
+}
+
+/// How many raced lines the stage starts with.
+fn end_entry(h: &H0, screen: u32) -> usize {
+    let endp = h.endp.max(2);
+    if screen > 0 {
+        endp.max(h.endscreenn) as usize
+    } else {
+        endp as usize
+    }
+}
+
 pub fn drop_end_live(
     look_means: &[f32],
     race_cont: &[Vec<f32>],
@@ -345,18 +424,14 @@ pub fn drop_end_live(
     live: &[usize],
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
     endw: u32,
     endcost: f32,
 ) -> Vec<usize> {
     if live.len() <= 1 {
         return live.to_vec();
     }
-    let leader = end_leader(
-        look_means, race_cont, xs, zs, live, share, n0, roundsd, endsys, endsd,
-    );
+    let leader = end_leader(look_means, race_cont, xs, zs, live, share, n0, noise);
     let m = xs.get(live[0]).map(|v| v.len() as u32).unwrap_or(0);
     let mut keep = Vec::new();
     for &q in live {
@@ -364,9 +439,7 @@ pub fn drop_end_live(
             keep.push(q);
             continue;
         }
-        let pair = pair_of(
-            look_means, race_cont, xs, zs, q, leader, share, n0, roundsd, endsys, endsd,
-        );
+        let pair = pair_of(look_means, race_cont, xs, zs, q, leader, share, n0, noise);
         if end_worth(pair, m, endw, endcost) > 0.0 {
             keep.push(q);
         }
@@ -388,9 +461,7 @@ fn apply_carried_slack(
     carried: Option<usize>,
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
 ) -> usize {
     let Some(own) = carried else {
         return leader;
@@ -399,11 +470,9 @@ fn apply_carried_slack(
         return leader;
     }
     let pref = end_ref(live);
-    let g_own = gap_of(
-        look_means, race_cont, xs, zs, own, pref, share, n0, roundsd, endsys, endsd,
-    );
+    let g_own = gap_of(look_means, race_cont, xs, zs, own, pref, share, n0, noise);
     let g_lead = gap_of(
-        look_means, race_cont, xs, zs, leader, pref, share, n0, roundsd, endsys, endsd,
+        look_means, race_cont, xs, zs, leader, pref, share, n0, noise,
     );
     if g_own >= g_lead - CARRIED_SLACK {
         own
@@ -422,9 +491,7 @@ fn snapshot_gap_vs_race(
     last_gap: &mut [f32],
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
 ) {
     if !live.contains(&race_chosen) {
         return;
@@ -439,9 +506,7 @@ fn snapshot_gap_vs_race(
             race_chosen,
             share,
             n0,
-            roundsd,
-            endsys,
-            endsd,
+            noise,
         );
     }
 }
@@ -486,9 +551,7 @@ fn finalize_end(
     st: &EndState,
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
     carried: Option<usize>,
 ) -> (usize, f32, Vec<Option<f32>>, Vec<u32>) {
     let leader = end_leader(
@@ -499,9 +562,7 @@ fn finalize_end(
         &st.live,
         share,
         n0,
-        roundsd,
-        endsys,
-        endsd,
+        noise,
     );
     let chosen = apply_carried_slack(
         &look.means,
@@ -513,9 +574,7 @@ fn finalize_end(
         carried,
         share,
         n0,
-        roundsd,
-        endsys,
-        endsd,
+        noise,
     );
     let gap = st.last_gap.get(chosen).copied().unwrap_or(0.0);
     let score = rr.score + gap;
@@ -558,17 +617,56 @@ pub(crate) fn run_end_stage(
     };
     let n = cands.len();
     let carried = cands.iter().position(|c| c.carried);
+    let noise = EndNoise::of(h, end_early(h, origin, me));
+    let screen_w = screen_worlds(h, origin, me);
     let mut live0 = select_end_lines(
         &look.means,
         &rr.cont,
         rr.chosen,
-        h.endp.max(2) as usize,
+        end_entry(h, screen_w),
         carried,
         share,
         n0,
     );
     if live0.len() < 2 {
         return rr;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let n_workers = (h.threads as usize).max(1);
+    #[cfg(target_arch = "wasm32")]
+    let n_workers = 1usize;
+    // The race's word does not see what pays off after its last half-turn: every raced line gets
+    // some games to the end before the lines of the stage are chosen (`endscreen`).
+    let mut screen = None;
+    if let (true, Some(quick)) = (screen_w > 0, h.roundbot.as_deref()) {
+        let mut bots = super::rounds::race_bots(quick, n_workers);
+        let worlds: Vec<u32> = (0..screen_w).map(|w| END_WORLD + w).collect();
+        let out = run_end_batch(
+            h, db, origin, me, cands, &live0, &worlds, plan_seed, &mut bots,
+        );
+        let mut xs = vec![Vec::new(); n];
+        let mut zs = vec![Vec::new(); n];
+        for (&q, games) in live0.iter().zip(out.chunks(worlds.len())) {
+            for t in games {
+                let (x, z) = unpack_end(pack_end(t.x, t.z, t.ended));
+                xs[q].push(x);
+                zs[q].push(z);
+            }
+        }
+        live0 = screened_lines(
+            &look.means,
+            &rr.cont,
+            &xs,
+            &zs,
+            &live0,
+            rr.chosen,
+            h.endp.max(2) as usize,
+            carried,
+            share,
+            n0,
+            noise,
+        );
+        screen = Some((xs, zs, out.len() as u32));
     }
     // The games of this stage are played by the quick bot, too: only lines without a kill that it
     // overlooks may take part (`okcheck>0`). If even the line that the race has chosen has such a
@@ -601,6 +699,15 @@ pub(crate) fn run_end_stage(
     }
     let endcost = h.endcost * if deep { DEEP_COST } else { 1.0 };
     let mut st = new_end_state(n, live0, rr.chosen);
+    if let Some((xs, zs, games)) = screen {
+        st.n_games = games;
+        // Kill-aware games start again at the first world.
+        if !deep {
+            st.xs = xs;
+            st.zs = zs;
+            st.m = screen_w;
+        }
+    }
     snapshot_gap_vs_race(
         &look.means,
         &rr.cont,
@@ -611,9 +718,7 @@ pub(crate) fn run_end_stage(
         &mut st.last_gap,
         share,
         n0,
-        h.roundsd,
-        h.endsys,
-        h.endsd,
+        noise,
     );
     st.live = drop_end_live(
         &look.means,
@@ -623,9 +728,7 @@ pub(crate) fn run_end_stage(
         &st.live,
         share,
         n0,
-        h.roundsd,
-        h.endsys,
-        h.endsd,
+        noise,
         h.endw,
         endcost,
     );
@@ -639,9 +742,7 @@ pub(crate) fn run_end_stage(
         &mut st.last_gap,
         share,
         n0,
-        h.roundsd,
-        h.endsys,
-        h.endsd,
+        noise,
     );
     if st.live.len() <= 1 {
         st.stopped = EndStop::One;
@@ -650,18 +751,7 @@ pub(crate) fn run_end_stage(
             Some(q) => q,
             None => return rr,
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        let n_workers = (h.threads as usize).max(1);
-        #[cfg(target_arch = "wasm32")]
-        let n_workers = 1usize;
-        let mut bots: Vec<H0> = (0..n_workers)
-            .map(|_| {
-                let mut b = quick.clone();
-                b.capture_line = true;
-                b.threads = 1;
-                b
-            })
-            .collect();
+        let mut bots = super::rounds::race_bots(quick, n_workers);
         while st.live.len() > 1 {
             let Some(q) = next_end_step(st.m, h.endw) else {
                 st.stopped = EndStop::Worlds;
@@ -699,9 +789,7 @@ pub(crate) fn run_end_stage(
                 &mut st.last_gap,
                 share,
                 n0,
-                h.roundsd,
-                h.endsys,
-                h.endsd,
+                noise,
             );
             if st.m >= h.endw {
                 st.stopped = EndStop::Worlds;
@@ -715,9 +803,7 @@ pub(crate) fn run_end_stage(
                 &st.live,
                 share,
                 n0,
-                h.roundsd,
-                h.endsys,
-                h.endsd,
+                noise,
                 h.endw,
                 endcost,
             );
@@ -731,9 +817,7 @@ pub(crate) fn run_end_stage(
                 &mut st.last_gap,
                 share,
                 n0,
-                h.roundsd,
-                h.endsys,
-                h.endsd,
+                noise,
             );
             if st.live.len() <= 1 {
                 st.stopped = EndStop::One;
@@ -752,13 +836,10 @@ pub(crate) fn run_end_stage(
         &mut st.last_gap,
         share,
         n0,
-        h.roundsd,
-        h.endsys,
-        h.endsd,
+        noise,
     );
-    let (mut chosen, mut score, mut end_means, mut end_counts) = finalize_end(
-        look, &rr, &st, share, n0, h.roundsd, h.endsys, h.endsd, carried,
-    );
+    let (mut chosen, mut score, mut end_means, mut end_counts) =
+        finalize_end(look, &rr, &st, share, n0, noise, carried);
     // The line that is played has to hold.
     while !deep && !kill_bots.is_empty() && st.live.len() > 1 && !ks.holds(chosen, h.okcheck) {
         let kc = super::rounds::KillCheck {
@@ -773,9 +854,8 @@ pub(crate) fn run_end_stage(
         if ks.unseen_kill(chosen) {
             super::rounds::rescore(&mut rr, look, share, n0);
             st.live.retain(|&q| q != chosen);
-            (chosen, score, end_means, end_counts) = finalize_end(
-                look, &rr, &st, share, n0, h.roundsd, h.endsys, h.endsd, carried,
-            );
+            (chosen, score, end_means, end_counts) =
+                finalize_end(look, &rr, &st, share, n0, noise, carried);
         }
     }
     if h.okcheck > 0 {
@@ -896,6 +976,7 @@ fn run_end_batch(
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum EndKillPhase {
+    Screen,
     Pre,
     Games,
     Post,
@@ -914,9 +995,7 @@ pub(crate) struct JobEnd {
     endw: u32,
     share: f32,
     n0: f32,
-    roundsd: f32,
-    endsys: f32,
-    endsd: f32,
+    noise: EndNoise,
     endcost: f32,
     current: Vec<(u32, u32)>,
     n_games: u32,
@@ -932,6 +1011,9 @@ pub(crate) struct JobEnd {
     skip_end: bool,
     deep: bool,
     post_chosen: Option<usize>,
+    /// Worlds of the screening (`endscreen`); 0 = off.
+    screen: u32,
+    endp: usize,
 }
 
 impl JobEnd {
@@ -955,11 +1037,12 @@ impl JobEnd {
             super::rounds::DEFAULT_ROUNDN0
         };
         let carried = cands.iter().position(|c| c.carried);
+        let screen = screen_worlds(h, origin, me);
         let live = select_end_lines(
             &look.means,
             &rr.cont,
             rr.chosen,
-            h.endp.max(2) as usize,
+            end_entry(h, screen),
             carried,
             share,
             n0,
@@ -968,11 +1051,10 @@ impl JobEnd {
             return None;
         }
         let n = cands.len();
-        let endsys = if h.end_sabotage_ignore_sys {
-            0.0
-        } else {
-            h.endsys
-        };
+        let mut noise = EndNoise::of(h, end_early(h, origin, me));
+        if h.end_sabotage_ignore_sys {
+            noise.endsys = 0.0;
+        }
         let mut je = Self {
             cands,
             look,
@@ -985,9 +1067,7 @@ impl JobEnd {
             endw: h.endw,
             share,
             n0,
-            roundsd: h.roundsd,
-            endsys,
-            endsd: h.endsd,
+            noise,
             endcost: h.endcost,
             current: Vec::new(),
             n_games: 0,
@@ -1004,25 +1084,82 @@ impl JobEnd {
             skip_end: false,
             deep: false,
             post_chosen: None,
+            screen,
+            endp: h.endp.max(2) as usize,
         };
-        if je.okcheck > 0 {
-            je.kills.sync(&je.race.cont);
-            je.phase = EndKillPhase::Pre;
-            let pre = je.collect_one_look(&je.live.clone(), je.okcheck);
-            if pre.is_empty() {
-                je.after_pre_kill();
-            } else {
-                je.kill_tasks = pre;
-            }
+        if je.screen > 0 {
+            je.phase = EndKillPhase::Screen;
         } else {
-            je.snapshot();
-            je.drop_now();
-            je.snapshot();
-            if je.live.len() <= 1 {
-                je.stopped = EndStop::One;
-            }
+            je.enter_stage();
         }
         Some(je)
+    }
+
+    /// Kill check of the lines of the stage, then the first drop.
+    fn enter_stage(&mut self) {
+        if self.okcheck > 0 {
+            self.kills.sync(&self.race.cont);
+            self.phase = EndKillPhase::Pre;
+            let pre = self.collect_one_look(&self.live.clone(), self.okcheck);
+            if pre.is_empty() {
+                self.after_pre_kill();
+            } else {
+                self.kill_tasks = pre;
+            }
+        } else {
+            self.phase = EndKillPhase::Games;
+            self.snapshot();
+            self.drop_now();
+            self.snapshot();
+            if self.live.len() <= 1 {
+                self.stopped = EndStop::One;
+            }
+        }
+    }
+
+    /// First worlds of the stage for every raced line (`endscreen`).
+    fn screen_tasks(&mut self) -> Vec<(u32, u32)> {
+        let mut tasks = Vec::new();
+        for w in 0..self.screen {
+            for &q in &self.live {
+                tasks.push((q as u32, END_WORLD + w));
+            }
+        }
+        self.current = tasks.clone();
+        tasks
+    }
+
+    /// The games of the screening are in: choose the lines of the stage and enter it.
+    fn after_screen(&mut self) -> LookAdvance {
+        self.m = self.screen;
+        self.live = screened_lines(
+            &self.look.means,
+            &self.race.cont,
+            &self.xs,
+            &self.zs,
+            &self.live,
+            self.race_chosen,
+            self.endp,
+            self.carried,
+            self.share,
+            self.n0,
+            self.noise,
+        );
+        self.enter_stage();
+        if self.skip_end {
+            return LookAdvance::Choose;
+        }
+        if !self.kill_tasks.is_empty() {
+            return LookAdvance::Tasks {
+                stage: END_STAGE,
+                tasks: self
+                    .kill_tasks
+                    .iter()
+                    .map(|&(q, w)| super::rounds::pack_kill_task(q, w))
+                    .collect(),
+            };
+        }
+        self.begin_games_or_post(false)
     }
 
     fn snapshot(&mut self) {
@@ -1036,9 +1173,7 @@ impl JobEnd {
             &mut self.last_gap,
             self.share,
             self.n0,
-            self.roundsd,
-            self.endsys,
-            self.endsd,
+            self.noise,
         );
     }
 
@@ -1051,9 +1186,7 @@ impl JobEnd {
             &self.live,
             self.share,
             self.n0,
-            self.roundsd,
-            self.endsys,
-            self.endsd,
+            self.noise,
             self.endw,
             self.endcost,
         );
@@ -1101,6 +1234,10 @@ impl JobEnd {
             }
         } else {
             self.endcost *= DEEP_COST;
+            // Kill-aware games start again at the first world.
+            self.xs.iter_mut().for_each(Vec::clear);
+            self.zs.iter_mut().for_each(Vec::clear);
+            self.m = 0;
         }
         self.snapshot();
         self.drop_now();
@@ -1132,9 +1269,7 @@ impl JobEnd {
                 &st,
                 self.share,
                 self.n0,
-                self.roundsd,
-                self.endsys,
-                self.endsd,
+                self.noise,
                 self.carried,
             );
             if self.kills.holds(chosen, self.okcheck) {
@@ -1229,6 +1364,9 @@ impl JobEnd {
         if self.skip_end {
             return Vec::new();
         }
+        if self.phase == EndKillPhase::Screen {
+            return self.screen_tasks();
+        }
         if self.phase == EndKillPhase::Pre && !self.kill_tasks.is_empty() {
             return self
                 .kill_tasks
@@ -1290,7 +1428,7 @@ impl JobEnd {
                         tasks: more,
                     });
                 }
-                EndKillPhase::Games => {}
+                EndKillPhase::Screen | EndKillPhase::Games => {}
             }
         }
         if values.len() != self.current.len() {
@@ -1306,6 +1444,15 @@ impl JobEnd {
             self.xs[qi].push(x);
             self.zs[qi].push(z);
             self.n_games += 1;
+        }
+        if self.phase == EndKillPhase::Screen {
+            self.current.clear();
+            if abort {
+                self.m = self.screen;
+                self.stopped = EndStop::Guard;
+                return Ok(LookAdvance::Choose);
+            }
+            return Ok(self.after_screen());
         }
         let batch_end = self
             .current
@@ -1392,9 +1539,7 @@ impl JobEnd {
             &st,
             self.share,
             self.n0,
-            self.roundsd,
-            self.endsys,
-            self.endsd,
+            self.noise,
             self.carried,
         );
         let mut out = self.race;
@@ -1424,6 +1569,15 @@ pub(crate) fn is_end_look_stage(stage: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sd(roundsd: f32, endsys: f32, endsd: f32) -> EndNoise {
+        EndNoise {
+            roundsd,
+            endsys,
+            endabs: 0.0,
+            endsd,
+        }
+    }
 
     #[test]
     fn pack_end_round_trip_finished_and_cap() {
@@ -1475,7 +1629,7 @@ mod tests {
         let race = vec![vec![4.0, 6.0], vec![1.0, 3.0]];
         let xs = vec![Vec::new(), Vec::new()];
         let zs = vec![Vec::new(), Vec::new()];
-        let p = end_gap(&look, &race, &xs, &zs, 0, 1, 0.7, 8.0, 18.0, 0.2, 50.0);
+        let p = end_gap(&look, &race, &xs, &zs, 0, 1, 0.7, 8.0, sd(18.0, 0.2, 50.0));
         // m = 0: gap = g0, v = v0
         assert!((p.gap - p.v0).abs() > 0.0 || p.v0.abs() < 1e-6 || true);
         assert!(
@@ -1492,11 +1646,21 @@ mod tests {
             g_race
         );
         // equal precision: swap a,b
-        let q = end_gap(&look, &race, &xs, &zs, 1, 0, 0.7, 8.0, 18.0, 0.2, 50.0);
+        let q = end_gap(&look, &race, &xs, &zs, 1, 0, 0.7, 8.0, sd(18.0, 0.2, 50.0));
         assert!((q.gap + p.gap).abs() < 1e-4, "gap(a,b) = -gap(b,a)");
         assert!((q.v - p.v).abs() < 1e-4, "v symmetric");
         let same = vec![vec![5.0, 5.0], vec![5.0, 5.0]];
-        let zed = end_gap(&[0.0, 0.0], &same, &xs, &zs, 0, 1, 0.0, 8.0, 0.0, 0.0, 50.0);
+        let zed = end_gap(
+            &[0.0, 0.0],
+            &same,
+            &xs,
+            &zs,
+            0,
+            1,
+            0.0,
+            8.0,
+            sd(0.0, 0.0, 50.0),
+        );
         assert!(zed.v0 < 1e-6, "v0={}", zed.v0);
         assert!((zed.gap - 0.0).abs() < 1e-5);
         assert!((zed.v - zed.v0).abs() < 1e-6);
@@ -1508,9 +1672,19 @@ mod tests {
         let race = vec![vec![1.0; 8], vec![0.0; 8]];
         let xs = vec![Vec::new(), Vec::new()];
         let zs = vec![Vec::new(), Vec::new()];
-        let close = end_gap(&look, &race, &xs, &zs, 1, 0, 0.7, 8.0, 18.0, 0.2, 50.0);
+        let close = end_gap(&look, &race, &xs, &zs, 1, 0, 0.7, 8.0, sd(18.0, 0.2, 50.0));
         let far_race = vec![vec![40.0; 8], vec![0.0; 8]];
-        let far = end_gap(&look, &far_race, &xs, &zs, 1, 0, 0.7, 8.0, 18.0, 0.2, 50.0);
+        let far = end_gap(
+            &look,
+            &far_race,
+            &xs,
+            &zs,
+            1,
+            0,
+            0.7,
+            8.0,
+            sd(18.0, 0.2, 50.0),
+        );
         let w_close = end_worth(close, 0, 64, 0.003);
         let w_far = end_worth(far, 0, 64, 0.003);
         assert!(
@@ -1541,7 +1715,16 @@ mod tests {
         let xs0 = vec![Vec::new(), Vec::new()];
         let zs0 = vec![Vec::new(), Vec::new()];
         let at_m0 = drop_end_live(
-            &look, &race, &xs0, &zs0, &live, 0.7, 8.0, 18.0, 0.2, 50.0, 64, 0.003,
+            &look,
+            &race,
+            &xs0,
+            &zs0,
+            &live,
+            0.7,
+            8.0,
+            sd(18.0, 0.2, 50.0),
+            64,
+            0.003,
         );
         assert_eq!(
             at_m0.len(),
@@ -1551,7 +1734,16 @@ mod tests {
         let xs2 = vec![vec![3.0; 16], vec![3.0; 16]];
         let zs2 = vec![vec![0.0; 16], vec![0.0; 16]];
         let after_data = drop_end_live(
-            &look, &race, &xs2, &zs2, &live, 0.7, 8.0, 18.0, 0.2, 50.0, 64, 0.02,
+            &look,
+            &race,
+            &xs2,
+            &zs2,
+            &live,
+            0.7,
+            8.0,
+            sd(18.0, 0.2, 50.0),
+            64,
+            0.02,
         );
         assert_eq!(
             after_data.len(),
@@ -1569,7 +1761,16 @@ mod tests {
         let zs = vec![Vec::new(), Vec::new()];
         let live = vec![0usize, 1];
         let after = drop_end_live(
-            &look, &race, &xs, &zs, &live, 0.7, 8.0, 18.0, 0.2, 50.0, 64, 1.0,
+            &look,
+            &race,
+            &xs,
+            &zs,
+            &live,
+            0.7,
+            8.0,
+            sd(18.0, 0.2, 50.0),
+            64,
+            1.0,
         );
         assert_eq!(after.len(), 1, "endcost=1 plays nothing: {after:?}");
     }
@@ -1591,14 +1792,12 @@ mod tests {
             1,
             0.9,
             8.0,
-            18.0,
-            0.2,
-            50.0,
+            sd(18.0, 0.2, 50.0),
         );
         assert!(g0 > 0.0, "networks give 0 the lead at m=0: {g0}");
-        let leader = end_leader(&look, &race, &xs, &zs, &live, 0.9, 8.0, 18.0, 0.2, 50.0);
+        let leader = end_leader(&look, &race, &xs, &zs, &live, 0.9, 8.0, sd(18.0, 0.2, 50.0));
         assert_eq!(leader, 1, "bad results must overturn the network lead");
-        let g = gap_of(&look, &race, &xs, &zs, 1, 0, 0.9, 8.0, 18.0, 0.2, 50.0);
+        let g = gap_of(&look, &race, &xs, &zs, 1, 0, 0.9, 8.0, sd(18.0, 0.2, 50.0));
         assert!(g > 0.0, "line 1 over 0: gap={g}");
     }
 }

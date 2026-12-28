@@ -672,6 +672,18 @@ fn h0_spec(h: &H0) -> String {
     if h.endsys != def.endsys {
         parts.push(format!("endsys={}", h.endsys));
     }
+    if h.endabs != def.endabs {
+        parts.push(format!("endabs={}", h.endabs));
+    }
+    if h.endscreen != def.endscreen {
+        parts.push(format!("endscreen={}", h.endscreen));
+    }
+    if h.endscreenn != def.endscreenn {
+        parts.push(format!("endscreenn={}", h.endscreenn));
+    }
+    if h.endearly != def.endearly {
+        parts.push(format!("endearly={}", h.endearly));
+    }
     if h.endsd != def.endsd {
         parts.push(format!("endsd={}", h.endsd));
     }
@@ -878,6 +890,10 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.endp == b.endp
         && a.endcost == b.endcost
         && a.endsys == b.endsys
+        && a.endabs == b.endabs
+        && a.endscreen == b.endscreen
+        && a.endscreenn == b.endscreenn
+        && a.endearly == b.endearly
         && a.endsd == b.endsd
         && a.endnodes == b.endnodes
         && a.endpk == b.endpk
@@ -1415,6 +1431,34 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.endsys = v;
             }
+            "endabs" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=60.0).contains(&v) {
+                    return Err(format!("endabs out of range '{val}'"));
+                }
+                h.endabs = v;
+            }
+            "endscreen" => {
+                let v: u32 = parse_num(val)?;
+                if v > 1024 {
+                    return Err(format!("endscreen out of range '{val}'"));
+                }
+                h.endscreen = v;
+            }
+            "endscreenn" => {
+                let v: u32 = parse_num(val)?;
+                if !(2..=400).contains(&v) {
+                    return Err(format!("endscreenn out of range '{val}'"));
+                }
+                h.endscreenn = v;
+            }
+            "endearly" => {
+                let v: u32 = parse_num(val)?;
+                if v > 40 {
+                    return Err(format!("endearly out of range '{val}'"));
+                }
+                h.endearly = v;
+            }
             "endsd" => {
                 let v: f32 = parse_num(val)?;
                 if !v.is_finite() || !(1.0..=120.0).contains(&v) {
@@ -1908,6 +1952,18 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     if h.endsys != h0::job::roundend::DEFAULT_ENDSYS {
         need_rounds_bot(&h, "endsys", h.endsys.to_string())?;
+    }
+    if h.endabs != 0.0 {
+        need_rounds_bot(&h, "endabs", h.endabs.to_string())?;
+    }
+    if h.endscreen != 0 {
+        need_rounds_bot(&h, "endscreen", h.endscreen.to_string())?;
+    }
+    if h.endscreenn != h0::job::roundend::DEFAULT_ENDSCREENN {
+        need_rounds_bot(&h, "endscreenn", h.endscreenn.to_string())?;
+    }
+    if h.endearly != 0 {
+        need_rounds_bot(&h, "endearly", h.endearly.to_string())?;
     }
     if h.endsd != h0::job::roundend::DEFAULT_ENDSD {
         need_rounds_bot(&h, "endsd", h.endsd.to_string())?;

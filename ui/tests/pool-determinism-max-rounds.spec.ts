@@ -54,6 +54,7 @@ function cheapServedMax(spec: string): string {
     depth: "1",
     planpol: "2",
     endw: "16",
+    endscreen: "4",
   });
 }
 

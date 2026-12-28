@@ -1771,6 +1771,16 @@ pub struct H0 {
     pub endcost: f32,
     /// Network error in units of the world-to-world spread. Default 0.2.
     pub endsys: f32,
+    /// Systematic error of the race's word in points, however quiet the race is (`endw>0`).
+    /// Default `0`.
+    pub endabs: f32,
+    /// Games to the end for every raced line before the lines of the last stage are chosen
+    /// (`endw>0`; `0` = off) ...
+    pub endscreen: u32,
+    /// ... and how many lines get them at most. Default `32`.
+    pub endscreenn: u32,
+    /// `endabs` and `endscreen` only in the first turns of the bot, up to this one (`0` = in all).
+    pub endearly: u32,
     /// Prior spread of a difference of two results in one world. Default 50.
     pub endsd: f32,
     /// `nodes=` of the quick bot after the first `2*rounds-1` half-turns (`0` = as in `roundbot`).
@@ -2015,6 +2025,10 @@ impl Default for H0 {
             endp: job::roundend::DEFAULT_ENDP,
             endcost: job::roundend::DEFAULT_ENDCOST,
             endsys: job::roundend::DEFAULT_ENDSYS,
+            endabs: 0.0,
+            endscreen: 0,
+            endscreenn: job::roundend::DEFAULT_ENDSCREENN,
+            endearly: 0,
             endsd: job::roundend::DEFAULT_ENDSD,
             endnodes: job::roundend::DEFAULT_ENDNODES,
             endpk: 0,
