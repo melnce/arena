@@ -59,6 +59,7 @@ function cheapServedStrong(spec: string): string {
     beam: "1",
     depth: "1",
     planpol: "2",
+    endscreen: "4",
   });
 }
 

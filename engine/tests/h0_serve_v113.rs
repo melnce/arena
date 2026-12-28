@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 
 use arena_engine::{
     apply, apply_neutral, builtin_order_v60, builtin_own_v6, builtin_policy_v3, builtin_value_v112,
-    decode_engine_action, from_neutral, kill_det, kill_roll, legal_actions, new_game,
-    plans_look_world, play_game, policy_rng, rounds_look_world, world, AnyPolicy, CardId, First,
-    GameConfig, GameRng, H0Job, JobStep, NeutralAction, OpeningHands, Phase, Pick, PickWhat,
+    decode_engine_action, endpts_own_turn, from_neutral, kill_det, kill_roll, legal_actions,
+    new_game, plans_look_world, play_game, policy_rng, rounds_look_world, world, AnyPolicy, CardId,
+    First, GameConfig, GameRng, H0Job, JobStep, NeutralAction, OpeningHands, Phase, Pick, PickWhat,
     PlanCandExplain, PlayerId, Policy, WorldOutcome, BUILTIN_ENDPTS_V7_NAME, BUILTIN_HAND_V2_NAME,
     BUILTIN_MULLCARDS_V4_NAME, BUILTIN_ORDER_V60_NAME, BUILTIN_OWN_V6_NAME, BUILTIN_POLICY_V3_NAME,
     BUILTIN_QUICK_V8_NAME, BUILTIN_QUICK_V8_SPEC, BUILTIN_QUICK_V9_NAME, BUILTIN_QUICK_V9_SPEC,
@@ -94,6 +94,7 @@ fn cheap_served(spec: &str) -> String {
             ("planpol", "2"),
             ("endw", "16"),
             ("endp", "2"),
+            ("endscreen", "4"),
             ("tkill", "0"),
             ("tkroll", "0"),
             ("hbcheck", "0"),
@@ -461,6 +462,81 @@ fn collect_s11_positions(db: &arena_engine::CardDb, n: usize) -> Vec<S11Pos> {
     out
 }
 
+fn collect_early_s11_positions(db: &arena_engine::CardDb, n: usize) -> Vec<S11Pos> {
+    let stems = s11_stems();
+    let decks: Vec<(String, Vec<CardId>)> = stems
+        .iter()
+        .map(|s| {
+            (
+                s.clone(),
+                load_deck_file(repo_root().join(format!("oracle/decks/{s}.json"))),
+            )
+        })
+        .collect();
+    let mut out = Vec::new();
+    let mut play = parse_h0("h0:nodes=40,threads=1,alloc=world");
+    let pairs = [(1usize, 4usize), (8, 7), (2, 3), (0, 7), (5, 8), (10, 13)];
+    for (pi, &(ia, ib)) in pairs.iter().enumerate() {
+        if out.len() >= n {
+            break;
+        }
+        let seed = 20_261_228 + pi as u64 * 41;
+        let Ok(mut st) = new_game(
+            db,
+            GameConfig {
+                seed,
+                deck_a: decks[ia].1.clone(),
+                deck_b: decks[ib].1.clone(),
+                first: First::A,
+                opening_hands: None,
+            },
+        ) else {
+            continue;
+        };
+        let mut rng = policy_rng(seed);
+        let mut steps = 0u32;
+        while st.winner.is_none() && steps < 80 && out.len() < n {
+            let legal = legal_actions(db, &st);
+            if legal.is_empty() {
+                break;
+            }
+            let own = endpts_own_turn(&st, st.active);
+            if !matches!(st.phase, Phase::Mulligan { .. })
+                && legal.len() >= 2
+                && (1..=3).contains(&own)
+            {
+                out.push(S11Pos {
+                    label: format!("{}-vs-{}@t{}-{}", decks[ia].0, decks[ib].0, own, steps),
+                    state: st.clone(),
+                    seed: seed.wrapping_add(u64::from(steps) * 17),
+                    countdown_or_step: board_countdown_or_step(&st),
+                    fused_or_cost: hand_fused_or_cost_changed(&st),
+                });
+            }
+            let idx = play.choose(db, &st, &legal, &mut rng);
+            if apply(db, &mut st, legal[idx].clone()).is_err() {
+                break;
+            }
+            steps += 1;
+        }
+    }
+    out
+}
+
+fn lines_with_end_games(
+    spec: &str,
+    db: &arena_engine::CardDb,
+    st: &arena_engine::State,
+    seed: u64,
+) -> u32 {
+    let legal = legal_actions(db, st);
+    let mut h = parse_h0(spec);
+    h.arm_explain();
+    let _ = h.choose(db, st, &legal, &mut policy_rng(seed));
+    let pe = h.take_explain().expect("explain").plans.expect("plans");
+    pe.candidates.iter().filter(|c| c.end_count > 0).count() as u32
+}
+
 #[test]
 fn served_v113_strings_parse_builtins_only() {
     assert!(!DEFAULT_CHEAT.contains("roundown"));
@@ -746,6 +822,27 @@ fn served_v113_native_job_agree() {
     assert!(spec.contains("trim=1"));
     assert!(spec.contains("rsync=1"));
     assert!(spec.contains("threads=1"));
+    assert_eq!(spec_key(&spec, "endscreen"), "4");
+    assert_eq!(spec_key(&spec, "endw"), "16");
+    let early = collect_early_s11_positions(&db, 8);
+    assert!(
+        early.len() >= 3,
+        "need 3 early (turns 1–3) s11 positions, got {}",
+        early.len()
+    );
+    let mut n_multi_end = 0u32;
+    for case in early.iter().take(6) {
+        let own = endpts_own_turn(&case.state, case.state.active);
+        assert!((1..=3).contains(&own), "{} own_turn {own}", case.label);
+        assert_native_equals_job(&spec, &db, &case.state, case.seed, &case.label);
+        if lines_with_end_games(&spec, &db, &case.state, case.seed) > 2 {
+            n_multi_end += 1;
+        }
+    }
+    assert!(
+        n_multi_end >= 1,
+        "need a turn-1–3 position where more than two lines have games to the end"
+    );
     let mut n_draw = 0u32;
     let mut n_hit = 0u32;
     let mut n_lost = 0u32;

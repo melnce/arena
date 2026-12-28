@@ -252,6 +252,9 @@ let cheapServedMax = null;
   assert.match(servedStrong, /endcost=0.0003/);
   assert.equal(servedStrong.includes("planadapt="), false);
   assert.match(servedStrong, /endpk=4/);
+  assert.match(servedStrong, /endabs=/);
+  assert.match(servedStrong, /endscreen=/);
+  assert.match(servedStrong, /endearly=/);
   assert.match(servedStrong, /roundp=24/);
   assert.match(servedStrong, /roundown=0.4/);
   assert.match(servedStrong, /endpts=h0-endpts-v7/);
@@ -299,6 +302,9 @@ let cheapServedMax = null;
   assert.match(servedMax, /endp=16/);
   assert.match(servedMax, /endcost=0.00015/);
   assert.match(servedMax, /endpk=4/);
+  assert.match(servedMax, /endabs=/);
+  assert.match(servedMax, /endscreen=/);
+  assert.match(servedMax, /endearly=/);
   assert.match(servedMax, /roundline=1/);
   assert.match(servedMax, /endpts=h0-endpts-v7/);
   assert.match(servedMax, /hand=h0-hand-v2/);
@@ -331,6 +337,7 @@ let cheapServedMax = null;
     planpol: "2",
     endw: "16",
     endp: "2",
+    endscreen: "4",
     tkill: "0",
     tkroll: "0",
     hbcheck: "0",
@@ -346,6 +353,7 @@ let cheapServedMax = null;
     planw: "4",
     planpol: "2",
     endw: "16",
+    endscreen: "4",
     tkill: "0",
     tkroll: "0",
     hbcheck: "0",
@@ -614,6 +622,49 @@ function collectS11Positions() {
     const job = runJob(game, cheapServedFull, seed, undefined, false);
     assertNativeEqualsJob(`${label} cheap Full s11`, valued, job);
   }
+}
+
+function collectEarlyS11Positions() {
+  const pairs = [
+    ["s11-rune-spell", "s11-dragon-fennie"],
+    ["s11-haven-elana", "s11-abyss-vania"],
+    ["s11-portal-fusion", "s11-portal-puppet"],
+  ];
+  const out = [];
+  const play = "h0:nodes=40,threads=1,alloc=world";
+  for (let pi = 0; pi < pairs.length; pi++) {
+    const [sa, sb] = pairs[pi];
+    const a = loadDeck(sa);
+    const b = loadDeck(sb);
+    const seed = 20261228 + pi * 41;
+    let g = new Game(seed, a, b, "a");
+    for (let step = 0; step < 80 && g.winner() === null && out.length < 6; step++) {
+      const legal = JSON.parse(g.legal());
+      if (!legal.length) break;
+      const turn = g.turn();
+      if (g.phase() !== "mulligan" && legal.length >= 2 && turn >= 1 && turn <= 3) {
+        out.push({
+          label: `${sa}-vs-${sb}@t${turn}-${step}`,
+          game: g.clone(),
+          seed: seed + step * 17,
+        });
+      }
+      const act = JSON.parse(g.botAction(play, seed + step));
+      g = g.clone();
+      g.apply(JSON.stringify(act));
+    }
+  }
+  return out;
+}
+
+{
+  const early = collectEarlyS11Positions();
+  assert.ok(early.length >= 1, `need a turn-1–3 s11 position, got ${early.length}`);
+  const { label, game, seed } = early[0];
+  assert.ok(game.turn() >= 1 && game.turn() <= 3, `${label} turn ${game.turn()}`);
+  const valued = JSON.parse(game.botActionValue(cheapServedFull, seed));
+  const job = runJob(game, cheapServedFull, seed, undefined, false);
+  assertNativeEqualsJob(`${label} cheap Full early`, valued, job);
 }
 
 {

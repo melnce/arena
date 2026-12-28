@@ -1385,6 +1385,7 @@ fn cheap_served_policy(spec: &str, extra: &[(&str, &str)]) -> String {
         ("planpol", "2"),
         ("endw", "16"),
         ("endp", "2"),
+        ("endscreen", "4"),
     ];
     pairs.extend_from_slice(extra);
     patch_h0_keys(spec, &pairs)

@@ -2365,6 +2365,7 @@ fn cheap_served_now(spec: &str) -> String {
             ("planpol", "2"),
             ("endw", "8"),
             ("endp", "2"),
+            ("endscreen", "4"),
         ],
     )
 }
@@ -5579,6 +5580,7 @@ fn cheap_okcheck(spec: &str) -> String {
     if spec.contains("endw=") {
         pairs.push(("endw", "16"));
         pairs.push(("endp", "2"));
+        pairs.push(("endscreen", "4"));
     }
     patch_h0_keys(spec, &pairs)
 }
