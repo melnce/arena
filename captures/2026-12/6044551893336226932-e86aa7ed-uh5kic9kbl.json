@@ -996,5 +996,1037 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1",
+  "created": "2026-12-28T17:54:44.547Z",
+  "total": 9,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": -0.00408735486368339,
+   "human": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "bot": [
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 3,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10772110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10772110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Cool Courier: Play"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Cool Courier: Play"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 8,
+    "after": null,
+    "cost": 0,
+    "error": 0.01829646713173476,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11172310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90071110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11172310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Puppet Mass Production: Play",
+     "Puppet: Play",
+     "Puppet: Play",
+     "Puppet: Attack → Cerberus, Festive Hellfire",
+     "Puppet: Attack → Cerberus, Festive Hellfire",
+     "Cool Courier: Attack → the leader"
+    ],
+    "bot_text": [
+     "Puppet Mass Production: Play",
+     "Cool Courier: Attack → Cerberus, Festive Hellfire"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 18,
+    "after": null,
+    "cost": 0.04524879477746673,
+    "error": 0.011719278685174653,
+    "deals": 2048,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10872120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90071140",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11173110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Lazuli, Gateway Connector: Play"
+    ],
+    "bot_text": [
+     "Ancient Artifact: Play",
+     "Lazuli, Warmth Connector: Play",
+     "Ancient Artifact: Attack → Dynames, Angel of Piety"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 26,
+    "after": null,
+    "cost": 0.06181770028046177,
+    "error": 0.018071608410723628,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "90071140"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10072210"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "card": "90071160",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "90071140",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Ancient Artifact: Play",
+     "Puppet Theater: Play",
+     "Puppet: Play",
+     "Puppet: Attack → Lilith, Devilish Cutie",
+     "Puppet: Play",
+     "Puppet: Attack → Lilith, Devilish Cutie",
+     "Ancient Artifact: Attack → Dynames, Angel of Piety",
+     "Lazuli, Gateway Connector: Evolve",
+     "Lazuli, Gateway Connector: Attack → the leader"
+    ],
+    "bot_text": [
+     "Lazuli, Gateway Connector: Evolve",
+     "Radiant Artifact: Play",
+     "Lazuli, Gateway Connector: Attack → the leader",
+     "Ancient Artifact: Play",
+     "Ancient Artifact: Attack → Dynames, Angel of Piety",
+     "Radiant Artifact: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 42,
+    "after": null,
+    "cost": 0,
+    "error": 0.012067806673866682,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10771310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90071130"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10773310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90071110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10773310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10771310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071130",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 2,
+    "bot_luck": 3,
+    "human_text": [
+     "Freerunning: Play → Add an Analyzing Artifact to your hand.",
+     "Analyzing Artifact: Play",
+     "Warp Slash: Play",
+     "Puppet: Play",
+     "Puppet: Evolve",
+     "Puppet: Attack → Coco, Left Paw Hellhound"
+    ],
+    "bot_text": [
+     "Warp Slash: Play",
+     "Freerunning: Play → Add an Analyzing Artifact to your hand.",
+     "Analyzing Artifact: Play",
+     "Analyzing Artifact: Evolve",
+     "Analyzing Artifact: Attack → Coco, Left Paw Hellhound"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 45,
+    "after": 44,
+    "cost": 0.04033864859892538,
+    "error": 0.01825938967250447,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10773310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90071110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10071120",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90071120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Warp Slash: Play",
+     "Puppet: Play",
+     "Puppet: Evolve",
+     "Puppet: Attack → Coco, Left Paw Hellhound"
+    ],
+    "bot_text": [
+     "Puppet Lancer: Play",
+     "Puppet: Play",
+     "Puppet: Attack → Bat",
+     "Enhanced Puppet: Play",
+     "Enhanced Puppet: Attack → Bat",
+     "Puppet Lancer: Evolve",
+     "Puppet Lancer: Attack → Coco, Left Paw Hellhound"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 53,
+    "after": null,
+    "cost": 0.14585917876085097,
+    "error": 0.021657110269255257,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90071160"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10071120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10772310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071160",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Radiant Artifact: Play",
+     "Puppet Lancer: Play",
+     "Radiant Artifact: Super-evolve",
+     "Radiant Artifact: Attack → the leader"
+    ],
+    "bot_text": [
+     "Blink Step: Play",
+     "Radiant Artifact: Play",
+     "Radiant Artifact: Super-evolve",
+     "Radiant Artifact: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 65,
+    "after": null,
+    "cost": 0,
+    "error": 0.007794248694145232,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11173110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10772310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90071120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10774110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": 5,
+    "bot_luck": 4,
+    "human_text": [
+     "Lazuli, Warmth Connector: Enhance",
+     "Blink Step: Play",
+     "Enhanced Puppet: Play",
+     "Puppet: Play",
+     "Puppet: Attack → Gremory, Doom Dispeller",
+     "Enhanced Puppet: Attack → Gremory, Doom Dispeller",
+     "Lazuli, Warmth Connector: Attack → Adahime, Anathema of Death"
+    ],
+    "bot_text": [
+     "Puppet: Play",
+     "Extra play point",
+     "Scarlet, Anathema of Dislocation: Play",
+     "Puppet: Super-evolve",
+     "Puppet: Attack → Gremory, Doom Dispeller",
+     "Scarlet, Anathema of Dislocation: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 71,
+    "after": 70,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Lazuli, Warmth Connector: Attack → Adahime, Anathema of Death"
+    ],
+    "bot_text": [
+     "Lazuli, Warmth Connector: Attack → Adahime, Anathema of Death"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 78,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11174110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11174110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Orchis & Zwei, Wintry Hearts: Play",
+     "Orchis & Zwei, Wintry Hearts: Super-evolve",
+     "Puppet: Play",
+     "Puppet: Attack → Itsurugi & Taketsumi, Brothers",
+     "Victoria: Attack → the leader",
+     "Lloyd: Attack → the leader"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Orchis & Zwei, Wintry Hearts: Play",
+     "Victoria: Attack → the leader",
+     "Orchis & Zwei, Wintry Hearts: Super-evolve",
+     "Orchis & Zwei, Wintry Hearts: Attack → Itsurugi & Taketsumi, Brothers",
+     "Lloyd: Attack → the leader",
+     "Puppet: Play",
+     "Puppet: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 94,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10774110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10774110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Scarlet, Anathema of Dislocation: Play",
+     "Scarlet, Anathema of Dislocation: Attack → the leader"
+    ],
+    "bot_text": [
+     "Scarlet, Anathema of Dislocation: Play",
+     "Scarlet, Anathema of Dislocation: Attack → the leader"
+    ]
+   }
+  ]
  }
 }
