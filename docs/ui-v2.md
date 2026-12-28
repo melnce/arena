@@ -13,8 +13,19 @@ asks again.
 
 **An open page outlives an update of the site.** Every build gives its scripts and the engine new names, and an update
 takes the old ones off the site. So a page has all it needs once it has started: the code of the bot workers is part
-of it, and they run on the engine it has loaded (`ui/src/engine.ts`, `newWorker` in `ui/src/bot-client.ts`). It stays
-the version it is until it is opened again. Nothing may be fetched from `assets/` later on.
+of it, and they run on the engine it has loaded (`ui/src/engine.ts`, `newWorker` in `ui/src/bot-client.ts`). Nothing
+may be fetched from `assets/` later on.
+
+**Between two matches it becomes the new version** (`app/update.ts`), so nobody has to close and open it for that:
+
+- On the start screen it looks for another version when it gets there, when somebody or the network comes back, and
+  every ten minutes. If there is one the page opens itself anew and says so. It does not while something is open or
+  typed, when it is touched meanwhile, or with an imported deck, which only this page has.
+- Most matches are rematches and never come by the start screen. The result of a match looks out in the same way. If
+  there is a new version, "Rematch" goes there first and the match begins in it, the way a link opens one. Whoever has
+  no network, or presses again, plays on in the old one. "Same seed again" always does.
+- The page goes only when the match and its review are in the record (`matchesStored` in `ui/src/captures.ts`). If the
+  new version does not come, it is not tried a second time.
 
 ## Why it was written from scratch
 
@@ -30,7 +41,7 @@ Each layer knows only the ones above it in this list.
 |---|---|---|
 | `lib/` | a 30-line store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
 | `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was | pure functions, no page access |
-| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), settings, decks, positions, review, the PC bot server | no drawing |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), settings, decks, positions, review, the PC bot server, `update.ts` (how the page becomes a new version) | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
@@ -189,7 +200,7 @@ again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it th
   `oracle/decks` is called into `decks/lists.json`, also those that have left the menu. Since 28 December 2026 the
   record holds the lists' ids too, for one that is changed or removed.
 - **The address** names the match that is on the table (`?match=<game_id>-<session_id>`), so a reload comes back to
-  it. A link may add `&at=<steps>` for one position.
+  it. A link may add `&at=<steps>` for one position. Once the table is left the address names no match any more.
 
 ## Mouse and touch
 
@@ -214,14 +225,14 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to one
 of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
 replays against the engine alone, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when the
-site is updated behind it. `v2-scene` holds what is read from the events against the engine over whole matches,
-`v2-log` the names in the log, its scrolling and reading. `v2-playback` watches a whole match move by move and checks
-that nothing stays behind, then what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read
-and one of the bot's cannot. `v2-play` plays whole matches with real mouse and touch input at four screen sizes,
-animations on, and compares the position with the engine after every move. The others run without animations
-(`openTable`). `v2-match` and `v2-history` also lay out the fullest table the rules allow and a replay on nine
-screens, from a small upright phone to a wide desktop, and name anything that leaves the screen or covers something
-else. `window.__arena2` (`app/debug.ts`) is the hook they use.
+site is updated behind it, and when it becomes the new version. `v2-scene` holds what is read from the events against
+the engine over whole matches, `v2-log` the names in the log, its scrolling and reading. `v2-playback` watches a
+whole match move by move and checks that nothing stays behind, then what you can do meanwhile. `v2-burned` holds that
+a burned card of yours can be read and one of the bot's cannot. `v2-play` plays whole matches with real mouse and
+touch input at four screen sizes, animations on, and compares the position with the engine after every move. The
+others run without animations (`openTable`). `v2-match` and `v2-history` also lay out the fullest table the rules
+allow and a replay on nine screens, from a small upright phone to a wide desktop, and name anything that leaves the
+screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
 
 ## Not carried over
 
