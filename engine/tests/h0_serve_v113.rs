@@ -76,9 +76,10 @@ fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
     format!("h0:{}", parts.join(","))
 }
 
-fn spec_key(spec: &str, key: &str) -> &str {
+fn spec_key<'a>(spec: &'a str, key: &str) -> &'a str {
     spec.split([',', ':'])
-        .find_map(|p| p.strip_prefix(&format!("{key}=")))
+        .find(|p| p.starts_with(&format!("{key}=")))
+        .map(|p| &p[key.len() + 1..])
         .unwrap_or_else(|| panic!("{key} in {spec}"))
 }
 
