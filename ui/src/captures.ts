@@ -1,4 +1,5 @@
 import { version } from "../pkg/arena_wasm.js";
+import { LATEST } from "./patches.ts";
 import type { Session } from "./session.ts";
 import type { LogStep, NeutralAction, SessionConfig } from "./types.ts";
 import { isReseedStep } from "./types.ts";
@@ -65,6 +66,8 @@ export type GameCapture = {
   /** Since 28 December 2026. A list may change or go; the match keeps what it was called. */
   deckAId?: string;
   deckBId?: string;
+  /** Since 28 December 2026: the day of the patch whose cards it was played with (patches.ts). */
+  patch?: string;
   first: string;
   actions: LogStep[];
   policy: string;
@@ -319,6 +322,7 @@ async function buildCaptureFromParts(
     deckB: cfg.deckB,
     deckAId: cfg.deckAId,
     deckBId: cfg.deckBId,
+    patch: LATEST.day,
     first: cfg.first,
     actions: annotateActionsForCapture(actions, meta),
     policy: botPolicyForCfg(cfg),

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "cards", "10000", "10001110.json");
 
-function runValidate(cardsDir) {
+function runValidate(cardsDir, mutateCatalog) {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "arena-proof-"));
   fs.cpSync(path.join(ROOT, "schema"), path.join(tmpRoot, "schema"), { recursive: true });
   fs.cpSync(path.join(ROOT, "tools"), path.join(tmpRoot, "tools"), { recursive: true });
@@ -22,6 +22,12 @@ function runValidate(cardsDir) {
     path.join(tmpRoot, "cards", "official"),
     { recursive: true },
   );
+  if (mutateCatalog) {
+    const file = path.join(tmpRoot, "cards", "official", "catalog.json");
+    const catalog = JSON.parse(fs.readFileSync(file, "utf8"));
+    mutateCatalog(catalog);
+    fs.writeFileSync(file, JSON.stringify(catalog));
+  }
   const r = spawnSync("node", ["tools/validate.mjs"], {
     cwd: tmpRoot,
     encoding: "utf8",
@@ -31,13 +37,13 @@ function runValidate(cardsDir) {
   return r;
 }
 
-function withCopy(mutate, expectNeedle) {
+function withCopy(mutate, expectNeedle, mutateCatalog) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arena-cards-"));
   const dest = path.join(dir, "10001110.json");
   const data = JSON.parse(fs.readFileSync(SRC, "utf8"));
   mutate(data);
   fs.writeFileSync(dest, JSON.stringify(data, null, 2) + "\n");
-  const r = runValidate(dir);
+  const r = runValidate(dir, mutateCatalog);
   fs.rmSync(dir, { recursive: true, force: true });
   const out = `${r.stdout}\n${r.stderr}`;
   if (r.status === 0) {
@@ -135,10 +141,18 @@ const proofs = [
     },
     "must not reference a faith: id",
   ],
+  [
+    "a patch nobody wrote down",
+    () => {},
+    "catalog.json is not from the newest patch",
+    (catalog) => {
+      catalog["11153310"].cost += 1;
+    },
+  ],
 ];
 
-for (const [name, mutate, needle] of proofs) {
+for (const [name, mutate, needle, mutateCatalog] of proofs) {
   process.stdout.write(`${name}… `);
-  withCopy(mutate, needle);
+  withCopy(mutate, needle, mutateCatalog);
 }
 console.log(`ok: ${proofs.length} corruption proofs`);

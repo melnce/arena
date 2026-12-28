@@ -1,5 +1,6 @@
 /** The match history: every match against the bot, the latest first. A tap puts one back on the table. */
 import { useEffect, useState } from "preact/hooks";
+import { PATCHES } from "../../../src/patches.ts";
 import { openPastMatch } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
 import {
@@ -7,7 +8,11 @@ import {
   clock,
   deckNames,
   matching,
+  onPatch,
+  patchesOf,
+  patchName,
   score,
+  toPatch,
   type DeckFace,
   type Ending,
   type Filter,
@@ -28,11 +33,12 @@ export function HistoryPanel() {
   const { matches, filter, opened, coming } = useStore(history.state, (s) => s);
   const [lines, setLines] = useState(PAGE);
   const close = () => screen.set({ panel: null, ...NOTHING_READ });
-  const change = (patch: Partial<Filter>) => {
+  const change = (some: Partial<Filter>) => {
     setLines(PAGE);
-    history.state.set({ filter: { ...filter, ...patch } });
+    history.state.set({ filter: { ...filter, ...some } });
   };
-  const found = matching(matches ?? [], filter);
+  const all = matches ?? [];
+  const found = matching(all, filter);
   const shown = Math.max(lines, found.findIndex((m) => m.key === opened) + PAGE / 2);
   const { won, of } = score(found);
   return (
@@ -40,6 +46,7 @@ export function HistoryPanel() {
       <div class="dialog-body dialog-body--wide history">
         <header class="history-head">
           <h2>Match history</h2>
+          <Patches matches={all} filter={filter} onChange={change} />
           <p>
             {coming > 0 && <small>{coming} more on their way </small>}
             {of > 0 && (
@@ -49,7 +56,7 @@ export function HistoryPanel() {
             )}
           </p>
         </header>
-        {matches && matches.length > 0 && <Filters matches={matches} filter={filter} onChange={change} />}
+        {all.length > 0 && <Filters matches={onPatch(all, filter.patch)} filter={filter} onChange={change} />}
         <div
           class="history-days"
           onScroll={({ currentTarget: el }) => {
@@ -66,7 +73,7 @@ export function HistoryPanel() {
               </ul>
             </section>
           ))}
-          {found.length === 0 && <p class="history-empty">{emptyNote(matches)}</p>}
+          {found.length === 0 && <p class="history-empty">{emptyNote(matches, filter)}</p>}
         </div>
         <div class="dialog-actions">
           <button type="button" class="button" onClick={close}>
@@ -78,12 +85,36 @@ export function HistoryPanel() {
   );
 }
 
-function emptyNote(matches: PastMatch[] | null): string {
+function emptyNote(matches: PastMatch[] | null, { patch }: Filter): string {
   if (!matches) return "Reading the matches…";
-  return matches.length === 0 ? "Every match you play against the bot will be here." : "No such match.";
+  if (matches.length === 0) return "Every match you play against the bot will be here.";
+  if (onPatch(matches, patch).length > 0) return "No such match.";
+  return "No match on this patch yet. The earlier ones are in the list above.";
 }
 
-type FilterProps = { matches: PastMatch[]; filter: Filter; onChange(patch: Partial<Filter>): void };
+type FilterProps = { matches: PastMatch[]; filter: Filter; onChange(some: Partial<Filter>): void };
+
+/** The score is that of one patch. The list begins with the latest, and has nothing to choose while there is no other. */
+function Patches({ matches, filter, onChange }: FilterProps) {
+  const patches = patchesOf(matches);
+  if (patches.length < 2) return null;
+  const today = new Date();
+  return (
+    <select
+      class="history-patch"
+      aria-label="Patch"
+      value={filter.patch?.day ?? ""}
+      onChange={(e) => onChange(toPatch(matches, filter, PATCHES.find(({ day }) => day === e.currentTarget.value) ?? null))}
+    >
+      {patches.map(({ patch, matches }) => (
+        <option key={patch.day} value={patch.day}>
+          {patchName(patch, today)} ({matches})
+        </option>
+      ))}
+      <option value="">All patches ({matches.length})</option>
+    </select>
+  );
+}
 
 function Filters({ matches, filter, onChange }: FilterProps) {
   const deck = (whose: "yours" | "bots", who: string, label: string) => (

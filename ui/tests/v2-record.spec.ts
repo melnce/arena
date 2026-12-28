@@ -1,6 +1,7 @@
 /** The game record on the `captures` branch: a match against the bot goes there, and its review after it. */
 import { expect, test, type Page } from "@playwright/test";
 import type { CaptureReview, GameCapture } from "../src/captures.ts";
+import { LATEST } from "../src/patches.ts";
 import { hasRow } from "../src/review-values.ts";
 import { openTable, startMatch } from "./v2-helpers.ts";
 
@@ -51,7 +52,7 @@ test("the review follows its match into the game record, also what there is of i
   await startMatch(page, { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "7", mode: "vs-bot" });
   await playOut(page);
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ final: true });
+  expect(sent[0]).toMatchObject({ final: true, patch: LATEST.day });
   expect(sent[0]!.review).toBeUndefined();
 
   // Closed after two turns, with the match itself still on its way.

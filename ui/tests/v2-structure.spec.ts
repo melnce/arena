@@ -16,7 +16,7 @@ const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").
 /** What it shares with the old client: engine session, rules texts, bots, records. None of it draws the old one. */
 const SHARED = [
   "base", "bench", "bot-client", "captures", "catalog", "crest-icon", "images", "info", "legal",
-  "max-turn-guard", "policy-labels", "review-driver", "review-session", "review-spec", "review-values", "session",
+  "max-turn-guard", "patches", "policy-labels", "review-driver", "review-session", "review-spec", "review-values", "session",
   "share", "sound", "tooltip", "types",
 ];
 

@@ -1,6 +1,7 @@
 /** The match history as it is read: one line for each match against the bot, by day, and how they came out. */
 import type { GameCapture } from "../../../src/captures.ts";
 import { actionPlayer } from "../../../src/legal.ts";
+import { LATEST, PATCHES, type Patch } from "../../../src/patches.ts";
 import { POLICY_STRONG_H0 } from "../../../src/policy-labels.ts";
 import { isReseedStep, type NeutralAction } from "../../../src/types.ts";
 import { costlyTurns } from "./review.ts";
@@ -14,6 +15,7 @@ export type Ending = "won" | "lost" | "draw" | "left";
 export type PastMatch = {
   key: string;
   started: Date;
+  patch: Patch;
   ending: Ending;
   yours: DeckFace;
   bots: DeckFace;
@@ -36,6 +38,7 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
   return {
     key: keyOf(match),
     started: new Date(match.created),
+    patch: patchOf(match),
     ending: !final ? "left" : winner == null ? "draw" : winner === you ? "won" : "lost",
     yours: faceOf(yours ? match.deckA : match.deckB, yours ? match.deckAId : match.deckBId),
     bots: faceOf(yours ? match.deckB : match.deckA, yours ? match.deckBId : match.deckAId),
@@ -44,6 +47,12 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
     level: levelOf(match),
     costly: review ? costlyTurns(review) : null,
   };
+}
+
+/** Matches from before the record named the patch go by their time. A patch this build does not know yet is later than all of them. */
+function patchOf({ patch, created }: GameCapture): Patch {
+  if (patch) return PATCHES.find(({ day }) => day === patch) ?? LATEST;
+  return PATCHES.find(({ here }) => here && here <= created) ?? PATCHES.at(-1)!;
 }
 
 /** The served bots change their settings with almost every release; the record says which one was Full strength then. */
@@ -57,12 +66,33 @@ function levelOf({ policy, strong }: GameCapture): string {
 }
 
 /** Null: any. */
-export type Filter = { yours: string | null; bots: string | null; ending: Ending | null };
+export type Filter = { patch: Patch | null; yours: string | null; bots: string | null; ending: Ending | null };
 
-export function matching(matches: PastMatch[], { yours, bots, ending }: Filter): PastMatch[] {
-  return matches.filter(
+/** How the list opens. What was played with other cards is still there, but nobody has to look at it. */
+export const AT_FIRST: Filter = { patch: LATEST, yours: null, bots: null, ending: null };
+
+export function matching(matches: PastMatch[], { patch, yours, bots, ending }: Filter): PastMatch[] {
+  return onPatch(matches, patch).filter(
     (m) => m.yours.name === (yours ?? m.yours.name) && m.bots.name === (bots ?? m.bots.name) && m.ending === (ending ?? m.ending),
   );
+}
+
+export const onPatch = (matches: PastMatch[], patch: Patch | null): PastMatch[] => (patch ? matches.filter((m) => m.patch === patch) : matches);
+
+/** The patches to choose from: the latest, and every other that has matches. */
+export function patchesOf(matches: PastMatch[]): Array<{ patch: Patch; matches: number }> {
+  return PATCHES.map((patch) => ({ patch, matches: onPatch(matches, patch).length })).filter(({ patch, matches }) => matches > 0 || patch === LATEST);
+}
+
+export function patchName({ day, set, name }: Patch, today: Date): string {
+  return set ? `Set ${set}: ${name}` : `Patch of ${date(new Date(`${day}T12:00`), today)}`;
+}
+
+/** Decks that were not played on the other patch are not looked for there. */
+export function toPatch(matches: PastMatch[], filter: Filter, patch: Patch | null): Filter {
+  const there = onPatch(matches, patch);
+  const still = (whose: "yours" | "bots") => (there.some((m) => m[whose].name === filter[whose]) ? filter[whose] : null);
+  return { ...filter, patch, yours: still("yours"), bots: still("bots") };
 }
 
 /** The decks to choose from, the most played first. */
@@ -100,8 +130,12 @@ function dayName(day: Date, today: Date): string {
   yesterday.setDate(today.getDate() - 1);
   if (day.toDateString() === today.toDateString()) return "Today";
   if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date(day, today, { weekday: "long" });
+}
+
+function date(day: Date, today: Date, more: Intl.DateTimeFormatOptions = {}): string {
   const year = day.getFullYear() === today.getFullYear() ? undefined : "numeric";
-  return day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year });
+  return day.toLocaleDateString("en-GB", { ...more, day: "numeric", month: "long", year });
 }
 
 export const clock = (at: Date): string => at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
