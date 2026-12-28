@@ -111,6 +111,9 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "plans=" not in stripped
     assert "rounds=" not in stripped
     assert "roundbot=" not in stripped
+    assert "lostrace=" not in stripped
+    assert "rsync=" not in stripped
+    assert "trim=1" in stripped
     assert stripped == (
         "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
         "okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,"
@@ -138,13 +141,16 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "endcost=" not in stripped_strong
     assert "planbot=" not in stripped_strong
     assert "planpol=" not in stripped_strong
+    assert "lostrace=" not in stripped_strong
+    assert "rsync=" not in stripped_strong
+    assert "trim=1" in stripped_strong
     assert stripped_strong == (
         "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
         "okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,"
         "oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,"
         "mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,"
         "xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,"
-        "beam=12,depth=10"
+        "beam=12,depth=10,trim=1"
     )
 
 
