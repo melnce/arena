@@ -319,17 +319,22 @@ fn tails(db: &CardDb, x: &State, y: &Action, who: PlayerId, turn: u32) -> Vec<Ve
     out
 }
 
-/// Plans one step away from `plan` in `world0`, up to the first own drawn card.
+/// Plans one step away from `plan` in `world0`. Only what stands before (and with) the first own
+/// drawn card is changed. `past_draw` (`vardraw=1`): the rest of the plan stays behind the change,
+/// so an action can also move behind a draw; otherwise the lines end with that draw.
 /// Order matches the Python `local` reference.
 pub fn local_plan_lines(
     db: &CardDb,
     world0: &State,
     who: PlayerId,
     plan: &[Action],
+    past_draw: bool,
 ) -> Vec<Vec<Action>> {
     if plan.is_empty() {
         return Vec::new();
     }
+    // Blocks before and with the first own draw.
+    let mut known: Option<usize> = None;
     let turn = world0.turn;
     let mut x = world0.clone();
     let mut s: Vec<State> = Vec::new();
@@ -355,16 +360,20 @@ pub fn local_plan_lines(
         if apply(db, &mut x, y).is_err() {
             break;
         }
-        if mine(&x, who, turn) && x.player(who).deck.len() < d0 {
-            break;
+        if known.is_none() && mine(&x, who, turn) && x.player(who).deck.len() < d0 {
+            if !past_draw {
+                break;
+            }
+            known = Some(blocks.len());
         }
     }
+    let known = known.unwrap_or(blocks.len());
     if r.is_empty() {
         return Vec::new();
     }
 
     let mut res = Vec::new();
-    for (bi, &(i, j)) in blocks.iter().enumerate() {
+    for (bi, &(i, j)) in blocks.iter().enumerate().take(known) {
         let pre: Vec<Action> = r[..i].iter().map(|(_, y)| y.clone()).collect();
         let x_at = &s[i];
         let blk = &r[i..j];
@@ -427,6 +436,60 @@ pub fn local_plan_lines(
                     res.push(go(db, z, rest, line, who, turn));
                 }
             }
+        }
+    }
+    res
+}
+
+/// `drawfirst`: the lines that play the first own draw of `plan` earlier, the earliest place first.
+/// Every action of the plan (by card, not by place) has to be there again.
+pub(crate) fn draw_earlier_lines(
+    db: &CardDb,
+    world0: &State,
+    who: PlayerId,
+    plan: &[Action],
+) -> Vec<Vec<Action>> {
+    let turn = world0.turn;
+    let mut x = world0.clone();
+    let mut r: Vec<(ActionRef, Action)> = Vec::new();
+    let mut blocks: Vec<(usize, usize)> = Vec::new();
+    let mut draw: Option<usize> = None;
+    for a in plan {
+        if !mine(&x, who, turn) {
+            break;
+        }
+        let lg = legal_actions(db, &x);
+        let Some(y) = same_action(a, &lg) else {
+            continue;
+        };
+        let deck = x.player(who).deck.len();
+        if !choosing(&lg) {
+            blocks.push((r.len(), r.len()));
+        }
+        r.push((action_ref(&y, &x, who), y.clone()));
+        if let Some(last) = blocks.last_mut() {
+            last.1 = r.len();
+        }
+        if apply(db, &mut x, y).is_err() {
+            return Vec::new();
+        }
+        if draw.is_none() && mine(&x, who, turn) && x.player(who).deck.len() < deck {
+            draw = Some(blocks.len().saturating_sub(1));
+        }
+    }
+    let Some(d) = draw.filter(|&d| d > 0) else {
+        return Vec::new();
+    };
+    let (di, dj) = blocks[d];
+    let mut res = Vec::new();
+    for &(pi, _) in blocks.iter().take(d) {
+        let mut line: Vec<(ActionRef, Action)> = r[..pi].to_vec();
+        line.extend(r[di..dj].iter().cloned());
+        line.extend(r[pi..di].iter().cloned());
+        line.extend(r[dj..].iter().cloned());
+        let out = go(db, world0.clone(), &line, Vec::new(), who, turn);
+        if out.len() == r.len() {
+            res.push(out);
         }
     }
     res

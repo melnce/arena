@@ -36,8 +36,8 @@ def _load_serve():
 
 serve = _load_serve()
 
-DEFAULT_STRONG = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1"
-DEFAULT_MAX = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=16,endcost=0.00015,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1"
+DEFAULT_STRONG = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1"
+DEFAULT_MAX = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=16,endcost=0.00015,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1"
 DEFAULT_CHEAT = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v112"
 CHEAT_SPEC = "h0:nodes=200,info=all"
 
@@ -52,7 +52,10 @@ def test_default_strong_constant_and_parse_args(db, root: Path) -> None:
     decks = {"basic-forest": {str(k): int(v) for k, v in json.loads(
         (root / "oracle" / "decks" / "basic-forest.json").read_text(encoding="utf-8")
     ).items()}}
-    arena.matchup(db, decks, 0, 1, policy=serve.strip_bestof_keys(DEFAULT_STRONG), threads=1)
+    stripped = serve.strip_bestof_keys(DEFAULT_STRONG)
+    arena.Bot(stripped)
+    arena.Bot(serve.strip_bestof_keys(DEFAULT_MAX))
+    arena.matchup(db, decks, 0, 1, policy=stripped, threads=1)
     arena.matchup(db, decks, 0, 1, policy="h0:tkill=2000", threads=1)
     arena.matchup(db, decks, 0, 1, policy="h0:tkill=2000,tkroll=8", threads=1)
     arena.matchup(db, decks, 0, 1, policy="h0:hbcheck=2000", threads=1)
@@ -99,7 +102,7 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
         serve.strip_bestof_keys(
             "h0:nodes=100,plans=8,planw=4,planin=12,planoopen=3,planhres=1600,"
             "rounds=2,roundw=8,roundp=8,roundin=12,roundshare=0.65/0.85/0.45/0.75/0.7,"
-            "roundn0=8,roundk=2.2,rounddrop=0.1,roundeps=0.3,roundsd=6,roundgrow=1,roundown=0.4,roundavg=3-4,endw=64,endp=4,endcost=0.002,endsys=0.3,endsd=40,endnodes=100,endcap=12,planadapt=1,roundline=1,planrace=1,roundbot=h0-quick-v1,k=4"
+            "roundn0=8,roundk=2.2,rounddrop=0.1,roundeps=0.3,roundsd=6,roundgrow=1,roundown=0.4,roundavg=3-4,endw=64,endp=4,endcost=0.002,endsys=0.3,endsd=40,endnodes=100,endcap=12,planadapt=1,roundline=1,planrace=1,vardraw=1,drawfirst=1,roundbot=h0-quick-v1,k=4"
         )
         == "h0:nodes=100,k=4"
     )
@@ -113,6 +116,8 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "roundbot=" not in stripped
     assert "lostrace=" not in stripped
     assert "rsync=" not in stripped
+    assert "vardraw=" not in stripped
+    assert "drawfirst=" not in stripped
     assert "trim=1" in stripped
     assert stripped == (
         "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,"
@@ -132,6 +137,8 @@ def test_strip_bestof_keys_before_bot_action_value() -> None:
     assert "planvar=" not in stripped_strong
     assert "planvarof=" not in stripped_strong
     assert "planrace=" not in stripped_strong
+    assert "vardraw=" not in stripped_strong
+    assert "drawfirst=" not in stripped_strong
     assert "roundeps=" not in stripped_strong
     assert "rounddrop=" not in stripped_strong
     assert "roundgrow=" not in stripped_strong
@@ -174,6 +181,8 @@ def test_default_strong_parses_builtins_only() -> None:
     assert "planvarof=2" in printed
     assert "planvarin=60" in printed
     assert "planrace=1" in printed
+    assert "vardraw=1" in printed
+    assert "drawfirst=1" in printed
     assert "planpol=8" in printed
     assert "okcheck=32" in printed
     assert "endw=4096" in printed
@@ -221,6 +230,8 @@ def test_default_max_parses_builtins_only() -> None:
     assert "planvar=3" in printed
     assert "planvarof=2" in printed
     assert "planrace=1" in printed
+    assert "vardraw=1" in printed
+    assert "drawfirst=1" in printed
     assert "planpol=8" in printed
     assert "okcheck=32" in printed
     assert "planadapt=" not in printed

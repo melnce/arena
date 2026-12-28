@@ -42,12 +42,15 @@ type MatchOptions = {
   mode?: SessionConfig["mode"];
   first?: SessionConfig["first"];
   policy?: string;
+  policyA?: string;
+  policyB?: string;
 };
 
 export async function startMatch(page: Page, options: MatchOptions): Promise<void> {
   await page.evaluate(async (o) => {
     const deck = async (id: string) => (await fetch(`/decks/${id}.json`)).json();
-    const policy = o.policy ?? "h0";
+    const policyA = o.policyA ?? o.policy ?? "h0";
+    const policyB = o.policyB ?? o.policy ?? "h0";
     window.__arena2!.start({
       seed: o.seed,
       deckA: await deck(o.deckA),
@@ -58,8 +61,8 @@ export async function startMatch(page: Page, options: MatchOptions): Promise<voi
       mode: o.mode ?? "hotseat",
       humanSide: "a",
       hideBotHand: true,
-      policyA: policy,
-      policyB: policy,
+      policyA,
+      policyB,
     });
   }, options);
 }

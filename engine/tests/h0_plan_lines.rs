@@ -933,7 +933,7 @@ fn local_one_step_away_handmade() {
         if plan.len() < 2 {
             continue;
         }
-        let lines = local_plan_lines(&db, &case.state, who, &plan);
+        let lines = local_plan_lines(&db, &case.state, who, &plan, false);
         if lines.is_empty() {
             continue;
         }

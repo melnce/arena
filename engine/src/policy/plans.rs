@@ -1522,6 +1522,51 @@ fn install_from_world0(
     steps_from_apply(&applied)
 }
 
+/// Worlds in which a line with an earlier draw is compared with the plan.
+const DRAW_FIRST_WORLDS: u32 = 8;
+/// The mean word (own side) may fall by this much: scale of [`own_word`], points of 60.
+const DRAW_FIRST_SLACK_T: f64 = 0.05;
+const DRAW_FIRST_SLACK_P: f64 = 0.4;
+
+/// `drawfirst`: the chosen plan with its first own draw as early as it goes without a loss by the
+/// own side's word. What is drawn is known before the rest is decided: the bot thinks again after
+/// a draw and has the rest of the plan as a carried line.
+pub(crate) fn draw_first(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+) -> Option<Vec<Action>> {
+    if !h.drawfirst || plan.len() < 3 {
+        return None;
+    }
+    let deal = |w: u32| deal_plan_world(h, state, me, plan_seed, w, None, false, None, None);
+    let lines = planvar::draw_earlier_lines(db, &deal(0), me, plan);
+    if lines.is_empty() {
+        return None;
+    }
+    // Mean word in the scale of `own_word` and in points of 60.
+    let word = |line: &[Action]| -> (f64, f64) {
+        let (mut t, mut p) = (0.0, 0.0);
+        for w in 0..DRAW_FIRST_WORLDS {
+            let mut pos = deal(w);
+            apply_plan(db, &mut pos, line, me, false);
+            let x = own_word(h, db, &pos, me).clamp(-8.0, 8.0);
+            t += x;
+            p += 60.0 * x.tanh();
+        }
+        let n = f64::from(DRAW_FIRST_WORLDS);
+        (t / n, p / n)
+    };
+    let (t0, p0) = word(plan);
+    lines.into_iter().find(|l| {
+        let (t, p) = word(l);
+        t >= t0 - DRAW_FIRST_SLACK_T && p >= p0 - DRAW_FIRST_SLACK_P
+    })
+}
+
 /// Follow a stored plan, or return `None` and leave a carried plan for the look.
 pub(super) fn try_plans_follow(
     h: &mut H0,
@@ -1797,7 +1842,7 @@ pub(super) fn planvar_news(
     let k = (h.planvarof.max(1) as usize).min(order.len());
     let mut incoming = Vec::new();
     for &pi in &order[..k] {
-        let lines = planvar::local_plan_lines(db, &world0, me, &cands[pi].actions);
+        let lines = planvar::local_plan_lines(db, &world0, me, &cands[pi].actions, h.vardraw);
         for actions in lines {
             if actions.is_empty() {
                 continue;
@@ -2126,6 +2171,9 @@ pub(super) fn after_search(
         rr = Some(r);
     } else {
         judged = look.means.get(chosen).copied().unwrap_or(judged);
+    }
+    if let Some(l) = draw_first(h, db, state, me, &cands[chosen].actions, plan_seed) {
+        cands[chosen].actions = l;
     }
     let mean_opts: Vec<Option<(f32, u32)>> = look
         .means
@@ -2787,6 +2835,12 @@ pub(super) fn finish_job_look(
     rounds: Option<rounds::RoundsResult>,
 ) -> usize {
     let mut chosen = look.choose();
+    // The line that is played, with its first draw early (`drawfirst`).
+    let played = rounds.as_ref().map_or(chosen, |r| r.chosen);
+    let mut cands = std::borrow::Cow::Borrowed(look.cands.as_slice());
+    if let Some(l) = draw_first(h, db, state, me, &cands[played].actions, look.plan_seed) {
+        cands.to_mut()[played].actions = l;
+    }
     let (means, counts) = look.means_counts();
     let mut judged = means.get(chosen).copied().unwrap_or(look.search_v);
     let mean_opts: Vec<Option<(f32, u32)>> = means
@@ -2794,10 +2848,10 @@ pub(super) fn finish_job_look(
         .zip(counts.iter())
         .map(|(&m, &c)| if c == 0 { None } else { Some((m, c)) })
         .collect();
-    let look_ix = legal_index(legal, &look.cands[chosen].actions[0]).unwrap_or(look.search_pick);
+    let look_ix = legal_index(legal, &cands[chosen].actions[0]).unwrap_or(look.search_pick);
     let world0 = look_world0(false, h, state, me, look.plan_seed);
     let adapted = if h.explain_armed {
-        count_look_adapted(h, db, state, me, &look.cands, look.plan_seed, &counts)
+        count_look_adapted(h, db, state, me, &cands, look.plan_seed, &counts)
     } else {
         Vec::new()
     };
@@ -2807,7 +2861,7 @@ pub(super) fn finish_job_look(
             Some(db),
             world0.as_ref(),
             state,
-            &look.cands,
+            &cands,
             &mean_opts,
             &adapted,
             chosen,
@@ -2836,14 +2890,14 @@ pub(super) fn finish_job_look(
         h.stats.rounds_searches += u64::from(pe.rounds.as_ref().map(|r| r.searches).unwrap_or(0));
     }
     rounds::stamp_rounds_explain(h, &mut pe);
-    let first = &look.cands[chosen].actions[0];
+    let first = &cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(look.search_pick);
     let steps = install_from_world0(
         h,
         db,
         state,
         me,
-        &look.cands[chosen].actions,
+        &cands[chosen].actions,
         look.plan_seed,
         judged,
         search_roots.first().copied(),

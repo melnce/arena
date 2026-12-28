@@ -6380,8 +6380,8 @@ fn planadapt_2_missile_look_and_race() {
     let n2 = m2.get("round_count").and_then(|v| v.as_u64()).unwrap_or(0);
     assert_eq!(n2, 32, "planadapt=2 round_count");
     assert!(
-        mean_close(round2, -42.75, 0.2),
-        "planadapt=2 round_mean {round2} want -42.75"
+        mean_close(round2, -43.27, 0.2),
+        "planadapt=2 round_mean {round2} want -43.27"
     );
 
     let mut h_sab = parse_h0(&spec2);
@@ -6445,7 +6445,7 @@ fn served_planadapt2_missile_reference() {
             9usize,
             576u64,
             576u64,
-            3236u64,
+            3233u64,
             false,
         ),
         (

@@ -1,6 +1,7 @@
 //! Shared test harness. Not a `#[cfg(test)]` unit; integration tests `mod common`.
 #![allow(dead_code)]
 
+pub mod decide;
 pub mod identity;
 
 use std::path::{Path, PathBuf};

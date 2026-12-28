@@ -101,6 +101,8 @@ function WatchButton() {
   const { match, shown } = useApp();
   const playing = useStore(shown, (s) => s.watchPlaying);
   const over = useStore(shown, (s) => s.snap?.phase === "terminal");
+  const since = useStore(shown, (s) => s.thinkingSince);
+  const thinking = useThinking(since);
   return (
     <button
       type="button"
@@ -110,6 +112,7 @@ function WatchButton() {
     >
       <Icon name={playing ? "pause" : "play"} />
       <span class="dial-label">{over ? "Match over" : playing ? "Pause" : "Play"}</span>
+      {thinking && <small>{thinking}</small>}
     </button>
   );
 }

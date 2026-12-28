@@ -741,6 +741,12 @@ fn h0_spec(h: &H0) -> String {
     if h.planrace {
         parts.push("planrace=1".to_string());
     }
+    if h.vardraw {
+        parts.push("vardraw=1".to_string());
+    }
+    if h.drawfirst {
+        parts.push("drawfirst=1".to_string());
+    }
     if h.roundline {
         parts.push("roundline=1".to_string());
     }
@@ -914,6 +920,8 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.planvarp == b.planvarp
         && a.planvarin == b.planvarin
         && a.planrace == b.planrace
+        && a.vardraw == b.vardraw
+        && a.drawfirst == b.drawfirst
         && a.roundline == b.roundline
         && a.roundbot_path == b.roundbot_path
         && a.planbot_path == b.planbot_path
@@ -1668,6 +1676,20 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     other => return Err(format!("lostrace out of range '{other}'")),
                 };
             }
+            "vardraw" => {
+                h.vardraw = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("vardraw out of range '{other}'")),
+                };
+            }
+            "drawfirst" => {
+                h.drawfirst = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("drawfirst out of range '{other}'")),
+                };
+            }
             "trim" => {
                 h.trim = match val {
                     "0" => false,
@@ -1897,6 +1919,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         if h.planvar == 0 {
             return Err("planrace needs planvar>0 (got planrace=1, planvar=0)".to_string());
         }
+    }
+    if h.vardraw && h.planvar == 0 {
+        return Err("vardraw needs planvar>0 (got vardraw=1, planvar=0)".to_string());
+    }
+    if h.drawfirst && h.plans == 0 {
+        return Err("drawfirst needs plans>0 (got drawfirst=1, plans=0)".to_string());
     }
     if h.planbot.is_some() {
         need_rounds_bot(&h, "planbot", h.planbot_path.clone().unwrap_or_default())?;

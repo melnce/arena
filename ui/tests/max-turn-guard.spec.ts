@@ -6,6 +6,7 @@ import {
   stripPlanFollowKeys,
 } from "../src/policy-labels.ts";
 import { readServeSpecs } from "./pool-determinism-helpers.ts";
+import { openTable, startMatch } from "./v2-helpers.ts";
 
 test("Max guard is six minutes; menu label describes today's Max", () => {
   expect(MAX_TURN_GUARD_MS).toBe(360_000);
@@ -41,6 +42,8 @@ test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
   expect(strongNoPlans.includes("endabs=")).toBe(false);
   expect(strongNoPlans.includes("endscreen=")).toBe(false);
   expect(strongNoPlans.includes("endearly=")).toBe(false);
+  expect(strongNoPlans.includes("vardraw=")).toBe(false);
+  expect(strongNoPlans.includes("drawfirst=")).toBe(false);
   expect(strongNoPlans).toContain("nodes=8000");
   expect(strongNoPlans).toContain("hand=h0-hand-v2");
   expect(strongNoPlans).toContain("endpts=h0-endpts-v7");
@@ -101,4 +104,19 @@ test("Full strength tooltip names think time; Max stays slower than Full", async
   expect(maxTitle).toContain("Slower than Full strength");
   expect(maxTitle).toContain("may use up to about 40 seconds of wall time per turn");
   expect(maxTitle).toContain("Slower than Full strength");
+});
+
+test("stripped served Full strength parses as a plain search in the browser", async ({ page }) => {
+  await openTable(page);
+  await startMatch(page, {
+    deckA: "wgp-sword-pirate",
+    deckB: "wgp-forest-combo",
+    seed: "1",
+  });
+  const { strongNoPlans } = readServeSpecs();
+  expect(strongNoPlans.includes("vardraw=")).toBe(false);
+  expect(strongNoPlans.includes("drawfirst=")).toBe(false);
+  const cheap = strongNoPlans.replace(/nodes=\d+/, "nodes=1");
+  const action = await page.evaluate((spec) => window.__arena2!.botAction(spec, "0"), cheap);
+  expect(action).toBeTruthy();
 });
