@@ -10,7 +10,7 @@ export function exposeDebug(app: App): void {
   window.__arena2 = hooks(app);
 }
 
-function hooks({ match, settings, screen, review, playback }: App) {
+function hooks({ match, settings, screen, review, history, playback }: App) {
   const need = () => {
     if (!match.session) throw new Error("no match");
     return match.session;
@@ -21,6 +21,7 @@ function hooks({ match, settings, screen, review, playback }: App) {
     settings,
     screen,
     review,
+    history,
     start: (cfg: Omit<SessionConfig, "seed"> & { seed: string }) => match.start({ ...cfg, seed: BigInt(cfg.seed) }),
     hash: () => match.session?.game.hash() ?? "",
     full: () => match.state.get().snap?.full ?? null,

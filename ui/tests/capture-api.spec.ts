@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import * as captureCore from "../../api/_lib/capture-core.ts";
 
-const { handleCapturePost } = captureCore;
+const { handleCaptureGet, handleCapturePost } = captureCore;
 type CaptureConfig = captureCore.CaptureConfig;
 type FetchFn = captureCore.FetchFn;
 
@@ -293,6 +293,53 @@ test("capture API: keep vs replace rules", async () => {
   expect(wentOn.message).toBe("capture 42-deadbeef-abcdefghij (3 actions, final)");
 });
 
+test("capture API: the record is read back by name, and only with the key", async () => {
+  const [oct, dec] = ["2026-10/42-deadbeef-abcdefghij", "2026-12/43-deadbeef-abcdefghij"];
+  const files: Record<string, unknown> = {
+    captures: [{ name: "2026-10" }, { name: "2026-12" }, { name: "README.md" }],
+    "captures/2026-10": [{ name: "42-deadbeef-abcdefghij.json" }],
+    "captures/2026-12": [{ name: "43-deadbeef-abcdefghij.json" }, { name: "notes.json" }],
+  };
+  for (const name of [oct, dec]) {
+    const content = Buffer.from(JSON.stringify(baseCapture({ game_id: name.slice(8, 19) }))).toString("base64");
+    files[`captures/${name}.json`] = { sha: "1", content };
+  }
+  const asked: string[] = [];
+  const github = (async (url: string) => {
+    const { pathname, searchParams } = new URL(url);
+    expect(searchParams.get("ref")).toBe("captures");
+    const file = decodeURIComponent(pathname).replace("/repos/melnce/arena/contents/", "");
+    asked.push(file);
+    return files[file] ? Response.json(files[file]) : new Response("{}", { status: 404 });
+  }) as FetchFn;
+  const get = async (query = "", key: string | null = SECRET_KEY) => {
+    const request = { url: `/api/capture${query}`, headers: { get: (n: string) => (n === "x-capture-key" ? key : null) } };
+    const res = await handleCaptureGet(request, cfg(), github);
+    const text = await res.text();
+    assertNoSecrets(text);
+    return { status: res.status, stored: res.headers.get("cache-control"), body: JSON.parse(text) as { names?: string[]; matches?: Array<{ game_id: string }> } };
+  };
+
+  expect((await get("", null)).status).toBe(401);
+  expect((await get(`?name=${oct}`, "wrong-key")).status).toBe(401);
+  expect((await handleCaptureGet({ url: "https://arena.test/api/capture", headers: { get: () => SECRET_KEY } }, { ...cfg(), ghToken: "" }, github)).status).toBe(503);
+  expect(asked).toEqual([]);
+
+  const all = await get();
+  expect(all).toMatchObject({ status: 200, stored: "no-store" });
+  expect(all.body.names!.sort()).toEqual([oct, dec]);
+  const some = await get(`?name=${dec}&name=${oct}&name=2026-11/9-deadbeef-abcdefghij`);
+  expect(some.body.matches!.map((m) => m.game_id)).toEqual(["43-deadbeef", "42-deadbeef"]);
+
+  // Nothing else in the repository can be had this way.
+  asked.length = 0;
+  for (const name of ["../../vercel", "2026-12/../../api/capture", "2026-12/43-deadbeef-abcdefghij.json", "README"]) {
+    expect((await get(`?name=${encodeURIComponent(name)}`)).status, name).toBe(400);
+  }
+  expect((await get(`?${Array.from({ length: 26 }, () => `name=${oct}`).join("&")}`)).status).toBe(400);
+  expect(asked).toEqual([]);
+});
+
 test("capture API: 409 retry once", async () => {
   let putCount = 0;
   let getCount = 0;
@@ -353,4 +400,5 @@ test("compiled capture.js POST handler loads (Node ESM)", async () => {
     }),
   );
   expect(res.status).toBe(503);
+  expect((await mod.GET(new Request("http://localhost/api/capture"))).status).toBe(503);
 });

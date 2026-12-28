@@ -11,7 +11,7 @@ import {
   type PlayerId,
 } from "../../../src/types.ts";
 import { readMove, type Act, type Move, type Thing } from "./moves.ts";
-import { otherSeat } from "./refs.ts";
+import { hiddenSeat } from "./table.ts";
 
 /** `card` is there when the name can be read up. */
 export type Name = { name: string; card?: string };
@@ -21,12 +21,13 @@ export type MoveLine = {
   key: number;
   seat: PlayerId;
   act: Act;
-  /** Enhance, Accelerate or Crystallize. */
+  /** Enhance, Accelerate or Crystallize, or an opening hand that was kept. */
   form: string | null;
   who: Name;
   /** Targets and chosen effects, in the order they were picked. */
   at: Name[];
 };
+/** Turn 0 is the opening hand. */
 export type TurnLine = { key: number; seat: PlayerId; turn: number };
 export type LogLine = MoveLine | TurnLine;
 
@@ -42,11 +43,13 @@ const WORDS: Partial<Record<Act, Words>> = {
   engage: ["Engaged", "Engage"],
   fuse: ["Fused", "Fuse"],
   bonus: ["Extra play point", "Extra play point"],
+  mulligan: ["Sent back", "Send back"],
 };
 const FORMS: Record<string, Words> = {
   enhance: ["Enhanced", "Enhance"],
   accelerate: ["Accelerated", "Accelerate"],
   crystallize: ["Crystallized", "Crystallize"],
+  kept: ["Kept all four cards", "Keep all four cards"],
 };
 
 /** `planned`: it has not been made, the bot would make it. */
@@ -61,7 +64,13 @@ export function moveText({ who, at, ...how }: MoveLine): string {
   return who.name ? `${who.name}: ${what}` : what;
 }
 
-type Note = { move: Move; form: string | null; next: { seat: PlayerId; turn: number } | null };
+type Note = {
+  move: Move;
+  form: string | null;
+  /** Cards of the opening hand that went back. */
+  back: Thing[];
+  next: { seat: PlayerId; turn: number } | null;
+};
 
 /** A move is read once, while the position before it is still at hand. */
 const notes = new WeakMap<LogStep, Note>();
@@ -69,7 +78,22 @@ const notes = new WeakMap<LogStep, Note>();
 /** `played`: how much of the match to tell. */
 export function matchLog(session: Session, played: readonly LogStep[]): LogLine[] {
   for (const step of session.past) if (!notes.has(step.action)) notes.set(step.action, noteOf(step));
-  return linesOf(played.map((action) => notes.get(action)), hiddenSeat(session));
+  // What the hidden hand fuses and picks from is told without names. The opening hands are told once a match is over.
+  const { cfg } = session;
+  return linesOf(played.map((action) => notes.get(action)), hiddenSeat(cfg), cfg.mode === "replay");
+}
+
+/** Reads the moves that wait on redo before anyone asks for them, for as long as there is time. True once all are read. */
+export function readAhead({ game, future }: Session, isTime: () => boolean): boolean {
+  let before = game;
+  for (const { action, events, after } of [...future].reverse()) {
+    if (!notes.has(action)) {
+      if (!isTime()) return false;
+      notes.set(action, noteOf({ action, before, events }));
+    }
+    before = after;
+  }
+  return true;
 }
 
 /** Moves that need not have been made, such as the bot's in the review. */
@@ -99,18 +123,21 @@ function noteOf({ action, before, events }: Pick<HistStep, "action" | "before" |
   const event = (name: string) => events.find((e) => name in e)?.[name];
   const { form } = (event("play") ?? {}) as { form?: unknown };
   const next = event("turn_start") as { player: PlayerId; turn: number } | undefined;
+  const full = JSON.parse(before.full()) as FullState;
+  const { player, swap } = "mulligan" in action ? action.mulligan : { player: "a" as const, swap: [] };
   return {
-    move: readMove(action, JSON.parse(before.full()) as FullState, modes),
+    move: readMove(action, full, modes),
+    back: full.players[player].hand.filter((_, i) => swap[i]).map(({ id, card }) => ({ uid: id, card })),
     form: form && typeof form === "object" ? Object.keys(form)[0]! : null,
     next: next ? { seat: next.player, turn: next.turn } : null,
   };
 }
 
-function linesOf(read: Array<Note | undefined>, hidden: PlayerId | null): LogLine[] {
+function linesOf(read: Array<Note | undefined>, hidden: PlayerId | null, hands = false): LogLine[] {
   const lines: LogLine[] = [];
   read.forEach((note, key) => {
     if (!note) return;
-    const { move, form, next } = note;
+    const { move, form, back, next } = note;
     const { seat, act, by, at } = move;
     const unseen = move.secret && seat === hidden;
     const last = lines.at(-1);
@@ -118,6 +145,10 @@ function linesOf(read: Array<Note | undefined>, hidden: PlayerId | null): LogLin
       if (at && !unseen && last && !isTurnLine(last)) last.at.push(nameOf(at, seat));
     } else if (act === "bonus") {
       lines.push({ key, seat, act, form, who: { name: "" }, at: [] });
+    } else if (act === "mulligan" && hands) {
+      const some = back.length > 0;
+      const cards = some && seat === hidden ? [{ name: `${back.length} of 4 cards` }] : back.map((card) => nameOf(card, seat));
+      lines.push({ key, seat, turn: 0 }, { key, seat, act, form: some ? null : "kept", who: { name: "" }, at: cards });
     } else if (by) {
       const who = unseen ? { name: "Cards in hand" } : nameOf(by, seat);
       lines.push({ key, seat, act, form, who, at: at ? [nameOf(at, seat)] : [] });
@@ -131,9 +162,4 @@ function nameOf(thing: Thing, mover: PlayerId): Name {
   if ("text" in thing) return { name: thing.text };
   if ("leader" in thing) return { name: thing.leader === mover ? "own leader" : "the leader" };
   return { name: lookupText(thing.card).name, card: thing.card };
-}
-
-/** The seat whose hand must stay secret: what it fuses and picks there is told without names. */
-function hiddenSeat({ cfg }: Session): PlayerId | null {
-  return cfg.mode === "vs-bot" && cfg.hideBotHand ? otherSeat(cfg.humanSide) : null;
 }

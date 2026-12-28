@@ -141,6 +141,33 @@ agrees with the results (chi-square 40 for 48 swaps), those points do not (344, 
 What the review found goes into the game record beside its match (`Review.record`, `storeReview` in
 `ui/src/captures.ts`; `docs/captures.md`), so that whoever improves the bot sees the turns that beat it.
 
+## The match history
+
+"Match history" on the start screen lists every match against the bot in the game record of the device, the latest
+first, with a score for the decks you choose. With the upload key it also brings the matches of your other devices
+(`docs/captures.md`). A tap puts a match on the table, from the opening hands on. "Watch replay" in the result does
+that with the match just over.
+
+- **A replay is a session** (mode `replay`, `replaySession` in `ui/src/session.ts`). Each step is played once when
+  the match is opened and then waits on Redo, so the way through it is Undo and Redo, however long it was. Its log
+  is read in small bits right after that (`readAhead` in `model/log.ts`), so that the first leap is as quick as the
+  next ones. Nobody can act in it, and nothing of it is recorded.
+- **It is played by the rules of its time.** `History.open` tries today's and `as_recorded` and takes those under
+  which the match ends as it did. If neither does, it is shown as far as it goes, and says so.
+- **The line between the fields is the match** (`view/Replay.tsx`, `model/turns.ts`): a piece for each turn, the
+  bot's numbers above it and yours below. A tap goes to a turn, a finger drawn along it takes the match with it,
+  move by move. The dial plays it back, a move once the one before has been seen.
+- **Take over** (`Match.takeOver`) plays on from there against the bot of the settings, on a copy that is not
+  recorded (`unrecorded`). The match waits behind it, as it does behind a turn from the review.
+- **"Review my turns" works on any match.** `Review` takes a match as it was played (`Played`), not the table. A
+  whole review from the record is there at once, whichever bot made it, and half a one if today's bot made it. The
+  turns that cost most are marked on the line and in the list. "Open" takes the replay there.
+- **Names.** A match knows the cards of its decks. `tools/gen-ui-catalog.mjs` writes what every list in
+  `oracle/decks` is called into `decks/lists.json`, also those that have left the menu. Since 28 December 2026 the
+  record holds the lists' ids too, for one that is changed or removed.
+- **The address** names the match that is on the table (`?match=<game_id>-<session_id>`), so a reload comes back to
+  it. A link may add `&at=<steps>` for one position.
+
 ## Mouse and touch
 
 | | Mouse | Finger |
@@ -152,6 +179,7 @@ What the review found goes into the game record beside its match (`Review.record
 | Engage | click or right click | tap |
 | Read | point at it | hold it, or tap something that has no action |
 | Read a card named in the log or the review | point at its name | tap or hold its name |
+| Go through a replay | click a turn or drag along the line; arrow keys, with Shift for a turn; space bar | tap a turn, or draw along the line |
 
 Three browser habits are handled in `pointer.ts` and covered by tests: Chrome swallows the tap that follows a quick
 drag unless `touchmove` is cancelled; the click that follows a tap would land on whatever the tap has just opened;
@@ -161,14 +189,15 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 ## Tests
 
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to
-one of its decisions and back, `v2-record` what goes up into the game record, `v2-screen-on` that the screen
-stays on. `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the
-names in the log, its scrolling and reading. `v2-playback` watches a whole match move by move and checks that
-nothing stays behind, then what you can do meanwhile. `v2-play` plays whole matches with real mouse and touch
-input at four screen sizes, animations on, and compares the position with the engine after every move. The
-others run without animations (`openTable`). `v2-match` also lays out the fullest table the rules allow on eight
-screens, from a small upright phone to a wide desktop, and names anything that leaves the screen or covers
-something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
+one of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and
+its replays against the engine alone, `v2-screen-on` that the screen stays on. `v2-scene` holds what is read from
+the events against the engine over whole matches, `v2-log` the names in the log, its scrolling and reading.
+`v2-playback` watches a whole match move by move and checks that nothing stays behind, then what you can do
+meanwhile. `v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations on, and
+compares the position with the engine after every move. The others run without animations (`openTable`). `v2-match`
+and `v2-history` also lay out the fullest table the rules allow and a replay on nine screens, from a small upright
+phone to a wide desktop, and name anything that leaves the screen or covers something else. `window.__arena2`
+(`app/debug.ts`) is the hook they use.
 
 ## Not carried over
 

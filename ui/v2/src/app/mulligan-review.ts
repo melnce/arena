@@ -21,7 +21,7 @@ export type Effort = { cores?: number; deals?: number };
 
 /** First what was swapped, then, a few seconds later, the same with its cost. */
 export async function* reviewMulligan(
-  { cfg, actions }: Session,
+  { cfg, actions }: Pick<Session, "cfg" | "actions">,
   { cores = configuredBotCores(), deals = 400 }: Effort,
 ): AsyncGenerator<MulliganReview> {
   const seed = cfg.seed.toString();
@@ -29,7 +29,8 @@ export async function* reviewMulligan(
   const deckB = JSON.stringify(cfg.deckB);
   const startAt = actions.findIndex((a) => "mulligan" in a && a.mulligan.player === cfg.humanSide);
   const yours = swapOf(actions[startAt] as NeutralAction);
-  const game = makeGameFromLog(seed, deckA, deckB, cfg.first, actions, startAt);
+  const { first, boundaryDeaths } = cfg;
+  const game = makeGameFromLog(seed, deckA, deckB, first, actions, startAt, boundaryDeaths);
   try {
     const { players } = JSON.parse(game.full()) as FullState;
     const cards = players[cfg.humanSide].hand.map((c) => c.card);
@@ -42,7 +43,7 @@ export async function* reviewMulligan(
     yield review;
     if (same) return;
 
-    const before = { seed, deckA, deckB, first: cfg.first, actions: actions.slice(0, startAt), hash: game.hash() };
+    const before = { seed, deckA, deckB, first, actions: actions.slice(0, startAt), hash: game.hash(), boundaryDeaths };
     const pool = await makeReviewBenchPool(before, LOOK, cores).catch(() => null);
     const look = lookWith(pool, game, LOOK, reviewValueSeed(seed, MULLIGAN));
     const plans = [yours, bots].map((swap) => JSON.stringify([{ t: "Mulligan", swap }]));

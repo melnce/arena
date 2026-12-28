@@ -16,7 +16,7 @@ import type { Take } from "../lib/take.ts";
 import type { Named } from "../model/moves.ts";
 import { evolveRef, leaderRef } from "../model/refs.ts";
 import { spotOf, type Hit, type Spot } from "../model/scene.ts";
-import { seatName } from "../model/table.ts";
+import { hiddenSeat, seatName } from "../model/table.ts";
 import { CardImage } from "./art.tsx";
 import { Arrow } from "./arrow.ts";
 
@@ -225,9 +225,8 @@ class Act {
 
   /** What the bot picks in its hand or deck is not to be seen. */
   private get unseen(): boolean {
-    const { cfg } = this.step.to.session!;
     const { move } = this.step.scene;
-    return !!move?.secret && cfg.mode === "vs-bot" && cfg.hideBotHand && move.seat !== cfg.humanSide;
+    return !!move?.secret && move.seat === hiddenSeat(this.step.to.session!.cfg);
   }
 
   private async playCard(seat: PlayerId, { uid, card }: Named): Promise<void> {

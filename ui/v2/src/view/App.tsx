@@ -3,20 +3,23 @@ import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { deckById } from "../app/decks.ts";
 import { watchDelay } from "../app/match.ts";
+import { backToMatch, openHistory } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
 import { buildTable, type TableView } from "../model/table.ts";
 import { AppContext, NOTHING_READ, useApp, type App as AppHandles, type Panel } from "./context.ts";
 import { Corner } from "./Corner.tsx";
 import { Dial } from "./Dial.tsx";
 import { Floor } from "./Floor.tsx";
-import { Icon, type IconName } from "./glyphs.tsx";
 import { Hand } from "./Hand.tsx";
+import { HistoryPanel } from "./History.tsx";
+import { IconButton } from "./IconButton.tsx";
 import { LogPanel } from "./LogPanel.tsx";
 import { Defs, Piece } from "./Piece.tsx";
 import { Choice, OpeningHand, PromptRibbon } from "./Prompts.tsx";
 import { Aside, Log, Reader } from "./Reader.tsx";
+import { ReplayTools, Timeline } from "./Replay.tsx";
 import { Result } from "./Result.tsx";
-import { BackToReview, ReviewPanel } from "./Review.tsx";
+import { backTo, BackToMatch, ReviewPanel } from "./Review.tsx";
 import { Seat } from "./Seat.tsx";
 import { SettingsPanel } from "./SettingsPanel.tsx";
 import { Setup } from "./Setup.tsx";
@@ -44,6 +47,7 @@ function Screen() {
       {table ? <Table table={table} /> : <SetupScreen />}
       {panel === "log" && session && table && <LogPanel session={session} table={table} />}
       {panel === "settings" && <SettingsPanel />}
+      {panel === "history" && <HistoryPanel />}
       <ReviewPanel />
       <Aside />
       <Toast />
@@ -65,7 +69,7 @@ function SetupScreen() {
 
 function Table({ table }: { table: TableView }) {
   const { shown, playback, review } = useApp();
-  const session = shown.get().session!;
+  const { mode } = shown.get().session!.cfg;
   const { top, bottom, prompt, dialog, mulligan, outcome } = table;
   const reviewing = useStore(review.state, (s) => s.open);
   // The last blow is seen to its end before the result covers it.
@@ -75,6 +79,7 @@ function Table({ table }: { table: TableView }) {
       class="table"
       data-phase={table.phase}
       data-hands={top.handHidden ? "closed" : "open"}
+      data-replay={mode === "replay" ? "" : undefined}
       data-choosing={prompt ? "" : undefined}
       data-opening={mulligan ? "" : undefined}
     >
@@ -93,7 +98,7 @@ function Table({ table }: { table: TableView }) {
             <Piece key={p.uid} piece={p} />
           ))}
         </FieldRow>
-        <div class="seam" />
+        <div class="seam">{mode === "replay" && <Timeline />}</div>
         {prompt && <PromptRibbon prompt={prompt} side={top.active ? "top" : "bottom"} />}
         <FieldRow side="bottom" seat={bottom.seat}>
           {bottom.field.map((p) => (
@@ -106,11 +111,11 @@ function Table({ table }: { table: TableView }) {
       <div class="column column--right">
         <Corner seat={top} side="top" />
         <Dial table={table} />
-        {session.cfg.mode === "watch" ? <WatchTools /> : <Tools />}
+        {mode === "watch" ? <WatchTools /> : mode === "replay" ? <ReplayTools /> : <Tools />}
       </div>
       {mulligan && <OpeningHand mulligan={mulligan} />}
       {dialog && <Choice dialog={dialog} />}
-      {outcome && !reviewing && !busy && <Result outcome={outcome} />}
+      {outcome && mode !== "replay" && !reviewing && !busy && <Result outcome={outcome} />}
       <div class="stage" aria-hidden="true" />
     </div>
   );
@@ -126,20 +131,28 @@ function FieldRow({ side, seat, children }: { side: "top" | "bottom"; seat: stri
 }
 
 function Menu({ log }: { log?: boolean }) {
-  const { screen } = useApp();
+  const app = useApp();
+  const { screen, shown } = app;
+  const replay = useStore(shown, (s) => s.replay != null);
   const open = (panel: Panel) => screen.set({ panel, ...NOTHING_READ });
   return (
     <nav class="menu">
       <IconButton icon="menu" label="Settings" onClick={() => open("settings")} />
       {log && <IconButton icon="log" label="Battle log" onClick={() => open("log")} />}
-      <BackToReview look="button--go" />
+      <BackToMatch look="button--go" />
+      {(replay || !log) && (
+        <button type="button" class={`button ${replay ? "button--go" : ""}`} onClick={() => openHistory(app)}>
+          Match history
+        </button>
+      )}
     </nav>
   );
 }
 
 function Tools() {
-  const { match, shown } = useApp();
-  const { canUndo, canRedo, checkpoint } = useStore(shown, (s) => s);
+  const app = useApp();
+  const { match, shown } = app;
+  const { canUndo, canRedo, checkpoint, behind } = useStore(shown, (s) => s);
   return (
     <div class="tools">
       <div class="tools-row">
@@ -154,6 +167,7 @@ function Tools() {
             <IconButton icon="dice" label="Reroll" title="Return to the mark with new luck (F8)" shown onClick={() => match.reroll()} />
           </>
         )}
+        {behind && <IconButton class="tools-back" icon="history" label={backTo(behind)} onClick={() => backToMatch(app)} />}
       </div>
       <p class="tools-note">{checkpoint && markNote(checkpoint)}</p>
     </div>
@@ -188,25 +202,6 @@ function WatchTools() {
         />
       </label>
     </div>
-  );
-}
-
-type IconButtonProps = {
-  icon: IconName;
-  label: string;
-  title?: string;
-  /** Show the label under the icon. */
-  shown?: boolean;
-  disabled?: boolean;
-  onClick(): void;
-};
-
-function IconButton({ icon, label, title, shown, disabled, onClick }: IconButtonProps) {
-  return (
-    <button type="button" class="icon-button" aria-label={label} title={title ?? label} disabled={disabled} onClick={onClick}>
-      <Icon name={icon} />
-      {shown && <small>{label}</small>}
-    </button>
   );
 }
 

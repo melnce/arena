@@ -1,6 +1,6 @@
 /** "Review my turns": each decision of yours beside the bot's, and the way to one of them and back. */
 import { lookupText } from "../../../src/catalog.ts";
-import { backToReview, replayTurn } from "../app/replay.ts";
+import { backToMatch, openTurn } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
 import { MULLIGAN, reviewTable, swapText, type Compared, type ReviewRow, type Swap } from "../model/review.ts";
 import { CardImage } from "./art.tsx";
@@ -102,7 +102,7 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
         </>
       )}
       <td>
-        <button type="button" class="button" onClick={() => replayTurn(app, row)}>
+        <button type="button" class="button" onClick={() => openTurn(app, row)}>
           Open
         </button>
       </td>
@@ -136,14 +136,16 @@ function OpeningCards({ cards, swap }: { cards: string[]; swap: Swap }) {
   );
 }
 
-/** Shown while a turn of a finished match is on the table again. */
-export function BackToReview({ look = "" }: { look?: string }) {
+export const backTo = (behind: "review" | "replay"): string => (behind === "review" ? "Back to review" : "Back to the match");
+
+/** Shown while a turn of a match that is over is played again, or another line of it. */
+export function BackToMatch({ look = "" }: { look?: string }) {
   const app = useApp();
-  const replaying = useStore(app.shown, (s) => s.replaying);
-  if (!replaying) return null;
+  const behind = useStore(app.shown, (s) => s.behind);
+  if (!behind) return null;
   return (
-    <button type="button" class={`button ${look}`} onClick={() => backToReview(app)}>
-      Back to review
+    <button type="button" class={`button ${look}`} onClick={() => backToMatch(app)}>
+      {backTo(behind)}
     </button>
   );
 }

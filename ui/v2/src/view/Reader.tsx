@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store.ts";
 import { isTurnLine, matchLog } from "../model/log.ts";
+import { MULLIGAN } from "../model/review.ts";
 import { read, type Reading } from "../model/reader.ts";
 import { parseRef } from "../model/refs.ts";
 import { seatName } from "../model/table.ts";
@@ -104,8 +105,8 @@ export function Log() {
       >
         {lines.map((line) =>
           isTurnLine(line) ? (
-            <li key={`turn ${line.key}`} class="feed-turn">
-              {seatName(session!, line.seat)}, turn {line.turn}
+            <li key={`turn ${line.seat} ${line.turn}`} class="feed-turn">
+              {seatName(session!, line.seat)}, {line.turn === MULLIGAN ? "opening hand" : `turn ${line.turn}`}
             </li>
           ) : (
             <MoveStrip key={line.key} line={line} />

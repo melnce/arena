@@ -25,9 +25,10 @@ export function* playMatch(
   deckB: string,
   seed: number,
   reroll: (full: FullState, log: readonly LogStep[]) => string | null = () => null,
+  first = "a",
 ): Generator<Step & { log: readonly LogStep[] }> {
   loadEngine();
-  const game = new Game(String(seed), deck(deckA), deck(deckB), "a");
+  const game = new Game(String(seed), deck(deckA), deck(deckB), first);
   const full = () => JSON.parse(game.full()) as FullState;
   const log: LogStep[] = [];
   let before = full();

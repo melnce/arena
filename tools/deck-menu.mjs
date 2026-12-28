@@ -70,6 +70,15 @@ export function menuLabel(id) {
   return `${name} (WGP)`;
 }
 
+/** What the match history calls a list, for every list there is: the class last, as in the menu. */
+export function listName(id) {
+  const label = menuLabel(id);
+  if (label !== id && !id.startsWith("wgp-")) return label;
+  const m = /^[a-z0-9]+-(forest|sword|rune|dragon|abyss|haven|portal)-(.+)$/.exec(id);
+  if (!m) return titleCase(id);
+  return `${m[2] === "af" ? "Artifact" : titleCase(m[2])} ${titleCase(m[1])}`;
+}
+
 export function loadCatalogCards(catalogPath) {
   const raw = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
   const out = {};

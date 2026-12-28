@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildMenuEntries, loadCatalogCards } from "./deck-menu.mjs";
+import { buildMenuEntries, listName, loadCatalogCards, loadDeckCounts } from "./deck-menu.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..");
@@ -45,6 +45,13 @@ const files = fs
 for (const file of files) {
   fs.copyFileSync(path.join(decksSrc, file), path.join(outDecks, file));
 }
+
+// Past matches were played with lists that have left the menu. Their cards tell what they were called.
+const lists = files.map((file) => ({
+  name: listName(file.replace(/\.json$/i, "")),
+  cards: loadDeckCounts(path.join(decksSrc, file)),
+}));
+fs.writeFileSync(path.join(outDecks, "lists.json"), JSON.stringify(lists));
 
 const pools = JSON.parse(fs.readFileSync(path.join(decksSrc, "POOLS.json"), "utf8"));
 const entries = buildMenuEntries({
