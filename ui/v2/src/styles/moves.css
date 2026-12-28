@@ -29,8 +29,9 @@
   cursor: help;
 }
 
-/* A move of the log or the review. */
-.move {
+/* A move of the log or the review, and a card that was burned. */
+.move,
+.burned {
   padding: calc(0.45 * var(--u)) calc(0.9 * var(--u)) calc(0.5 * var(--u));
   line-height: 1.15;
 }
@@ -40,7 +41,7 @@
 .move[data-later] {
   opacity: 0.5;
 }
-.move b,
+:is(.move, .burned) b,
 .move-what {
   position: relative;
   display: block;
@@ -62,4 +63,7 @@
 }
 .move-what .card-name {
   color: var(--bone);
+}
+.burned .move-what {
+  color: var(--down);
 }

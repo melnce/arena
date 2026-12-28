@@ -1,5 +1,5 @@
 /** A move in the log and in the review: the card that makes it, and below it what it does. */
-import { moveWords, type MoveLine, type Name } from "../model/log.ts";
+import { moveWords, type BurnLine, type MoveLine, type Name } from "../model/log.ts";
 import { LineArt } from "./art.tsx";
 import { Icon } from "./glyphs.tsx";
 
@@ -31,6 +31,17 @@ export function MoveStrip({ line, planned, marked, luck, later }: Props) {
         {at.length > 0 && " → "}
         <Names names={at} />
       </span>
+    </li>
+  );
+}
+
+/** Not a move, but what one did: the hand of `owner` was full. */
+export function BurnStrip({ line: { who }, owner }: { line: BurnLine; owner: string }) {
+  return (
+    <li class="strip burned" data-read={who.card}>
+      {who.card && <LineArt card={who.card} />}
+      <b>{who.name}</b>
+      <span class="move-what">Burned, {owner === "You" ? "your" : `${owner}’s`} hand was full</span>
     </li>
   );
 }

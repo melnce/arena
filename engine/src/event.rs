@@ -11,6 +11,12 @@ pub enum Event {
         player: PlayerId,
         card: CardId,
     },
+    /// A card on its way to a hand that is full. It goes to the cemetery instead: drawn (then its `Draw`
+    /// comes right before), added or returned. Only that player sees which card it was.
+    Burn {
+        player: PlayerId,
+        card: CardId,
+    },
     Mulligan {
         player: PlayerId,
         swapped: Vec<CardId>,

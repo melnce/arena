@@ -98,6 +98,53 @@
   fill: currentColor;
 }
 
+/* Cards that found the hand full: over its end, clear of the leader. See view/burning.tsx for how they break. */
+.burning {
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+}
+.burning-card {
+  position: relative;
+  flex: none;
+  width: var(--card-w);
+  height: var(--card-h);
+}
+.burning-card + .burning-card {
+  margin-left: calc(min(var(--card-w), 1.4 * var(--card-w) / var(--gaps)) - var(--card-w));
+}
+.burning-face {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1.2 * var(--u)) rgb(0 0 0 / 0.6));
+}
+/* Beside the backs of a hidden hand, the next one closer to them. */
+.burning[data-hidden] {
+  flex-direction: row-reverse;
+}
+.burning[data-hidden] .burning-card {
+  width: calc(var(--back-h) * 0.74);
+  height: var(--back-h);
+  margin: 0;
+}
+.burning[data-hidden] .burning-card + .burning-card {
+  margin-right: calc(var(--back-h) * -0.41);
+}
+.burning-light {
+  position: absolute;
+  /* The printed frame, without the clear margins of the picture. */
+  inset: 7.6% 10% 8.8% 8.4%;
+  filter: drop-shadow(0 0 calc(0.5 * var(--u)) #fff) drop-shadow(0 0 calc(1.4 * var(--u)) rgb(190 214 255 / 0.9));
+}
+.burning[data-hidden] .burning-light {
+  inset: 0;
+}
+.burning-light > i {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+
 /* The effect somebody has chosen. */
 .saying {
   left: 50%;

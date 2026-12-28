@@ -504,8 +504,7 @@ fn draw_one(
     inst.flags.summoning_sick = false;
     let id = inst.card;
     let inst_id = inst.id;
-    add_to_hand(state, who, inst, true);
-    let entered_hand = state.player(who).hand.iter().any(|c| c.id == inst_id);
+    let entered_hand = add_to_hand(state, who, inst, true);
     let hand_pos = entered_hand
         .then(|| {
             state
@@ -528,18 +527,37 @@ fn draw_one(
 ///
 /// `hide_deck_draw_overflow`: when true, a card drawn from the deck onto a
 /// full hand is logged in `hidden_removals`; public-effect overflows are not.
+///
+/// False: there was no room for it.
 fn add_to_hand(
     state: &mut State,
     who: PlayerId,
     mut inst: CardInstance,
     hide_deck_draw_overflow: bool,
-) {
+) -> bool {
     inst.hand_since = state.player(who).turn_ends.len() as u32;
-    if state.player(who).hand.len() >= HAND_LIMIT {
-        overflow_destroy(state, who, inst, hide_deck_draw_overflow);
-    } else {
+    let room = state.player(who).hand.len() < HAND_LIMIT;
+    if room {
         state.player_mut(who).hand.push(inst);
+    } else {
+        overflow_destroy(state, who, inst, hide_deck_draw_overflow);
     }
+    room
+}
+
+/// A card that an effect adds or returns to a hand. False: it was burned.
+fn put_in_hand(
+    state: &mut State,
+    who: PlayerId,
+    inst: CardInstance,
+    events: &mut Vec<Event>,
+) -> bool {
+    let card = inst.card;
+    let room = add_to_hand(state, who, inst, false);
+    if !room {
+        events.push(Event::Burn { player: who, card });
+    }
+    room
 }
 
 fn overflow_destroy(state: &mut State, who: PlayerId, inst: CardInstance, hide: bool) {
@@ -4114,6 +4132,11 @@ fn run_aftermath(
                 });
                 if out.entered_hand {
                     note_draw(db, state, who, out.card);
+                } else {
+                    events.push(Event::Burn {
+                        player: who,
+                        card: out.card,
+                    });
                 }
             }
         }
@@ -5533,7 +5556,7 @@ fn apply_effect_with_targets(
                 _ => false,
             };
             for t in targets {
-                if let Some(h) = copy_target_to_hand(db, state, controller, t, exact)? {
+                if let Some(h) = copy_target_to_hand(db, state, controller, t, exact, events)? {
                     added.push(h);
                 }
             }
@@ -5898,14 +5921,16 @@ fn apply_effect(
                     // instances). Do not loop `count` times on `ts.first()`.
                     let ts = resolve_select_rolling(db, state, who, source, copy_of)?;
                     for t in &ts {
-                        if let Some(h) = copy_target_to_hand(db, state, who, t, *exact)? {
+                        if let Some(h) = copy_target_to_hand(db, state, who, t, *exact, events)? {
                             added.push(h);
                         }
                     }
                     if ts.is_empty() && !old_rules(db) {
                         // Primal Beast Absorption `10443310`: the bound card was banished first.
                         if let Some(c) = bound_copy_from_banished(state, copy_of) {
-                            if let Some(h) = copy_instance_to_hand(db, state, who, c, *exact)? {
+                            if let Some(h) =
+                                copy_instance_to_hand(db, state, who, c, *exact, events)?
+                            {
                                 added.push(h);
                             }
                         }
@@ -5914,7 +5939,7 @@ fn apply_effect(
                 _ => {
                     let n = eval_amount(db, state, controller, Some(source), count).max(0);
                     for _ in 0..n {
-                        if let Some(t) = add_source_to_hand(db, state, who, source, card)? {
+                        if let Some(t) = add_source_to_hand(db, state, who, source, card, events)? {
                             added.push(t);
                         }
                     }
@@ -5948,6 +5973,11 @@ fn apply_effect(
                         if let Some(pos) = out.hand_pos {
                             drawn.push(TargetOpt::Hand { player: who, pos });
                         }
+                    } else {
+                        events.push(Event::Burn {
+                            player: who,
+                            card: out.card,
+                        });
                     }
                 }
             }
@@ -7404,7 +7434,7 @@ fn bounce_opt(
     state: &mut State,
     controller: PlayerId,
     t: &TargetOpt,
-    _events: &mut [Event],
+    events: &mut Vec<Event>,
 ) -> Result<(), Illegal> {
     match t {
         TargetOpt::Slot { player, slot } => {
@@ -7414,9 +7444,7 @@ fn bounce_opt(
                 state.player_mut(*player).compact_field();
                 let inst = reset_off_field(db, inst);
                 let card = inst.card;
-                let before = state.player(*player).hand.len();
-                add_to_hand(state, *player, inst, false);
-                if state.player(*player).hand.len() > before {
+                if put_in_hand(state, *player, inst, events) {
                     state.note_public_addition(*player, card);
                 }
             }
@@ -7425,7 +7453,7 @@ fn bounce_opt(
             // Search / put-from-deck: the pick (if random) already ran.
             for who in [controller, controller.opponent()] {
                 if let Some(inst) = remove_from_deck_by_id(state, who, *id) {
-                    add_to_hand(state, controller, inst, false);
+                    put_in_hand(state, controller, inst, events);
                     break;
                 }
             }
@@ -7433,7 +7461,7 @@ fn bounce_opt(
         TargetOpt::Deck { player, id } => {
             if let Some(pos) = state.player(*player).deck.iter().position(|c| c.id == *id) {
                 let inst = state.player_mut(*player).deck.remove(pos);
-                add_to_hand(state, controller, inst, false);
+                put_in_hand(state, controller, inst, events);
             }
         }
         _ => {}
@@ -8108,6 +8136,7 @@ fn add_source_to_hand(
     who: PlayerId,
     source: SourceRef,
     src: &CardSource,
+    events: &mut Vec<Event>,
 ) -> Result<Option<TargetOpt>, Illegal> {
     match src {
         CardSource::Named { named } => {
@@ -8116,13 +8145,13 @@ fn add_source_to_hand(
                 _ => Illegal::NotLegal,
             })?;
             let inst = CardInstance::from_card(card, state.alloc_id());
-            Ok(push_hand_target(state, who, inst))
+            Ok(push_hand_target(state, who, inst, events))
         }
         CardSource::Copy { copy_of, exact } => {
             let ts = resolve_select_rolling(db, state, who, source, copy_of).unwrap_or_default();
             let mut last = None;
             for t in &ts {
-                last = copy_target_to_hand(db, state, who, t, *exact)?;
+                last = copy_target_to_hand(db, state, who, t, *exact, events)?;
             }
             Ok(last)
         }
@@ -8141,11 +8170,15 @@ fn add_source_to_hand(
     }
 }
 
-fn push_hand_target(state: &mut State, who: PlayerId, inst: CardInstance) -> Option<TargetOpt> {
+fn push_hand_target(
+    state: &mut State,
+    who: PlayerId,
+    inst: CardInstance,
+    events: &mut Vec<Event>,
+) -> Option<TargetOpt> {
     let before = state.player(who).hand.len();
     let card = inst.card;
-    add_to_hand(state, who, inst, false);
-    if state.player(who).hand.len() > before {
+    if put_in_hand(state, who, inst, events) {
         state.note_public_addition(who, card);
         Some(TargetOpt::Hand {
             player: who,
@@ -8162,6 +8195,7 @@ fn copy_target_to_hand(
     who: PlayerId,
     t: &TargetOpt,
     exact: bool,
+    events: &mut Vec<Event>,
 ) -> Result<Option<TargetOpt>, Illegal> {
     let src_inst = match t {
         TargetOpt::Slot { player, slot } => state.field_inst(*player, *slot).cloned(),
@@ -8178,7 +8212,7 @@ fn copy_target_to_hand(
     let Some(c) = src_inst else {
         return Ok(None);
     };
-    copy_instance_to_hand(db, state, who, c, exact)
+    copy_instance_to_hand(db, state, who, c, exact, events)
 }
 
 fn copy_instance_to_hand(
@@ -8187,6 +8221,7 @@ fn copy_instance_to_hand(
     who: PlayerId,
     c: CardInstance,
     exact: bool,
+    events: &mut Vec<Event>,
 ) -> Result<Option<TargetOpt>, Illegal> {
     let mut n = if exact {
         c
@@ -8196,7 +8231,7 @@ fn copy_instance_to_hand(
         CardInstance::from_card(card, 0)
     };
     n.id = state.alloc_id();
-    Ok(push_hand_target(state, who, n))
+    Ok(push_hand_target(state, who, n, events))
 }
 
 /// Field transform: original ceases in place (no Last Words, no shadow, no

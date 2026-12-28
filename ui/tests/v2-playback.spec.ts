@@ -1,7 +1,7 @@
 /** Moves as they are shown: each of them, in order, leaving nothing behind, and never in your way. */
 import { expect, test, type Page } from "@playwright/test";
 import type { FullState } from "../src/types.ts";
-import { playMatch, type Step } from "./v2-engine.ts";
+import { comesUp, type Step } from "./v2-engine.ts";
 import { advance, allShown, finger, openTable, pointOn, startMatch, tableHash } from "./v2-helpers.ts";
 
 const SWORD_FOREST = { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "4242" };
@@ -343,19 +343,6 @@ test("a spell stays in view while its target is being chosen, clear of every tar
   await allShown(page);
   await expect(spell).toHaveCount(0);
 });
-
-/** The first match, by seed, in which this comes up, and after how many moves. */
-function comesUp(deckA: string, deckB: string, what: (step: Step) => string | null) {
-  for (let seed = 1; seed <= 40; seed++) {
-    let n = 0;
-    for (const step of playMatch(deckA, deckB, seed)) {
-      n += 1;
-      const card = what(step);
-      if (card) return { deckA, deckB, seed: String(seed), n, card };
-    }
-  }
-  throw new Error("it never came up");
-}
 
 /** An attack of a Snowman under Crest: Bergent, which gives it +1/+0, and whether it lives to tell. */
 const underTheCrest = (lives: boolean) => (step: Step) => {

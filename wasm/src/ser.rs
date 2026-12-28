@@ -29,6 +29,9 @@ fn event_json(event: &Event) -> Value {
         Event::Draw { player, card } => {
             json!({"draw": {"player": pl(*player), "card": card.as_str()}})
         }
+        Event::Burn { player, card } => {
+            json!({"burn": {"player": pl(*player), "card": card.as_str()}})
+        }
         Event::Mulligan { player, swapped } => json!({
             "mulligan": {"player": pl(*player), "swapped": ids(swapped)}
         }),

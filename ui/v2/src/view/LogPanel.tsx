@@ -1,8 +1,9 @@
-/** Every card played and destroyed so far, per player. */
+/** Every card played, destroyed and burned so far, per player. */
 import { getCatalog, lookupText } from "../../../src/catalog.ts";
 import type { Session } from "../../../src/session.ts";
 import type { PlayerId } from "../../../src/types.ts";
 import { useStore } from "../lib/store.ts";
+import { isBurnLine, matchLog } from "../model/log.ts";
 import { seatName, type TableView } from "../model/table.ts";
 import { LineArt } from "./art.tsx";
 import { useApp } from "./context.ts";
@@ -26,14 +27,21 @@ function grouped(cards: string[]): Group[] {
 
 export function LogPanel({ session, table }: { session: Session; table: TableView }) {
   const { shown } = useApp();
-  const full = useStore(shown, (s) => s.snap!.full);
-  const column = (seat: PlayerId) => (
-    <section class="log-side" data-log-of={seat}>
-      <h3>{seatName(session, seat)}</h3>
-      <CardList title="Played" cards={session.played[seat]} />
-      <CardList title="Destroyed" cards={full.players[seat].destroyed_history.map((d) => d.card)} />
-    </section>
-  );
+  const { snap, played } = useStore(shown, (s) => s);
+  const lines = matchLog(session, played).filter(isBurnLine);
+  const column = (seat: PlayerId) => {
+    const burned = lines.filter((line) => line.seat === seat);
+    const known = burned.flatMap(({ who }) => who.card ?? []);
+    const count = burned.reduce((sum, line) => sum + line.burned, 0);
+    return (
+      <section class="log-side" data-log-of={seat}>
+        <h3>{seatName(session, seat)}</h3>
+        <CardList title="Played" cards={session.played[seat]} />
+        <CardList title="Destroyed" cards={snap!.full.players[seat].destroyed_history.map((d) => d.card)} />
+        {count > 0 && <CardList title="Burned" cards={known} count={count} none="Only the bot knows which" />}
+      </section>
+    );
+  };
   return (
     <Sheet title="Battle log">
       <div class="log">
@@ -44,14 +52,16 @@ export function LogPanel({ session, table }: { session: Session; table: TableVie
   );
 }
 
-function CardList({ title, cards }: { title: string; cards: string[] }) {
+type List = { title: string; cards: string[]; count?: number; none?: string };
+
+function CardList({ title, cards, count = cards.length, none = "Nothing yet" }: List) {
   return (
     <>
       <h4>
-        {title} <span>{cards.length}</span>
+        {title} <span>{count}</span>
       </h4>
       {cards.length === 0 ? (
-        <p class="log-empty">Nothing yet</p>
+        <p class="log-empty">{none}</p>
       ) : (
         <ul>
           {grouped(cards).map((g) => (

@@ -47,3 +47,21 @@ export function* playMatch(
   }
   game.free();
 }
+
+/** The first match, by seed, in which this comes up, and after how many moves. */
+export function comesUp(deckA: string, deckB: string, what: (step: Step) => string | null, from = 1) {
+  for (let seed = from; seed <= 40; seed++) {
+    let n = 0;
+    for (const step of playMatch(deckA, deckB, seed)) {
+      n += 1;
+      const card = what(step);
+      if (card) return { deckA, deckB, seed: String(seed), n, card };
+    }
+  }
+  throw new Error("it never came up");
+}
+
+export type Burn = { player: "a" | "b"; card: string };
+
+/** Cards that found their hand full. */
+export const burned = (events: EngineEvent[]) => events.flatMap((e) => (e.burn as Burn | undefined) ?? []);

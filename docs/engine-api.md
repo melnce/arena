@@ -199,6 +199,7 @@ Legal actions in `Choice` are exactly `Choose(i)` over that list, plus `Confirm`
 ```text
 enum Event {
     Draw { player: PlayerId, card: CardId },
+    Burn { player: PlayerId, card: CardId },
     Mulligan { player: PlayerId, swapped: Vec<CardId> },
     Play { player: PlayerId, card: CardId, form: PlayForm },
     Summon { player: PlayerId, card: CardId, slot: Slot },
@@ -227,6 +228,11 @@ enum Event {
 (`Fighter { player, slot, attack, defense }`, no defender when the attack is on the leader). What a Strike, a Clash or
 a "whenever an allied follower attacks" has given is in these numbers; the positions before and after the attack need
 not show it. An attack that a Strike or a Clash has already ended raises none.
+
+`Burn` is a card that found the hand of `player` full and went to their cemetery instead: drawn (its own `Draw` comes
+right before), added by an effect, or returned from the field. The position after it does not tell it from anything
+else that has gone there. Only its owner sees which card it was; a client that hides a hand must not name it. The bot
+keeps to that already: a burned draw is in `hidden_removals`.
 
 ## Hash, snapshot, encode
 

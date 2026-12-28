@@ -30,8 +30,8 @@ export type Performer = {
   play(step: Step, take: Take, draw: (state: MatchState) => void): Promise<void>;
   /** Animations are off: the move happens at once, and may leave a note of it. */
   tell(step: Step, draw: () => void): void;
-  /** The table is now at this state, without a move that led there. */
-  jump(state: MatchState): void;
+  /** The table is now at this state. `skipped`: the moves that led there and were not shown to their end, if any did. */
+  jump(state: MatchState, skipped: Step[]): void;
 };
 
 /** Your own moves need less explaining than somebody else's. */
@@ -93,7 +93,7 @@ export class Playback implements Audience {
 
   /** On to where the match is. */
   finish(): void {
-    if (this.take) this.jump(this.queue.at(-1)!.to);
+    if (this.take) this.jump(this.queue.at(-1)!.to, this.queue.slice());
   }
 
   /** A bot that thinks on this very thread must leave it some time to draw. */
@@ -173,13 +173,13 @@ export class Playback implements Audience {
     this.rest();
   }
 
-  private jump(next: MatchState): void {
+  private jump(next: MatchState, skipped: Step[] = []): void {
     const { take } = this;
     this.take = null;
     this.queue.length = 0;
     take?.end();
     this.draw(next);
-    this.performer.jump(next);
+    this.performer.jump(next, skipped);
     this.rest();
   }
 

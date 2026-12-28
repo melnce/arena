@@ -75,14 +75,21 @@ settings: slow, normal, fast, or off; off is where a device that asks for less m
 finished its turn before you have seen all of it, the dial says "Skip". For 0.4 s after that End turn takes no
 press, so a late one does not end your turn.
 
+**A card that finds the hand full** is held up over the right end of that hand and then breaks, as in the game, only for
+long enough to be read (`view/burning.tsx`). Nothing waits for it but the bot's next move, and Skip does not take it
+away. The log names it as well, and so does the battle log, the only record on a phone held sideways. A hidden hand
+gives nothing away: there it is a card back, "A card" in the log and a number in the battle log. Which card it was is
+in the engine's `burn` event; no position tells.
+
 `readMove` is also what the log and the review are written from, so all three name the same cards.
 
 ## The log
 
-Every move of the match, one strip each, in the left column. It stays at the latest move until it is scrolled
-back, by wheel or finger; then it keeps its place and an arrow button leads to the latest move. What the bot
-picks or fuses in its hand is told without names. A card named in a list (here, in the review, in the battle
-log) has `data-read`; inside `data-reads-aside` its text opens beside the name.
+Every move of the match, one strip each, in the left column. A burned card has one of its own, below the move or the
+turn that burned it. The log stays at the latest move until it is scrolled back, by wheel or finger; then it keeps its
+place and an arrow button leads to the latest move. What the bot picks, fuses or burns in its hand is told without
+names. A card named in a list (here, in the review, in the battle log) has `data-read`; inside `data-reads-aside` its
+text opens beside the name.
 
 ## What a card shows
 
@@ -199,11 +206,12 @@ one of its decisions and back, `v2-record` what goes up into the game record, `v
 its replays against the engine alone, `v2-screen-on` that the screen stays on. `v2-scene` holds what is read from
 the events against the engine over whole matches, `v2-log` the names in the log, its scrolling and reading.
 `v2-playback` watches a whole match move by move and checks that nothing stays behind, then what you can do
-meanwhile. `v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations on, and
-compares the position with the engine after every move. The others run without animations (`openTable`). `v2-match`
-and `v2-history` also lay out the fullest table the rules allow and a replay on nine screens, from a small upright
-phone to a wide desktop, and name anything that leaves the screen or covers something else. `window.__arena2`
-(`app/debug.ts`) is the hook they use.
+meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot. `v2-play` plays
+whole matches with real mouse and touch input at four screen sizes, animations on, and compares the position with
+the engine after every move. The others run without animations (`openTable`). `v2-match` and `v2-history` also lay
+out the fullest table the rules allow and a replay on nine screens, from a small upright phone to a wide desktop,
+and name anything that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook
+they use.
 
 ## Not carried over
 

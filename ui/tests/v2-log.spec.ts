@@ -1,5 +1,9 @@
 /** The moves so far, beside the table: what they say, scrolling back, and reading a card named there. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import type { Session } from "../src/session.ts";
+import type { SessionConfig } from "../src/types.ts";
+import { isBurnLine, isTurnLine, matchLog } from "../v2/src/model/log.ts";
+import { burned, playMatch, type Step } from "./v2-engine.ts";
 import { advance, finger, openTable, startMatch } from "./v2-helpers.ts";
 
 const SWORD_FOREST = { deckA: "wgp-sword-pirate", deckB: "wgp-forest-combo", seed: "4242" };
@@ -97,6 +101,94 @@ test("what the bot does with the cards in its hand stays its secret", async ({ p
     await expect(line.locator(".move-what")).toHaveText("Fused");
     expect(await line.evaluate((el) => el.outerHTML)).not.toMatch(/data-read|<img/);
   }
+});
+
+/** The log of a match that no browser has seen. */
+function logOf(steps: Pick<Step, "action" | "events" | "before">[], cfg: Partial<SessionConfig> = { mode: "hotseat" }) {
+  const past = steps.map(({ action, events, before }) => ({
+    action: { ...action },
+    events,
+    before: { full: () => JSON.stringify(before), modeChoiceInfo: () => "null" },
+  }));
+  return matchLog({ cfg, past } as unknown as Session, past.map(({ action }) => action));
+}
+
+test("a burned card has a line of its own, after the move or the turn that burned it", () => {
+  const steps = [...playMatch("s11-rune-spell", "s11-rune-spell", 9)];
+  const lines = logOf(steps);
+  const seen = { withTurn: 0, withMove: 0 };
+  for (const [key, { events }] of steps.entries()) {
+    const told = lines.filter((line) => line.key === key).filter(isBurnLine);
+    expect(told.map(({ seat, who }) => ({ player: seat, card: who.card }))).toEqual(burned(events));
+    const turn = events.findIndex((e) => "turn_start" in e);
+    for (const [i, event] of events.entries()) {
+      if (!("burn" in event)) continue;
+      const line = told.shift()!;
+      const above = lines.slice(0, lines.indexOf(line)).filter((l) => !isBurnLine(l)).at(-1)!;
+      const inTurn = turn >= 0 && turn < i;
+      expect([above.key, isTurnLine(above)], JSON.stringify([line, events])).toEqual([key, inTurn]);
+      seen[inTurn ? "withTurn" : "withMove"]++;
+    }
+  }
+  expect(seen.withTurn).toBeGreaterThan(1);
+  expect(seen.withMove).toBeGreaterThan(1);
+
+  // The bot's own are only counted.
+  const against = logOf(steps, { mode: "vs-bot", humanSide: "a", hideBotHand: true }).filter(isBurnLine);
+  expect(against.filter((l) => l.seat === "a")).toEqual(lines.filter(isBurnLine).filter((l) => l.seat === "a"));
+  const theirs = against.filter((l) => l.seat === "b");
+  const count = steps.flatMap(({ events }) => burned(events)).filter((c) => c.player === "b").length;
+  expect(theirs.reduce((sum, l) => sum + l.burned, 0)).toBe(count);
+  for (const { who, burned } of theirs) expect(who).toEqual({ name: burned === 1 ? "A card" : `${burned} cards` });
+});
+
+test("burned cards change no other line, not even when a target is still to be chosen", () => {
+  const steps = [...playMatch("wgp-sword-pirate", "wgp-forest-combo", 4242)];
+  const plain = logOf(steps);
+  const burn = { burn: { player: "a", card: "10001110" } };
+  const all = logOf(steps.map((step) => ({ ...step, events: [...step.events, burn, burn] })));
+  expect(all.length - plain.length).toBe(2 * steps.length);
+  expect(all.filter((line) => !isBurnLine(line))).toEqual(plain);
+  // Only an attack knows its target from the start.
+  const aimed = plain.filter((line) => "at" in line && line.act !== "attack" && line.at.length > 0);
+  expect(aimed.length).toBeGreaterThan(3);
+});
+
+test("the logs show which of your cards were burned, and of the bot's only how many", async ({ page }) => {
+  const steps = [...playMatch("s11-rune-spell", "s11-rune-spell", 9)].slice(0, 40);
+  const all = steps.flatMap(({ events }) => burned(events));
+  const of = (seat: "a" | "b") => all.filter((c) => c.player === seat).map((c) => c.card);
+  expect(of("a").length).toBeGreaterThan(1);
+  expect(of("b").length).toBeGreaterThan(1);
+  await openTable(page);
+  await startMatch(page, { deckA: "s11-rune-spell", deckB: "s11-rune-spell", seed: "9" });
+  await advance(page, 40);
+  const strips = page.locator(".feed .burned");
+  const reads = () => strips.evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.read));
+  await expect.poll(reads).toEqual(all.map((c) => c.card));
+
+  await page.evaluate(() => {
+    const { match } = window.__arena2!;
+    Object.assign(match.session!.cfg, { mode: "vs-bot", humanSide: "a", hideBotHand: true });
+    match.refresh();
+  });
+  await expect.poll(async () => (await reads()).filter(Boolean)).toEqual(of("a"));
+  const theirs = strips.filter({ hasText: "Bot’s hand was full" });
+  await expect(theirs).toHaveCount(of("b").length);
+  for (const strip of await theirs.all()) {
+    await expect(strip.locator("b")).toHaveText("A card");
+    expect(await strip.evaluate((el) => el.outerHTML)).not.toMatch(/data-read|<img/);
+  }
+  await expect(strips.filter({ hasText: "Burned, your hand was full" })).toHaveCount(of("a").length);
+
+  await page.getByRole("button", { name: "Battle log" }).click();
+  const side = (seat: string) => page.locator(`[data-log-of="${seat}"]`);
+  const heading = { hasText: "Burned" };
+  await expect(side("a").locator("h4", heading)).toHaveText(`Burned ${of("a").length}`);
+  const list = side("a").locator("h4:has-text('Burned') + ul > li");
+  expect((await list.evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.read!))).sort()).toEqual([...new Set(of("a"))].sort());
+  await expect(side("b").locator("h4", heading)).toHaveText(`Burned ${of("b").length}`);
+  await expect(side("b").locator("h4:has-text('Burned') + *")).toHaveText("Only the bot knows which");
 });
 
 test.describe("scrolling", () => {
