@@ -358,6 +358,13 @@
    }
   },
   {
+   "play": {
+    "player": "a",
+    "hand_pos": 1,
+    "card": "90071130"
+   }
+  },
+  {
    "end_turn": {
     "player": "a"
    }
@@ -427,8 +434,8 @@
  "winner": "b",
  "final": true,
  "created": "2026-12-28T17:41:43.773Z",
- "updated": "2026-12-28T17:44:14.204Z",
- "finished": "2026-12-28T17:44:14.204Z",
+ "updated": "2026-12-28T17:44:19.837Z",
+ "finished": "2026-12-28T17:44:19.837Z",
  "source": "browser",
  "session_id": "85yzlr74wu",
  "bot_meta": [
@@ -604,6 +611,54 @@
    "ply": 52,
    "backend": "worker",
    "ms": 0.7000000029802322,
+   "value": null
+  },
+  {
+   "ply": 46,
+   "backend": "worker",
+   "ms": 17.400000005960464,
+   "value": null
+  },
+  {
+   "ply": 47,
+   "backend": "worker",
+   "ms": 13.700000002980232,
+   "value": null
+  },
+  {
+   "ply": 48,
+   "backend": "worker",
+   "ms": 11.799999997019768,
+   "value": null
+  },
+  {
+   "ply": 49,
+   "backend": "worker",
+   "ms": 15.799999997019768,
+   "value": null
+  },
+  {
+   "ply": 50,
+   "backend": "worker",
+   "ms": 14.400000005960464,
+   "value": null
+  },
+  {
+   "ply": 51,
+   "backend": "worker",
+   "ms": 2.0999999940395355,
+   "value": null
+  },
+  {
+   "ply": 52,
+   "backend": "worker",
+   "ms": 1.7999999970197678,
+   "value": null
+  },
+  {
+   "ply": 53,
+   "backend": "worker",
+   "ms": 0.8999999910593033,
    "value": null
   }
  ],
