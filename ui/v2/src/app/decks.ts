@@ -67,6 +67,12 @@ export function deckById(id: string): Deck | undefined {
   return library.get(id);
 }
 
+/** A list of the menu as it stands there. One out of a file, or as an old match had it, is not. */
+export function isOffered(id: string, cards: DeckList): boolean {
+  const deck = library.get(id);
+  return !!deck && !deck.imported && cardsOf(deck.cards) === cardsOf(cards);
+}
+
 /** A shared link may name a list that left the menu; the file stays under `/decks/`. */
 export async function ensureDeck(id: string): Promise<Deck | undefined> {
   const have = library.get(id);
