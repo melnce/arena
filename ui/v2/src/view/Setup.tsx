@@ -1,7 +1,8 @@
 /** Before a match: the same table, with both seats waiting for a deck. */
-import { useState } from "preact/hooks";
-import { deckById } from "../app/decks.ts";
+import { useLayoutEffect, useState } from "preact/hooks";
+import { allDecks, deckById } from "../app/decks.ts";
 import { botLevels } from "../app/settings.ts";
+import { updateWhileIdle } from "../app/update.ts";
 import { useStore } from "../lib/store.ts";
 import type { First, Mode, PlayerId } from "../../../src/types.ts";
 import { Portrait } from "./art.tsx";
@@ -22,10 +23,15 @@ const SEATS: Record<Mode, Record<PlayerId, string>> = {
 };
 
 export function Setup() {
-  const { match, settings, toast } = useApp();
+  const { match, screen, settings, toast } = useApp();
   const s = useStore(settings, (v) => v);
+  const panel = useStore(screen, (v) => v.panel);
   const [picking, setPicking] = useState<PlayerId | null>(null);
   const [seed, setSeed] = useState("");
+  // Nothing here would be lost. An imported deck would: only this page has it.
+  const idle = !panel && !picking && !seed && !allDecks().some((deck) => deck.imported);
+  // Not one frame later, or it could still go for the new version when something has just been opened.
+  useLayoutEffect(() => (idle ? updateWhileIdle() : undefined), [idle]);
   const names = SEATS[s.mode];
   const start = () => {
     try {

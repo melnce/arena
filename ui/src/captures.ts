@@ -638,12 +638,18 @@ async function persistSnapshot(snap: SessionSnapshot): Promise<void> {
 /** Done when whatever is on its way into the store is there. */
 let storing: Promise<unknown> = Promise.resolve();
 
+function onItsWay<T>(stored: Promise<T>): Promise<T> {
+  storing = Promise.allSettled([storing, stored]);
+  return stored;
+}
+
+/** Nothing of a match or its review is lost if the page goes after this. */
+export const matchesStored = (): Promise<unknown> => storing;
+
 export async function storeCaptureFromSession(s: Session): Promise<void> {
   if (!isRecorded(s.cfg)) return;
   if (!hasPostMulliganBotAction(s) && s.game.phase() !== "terminal") return;
-  const stored = buildCaptureFromSession(s).then(persistCapture);
-  storing = Promise.allSettled([storing, stored]);
-  await stored;
+  await onItsWay(buildCaptureFromSession(s).then(persistCapture));
 }
 
 /** Every match in the record of this device, the one just over included. */
@@ -741,14 +747,14 @@ export async function storeReview(
   sendNow: boolean,
 ): Promise<void> {
   const { seed, deckA, deckB, first } = cfg;
-  const key = `${await makeGameId(seed.toString(), deckA, deckB, first)}-${sessionId}`;
-  await idbUpdate(key, (record) => {
+  const beside = (record: StoredRecord): StoredRecord | null => {
     const reviewed = record.capture.actions;
     const same = reviewed.length === actions.length && reviewed.every((step, i) => stepsMatch(step, actions[i]!));
     const capture = { ...record.capture, review };
     if (!same || captureReviewed(capture) <= captureReviewed(record.capture)) return null;
     return { ...record, capture, uploaded: false };
-  });
+  };
+  await onItsWay(makeGameId(seed.toString(), deckA, deckB, first).then((id) => idbUpdate(`${id}-${sessionId}`, beside)));
   refreshCaptureStatusUi();
   if (sendNow) await scheduleUploadDrain();
 }

@@ -13,6 +13,7 @@ import { Playback } from "./app/playback.ts";
 import { openPastMatch } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
+import { tellOfUpdate } from "./app/update.ts";
 import { bindHotkeys } from "./input/hotkeys.ts";
 import { bindPointer } from "./input/pointer.ts";
 import { keepScreenOn } from "./lib/screen-on.ts";
@@ -52,7 +53,7 @@ async function boot(root: HTMLElement): Promise<void> {
   };
   match.onError = app.toast;
   clearReviewOnNewMatch(app);
-  keepReplayInAddress(app);
+  keepAddress(app);
   bindPointer(root, app);
   bindHotkeys(app);
   exposeDebug(app);
@@ -61,6 +62,7 @@ async function boot(root: HTMLElement): Promise<void> {
   void match.server.probe();
   root.replaceChildren(); // the loading note
   render(<App app={app} />, root);
+  tellOfUpdate(app.toast);
   openSharedMatch(app);
   void openLinkedMatch(app).catch((err) => app.toast(String(err)));
 }
@@ -100,13 +102,19 @@ async function openLinkedMatch(app: AppHandles): Promise<void> {
   app.match.goTo(Number(link.get("at") ?? 0));
 }
 
-/** While a match is looked through the address names it, so that a reload comes back to it. */
-function keepReplayInAddress({ match, history }: AppHandles): void {
+/**
+ * While a match is looked through the address names it, so that a reload comes back to it. Once the table is left it
+ * names none, so that a reload comes back to the start screen.
+ */
+function keepAddress({ match, history }: AppHandles): void {
   let named: string | null = null;
+  let laid = false;
   match.state.subscribe(() => {
-    const { replay, behind } = match.state.get();
+    const { session, replay, behind } = match.state.get();
     const key = replay || behind === "replay" ? history.state.get().opened : null;
-    if (key === named) return;
+    const left = laid && !session;
+    laid = !!session;
+    if (key === named && !left) return;
     named = key;
     const url = new URL(location.href);
     for (const name of ["match", "at", "seed", "deckA", "deckB", "a", "b", "mode"]) url.searchParams.delete(name);

@@ -1,8 +1,9 @@
 /** After the match: who won and why, and what next. */
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store.ts";
 import type { Outcome } from "../model/table.ts";
 import { reviewMatch, watchReplay } from "../app/replay.ts";
+import { lookAhead, rematch } from "../app/update.ts";
 import { useApp } from "./context.ts";
 import { BackToMatch } from "./Review.tsx";
 
@@ -12,6 +13,7 @@ export function Result({ outcome }: { outcome: Outcome }) {
   const [open, setOpen] = useState(true);
   const behind = useStore(shown, (s) => s.behind);
   const vsBot = match.session?.cfg.mode === "vs-bot";
+  useEffect(lookAhead, []);
   if (!open) {
     return (
       <button type="button" class="button button--go button--large result-tab" onClick={() => setOpen(true)}>
@@ -29,7 +31,7 @@ export function Result({ outcome }: { outcome: Outcome }) {
             <BackToMatch look="button--go button--large" />
           ) : (
             <>
-              <button type="button" class="button button--go button--large" onClick={() => match.rematch(false)}>
+              <button type="button" class="button button--go button--large" onClick={() => void rematch(app)}>
                 Rematch
               </button>
               <button type="button" class="button" onClick={() => match.rematch(true)}>
