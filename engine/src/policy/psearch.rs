@@ -11,9 +11,10 @@ use crate::ids::PlayerId;
 use crate::lethal::{forced_lethal_det, LethalVerdict};
 use crate::policy::explain::{ChoosePath, DrawnExplain, ExplainRecord};
 use crate::policy::fuse_guard::filter_cand_fuseguard;
-use crate::policy::pnet::PolicyNet;
+use crate::policy::mix_seed;
+use crate::policy::pnet::{ActionRow, PolicyNet};
 use crate::policy::xrules::filter_cand_xrules_drops;
-use crate::rng::Xoshiro256ss;
+use crate::rng::{GameRng, Xoshiro256ss};
 use crate::state::{Phase, State};
 
 use super::{
@@ -23,6 +24,9 @@ use super::{
 
 const MAX_WALK: u32 = 60;
 const MASS_EPS: f32 = 1e-9;
+/// Seeds of `psync`: order of the decks in the quick bot's own dealt world, dice of the drawn lines.
+const PSYNC_ROOT_SALT: u64 = 0x51D;
+const PSYNC_LINES_SALT: u64 = 0x51E;
 
 struct Node {
     state: State,
@@ -33,6 +37,8 @@ struct Node {
     p: Vec<f32>,
     r: Vec<f32>,
     children: Vec<Option<usize>>,
+    /// `psync`: name of every action (kind, cards, number among equals) for its dice.
+    keys: Vec<u64>,
 }
 
 pub(super) fn choose(
@@ -139,7 +145,7 @@ pub(super) fn choose(
     };
     let seed = world_seeds[0];
     let mut open = OpenStats::default();
-    let root_state = if h.info == Info::Open {
+    let mut root_state = if h.info == Info::Open {
         let s = determinize_block_hand(
             state,
             me,
@@ -170,6 +176,9 @@ pub(super) fn choose(
         )
     };
     h.stats.roots += 1;
+    if h.psync > 0 {
+        root_state.rng = GameRng::synced(mix_seed(seed, PSYNC_ROOT_SALT));
+    }
 
     if h.tkill > 0
         && h.tknear == 0
@@ -217,6 +226,7 @@ pub(super) fn choose(
     let mut best_line: Vec<Action> = Vec::new();
     let mut n_drawn = 0u32;
     let mut low = i32::MAX;
+    let dice = (h.psync > 0).then(|| rng.next_u64());
     for walk in 0..pk {
         let mass: f32 = nodes[0]
             .p
@@ -228,7 +238,9 @@ pub(super) fn choose(
             break;
         }
         let greedy = walk == 0;
-        let (line, value, _, life) = walk_once(&mut nodes, 0, greedy, rng, &net, db, h, me, &vocab);
+        let mut roll = Roll::of(dice, walk, rng);
+        let (line, value, _, life) =
+            walk_once(&mut nodes, 0, greedy, &mut roll, &net, db, h, me, &vocab);
         n_drawn += 1;
         low = low.min(life);
         if value > best_v {
@@ -333,8 +345,13 @@ fn make_node(
             legal = keep.into_iter().map(|i| legal[i].clone()).collect();
         }
     }
-    let (logits, _rows, legal_ix, actions) =
+    let (logits, rows, legal_ix, actions) =
         net.unique_rows_vocab(db, &state, me, last, &legal, vocab);
+    let keys = if h.psync > 0 {
+        action_keys(&rows)
+    } else {
+        Vec::new()
+    };
     let p = softmax(&logits, ptemp);
     let n = actions.len();
     Node {
@@ -345,6 +362,57 @@ fn make_node(
         p,
         r: vec![1.0; n],
         children: vec![None; n],
+        keys,
+    }
+}
+
+/// Names of the actions that do not depend on the rest of the position: kind and cards of the row,
+/// and its number among rows with the same kind and cards.
+fn action_keys(rows: &[ActionRow]) -> Vec<u64> {
+    let name = |r: &ActionRow| (r.kind, r.c1, r.c2);
+    rows.iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let same = rows[..i].iter().filter(|q| name(q) == name(r)).count() as u64;
+            u64::from(r.kind) << 48 | u64::from(r.c1) << 32 | u64::from(r.c2) << 16 | same
+        })
+        .collect()
+}
+
+/// Dice of one drawn turn.
+enum Roll<'a> {
+    /// One number a step, in the order in which the steps come.
+    Stream(&'a mut Xoshiro256ss),
+    /// `psync`: noise named by the action, so that like positions get like turns.
+    Named(u64),
+}
+
+impl<'a> Roll<'a> {
+    fn of(dice: Option<u64>, walk: u32, rng: &'a mut Xoshiro256ss) -> Self {
+        match dice {
+            Some(base) => Self::Named(mix_seed(base, u64::from(walk))),
+            None => Self::Stream(rng),
+        }
+    }
+
+    /// Index drawn with probability `weights[i] / sum`: the largest `ln(weight)` + Gumbel noise.
+    fn pick(&mut self, weights: &[f32], keys: &[u64], step: u32, by_step: bool) -> usize {
+        let seed = match self {
+            Self::Stream(rng) => return sample_weighted(rng, weights),
+            Self::Named(d) => mix_seed(*d, if by_step { u64::from(step) } else { 0 }),
+        };
+        let mut best = (f64::NEG_INFINITY, 0usize);
+        for (i, &w) in weights.iter().enumerate() {
+            if w <= 0.0 {
+                continue;
+            }
+            let u = ((mix_seed(seed, keys[i]) >> 11) as f64 + 0.5) / ((1u64 << 53) as f64);
+            let g = f64::from(w).ln() - (-u.ln()).ln();
+            if g > best.0 {
+                best = (g, i);
+            }
+        }
+        best.1
     }
 }
 
@@ -397,7 +465,7 @@ fn walk_once(
     nodes: &mut Vec<Node>,
     root: usize,
     greedy: bool,
-    rng: &mut Xoshiro256ss,
+    roll: &mut Roll<'_>,
     net: &Arc<PolicyNet>,
     db: &CardDb,
     h: &H0,
@@ -430,7 +498,7 @@ fn walk_once(
                 .map(|(i, _)| i)
                 .unwrap_or(0)
         } else {
-            sample_weighted(rng, &weights)
+            roll.pick(&weights, &nodes[node].keys, steps, h.psync == 1)
         };
         let a = nodes[node].actions[j].clone();
         line.push(a.clone());
@@ -489,6 +557,7 @@ pub(super) fn draw_lines(
     let vocab = bot.root_vocab(root);
     let mut nodes: Vec<Node> = vec![make_node(&net, db, root.clone(), me, 0, bot, &vocab)];
     let mut out: Vec<(f32, Vec<Action>)> = Vec::new();
+    let dice = (bot.psync > 0).then(|| mix_seed(seed, PSYNC_LINES_SALT));
     for walk in 0..k.max(1) {
         let mass: f32 = nodes[0]
             .p
@@ -499,11 +568,12 @@ pub(super) fn draw_lines(
         if mass < MASS_EPS {
             break;
         }
+        let mut roll = Roll::of(dice, walk, &mut rng);
         let (line, value, finished, _) = walk_once(
             &mut nodes,
             0,
             walk == 0,
-            &mut rng,
+            &mut roll,
             &net,
             db,
             bot,
@@ -558,8 +628,17 @@ pub(super) fn draw_world(
         if mass < MASS_EPS {
             break;
         }
-        let (line, value, finished, _) =
-            walk_once(&mut nodes, 0, walk == 0, &mut rng, &net, db, h, me, &vocab);
+        let (line, value, finished, _) = walk_once(
+            &mut nodes,
+            0,
+            walk == 0,
+            &mut Roll::Stream(&mut rng),
+            &net,
+            db,
+            h,
+            me,
+            &vocab,
+        );
         if !finished {
             continue;
         }

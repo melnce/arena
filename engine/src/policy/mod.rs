@@ -705,6 +705,12 @@ fn h0_spec(h: &H0) -> String {
     if h.planpolk != def.planpolk {
         parts.push(format!("planpolk={}", h.planpolk));
     }
+    if h.lostrace {
+        parts.push("lostrace=1".to_string());
+    }
+    if h.rsync {
+        parts.push("rsync=1".to_string());
+    }
     if h.planvar != def.planvar {
         parts.push(format!("planvar={}", h.planvar));
     }
@@ -730,6 +736,9 @@ fn h0_spec(h: &H0) -> String {
         }
         if h.ptemp != 1.0 {
             parts.push(format!("ptemp={}", h.ptemp));
+        }
+        if h.psync != 0 {
+            parts.push(format!("psync={}", h.psync));
         }
         if h.tknear != 0 {
             parts.push(format!("tknear={}", h.tknear));
@@ -877,6 +886,9 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.planpol == b.planpol
         && a.planpoln == b.planpoln
         && a.planpolk == b.planpolk
+        && a.lostrace == b.lostrace
+        && a.rsync == b.rsync
+        && a.psync == b.psync
         && a.planvar == b.planvar
         && a.planvarof == b.planvarof
         && a.planvarp == b.planvarp
@@ -1601,6 +1613,28 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 h.pk = v;
                 pk_set = true;
             }
+            "lostrace" => {
+                h.lostrace = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("lostrace out of range '{other}'")),
+                };
+            }
+            "rsync" => {
+                h.rsync = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("rsync out of range '{other}'")),
+                };
+            }
+            "psync" => {
+                h.psync = match val {
+                    "0" => 0,
+                    "1" => 1,
+                    "2" => 2,
+                    other => return Err(format!("psync out of range '{other}'")),
+                };
+            }
             "ptemp" => {
                 let v: f32 = val.parse().map_err(|_| format!("bad ptemp '{val}'"))?;
                 if !v.is_finite() || !(0.1..=5.0).contains(&v) {
@@ -1770,6 +1804,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         }
         need_rounds_bot(&h, "planpolk", h.planpolk.to_string())?;
     }
+    if h.rsync {
+        need_rounds_bot(&h, "rsync", "1".to_string())?;
+    }
     if h.planvar > 0 {
         need_rounds_bot(&h, "planvar", h.planvar.to_string())?;
     }
@@ -1925,6 +1962,8 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         return Err("ptemp needs pnet=".to_string());
     } else if tknear_set {
         return Err("tknear needs pnet=".to_string());
+    } else if h.psync != 0 {
+        return Err("psync needs pnet=".to_string());
     }
     Ok(h)
 }

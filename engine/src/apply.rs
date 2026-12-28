@@ -493,12 +493,34 @@ fn draw_one(
         .collect();
     let mut emit = Vec::new();
     let among = if filter.is_some() { Some("deck") } else { None };
-    let pick = state
-        .rng
-        .pick_index_among_ids(PickWhat::Draw, among, &keys, &mut emit)
-        .map_err(Illegal::OraclePickNotLegal)?;
+    let synced = if matches!(state.rng, GameRng::Synced { .. }) {
+        let ids: Vec<u32> = idxs.iter().map(|&i| state.player(who).deck[i].id).collect();
+        state.rng.synced_draw(&ids)
+    } else {
+        None
+    };
+    let pick = match synced {
+        Some(i) => {
+            emit.push(Pick {
+                what: PickWhat::Draw,
+                among: among.map(str::to_string),
+                chose: PickChose::Id(keys[i].as_str()),
+                copy: None,
+            });
+            i
+        }
+        None => state
+            .rng
+            .pick_index_among_ids(PickWhat::Draw, among, &keys, &mut emit)
+            .map_err(Illegal::OraclePickNotLegal)?,
+    };
     let rolled = idxs[pick.min(idxs.len() - 1)];
-    let deck_i = copy_taken(db, state, who, &idxs, rolled, &mut emit);
+    // A synced generator removes the very copy it has drawn: the others keep their places.
+    let deck_i = if synced.is_some() {
+        rolled
+    } else {
+        copy_taken(db, state, who, &idxs, rolled, &mut emit)
+    };
     state.picks.extend(emit);
     let mut inst = state.player_mut(who).deck.remove(deck_i);
     inst.flags.summoning_sick = false;
@@ -2843,6 +2865,7 @@ fn begin_turn(state: &mut State, who: PlayerId, events: &mut Vec<Event>) -> Resu
         p.turns_taken
     };
     state.turn = turn;
+    state.rng.next_turn(turn as u32, who == PlayerId::B);
     events.push(Event::TurnStart { player: who, turn });
     Ok(())
 }
