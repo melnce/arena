@@ -110,10 +110,9 @@ function keepAddress({ match, history }: AppHandles): void {
   let named: string | null = null;
   let laid = false;
   match.state.subscribe(() => {
-    const { session, replay, behind } = match.state.get();
-    const key = replay || behind === "replay" ? history.state.get().opened : null;
-    const left = laid && !session;
-    laid = !!session;
+    const key = match.lookingBack ? history.state.get().opened : null;
+    const left = laid && !match.session;
+    laid = !!match.session;
     if (key === named && !left) return;
     named = key;
     const url = new URL(location.href);
@@ -128,7 +127,7 @@ function clearReviewOnNewMatch({ match, review }: AppHandles): void {
   match.state.subscribe(() => {
     if (match.session === session) return;
     session = match.session;
-    // A turn of a match that is over, or another line of it, and the way back also change the session; the review stays.
+    // Another line of a match that is over, and the way back, also change the session; the review stays.
     const { played } = match;
     if (played && !match.state.get().behind) review.clearUnlessAbout(played.id);
   });
