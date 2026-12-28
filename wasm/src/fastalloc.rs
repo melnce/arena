@@ -158,7 +158,7 @@ mod tests {
     const ALIGNS: [usize; 5] = [1, 4, 8, 16, 64];
 
     fn biased_size(rng: &mut Rng) -> usize {
-        if rng.next_u32() % 8 == 0 {
+        if rng.next_u32().is_multiple_of(8) {
             const EDGE: [usize; 5] = [16, 17, 1008, 1024, 1025];
             EDGE[rng.usize(EDGE.len())]
         } else {
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn random_alloc_stress() {
         let alloc = FastAlloc::new();
-        let mut rng = Rng::new(0xfa57_a110c_2026);
+        let mut rng = Rng::new(0x000f_a57a_110c_2026);
         let mut live: Vec<Live> = Vec::new();
         let mut next_tag: u32 = 1;
 
