@@ -380,6 +380,7 @@ fn decide(spec: &str, db: &CardDb, case: &Case, explain: bool, threads: u32) -> 
 
 fn cheap_served(spec: &str) -> String {
     spec.replace("nodes=64000", "nodes=80")
+        .replace("nodes=8000", "nodes=80")
         .replace("threads=8", "threads=1")
         .replace("tkill=10000", "tkill=0")
         .replace("tkroll=8", "tkroll=0")

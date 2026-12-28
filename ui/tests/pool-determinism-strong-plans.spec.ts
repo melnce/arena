@@ -124,7 +124,8 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toContain("k=4");
   expect(served).toContain("roundline=1");
   expect(served).toContain("planfirst=1");
-  expect(served).toContain("planvar=1");
+  expect(served).toContain("planvar=3");
+  expect(served).toContain("planvarof=2");
   expect(served).toContain("planvarp=24");
   expect(served).toContain("planvarin=60");
   expect(served).toContain("planbot=h0-quick-v8");
@@ -216,7 +217,8 @@ test("one own turn: cheapened Full + planrace=1, native vs plan driver 1w/8w", a
   expect(pos).toBeTruthy();
   const spec = `${cheapServedStrong(SERVED_STRONG)},planrace=1`;
   expect(spec).toContain("planrace=1");
-  expect(spec).toContain("planvar=1");
+  expect(spec).toContain("planvar=3");
+  expect(spec).toContain("planvarof=2");
   const side = pos.humanSide === "a" ? "b" : "a";
   const native = await nativePlayBotTurn(page, pos, spec, side);
   expect(native.length, "need a complete own turn").toBeGreaterThan(0);

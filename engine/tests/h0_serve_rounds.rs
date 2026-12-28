@@ -6,9 +6,9 @@ use arena_engine::{
 };
 
 /// `py/serve.py` `DEFAULT_STRONG`.
-const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,lostrace=1,trim=1,rsync=1";
+const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,lostrace=1,trim=1,rsync=1";
 /// `py/serve.py` `DEFAULT_MAX`.
-const DEFAULT_MAX: &str = "h0:nodes=64000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=40,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=32,roundin=40,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.01,roundeps=0.02,roundgrow=1,planrace=1,planpol=8,endw=4096,endp=16,okcheck=32,endcost=0.0003,endpk=4,lostrace=1,trim=1,rsync=1";
+const DEFAULT_MAX: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=16,endcost=0.00015,endpk=4,lostrace=1,trim=1,rsync=1";
 
 fn parse_h0(spec: &str) -> H0 {
     match AnyPolicy::parse_spec(spec).unwrap_or_else(|e| panic!("{spec}: {e}")) {
@@ -51,7 +51,8 @@ fn served_strong_parses_builtins_only() {
     assert!(h.roundline);
     assert!(h.planfirst);
     assert!(h.planbonus);
-    assert_eq!(h.planvar, 1);
+    assert_eq!(h.planvar, 3);
+    assert_eq!(h.planvarof, 2);
     assert_eq!(h.planvarp, 24);
     assert!((h.planvarin - 60.0).abs() < 1e-6);
     assert!(
@@ -81,13 +82,13 @@ fn served_max_parses_builtins_only() {
     assert_eq!(h.determinizations, 4);
     assert_eq!(h.plans, 24);
     assert_eq!(h.planw, 4);
-    assert_eq!(h.planin, 40.0);
+    assert_eq!(h.planin, 30.0);
     assert_eq!(h.rounds, 2);
     assert_eq!(h.roundw, 32);
-    assert_eq!(h.roundp, 32);
-    assert_eq!(h.roundin, 40.0);
+    assert_eq!(h.roundp, 24);
+    assert_eq!(h.roundin, 30.0);
     assert_eq!(h.oopen, 1);
-    assert_eq!(h.node_cap, 64_000);
+    assert_eq!(h.node_cap, 8_000);
     assert_eq!(h.beam, 12);
     assert_eq!(h.depth, 10);
     assert!((h.roundown - 0.4).abs() < 1e-6);
@@ -95,7 +96,7 @@ fn served_max_parses_builtins_only() {
     assert_eq!(h.endw, 4096);
     assert_eq!(h.endp, 16);
     assert_eq!(h.endpk, 4);
-    assert!((h.endcost - 0.0003).abs() < 1e-6);
+    assert!((h.endcost - 0.00015).abs() < 1e-6);
     assert!(h.lostrace);
     assert!(h.trim);
     assert!(h.rsync);
@@ -110,7 +111,8 @@ fn served_max_parses_builtins_only() {
     assert!(h.roundline);
     assert!(h.planfirst);
     assert!(h.planbonus);
-    assert_eq!(h.planvar, 1);
+    assert_eq!(h.planvar, 3);
+    assert_eq!(h.planvarof, 2);
     assert!(
         h.endpts.is_some(),
         "endpts table must load from the built-in"
@@ -127,7 +129,7 @@ fn served_max_parses_builtins_only() {
     assert!(printed.contains("planpol=8"), "{printed}");
     assert!(printed.contains("okcheck=32"), "{printed}");
     assert!(printed.contains("endw=4096"), "{printed}");
-    assert!(printed.contains("endcost=0.0003"), "{printed}");
+    assert!(printed.contains("endcost=0.00015"), "{printed}");
     assert!(printed.contains("lostrace=1"), "{printed}");
     assert!(printed.contains("trim=1"), "{printed}");
     assert!(printed.contains("rsync=1"), "{printed}");
