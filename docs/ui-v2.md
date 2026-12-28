@@ -122,10 +122,11 @@ only for a card that has them).
 ## The review
 
 "Review my turns" compares every decision of yours with the bot's: the opening hand first, then the turns.
-"Open" puts one of them on the table. The finished match then waits behind it (`Match.replayTurn`,
-`Match.backToMatch`), so "Back to review" returns to the same list and the same final table, from the menu
-at any time or from the result if the replayed turn is played to the end. When your opening hand is played
-again, the bot swaps what it swapped in the match.
+"Open" puts one of them on the table to be played again, against the bot of the settings (`Match.playAgain`): it is
+"Take over" from there, in a match that is just over as in one from the match history. Redo shows how it went in the
+match. The match waits behind it (`Match.backToMatch`), so "Back to review" returns to the same list, from the menu
+at any time or from the result if this line is played to the end. When your opening hand is played again, the bot
+swaps what it swapped in the match.
 
 Each turn is told move by move with the strips of the log, yours beside the bot's. A gold bar marks what only
 one of the two lines has at that place (`compareLines`).
@@ -180,10 +181,10 @@ again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it th
   bot's numbers above it and yours below. A tap goes to a turn, a finger drawn along it takes the match with it,
   move by move. The dial plays it back, a move once the one before has been seen.
 - **Take over** (`Match.takeOver`) plays on from there against the bot of the settings, on a copy that is not
-  recorded (`unrecorded`). The match waits behind it, as it does behind a turn from the review.
+  recorded (`unrecorded`). The match waits behind it. Until you play otherwise, Redo shows how it went on.
 - **"Review my turns" works on any match.** `Review` takes a match as it was played (`Played`), not the table. A
   whole review from the record is there at once, whichever bot made it, and half a one if today's bot made it. The
-  turns that cost most are marked on the line and in the list. "Open" takes the replay there.
+  turns that cost most are marked on the line and in the list. "Open" goes to the turn and takes over at once.
 - **Names.** A match knows the cards of its decks. `tools/gen-ui-catalog.mjs` writes what every list in
   `oracle/decks` is called into `decks/lists.json`, also those that have left the menu. Since 28 December 2026 the
   record holds the lists' ids too, for one that is changed or removed.

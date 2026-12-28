@@ -104,8 +104,7 @@ async function openLinkedMatch(app: AppHandles): Promise<void> {
 function keepReplayInAddress({ match, history }: AppHandles): void {
   let named: string | null = null;
   match.state.subscribe(() => {
-    const { replay, behind } = match.state.get();
-    const key = replay || behind === "replay" ? history.state.get().opened : null;
+    const key = match.lookingBack ? history.state.get().opened : null;
     if (key === named) return;
     named = key;
     const url = new URL(location.href);
@@ -120,7 +119,7 @@ function clearReviewOnNewMatch({ match, review }: AppHandles): void {
   match.state.subscribe(() => {
     if (match.session === session) return;
     session = match.session;
-    // A turn of a match that is over, or another line of it, and the way back also change the session; the review stays.
+    // Another line of a match that is over, and the way back, also change the session; the review stays.
     const { played } = match;
     if (played && !match.state.get().behind) review.clearUnlessAbout(played.id);
   });

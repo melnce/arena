@@ -462,12 +462,13 @@ export function goTo(s: Session, at: number): boolean {
   return s.actions.length !== from;
 }
 
-/** The match as far as it stands, to be played on in another way while `s` stays as it is. */
+/** The match as far as it stands, to be played on in another way while `s` stays as it is. Until then redo knows how it went on. */
 export function branchOff(s: Session, change: Partial<SessionConfig>): Session {
   const branch = createSession({ ...s.cfg, ...change });
   branch.game.free();
   branch.game = s.game.clone();
   branch.past = s.past.map((step) => ({ ...step, before: step.before.clone() }));
+  branch.future = s.future.map((step) => ({ ...step, after: step.after.clone() }));
   branch.actions = s.actions.slice();
   branch.botSeq = s.botSeq;
   rebuildDerived(branch);

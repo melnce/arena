@@ -484,6 +484,13 @@ test.describe("on a tablet, from one point of a match", () => {
     expect(await tableHash(page)).toBe(hashes[yours.from]);
     await expect(page.locator(".turns")).toBeVisible();
 
+    // Taken over where the bot is to move, the bot goes on.
+    await button(page, "The bot’s turn 3").click();
+    await button(page, "Take over").click();
+    await page.waitForFunction(() => window.__arena2!.match.humanMayAct, null, { timeout: 60_000 });
+    await button(page, "Back to the match").click();
+    expect(await tableHash(page)).toBe(hashes[spans.find(({ seat, turn }) => seat === "b" && turn === 3)!.from]);
+
     // From the opening hands on, you may swap otherwise, but the bot's swap stays what it was, also when it is next.
     await button(page, "Match history").click();
     await lines(page).last().click();
@@ -502,6 +509,52 @@ test.describe("on a tablet, from one point of a match", () => {
     }
     await button(page, "Match history").click();
     expect(await inRecord(page)).toEqual(before);
+    expect(errors).toEqual([]);
+  });
+
+  test("a turn opened from the review can be played at once, and the way back leads to the review", async ({ page }) => {
+    const errors = await openTable(page);
+    const match = record(played(5), 10);
+    const { hashes, turns: spans } = positions(match);
+    await putAway(page, [match]);
+    await page.evaluate(() => {
+      window.__arena2!.quickReviews();
+      window.__arena2!.settings.change({ bot: "h0" });
+    });
+    await openHistory(page);
+    await lines(page).first().click();
+    await button(page, "Review my turns").click();
+    const row = page.locator(".review tbody tr", { has: page.locator("td:first-child", { hasText: /^Turn 2/ }) }).first();
+    await row.getByRole("button", { name: "Open" }).click({ timeout: 60_000 });
+
+    // It is your move, without another press.
+    const { from } = spans.find(({ seat, turn }) => seat === "a" && turn === 2)!;
+    await expect(page.locator(".review, .turns")).toHaveCount(0);
+    expect(await tableHash(page)).toBe(hashes[from]);
+    expect(await page.evaluate(() => window.__arena2!.match.humanMayAct)).toBe(true);
+    expect(new URL(page.url()).searchParams.get("match")).toBe(`${match.game_id}-${match.session_id}`);
+    // One step on is what was played then.
+    await button(page, "Redo").click();
+    expect(await at(page)).toBeGreaterThan(from);
+    expect(await tableHash(page)).toBe(hashes[await at(page)]);
+    await button(page, "Undo").click();
+    // You pass, and the bot plays its turn by itself.
+    await page.locator(".dial-button").click();
+    await page.waitForFunction(() => window.__arena2!.match.humanMayAct, null, { timeout: 60_000 });
+    const { turn, active } = await page.evaluate(() => window.__arena2!.full()!);
+    expect([turn, active]).toEqual([3, "a"]);
+
+    await button(page, "Back to review").click();
+    await expect(page.locator('.review tr[aria-current="true"] td:first-child')).toHaveText(/^Turn 2/);
+    await button(page, "Close").click();
+    await expect(page.locator(".turns")).toBeVisible();
+    expect(await tableHash(page)).toBe(hashes[from]);
+    // From there on "Take over" leads back to the match itself.
+    await button(page, "Take over").click();
+    await button(page, "Back to the match").click();
+    await expect(page.locator(".review")).toHaveCount(0);
+    await button(page, "Match history").click();
+    expect((await inRecord(page)).map(({ capture }) => capture.actions)).toEqual([match.actions]);
     expect(errors).toEqual([]);
   });
 
@@ -560,11 +613,17 @@ test.describe("on a tablet, from one point of a match", () => {
     await expect.poll(() => sent().length).toBe(1);
     expect(sent()[0]).toMatchObject({ session_id: old.session_id, actions: old.actions });
 
-    // One of its turns is where the match goes, and what cost much is marked on the line.
+    // One of its turns is where it is played on, by the same rules, and where the match is afterwards. What cost much
+    // is marked on the line.
     const row = page.locator(".review tbody tr", { has: page.locator("td:first-child", { hasText: /^Turn 3/ }) }).first();
     await row.getByRole("button", { name: "Open" }).click();
     await expect(page.locator(".review")).toHaveCount(0);
-    expect(await at(page)).toBe(spans.find(({ seat, turn }) => seat === "a" && turn === 3)!.from);
+    const { from } = spans.find(({ seat, turn }) => seat === "a" && turn === 3)!;
+    expect(await at(page)).toBe(from);
+    expect(await page.evaluate(() => window.__arena2!.match.session!.cfg.boundaryDeaths)).toBe("as_recorded");
+    await button(page, "Back to review").click();
+    await button(page, "Close").click();
+    expect(await tableHash(page)).toBe(hashes[from]);
     const costly = await page.locator(".turn[data-costly]").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
     expect(costly.length).toBeGreaterThan(0);
 

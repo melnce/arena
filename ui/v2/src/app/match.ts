@@ -109,7 +109,7 @@ export type MatchState = {
   checkpoint: { turn: number; rerolls: number } | null;
   /** A match that is over and is looked through again. */
   replay: { turns: TurnSpan[]; cutShort: boolean } | null;
-  /** What is on the table came out of a match that is over, and which waits for `backToMatch`. */
+  /** Another line of a match that is over is on the table. The match waits for `backToMatch`, and this is where that leads. */
   behind: "review" | "replay" | null;
   /** Bumped on every change, including ones inside the session object. */
   revision: number;
@@ -134,7 +134,7 @@ export class Match {
   onError: (message: string) => void = () => {};
   audience: Audience = { beat: () => wait(0), caughtUp: () => wait(0) };
 
-  /** The match that is over, behind a turn of it that is played again or another line that is tried. */
+  /** The match that is over, behind another line of it. */
   private waiting: Session | null = null;
   /** The match that is looked through. */
   private replayed: Played | null = null;
@@ -178,6 +178,11 @@ export class Match {
     if (session?.cfg.mode === "replay") return this.replayed;
     if (session?.cfg.mode !== "vs-bot") return null;
     return { id: captureSessionId(), cfg: session.cfg, actions: session.actions.slice() };
+  }
+
+  /** A match is looked through, or it waits behind another line of it. */
+  get lookingBack(): boolean {
+    return (this.waiting ?? this.session)?.cfg.mode === "replay";
   }
 
   // --- starting -----------------------------------------------------------
@@ -254,21 +259,18 @@ export class Match {
     return warning ?? null;
   }
 
-  /** Puts one turn of the finished match on the table. */
-  replayTurn(log: PositionLog): string | null {
-    const { session, warning } = replayPosition(log);
-    this.adopt(session, this.waiting ?? this.session);
-    return warning ?? null;
-  }
-
   /** Puts a match that is over on the table to look through it, from the opening hands on. */
   replay(played: Played): void {
-    const hideBotHand = !this.settings.get().replayBotHand;
-    const session = replaySession({ ...played.cfg, hideBotHand }, played.actions);
+    const session = this.fromTheStart(played);
     this.keepUnfinished();
     this.replayed = played;
     this.adopt(session);
     this.readLog(session);
+  }
+
+  private fromTheStart({ cfg, actions }: Played): Session {
+    const hideBotHand = !this.settings.get().replayBotHand;
+    return replaySession({ ...cfg, hideBotHand }, actions);
   }
 
   /** To read the log of a whole match takes a while. It is done in small bits, so that the first leap does not wait for it. */
@@ -278,14 +280,32 @@ export class Match {
     if (!readAhead(session, () => performance.now() < end)) setTimeout(() => this.readLog(session), 10);
   }
 
-  /** Plays on from here in another way, against the bot of the settings. What was played waits behind it. */
+  /** While a match is looked through: plays on from here in another way. */
   takeOver(): void {
-    const match = this.session;
-    if (match?.cfg.mode !== "replay") return;
+    const { session } = this;
+    if (session?.cfg.mode === "replay") this.playOn(session, "replay");
+  }
+
+  /** The same out of the review, from the decision that begins after this many steps. */
+  playAgain(at: number): void {
+    const { session, played } = this;
+    if (!session || !played) return;
+    if (session.cfg.mode === "replay") {
+      this.goTo(at);
+      return this.playOn(session, "review");
+    }
+    const again = this.fromTheStart(played);
+    goTo(again, at);
+    this.playOn(again, "review");
+    disposeSession(again);
+  }
+
+  /** Against the bot of the settings, and not recorded. The match that is over waits behind it. */
+  private playOn(from: Session, behind: MatchState["behind"]): void {
     const { bot } = this.settings.get();
-    const branch = branchOff(match, { mode: "vs-bot", policyA: bot, policyB: bot, unrecorded: true });
+    const branch = branchOff(from, { mode: "vs-bot", policyA: bot, policyB: bot, unrecorded: true });
     this.callBot(branch.cfg);
-    this.adopt(branch, match);
+    this.adopt(branch, this.session, behind);
     this.swapAsPlayed(branch);
     void this.runBots();
   }
@@ -299,7 +319,7 @@ export class Match {
     this.refresh();
   }
 
-  /** From a turn or a line of it back to the match that is over, as it was left. */
+  /** From another line of it back to the match that is over, as it was left. */
   backToMatch(): void {
     if (this.waiting) this.adopt(this.waiting);
   }
@@ -316,7 +336,7 @@ export class Match {
   }
 
   /** Changes what is on the table. `waiting` stays open behind it; everything else is closed. */
-  private adopt(session: Session | null, waiting: Session | null = null): void {
+  private adopt(session: Session | null, waiting: Session | null = null, behind: MatchState["behind"] = null): void {
     const before = [this.session, this.waiting];
     this.waiting = waiting;
     this.botLoop = null;
@@ -333,7 +353,7 @@ export class Match {
         session?.cfg.mode === "replay"
           ? { turns: turnsOf(everyStep(session)), cutShort: !!this.replayed!.cutShort }
           : null,
-      behind: waiting && (waiting.cfg.mode === "replay" ? "replay" : "review"),
+      behind,
       decks: session && {
         a: describeCards(session.cfg.deckAId, session.cfg.deckA),
         b: describeCards(session.cfg.deckBId, session.cfg.deckB),
