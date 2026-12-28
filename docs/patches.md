@@ -63,12 +63,15 @@ No authored card-file edits for the Gears; no `oracle/cards-as-recorded/` entry 
 ## Procedure for the next patch
 
 1. `node tools/fetch-official.mjs` — diff committed `cards/official/catalog.json`; stop if more than expected cards changed.
-2. `node tools/apply-official-catalog.mjs` — only touched card files should change.
-3. Hand-author changed printed text / modes the catalog tool cannot infer.
-4. Update tests (grep card ids in `engine/tests/` and `ui/tests/`).
-5. Add or extend `oracle/cards-as-recorded/` for any card present in committed traces.
+2. Put the patch on top of this file and of `cards/official/patches.json`: the `day` the game got it, `set` and
+   `name` if it brought a card set, and as `catalog` the word `node tools/validate.mjs` asks for. That check fails
+   until the patch is there. From then on the match history counts from this patch and every match is recorded with it.
+3. `node tools/apply-official-catalog.mjs` — only touched card files should change.
+4. Hand-author changed printed text / modes the catalog tool cannot infer.
+5. Update tests (grep card ids in `engine/tests/` and `ui/tests/`).
+6. Add or extend `oracle/cards-as-recorded/` for any card present in committed traces.
    Never overwrite an existing file there — it holds the version from when traces and
    fixtures were recorded. A card patched twice keeps its first, recording-time version.
-6. Recorded fixtures (tkill / tkroll / hbcheck and any future replay fixture) load
+7. Recorded fixtures (tkill / tkroll / hbcheck and any future replay fixture) load
    `load_recorded_db`. A fixture recorded after a patch must not.
-7. Re-pin only where a game or fixture containing a patched card changes outcome; document each row in the PR.
+8. Re-pin only where a game or fixture containing a patched card changes outcome; document each row in the PR.

@@ -33,6 +33,10 @@
 
 /* The match history on an upright phone: how a match went above its two decks. */
 @media (max-width: 600px) {
+  .history-patch {
+    order: 1;
+    flex-basis: 100%;
+  }
   .past {
     grid-template-columns: 1fr 1fr;
     padding-bottom: 8px;

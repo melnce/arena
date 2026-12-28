@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { Game } from "../pkg/arena_wasm.js";
 import { canonicalDeckJson, type GameCapture } from "../src/captures.ts";
+import { LATEST } from "../src/patches.ts";
 import { humanTurnsFromLog, reviewTurn, type Decision } from "../src/review-driver.ts";
 import { QUICK_REVIEW } from "../src/review-spec.ts";
 import type { LogStep, PlayerId, PositionLog } from "../src/types.ts";
@@ -19,7 +20,7 @@ const turns = (page: Page) => page.locator(".turn");
 const at = (page: Page) => page.evaluate(() => window.__arena2?.match.state.get().played.length ?? -1);
 const cards = (id: string) => JSON.parse(deck(id)) as Record<string, number>;
 
-/** A match in the game record, you on side a. */
+/** A match in the game record, you on side a, on the latest patch. */
 function record(match: Partial<GameCapture> & Pick<GameCapture, "seed" | "deckA" | "deckB" | "actions">, n = 1): GameCapture {
   const created = match.created ?? new Date(2026, 11, 20, 12, n).toISOString();
   const first = match.first ?? "a";
@@ -27,6 +28,7 @@ function record(match: Partial<GameCapture> & Pick<GameCapture, "seed" | "deckA"
   return {
     v: 1,
     game_id: `${match.seed}-${createHash("sha1").update(cards).digest("hex").slice(0, 8)}`,
+    patch: LATEST.day,
     first,
     policy: "h0",
     strong: "h0:strong",
@@ -128,9 +130,10 @@ const playOut = (page: Page, policy: string) =>
     }
   }, policy);
 
-async function openHistory(page: Page): Promise<void> {
+async function openHistory(page: Page, count?: number): Promise<void> {
   await button(page, "Match history").click();
-  await expect(lines(page).first()).toBeVisible();
+  if (count == null) await expect(lines(page).first()).toBeVisible();
+  else await expect(lines(page)).toHaveCount(count);
 }
 
 test.describe("on a tablet", () => {
@@ -177,6 +180,80 @@ test.describe("on a tablet", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(button(page, "Start match")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("the list and its score are those of the latest patch, and earlier matches are there when asked for", async ({ page }) => {
+    await page.clock.setFixedTime("2027-01-10T12:00:00.000Z");
+    const errors = await openTable(page);
+    const [won, lost] = [played(1), played(2, "meta-abyss-midrange", "wgp-forest-combo")];
+    won.winner = "a";
+    lost.winner = "b";
+    // Until the record named the patch, the time did.
+    const before = (created: string) => ({ created, patch: undefined });
+    const earlier = [
+      record({ ...won, ...before("2026-12-26T15:24:00.000Z") }, 1),
+      record({ ...lost, ...before("2026-12-24T10:33:00.000Z") }, 2),
+      record({ ...lost, ...before("2026-12-24T10:32:00.000Z") }, 3),
+      record({ ...lost, ...before("2026-10-12T20:00:00.000Z") }, 4),
+    ];
+    const now = [
+      record({ ...won, created: "2027-01-09T10:00:00.000Z" }, 5),
+      record({ ...won, created: "2027-01-09T11:00:00.000Z" }, 6),
+      record({ ...lost, created: "2027-01-09T12:00:00.000Z" }, 7),
+      // Played on a newer page than this one, with cards it does not know.
+      record({ ...lost, created: "2027-01-09T13:00:00.000Z", patch: "2999-01-01" }, 8),
+      // Played on a page that was still open from before the patch.
+      record({ ...lost, created: "2027-01-09T14:00:00.000Z", patch: "2026-11-26" }, 9),
+    ];
+    const patch = page.getByLabel("Patch");
+    const score = page.locator(".history-head p");
+    const name = LATEST.set ? `Set ${LATEST.set}: ${LATEST.name}` : /^Patch of/;
+
+    await putAway(page, earlier);
+    await openHistory(page, 0);
+    await expect(page.locator(".history-days")).toHaveText("No match on this patch yet. The earlier ones are in the list above.");
+    await expect(patch.locator("option:checked")).toHaveText(/ \(0\)$/);
+    await expect(score).toHaveText("");
+    await page.keyboard.press("Escape");
+
+    await putAway(page, now);
+    await openHistory(page, 4);
+    await expect(score).toHaveText("You won 2 of 4, 50 %");
+    await expect(patch.locator("option:checked")).toContainText(name);
+    const [, ...others] = await patch.locator("option").allTextContents();
+    expect(others).toEqual(["Patch of 26 November 2026 (3)", "Set 10: Deicide in Nacreheim (1)", "Patch of 29 September 2026 (1)", "All patches (9)"]);
+
+    // A deck is still looked for on the other patch, if it was played there.
+    await expect(page.getByLabel("Your deck").locator("option")).toHaveText(["Any deck", "Midrange Abyss (2)", "Pirate Sword (2)"]);
+    await page.getByLabel("Your deck").selectOption({ label: "Pirate Sword (2)" });
+    await expect(score).toHaveText("You won 2 of 2, 100 %");
+    await patch.selectOption({ label: "Patch of 26 November 2026 (3)" });
+    await expect(page.getByLabel("Your deck")).toHaveValue("Pirate Sword");
+    await expect(score).toHaveText("You won 1 of 1, 100 %");
+    await patch.selectOption({ label: "Set 10: Deicide in Nacreheim (1)" });
+    await expect(page.getByLabel("Your deck")).toHaveValue("");
+    await expect(score).toHaveText("You won 0 of 1, 0 %");
+    await patch.selectOption({ label: "All patches (9)" });
+    await expect(lines(page)).toHaveCount(9);
+    await expect(score).toHaveText("You won 3 of 9, 33 %");
+
+    // It stays so while the page is open, and begins with the latest again after that.
+    await lines(page).last().click();
+    await openHistory(page, 9);
+    await expect(lines(page).last()).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await openHistory(page, 4);
+    expect((await inRecord(page)).length).toBe(9);
+
+    // Nothing to choose while there is only one patch.
+    await page.evaluate(() => indexedDB.deleteDatabase("arena-captures"));
+    await page.reload();
+    await openTable(page);
+    await putAway(page, now.slice(0, 4));
+    await openHistory(page, 4);
+    await expect(patch).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -618,9 +695,10 @@ for (const open of [true, false]) {
 
 test("on every screen the list keeps to its lines", async ({ page }) => {
   await openTable(page);
-  const lost = { ...played(1, "s11-portal-puppet-artifact", "s11bot-portal-extinction"), winner: "b" as const };
+  const lost = { ...played(1, "s11-portal-puppet-artifact", "s11bot-portal-extinction"), winner: "b" as const, patch: "2026-10-28" };
   await putAway(page, Array.from({ length: 70 }, (_, n) => record(n % 2 ? lost : { ...lost, final: false }, n)));
-  await openHistory(page);
+  await openHistory(page, 0);
+  await page.getByLabel("Patch").selectOption({ label: "Set 10: Deicide in Nacreheim (70)" });
   for (const [width, height] of SCREENS) {
     await page.setViewportSize({ width, height });
     const faults = await page.evaluate(() => {
@@ -630,7 +708,10 @@ test("on every screen the list keeps to its lines", async ({ page }) => {
         if (a.left < b.left - 1 || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1) out.push(`${el.className || el.textContent} sticks out`);
       };
       const list = document.querySelector(".history-days")!;
-      for (const el of document.querySelectorAll(".history-head *, .history-filters :is(span, select, button), .dialog-actions .button")) inside(el, document.querySelector(".history")!);
+      for (const el of document.querySelectorAll(".history-head :not(option), .history-filters :is(span, select, button), .dialog-actions .button")) inside(el, document.querySelector(".history")!);
+      const [heading, patch, score] = ["h2", "select", "p"].map((el) => document.querySelector(`.history-head ${el}`)!.getBoundingClientRect());
+      const besideHeading = innerWidth > 600 ? [patch!, score!] : [score!];
+      if (besideHeading.some((el) => el.top > heading!.bottom)) out.push("the heading takes one line more");
       if (list.clientHeight < innerHeight * 0.4) out.push("the list is too low");
       if (list.scrollWidth > list.clientWidth) out.push("the list is too wide");
       for (const line of [...document.querySelectorAll(".past")].slice(0, 4)) {

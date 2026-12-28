@@ -148,6 +148,10 @@ first, with a score for the decks you choose. With the upload key it also brings
 (`docs/captures.md`). A tap puts a match on the table, from the opening hands on. "Watch replay" in the result does
 that with the match just over.
 
+The list, the decks to choose from and the score are those of the latest balance patch. The choice beside the heading
+has the earlier ones and all of them together. A new patch in `cards/official/patches.json` is all it takes to begin
+again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it that none is left out.
+
 - **A replay is a session** (mode `replay`, `replaySession` in `ui/src/session.ts`). Each step is played once when
   the match is opened and then waits on Redo, so the way through it is Undo and Redo, however long it was. Its log
   is read in small bits right after that (`readAhead` in `model/log.ts`), so that the first leap is as quick as the

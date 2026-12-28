@@ -11,7 +11,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0 1em;
+  gap: 0 calc(1.6 * var(--u));
 }
 .history-head p {
   font-size: var(--text-l);
@@ -24,6 +24,14 @@
 }
 .history-head b {
   color: var(--brass-bright);
+}
+/* The score is that of the patch beside the heading. */
+.history-patch {
+  flex: 1 1 130px;
+  min-width: 0;
+  max-width: max-content;
+  margin-right: auto;
+  text-overflow: ellipsis;
 }
 .history-filters {
   display: flex;

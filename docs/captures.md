@@ -34,7 +34,9 @@ Browser captures add `source: "browser"`, `session_id`, `bot_meta` (per bot ply:
 returned a root value. Other fields align with the local server: `policy`,
 `strong` (the UI build’s `__SERVED_STRONG__`), `engine`, `humanSide`, `winner`,
 `final`, timestamps, and the action log. Since 28 December 2026 there are also `deckAId` and `deckBId`, the ids of
-the lists in the deck menu.
+the lists in the deck menu, and `patch`, the day of the balance patch whose cards it was played with
+(`cards/official/patches.json`). Matches from before that go by `created` and by `here` in that file, when the arena
+got the patch.
 
 The device keeps the latest 3,000 matches. They are also the match history of the client (`docs/ui-v2.md`). A line
 that is tried out from a match of the history is not a match and is not recorded.
