@@ -1187,3 +1187,7 @@ Quick-bot endpts table (engine format version 1, `kind` `endpts`). The `h0-quick
 sha256 `a917c053657b1a1ec319fb7de8bdf0ec922233a7a748c3bb0f3bf4f0ba0af123`
 
 Reach it with `endpts=h0-endpts-quick-v6`. Named by the built-in `h0-quick-v8` bot since brief X47.
+
+# `h0-quick-v9`
+
+The built-in `h0-quick-v9` bot is [`h0-quick-v8`](#h0-policy-v3) with `psync=2`: the dice of its drawn turns (`pnet=h0-policy-v3`) are named by the action, one roll a turn, so like positions get like turns. `h0-quick-v8` stays. Served Full strength and Max use `roundbot=h0-quick-v9` since brief X49; `planbot` stays `h0-quick-v8`.

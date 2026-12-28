@@ -2865,7 +2865,7 @@ fn begin_turn(state: &mut State, who: PlayerId, events: &mut Vec<Event>) -> Resu
         p.turns_taken
     };
     state.turn = turn;
-    state.rng.next_turn(turn as u32, who == PlayerId::B);
+    state.rng.next_turn(turn, who == PlayerId::B);
     events.push(Event::TurnStart { player: who, turn });
     Ok(())
 }

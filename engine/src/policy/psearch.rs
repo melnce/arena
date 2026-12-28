@@ -695,3 +695,98 @@ fn sample_weighted(rng: &mut Xoshiro256ss, w: &[f32]) -> usize {
     }
     w.len() - 1
 }
+
+#[cfg(test)]
+mod named_pick_tests {
+    use super::{sample_weighted, Roll};
+    use crate::policy::mix_seed;
+    use crate::rng::Xoshiro256ss;
+
+    fn chi2(obs: &[u64], n: u64, p: &[f64]) -> f64 {
+        obs.iter()
+            .zip(p)
+            .map(|(&o, &pi)| {
+                let e = n as f64 * pi;
+                if e <= 0.0 {
+                    0.0
+                } else {
+                    let d = o as f64 - e;
+                    d * d / e
+                }
+            })
+            .sum()
+    }
+
+    fn sample_named(weights: &[f32], n: u64) -> Vec<u64> {
+        let keys: Vec<u64> = (0..weights.len() as u64).collect();
+        let mut counts = vec![0u64; weights.len()];
+        for i in 0..n {
+            let mut roll = Roll::Named(mix_seed(0x51E, i));
+            let j = roll.pick(weights, &keys, 0, true);
+            counts[j] += 1;
+        }
+        counts
+    }
+
+    fn sample_stream(weights: &[f32], n: u64) -> Vec<u64> {
+        let mut counts = vec![0u64; weights.len()];
+        for i in 0..n {
+            let mut rng = Xoshiro256ss::from_seed(i.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            let j = sample_weighted(&mut rng, weights);
+            counts[j] += 1;
+        }
+        counts
+    }
+
+    #[test]
+    fn named_pick_matches_sample_weighted_distribution() {
+        let n = 20_000u64;
+        let cases: [(&[f32], Vec<f64>); 3] = [
+            (&[1.0, 1.0, 1.0], vec![1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]),
+            (&[4.0, 1.0, 1.0], vec![4.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0]),
+            (&[1.0, 0.0, 2.0], vec![1.0 / 3.0, 0.0, 2.0 / 3.0]),
+        ];
+        for (w, p) in cases {
+            let named = sample_named(w, n);
+            let stream = sample_stream(w, n);
+            assert_eq!(
+                named[1] == 0,
+                w[1] == 0.0,
+                "zero weight {w:?} named={named:?}"
+            );
+            assert_eq!(
+                stream[1] == 0,
+                w[1] == 0.0,
+                "zero weight {w:?} stream={stream:?}"
+            );
+            let p_live: Vec<f64> = p
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| w[*i] > 0.0)
+                .map(|(_, &x)| x)
+                .collect();
+            let named_live: Vec<u64> = named
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| w[*i] > 0.0)
+                .map(|(_, &c)| c)
+                .collect();
+            let stream_live: Vec<u64> = stream
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| w[*i] > 0.0)
+                .map(|(_, &c)| c)
+                .collect();
+            let c_named = chi2(&named_live, n, &p_live);
+            let c_stream = chi2(&stream_live, n, &p_live);
+            assert!(
+                c_named < 20.0,
+                "named chi2={c_named} counts={named:?} weights={w:?}"
+            );
+            assert!(
+                c_stream < 20.0,
+                "stream chi2={c_stream} counts={stream:?} weights={w:?}"
+            );
+        }
+    }
+}

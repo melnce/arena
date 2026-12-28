@@ -818,14 +818,17 @@ fn merge_equivalent_plans(
     origin: &State,
     me: PlayerId,
     plan_seed: u64,
-    cands: Vec<Cand>,
+    mut cands: Vec<Cand>,
 ) -> (Vec<Cand>, u32) {
-    if cands.len() < 2 {
+    if cands.len() < 2 && !h.trim {
         return (cands, 0);
     }
     let worlds: Vec<State> = (0..MERGE_WORLDS)
         .map(|w| deal_plan_world(h, origin, me, plan_seed, w, None, false, None, None))
         .collect();
+    for c in &mut cands {
+        trim_plan(h, db, &worlds, me, &mut c.actions);
+    }
     let keys: Vec<[u64; MERGE_WORLDS as usize]> = cands
         .iter()
         .map(|c| cand_end_key(h, db, &worlds, me, &c.actions))
@@ -1223,6 +1226,24 @@ fn cand_end_key(
     hs
 }
 
+/// `trim`: a line loses an extra play point that it does not spend (the position after the turn is
+/// the same without it in every look world).
+fn trim_plan(h: &H0, db: &CardDb, worlds: &[State], me: PlayerId, actions: &mut Vec<Action>) {
+    if !h.trim || !actions.contains(&Action::BonusPp) {
+        return;
+    }
+    let bare: Vec<Action> = actions
+        .iter()
+        .filter(|a| !matches!(a, Action::BonusPp))
+        .cloned()
+        .collect();
+    if !bare.is_empty()
+        && cand_end_key(h, db, worlds, me, &bare) == cand_end_key(h, db, worlds, me, actions)
+    {
+        *actions = bare;
+    }
+}
+
 fn drop_known_ends(
     h: &H0,
     db: &CardDb,
@@ -1240,7 +1261,8 @@ fn drop_known_ends(
         known.insert(cand_end_key(h, db, &worlds, me, &c.actions));
     }
     let mut keep = Vec::new();
-    for c in incoming {
+    for mut c in incoming {
+        trim_plan(h, db, &worlds, me, &mut c.actions);
         let k = cand_end_key(h, db, &worlds, me, &c.actions);
         if known.contains(&k) {
             continue;

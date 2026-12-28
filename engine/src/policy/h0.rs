@@ -1802,6 +1802,8 @@ pub struct H0 {
     /// `lostrace=1`: a position in which the search sees only lost lines still gets its other lines,
     /// the look and the race.
     pub lostrace: bool,
+    /// `trim=1`: lines lose an extra play point that they switch on but do not spend.
+    pub trim: bool,
     /// `rsync=1`: in every dealt world of the race both decks have a fixed order and all other rolls
     /// start afresh with every turn, so that the lines that are compared draw the same cards.
     pub rsync: bool,
@@ -2027,6 +2029,7 @@ impl Default for H0 {
             planpoln: 6,
             planpolk: 32,
             lostrace: false,
+            trim: false,
             rsync: false,
             psync: 0,
             planvar: 0,
