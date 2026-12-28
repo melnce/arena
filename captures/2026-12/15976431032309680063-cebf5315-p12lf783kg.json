@@ -1075,7 +1075,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
-  "created": "2026-12-28T00:22:12.588Z",
+  "created": "2026-12-28T00:22:51.061Z",
   "total": 8,
   "better": [
    0
@@ -1679,6 +1679,199 @@
      "Hark to the Night Song: Play",
      "Divine Evidence: Play",
      "Gremory, Doom Dispeller: Play",
+     "Divine Evidence: Engage"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 77,
+    "after": null,
+    "cost": 0.04757364418270798,
+    "error": 0.011003385257538743,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "90001210"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11002110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 4
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 4
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11054120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 4
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 4
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 2
+      }
+     }
+    ],
+    "human_luck": 1,
+    "bot_luck": 2,
+    "human_text": [
+     "Divine Evidence: Play",
+     "Divine Evidence: Engage",
+     "Dynames, Angel of Piety: Play → Daria, Polar Ascension",
+     "Bladebound: Play → Daria, Polar Ascension",
+     "Dynames, Angel of Piety: Super-evolve → Meowskers, Roly-Poly Mk II & Djeana",
+     "Gremory, Doom Dispeller: Play",
+     "Dynames, Angel of Piety: Attack → Phylene, Cleansing Revenant"
+    ],
+    "bot_text": [
+     "Divine Evidence: Play",
+     "Extra play point",
+     "Divine Evidence: Engage",
+     "Bladebound: Play → Daria, Polar Ascension",
+     "Dynames, Angel of Piety: Play → Daria, Polar Ascension",
+     "Bat: Play",
+     "Bat: Super-evolve",
+     "Bat: Attack → Phylene, Cleansing Revenant",
+     "Divine Evidence: Play",
      "Divine Evidence: Engage"
     ]
    }
