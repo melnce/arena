@@ -5,6 +5,15 @@
 
 use wasm_bindgen::prelude::*;
 
+#[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
+compile_error!("fastalloc requires a single-threaded WASM build (no target_feature = \"atomics\")");
+
+#[cfg(any(target_arch = "wasm32", test))]
+mod fastalloc;
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static ALLOC: fastalloc::FastAlloc = fastalloc::FastAlloc::new();
+
 mod bestof;
 mod bundle;
 mod inner;
