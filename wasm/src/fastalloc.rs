@@ -1,5 +1,5 @@
 //! Global allocator for the browser WASM build: size-class free lists (16-byte steps
-//! up to 4 KiB) over a bump arena backed by the system allocator. Each instance is
+//! up to 1 KiB) over a bump arena backed by the system allocator. Each instance is
 //! single-threaded (no `atomics`); see the `compile_error!` in `lib.rs`.
 
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -13,6 +13,8 @@ const CHUNK: usize = 1 << 16;
 pub struct FastAlloc {
     free: UnsafeCell<[*mut u8; CLASSES]>,
     bump: UnsafeCell<(usize, usize)>,
+    #[cfg(test)]
+    refills: std::cell::Cell<usize>,
 }
 
 // SAFETY: WASM instances are single-threaded; this is not valid with `target_feature = "atomics"`.
@@ -23,6 +25,8 @@ impl FastAlloc {
         Self {
             free: UnsafeCell::new([core::ptr::null_mut(); CLASSES]),
             bump: UnsafeCell::new((0, 0)),
+            #[cfg(test)]
+            refills: std::cell::Cell::new(0),
         }
     }
 
@@ -30,7 +34,7 @@ impl FastAlloc {
     #[inline(never)]
     unsafe fn refill(&self, size: usize) -> *mut u8 {
         #[cfg(test)]
-        REFILL_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.refills.set(self.refills.get() + 1);
 
         let b = &mut *self.bump.get();
         let p = System.alloc(Layout::from_size_align_unchecked(CHUNK, STEP));
@@ -99,9 +103,6 @@ unsafe impl GlobalAlloc for FastAlloc {
 }
 
 #[cfg(test)]
-static REFILL_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use std::alloc::GlobalAlloc;
@@ -133,166 +134,165 @@ mod tests {
         }
     }
 
-  struct Rng(u64);
+    struct Rng(u64);
 
-  impl Rng {
-      fn new(seed: u64) -> Self {
-          Self(seed)
-      }
+    impl Rng {
+        fn new(seed: u64) -> Self {
+            Self(seed)
+        }
 
-      fn next_u32(&mut self) -> u32 {
-          // LCG
-          self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1);
-          (self.0 >> 32) as u32
-      }
+        fn next_u32(&mut self) -> u32 {
+            // LCG
+            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1);
+            (self.0 >> 32) as u32
+        }
 
-      fn usize(&mut self, max_exclusive: usize) -> usize {
-          if max_exclusive <= 1 {
-              return 0;
-          }
-          (self.next_u32() as usize) % max_exclusive
-      }
-  }
+        fn usize(&mut self, max_exclusive: usize) -> usize {
+            if max_exclusive <= 1 {
+                return 0;
+            }
+            (self.next_u32() as usize) % max_exclusive
+        }
+    }
 
-  const ALIGNS: [usize; 5] = [1, 4, 8, 16, 64];
+    const ALIGNS: [usize; 5] = [1, 4, 8, 16, 64];
 
-  fn biased_size(rng: &mut Rng) -> usize {
-      if rng.next_u32() % 8 == 0 {
-          const EDGE: [usize; 5] = [16, 17, 1008, 1024, 1025];
-          EDGE[rng.usize(EDGE.len())]
-      } else {
-          1 + rng.usize(5000)
-      }
-  }
+    fn biased_size(rng: &mut Rng) -> usize {
+        if rng.next_u32() % 8 == 0 {
+            const EDGE: [usize; 5] = [16, 17, 1008, 1024, 1025];
+            EDGE[rng.usize(EDGE.len())]
+        } else {
+            1 + rng.usize(5000)
+        }
+    }
 
-  fn layout_for(size: usize, align: usize) -> Layout {
-      let align = align.max(1);
-      let padded = (size + align - 1) & !(align - 1);
-      Layout::from_size_align(padded.max(align), align).expect("valid layout")
-  }
+    fn layout_for(size: usize, align: usize) -> Layout {
+        let align = align.max(1);
+        let padded = (size + align - 1) & !(align - 1);
+        Layout::from_size_align(padded.max(align), align).expect("valid layout")
+    }
 
-  #[test]
-  fn random_alloc_stress() {
-      let alloc = FastAlloc::new();
-      let mut rng = Rng::new(0xfa57_a110c_2026);
-      let mut live: Vec<Live> = Vec::new();
-      let mut next_tag: u32 = 1;
+    #[test]
+    fn random_alloc_stress() {
+        let alloc = FastAlloc::new();
+        let mut rng = Rng::new(0xfa57_a110c_2026);
+        let mut live: Vec<Live> = Vec::new();
+        let mut next_tag: u32 = 1;
 
-      for step in 0..200_000 {
-          let op = rng.usize(100);
-          if op < 40 && live.len() < 3000 {
-              // alloc
-              let size = biased_size(&mut rng);
-              let align = ALIGNS[rng.usize(ALIGNS.len())];
-              let layout = layout_for(size, align);
-              let ptr = unsafe { GlobalAlloc::alloc(&alloc, layout) };
-              assert!(!ptr.is_null(), "alloc failed step={} size={}", step, size);
-              let block = Live {
-                  ptr,
-                  layout,
-                  tag: next_tag,
-              };
-              next_tag += 1;
-              unsafe {
-                  block.check_aligned();
-                  block.write_pattern();
-              }
-              live.push(block);
-          } else if op < 75 && !live.is_empty() {
-              // realloc
-              let i = rng.usize(live.len());
-              unsafe {
-                  live[i].check_pattern();
-              }
-              let old = live[i].layout;
-              let new_size = biased_size(&mut rng);
-              let new_layout = layout_for(new_size, old.align());
-              let old_ptr = live[i].ptr;
-              let copy_len = usize::min(old.size(), new_layout.size());
-              let saved = unsafe {
-                  std::slice::from_raw_parts(old_ptr, copy_len).to_vec()
-              };
-              let new_ptr =
-                  unsafe { GlobalAlloc::realloc(&alloc, old_ptr, old, new_layout.size()) };
-              assert!(!new_ptr.is_null());
-              let new_bytes = unsafe { std::slice::from_raw_parts(new_ptr, copy_len) };
-              assert_eq!(saved, new_bytes, "realloc lost data step={}", step);
-              live[i].ptr = new_ptr;
-              live[i].layout = new_layout;
-              unsafe {
-                  live[i].check_aligned();
-                  live[i].write_pattern();
-              }
-          } else if !live.is_empty() {
-              // dealloc
-              let i = rng.usize(live.len());
-              let block = live.swap_remove(i);
-              unsafe {
-                  block.check_pattern();
-                  GlobalAlloc::dealloc(&alloc, block.ptr, block.layout);
-              }
-          }
+        for step in 0..200_000 {
+            let op = rng.usize(100);
+            if op < 40 && live.len() < 3000 {
+                // alloc
+                let size = biased_size(&mut rng);
+                let align = ALIGNS[rng.usize(ALIGNS.len())];
+                let layout = layout_for(size, align);
+                let ptr = unsafe { GlobalAlloc::alloc(&alloc, layout) };
+                assert!(!ptr.is_null(), "alloc failed step={} size={}", step, size);
+                let block = Live {
+                    ptr,
+                    layout,
+                    tag: next_tag,
+                };
+                next_tag += 1;
+                unsafe {
+                    block.check_aligned();
+                    block.write_pattern();
+                }
+                live.push(block);
+            } else if op < 75 && !live.is_empty() {
+                // realloc
+                let i = rng.usize(live.len());
+                unsafe {
+                    live[i].check_pattern();
+                }
+                let old = live[i].layout;
+                let new_size = biased_size(&mut rng);
+                let new_layout = layout_for(new_size, old.align());
+                let old_ptr = live[i].ptr;
+                let copy_len = usize::min(old.size(), new_layout.size());
+                let saved = unsafe { std::slice::from_raw_parts(old_ptr, copy_len).to_vec() };
+                let new_ptr =
+                    unsafe { GlobalAlloc::realloc(&alloc, old_ptr, old, new_layout.size()) };
+                assert!(!new_ptr.is_null());
+                let new_bytes = unsafe { std::slice::from_raw_parts(new_ptr, copy_len) };
+                assert_eq!(saved, new_bytes, "realloc lost data step={}", step);
+                live[i].ptr = new_ptr;
+                live[i].layout = new_layout;
+                unsafe {
+                    live[i].check_aligned();
+                    live[i].write_pattern();
+                }
+            } else if !live.is_empty() {
+                // dealloc
+                let i = rng.usize(live.len());
+                let block = live.swap_remove(i);
+                unsafe {
+                    block.check_pattern();
+                    GlobalAlloc::dealloc(&alloc, block.ptr, block.layout);
+                }
+            }
 
-          // occasional overlap sanity on a sample of live blocks
-          if step % 500 == 0 {
-              for (a, b) in live.iter().enumerate() {
-                  unsafe {
-                      b.check_pattern();
-                      b.check_aligned();
-                  }
-                  for c in (a + 1)..live.len().min(a + 8) {
-                      let la = live[a].layout.size();
-                      let lb = live[c].layout.size();
-                      let pa = live[a].ptr as usize;
-                      let pb = live[c].ptr as usize;
-                      let overlap =
-                          pa < pb + lb && pb < pa + la;
-                      assert!(!overlap, "blocks {} and {} overlap", a, c);
-                  }
-              }
-          }
-      }
+            // occasional overlap sanity on a sample of live blocks
+            if step % 500 == 0 {
+                for (a, b) in live.iter().enumerate() {
+                    unsafe {
+                        b.check_pattern();
+                        b.check_aligned();
+                    }
+                    for c in (a + 1)..live.len().min(a + 8) {
+                        let la = live[a].layout.size();
+                        let lb = live[c].layout.size();
+                        let pa = live[a].ptr as usize;
+                        let pb = live[c].ptr as usize;
+                        let overlap = pa < pb + lb && pb < pa + la;
+                        assert!(!overlap, "blocks {} and {} overlap", a, c);
+                    }
+                }
+            }
+        }
 
-      for block in live {
-          unsafe {
-              block.check_pattern();
-              GlobalAlloc::dealloc(&alloc, block.ptr, block.layout);
-          }
-      }
-  }
+        for block in live {
+            unsafe {
+                block.check_pattern();
+                GlobalAlloc::dealloc(&alloc, block.ptr, block.layout);
+            }
+        }
+    }
 
-  #[test]
-  fn reuse_without_extra_chunks() {
-      REFILL_COUNT.store(0, std::sync::atomic::Ordering::Relaxed);
-      let alloc = FastAlloc::new();
-      let layout = Layout::from_size_align(200, 8).unwrap();
+    #[test]
+    fn reuse_without_extra_chunks() {
+        let alloc = FastAlloc::new();
+        let layout = Layout::from_size_align(200, 8).unwrap();
 
-      let mut ptrs: Vec<*mut u8> = Vec::with_capacity(1000);
-      for _ in 0..1000 {
-          let p = unsafe { GlobalAlloc::alloc(&alloc, layout) };
-          assert!(!p.is_null());
-          ptrs.push(p);
-      }
-      for p in ptrs.drain(..) {
-          unsafe { GlobalAlloc::dealloc(&alloc, p, layout) };
-      }
-      let after_one = REFILL_COUNT.load(std::sync::atomic::Ordering::Relaxed);
-      assert!(after_one >= 1, "first round should allocate at least one chunk");
+        let mut ptrs: Vec<*mut u8> = Vec::with_capacity(1000);
+        for _ in 0..1000 {
+            let p = unsafe { GlobalAlloc::alloc(&alloc, layout) };
+            assert!(!p.is_null());
+            ptrs.push(p);
+        }
+        for p in ptrs.drain(..) {
+            unsafe { GlobalAlloc::dealloc(&alloc, p, layout) };
+        }
+        let after_one = alloc.refills.get();
+        assert!(
+            after_one >= 1,
+            "first round should allocate at least one chunk"
+        );
 
-      for _round in 1..1000 {
-          for _ in 0..1000 {
-              let p = unsafe { GlobalAlloc::alloc(&alloc, layout) };
-              assert!(!p.is_null());
-              ptrs.push(p);
-          }
-          for p in ptrs.drain(..) {
-              unsafe { GlobalAlloc::dealloc(&alloc, p, layout) };
-          }
-      }
-      let after_all = REFILL_COUNT.load(std::sync::atomic::Ordering::Relaxed);
-      assert_eq!(
-          after_all, after_one,
-          "1000 reuse rounds should not grow bump arena past first round"
-      );
-  }
+        for _round in 1..1000 {
+            for _ in 0..1000 {
+                let p = unsafe { GlobalAlloc::alloc(&alloc, layout) };
+                assert!(!p.is_null());
+                ptrs.push(p);
+            }
+            for p in ptrs.drain(..) {
+                unsafe { GlobalAlloc::dealloc(&alloc, p, layout) };
+            }
+        }
+        let after_all = alloc.refills.get();
+        assert_eq!(
+            after_all, after_one,
+            "1000 reuse rounds should not grow bump arena past first round"
+        );
+    }
 }
