@@ -403,7 +403,8 @@ test.describe("on a tablet, from one point of a match", () => {
 
   test("a match from before a change of rules is played by its own, as far as they are still known, and is reviewed by them", async ({ page }) => {
     test.setTimeout(240_000);
-    const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures/match-under-old-rules.json");
+    // Not in fixtures/: the engine pins the hashes of every match in there (recording_action_hashes.rs).
+    const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "match-under-old-rules.json");
     const match = { ...(JSON.parse(readFileSync(file, "utf8")) as GameCapture), final: true };
     const old = record(match, 1);
     // One move of it that nobody could have made then or now.

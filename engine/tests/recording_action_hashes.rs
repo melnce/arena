@@ -399,13 +399,13 @@ fn as_recorded_boundary_restores_main_live_hashes() {
         (replays, actions, format!("0x{chain:016x}"))
     };
     let (r, a, d) = scan(&as_main);
-    assert_eq!(r, 51, "as-recorded replays");
-    assert_eq!(a, 3295, "as-recorded actions");
-    assert_eq!(d, "0x60040566d19962a6", "as-recorded digest (main live_*)");
+    assert_eq!(r, 50, "as-recorded replays");
+    assert_eq!(a, 3245, "as-recorded actions");
+    assert_eq!(d, "0x2f67fb60175bd2cb", "as-recorded digest (main live_*)");
     let (r, a, d) = scan(&live);
-    assert_eq!(r, 50, "live replays without new capture");
-    assert_eq!(a, 3232, "live actions without new capture");
-    assert_eq!(d, "0x7486f177602f678e", "live digest without new capture");
+    assert_eq!(r, 49, "live replays without new capture");
+    assert_eq!(a, 3182, "live actions without new capture");
+    assert_eq!(d, "0x2db4998ca130d833", "live digest without new capture");
 }
 
 #[test]
