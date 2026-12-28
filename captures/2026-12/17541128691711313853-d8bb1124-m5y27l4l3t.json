@@ -1272,7 +1272,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
-  "created": "2026-12-28T00:07:14.994Z",
+  "created": "2026-12-28T00:11:05.514Z",
   "total": 9,
   "better": [
    0
@@ -2062,6 +2062,1782 @@
      "Tico, Mysterian Spellcrafter: Attack → Gremory, Doom Dispeller",
      "Extra play point",
      "Mirage Strike: Play → Bat"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 56,
+    "after": 55,
+    "cost": 0,
+    "error": 0.014661776862693111,
+    "deals": 2048,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10833110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10631310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 2,
+    "bot_luck": 5,
+    "human_text": [
+     "Tico, Mysterian Spellcrafter: Play",
+     "Tico, Mysterian Spellcrafter: Super-evolve",
+     "Tico, Mysterian Spellcrafter: Attack → Gremory, Doom Dispeller",
+     "Onion Patch: Attack → Bat",
+     "Mysterian Missile: Play"
+    ],
+    "bot_text": [
+     "Advent of the Eld Crystals: Play",
+     "Extra play point",
+     "Mirage Strike: Play → Bat",
+     "Onion Patch: Attack → Gremory, Doom Dispeller",
+     "Crystalspawn: Attack → Gremory, Doom Dispeller",
+     "Crystalspawn: Attack → Bat"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 59,
+    "after": 58,
+    "cost": 0,
+    "error": 0.013833369375407207,
+    "deals": 2048,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 1,
+    "human_text": [
+     "Onion Patch: Attack → Bat",
+     "Mysterian Missile: Play"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Mysterian Missile: Play",
+     "Onion Patch: Attack → Bat",
+     "Mysterian Missile: Play"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 71,
+    "after": null,
+    "cost": 0.043293546738212195,
+    "error": 0.01494698876847748,
+    "deals": 2048,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10831110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10832110"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10834110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10834110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10631310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 8,
+    "human_text": [
+     "Mysterian Missile: Play",
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Cerberus, Festive Hellfire",
+     "Onion Patch: Attack → Cerberus, Festive Hellfire",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Extra play point",
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Mirage Strike: Play → Adahime, Anathema of Death",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader",
+     "Onion Patch: Attack → Adahime, Anathema of Death",
+     "Advent of the Eld Crystals: Play",
+     "Mirage Strike: Play → Cerberus, Festive Hellfire",
+     "Mysterian Missile: Play",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Daria, Polar Ascension: Play"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 72,
+    "after": 71,
+    "cost": 0.06291523536895752,
+    "error": 0.018682058557411486,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10831110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10832110"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10834110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10831110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10834110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 3,
+    "bot_luck": 6,
+    "human_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Cerberus, Festive Hellfire",
+     "Onion Patch: Attack → Cerberus, Festive Hellfire",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Extra play point",
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Mirage Strike: Play → Adahime, Anathema of Death",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader"
+    ],
+    "bot_text": [
+     "Meowskers, Roly-Poly Mk II & Djeana: Play → Cerberus, Festive Hellfire",
+     "Onion Patch: Attack → Cerberus, Festive Hellfire",
+     "Extra play point",
+     "Mirage Strike: Play → Adahime, Anathema of Death",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader",
+     "Daria, Polar Ascension: Play",
+     "Sammy & Marie, Flowers of Joy: Play"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 76,
+    "after": 75,
+    "cost": 0.35357729527689613,
+    "error": 0.06702616609764603,
+    "deals": 64,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10834110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10831110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10631310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Mirage Strike: Play → Adahime, Anathema of Death",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader"
+    ],
+    "bot_text": [
+     "Mirage Strike: Play → Adahime, Anathema of Death",
+     "Meowskers, Roly-Poly Mk II & Djeana: Play",
+     "Advent of the Eld Crystals: Play",
+     "Extra play point"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 91,
+    "after": null,
+    "cost": 0,
+    "error": 0.013287253463796552,
+    "deals": 1024,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11134120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10832110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10833110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "10832110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10833110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 1,
+    "bot_luck": 1,
+    "human_text": [
+     "Onion Patch: Attack → Itsurugi & Taketsumi, Brothers",
+     "Daria, Polar Ascension: Play",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Amethyst's Naptime: Play",
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Mysterian Missile: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader"
+    ],
+    "bot_text": [
+     "Onion Patch: Attack → Bat",
+     "Daria, Polar Ascension: Play",
+     "Sammy & Marie, Flowers of Joy: Super-evolve",
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader",
+     "Mysterian Missile: Play",
+     "Amethyst's Naptime: Play",
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Mysterian Missile: Play",
+     "Daria, Polar Ascension: Play"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 93,
+    "after": 92,
+    "cost": 0.3331067648499062,
+    "error": 0.05465443132205343,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10832110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10833110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10833110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 2,
+    "human_text": [
+     "Sammy & Marie, Flowers of Joy: Play",
+     "Amethyst's Naptime: Play",
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Mysterian Missile: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader"
+    ],
+    "bot_text": [
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Super-evolve",
+     "Amethyst's Naptime: Play",
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Daria, Polar Ascension: Play"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 94,
+    "after": 93,
+    "cost": 0.3637583367814594,
+    "error": 0.05985278703069782,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10833110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10833110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10833310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 1,
+    "human_text": [
+     "Amethyst's Naptime: Play",
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Mysterian Missile: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader"
+    ],
+    "bot_text": [
+     "Tico, Mysterian Spellcrafter: Play",
+     "Amethyst's Naptime: Play",
+     "Sammy & Marie, Flowers of Joy: Super-evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader",
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Daria, Polar Ascension: Play"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 95,
+    "after": 94,
+    "cost": 0.34100473157409783,
+    "error": 0.043341562706422455,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10833110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10833110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10833110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 7,
+    "human_text": [
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Mysterian Missile: Play",
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader"
+    ],
+    "bot_text": [
+     "Tico, Mysterian Spellcrafter: Play",
+     "Sammy & Marie, Flowers of Joy: Super-evolve",
+     "Sammy & Marie, Flowers of Joy: Attack → the leader",
+     "Mirage Strike: Play → Itsurugi & Taketsumi, Brothers",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Daria, Polar Ascension: Play"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 110,
+    "after": null,
+    "cost": 0,
+    "error": 0.013578711890922525,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 8,
+       "card": "11132120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10934120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11133310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11134120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10934120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 2,
+    "human_text": [
+     "Frozen Fae Owl: Play",
+     "Frozen Fae Owl: Super-evolve",
+     "Mysterian Missile: Play",
+     "Mirage Strike: Play → Macmillan, Reaper of Ceremonies",
+     "Mysterian Missile: Play",
+     "Phylene, Cleansing Revenant: Play",
+     "Flurrying Guidance: Play",
+     "Daria, Polar Ascension: Play",
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Mirage Strike: Play → Rotting Zombie",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Mysterian Missile: Play",
+     "Phylene, Cleansing Revenant: Play",
+     "Daria, Polar Ascension: Play",
+     "Phylene, Cleansing Revenant: Super-evolve"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 111,
+    "after": 110,
+    "cost": 0,
+    "error": 0.013520863302134135,
+    "deals": 128,
+    "human": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10934120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11133310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11134120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10834110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10934120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 0,
+    "human_text": [
+     "Frozen Fae Owl: Super-evolve",
+     "Mysterian Missile: Play",
+     "Mirage Strike: Play → Macmillan, Reaper of Ceremonies",
+     "Mysterian Missile: Play",
+     "Phylene, Cleansing Revenant: Play",
+     "Flurrying Guidance: Play",
+     "Daria, Polar Ascension: Play",
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Mysterian Missile: Play",
+     "Frozen Fae Owl: Super-evolve",
+     "Mirage Strike: Play → Rotting Zombie",
+     "Daria, Polar Ascension: Play",
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Phylene, Cleansing Revenant: Play",
+     "Frozen Fae Owl: Attack → Rotting Zombie",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 112,
+    "after": 111,
+    "cost": 0,
+    "error": 0.01326839006382741,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11131310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90031310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10934120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11133310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11134120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10834110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11131310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11134120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": 6,
+    "bot_luck": 5,
+    "human_text": [
+     "Mysterian Missile: Play",
+     "Mirage Strike: Play → Macmillan, Reaper of Ceremonies",
+     "Mysterian Missile: Play",
+     "Phylene, Cleansing Revenant: Play",
+     "Flurrying Guidance: Play",
+     "Daria, Polar Ascension: Play",
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Mysterian Missile: Play",
+     "Tetra & Ladica, Forest BFFs: Play",
+     "Frozen Fae Owl: Attack → Rotting Zombie",
+     "Mirage Strike: Play → Macmillan, Reaper of Ceremonies",
+     "Daria, Polar Ascension: Play",
+     "Tetra & Ladica, Forest BFFs: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 119,
+    "after": 118,
+    "cost": 0,
+    "error": 0.009333081598989058,
+    "deals": 64,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90031310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Mysterian Missile: Play",
+     "Wild Snowman: Attack → the leader"
     ]
    }
   ]
