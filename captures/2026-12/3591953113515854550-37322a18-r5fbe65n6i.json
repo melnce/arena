@@ -860,7 +860,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,lostrace=1,trim=1,rsync=1",
-  "created": "2026-12-28T16:13:56.118Z",
+  "created": "2026-12-28T16:14:32.593Z",
   "total": 9,
   "better": [],
   "mulligan": {
@@ -1146,6 +1146,574 @@
     ],
     "bot_text": [
      "Weapon Appraisal: Enhance"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 30,
+    "after": null,
+    "cost": 0.046295601397529425,
+    "error": 0.01838030690198139,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11103110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90024320"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10623110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "90024320",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11124120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90021310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": "leader",
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Feena, Super Cute Santa: Enhance → Adahime, Anathema of Death",
+     "Depths of the Eld Sword: Enhance → Cerberus, Festive Hellfire",
+     "Fearless Soldier: Attack → Adahime, Anathema of Death",
+     "Fearless Soldier: Evolve",
+     "Fearless Soldier: Attack → the leader"
+    ],
+    "bot_text": [
+     "Heartless Strategist: Enhance → Adahime, Anathema of Death",
+     "Fearless Soldier: Evolve",
+     "Fearless Soldier: Attack → the leader",
+     "Depths of the Eld Sword: Enhance → Cerberus, Festive Hellfire",
+     "Lecia & Nano, Twilight Gifts: Play",
+     "Gilded Blade: Play → the leader"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 44,
+    "after": null,
+    "cost": 0.6025173103928241,
+    "error": 0.05949644449881105,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "10624120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11124120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90024320"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10624120",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10622110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11124120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90024320",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Yidmetra, Eld Sword: Play",
+     "Yidmetra, Eld Sword: Evolve",
+     "Lecia & Nano, Twilight Gifts: Enhance",
+     "Depths of the Eld Sword: Enhance → Bat",
+     "Yidmetra, Eld Sword: Attack → Mimi, Right Paw Hellhound"
+    ],
+    "bot_text": [
+     "Yidmetra, Eld Sword: Play",
+     "Yidmetra, Eld Sword: Super-evolve",
+     "Yidmetra, Eld Sword: Attack → Bat",
+     "Loyal Guard: Enhance",
+     "Lecia & Nano, Twilight Gifts: Play",
+     "Depths of the Eld Sword: Play → Mimi, Right Paw Hellhound"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 60,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10624110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 3,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 4,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10624110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 3,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": 2,
+    "bot_luck": 2,
+    "human_text": [
+     "Noel IV, Ruthless Warlord: Enhance",
+     "Fearless Soldier: Super-evolve",
+     "Fearless Soldier: Attack → Gremory, Doom Dispeller",
+     "Fearless Soldier: Attack → Wild Snowman",
+     "Lecia & Nano, Twilight Gifts: Attack → the leader",
+     "Fearless Soldier: Attack → the leader"
+    ],
+    "bot_text": [
+     "Noel IV, Ruthless Warlord: Enhance",
+     "Fearless Soldier: Super-evolve",
+     "Fearless Soldier: Attack → Gremory, Doom Dispeller",
+     "Fearless Soldier: Attack → Wild Snowman",
+     "Fearless Soldier: Attack → the leader",
+     "Lecia & Nano, Twilight Gifts: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 63,
+    "after": 62,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 4,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 4,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Fearless Soldier: Attack → Wild Snowman",
+     "Lecia & Nano, Twilight Gifts: Attack → the leader",
+     "Fearless Soldier: Attack → the leader"
+    ],
+    "bot_text": [
+     "Lecia & Nano, Twilight Gifts: Attack → the leader",
+     "Fearless Soldier: Attack → Wild Snowman",
+     "Fearless Soldier: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 76,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "10623110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11123110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90021310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": "leader",
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90001140",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Noel IV, Ruthless Warlord: Super-evolve",
+     "Noel IV, Ruthless Warlord: Attack → the leader"
+    ],
+    "bot_text": [
+     "Noel IV, Ruthless Warlord: Attack → the leader",
+     "Noel IV, Ruthless Warlord: Super-evolve",
+     "Heartless Strategist: Enhance → Macmillan, Reaper of Ceremonies",
+     "Teena, Hoarfrost Blaze: Enhance",
+     "Gilded Blade: Play → the leader",
+     "Wild Snowman: Play",
+     "Wild Snowman: Attack → the leader"
     ]
    }
   ]
