@@ -3,20 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import type { CaptureReview, GameCapture } from "../src/captures.ts";
 import { LATEST } from "../src/patches.ts";
 import { hasRow } from "../src/review-values.ts";
-import { openTable, startMatch } from "./v2-helpers.ts";
+import { openTable, playOut, startMatch } from "./v2-helpers.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-
-/** Your side is played by the quick bot too. */
-async function playOut(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const { match, act, botAction, full, actions } = window.__arena2!;
-    while (full()!.phase !== "terminal") {
-      if (match.humanMayAct) act(botAction("h0", String(actions().length)));
-      else await new Promise((go) => setTimeout(go, 5));
-    }
-  });
-}
 
 const progress = (page: Page) => page.locator(".review-progress");
 const turnsIn = (review: CaptureReview) => new Set(review.turns.map(({ turn }) => turn)).size;

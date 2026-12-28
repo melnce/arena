@@ -77,6 +77,16 @@ export async function advance(page: Page, count: number, from = 0): Promise<void
   );
 }
 
+/** A match against the bot to its end, with this policy on your side. */
+export const playOut = (page: Page, policy = "h0") =>
+  page.evaluate(async (policy) => {
+    const { match, act, botAction, full, actions } = window.__arena2!;
+    while (full()!.phase !== "terminal") {
+      if (match.humanMayAct) act(botAction(policy, String(actions().length)));
+      else await new Promise((go) => setTimeout(go, 5));
+    }
+  }, policy);
+
 type Point = { x: number; y: number };
 
 export type Hand = {

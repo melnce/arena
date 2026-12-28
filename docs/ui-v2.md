@@ -11,6 +11,11 @@ The screen stays on for as long as the arena is in front (`lib/screen-on.ts`); o
 the bot thinks or a review runs. A browser may refuse, for example when the battery is low. Then the next touch
 asks again.
 
+**An open page outlives an update of the site.** Every build gives its scripts and the engine new names, and an update
+takes the old ones off the site. So a page has all it needs once it has started: the code of the bot workers is part
+of it, and they run on the engine it has loaded (`ui/src/engine.ts`, `newWorker` in `ui/src/bot-client.ts`). It stays
+the version it is until it is opened again. Nothing may be fetched from `assets/` later on.
+
 ## Why it was written from scratch
 
 The old client cannot be restyled without breaking it: its two main files read 76 element ids across
@@ -205,17 +210,17 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 
 ## Tests
 
-`ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to
-one of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and
-its replays against the engine alone, `v2-screen-on` that the screen stays on. `v2-scene` holds what is read from
-the events against the engine over whole matches, `v2-log` the names in the log, its scrolling and reading.
-`v2-playback` watches a whole match move by move and checks that nothing stays behind, then what you can do
-meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot. `v2-play` plays
-whole matches with real mouse and touch input at four screen sizes, animations on, and compares the position with
-the engine after every move. The others run without animations (`openTable`). `v2-match` and `v2-history` also lay
-out the fullest table the rules allow and a replay on nine screens, from a small upright phone to a wide desktop,
-and name anything that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook
-they use.
+`ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to one
+of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
+replays against the engine alone, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when the
+site is updated behind it. `v2-scene` holds what is read from the events against the engine over whole matches,
+`v2-log` the names in the log, its scrolling and reading. `v2-playback` watches a whole match move by move and checks
+that nothing stays behind, then what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read
+and one of the bot's cannot. `v2-play` plays whole matches with real mouse and touch input at four screen sizes,
+animations on, and compares the position with the engine after every move. The others run without animations
+(`openTable`). `v2-match` and `v2-history` also lay out the fullest table the rules allow and a replay on nine
+screens, from a small upright phone to a wide desktop, and name anything that leaves the screen or covers something
+else. `window.__arena2` (`app/debug.ts`) is the hook they use.
 
 ## Not carried over
 

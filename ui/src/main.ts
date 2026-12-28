@@ -1,4 +1,4 @@
-import init, { Game, botPolicies, bundleInfo, version } from "../pkg/arena_wasm.js";
+import { Game, botPolicies, bundleInfo, version } from "../pkg/arena_wasm.js";
 import { publicUrl } from "./base.ts";
 import { catalogIds, decks, loadCatalog, lookupText, parseDeckJson } from "./catalog.ts";
 import { clearFloaters, reflashDamage, spawnFloaters } from "./fct.ts";
@@ -14,6 +14,7 @@ import {
 } from "./render.ts";
 import { byId } from "./render/ids.ts";
 import { benchResult, initBenchUi } from "./bench.ts";
+import { loadEngine } from "./engine.ts";
 import {
   captureBotMetaForTests,
   storeCaptureNowForTest,
@@ -2064,7 +2065,7 @@ async function boot(): Promise<void> {
   initCaptures();
   installAudioUnlock();
   restorePersistedToggles();
-  await init();
+  await loadEngine();
   await loadCatalog();
   populatePolicies();
   populateDecks();
