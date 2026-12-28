@@ -1489,6 +1489,7 @@ pub(crate) fn after_look_held(
     #[cfg(target_arch = "wasm32")]
     let n_workers = 1usize;
     let mut bots = race_bots(quick, n_workers);
+    let keep_lost = super::roundend::screen_worlds(h, origin, me) > 0;
     let mut ks = std::mem::take(&mut h.plans_runtime.kills);
     while w < roundw {
         let end = batch_end(w, batch_ix, h.roundgrow, roundw);
@@ -1569,6 +1570,19 @@ pub(crate) fn after_look_held(
                 h.planvar_sabotage_drop_held,
             )
         };
+        if keep_lost
+            && !news.is_empty()
+            && !live.iter().any(|q| news.contains(q))
+            && !h.planrace_sabotage_keep_going
+        {
+            // All new lines have lost the race: their words are kept for the last stage.
+            stopped = if live.len() <= 1 {
+                RaceStop::One
+            } else {
+                RaceStop::Worlds
+            };
+            break;
+        }
         if !news.is_empty()
             && !live.iter().any(|q| news.contains(q))
             && !h.planrace_sabotage_keep_going
@@ -1874,6 +1888,7 @@ pub(super) struct JobRounds {
     held: Vec<usize>,
     news: Vec<usize>,
     abandoned: bool,
+    keep_lost: bool,
     stage: u32,
     sabotage_drop_held: bool,
     sabotage_keep_going: bool,
@@ -1940,6 +1955,7 @@ impl JobRounds {
             held: Vec::new(),
             news: Vec::new(),
             abandoned: false,
+            keep_lost: super::roundend::screen_worlds(h, origin, me) > 0,
             stage: ROUNDS_STAGE,
             sabotage_drop_held: h.planvar_sabotage_drop_held,
             sabotage_keep_going: h.planrace_sabotage_keep_going,
@@ -2115,6 +2131,8 @@ impl JobRounds {
     }
 
     fn after_leader_holds(&mut self, abort: bool) -> LookAdvance {
+        // All new lines have lost the race; with `endscreen` their words are kept.
+        let mut lost_news = false;
         if self.live.len() > 1 && self.next_world < self.roundw && !self.live.is_empty() {
             self.live = if self.rounddrop > 0.0 {
                 drop_live_gain(
@@ -2145,10 +2163,15 @@ impl JobRounds {
                 && !self.live.iter().any(|q| self.news.contains(q))
                 && !self.sabotage_keep_going
             {
-                self.abandoned = true;
+                if self.keep_lost {
+                    lost_news = true;
+                } else {
+                    self.abandoned = true;
+                }
             }
         }
         if self.abandoned
+            || lost_news
             || abort
             || self.next_world >= self.roundw
             || (self.live.len() <= 1 && self.held.is_empty())
