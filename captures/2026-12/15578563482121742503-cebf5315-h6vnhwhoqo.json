@@ -909,5 +909,524 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v8,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=1024,endp=12,endcost=0.001,endpk=4",
+  "created": "2026-12-28T00:56:01.477Z",
+  "total": 7,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": 0.040667866192758084,
+   "human": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "bot": [
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 3,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": [
+     "Extra play point"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 6,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11153310"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hellhound's Snow Day: Play"
+    ],
+    "bot_text": [
+     "Hellhound's Snow Day: Play",
+     "Extra play point"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 12,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11153110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Attack → Frozen Fae Owl",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Attack → Frozen Fae Owl",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 21,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11153110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ],
+    "bot_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 32,
+    "after": null,
+    "cost": 0.038128382372804824,
+    "error": 0.011727885765457765,
+    "deals": 2048,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11002110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90001210"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90001210"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 1
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 5,
+    "human_text": [
+     "Dynames, Angel of Piety: Play → Frozen Fae Owl",
+     "Dynames, Angel of Piety: Evolve → Frozen Fae Owl",
+     "Divine Evidence: Play",
+     "Divine Evidence: Play"
+    ],
+    "bot_text": [
+     "Dynames, Angel of Piety: Play → Frozen Fae Owl",
+     "Divine Evidence: Play",
+     "Dynames, Angel of Piety: Evolve → Frozen Fae Owl",
+     "Divine Evidence: Engage"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 46,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10953110"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10953110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Rampaging Commander: Play",
+     "Extra play point",
+     "Bladebound: Play → Bergent, Destructive Festival",
+     "Rampaging Commander: Super-evolve",
+     "Rampaging Commander: Attack → Phylene, Cleansing Revenant"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Bladebound: Play → Bergent, Destructive Festival",
+     "Rampaging Commander: Play",
+     "Rampaging Commander: Super-evolve",
+     "Rampaging Commander: Attack → Phylene, Cleansing Revenant"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 67,
+    "after": null,
+    "cost": 0.05588400204430792,
+    "error": 0.015577438262753393,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10954120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers.",
+     "Garodeth vs. Zeth: Super-evolve"
+    ],
+    "bot_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ]
+   }
+  ]
  }
 }
