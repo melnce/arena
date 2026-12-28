@@ -16,8 +16,8 @@ use arena_engine::{
 mod common;
 use common::*;
 
-const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,lostrace=1,trim=1,rsync=1";
-const DEFAULT_MAX: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=16,endcost=0.00015,endpk=4,lostrace=1,trim=1,rsync=1";
+const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1";
+const DEFAULT_MAX: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=16,endcost=0.00015,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1";
 const DEFAULT_CHEAT: &str = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v112";
 
 fn parse_h0(spec: &str) -> H0 {
@@ -74,6 +74,12 @@ fn patch_h0_keys(spec: &str, pairs: &[(&str, &str)]) -> String {
         }
     }
     format!("h0:{}", parts.join(","))
+}
+
+fn spec_key(spec: &str, key: &str) -> &str {
+    spec.split([',', ':'])
+        .find_map(|p| p.strip_prefix(&format!("{key}=")))
+        .unwrap_or_else(|| panic!("{key} in {spec}"))
 }
 
 fn cheap_served(spec: &str) -> String {
@@ -486,6 +492,20 @@ fn served_v113_strings_parse_builtins_only() {
     assert_eq!(strong.endw, 4096);
     assert_eq!(strong.endp, 12);
     assert_eq!(strong.endpk, 4);
+    assert_eq!(
+        strong.endabs,
+        spec_key(DEFAULT_STRONG, "endabs").parse::<f32>().unwrap()
+    );
+    assert_eq!(
+        strong.endscreen,
+        spec_key(DEFAULT_STRONG, "endscreen")
+            .parse::<u32>()
+            .unwrap()
+    );
+    assert_eq!(
+        strong.endearly,
+        spec_key(DEFAULT_STRONG, "endearly").parse::<u32>().unwrap()
+    );
     assert!((strong.endcost - 0.0003).abs() < 1e-6);
     assert_eq!(strong.roundp, 24);
     assert_eq!(strong.roundin, 30.0);
@@ -540,6 +560,10 @@ fn served_v113_strings_parse_builtins_only() {
     assert!(printed.contains("endw=4096"), "{printed}");
     assert!(printed.contains("endcost=0.0003"), "{printed}");
     assert!(printed.contains("endpk=4"), "{printed}");
+    for key in ["endabs", "endscreen", "endearly"] {
+        let part = format!("{key}={}", spec_key(DEFAULT_STRONG, key));
+        assert!(printed.contains(&part), "{part} in {printed}");
+    }
     assert!(!printed.contains("planadapt="), "{printed}");
     assert!(!printed.contains(".json"), "{printed}");
     assert_eq!(
@@ -567,6 +591,18 @@ fn served_v113_strings_parse_builtins_only() {
     assert_eq!(max.endw, 4096);
     assert_eq!(max.endp, 16);
     assert_eq!(max.endpk, 4);
+    assert_eq!(
+        max.endabs,
+        spec_key(DEFAULT_MAX, "endabs").parse::<f32>().unwrap()
+    );
+    assert_eq!(
+        max.endscreen,
+        spec_key(DEFAULT_MAX, "endscreen").parse::<u32>().unwrap()
+    );
+    assert_eq!(
+        max.endearly,
+        spec_key(DEFAULT_MAX, "endearly").parse::<u32>().unwrap()
+    );
     assert!((max.endcost - 0.00015).abs() < 1e-6);
     assert_eq!(max.planpol, 8);
     assert!(max.planrace);
@@ -592,6 +628,10 @@ fn served_v113_strings_parse_builtins_only() {
     assert!(max_printed.contains("rsync=1"), "{max_printed}");
     assert!(!max_printed.contains("planadapt="), "{max_printed}");
     assert!(max_printed.contains("endpk=4"), "{max_printed}");
+    for key in ["endabs", "endscreen", "endearly"] {
+        let part = format!("{key}={}", spec_key(DEFAULT_MAX, key));
+        assert!(max_printed.contains(&part), "{part} in {max_printed}");
+    }
     assert!(!max_printed.contains("roundk="), "{max_printed}");
     assert_eq!(
         AnyPolicy::parse_spec(&max_printed).unwrap(),
