@@ -89,6 +89,8 @@ let benchWorkers: Worker[] = [];
 let benchNextRequestId = 1;
 let workerGeneration = 0;
 let pendingId: number | null = null;
+/** Which `botStepWorker` call is in flight. `terminateBotWorker` does not clear this. */
+let runningId: number | null = null;
 let nextRequestId = 1;
 let permanentError: string | null = null;
 let consecutiveWorkerDecisionFailures = 0;
@@ -1554,6 +1556,10 @@ async function decidePlansWithRetry(
     ensureWorkerPool(cores);
     poolBusy = cores;
     try {
+      if (!retry && failOnceArmed && cores > 1) {
+        failOnceArmed = false;
+        throw forcedWorkerFailure();
+      }
       await preparePoolForDecide(workers, cores, body, menu, seed, true);
       const api = makeBestofPool(workers, cores, true);
       const t0 = performance.now();
@@ -1607,10 +1613,10 @@ export async function botStepWorker(
   lastMeta = {};
 
   // Workers hold one position at a time. A new decision never shares the old pool.
-  if (pendingId != null) terminateBotWorker();
+  if (runningId != null) terminateBotWorker();
   ensureWorkerPool();
-  const generation = workerGeneration;
   const id = nextRequestId++;
+  runningId = id;
   pendingId = id;
   thinking = true;
   notifyThinkingChange();
@@ -1618,7 +1624,7 @@ export async function botStepWorker(
   const sentHash = s.game.hash();
   const sentActions = s.actions.length;
   const sentBotSeq = s.botSeq;
-  const mine = () => pendingId === id;
+  const mine = () => runningId === id;
 
   const dropStale = (): boolean => {
     if (opts?.isCurrent && !opts.isCurrent()) {
@@ -1655,15 +1661,14 @@ export async function botStepWorker(
       if (mine()) {
         pendingId = null;
         thinking = false;
+        runningId = null;
         notifyThinkingChange();
       }
       resolve(events);
     };
 
     const onStale = () => {
-      if (!poolSkipStaleTerminate() && workerGeneration === generation) {
-        terminateBotWorker();
-      }
+      if (mine() && !poolSkipStaleTerminate()) terminateBotWorker();
       finish([]);
     };
 
@@ -1679,7 +1684,7 @@ export async function botStepWorker(
             : specPlans(menu) > 0
               ? await decidePlansWithRetry(s, body, menu, seed.toString())
               : await decideInWorker(body, policy, seed.toString(), spinMs);
-        if (dropStale() || !mine()) {
+        if (dropStale()) {
           onStale();
           return;
         }
@@ -1692,6 +1697,10 @@ export async function botStepWorker(
         const events = applyAction(s, decided.action, { human: false });
         finish(events);
       } catch (err) {
+        if (!mine()) {
+          finish([]);
+          return;
+        }
         const message = err instanceof Error ? err.message : String(err);
         if (dropStale()) {
           onStale();

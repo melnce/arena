@@ -278,6 +278,50 @@ test.describe("against the bot", () => {
     await page.evaluate(() => window.__arena!.armVsBot({ humanSide: "a", botPolicy: "h0:nodes=6000" }));
     expect(await passThreeTurns("__arena", "#endTurnRed:visible, #endTurnBlue:visible")).toEqual(second);
   });
+
+  test("worker failonce retries one decision", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/?localbot=0&botworker=failonce&botcores=4");
+    await page.waitForFunction(() => window.__arena2 != null, null, { timeout: 30_000 });
+    await expect(page.locator(".boot")).toHaveCount(0);
+    await page.evaluate(() => {
+      window.__arena2!.settings.change({ animations: "off" });
+      window.__arena2!.playback.rate = 1;
+      localStorage.setItem("svwb.botCores", "4");
+    });
+    const spec = cheapServedStrong(readServeSpecs().strong);
+    await startMatch(page, { ...SWORD_FOREST, mode: "vs-bot", first: "b", policy: spec });
+    await expect(page.getByRole("dialog", { name: "Opening hand" })).toBeVisible();
+    await button(page, "Keep this hand").click();
+    const before = await page.waitForFunction(
+      () => {
+        const actions = window.__arena2!.actions() as Array<Record<string, unknown>>;
+        if (actions.filter((a) => "mulligan" in a).length < 2) return null;
+        if (actions.some((a) => !("mulligan" in a))) return null;
+        return { botSeq: window.__arena2!.match.session!.botSeq };
+      },
+      null,
+      { timeout: 30_000 },
+    );
+    const after = await page.waitForFunction(
+      () => {
+        const actions = window.__arena2!.actions() as Array<Record<string, unknown>>;
+        if (actions.filter((a) => !("mulligan" in a)).length !== 1) return null;
+        return {
+          botSeq: window.__arena2!.match.session!.botSeq,
+          backend: window.__arena2!.lastBotWorkerStep().backend,
+        };
+      },
+      null,
+      { timeout: 90_000 },
+    );
+    const seq0 = (await before.jsonValue()).botSeq;
+    const got = await after.jsonValue();
+    expect(got.backend, `backend after the first bot action: ${got.backend}`).toBe("worker-retry");
+    // Bot mulligan used one seed. The retried search must use exactly one more, not two.
+    expect(got.botSeq, `botSeq ${seq0} → ${got.botSeq}`).toBe(2);
+    expect(got.botSeq - seq0).toBeLessThanOrEqual(1);
+  });
 });
 
 test("watching two bots: pause, step, play to the end", async ({ page }) => {
