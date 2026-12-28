@@ -14,7 +14,7 @@ import { randomSeed } from "./match.ts";
 const GOAL = "arena2.updatingTo";
 const AGAIN_MS = 10 * 60_000;
 /** Longer than that a rematch does not wait. */
-const PATIENCE_MS = 3000;
+const PATIENCE_MS = 5000;
 
 /** Every build has a name of its own for the script a page starts with. */
 const versionOf = (page: Document) => page.querySelector("script[type=module][src]")?.getAttribute("src") ?? null;
