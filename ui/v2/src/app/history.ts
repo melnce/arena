@@ -3,7 +3,7 @@ import { fetchOtherMatches, playedSteps, recordedMatches, type GameCapture } fro
 import { disposeSession, replaySession } from "../../../src/session.ts";
 import type { First, LogStep, SessionConfig } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
-import { keyOf, pastMatch, type Filter, type PastMatch } from "../model/history.ts";
+import { AT_FIRST, keyOf, pastMatch, type Filter, type PastMatch } from "../model/history.ts";
 import { deckAsPlayed, loadDeckNames } from "./decks.ts";
 import type { Played } from "./match.ts";
 
@@ -19,7 +19,7 @@ export class History {
     opened: string | null;
     /** So many matches from other devices are on their way. */
     coming: number;
-  }>({ matches: null, filter: { yours: null, bots: null, ending: null }, opened: null, coming: 0 });
+  }>({ matches: null, filter: AT_FIRST, opened: null, coming: 0 });
 
   private readonly record = new Map<string, GameCapture>();
   private fetching: Promise<void> | null = null;
