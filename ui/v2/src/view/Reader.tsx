@@ -1,7 +1,7 @@
 /** Left column: what a card does while you point at it, and below it the match so far. */
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store.ts";
-import { isTurnLine, matchLog } from "../model/log.ts";
+import { isBurnLine, isTurnLine, matchLog } from "../model/log.ts";
 import { MULLIGAN } from "../model/review.ts";
 import { read, type Reading } from "../model/reader.ts";
 import { parseRef } from "../model/refs.ts";
@@ -10,7 +10,7 @@ import type { TableView } from "../model/table.ts";
 import { CardImage } from "./art.tsx";
 import { NOTHING_READ, useApp } from "./context.ts";
 import { Icon } from "./glyphs.tsx";
-import { MoveStrip } from "./MoveStrip.tsx";
+import { BurnStrip, MoveStrip } from "./MoveStrip.tsx";
 
 /** What lies on the table is read in the left column. */
 export function Reader({ table }: { table: TableView }) {
@@ -103,8 +103,10 @@ export function Log() {
         data-at-end={atEnd ? "" : undefined}
         onScroll={({ currentTarget: el }) => setAtEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 16)}
       >
-        {lines.map((line) =>
-          isTurnLine(line) ? (
+        {lines.map((line, i) =>
+          isBurnLine(line) ? (
+            <BurnStrip key={`burned ${i}`} line={line} owner={seatName(session!, line.seat)} />
+          ) : isTurnLine(line) ? (
             <li key={`turn ${line.seat} ${line.turn}`} class="feed-turn">
               {seatName(session!, line.seat)}, {line.turn === MULLIGAN ? "opening hand" : `turn ${line.turn}`}
             </li>

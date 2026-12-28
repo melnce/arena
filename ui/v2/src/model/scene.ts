@@ -10,6 +10,9 @@ export type Spot = number | PlayerId;
 
 export type Hit = { on: Spot; amount: number; heal: boolean };
 
+/** A card that found its hand full and went to the cemetery instead. `drawn`: it came from the deck. */
+export type Burned = { seat: PlayerId; card: string; drawn: boolean };
+
 /** What a follower has got between the start of an attack and its blow: +1/+0 from a crest, +2/+2 from its Strike. */
 export type Given = { uid: number; attack: number; defense: number };
 
@@ -29,6 +32,7 @@ export type Scene = {
   passing: Array<{ seat: PlayerId; card: string }>;
   /** Cards that came to a hand from its deck. */
   drawn: Set<number>;
+  burned: Burned[];
   crests: Array<{ seat: PlayerId; id: string }>;
   turn: { seat: PlayerId; turn: number } | null;
 };
@@ -49,12 +53,13 @@ export function readScene(move: Move | null, events: EngineEvent[], before: Full
     turned: [],
     passing: [],
     drawn: new Set(),
+    burned: [],
     crests: [],
     turn: null,
   };
   const fight = move?.act === "attack" ? [move.by?.uid, move.at && spotOf(move.at)] : [];
   let last: Hit | null = null;
-  for (const event of events) {
+  for (const [i, event] of events.entries()) {
     const [kind, about] = Object.entries(event)[0] as [string, never];
     const hit = readHit(kind, about, fields);
     if (hit) {
@@ -83,6 +88,10 @@ export function readScene(move: Move | null, events: EngineEvent[], before: Full
     } else if (kind === "draw") {
       const uid = fields.draw(about);
       if (uid != null) scene.drawn.add(uid);
+    } else if (kind === "burn") {
+      const { player, card } = about as { player: PlayerId; card: string };
+      const { draw } = (events[i - 1] ?? {}) as { draw?: { player: PlayerId; card: string } };
+      scene.burned.push({ seat: player, card, drawn: draw?.player === player && draw.card === card });
     } else if (kind === "crest_gain") {
       const { player, id } = about as { player: PlayerId; id: string };
       scene.crests.push({ seat: player, id });

@@ -15,10 +15,11 @@ import type { SettingsStore } from "../app/settings.ts";
 import type { Take } from "../lib/take.ts";
 import type { Named } from "../model/moves.ts";
 import { evolveRef, leaderRef } from "../model/refs.ts";
-import { spotOf, type Hit, type Spot } from "../model/scene.ts";
+import { spotOf, type Hit, type Scene, type Spot } from "../model/scene.ts";
 import { hiddenSeat, seatName } from "../model/table.ts";
 import { CardImage } from "./art.tsx";
 import { Arrow } from "./arrow.ts";
+import { dropBurned, showBurned } from "./burning.tsx";
 
 /** Centre and size, on the screen. */
 export type Box = { x: number; y: number; w: number; h: number };
@@ -35,6 +36,8 @@ const GIVEN_MS = 480;
 const PAUSE = 90;
 /** The bot's card on show while animations are off. */
 const NOTE_MS = 1500;
+/** The bot's next move leaves you that long to see what you lost by this one. */
+const BURN_MS = 900;
 
 export class Stage implements Performer {
   /** Where you let go of the card you play next. */
@@ -45,6 +48,8 @@ export class Stage implements Performer {
   private held: HTMLElement | null = null;
   /** Set while the held card is only a note that goes by itself. */
   private note = 0;
+  /** Moves whose burned cards have been shown. */
+  private readonly burned = new WeakSet<Scene>();
 
   constructor(root: HTMLElement, settings: SettingsStore) {
     this.root = root;
@@ -61,11 +66,12 @@ export class Stage implements Performer {
     return from;
   }
 
-  /** Its picture had better be there by then. */
-  expect({ scene: { move } }: Step): void {
-    if (!move?.by || !["play", "evolve", "super"].includes(move.act)) return;
-    const url = cardImageUrl(move.by.card, move.act !== "play");
-    if (url) Object.assign(new Image(), { referrerPolicy: "no-referrer", src: url });
+  /** Its pictures had better be there by then. */
+  expect({ scene: { move, burned }, to }: Step): void {
+    const hidden = hiddenSeat(to.session!.cfg);
+    const urls = burned.filter(({ seat }) => seat !== hidden).map(({ card }) => cardImageUrl(card, false));
+    if (move?.by && ["play", "evolve", "super"].includes(move.act)) urls.push(cardImageUrl(move.by.card, move.act !== "play"));
+    for (const src of urls) if (src) Object.assign(new Image(), { referrerPolicy: "no-referrer", src });
   }
 
   async play(step: Step, take: Take, draw: (state: MatchState) => void): Promise<void> {
@@ -74,7 +80,8 @@ export class Stage implements Performer {
     await new Act(this, this.root, layer, step, take, draw, this.settings.get()).run();
   }
 
-  tell({ scene, pace, to }: Step, draw: () => void): void {
+  tell(step: Step, draw: () => void): void {
+    const { scene, pace, to } = step;
     const { damageNumbers, spotlight } = this.settings.get();
     if (damageNumbers) {
       [...scene.closing, ...scene.hits].forEach((group, i) => {
@@ -82,6 +89,7 @@ export class Stage implements Performer {
       });
     }
     draw();
+    this.burn(step, 0, true);
     const { move } = scene;
     if (pace !== "own" && spotlight && move?.act === "play" && move.by) {
       this.hold(move.by.card, scene.form);
@@ -91,9 +99,18 @@ export class Stage implements Performer {
     }
   }
 
-  jump(state: MatchState): void {
+  jump(state: MatchState, skipped: Step[]): void {
     this.from = null;
     this.holdAsking(state);
+    if (skipped.length === 0) dropBurned(this.root);
+    for (const step of skipped) this.burn(step);
+  }
+
+  /** Once the table shows the position after the move. */
+  burn({ scene }: Step, delay = 0, still = false): void {
+    if (this.burned.has(scene)) return;
+    this.burned.add(scene);
+    showBurned(this.root, scene.burned, delay, still);
   }
 
   private holdAsking(state: MatchState): void {
@@ -418,6 +435,13 @@ class Act {
     const flyer = this.stage.heldCard;
     const asks = askerInTheAir(to);
     const ends: number[] = [0];
+
+    const { burned, drawn, turn } = scene;
+    if (burned.length > 0) {
+      const delay = drawn.size * 90;
+      this.stage.burn(this.step, delay / this.take.tempo);
+      if (this.told && !turn && burned.some(({ seat }) => seat !== hiddenSeat(to.session!.cfg))) ends.push(delay + BURN_MS);
+    }
 
     // Hits come first, on whoever stood there.
     const lastHit = this.strike(hits, before);

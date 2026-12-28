@@ -145,6 +145,9 @@ pub fn event_to_value(ev: &Event) -> Value {
         Event::Draw { player, card } => {
             json!({"draw": {"player": player_str(*player), "card": card.as_str()}})
         }
+        Event::Burn { player, card } => {
+            json!({"burn": {"player": player_str(*player), "card": card.as_str()}})
+        }
         Event::Mulligan { player, swapped } => json!({
             "mulligan": {
                 "player": player_str(*player),

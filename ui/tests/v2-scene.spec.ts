@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { EngineEvent, FullState } from "../src/types.ts";
 import { readMove, type Move } from "../v2/src/model/moves.ts";
 import { readScene, withGiven } from "../v2/src/model/scene.ts";
-import { playMatch, type Step } from "./v2-engine.ts";
+import { burned, playMatch, type Step } from "./v2-engine.ts";
 
 const cards = (full: FullState, zone: "field" | "hand") =>
   (["a", "b"] as const).flatMap((seat) => full.players[seat][zone].flatMap((c) => (c ? [c.id] : [])));
@@ -118,4 +118,35 @@ test("what was given is told apart from hits before the blow", () => {
   const plain = anywhere(before, by);
   const strong = { attack: plain.attack + 2, defense: plain.defense + 2, max_defense: plain.max_defense + 2 };
   expect(anywhere(withGiven(before, [{ uid: by, attack: 2, defense: 2 }]), by)).toEqual({ ...plain, ...strong });
+});
+
+test("a card that finds the hand full is told, with where it came from", () => {
+  const seen = { drawn: 0, added: 0 };
+  const matches = [
+    ["s11-rune-spell", "s11-rune-spell", 9],
+    ["meta-dragon-ramp", "wgp-portal-fusion", 4],
+    ["meta-dragon-ramp", "wgp-portal-fusion", 6],
+  ] as const;
+  for (const [a, b, seed] of matches) {
+    for (const { action, events, before, after } of playMatch(a, b, seed)) {
+      const at = `${a} – ${b} ${seed}: ${JSON.stringify(action)} ${JSON.stringify(events)}`;
+      const told = readScene(readMove(action, before, () => []), events, before, after).burned;
+      expect(told.map(({ seat, card }) => ({ player: seat, card })), at).toEqual(burned(events));
+      for (const seat of ["a", "b"] as const) {
+        const his = told.filter((c) => c.seat === seat);
+        const { deck, hand, field, cemetery } = before.players[seat];
+        const from = (cards: Array<{ id: number } | null>) => (c: { id: number }) => cards.some((d) => d?.id === c.id);
+        const gone = after.players[seat].cemetery.filter((c) => !from(cemetery)(c));
+        // Nothing else in these matches goes from the deck straight to the cemetery.
+        const straight = gone.filter(from(deck));
+        expect(his.filter((c) => c.drawn).map((c) => c.card).sort(), at).toEqual(straight.map((c) => c.card).sort());
+        const made = gone.filter((c) => !from([...deck, ...hand, ...field])(c)).map((c) => c.card);
+        for (const { card } of his.filter((c) => !c.drawn)) expect(made, at).toContain(card);
+        seen.drawn += straight.length;
+        seen.added += his.length - straight.length;
+      }
+    }
+  }
+  expect(seen.drawn).toBeGreaterThan(5);
+  expect(seen.added).toBeGreaterThan(1);
 });
