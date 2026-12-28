@@ -439,8 +439,12 @@ test("watching two bots: pause drops a thinking decision; Step twice is one acti
   await button(page, "Pause").click();
   await page.waitForTimeout(3000);
   expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(n);
-  await button(page, "Step").click();
-  await button(page, "Step").click();
+  // One task, like Pause+Play: two Playwright clicks can land after the first
+  // step has already finished, and then both actions go through.
+  await page.evaluate(() => {
+    window.__arena2!.match.stepWatch();
+    window.__arena2!.match.stepWatch();
+  });
   await expect.poll(() => page.evaluate(() => window.__arena2!.actions().length), { timeout: 120_000 }).toBe(n + 1);
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.__arena2!.actions().length)).toBe(n + 1);
