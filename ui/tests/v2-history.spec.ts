@@ -14,6 +14,10 @@ import { turnsOf } from "../v2/src/model/turns.ts";
 import { deck, loadEngine, playMatch } from "./v2-engine.ts";
 import { allShown, fillCorners, finger, layoutFaults, openTable, playOut, pointOn, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
 
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => localStorage.setItem("arena2.noAutoUpdate", "1")),
+);
+
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const lines = (page: Page) => page.locator(".past");
 const turns = (page: Page) => page.locator(".turn");

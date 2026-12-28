@@ -16,6 +16,9 @@ const AGAIN_MS = 10 * 60_000;
 /** Longer than that a rematch does not wait. */
 const PATIENCE_MS = 5000;
 
+/** Set in long browser tests so a version check does not reload the page midway. */
+const updatesOn = () => !readKey("arena2.noAutoUpdate");
+
 /** Every build has a name of its own for the script a page starts with. */
 const versionOf = (page: Document) => page.querySelector("script[type=module][src]")?.getAttribute("src") ?? null;
 
@@ -29,6 +32,7 @@ async function otherVersion(signal?: AbortSignal): Promise<string | null> {
 
 /** Opens the address anew, once nothing is lost by it. */
 async function become(version: string, signal?: AbortSignal): Promise<void> {
+  if (!updatesOn()) return;
   await matchesStored();
   if (signal?.aborted) return;
   writeKey(GOAL, version);
@@ -55,6 +59,7 @@ let justOpened = true;
  * Whoever touches it while it looks keeps the version that is there.
  */
 export function updateWhileIdle(): () => void {
+  if (!updatesOn()) return () => {};
   const idle = new AbortController();
   let looking = new AbortController();
   const stop = () => looking.abort();
@@ -81,6 +86,7 @@ let waiting = false;
 
 /** While the result of a match is there, until the returned function is called: a rematch must not wait for the answer. */
 export function lookAhead(): () => void {
+  if (!updatesOn()) return () => {};
   const result = new AbortController();
   nowAndThen(async () => {
     waiting = !!(await otherVersion().catch(() => null));
