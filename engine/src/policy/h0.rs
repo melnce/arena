@@ -1830,6 +1830,11 @@ pub struct H0 {
     pub planvarin: f32,
     /// `planrace=1`: the `planvar` race is new lines plus the two best old ones.
     pub planrace: bool,
+    /// `vardraw=1`: the changed lines (`planvar`) keep what the line does after its first own draw,
+    /// and an action can move behind it.
+    pub vardraw: bool,
+    /// `drawfirst=1`: the first own draw of the chosen line is played as early as the line allows.
+    pub drawfirst: bool,
     /// Spec path / name printed by `spec()` (`planbot=`). Default: the `roundbot`.
     pub planbot_path: Option<String>,
     /// Quick bot used to finish `planfirst` lines. Not in `spec()`.
@@ -2051,6 +2056,8 @@ impl Default for H0 {
             planvarp: 24,
             planvarin: 12.0,
             planrace: false,
+            vardraw: false,
+            drawfirst: false,
             planbot_path: None,
             planbot: None,
             planvar_sabotage_drop_held: false,
