@@ -29,6 +29,8 @@ type Table = Map<number, Piece>;
 /** Between two groups of hits, and how long a number stays. */
 const BEAT = 170;
 const NUMBER_MS = 1200;
+/** An attacker waits for that long with what it is given, so that its new numbers are seen before the blow. */
+const GIVEN_MS = 480;
 /** After a move of somebody else, before the next. */
 const PAUSE = 90;
 /** The bot's card on show while animations are off. */
@@ -66,10 +68,10 @@ export class Stage implements Performer {
     if (url) Object.assign(new Image(), { referrerPolicy: "no-referrer", src: url });
   }
 
-  async play(step: Step, take: Take, draw: () => void): Promise<void> {
+  async play(step: Step, take: Take, draw: (state: MatchState) => void): Promise<void> {
     const layer = this.layer;
     if (!layer) return;
-    await new Act(this, this.root, layer, step, take, this.settings.get()).run(draw);
+    await new Act(this, this.root, layer, step, take, draw, this.settings.get()).run();
   }
 
   tell({ scene, pace, to }: Step, draw: () => void): void {
@@ -167,6 +169,7 @@ class Act {
   private readonly layer: HTMLElement;
   private readonly step: Step;
   private readonly take: Take;
+  private readonly draw: (state: MatchState) => void;
   /** Somebody else's move: it has to be told, not only done. */
   private readonly told: boolean;
   private readonly numbers: boolean;
@@ -180,6 +183,7 @@ class Act {
     layer: HTMLElement,
     step: Step,
     take: Take,
+    draw: (state: MatchState) => void,
     settings: { damageNumbers: boolean; spotlight: boolean },
   ) {
     this.stage = stage;
@@ -187,12 +191,13 @@ class Act {
     this.layer = layer;
     this.step = step;
     this.take = take;
+    this.draw = draw;
     this.told = step.pace !== "own";
     this.numbers = settings.damageNumbers;
     this.shows = settings.spotlight;
   }
 
-  async run(draw: () => void): Promise<void> {
+  async run(): Promise<void> {
     const { scene } = this.step;
     await this.lead();
     if (scene.closing.length > 0) {
@@ -200,7 +205,7 @@ class Act {
       await this.take.wait(scene.closing.length * BEAT + 160);
     }
     const before = this.survey();
-    draw();
+    this.draw(this.step.to);
     for (const undo of this.untilChange) undo();
     await this.settle(before, this.survey());
   }
@@ -282,16 +287,57 @@ class Act {
     const reach = 1 - Math.min(1, (typeof spot === "number" ? a.h * 0.6 : b.h * 0.5 + a.h * 0.3) / far);
     const back = (0.12 * a.h) / far;
     const ms = this.told ? 250 : 210;
-    this.ahead(
+    const drawnBack = 0.42;
+    const run = this.ahead(
       el,
       [
         { transform: "none", easing: "ease-out" },
-        { transform: `translate(${-dx * back}px, ${-dy * back}px) scale(1.09)`, offset: 0.42, easing: "cubic-bezier(0.6, 0, 1, 0.7)" },
+        {
+          transform: `translate(${-dx * back}px, ${-dy * back}px) scale(1.09)`,
+          offset: drawnBack,
+          easing: "cubic-bezier(0.6, 0, 1, 0.7)",
+        },
         { transform: `translate(${dx * reach}px, ${dy * reach}px) scale(1.09)` },
       ],
       ms,
     );
-    await this.take.wait(ms);
+    const { blow, scene } = this.step;
+    if (!blow) {
+      await this.take.wait(ms);
+      return;
+    }
+    await this.take.wait(ms * drawnBack);
+    run.pause();
+    run.currentTime = (ms * drawnBack) / this.take.tempo; // the timer may have been late
+    this.draw(blow);
+    for (const { uid, attack, defense } of scene.given) this.shineOn(uid, attack + defense > 0);
+    await this.take.wait(GIVEN_MS);
+    run.play();
+    await this.take.wait(ms * (1 - drawnBack));
+  }
+
+  /** As in the game: light fills a follower that is given something and streams up. If it loses some, the light sinks. */
+  private shineOn(uid: number, gain: boolean): void {
+    const box = boxOf(this.stage.find(uid))!;
+    const kind = gain ? "gain" : "loss";
+    const light = this.prop("light", box, { kind });
+    this.take.animate(
+      light,
+      [
+        { opacity: 0, transform: "scale(0.7)" },
+        { opacity: 1, transform: "scale(1.04)", offset: 0.16 },
+        { opacity: 0.85, transform: "scale(1.06)", offset: 0.5 },
+        { opacity: 0, transform: "scale(1.1)" },
+      ],
+      { ms: GIVEN_MS, easing: "linear", fill: "both" },
+    );
+    const beams = this.prop("beams", { ...box, y: box.y - box.h * 0.38, h: box.h * 0.92 }, { kind });
+    const path = ["translateY(24%) scaleY(0.5)", "translateY(-30%) scaleY(1.1)"];
+    if (!gain) path.reverse();
+    this.take.animate(beams, [{ opacity: 0, transform: path[0] }, { opacity: 1, offset: 0.2 }, { opacity: 0, transform: path[1] }], {
+      ms: GIVEN_MS * 1.15,
+      fill: "both",
+    });
   }
 
   private async evolve(seat: PlayerId, by: Named, superEvolve: boolean): Promise<void> {
@@ -543,9 +589,10 @@ class Act {
   // --- tools ----------------------------------------------------------------
 
   /** Moves something of the table before the table changes. */
-  private ahead(el: HTMLElement, frames: Keyframe[], ms: number): void {
+  private ahead(el: HTMLElement, frames: Keyframe[], ms: number): Animation {
     const move = this.take.animate(el, frames, { ms, fill: "both", easing: frames.some((f) => f.easing) ? "linear" : undefined });
     this.untilChange.push(() => move.cancel());
+    return move;
   }
 
   /** Every card on the table that can be told from the others, by its instance number. */

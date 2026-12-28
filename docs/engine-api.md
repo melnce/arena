@@ -203,6 +203,7 @@ enum Event {
     Play { player: PlayerId, card: CardId, form: PlayForm },
     Summon { player: PlayerId, card: CardId, slot: Slot },
     Enter { slot: Slot },
+    Combat { attacker: Fighter, defender: Option<Fighter> },
     Damage { target: Target, amount: i32, lethal: bool },
     Restore { target: Target, amount: i32 },
     Destroy { slot: Slot, card: CardId },
@@ -221,6 +222,11 @@ enum Event {
     Win { player: PlayerId },
 }
 ```
+
+`Combat` comes right before the damage of an attack, with the attack and defense both followers fight with
+(`Fighter { player, slot, attack, defense }`, no defender when the attack is on the leader). What a Strike, a Clash or
+a "whenever an allied follower attacks" has given is in these numbers; the positions before and after the attack need
+not show it. An attack that a Strike or a Clash has already ended raises none.
 
 ## Hash, snapshot, encode
 

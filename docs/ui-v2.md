@@ -63,6 +63,12 @@ being shown.
    was to where it is now. The table itself is always the real one: an animation only bends it for a moment, and
    a `Take` undoes whatever is left of it when it ends, however it ends.
 
+A Strike, or a crest with "whenever an allied Snowman follower attacks", changes numbers before the attack lands. As in
+the game the attacker draws back, its number changes while light streams up through it (it sinks if something is
+taken away), and then it hits. Without that a follower that dies in the fight would never be seen with what it was
+given. The numbers are the engine's: its `combat` event holds what both sides fight with, `scene.given` is what has
+come to them since the attack began, and `Step.blow` is the table with it.
+
 Moves of others are told: the card is held up in the left column (over the dial on an upright screen), an arrow
 goes to the target, red for an attack and blue for an effect. Your own moves are only done. "Animations" in the
 settings: slow, normal, fast, or off; off is where a device that asks for less motion starts. When the bot has

@@ -13,7 +13,7 @@ use crate::card::{
 };
 use crate::db::CardDb;
 use crate::error::{Illegal, LoadError, Unsupported};
-use crate::event::{Event, EventTarget, ZoneLabel};
+use crate::event::{Event, EventTarget, Fighter, ZoneLabel};
 use crate::ids::{AttackTarget, First, PlayerId, Slot};
 use crate::rng::GameRng;
 use crate::search_key::same_content;
@@ -6521,6 +6521,15 @@ fn end_ambush_of(db: &CardDb, state: &mut State, source: SourceRef) {
     }
 }
 
+fn fighter(player: PlayerId, slot: u8, inst: &CardInstance) -> Fighter {
+    Fighter {
+        player,
+        slot: Slot(slot),
+        attack: inst.attack,
+        defense: inst.defense,
+    }
+}
+
 fn combat_damage(
     db: &CardDb,
     state: &mut State,
@@ -6540,6 +6549,10 @@ fn combat_damage(
     let opp = me.opponent();
     match target {
         AttackTarget::Leader => {
+            events.push(Event::Combat {
+                attacker: fighter(me, slot, &att),
+                defender: None,
+            });
             let dealt = deal_leader(db, state, opp, att.attack.max(0), events);
             if att.is_drain() {
                 restore_leader(db, state, me, dealt, events);
@@ -6569,6 +6582,10 @@ fn combat_damage(
             if att.defense <= 0 || def.defense <= 0 {
                 return Ok(());
             }
+            events.push(Event::Combat {
+                attacker: fighter(me, slot, &att),
+                defender: Some(fighter(opp, def_slot, &def)),
+            });
             let dealt = deal_follower(db, state, opp, def_slot, att.attack.max(0), me, events);
             let _ = deal_follower(db, state, me, slot, def.attack.max(0), opp, events);
             if att.is_drain() {

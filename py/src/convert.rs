@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use arena_engine::card::{CardKind, Class, TriggerTag, VarKey};
-use arena_engine::event::{Event, EventTarget, ZoneLabel};
+use arena_engine::event::{Event, EventTarget, Fighter, ZoneLabel};
 use arena_engine::ids::PlayerId;
 use arena_engine::state::TargetOpt;
 use arena_engine::{
@@ -166,6 +166,12 @@ pub fn event_to_value(ev: &Event) -> Value {
             }
         }),
         Event::Enter { slot } => json!({"enter": {"slot": slot.0}}),
+        Event::Combat { attacker, defender } => json!({
+            "combat": {
+                "attacker": fighter_value(attacker),
+                "defender": defender.as_ref().map(fighter_value),
+            }
+        }),
         Event::Damage {
             target,
             amount,
@@ -235,6 +241,15 @@ fn play_form_value(form: PlayForm) -> Value {
         PlayForm::Accelerate { paid } => json!({"accelerate": {"paid": paid}}),
         PlayForm::Crystallize { paid } => json!({"crystallize": {"paid": paid}}),
     }
+}
+
+fn fighter_value(f: &Fighter) -> Value {
+    json!({
+        "player": player_str(f.player),
+        "slot": f.slot.0,
+        "attack": f.attack,
+        "defense": f.defense,
+    })
 }
 
 fn event_target(t: &EventTarget) -> Value {
