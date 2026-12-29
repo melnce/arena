@@ -7,9 +7,9 @@
  * to the end of the game. How luck fell in the match itself counts for nobody.
  */
 
-import { PlansHost, mixSeed, type Game as WasmGame } from "../pkg/arena_wasm.js";
+import { mixSeed, type Game as WasmGame, type PlansHost } from "../pkg/arena_wasm.js";
 import type { BestofPool } from "./bestof-driver.ts";
-import { decidePlans, drivePlansJobOnGame } from "./plans-driver.ts";
+import { decidePlans, drivePlansJobOnGame, planFollower } from "./plans-driver.ts";
 import { judgeSpec, REVIEW_VALUE_SALT, type Deals, type ReviewEffort } from "./review-spec.ts";
 import { isEven, lead, unpackPlayedOn, type PlayedOn } from "./review-values.ts";
 import type { LogStep, NeutralAction, PlayerId, SessionConfig } from "./types.ts";
@@ -242,21 +242,22 @@ async function playBotTurn(
   abort: () => boolean,
 ): Promise<NeutralAction[]> {
   const acts: NeutralAction[] = [];
-  const host = pool ? null : PlansHost.fromSpec(spec);
+  // Its own: a match that is played meanwhile forgets the plans of its bots whenever it jumps.
+  const host = planFollower(spec);
   try {
     await pool?.copyPlanFromLive!(0);
     for (let n = 0; n < BOT_TURN_CAP && game.botTurnStillActive(side); n++) {
       throwIfAborted(abort);
       const act = pool
-        ? await decidePlans({ policy: spec, seed: seedPlus(seed, n), game, side: `review:${side}`, pool, planSlot: 0 })
-        : decideOnThisThread(host!, game, spec, seedPlus(seed, n));
+        ? await decidePlans({ policy: spec, seed: seedPlus(seed, n), game, host, pool, planSlot: 0 })
+        : decideOnThisThread(host, game, spec, seedPlus(seed, n));
       if (isEndTurn(act)) break;
       acts.push(act);
       await pool?.applyPlanAction(engineAction(game, act), 0);
       game.apply(JSON.stringify(act));
     }
   } finally {
-    host?.free();
+    host.free();
   }
   return acts;
 }
@@ -275,6 +276,9 @@ function decideOnThisThread(host: PlansHost, game: WasmGame, spec: string, seed:
   host.install(JSON.stringify(r.rest ?? []), judged);
   return r.action;
 }
+
+/** Between two pieces of work on this thread. Somebody may be playing, and would see it stand still. */
+export const breathe = () => new Promise<void>((go) => setTimeout(go));
 
 function throwIfAborted(abort: () => boolean): void {
   if (abort()) throw new Error("review aborted");
@@ -411,7 +415,9 @@ export async function* reviewTurn(
       const hisSteps = actions.slice(startAt, hisEndAt).map(cleanAction);
       const pool = await poolAt(startAt);
       const botActions = await playBotTurn(game, spec, reviewBotSeed(seed, number), human, pool, abort);
+      await breathe();
       const { from, hisLuck, botLuck, same, alike } = parting(start, hisSteps, botActions);
+      await breathe();
       let judged = { cost: 0, error: 0, deals: 0 };
       if (!alike) {
         const parted = makeGameFromLog(seed, deckA, deckB, first, actions, startAt + from.his, boundaryDeaths);

@@ -75,15 +75,24 @@ function hostFor(side: string, spec: string): PlansHost {
   return h;
 }
 
+/**
+ * What follows a plan from one decision to the next, for whoever does not want to share it with the bots of a match.
+ * To follow one it takes nothing but the plan: with its whole spec the bot's networks would be loaded, on this thread.
+ */
+export const planFollower = (spec: string): PlansHost =>
+  PlansHost.fromSpec(specPlans(spec) > 0 ? "h0:alloc=world,plans=1" : "h0");
+
+/** Whose plan it is: that of a side in the match, or of a `host` of the caller's own. */
+type Planner = { side: string } | { host: PlansHost };
+
 export type DecidePlansOpts = {
   policy: string;
   seed: string;
   game: Game;
-  side: string;
   pool: Pick<BestofPool, "job">;
   /** Search the worker plan slot (review clone) instead of live heldGame. */
   planSlot?: number;
-};
+} & Planner;
 
 function installRest(host: PlansHost, result: BestofJobResult): void {
   const restJson = JSON.stringify(result.rest ?? []);
@@ -165,7 +174,7 @@ export function drivePlansJobOnGame(
 }
 
 export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction> {
-  const host = hostFor(opts.side, opts.policy);
+  const host = "host" in opts ? opts.host : hostFor(opts.side, opts.policy);
   const outcome = JSON.parse(host.beginDecision(opts.game)) as HostOutcome;
   if (outcome.kind === "follow") {
     lastTrace = { via: "follow", action: outcome.action };

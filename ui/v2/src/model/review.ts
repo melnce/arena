@@ -1,5 +1,5 @@
 /** The review as it is read: the opening hand first, then the turns, the costliest ones marked. */
-import type { CaptureReview } from "../../../src/captures.ts";
+import type { CaptureReview, ReviewedTurn } from "../../../src/captures.ts";
 import type { Decision } from "../../../src/review-driver.ts";
 import { formatCostLabel, formatCostPct, hasRow, mostExpensive, playerBeatBot, playerPaidCost } from "../../../src/review-values.ts";
 import type { LogStep } from "../../../src/types.ts";
@@ -85,6 +85,11 @@ export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[]
   return { heading: heading(top, known.length, all), rows };
 }
 
+/** What a review is looking at. `turns`: how many it has been through, or null as long as it is not at them. */
+export function nowAt(turns: { done: number; total: number } | null): string {
+  return turns ? `turn ${Math.min(turns.done + 1, turns.total)} of ${turns.total}` : "the mulligan";
+}
+
 type Known = Pick<ReviewRow, "turn" | "after" | "startAt"> & { cost: number };
 
 /** "Mysterian Missile", or "the 2nd Mysterian Missile" when luck has already decided what another one did. */
@@ -142,15 +147,15 @@ export function isWhole({ total, mulligan, turns }: CaptureReview): boolean {
   return mulligan != null && turns.every((t) => t.after !== undefined) && new Set(turns.map((t) => t.turn)).size === total;
 }
 
-/** The turns that cost you something, out of the game record, whose words are enough for that. */
+/** Both lines of a decision in the game record, whose words are enough for that: no position has to be played. */
+export function recordedLines({ human, bot, human_text, bot_text, human_luck, bot_luck }: ReviewedTurn): TwoLines {
+  return compareDecision(lineInWords(human, human_text), lineInWords(bot, bot_text), { you: human_luck, better: bot_luck });
+}
+
+/** The turns that cost you something, out of the game record. */
 export function costlyRows(review: CaptureReview): TurnRow[] {
   const judged = { ...review, turns: review.turns.filter((t) => t.after !== undefined) };
-  const turns = decisionsOf(judged).map((decision, i): TurnReview => {
-    const { hisSteps, botActions, hisLuck: you, botLuck: better } = decision;
-    const { human_text, bot_text } = judged.turns[i]!;
-    const lines = compareDecision(lineInWords(hisSteps, human_text), lineInWords(botActions, bot_text), { you, better });
-    return { ...decision, ...lines };
-  });
+  const turns = decisionsOf(judged).map((decision, i): TurnReview => ({ ...decision, ...recordedLines(judged.turns[i]!) }));
   return reviewTable(null, turns, true).rows.filter((row): row is TurnRow => "steps" in row && playerPaidCost(row.loss));
 }
 

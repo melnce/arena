@@ -43,8 +43,9 @@ that is tried out or watched from a match of the history is not a match and is n
 
 ## The review of a match
 
-When "Review my turns" ends or is closed in the new client (`/`), what it found goes up with the match again,
-in the same file, as `review`:
+In the new client (`/`) every match is reviewed by itself when it is over (`docs/ui-v2.md`, "The review"). Until the end
+of December 2026 only those had a review for which "Review my turns" was pressed. When a review ends or is stopped, what
+it found goes up with the match again, in the same file, as `review`:
 
 | Field | Holds |
 |---|---|
@@ -65,7 +66,7 @@ git fetch origin captures && git log FETCH_HEAD --grep "better than the bot" --f
 The client reads `human_text` and `bot_text` as well: its list of costly turns is made of them (`lineInWords` in
 `ui/v2/src/model/log.ts`). Whoever changes how a move is said there has to keep the old words readable.
 
-A match that is never reviewed has no `review`. In reviews from before 26 December 2026 (no `after` in `turns[]`) the
+A match that has not been reviewed has no `review`. In reviews from before 26 December 2026 (no `after` in `turns[]`) the
 cost of a turn still holds the luck it met. The review is only as good as its bot: play both lines on with a stronger
 one before drawing conclusions from one turn.
 

@@ -25,7 +25,7 @@ may be fetched from `assets/` later on.
   there is a new version, "Rematch" goes there first and the match begins in it, the way a link opens one. Whoever has
   no network, or presses again, plays on in the old one. "Same seed again" always does.
 - The page goes only when the match and its review are in the record (`matchesStored` in `ui/src/captures.ts`). If the
-  new version does not come, it is not tried a second time.
+  new version does not come, it is not tried a second time. A review that was not finished goes on in the new version.
 
 ## Why it was written from scratch
 
@@ -41,7 +41,7 @@ Each layer knows only the ones above it in this list.
 |---|---|---|
 | `lib/` | a small store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
 | `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over | pure functions, no page access |
-| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, the PC bot server, `update.ts` (how the page becomes a new version) | no drawing |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), the PC bot server, `update.ts` (how the page becomes a new version) | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
@@ -173,6 +173,27 @@ agrees with the results (chi-square 40 for 48 swaps), those points do not (344, 
 What the review found goes into the game record beside its match (`Review.record`, `storeReview` in
 `ui/src/captures.ts`; `docs/captures.md`), so that whoever improves the bot sees the turns that beat it.
 
+**Every match is reviewed by itself** when it is over, or when the table was left before that (`app/backlog.ts`; "Review
+every match when it is over" in the settings). Nobody has to wait for it: under the result a line says how far it has
+come and what it has found, and the review can be opened and closed as ever. Many matches are followed by the next one
+within seconds, so it goes on beside that one:
+
+- **The bot of the match goes first.** While it is its turn no job of a review is begun (`giveReview` and `Room` in
+  `ui/src`). They take some 15 ms each, so its workers are free at once, and nothing is lost by waiting. While you play
+  the review takes half of the cores, and as many workers; each needs about 100 MB. With nobody at the table it takes
+  as many as the bot.
+- **It never holds up the page.** The review has workers of its own, which neither a new match nor a bot that is
+  interrupted takes away. The opening hand is judged in one of them too (`decideHere`), and what follows the bot's plan
+  on the page's own thread does without the networks (`planFollower`). If there are no workers, a review thinks on this
+  thread only while it is open on the screen.
+- **There is one review at a time** (`nextReview` in `model/backlog.ts`): first what somebody has opened, then the
+  match on the table once it is over, then what has been begun, then the latest. Whatever is interrupted goes on later
+  with what had been found by then.
+- **What is not finished when the page is closed goes on the next time.** The matches that wait are in `localStorage`
+  (`arena2.toReview`). One that was begun three times without anybody closing the page is given up: it may be what
+  brings the page down.
+- Matches of other devices, and older ones, are only reviewed when somebody asks for it in "Costly turns".
+
 ## The match history
 
 "Match history" on the start screen lists every match against the bot in the game record of the device, the latest
@@ -214,8 +235,9 @@ matches that are looked for (`view/Costly.tsx`). "Watch" and "Open" do what they
 - **It is written from the words of the record alone** (`costlyRows`, and `lineInWords`, which reads what `moveText` has
   written). No position is played for it, so it is there at once, however many matches there are. The opening hands are
   left out.
-- **Only what has been reviewed is in it.** "Review them" reviews the matches that have no review, or only a part of
-  one, for as long as the list is open (`app/backlog.ts`). What has been found stays when it is stopped.
+- **Only what has been reviewed is in it.** New matches come by themselves ("Every match is reviewed by itself" above).
+  "Review them" has the others reviewed that have no review, or only a part of one: the latest first, and also after
+  the list has been closed. What has been found stays when it is stopped.
 
 ## One turn, watched
 
@@ -259,17 +281,18 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to one
 of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
 replays against the engine alone, `v2-line` one turn that is watched, also against the engine alone, and every way
-into it and out, `v2-costly` the list of the costly turns and how it is filled, `v2-screen-on` that the screen stays
+into it and out, `v2-costly` the list of the costly turns and how it is filled, `v2-backlog` that every match is
+reviewed by itself, what goes first, and that the bot of a match does not notice, `v2-screen-on` that the screen stays
 on, `v2-update` that a page goes on when the site is updated behind it, and when it becomes the new version.
 `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
 its scrolling and reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then
 what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot.
 `v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations on, and compares the
-position with the engine after every move. The others run without animations (`openTable`). `v2-match`, `v2-history`,
-`v2-line` and `v2-costly` also lay out the fullest table the rules allow, a replay, a turn and the lists on nine
-screens, from a small upright phone to a wide desktop, and name anything that leaves the screen or covers something
-else. `window.__arena2` (`app/debug.ts`) is the hook they use. `v2-records.ts` makes matches for the game record, with
-a review if one is wanted (`reviewed`).
+position with the engine after every move. The others run without animations and without reviews that begin by
+themselves (`openTable`). `v2-match`, `v2-history`, `v2-line` and `v2-costly` also lay out the fullest table the rules
+allow, a replay, a turn and the lists on nine screens, from a small upright phone to a wide desktop, and name anything
+that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
+`v2-records.ts` makes matches for the game record, with a review if one is wanted (`reviewed`).
 
 ## Not carried over
 

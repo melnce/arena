@@ -1,12 +1,9 @@
-/** Post-game review: run turns in the background, abort on close/rematch. */
+/** Post-game review: one match at a time, turn by turn, until it is through or aborted. */
 
-import {
-  configuredBotCores,
-  makeReviewBenchPool,
-  terminateBenchWorkers,
-} from "./bot-client.ts";
+import { makeReviewPool, terminateReviewWorkers } from "./bot-client.ts";
 import { FULL_REVIEW, QUICK_REVIEW, type ReviewEffort } from "./review-spec.ts";
 import {
+  breathe,
   deckJson,
   humanTurnsFromLog,
   makeGameFromLog,
@@ -61,8 +58,9 @@ function cacheKey(seed: string, nActions: number, human: PlayerId): string {
   return `${seed}:${nActions}:${human}`;
 }
 
-export function quickReviewsForTest(cores: number): void {
-  effort = { ...QUICK_REVIEW, cores };
+/** `cores`: null for as many as a review may take. */
+export function quickReviewsForTest(cores: number | null): void {
+  effort = { ...QUICK_REVIEW, cores: cores ?? undefined };
 }
 
 export function reviewSpec(): string {
@@ -76,7 +74,7 @@ export function isReviewRunning(): boolean {
 export function abortReview(): void {
   generation += 1;
   running = false;
-  terminateBenchWorkers();
+  terminateReviewWorkers();
 }
 
 export function clearReviewCache(): void {
@@ -123,16 +121,17 @@ function textForLine(log: ReviewLog, startAt: number, actions: LogStep[]): strin
   }
 }
 
-function rowOf(log: ReviewLog, d: Decision): ReviewRowView {
+function rowOf(log: ReviewLog, d: Decision, inWords: boolean): ReviewRowView {
   const label = formatCostLabel(d.cost);
-  const luck = d.after == null ? "" : textForLine(log, d.after, [log.actions[d.after]!]);
+  const text = (at: number, line: LogStep[]) => (inWords ? textForLine(log, at, line) : "");
+  const luck = d.after == null ? "" : text(d.after, [log.actions[d.after]!]);
   return {
     ...d,
     name: d.after == null ? String(d.turn) : `${d.turn} after ${luck || "luck"}`,
     costText: label.cost,
     note: label.note,
-    you: d.same ? sameLineText() : textForLine(log, d.startAt, d.hisSteps),
-    better: d.same ? "" : textForLine(log, d.startAt, d.botActions),
+    you: d.same ? sameLineText() : text(d.startAt, d.hisSteps),
+    better: d.same ? "" : text(d.startAt, d.botActions),
     expensive: false,
   };
 }
@@ -173,11 +172,19 @@ export function reviewPositionLog(): {
   };
 }
 
-/** `known`: decisions of this match that have been looked at before. */
+type How = {
+  /** Decisions of this match that have been looked at before. */
+  known?: Decision[];
+  /** If there are no workers, it may think on this very thread, which holds up the page. */
+  mayHoldUp?: () => boolean;
+  /** `name`, `you` and `better` of each row, which take this thread a while. */
+  inWords?: boolean;
+};
+
 export async function startReview(
   s: Match,
   onUpdate: (state: ReviewUiState) => void,
-  known: Decision[] = [],
+  { known = [], mayHoldUp = () => true, inWords = true }: How = {},
 ): Promise<void> {
   const log = sessionLog(s);
   const key = cacheKey(log.seed, log.actions.length, log.human);
@@ -196,14 +203,14 @@ export async function startReview(
         humanSide: s.cfg.humanSide,
       },
       spans: turnsToReview(log),
-      rows: known.map((decision) => rowOf(log, decision)),
+      rows: known.map((decision) => rowOf(log, decision, inWords)),
       done: new Set(),
     };
   }
   const { spans, rows, done } = cache;
   const gen = ++generation;
   running = true;
-  const { spec, deals, cores = configuredBotCores() } = effort;
+  const { spec, deals, cores } = effort;
   const abort = () => generation !== gen;
   const snap = () => {
     const st = reviewUiSnapshot();
@@ -211,7 +218,8 @@ export async function startReview(
   };
   const poolAt = (at: number) =>
     poolAfter(log, at, spec, cores).catch((err) => {
-      if (!abort()) console.debug("review pool prepare failed, using main thread", err);
+      if (abort() || !mayHoldUp()) throw err;
+      console.debug("review pool prepare failed, using main thread", err);
       return null;
     });
   snap();
@@ -220,8 +228,13 @@ export async function startReview(
       if (done.has(span.turn)) continue;
       const known = rows.filter((r) => r.turn === span.turn);
       for await (const decision of reviewTurn(log, span, { spec, deals, poolAt, abort }, known)) {
-        rows.push(rowOf(log, decision));
+        await breathe();
+        const row = rowOf(log, decision, inWords);
+        await breathe();
+        if (abort()) return;
+        rows.push(row);
         snap();
+        await breathe();
       }
       if (abort()) return;
       done.add(span.turn);
@@ -232,18 +245,18 @@ export async function startReview(
   } finally {
     if (!abort()) {
       running = false;
-      terminateBenchWorkers();
+      terminateReviewWorkers();
       snap();
     }
   }
 }
 
 /** Workers that hold the match as it was after its first `at` steps. */
-async function poolAfter(log: ReviewLog, at: number, spec: string, cores: number) {
+async function poolAfter(log: ReviewLog, at: number, spec: string, cores?: number) {
   const { human: _, ...match } = log;
   const game = gameAt(log, at);
   try {
-    return await makeReviewBenchPool({ ...match, actions: log.actions.slice(0, at), hash: game.hash() }, spec, cores);
+    return await makeReviewPool({ ...match, actions: log.actions.slice(0, at), hash: game.hash() }, spec, cores);
   } finally {
     game.free();
   }

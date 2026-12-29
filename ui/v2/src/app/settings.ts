@@ -40,6 +40,8 @@ export type Settings = {
   damageNumbers: boolean;
   spotlight: boolean;
   turnPing: boolean;
+  /** Every match is reviewed when it is over. */
+  autoReview: boolean;
   localServer: boolean;
   botCores: string;
 };
@@ -113,6 +115,7 @@ const PERSIST: { [K in keyof Settings]: [key: string, write: (value: Settings[K]
   damageNumbers: ["svwb.floatingCombatText", flag],
   spotlight: ["svwb.botPlaySpotlight", flag],
   turnPing: ["svwb.turnPing", flag],
+  autoReview: ["arena2.autoReview", flag],
   localServer: ["svwb.localBot", flag],
   botCores: ["svwb.botCores", String],
 };
@@ -141,6 +144,7 @@ export function createSettings(): Store<Settings> & { change(patch: Partial<Sett
     damageNumbers: bool("svwb.floatingCombatText", true),
     spotlight: bool("svwb.botPlaySpotlight", true),
     turnPing: bool("svwb.turnPing", true),
+    autoReview: bool("arena2.autoReview", true),
     localServer: bool("svwb.localBot", true),
     botCores: readKey("svwb.botCores") ?? "auto",
   });

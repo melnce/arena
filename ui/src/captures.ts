@@ -578,6 +578,13 @@ async function pruneRecords(): Promise<void> {
   }
 }
 
+let hear: (match: GameCapture) => void = () => {};
+
+/** `listener` hears of every match played here when it is in the record, and again when it is there with more in it. */
+export function whenRecorded(listener: typeof hear): void {
+  hear = listener;
+}
+
 async function persistCapture(capture: GameCapture): Promise<void> {
   const key = `${capture.game_id}-${capture.session_id}`;
   const existing = await idbGet(key);
@@ -617,6 +624,7 @@ async function persistCapture(capture: GameCapture): Promise<void> {
   if (unchanged) return;
 
   await idbPut(record);
+  hear(capture);
   await pruneRecords();
   void refreshQueueStats().then(() => refreshCaptureStatusUi());
   void scheduleUploadDrain();
@@ -650,6 +658,13 @@ export async function storeCaptureFromSession(s: Session): Promise<void> {
   if (!isRecorded(s.cfg)) return;
   if (!hasPostMulliganBotAction(s) && s.game.phase() !== "terminal") return;
   await onItsWay(buildCaptureFromSession(s).then(persistCapture));
+}
+
+/** A match in the record of this device, by its session. */
+export async function recordedMatch(session: string): Promise<GameCapture | null> {
+  await storing;
+  const key = (await idbKeys()).find((key) => key.endsWith(`-${session}`));
+  return (key && (await idbGet(key))?.capture) || null;
 }
 
 /** Every match in the record of this device, the one just over included. */

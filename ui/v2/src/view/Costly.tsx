@@ -1,12 +1,11 @@
 /** The turns that cost you most, over many matches: in short what you did and what the bot would, to be watched or played again. */
-import { useEffect, useRef } from "preact/hooks";
-import { reviewTheRest } from "../app/backlog.ts";
 import { openCostly } from "../app/replay.ts";
 import { useIntoView } from "../lib/into-view.ts";
 import { useStore } from "../lib/store.ts";
 import type { Deed, Gist } from "../model/gist.ts";
 import { clock, dayName, ENDINGS, type CostlyTurn, type DeckFace, type PastMatch } from "../model/history.ts";
 import { moveWords } from "../model/log.ts";
+import { nowAt } from "../model/review.ts";
 import { Banner } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { CraftGlyph } from "./glyphs.tsx";
@@ -115,34 +114,33 @@ function DeedChip({ deed: { who, acts, form, times } }: { deed: Deed }) {
   );
 }
 
-/** The list knows only what has been reviewed. The rest can be, one match after the other, for as long as it is open. */
+/** The list knows only what has been reviewed. Older matches are when somebody asks for it. */
 export function Unreviewed({ matches }: { matches: PastMatch[] }) {
-  const app = useApp();
-  const { history, review } = app;
-  const reviewing = useStore(history.state, (s) => s.reviewing);
-  const turns = useStore(review.state, (s) => s.turns);
-  const missing = matches.filter(({ unreviewed }) => unreviewed).map(({ key }) => key);
-  const latest = useRef(missing);
-  latest.current = missing;
-  useEffect(() => {
-    if (reviewing) return reviewTheRest(app, () => latest.current, () => history.state.set({ reviewing: false }));
-  }, [reviewing]);
+  const { backlog, review } = useApp();
+  const waiting = useStore(backlog.state, (s) => s.waiting);
+  const { of, working, turns } = useStore(review.state, (s) => s);
+  const missing = matches.filter(({ unreviewed }) => unreviewed).map(({ id }) => id);
   if (missing.length === 0) return null;
+  const wanted = missing.filter((id) => waiting.includes(id)).length;
   const [one, them] = missing.length === 1 ? ["1 match has", "it"] : [`${missing.length} matches have`, "them"];
   return (
     <div class="unreviewed" role="status">
       <p>
         {one} not been reviewed yet.{" "}
-        {reviewing && (
-          <small>
-            Looking at {turns ? `turn ${Math.min(turns.done + 1, turns.total)} of ${turns.total}` : "an opening hand"}. This goes on while the
-            list is open.
-          </small>
-        )}
+        {working && missing.includes(of!) && <small>Looking at {nowAt(turns)}. You can play meanwhile.</small>}
       </p>
-      <button type="button" class="button" onClick={() => history.state.set({ reviewing: !reviewing })}>
-        {reviewing ? "Stop" : `Review ${them}`}
-      </button>
+      <div class="unreviewed-do">
+        {wanted > 0 && (
+          <button type="button" class="button" onClick={() => backlog.drop(...missing)}>
+            Stop
+          </button>
+        )}
+        {wanted < missing.length && (
+          <button type="button" class="button" onClick={() => backlog.add(...[...missing].reverse())}>
+            Review {them}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

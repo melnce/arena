@@ -1,5 +1,5 @@
-/** "Review my turns" of a match against the bot: the opening hand, then turn by turn. */
-import { storeReview } from "../../../src/captures.ts";
+/** "Review my turns" of a match against the bot: the opening hand, then turn by turn, on the screen or out of sight. */
+import { playedSteps, storeReview } from "../../../src/captures.ts";
 import { makeGameFromLog, type Decision } from "../../../src/review-driver.ts";
 import {
   abortReview,
@@ -17,6 +17,7 @@ import {
   compareDecision,
   decisionsOf,
   isWhole,
+  recordedLines,
   reviewRecord,
   type MulliganReview,
   type Swap,
@@ -26,18 +27,23 @@ import {
 import type { Played } from "./match.ts";
 import { reviewMulligan, type Effort } from "./mulligan-review.ts";
 
-const NOTHING_YET = { mulligan: null, turns: null, opened: null };
+const NOTHING_YET = { of: null, mulligan: null, turns: null, opened: null };
 
 type Turns = Omit<ReviewUiState, "rows"> & { rows: TurnReview[] };
 
 export class Review {
   readonly state = createStore<{
+    /** On the screen. */
     open: boolean;
+    /** It goes on, whether it is on the screen or not. */
+    working: boolean;
+    /** The match it is about, by its session in the game record. */
+    of: string | null;
     mulligan: MulliganReview | null;
     turns: Turns | null;
     /** Where the decision begins that was last put on the table from this list. */
     opened: number | null;
-  }>({ open: false, ...NOTHING_YET });
+  }>({ open: false, working: false, ...NOTHING_YET });
 
   /** How closely the opening hand is looked at. The tests take less. */
   effort: Effort = {};
@@ -46,31 +52,54 @@ export class Review {
   private subject: Played | null = null;
   /** Changes when the work in progress is no longer wanted. */
   private run = 0;
+  private work: Promise<void> = Promise.resolve();
   /** Both lines of each decision looked at so far, by where it begins. */
   private readonly lines = new Map<number, TwoLines>();
 
-  /** `inSight`: on the screen. Out of sight it goes into the game record all the same. */
-  async open(match: Played, inSight = true): Promise<void> {
+  /** Every decision of the match has been looked at. */
+  get whole(): boolean {
+    const { mulligan, turns } = this.state.get();
+    return mulligan?.cost != null && turns != null && turns.done === turns.total;
+  }
+
+  /** Done when it is through, or when it has been stopped. Out of sight it goes into the game record all the same. */
+  open(match: Played, inSight = true): Promise<void> {
     // Taken back and played on, it is another match, even with as many actions as before.
-    if (!this.subject || nameOf(match) !== nameOf(this.subject)) this.clear();
+    const same = this.subject != null && nameOf(match) === nameOf(this.subject);
+    if (!same) this.clear();
+    if (inSight) this.state.set({ open: true });
+    if (!same || !this.state.get().working) this.work = this.goOn(match);
+    return this.work;
+  }
+
+  private async goOn(match: Played): Promise<void> {
     const known = this.subject ? [] : this.recall(match);
     this.subject = match;
     const run = ++this.run;
+    const wanted = () => run === this.run;
+    // The page waits for nobody who does not see why.
+    const mayHoldUp = () => wanted() && this.state.get().open;
     const turns = reviewUiSnapshot();
-    this.state.set({ open: inSight, turns: turns && this.withLines(match, turns) });
-    if (this.state.get().mulligan?.cost == null) {
-      for await (const mulligan of reviewMulligan(match, this.effort)) {
-        if (run !== this.run) return;
-        this.state.set({ mulligan });
+    this.state.set({ of: match.id, working: true, turns: turns && this.withLines(match, turns) });
+    try {
+      if (this.state.get().mulligan?.cost == null) {
+        for await (const mulligan of reviewMulligan(match, this.effort, mayHoldUp)) {
+          if (!wanted()) return;
+          this.state.set({ mulligan });
+        }
       }
+      if (!wanted()) return;
+      const onUpdate = (turns: ReviewUiState) => {
+        if (!wanted()) return;
+        this.state.set({ turns: this.withLines(match, turns) });
+        this.record(!turns.running);
+      };
+      await startReview(match, onUpdate, { known, mayHoldUp, inWords: false });
+    } catch (err) {
+      if (wanted()) throw err;
+    } finally {
+      if (wanted()) this.state.set({ working: false });
     }
-    if (run !== this.run) return;
-    const onUpdate = (turns: ReviewUiState) => {
-      if (run !== this.run) return;
-      this.state.set({ turns: this.withLines(match, turns) });
-      this.record(!turns.running);
-    };
-    await startReview(match, onUpdate, known);
   }
 
   /** What the game record has of it. Half a review is of use only to the bot that made it. */
@@ -84,6 +113,7 @@ export class Review {
       const cards = players[cfg.humanSide].hand.map((c) => c.card);
       this.state.set({ mulligan: { startAt: at, cards, yours: human as Swap, bots: bot as Swap, cost } });
     }
+    for (const turn of review.turns) this.lines.set(turn.at, recordedLines(turn));
     return decisionsOf(review);
   }
 
@@ -118,37 +148,25 @@ export class Review {
     }
   }
 
-  /** Stops the work in progress; finished turns are kept for the next look. */
-  close(): void {
+  /** Ends the work in progress; finished turns are kept for the next look. */
+  stop(): void {
     this.run += 1;
     abortReview();
     this.record(true);
-    this.state.set({ open: false });
+    this.state.set({ working: false });
   }
 
   /** Forget the last match. */
   clear(): void {
-    this.record(true);
-    this.run += 1;
+    this.stop();
     clearReviewCache();
     this.lines.clear();
     this.subject = null;
     this.state.set({ open: false, ...NOTHING_YET });
   }
-
-  /** Forget the last match when a new one starts. */
-  clearUnlessAbout(id: string | null): void {
-    if (id !== this.subject?.id) this.clear();
-  }
-
-  /** Makes room for one of its turns. */
-  leaveFor(startAt: number): void {
-    this.close();
-    this.state.set({ opened: startAt });
-  }
 }
 
-const nameOf = ({ id, cfg, actions }: Played): string => JSON.stringify([id, cfg.seed.toString(), actions]);
+const nameOf = ({ id, cfg, actions }: Played): string => JSON.stringify([id, cfg.seed.toString(), playedSteps({ actions })]);
 
 function gameAt({ cfg, actions }: Pick<Played, "cfg" | "actions">, at: number) {
   const [deckA, deckB] = [JSON.stringify(cfg.deckA), JSON.stringify(cfg.deckB)];

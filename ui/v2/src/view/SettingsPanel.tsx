@@ -351,6 +351,11 @@ function GameRecord() {
       : `On. ${stats.waiting} waiting, ${stats.uploaded} uploaded.${stats.lastError ? ` Last problem: ${stats.lastError}.` : ""}`;
   return (
     <Group title="Game record">
+      <Toggle
+        name="autoReview"
+        label="Review every match when it is over"
+        note="Runs in the background. During the next match it uses half of the processor and pauses while the bot thinks."
+      />
       <label class="toggle">
         <input
           type="checkbox"

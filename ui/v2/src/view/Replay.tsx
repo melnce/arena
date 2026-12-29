@@ -38,8 +38,9 @@ export function Timeline() {
 /** Your turns that cost the most, if the match has been reviewed, now or earlier. */
 function useCostly(): Map<number, string> {
   const { match, review } = useApp();
-  const { mulligan, turns } = useStore(review.state, (s) => s);
-  const known = turns ? reviewRecord(mulligan, turns.rows) : match.played?.review;
+  const { of, mulligan, turns } = useStore(review.state, (s) => s);
+  const { played } = match;
+  const known = turns && of === played?.id ? reviewRecord(mulligan, turns.rows) : played?.review;
   return known ? costlyTurns(known) : new Map();
 }
 

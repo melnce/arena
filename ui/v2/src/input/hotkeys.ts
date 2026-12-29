@@ -1,5 +1,5 @@
 /** Keyboard: the same keys as in the old client, and the arrows and the space bar in a replay. */
-import { move, turn } from "../app/replay.ts";
+import { closeReview, move, turn } from "../app/replay.ts";
 import { NOTHING_READ, type App } from "../view/context.ts";
 
 export function bindHotkeys(app: App): void {
@@ -8,7 +8,7 @@ export function bindHotkeys(app: App): void {
     const typing = e.target instanceof Element && e.target.closest("input, textarea, select");
     if (e.key === "Escape") {
       const { panel, focusPinned } = screen.get();
-      if (review.state.get().open) review.close();
+      if (review.state.get().open) closeReview(app);
       else if (panel) screen.set({ panel: null, ...NOTHING_READ });
       else if (focusPinned) screen.set(NOTHING_READ);
       else match.aim(null);
