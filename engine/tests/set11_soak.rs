@@ -235,7 +235,10 @@ fn s11new_pool_neighbour_soak() {
     let da = load_deck_file(format!("oracle/decks/{}.json", stems[0]));
     let neighbour = load_deck_file(repo_root().join("oracle/decks/s11-sword-enhance.json"));
     assert!(deck_ready(&db, &da), "{} deck not ready", stems[0]);
-    assert!(deck_ready(&db, &neighbour), "s11-sword-enhance deck not ready");
+    assert!(
+        deck_ready(&db, &neighbour),
+        "s11-sword-enhance deck not ready"
+    );
     assert_eq!(da.len(), 40, "{} must be 40 cards", stems[0]);
     assert_eq!(neighbour.len(), 40, "s11-sword-enhance must be 40 cards");
 
