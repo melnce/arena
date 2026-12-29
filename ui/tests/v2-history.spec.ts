@@ -145,7 +145,9 @@ test.describe("on a tablet", () => {
       record({ ...won, created: "2025-12-30T12:00:00.000Z", deckB: { ...won.deckB, "10001110": 1 } }, 6),
     ]);
     await openHistory(page);
-    await expect(page.locator(".history-days h3")).toHaveText(["Today", "Yesterday", "Thursday 1 January", "Wednesday 31 December 2025", "Tuesday 30 December 2025"]);
+    // Whether a comma follows the weekday is up to the browser.
+    const days = ["Today", "Yesterday", /^Thursday,? 1 January$/, /^Wednesday,? 31 December 2025$/, /^Tuesday,? 30 December 2025$/];
+    await expect(page.locator(".history-days h3")).toHaveText(days);
     const told = lines(page).evaluateAll((all) =>
       all.map((line) => [...line.querySelectorAll(".past-ending, .past-deck > span")].map((el) => el.textContent)),
     );
