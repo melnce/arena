@@ -1,4 +1,4 @@
-/* A match looked through again: the line between the fields is the match, with a piece for each turn. */
+/* A match looked through again: the line between the fields is the match, with a piece for each turn, or one turn of it. */
 [data-replay] {
   --bar: calc(0.55 * var(--u));
   --digits: calc(0.7 * var(--text-m));
@@ -62,6 +62,33 @@
 }
 .turn[data-side="bottom"] > * {
   top: calc(var(--above) + var(--off));
+}
+/* For one turn alone it is a sign for each move, all of them yours. Above it nothing needs room but the pieces. */
+[data-replay="turn"] {
+  --digits: calc(1.2 * var(--text-m));
+  --above: max(calc(var(--bar) / 2 + 0.09 * var(--most, 0px)), calc(30px - var(--below)));
+}
+[data-replay="turn"] .turn > * {
+  width: var(--digits);
+  height: var(--digits);
+  translate: -50% 0;
+}
+.sign {
+  overflow: visible;
+  fill: var(--evolve);
+  stroke: #fff2c9;
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.sign[data-kind="super"] {
+  fill: #7443dd;
+  stroke: #e4d6ff;
+}
+.extra-point {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  color: var(--bonus);
 }
 /* Marks that stick far out of their frame would lie on the numbers. */
 [data-replay] .field[data-side="bottom"] .piece-evolved {

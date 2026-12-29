@@ -48,9 +48,10 @@ export class Playback implements Audience {
   readonly shown: Store<MatchState>;
   /**
    * `busy`: a move is being shown, and `shown` is behind the match.
+   * `at`: how many steps have been shown, the one that is being shown included.
    * `skipTo`: where the match waits for you, once the bot has nothing more to do.
    */
-  readonly state = createStore<{ busy: boolean; skipTo: "your turn" | "the result" | null }>({ busy: false, skipTo: null });
+  readonly state = createStore<{ busy: boolean; at: number; skipTo: "your turn" | "the result" | null }>({ busy: false, at: 0, skipTo: null });
   /** For the tests, which have no time to watch. */
   rate = 1;
 
@@ -128,7 +129,7 @@ export class Playback implements Audience {
     const over = this.last.snap?.phase === "terminal";
     const skipTo = !told ? null : over ? "the result" : this.match.humanMayAct ? "your turn" : null;
     if (!skipTo && this.state.get().skipTo) this.caughtUpAt = performance.now();
-    this.state.set({ busy, skipTo });
+    this.state.set({ busy, at: (this.queue[0]?.to ?? this.last).played.length, skipTo });
   }
 
   private tell(last: MatchState, next: MatchState, { steps, pace }: Via): void {

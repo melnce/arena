@@ -454,11 +454,15 @@ export function replaySession(cfg: SessionConfig, log: readonly LogStep[]): Sess
   return s;
 }
 
-/** To the position after `at` steps of the log, as far as undo and redo reach. */
+/**
+ * To the position after `at` steps of the log, as far as undo and redo reach. New luck is no position of its own: it
+ * comes with the move after it.
+ */
 export function goTo(s: Session, at: number): boolean {
   const from = s.actions.length;
+  const next = () => s.actions.length + (s.future.at(-1)?.reseeds?.length ?? 0) + 1;
   while (s.actions.length > at && undoOne(s));
-  while (s.actions.length < at && redoOne(s));
+  while (next() <= at && redoOne(s));
   return s.actions.length !== from;
 }
 

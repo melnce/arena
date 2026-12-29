@@ -170,6 +170,11 @@ export class Stage implements Performer {
     setTimeout(() => el.remove(), delay + NUMBER_MS);
   }
 
+  /** Says what is going to be shown. Without animations it is there at once, and speaks for itself. */
+  title(text: string): void {
+    if (this.settings.get().animations !== "off") this.banner(text);
+  }
+
   banner(text: string): void {
     const el = document.createElement("p");
     el.className = "banner";

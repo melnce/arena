@@ -12,13 +12,21 @@ type Props = {
   luck?: boolean;
   /** It came after that, and is not what this is about. */
   later?: boolean;
+  /** It is being shown on the table. */
+  now?: boolean;
 };
 
-export function MoveStrip({ line, planned, marked, luck, later }: Props) {
+export function MoveStrip({ line, planned, marked, luck, later, now }: Props) {
   const { who, at } = line;
   const words = moveWords(line, planned);
   return (
-    <li class="strip move" data-read={who.card} data-marked={marked || undefined} data-later={later || undefined}>
+    <li
+      class="strip move"
+      data-read={who.card}
+      data-marked={marked || undefined}
+      data-later={later || undefined}
+      aria-current={now ? "step" : undefined}
+    >
       {who.card && <LineArt card={who.card} />}
       {luck && (
         <span class="move-luck" role="img" aria-label="Luck">

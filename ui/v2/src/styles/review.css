@@ -44,6 +44,10 @@
   display: block;
   color: var(--bone-3);
 }
+.review-do {
+  display: grid;
+  gap: calc(0.6 * var(--u));
+}
 .review-turn {
   display: none; /* the column says it */
 }

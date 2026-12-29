@@ -1,8 +1,9 @@
 /** The review as it is read: the opening hand first, then the turns, the costliest ones marked. */
 import type { CaptureReview } from "../../../src/captures.ts";
 import type { Decision } from "../../../src/review-driver.ts";
-import { formatCostLabel, formatCostPct, hasRow, mostExpensive, playerBeatBot } from "../../../src/review-values.ts";
-import { moveText, type MoveLine } from "./log.ts";
+import { formatCostLabel, formatCostPct, hasRow, mostExpensive, playerBeatBot, playerPaidCost } from "../../../src/review-values.ts";
+import type { LogStep } from "../../../src/types.ts";
+import { lineInWords, moveText, type MoveLine } from "./log.ts";
 
 /** Card by card, in the order they were dealt: true = sent back. */
 export type Swap = [boolean, boolean, boolean, boolean];
@@ -19,7 +20,8 @@ export type MulliganReview = {
 export type TurnReview = Omit<Decision, "ms"> & TwoLines;
 
 /** Your turn and the bot's from the same position, move by move. */
-export type TwoLines = { you: Compared[]; better: Compared[] };
+export type TwoLines = Record<Whose, Compared[]>;
+export type Whose = "you" | "better";
 
 /** `only`: the other line has no such move at this place. */
 export type Compared = MoveLine & {
@@ -32,15 +34,21 @@ export type Compared = MoveLine & {
 /** The mulligan's place in the list: the engine, too, calls the time before the first turn 0. */
 export const MULLIGAN = 0;
 
-export type ReviewRow = {
+type Row = {
   turn: number;
   /** The move of the same turn whose luck this decision follows. */
   after: string | null;
   startAt: number;
+  /** Win chance lost to the bot, and how that is said. */
+  loss: number;
   cost: string;
   note?: string;
   expensive: boolean;
-} & ({ hand: Pick<MulliganReview, "cards" | "yours" | "bots"> } | ({ same: boolean } & TwoLines));
+};
+type HandRow = Row & { hand: Pick<MulliganReview, "cards" | "yours" | "bots"> };
+/** `steps`: both lines as they are played, with the targets that were picked. */
+export type TurnRow = Row & { same: boolean; steps: Record<Whose, LogStep[]> } & TwoLines;
+export type ReviewRow = HandRow | TurnRow;
 
 export type ReviewTable = { heading: string; rows: ReviewRow[] };
 
@@ -54,8 +62,10 @@ export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[]
     turn: t.turn,
     after: followed(t, turns),
     startAt: t.startAt,
+    loss: t.cost,
     ...formatCostLabel(t.cost),
     same: t.same,
+    steps: { you: t.hisSteps, better: t.botActions },
     you: t.you,
     better: t.better,
     expensive: expensive(t.startAt),
@@ -66,6 +76,7 @@ export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[]
       turn: MULLIGAN,
       after: null,
       startAt,
+      loss: cost ?? 0,
       ...(cost == null ? { cost: "…" } : formatCostLabel(cost)),
       hand: { cards, yours, bots },
       expensive: expensive(startAt),
@@ -124,6 +135,23 @@ export function decisionsOf(review: CaptureReview): Decision[] {
     deals: t.deals,
     ms: 0,
   }));
+}
+
+/** Every turn has been looked at. Before `after` was recorded, what luck did still counted for the player. */
+export function isWhole({ total, mulligan, turns }: CaptureReview): boolean {
+  return mulligan != null && turns.every((t) => t.after !== undefined) && new Set(turns.map((t) => t.turn)).size === total;
+}
+
+/** The turns that cost you something, out of the game record, whose words are enough for that. */
+export function costlyRows(review: CaptureReview): TurnRow[] {
+  const judged = { ...review, turns: review.turns.filter((t) => t.after !== undefined) };
+  const turns = decisionsOf(judged).map((decision, i): TurnReview => {
+    const { hisSteps, botActions, hisLuck: you, botLuck: better } = decision;
+    const { human_text, bot_text } = judged.turns[i]!;
+    const lines = compareDecision(lineInWords(hisSteps, human_text), lineInWords(botActions, bot_text), { you, better });
+    return { ...decision, ...lines };
+  });
+  return reviewTable(null, turns, true).rows.filter((row): row is TurnRow => "steps" in row && playerPaidCost(row.loss));
 }
 
 /** What the game record keeps of it, for whoever improves the bot. */

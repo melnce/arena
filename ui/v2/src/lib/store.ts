@@ -5,22 +5,38 @@ export type Store<T> = {
   get(): T;
   set(patch: Partial<T>): void;
   subscribe(fn: () => void): () => void;
+  /** Several changes that are one for whoever has subscribed. */
+  atOnce(changes: () => void): void;
 };
 
 export function createStore<T extends object>(initial: T): Store<T> {
   let value = initial;
+  let held = false;
   const subs = new Set<() => void>();
+  const tell = () => {
+    if (!held) for (const fn of [...subs]) fn();
+  };
   return {
     get: () => value,
     set(patch) {
       const next = { ...value, ...patch };
       if ((Object.keys(patch) as Array<keyof T>).every((k) => Object.is(value[k], next[k]))) return;
       value = next;
-      for (const fn of [...subs]) fn();
+      tell();
     },
     subscribe(fn) {
       subs.add(fn);
       return () => subs.delete(fn);
+    },
+    atOnce(changes) {
+      const [before, outer] = [value, held];
+      held = true;
+      try {
+        changes();
+      } finally {
+        held = outer;
+        if (value !== before) tell();
+      }
     },
   };
 }

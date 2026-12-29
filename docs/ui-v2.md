@@ -39,9 +39,9 @@ Each layer knows only the ones above it in this list.
 
 | Folder (`ui/v2/src`) | Holds | Rule |
 |---|---|---|
-| `lib/` | a 30-line store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
-| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was | pure functions, no page access |
-| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), settings, decks, positions, review, the PC bot server, `update.ts` (how the page becomes a new version) | no drawing |
+| `lib/` | a small store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
+| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over | pure functions, no page access |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, the PC bot server, `update.ts` (how the page becomes a new version) | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
@@ -138,7 +138,8 @@ only for a card that has them).
 "Take over" from there, in a match that is just over as in one from the match history. Redo shows how it went in the
 match. The match waits behind it (`Match.backToMatch`), so "Back to review" returns to the same list, from the menu
 at any time or from the result if this line is played to the end. When your opening hand is played again, the bot
-swaps what it swapped in the match.
+swaps what it swapped in the match. "Watch" has the bot play its line on the table ("One turn, watched" below). It is
+there for every turn in which it has another one than you.
 
 Each turn is told move by move with the strips of the log, yours beside the bot's. A gold bar marks what only
 one of the two lines has at that place (`compareLines`).
@@ -196,12 +197,43 @@ again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it th
   recorded (`unrecorded`). The match waits behind it. Until you play otherwise, Redo shows how it went on.
 - **"Review my turns" works on any match.** `Review` takes a match as it was played (`Played`), not the table. A
   whole review from the record is there at once, whichever bot made it, and half a one if today's bot made it. The
-  turns that cost most are marked on the line and in the list. "Open" goes to the turn and takes over at once.
+  turns that cost most are marked on the line and in the list. "Open" goes to the turn and takes over at once. From a
+  replay the review opens at the turn that is on the table.
 - **Names.** A match knows the cards of its decks. `tools/gen-ui-catalog.mjs` writes what every list in
   `oracle/decks` is called into `decks/lists.json`, also those that have left the menu. Since 28 December 2026 the
   record holds the lists' ids too, for one that is changed or removed.
 - **The address** names the match that is on the table (`?match=<game_id>-<session_id>`), so a reload comes back to
   it. A link may add `&at=<steps>` for one position. Once the table is left the address names no match any more.
+
+**"Costly turns"**, the other tab, has your turns that cost you 2 % or more, the most expensive first, out of all the
+matches that are looked for (`view/Costly.tsx`). "Watch" and "Open" do what they do in the review.
+
+- **In short:** each line says what only one of the two did (`gistOf` in `model/gist.ts`): cards that were played,
+  evolved, fused or engaged, the extra play point, and how many attacks if the numbers differ. If none of this is
+  different, the order or the targets are, and it says so.
+- **It is written from the words of the record alone** (`costlyRows`, and `lineInWords`, which reads what `moveText` has
+  written). No position is played for it, so it is there at once, however many matches there are. The opening hands are
+  left out.
+- **Only what has been reviewed is in it.** "Review them" reviews the matches that have no review, or only a part of
+  one, for as long as the list is open (`app/backlog.ts`). What has been found stays when it is stopped.
+
+## One turn, watched
+
+"Watch" puts one of your turns on the table and has it played move by move, as the bot would have played it or as you
+did (`Match.showLine`).
+
+- **It is a replay of its own**, of the match up to there and then of that line. Nobody can act in it, and nothing of it
+  is recorded. The match itself waits behind it (`Match.real`), also while you play on from it in your own way with
+  "Take over", and the way back leads to where you came from: the review, the list or the match (`Behind`).
+- **It goes by itself** after a look at the table, each move once the one before has been seen, and stops when you read a
+  card. The dial pauses it, and has it played once more when it is over.
+- **Its moves stand beside it** in the strips of the review (`Script` in `view/Line.tsx`), also those to come. The one on
+  the table is framed. "You" and "The bot" above them lead from one line to the other, from the same position.
+- **The line between the fields is the turn**, with a piece for each move and a sign for what it is. A tap shows that
+  move. The steps that pick its targets belong to a move, and so does new luck right before it (`movesOf` in
+  `model/turns.ts`).
+- Neither line has the end of the turn in it. What comes after luck is played as well, and faded as in the review.
+- A link to a match with `&at=<steps>&watch` has the bot play the costly turn that begins there.
 
 ## Mouse and touch
 
@@ -213,8 +245,9 @@ again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it th
 | Attack, evolve | drag to the target, or click both | drag, or tap both |
 | Engage | click or right click | tap |
 | Read | point at it | hold it, or tap something that has no action |
-| Read a card named in the log or the review | point at its name | tap or hold its name |
+| Read a card named in the log, the review or the costly turns | point at its name | tap or hold its name |
 | Go through a replay | click a turn or drag along the line; arrow keys, with Shift for a turn; space bar | tap a turn, or draw along the line |
+| Go through one turn | click a move or drag along the line; arrow keys, with Shift to its beginning or end; space bar | tap a move, or draw along the line |
 
 Three browser habits are handled in `pointer.ts` and covered by tests: Chrome swallows the tap that follows a quick
 drag unless `touchmove` is cancelled; the click that follows a tap would land on whatever the tap has just opened;
@@ -225,15 +258,18 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to one
 of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
-replays against the engine alone, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when the
-site is updated behind it, and when it becomes the new version. `v2-scene` holds what is read from the events against
-the engine over whole matches, `v2-log` the names in the log, its scrolling and reading. `v2-playback` watches a
-whole match move by move and checks that nothing stays behind, then what you can do meanwhile. `v2-burned` holds that
-a burned card of yours can be read and one of the bot's cannot. `v2-play` plays whole matches with real mouse and
-touch input at four screen sizes, animations on, and compares the position with the engine after every move. The
-others run without animations (`openTable`). `v2-match` and `v2-history` also lay out the fullest table the rules
-allow and a replay on nine screens, from a small upright phone to a wide desktop, and name anything that leaves the
-screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
+replays against the engine alone, `v2-line` one turn that is watched, also against the engine alone, and every way
+into it and out, `v2-costly` the list of the costly turns and how it is filled, `v2-screen-on` that the screen stays
+on, `v2-update` that a page goes on when the site is updated behind it, and when it becomes the new version.
+`v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
+its scrolling and reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then
+what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot.
+`v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations on, and compares the
+position with the engine after every move. The others run without animations (`openTable`). `v2-match`, `v2-history`,
+`v2-line` and `v2-costly` also lay out the fullest table the rules allow, a replay, a turn and the lists on nine
+screens, from a small upright phone to a wide desktop, and name anything that leaves the screen or covers something
+else. `window.__arena2` (`app/debug.ts`) is the hook they use. `v2-records.ts` makes matches for the game record, with
+a review if one is wanted (`reviewed`).
 
 ## Not carried over
 
