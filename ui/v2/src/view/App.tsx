@@ -17,6 +17,7 @@ import { LogPanel } from "./LogPanel.tsx";
 import { Defs, Piece } from "./Piece.tsx";
 import { Choice, OpeningHand, PromptRibbon } from "./Prompts.tsx";
 import { Aside, Log, Reader } from "./Reader.tsx";
+import { Moves, Script } from "./Line.tsx";
 import { ReplayTools, Timeline } from "./Replay.tsx";
 import { Result } from "./Result.tsx";
 import { backTo, BackToMatch, ReviewPanel } from "./Review.tsx";
@@ -72,6 +73,7 @@ function Table({ table }: { table: TableView }) {
   const { mode } = shown.get().session!.cfg;
   const { top, bottom, prompt, dialog, mulligan, outcome } = table;
   const reviewing = useStore(review.state, (s) => s.open);
+  const line = useStore(shown, (s) => s.replay?.line != null);
   // The last blow is seen to its end before the result covers it.
   const busy = useStore(playback.state, (s) => s.busy);
   return (
@@ -79,7 +81,7 @@ function Table({ table }: { table: TableView }) {
       class="table"
       data-phase={table.phase}
       data-hands={top.handHidden ? "closed" : "open"}
-      data-replay={mode === "replay" ? "" : undefined}
+      data-replay={mode === "replay" ? (line ? "turn" : "match") : undefined}
       data-choosing={prompt ? "" : undefined}
       data-opening={mulligan ? "" : undefined}
     >
@@ -87,7 +89,7 @@ function Table({ table }: { table: TableView }) {
       <div class="column column--left">
         <Menu log />
         <Reader table={table} />
-        <Log />
+        {line ? <Script /> : <Log />}
         <Corner seat={bottom} side="bottom" />
       </div>
       <div class="middle">
@@ -98,7 +100,7 @@ function Table({ table }: { table: TableView }) {
             <Piece key={p.uid} piece={p} />
           ))}
         </FieldRow>
-        <div class="seam">{mode === "replay" && <Timeline />}</div>
+        <div class="seam">{line ? <Moves /> : mode === "replay" && <Timeline />}</div>
         {prompt && <PromptRibbon prompt={prompt} side={top.active ? "top" : "bottom"} />}
         <FieldRow side="bottom" seat={bottom.seat}>
           {bottom.field.map((p) => (
@@ -133,7 +135,7 @@ function FieldRow({ side, seat, children }: { side: "top" | "bottom"; seat: stri
 function Menu({ log }: { log?: boolean }) {
   const app = useApp();
   const { screen, shown } = app;
-  const replay = useStore(shown, (s) => s.replay != null);
+  const replay = useStore(shown, (s) => s.replay != null && !s.behind);
   const open = (panel: Panel) => screen.set({ panel, ...NOTHING_READ });
   return (
     <nav class="menu">

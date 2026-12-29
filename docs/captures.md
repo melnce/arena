@@ -39,7 +39,7 @@ the lists in the deck menu, and `patch`, the day of the balance patch whose card
 got the patch.
 
 The device keeps the latest 3,000 matches. They are also the match history of the client (`docs/ui-v2.md`). A line
-that is tried out from a match of the history is not a match and is not recorded.
+that is tried out or watched from a match of the history is not a match and is not recorded.
 
 ## The review of a match
 
@@ -61,6 +61,9 @@ so the turns that beat the bot are one command away:
 ```bash
 git fetch origin captures && git log FETCH_HEAD --grep "better than the bot" --format="%cI %s"
 ```
+
+The client reads `human_text` and `bot_text` as well: its list of costly turns is made of them (`lineInWords` in
+`ui/v2/src/model/log.ts`). Whoever changes how a move is said there has to keep the old words readable.
 
 A match that is never reviewed has no `review`. In reviews from before 26 December 2026 (no `after` in `turns[]`) the
 cost of a turn still holds the luck it met. The review is only as good as its bot: play both lines on with a stronger

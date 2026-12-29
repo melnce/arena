@@ -15,11 +15,16 @@ export class History {
     /** The latest first. Null until they have been read. */
     matches: PastMatch[] | null;
     filter: Filter;
-    /** The one that was looked at last. */
+    /** The matches, or the turns in them that cost most. */
+    view: "matches" | "turns";
+    /** The one that was looked at last, and the same for the turns. */
     opened: string | null;
+    turn: string | null;
     /** So many matches from other devices are on their way. */
     coming: number;
-  }>({ matches: null, filter: AT_FIRST, opened: null, coming: 0 });
+    /** Matches without a review get one for as long as the list of turns is open. */
+    reviewing: boolean;
+  }>({ matches: null, filter: AT_FIRST, view: "matches", opened: null, turn: null, coming: 0, reviewing: false });
 
   private readonly record = new Map<string, GameCapture>();
   private fetching: Promise<void> | null = null;
@@ -56,10 +61,14 @@ export class History {
     return this.record.has(key);
   }
 
-  /** Under the rules it was played by, as far as the engine knows them. `asItWas`: it still comes to the end it had. */
-  open(key: string): { match: Played; asItWas: boolean } {
-    const capture = this.record.get(key)!;
+  open(key: string): ReturnType<History["find"]> {
     this.state.set({ opened: key });
+    return this.find(key);
+  }
+
+  /** Under the rules it was played by, as far as the engine knows them. `asItWas`: it still comes to the end it had. */
+  find(key: string): { match: Played; asItWas: boolean } {
+    const capture = this.record.get(key)!;
     const { session_id: id, seed, deckA, deckB, humanSide, policy, review } = capture;
     const all = playedSteps(capture);
     const cfg: SessionConfig = {

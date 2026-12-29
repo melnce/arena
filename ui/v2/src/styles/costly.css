@@ -1,0 +1,156 @@
+/* The turns that cost most: what it cost, which turn of which match, both lines in short, and the ways onto the table. */
+.costly-turns {
+  display: grid;
+  gap: calc(0.6 * var(--u));
+  padding: 2px 3px calc(1 * var(--u));
+}
+.costly {
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, max(210px, calc(30 * var(--u)))) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(0.8 * var(--u)) calc(1.2 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(0.9 * var(--u)) calc(0.8 * var(--u)) calc(1.2 * var(--u));
+  border-radius: calc(0.7 * var(--u));
+  background: var(--stone-2);
+  line-height: 1.25;
+}
+.costly[aria-current] {
+  box-shadow: 0 0 0 2.5px var(--brass-bright);
+}
+.costly-loss {
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  color: var(--down);
+}
+.costly-where {
+  display: grid;
+}
+.costly-where small {
+  font-size: var(--text-s);
+  color: var(--bone-3);
+}
+.costly-when {
+  display: inline-block;
+  margin-left: 0.8em;
+}
+.costly-deck {
+  white-space: nowrap;
+  color: var(--bone-2);
+}
+.costly-deck .craft-glyph {
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.3em;
+  vertical-align: -0.15em;
+  color: var(--glass-light);
+  stroke-width: 3.6;
+}
+
+.costly-gist {
+  margin: 0;
+  display: grid;
+  gap: calc(0.5 * var(--u));
+}
+.costly-gist > div {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr);
+}
+.costly-gist dt {
+  height: calc(1.8 * var(--text-m));
+  line-height: calc(1.8 * var(--text-m));
+  font-size: var(--text-s);
+  font-weight: 700;
+  color: var(--bone-3);
+}
+.costly-gist dd {
+  margin: 0;
+  min-height: 1.8em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(0.4 * var(--u));
+  color: var(--bone-2);
+}
+
+/* A card and what was done with it, its picture fading in behind the name. */
+.deed {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  max-width: 100%;
+  min-height: 1.8em;
+  padding: 0 0.6em;
+  border-radius: calc(0.5 * var(--u));
+  background: var(--stone-0);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--bone);
+}
+.deed[data-read] {
+  min-width: 6.4em;
+  padding-right: 1.6em;
+  cursor: help;
+}
+.deed[data-plain] {
+  background: none;
+  padding: 0 0.2em;
+  color: var(--bone-2);
+}
+.deed > :not(.strip-art) {
+  position: relative;
+}
+.deed > :is(span, small, b) {
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+}
+.deed :is(.icon, .sign) {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+.deed small {
+  color: var(--special);
+}
+
+.costly-do {
+  display: flex;
+  gap: calc(0.6 * var(--u));
+}
+
+/* Not as wide: both lines below the rest, and on a phone one button below the other. */
+@container (max-width: 720px) {
+  .costly {
+    grid-template-columns: 3.4em minmax(0, 1fr) auto;
+  }
+  .costly-gist {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}
+@container (max-width: 460px) {
+  .costly-do {
+    flex-direction: column;
+  }
+}
+
+/* What the list does not know yet. */
+.unreviewed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.6 * var(--u)) calc(1.6 * var(--u));
+  margin: 2px 3px calc(0.8 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(0.9 * var(--u)) calc(0.8 * var(--u)) calc(1.2 * var(--u));
+  border-radius: calc(0.7 * var(--u));
+  box-shadow: inset 0 0 0 1px var(--stone-4);
+  color: var(--bone-2);
+}
+.unreviewed p {
+  flex: 1 1 14em;
+}
+.unreviewed small {
+  font-size: var(--text-s);
+  color: var(--bone-3);
+}

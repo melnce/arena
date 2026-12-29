@@ -299,6 +299,7 @@ export async function layoutFaults(): Promise<string[]> {
       .filter(
         (q) =>
           q.selector !== p.selector &&
+          !p.el.contains(q.el) &&
           Math.min(p.box.right, q.box.right) - Math.max(p.box.left, q.box.left) > 2 &&
           Math.min(p.box.bottom, q.box.bottom) - Math.max(p.box.top, q.box.top) > 2,
       )

@@ -1,5 +1,5 @@
 /** Keyboard: the same keys as in the old client, and the arrows and the space bar in a replay. */
-import { turn } from "../app/replay.ts";
+import { move, turn } from "../app/replay.ts";
 import { NOTHING_READ, type App } from "../view/context.ts";
 
 export function bindHotkeys(app: App): void {
@@ -34,8 +34,8 @@ export function bindHotkeys(app: App): void {
     } else if (e.key === "F8") {
       run(() => match.reroll());
     } else if (match.state.get().replay && !review.state.get().open && !screen.get().panel) {
-      if (e.key === "ArrowLeft") run(() => (e.shiftKey ? turn(app, -1) : match.undo()));
-      else if (e.key === "ArrowRight") run(() => (e.shiftKey ? turn(app, 1) : match.redo()));
+      if (e.key === "ArrowLeft") run(() => (e.shiftKey ? turn : move)(app, -1));
+      else if (e.key === "ArrowRight") run(() => (e.shiftKey ? turn : move)(app, 1));
       else if (e.key === " " && !(e.target as Element).closest("button")) run(() => match.playOrPause());
     }
   });

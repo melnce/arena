@@ -1,6 +1,7 @@
 /** "Review my turns": each decision of yours beside the bot's, and the way to one of them and back. */
 import { lookupText } from "../../../src/catalog.ts";
-import { backToMatch, openTurn } from "../app/replay.ts";
+import type { Behind } from "../app/match.ts";
+import { backToMatch, openTurn, watchTurn } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
 import { MULLIGAN, reviewTable, swapText, type Compared, type ReviewRow, type Swap } from "../model/review.ts";
 import { CardImage } from "./art.tsx";
@@ -102,9 +103,16 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
         </>
       )}
       <td>
-        <button type="button" class="button" onClick={() => openTurn(app, row)}>
-          Open
-        </button>
+        <span class="review-do">
+          {"steps" in row && !row.same && row.better.length > 0 && (
+            <button type="button" class="button" title="See on the table what the bot would play" onClick={() => watchTurn(app, row)}>
+              Watch
+            </button>
+          )}
+          <button type="button" class="button" title="Play it again, against the bot" onClick={() => openTurn(app, row)}>
+            Open
+          </button>
+        </span>
       </td>
     </tr>
   );
@@ -136,7 +144,9 @@ function OpeningCards({ cards, swap }: { cards: string[]; swap: Swap }) {
   );
 }
 
-export const backTo = (behind: "review" | "replay"): string => (behind === "review" ? "Back to review" : "Back to the match");
+const WAYS_BACK: Record<Behind, string> = { review: "Back to review", replay: "Back to the match", turns: "Back to the list" };
+
+export const backTo = (behind: Behind): string => WAYS_BACK[behind];
 
 /** Shown while a turn of a match that is over is played again, or another line of it. */
 export function BackToMatch({ look = "" }: { look?: string }) {

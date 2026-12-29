@@ -55,8 +55,9 @@ import { readAhead } from "../model/log.ts";
 import { askingCard, type Named } from "../model/moves.ts";
 import type { Ref } from "../model/refs.ts";
 import { otherSeat } from "../model/refs.ts";
+import type { TurnRow, Whose } from "../model/review.ts";
 import { takeSnapshot, type Snapshot } from "../model/snapshot.ts";
-import { turnsOf, type TurnSpan } from "../model/turns.ts";
+import { movesOf, turnsOf, type MoveSpan, type TurnSpan } from "../model/turns.ts";
 import { botSource, takeBotStep } from "./bot-step.ts";
 import { deckById, describeCards, type Deck } from "./decks.ts";
 import { LOCAL_SERVER, LocalServer } from "./local-server.ts";
@@ -65,6 +66,8 @@ import type { SettingsStore } from "./settings.ts";
 const MAX_BOT_ACTIONS = 80;
 /** Between two moves of a match that is played back. */
 const REPLAY_BEAT_MS = 350;
+/** One turn alone begins with a look at the table. */
+const LOOK_MS = 1200;
 
 /**
  * The moves that led from the state before to this one, and how they came about: made here just now, made
@@ -87,6 +90,12 @@ export type Played = {
   review?: CaptureReview;
 };
 
+/** One of your turns out of a review, as you played it or as the bot would have. */
+export type Line = { row: TurnRow; whose: Whose };
+
+/** Where the way back leads from another line of a match that is over: to it, to its review, or to the list the turn is from. */
+export type Behind = "replay" | "review" | "turns";
+
 export type MatchState = {
   session: Session | null;
   snap: Snapshot | null;
@@ -106,10 +115,10 @@ export type MatchState = {
   canUndo: boolean;
   canRedo: boolean;
   checkpoint: { turn: number; rerolls: number } | null;
-  /** A match that is over and is looked through again. */
-  replay: { turns: TurnSpan[]; cutShort: boolean } | null;
-  /** Another line of a match that is over is on the table. The match waits for `backToMatch`, and this is where that leads. */
-  behind: "review" | "replay" | null;
+  /** A match that is over and is looked through again: all of it, or one turn of it, with a move for each piece of `line`. */
+  replay: { turns: TurnSpan[]; cutShort: boolean; line: (Line & { moves: MoveSpan[] }) | null } | null;
+  /** Another line of a match that is over is on the table, to be played or to be looked at. The match waits for `backToMatch`. */
+  behind: Behind | null;
   /** Bumped on every change, including ones inside the session object. */
   revision: number;
 };
@@ -173,17 +182,22 @@ export class Match {
     return this.state.get().session;
   }
 
+  /** The match itself, also while another line of it is on the table. */
+  private get real(): Session | null {
+    return this.waiting ?? this.session;
+  }
+
   /** The match against the bot that is on the table, all of it. */
   get played(): Played | null {
-    const { session } = this;
-    if (session?.cfg.mode === "replay") return this.replayed;
-    if (session?.cfg.mode !== "vs-bot") return null;
-    return { id: captureSessionId(), cfg: session.cfg, actions: session.actions.slice() };
+    const { real } = this;
+    if (real?.cfg.mode === "replay") return this.replayed;
+    if (real?.cfg.mode !== "vs-bot") return null;
+    return { id: captureSessionId(), cfg: real.cfg, actions: real.actions.slice() };
   }
 
   /** A match is looked through, or it waits behind another line of it. */
   get lookingBack(): boolean {
-    return (this.waiting ?? this.session)?.cfg.mode === "replay";
+    return this.real?.cfg.mode === "replay";
   }
 
   // --- starting -----------------------------------------------------------
@@ -282,34 +296,48 @@ export class Match {
     if (!readAhead(session, () => performance.now() < end)) setTimeout(() => this.readLog(session), 10);
   }
 
-  /** While a match is looked through: plays on from here in another way. */
+  /** While a match is looked through, or one turn of it: plays on from here in another way. */
   takeOver(): void {
     const { session } = this;
-    if (session?.cfg.mode === "replay") this.playOn(session, "replay");
+    if (session?.cfg.mode === "replay") this.playOn(session, this.state.get().behind ?? "replay");
   }
 
-  /** The same out of the review, from the decision that begins after this many steps. */
-  playAgain(at: number): void {
+  /** The same out of its review, from the decision that begins after this many steps. */
+  playAgain(at: number, behind: Behind = "review"): void {
     const { session, played } = this;
-    if (!session || !played) return;
+    if (!session || !played || at > played.actions.length) return;
     if (session.cfg.mode === "replay") {
       this.goTo(at);
-      return this.playOn(session, "review");
+      return this.playOn(session, behind);
     }
     const again = this.fromTheStart(played);
     goTo(again, at);
-    this.playOn(again, "review");
+    this.playOn(again, behind);
     disposeSession(again);
   }
 
   /** Against the bot of the settings, and not recorded. The match that is over waits behind it. */
-  private playOn(from: Session, behind: MatchState["behind"]): void {
+  private playOn(from: Session, behind: Behind): void {
     const { bot } = this.settings.get();
     const branch = branchOff(from, { mode: "vs-bot", policyA: bot, policyB: bot, unrecorded: true });
     this.callBot(branch.cfg);
-    this.adopt(branch, this.session, behind);
+    this.adopt(branch, this.real, behind);
     this.swapAsPlayed(branch);
     void this.runBots();
+  }
+
+  /** Puts one turn of the match that is over on the table. It goes by itself, and `takeOver` works at any point of it. */
+  showLine(line: Line, behind: Behind): void {
+    const { played } = this;
+    const { startAt, steps } = line.row;
+    // By today's rules not every match comes as far as it did.
+    if (!played || startAt > played.actions.length) return;
+    // As after `playAgain`, the replay behind it stands at that turn.
+    if (this.lookingBack && !this.waiting) this.goTo(startAt);
+    const session = this.fromTheStart({ ...played, actions: [...played.actions.slice(0, startAt), ...steps[line.whose]] });
+    goTo(session, startAt);
+    this.adopt(session, this.real, behind, line);
+    this.playWatch(LOOK_MS);
   }
 
   /** While a match is looked through. */
@@ -323,7 +351,10 @@ export class Match {
 
   /** From another line of it back to the match that is over, as it was left. */
   backToMatch(): void {
-    if (this.waiting) this.adopt(this.waiting);
+    const { waiting } = this;
+    if (!waiting) return;
+    if (waiting.cfg.mode === "replay") waiting.cfg.hideBotHand = !this.settings.get().replayBotHand;
+    this.adopt(waiting);
   }
 
   /** Leave the table and go back to setup. */
@@ -338,7 +369,7 @@ export class Match {
   }
 
   /** Changes what is on the table. `waiting` stays open behind it; everything else is closed. */
-  private adopt(session: Session | null, waiting: Session | null = null, behind: MatchState["behind"] = null): void {
+  private adopt(session: Session | null, waiting: Session | null = null, behind: Behind | null = null, line: Line | null = null): void {
     const before = [this.session, this.waiting];
     this.waiting = waiting;
     this.botLoop = null;
@@ -352,10 +383,7 @@ export class Match {
       aiming: null,
       thinkingSince: null,
       watchPlaying: false,
-      replay:
-        session?.cfg.mode === "replay"
-          ? { turns: turnsOf(everyStep(session)), cutShort: !!this.replayed!.cutShort }
-          : null,
+      replay: session?.cfg.mode === "replay" ? this.wayThrough(session, line) : null,
       behind,
       decks: session && {
         a: describeCards(session.cfg.deckAId, session.cfg.deckA),
@@ -366,6 +394,15 @@ export class Match {
     for (const s of before) if (s !== session && s !== waiting) disposeSession(s);
   }
 
+  private wayThrough(session: Session, line: Line | null): MatchState["replay"] {
+    const turns = turnsOf(everyStep(session));
+    if (!line) return { turns, cutShort: !!this.replayed!.cutShort, line };
+    const { row, whose } = line;
+    const turn = { seat: session.cfg.humanSide, turn: row.turn, from: row.startAt, to: turns.at(-1)!.to };
+    const cutShort = session.future.length < row.steps[whose].filter((step) => !("reseed" in step)).length;
+    return { turns: [turn], cutShort, line: { ...line, moves: movesOf(row[whose], row.steps[whose], turn) } };
+  }
+
   /** Something beside the position has changed, such as who computes the bot's moves. */
   announce(): void {
     this.state.set({ revision: this.state.get().revision + 1 });
@@ -373,15 +410,17 @@ export class Match {
 
   /** Re-read the engine after anything that may have changed what the screen shows. */
   refresh(via: Via | null = null): void {
-    const { session, revision } = this.state.get();
+    const { session, revision, replay } = this.state.get();
     const snap = session && takeSnapshot(session);
+    // What came before one turn alone is not part of it.
+    const begin = replay?.turns[0]!.from ?? 0;
     this.state.set({
       snap,
       touch: snap && indexActions(snap),
       played: session?.actions.slice() ?? [],
       via,
       asking: session && snap?.choice ? askingCard(session.past) : null,
-      canUndo: !!session && canGoBack(session),
+      canUndo: !!session && canGoBack(session) && session.actions.length > begin,
       canRedo: !!session && canRedo(session),
       checkpoint: session?.checkpoint
         ? { turn: session.checkpoint.turn, rerolls: session.rerolls }
@@ -490,9 +529,9 @@ export class Match {
     this.moveInHistory((s) => redo(s) && (!this.botSwap(s) || redo(s)), true);
   }
 
-  /** In a replay, to the position after this many steps of the match. */
-  goTo(at: number): void {
-    this.moveInHistory((s) => goTo(s, at));
+  /** In a replay, to the position after this many steps of the match. `shown`: move by move, as if they were just made. */
+  goTo(at: number, shown = false): void {
+    this.moveInHistory((s) => goTo(s, at), shown);
   }
 
   /** Your opening hand can be played again, but the bot's swap stays as it was. This is it, if it comes next. */
@@ -578,17 +617,20 @@ export class Match {
 
   // --- watching -----------------------------------------------------------
 
-  playWatch(): void {
+  playWatch(after = 0): void {
     const mode = this.session?.cfg.mode;
     if (mode !== "watch" && mode !== "replay") return;
     this.state.set({ watchPlaying: true });
     if (mode === "watch") void this.playWatchLoop();
-    else void this.playBack();
+    else void this.playBack(after);
   }
 
   playOrPause(): void {
-    if (this.state.get().watchPlaying) this.pauseWatch();
-    else this.playWatch();
+    const { watchPlaying, replay, canRedo } = this.state.get();
+    if (watchPlaying) return this.pauseWatch();
+    const again = replay?.line && !canRedo;
+    if (again) this.goTo(replay.turns[0]!.from);
+    this.playWatch(again ? LOOK_MS : 0);
   }
 
   pauseWatch(): void {
@@ -599,17 +641,17 @@ export class Match {
   }
 
   /** A replay does not go by the clock: each move is seen to its end before the next. */
-  private async playBack(): Promise<void> {
+  private async playBack(after: number): Promise<void> {
     const s = this.session!;
     const playing = (this.playing = {});
-    while (redo(s)) {
+    if (after) await wait(after);
+    while (this.playing === playing && redo(s)) {
       this.refresh({ steps: s.past.slice(-1), pace: "again" });
       await this.audience.beat();
       await this.audience.caughtUp();
       await wait(REPLAY_BEAT_MS);
-      if (this.playing !== playing) return;
     }
-    this.pauseWatch();
+    if (this.playing === playing) this.pauseWatch();
   }
 
   stepWatch(): void {

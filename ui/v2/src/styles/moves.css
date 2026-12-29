@@ -41,6 +41,11 @@
 .move[data-later] {
   opacity: 0.5;
 }
+/* It is being shown on the table. */
+.move[aria-current] {
+  outline: 2px solid var(--brass-bright);
+  opacity: 1;
+}
 :is(.move, .burned) b,
 .move-what {
   position: relative;

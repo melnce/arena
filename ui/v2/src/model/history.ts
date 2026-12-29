@@ -1,16 +1,18 @@
-/** The match history as it is read: one line for each match against the bot, by day, and how they came out. */
+/** The match history as it is read: one line for each match against the bot, by day, how they came out, and what cost most in them. */
 import type { GameCapture } from "../../../src/captures.ts";
 import { actionPlayer } from "../../../src/legal.ts";
 import { LATEST, PATCHES, type Patch } from "../../../src/patches.ts";
 import { POLICY_STRONG_H0 } from "../../../src/policy-labels.ts";
 import { isReseedStep, type NeutralAction } from "../../../src/types.ts";
-import { costlyTurns } from "./review.ts";
+import { gistOf, type Gist } from "./gist.ts";
+import { costlyRows, costlyTurns, isWhole, type TurnRow, type Whose } from "./review.ts";
 
 /** A deck by its name and the card that stands for it. */
 export type DeckFace = { name: string; craft: string; ace: string | null };
 
 /** `left`: the table was left before it was over. */
 export type Ending = "won" | "lost" | "draw" | "left";
+export const ENDINGS: Record<Ending, string> = { won: "Won", lost: "Lost", draw: "Draw", left: "Left" };
 
 export type PastMatch = {
   key: string;
@@ -26,6 +28,10 @@ export type PastMatch = {
   level: string;
   /** What its review found, turn and cost. Null: it has not been reviewed. */
   costly: Map<number, string> | null;
+  /** Every turn that cost something, as far as it has been reviewed. */
+  losses: TurnRow[];
+  /** There are turns of yours that no review has looked at. */
+  unreviewed: boolean;
 };
 
 export const keyOf = ({ game_id, session_id }: GameCapture): string => `${game_id}-${session_id}`;
@@ -35,6 +41,8 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
   const yours = you === "a";
   const played = match.actions.filter((step) => !isReseedStep(step) && !("mulligan" in step)) as NeutralAction[];
   const ended = played.filter((action, i) => "end_turn" in action && i < played.length - 1).length;
+  // Only whole turns are reviewed.
+  const yourTurns = final || played.some((action) => "end_turn" in action && action.end_turn.player === you);
   return {
     key: keyOf(match),
     started: new Date(match.created),
@@ -46,6 +54,8 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
     youBegan: (played[0] ? actionPlayer(played[0]) : match.first) === you,
     level: levelOf(match),
     costly: review ? costlyTurns(review) : null,
+    losses: review ? costlyRows(review) : [],
+    unreviewed: yourTurns && !(review && isWhole(review)),
   };
 }
 
@@ -110,6 +120,15 @@ export function score(matches: PastMatch[]): Score {
   return { won: over.filter(({ ending }) => ending === "won").length, of: over.length };
 }
 
+/** One of your turns that cost something, and the match it is from. `gist`: how the bot would have played it, in short. */
+export type CostlyTurn = { key: string; match: PastMatch; row: TurnRow; gist: Record<Whose, Gist> | null };
+
+/** The most expensive first. */
+export function turnsByLoss(matches: PastMatch[]): CostlyTurn[] {
+  const turns = matches.flatMap((match) => match.losses.map((row) => ({ key: `${match.key} ${row.startAt}`, match, row, gist: gistOf(row) })));
+  return turns.sort((a, b) => b.row.loss - a.row.loss);
+}
+
 export type Day = { name: string; matches: PastMatch[] };
 
 /** The matches in the order they come, with a heading for each day on this device's calendar. */
@@ -118,19 +137,20 @@ export function byDay(matches: PastMatch[], today: Date): Day[] {
   let last = "";
   for (const match of matches) {
     const day = match.started.toDateString();
-    if (day !== last) days.push({ name: dayName(match.started, today), matches: [] });
+    if (day !== last) days.push({ name: dayName(match.started, today, "long"), matches: [] });
     last = day;
     days.at(-1)!.matches.push(match);
   }
   return days;
 }
 
-function dayName(day: Date, today: Date): string {
+/** `weekday`: for a day that is neither today nor yesterday. */
+export function dayName(day: Date, today: Date, weekday?: "long"): string {
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   if (day.toDateString() === today.toDateString()) return "Today";
   if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return date(day, today, { weekday: "long" });
+  return date(day, today, { weekday });
 }
 
 function date(day: Date, today: Date, more: Intl.DateTimeFormatOptions = {}): string {

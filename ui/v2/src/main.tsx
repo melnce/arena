@@ -10,7 +10,7 @@ import { exposeDebug } from "./app/debug.ts";
 import { History } from "./app/history.ts";
 import { Match } from "./app/match.ts";
 import { Playback } from "./app/playback.ts";
-import { openPastMatch } from "./app/replay.ts";
+import { openPastMatch, showLine } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
 import { tellOfUpdate } from "./app/update.ts";
@@ -54,6 +54,7 @@ async function boot(root: HTMLElement): Promise<void> {
   match.onError = app.toast;
   clearReviewOnNewMatch(app);
   keepAddress(app);
+  stopForReader(app);
   bindPointer(root, app);
   bindHotkeys(app);
   exposeDebug(app);
@@ -90,7 +91,7 @@ function openSharedMatch({ match, toast }: AppHandles): void {
   }
 }
 
-/** A link that names a match in the record, and `at` how many steps into it. */
+/** A link that names a match in the record, and `at` how many steps into it. With `watch` the bot plays the turn from there. */
 async function openLinkedMatch(app: AppHandles): Promise<void> {
   const link = new URLSearchParams(location.search);
   const key = link.get("match");
@@ -99,7 +100,10 @@ async function openLinkedMatch(app: AppHandles): Promise<void> {
   if (!app.history.has(key)) await app.history.fetchOthers();
   if (!app.history.has(key)) return app.toast("That match is not in the record of this device.");
   openPastMatch(app, key);
-  app.match.goTo(Number(link.get("at") ?? 0));
+  const at = Number(link.get("at") ?? 0);
+  app.match.goTo(at);
+  const row = app.history.state.get().matches?.find((match) => match.key === key)?.losses.find(({ startAt }) => startAt === at);
+  if (link.has("watch") && row) showLine(app, { row, whose: "better" }, "replay");
 }
 
 /**
@@ -116,7 +120,7 @@ function keepAddress({ match, history }: AppHandles): void {
     if (key === named && !left) return;
     named = key;
     const url = new URL(location.href);
-    for (const name of ["match", "at", "seed", "deckA", "deckB", "a", "b", "mode"]) url.searchParams.delete(name);
+    for (const name of ["match", "at", "watch", "seed", "deckA", "deckB", "a", "b", "mode"]) url.searchParams.delete(name);
     if (key) url.searchParams.set("match", key);
     window.history.replaceState(null, "", url);
   });
@@ -130,6 +134,13 @@ function clearReviewOnNewMatch({ match, review }: AppHandles): void {
     // Another line of a match that is over, and the way back, also change the session; the review stays.
     const { played } = match;
     if (played && !match.state.get().behind) review.clearUnlessAbout(played.id);
+  });
+}
+
+/** A match that goes by itself stops for whoever wants to read a card. */
+function stopForReader({ match, screen }: AppHandles): void {
+  screen.subscribe(() => {
+    if (screen.get().focusPinned && match.state.get().replay) match.pauseWatch();
   });
 }
 

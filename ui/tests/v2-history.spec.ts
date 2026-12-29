@@ -1,58 +1,21 @@
 /** The match history: the list, a match looked through again, another line taken from it, and its review. */
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page, type Request } from "@playwright/test";
-import { Game } from "../pkg/arena_wasm.js";
-import { canonicalDeckJson, type GameCapture } from "../src/captures.ts";
+import { expect, test, type Page } from "@playwright/test";
+import type { Game } from "../pkg/arena_wasm.js";
+import type { GameCapture } from "../src/captures.ts";
 import { LATEST } from "../src/patches.ts";
 import { humanTurnsFromLog, reviewTurn, type Decision } from "../src/review-driver.ts";
 import { QUICK_REVIEW } from "../src/review-spec.ts";
-import type { LogStep, PlayerId, PositionLog } from "../src/types.ts";
-import { turnsOf } from "../v2/src/model/turns.ts";
-import { deck, loadEngine, playMatch } from "./v2-engine.ts";
+import type { LogStep, PositionLog } from "../src/types.ts";
 import { allShown, fillCorners, finger, layoutFaults, openTable, playOut, pointOn, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
+import { inRecord, openHistory, played, positions, putAway, record, server } from "./v2-records.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const lines = (page: Page) => page.locator(".past");
 const turns = (page: Page) => page.locator(".turn");
 const at = (page: Page) => page.evaluate(() => window.__arena2?.match.state.get().played.length ?? -1);
-const cards = (id: string) => JSON.parse(deck(id)) as Record<string, number>;
-
-/** A match in the game record, you on side a, on the latest patch. */
-function record(match: Partial<GameCapture> & Pick<GameCapture, "seed" | "deckA" | "deckB" | "actions">, n = 1): GameCapture {
-  const created = match.created ?? new Date(2026, 11, 20, 12, n).toISOString();
-  const first = match.first ?? "a";
-  const cards = `${canonicalDeckJson(match.deckA)}|${canonicalDeckJson(match.deckB)}|${first}`;
-  return {
-    v: 1,
-    game_id: `${match.seed}-${createHash("sha1").update(cards).digest("hex").slice(0, 8)}`,
-    patch: LATEST.day,
-    first,
-    policy: "h0",
-    strong: "h0:strong",
-    engine: "test",
-    humanSide: "a",
-    winner: null,
-    final: false,
-    created,
-    updated: created,
-    source: "browser",
-    session_id: `session${String(n).padStart(3, "0")}`,
-    bot_meta: [],
-    device: { cores: 4, standalone: false, ua: "test" },
-    ...match,
-  };
-}
-
-/** The quick bot plays both sides. */
-function played(seed: number, deckA = "wgp-sword-pirate", deckB = "wgp-forest-combo", first?: PlayerId, luck?: typeof newLuck) {
-  let last;
-  for (const step of playMatch(deckA, deckB, seed, luck, first)) last = step;
-  const { log, after } = last!;
-  return { seed: String(seed), deckA: cards(deckA), deckB: cards(deckB), actions: [...log], winner: after.winner as PlayerId, final: true };
-}
 
 /** Reroll in the middle of a turn, and once more as a later one begins. */
 function newLuck(_: unknown, log: readonly LogStep[]): string | null {
@@ -65,65 +28,6 @@ function allSentBack(): GameCapture {
   const match = played(5);
   const theirs: LogStep = { mulligan: { player: "b", swap: [true, true, true, true] } };
   return record({ ...match, actions: [match.actions[0]!, theirs], winner: null, final: false }, 9);
-}
-
-/** Puts matches into this browser's game record, as if they had gone up already. */
-async function putAway(page: Page, matches: GameCapture[]): Promise<void> {
-  await page.evaluate(async (matches) => {
-    const done = <T>(r: IDBRequest<T>) => new Promise<T>((go, no) => ((r.onsuccess = () => go(r.result)), (r.onerror = () => no(r.error))));
-    const db = await done(indexedDB.open("arena-captures", 2));
-    const store = db.transaction("captures", "readwrite").objectStore("captures");
-    for (const capture of matches) {
-      const { game_id, session_id, updated, actions, final } = capture;
-      const sent = { uploaded: true, uploadedFlag: 1, uploadedAt: updated, storedAt: updated };
-      await done(store.put({ key: `${game_id}-${session_id}`, capture, ...sent, lastUploadedActionsLen: actions.length, lastUploadedFinal: final }));
-    }
-    db.close();
-  }, matches);
-}
-
-const inRecord = (page: Page) =>
-  page.evaluate(async () => {
-    const done = <T>(r: IDBRequest<T>) => new Promise<T>((go) => (r.onsuccess = () => go(r.result)));
-    const db = await done(indexedDB.open("arena-captures", 2));
-    const all = (await done(db.transaction("captures").objectStore("captures").getAll())) as { uploaded: boolean; capture: GameCapture }[];
-    db.close();
-    return all;
-  });
-
-/** This device has the upload key, and the server holds these matches. Returns what is asked of it. */
-async function server(page: Page, matches: GameCapture[]): Promise<Request[]> {
-  const requests: Request[] = [];
-  await page.addInitScript(() => localStorage.setItem("svwb.captureKey", "test-key"));
-  const stored = new Map(matches.map((m) => [`${m.created.slice(0, 7)}/${m.game_id}-${m.session_id}`, m]));
-  await page.route("**/api/capture*", (route) => {
-    const request = route.request();
-    requests.push(request);
-    const names = new URL(request.url()).searchParams.getAll("name");
-    const answer = request.method() === "POST" ? {} : names.length ? { matches: names.map((n) => stored.get(n)) } : { names: [...stored.keys()] };
-    return route.fulfill({ json: answer });
-  });
-  return requests;
-}
-
-/** Every position of a match, by the engine alone. */
-function positions({ seed, deckA, deckB, first = "a", actions }: Pick<GameCapture, "seed" | "deckA" | "deckB" | "actions"> & { first?: string }, rules?: string) {
-  loadEngine();
-  const game = new Game(seed, JSON.stringify(deckA), JSON.stringify(deckB), first, rules);
-  const hashes = [game.hash()];
-  const steps = actions.map((step) => {
-    const events = "reseed" in step ? (game.reseed(String(step.reseed)), []) : JSON.parse(game.apply(JSON.stringify(step)));
-    hashes.push(game.hash());
-    return { events };
-  });
-  game.free();
-  return { hashes, turns: turnsOf(steps) };
-}
-
-async function openHistory(page: Page, count?: number): Promise<void> {
-  await button(page, "Match history").click();
-  if (count == null) await expect(lines(page).first()).toBeVisible();
-  else await expect(lines(page)).toHaveCount(count);
 }
 
 test.describe("on a tablet", () => {
@@ -760,7 +664,7 @@ test("on every screen the list keeps to its lines", async ({ page }) => {
       };
       const list = document.querySelector(".history-days")!;
       for (const el of document.querySelectorAll(".history-head :not(option), .history-filters :is(span, select, button), .dialog-actions .button")) inside(el, document.querySelector(".history")!);
-      const [heading, patch, score] = ["h2", "select", "p"].map((el) => document.querySelector(`.history-head ${el}`)!.getBoundingClientRect());
+      const [heading, patch, score] = [".history-views", "select", "p"].map((el) => document.querySelector(`.history-head ${el}`)!.getBoundingClientRect());
       const besideHeading = innerWidth > 600 ? [patch!, score!] : [score!];
       if (besideHeading.some((el) => el.top > heading!.bottom)) out.push("the heading takes one line more");
       if (list.clientHeight < innerHeight * 0.4) out.push("the list is too low");

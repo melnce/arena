@@ -14,6 +14,9 @@
     gap: 2px 8px;
     padding: 4px 7px;
   }
+  .dial-word {
+    display: none;
+  }
   .dial-button small {
     max-width: 4.2em;
     line-height: 1;
@@ -28,6 +31,20 @@
   /* The line through a match has its turns too. */
   .tools-turn {
     display: none;
+  }
+  /* Two headings, and the score still beside them. */
+  .history-views {
+    gap: 8px;
+  }
+  .history-views button {
+    padding: 7px 0;
+    font-size: var(--text-l);
+  }
+  .history-head p {
+    font-size: var(--text-m);
+  }
+  .history-patch {
+    flex-basis: 100px;
   }
 }
 
@@ -113,7 +130,7 @@
   .column {
     padding: 6px;
   }
-  .feed ol,
+  .feed:not(.script) ol,
   .reader > .card-image {
     display: none;
   }

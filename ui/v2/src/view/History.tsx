@@ -1,78 +1,104 @@
-/** The match history: every match against the bot, the latest first. A tap puts one back on the table. */
-import { useEffect, useState } from "preact/hooks";
+/** The match history: every match against the bot, the latest first, and beside it the turns that cost most in them. */
+import { useMemo, useState } from "preact/hooks";
 import { PATCHES } from "../../../src/patches.ts";
 import { openPastMatch } from "../app/replay.ts";
+import { useIntoView } from "../lib/into-view.ts";
 import { useStore } from "../lib/store.ts";
 import {
   byDay,
   clock,
   deckNames,
+  ENDINGS,
   matching,
   onPatch,
   patchesOf,
   patchName,
   score,
   toPatch,
+  turnsByLoss,
   type DeckFace,
-  type Ending,
   type Filter,
   type PastMatch,
 } from "../model/history.ts";
 import { MULLIGAN } from "../model/review.ts";
 import { Banner } from "./art.tsx";
 import { NOTHING_READ, useApp } from "./context.ts";
+import { CostlyTurns, Unreviewed } from "./Costly.tsx";
 import { CraftGlyph } from "./glyphs.tsx";
 
+const VIEWS = { matches: "Match history", turns: "Costly turns" } as const;
 /** So many lines at a time. More come when the last of them comes near. */
-const PAGE = 60;
-
-const ENDINGS: Record<Ending, string> = { won: "Won", lost: "Lost", draw: "Draw", left: "Left" };
+const PAGE = { matches: 60, turns: 25 };
 
 export function HistoryPanel() {
   const { history, screen } = useApp();
-  const { matches, filter, opened, coming } = useStore(history.state, (s) => s);
-  const [lines, setLines] = useState(PAGE);
+  const { matches, filter, view, opened, turn, coming } = useStore(history.state, (s) => s);
+  const [lines, setLines] = useState(0);
   const close = () => screen.set({ panel: null, ...NOTHING_READ });
   const change = (some: Partial<Filter>) => {
-    setLines(PAGE);
+    setLines(0);
     history.state.set({ filter: { ...filter, ...some } });
   };
   const all = matches ?? [];
-  const found = matching(all, filter);
-  const shown = Math.max(lines, found.findIndex((m) => m.key === opened) + PAGE / 2);
-  const { won, of } = score(found);
+  const found = useMemo(() => matching(all, filter), [matches, filter]);
+  const costly = useMemo(() => (view === "turns" ? turnsByLoss(found) : []), [found, view]);
+  const [total, last] =
+    view === "turns" ? [costly.length, costly.findIndex(({ key }) => key === turn)] : [found.length, found.findIndex(({ key }) => key === opened)];
+  const page = PAGE[view];
+  const shown = Math.max(lines, page, last + page / 2);
   return (
-    <div class="dialog" role="dialog" aria-label="Match history" onClick={(e) => e.target === e.currentTarget && close()}>
+    <div class="dialog" role="dialog" aria-label={VIEWS[view]} onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="dialog-body dialog-body--wide history">
         <header class="history-head">
-          <h2>Match history</h2>
+          <div class="history-views" role="tablist">
+            {(["matches", "turns"] as const).map((other) => (
+              <button
+                key={other}
+                type="button"
+                role="tab"
+                aria-selected={other === view}
+                onClick={() => {
+                  setLines(0);
+                  history.state.set({ view: other });
+                }}
+              >
+                {VIEWS[other]}
+              </button>
+            ))}
+          </div>
           <Patches matches={all} filter={filter} onChange={change} />
           <p>
             {coming > 0 && <small>{coming} more on their way </small>}
-            {of > 0 && (
-              <>
-                You won <b>{won}</b> of {of}, {Math.round((100 * won) / of)} %
-              </>
-            )}
+            {view === "matches" ? <Won matches={found} /> : total > 0 && <><b>{total}</b> {total === 1 ? "turn" : "turns"}</>}
           </p>
         </header>
         {all.length > 0 && <Filters matches={onPatch(all, filter.patch)} filter={filter} onChange={change} />}
         <div
+          key={view}
           class="history-days"
+          data-reads-aside={view === "turns" ? "" : undefined}
           onScroll={({ currentTarget: el }) => {
-            if (shown < found.length && el.scrollHeight - el.scrollTop < 2.5 * el.clientHeight) setLines(shown + PAGE);
+            if (shown < total && el.scrollHeight - el.scrollTop < 2.5 * el.clientHeight) setLines(shown + page);
           }}
         >
-          {byDay(found.slice(0, shown), new Date()).map(({ name, matches }) => (
-            <section key={matches[0]!.key}>
-              <h3>{name}</h3>
-              <ul>
-                {matches.map((match) => (
-                  <Line key={match.key} match={match} opened={match.key === opened} />
-                ))}
-              </ul>
-            </section>
-          ))}
+          {view === "turns" ? (
+            <>
+              <Unreviewed matches={found} />
+              <CostlyTurns turns={costly.slice(0, shown)} opened={turn} />
+              {total === 0 && found.some(({ unreviewed }) => !unreviewed) && <p class="history-empty">No turn here cost you anything.</p>}
+            </>
+          ) : (
+            byDay(found.slice(0, shown), new Date()).map(({ name, matches }) => (
+              <section key={matches[0]!.key}>
+                <h3>{name}</h3>
+                <ul>
+                  {matches.map((match) => (
+                    <Line key={match.key} match={match} opened={match.key === opened} />
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
           {found.length === 0 && <p class="history-empty">{emptyNote(matches, filter)}</p>}
         </div>
         <div class="dialog-actions">
@@ -82,6 +108,16 @@ export function HistoryPanel() {
         </div>
       </div>
     </div>
+  );
+}
+
+function Won({ matches }: { matches: PastMatch[] }) {
+  const { won, of } = score(matches);
+  if (of === 0) return null;
+  return (
+    <>
+      You won <b>{won}</b> of {of}, {Math.round((100 * won) / of)} %
+    </>
   );
 }
 
@@ -143,15 +179,6 @@ function Filters({ matches, filter, onChange }: FilterProps) {
       </div>
     </div>
   );
-}
-
-/** The one that was looked at last is in view when the list opens again. */
-function useIntoView(wanted: boolean) {
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (wanted) el?.scrollIntoView({ block: "center" });
-  }, [el]);
-  return setEl;
 }
 
 function Line({ match, opened }: { match: PastMatch; opened: boolean }) {

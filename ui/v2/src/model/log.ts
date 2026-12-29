@@ -1,6 +1,7 @@
 /** The match in words: one line for each move, for the log beside the table and for the review. */
 import type { Game } from "../../../pkg/arena_wasm.js";
-import { lookupText } from "../../../src/catalog.ts";
+import { cardNamed, lookupText } from "../../../src/catalog.ts";
+import { actionPlayer } from "../../../src/legal.ts";
 import type { HistStep, Session } from "../../../src/session.ts";
 import {
   isReseedStep,
@@ -66,6 +67,42 @@ export function moveText({ who, at, ...how }: MoveLine): string {
   const targets = at.map(({ name }) => name).join(" and ");
   const what = [moveWords(how, true), targets].filter(Boolean).join(" → ");
   return who.name ? `${who.name}: ${what}` : what;
+}
+
+/** The words of `moveText`, and what they say. */
+const SAID = new Map(
+  [
+    ...Object.entries(WORDS).map(([act, [, planned]]) => ({ planned, act, form: null })),
+    ...["enhance", "accelerate", "crystallize"].map((form) => ({ planned: FORMS[form]![1], act: "play", form })),
+  ].map(({ planned, ...how }) => [planned, how as Pick<MoveLine, "act" | "form">]),
+);
+const MOVE = new RegExp(`^(?:(.*?): )?(${[...SAID.keys()].join("|")})(?: → (.*))?$`);
+
+/** A line of play out of the game record: its steps, and what `moveText` said of each move. Nothing has to be played for it. */
+export function lineInWords(steps: LogStep[], words: string[]): MoveLine[] {
+  const begin = steps.flatMap((step, key) => (isReseedStep(step) || "choose" in step || "confirm" in step ? [] : [{ step, key }]));
+  return words.flatMap((text, i) => {
+    const [, name = "", what, at = ""] = text.match(MOVE) ?? [];
+    const how = SAID.get(what!);
+    if (!how || !begin[i]) return [];
+    const { step, key } = begin[i];
+    return [{ key, seat: actionPlayer(step)!, ...how, who: name ? named(name) : { name }, at: namesIn(at) }];
+  });
+}
+
+const named = (name: string): Name => ({ name, card: cardNamed(name) });
+
+/** What `moveText` has joined with "and". That may also belong to a name, or to an effect, which is no name at all. */
+function namesIn(words: string): Name[] {
+  const names: Name[] = [];
+  let open = "";
+  for (const piece of words.split(" and ")) {
+    open += (open && " and ") + piece;
+    if (!LEADERS.includes(open) && !cardNamed(open)) continue;
+    names.push(named(open));
+    open = "";
+  }
+  return open ? [...names, { name: open }] : names;
 }
 
 type Note = {
@@ -179,8 +216,10 @@ function linesOf(read: Array<Note | undefined>, hidden: PlayerId | null, hands =
   return lines;
 }
 
+const LEADERS = ["own leader", "the leader"];
+
 function nameOf(thing: Thing, mover: PlayerId): Name {
   if ("text" in thing) return { name: thing.text };
-  if ("leader" in thing) return { name: thing.leader === mover ? "own leader" : "the leader" };
+  if ("leader" in thing) return { name: LEADERS[thing.leader === mover ? 0 : 1]! };
   return { name: lookupText(thing.card).name, card: thing.card };
 }
