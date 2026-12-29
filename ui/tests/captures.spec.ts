@@ -318,7 +318,7 @@ test("bot_meta worker ms with h0 in browser", async ({ page }) => {
   await expect(page.locator("#turnCounter")).toHaveAttribute("data-acting", "b", { timeout: 60_000 });
   await expect(page.locator("#turnCounter")).toHaveAttribute("data-acting", "a", { timeout: 120_000 });
   await startVsBot(page, { seed: "708", humanDeck, botDeck, botPolicy: "h0", first: "a" });
-  const workerMeta = await page.evaluate(async () => {
+  const byWorkers = () => page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open("arena-captures");
       req.onsuccess = () => resolve(req.result);
@@ -335,11 +335,11 @@ test("bot_meta worker ms with h0 in browser", async ({ page }) => {
     );
     db.close();
     const cap = all[all.length - 1]?.capture;
-    return cap?.bot_meta ?? [];
+    return (cap?.bot_meta ?? []).filter((m) => m.backend === "worker");
   });
-  const workers = workerMeta.filter((m) => m.backend === "worker");
-  expect(workers.length).toBeGreaterThan(0);
-  expect(workers.every((m) => typeof m.ms === "number" && m.ms >= 0)).toBe(true);
+  // The first match is still on its way into the record when the next one begins.
+  await expect.poll(async () => (await byWorkers()).length).toBeGreaterThan(0);
+  expect((await byWorkers()).every((m) => typeof m.ms === "number" && m.ms >= 0)).toBe(true);
 });
 
 test("visibility hidden after terminal keeps final capture on upload", async ({ page }) => {

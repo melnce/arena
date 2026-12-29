@@ -1,5 +1,5 @@
 /** The opening hand in the review: your swap and the bot's, both played on in the same deals. */
-import { configuredBotCores, makeReviewBenchPool } from "../../../src/bot-client.ts";
+import { makeReviewPool } from "../../../src/bot-client.ts";
 import { lookWith, makeGameFromLog, reviewBotSeed, reviewValueSeed } from "../../../src/review-driver.ts";
 import { REVIEW_SPEC } from "../../../src/review-spec.ts";
 import { mean, standardError, turnCost } from "../../../src/review-values.ts";
@@ -19,10 +19,11 @@ const BATCH = 16;
 
 export type Effort = { cores?: number; deals?: number };
 
-/** First what was swapped, then, a few seconds later, the same with its cost. */
+/** First what was swapped, then, a few seconds later, the same with its cost. `mayHoldUp`: see `startReview`. */
 export async function* reviewMulligan(
   { cfg, actions }: Pick<Session, "cfg" | "actions">,
-  { cores = configuredBotCores(), deals = 400 }: Effort,
+  { cores, deals = 400 }: Effort,
+  mayHoldUp: () => boolean,
 ): AsyncGenerator<MulliganReview> {
   const seed = cfg.seed.toString();
   const deckA = JSON.stringify(cfg.deckA);
@@ -34,17 +35,19 @@ export async function* reviewMulligan(
   try {
     const { players } = JSON.parse(game.full()) as FullState;
     const cards = players[cfg.humanSide].hand.map((c) => c.card);
-    // The bot's own choice takes up to a second and holds up the page: the review is on the screen by then.
-    await new Promise((shown) => setTimeout(shown, 40));
-    const bot = JSON.parse(game.botAction(REVIEW_SPEC, reviewBotSeed(seed, MULLIGAN))) as NeutralAction;
+    const before = { seed, deckA, deckB, first, actions: actions.slice(0, startAt), hash: game.hash(), boundaryDeaths };
+    const pool = await makeReviewPool(before, LOOK, cores).catch((err) => {
+      if (!mayHoldUp()) throw err;
+      return null;
+    });
+    const asked = [REVIEW_SPEC, reviewBotSeed(seed, MULLIGAN)] as const;
+    const bot = pool ? await pool.decide(...asked) : (JSON.parse(game.botAction(...asked)) as NeutralAction);
     const bots = alignSwap(cards, swapOf(bot), yours);
     const same = bots.every((back, i) => back === yours[i]);
     const review = { startAt, cards, yours, bots, cost: same ? 0 : null };
     yield review;
     if (same) return;
 
-    const before = { seed, deckA, deckB, first, actions: actions.slice(0, startAt), hash: game.hash(), boundaryDeaths };
-    const pool = await makeReviewBenchPool(before, LOOK, cores).catch(() => null);
     const look = lookWith(pool, game, LOOK, reviewValueSeed(seed, MULLIGAN));
     const plans = [yours, bots].map((swap) => JSON.stringify([{ t: "Mulligan", swap }]));
     const his: number[] = [];

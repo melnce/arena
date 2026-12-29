@@ -154,7 +154,10 @@ const slowDevice = (page: Page) =>
   });
 
 const quickBot = (page: Page) =>
-  page.addInitScript(() => (localStorage.setItem("svwb.botPolicy", "h0"), localStorage.setItem("arena2.animations", "off")));
+  page.addInitScript(() => {
+    const settings = { "svwb.botPolicy": "h0", "arena2.animations": "off", "arena2.autoReview": "0" };
+    for (const [key, value] of Object.entries(settings)) localStorage.setItem(key, value);
+  });
 
 /** Two decks that are offered today. */
 async function fromMenu(page: Page): Promise<{ deckA: string; deckB: string }> {

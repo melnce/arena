@@ -38,6 +38,7 @@ import {
 import { loadedEngine } from "./engine.ts";
 import { maxTurnGuardFired } from "./max-turn-guard.ts";
 import { stripPlanFollowKeys } from "./policy-labels.ts";
+import { Room } from "./room.ts";
 
 export {
   bestofThinkingProgress,
@@ -63,7 +64,7 @@ import {
   nextBotSeed,
   type Session,
 } from "./session.ts";
-import type { EngineEvent, PlayerId } from "./types.ts";
+import type { EngineEvent, NeutralAction, PlayerId } from "./types.ts";
 
 export type BotWorkerStepMeta = {
   stale?: boolean;
@@ -86,6 +87,8 @@ export type BenchDecideBody = {
 let lastMeta: BotWorkerStepMeta = {};
 let workers: Worker[] = [];
 let benchWorkers: Worker[] = [];
+/** A review may go on while a match is played, and through everything that ends the work of the others. */
+let reviewWorkers: Worker[] = [];
 let benchNextRequestId = 1;
 let workerGeneration = 0;
 let pendingId: number | null = null;
@@ -139,10 +142,39 @@ async function withWorkerSlot<T>(
   ready[workerIndex] = prev.then(() => held);
   await prev;
   try {
-    return await fn();
+    return await (pool === reviewWorkers ? reviewRoom.use(fn) : fn());
   } finally {
     release();
   }
+}
+
+/**
+ * What a review may take of the processor. `half`: somebody plays meanwhile, and the table has to move smoothly.
+ * `none`: a bot is to move. The jobs are short, so the review is out of its way at once, and goes on where it was.
+ */
+export type ReviewShare = "all" | "half" | "none";
+
+const reviewRoom = new Room();
+let reviewShare: ReviewShare = "all";
+/** So many speed tests are running. They measure the device, not what a review leaves of it. */
+let measuring = 0;
+
+const coresFor = (share: ReviewShare): number =>
+  share === "all" ? configuredBotCores() : Math.min(configuredBotCores(), Math.floor((navigator.hardwareConcurrency ?? 1) / 2));
+
+export function giveReview(share: ReviewShare): void {
+  reviewShare = share;
+  reviewRoom.resize(share === "none" || measuring > 0 ? 0 : coresFor(share));
+}
+
+/** Nothing for a review until the returned function is called. */
+export function holdReview(): () => void {
+  measuring += 1;
+  giveReview(reviewShare);
+  return () => {
+    measuring -= 1;
+    giveReview(reviewShare);
+  };
 }
 
 const BOT_CORES_STORAGE = "svwb.botCores";
@@ -339,11 +371,10 @@ export function terminateBotWorker(): void {
     w?.terminate();
   }
   resetPoolSlotReadies(gamePool);
-  for (const w of benchWorkers) {
-    w?.terminate();
-  }
-  resetPoolSlotReadies(benchWorkers);
+  // A speed test must not wait for them for ever: until it is over it holds up the reviews.
+  const measured = benchWorkers;
   benchWorkers = [];
+  measured.forEach(dismiss);
   workers = [];
   workerGeneration += 1;
   pendingId = null;
@@ -353,25 +384,44 @@ export function terminateBotWorker(): void {
   notifyThinkingChange();
 }
 
-/** Kill only the bench pool so a rematch's game workers stay put. */
-export function terminateBenchWorkers(): void {
-  for (const w of benchWorkers) {
-    w?.terminate();
-  }
-  resetPoolSlotReadies(benchWorkers);
-  benchWorkers = [];
+/** Whoever still waits for its answer hears that none will come. */
+function dismiss(w: Worker): void {
+  w.terminate();
+  w.dispatchEvent(new Event("error"));
 }
 
-/** Prepare bench workers at a replayed position for post-game review. */
-export async function makeReviewBenchPool(
+export function terminateReviewWorkers(): void {
+  const gone = reviewWorkers;
+  reviewWorkers = [];
+  gone.forEach(dismiss);
+}
+
+export type ReviewWorkers = BestofPool & {
+  /** What the bot does in this position. */
+  decide(policy: string, seed: string): Promise<NeutralAction>;
+};
+
+/** The workers of a review, each holding this position. `cores`: as many as it may take now. */
+export async function makeReviewPool(
   body: BenchDecideBody,
   spec: string,
-  cores: number,
-): Promise<BestofPool> {
+  cores = coresFor(reviewShare),
+): Promise<ReviewWorkers> {
   const W = Math.max(1, cores);
-  ensureBenchWorkerPool(W);
-  await preparePoolForDecide(benchWorkers, W, body, spec, "0", false);
-  return makeBestofPool(benchWorkers, W, false);
+  // Those that are too many beside a match go, and with them 100 MB each.
+  reviewWorkers.splice(W).forEach(dismiss);
+  fillPool(reviewWorkers, W);
+  const pool = reviewWorkers;
+  await preparePool(pool, W, () => benchNextRequestId++, body, spec, "0");
+  return {
+    ...makeBestofPool(pool, W, false),
+    async decide(policy, botSeed) {
+      const id = benchNextRequestId++;
+      const reply = await poolJob(pool, 0, id, { type: "decideHere", id, policy, botSeed }, stepMatch);
+      if (reply.type !== "decided") throw new Error("review: no decision");
+      return reply.action;
+    },
+  };
 }
 
 export function policyUsesWorker(policy: string): boolean {
@@ -574,9 +624,12 @@ async function jobUntilWorlds(
         const rollMsgId = allocId();
         rollP = poolJob(pool, rollWorker, rollMsgId, { type: "h0KillRoll", id: rollMsgId, ...fields }, outcomeMatch);
         pendingKillRoll = rollP;
-        rollP.then((roll) => {
-          if (roll.type === "outcome") rollOutcome = roll.outcomeJson;
-        });
+        rollP.then(
+          (roll) => {
+            if (roll.type === "outcome") rollOutcome = roll.outcomeJson;
+          },
+          () => {}, // Whoever needs it waits for it below, and hears of it there.
+        );
       }
       const det = await detP;
       if (det.type !== "outcome") throw new Error("kill det failed");
@@ -1253,6 +1306,17 @@ async function preparePoolForDecide(
   const allocId = () => (gamePool ? nextRequestId++ : benchNextRequestId++);
   if (gamePool) ensureWorkerPool(W);
   else ensureBenchWorkerPool(W);
+  await preparePool(pool, W, allocId, body, policy, botSeed);
+}
+
+async function preparePool(
+  pool: Worker[],
+  W: number,
+  allocId: () => number,
+  body: BenchDecideBody,
+  policy: string,
+  botSeed: string,
+): Promise<void> {
   const sabotage = poolSabotageWorldSeed();
   await Promise.all(
     Array.from({ length: W }, (_, i) =>

@@ -16,6 +16,8 @@ export const ENDINGS: Record<Ending, string> = { won: "Won", lost: "Lost", draw:
 
 export type PastMatch = {
   key: string;
+  /** Its session, which is what a match is known by while it is played. */
+  id: string;
   started: Date;
   patch: Patch;
   ending: Ending;
@@ -41,10 +43,9 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
   const yours = you === "a";
   const played = match.actions.filter((step) => !isReseedStep(step) && !("mulligan" in step)) as NeutralAction[];
   const ended = played.filter((action, i) => "end_turn" in action && i < played.length - 1).length;
-  // Only whole turns are reviewed.
-  const yourTurns = final || played.some((action) => "end_turn" in action && action.end_turn.player === you);
   return {
     key: keyOf(match),
+    id: match.session_id,
     started: new Date(match.created),
     patch: patchOf(match),
     ending: !final ? "left" : winner == null ? "draw" : winner === you ? "won" : "lost",
@@ -55,8 +56,14 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
     level: levelOf(match),
     costly: review ? costlyTurns(review) : null,
     losses: review ? costlyRows(review) : [],
-    unreviewed: yourTurns && !(review && isWhole(review)),
+    unreviewed: needsReview(match),
   };
+}
+
+/** Only whole turns are reviewed, and not every match that was left has one. */
+export function needsReview({ humanSide: you, final, actions, review }: GameCapture): boolean {
+  if (review && isWhole(review)) return false;
+  return final || actions.some((step) => "end_turn" in step && step.end_turn.player === you);
 }
 
 /** Matches from before the record named the patch go by their time. A patch this build does not know yet is later than all of them. */

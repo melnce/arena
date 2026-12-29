@@ -4,6 +4,7 @@ import { useStore } from "../lib/store.ts";
 import type { Outcome } from "../model/table.ts";
 import { reviewMatch, watchReplay } from "../app/replay.ts";
 import { lookAhead, rematch } from "../app/update.ts";
+import { nowAt, reviewTable } from "../model/review.ts";
 import { useApp } from "./context.ts";
 import { BackToMatch } from "./Review.tsx";
 
@@ -61,7 +62,16 @@ export function Result({ outcome }: { outcome: Outcome }) {
             Undo
           </button>
         </div>
+        {vsBot && !behind && <Reviewed />}
       </div>
     </div>
   );
+}
+
+/** The review goes on by itself. Nobody has to wait for it, but whoever stays here sees what it comes to. */
+function Reviewed() {
+  const { match, review } = useApp();
+  const { of, working, mulligan, turns } = useStore(review.state, (s) => s);
+  const known = of !== null && of === match.onTable?.id && (working || review.whole);
+  return <p class="result-review">{known && (working ? `Reviewing ${nowAt(turns)}…` : reviewTable(mulligan, turns!.rows, true).heading)}</p>;
 }

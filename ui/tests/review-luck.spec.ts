@@ -214,7 +214,7 @@ test("the workers come to the same numbers as the driver without them, also when
     });
     void review.open(match.session!);
     await withinATurn;
-    review.close();
+    review.stop();
     await review.open(match.session!);
     return review.state.get().turns!;
   }, log);

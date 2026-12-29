@@ -42,6 +42,14 @@ export function reviewMatch({ match, review, toast }: App): void {
   if (played) void review.open(played).catch((e) => toast(String(e)));
 }
 
+/** It goes on out of sight if matches are reviewed by themselves. Otherwise the rest waits until it is opened again. */
+export function closeReview({ review, backlog, settings }: App): void {
+  review.state.set({ open: false });
+  const { of, working } = review.state.get();
+  if (working && of !== null && settings.get().autoReview) backlog.add(of);
+  else if (!backlog.state.get().waiting.includes(of ?? "")) review.stop();
+}
+
 /** From the replay. The list opens at the turn that is on the table, if it is yours. */
 export function reviewFromHere(app: App): void {
   const { session, replay, played } = app.match.state.get();
@@ -51,15 +59,21 @@ export function reviewFromHere(app: App): void {
 }
 
 /** One of the decisions in the review, to be played again in another way. */
-export function openTurn({ match, review }: App, { startAt }: { startAt: number }): void {
-  review.leaveFor(startAt);
-  match.playAgain(startAt);
+export function openTurn(app: App, { startAt }: { startAt: number }): void {
+  leaveReview(app, startAt);
+  app.match.playAgain(startAt);
 }
 
 /** The same decision, to see what the bot would do. */
 export function watchTurn(app: App, row: TurnRow): void {
-  app.review.leaveFor(row.startAt);
+  leaveReview(app, row.startAt);
   showLine(app, { row, whose: "better" }, "review");
+}
+
+/** Coming back, the list opens at that turn. */
+function leaveReview(app: App, opened: number): void {
+  closeReview(app);
+  app.review.state.set({ opened });
 }
 
 /** A turn out of the list, to be watched or to be played again. The match it is from waits behind it. */

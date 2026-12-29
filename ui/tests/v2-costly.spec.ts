@@ -123,10 +123,9 @@ test.describe("on a tablet", () => {
     const reviews = async () => new Map((await inRecord(page)).map(({ capture }) => [keyOf(capture), capture.review]));
 
     await button(page, "Review them").click();
-    await expect(note(page)).toContainText(/Looking at turn 4 of \d+\. This goes on while the list is open\./, { timeout: 60_000 });
+    await expect(note(page)).toContainText(/Looking at turn 4 of \d+\. You can play meanwhile\./, { timeout: 60_000 });
     await button(page, "Stop").click();
     await expect(note(page)).toHaveText("3 matches have not been reviewed yet. Review them");
-    const found = () => page.evaluate(() => window.__arena2!.review.state.get().turns?.rows.length ?? 0);
     const keys = [keyOf(none), keyOf(begun)];
     // The latest comes first.
     const [first, second] = none.created > begun.created ? keys : keys.toReversed();
@@ -134,15 +133,13 @@ test.describe("on a tablet", () => {
     const soFar = (await reviews()).get(first!)!;
     expect(new Set(soFar.turns.map(({ turn }) => turn)).size).toBeLessThan(soFar.total);
 
-    // While the other list is open it rests.
+    // It goes on when the list is closed, and stands in it when it is opened again.
     await button(page, "Review them").click();
-    await expect.poll(found).toBeGreaterThan(soFar.turns.length);
-    await page.getByRole("tab", { name: "Match history" }).click();
-    const paused = await found();
-    await page.waitForTimeout(2500);
-    expect(await found()).toBe(paused);
-    await page.getByRole("tab", { name: "Costly turns" }).click();
-    await expect(button(page, "Stop")).toBeVisible();
+    await button(page, "Close").click();
+    const found = async () => [...(await reviews()).values()].reduce((sum, review) => sum + (review?.turns.length ?? 0), 0);
+    const closed = await found();
+    await expect.poll(found, { timeout: 60_000 }).toBeGreaterThan(closed);
+    await button(page, "Match history").click();
     await expect(page.locator(".toast")).toHaveText("1 match could not be reviewed.", { timeout: 120_000 });
     await expect(note(page)).toHaveText("1 match has not been reviewed yet. Review it");
 

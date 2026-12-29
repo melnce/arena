@@ -508,13 +508,13 @@ test("from the review into a turn and back to the review", async ({ page }) => {
   await expect(marked).toBeInViewport();
   expect(await rows.locator("td:first-child").allTextContents()).toEqual(turns);
 
-  // Closed, the finished match is as it was; a new one forgets the review.
+  // Closed, the finished match is as it was; a new one has nothing to do with its review.
   await button(page, "Close").click();
   expect(await tableHash(page)).toBe(end);
   await expect(button(page, "Back to review")).toHaveCount(0);
   await expect(button(page, "Review my turns")).toBeVisible();
   await button(page, "Same seed again").click();
-  const { mulligan, turns: known } = await page.evaluate(() => window.__arena2!.review.state.get());
-  expect([mulligan, known]).toEqual([null, null]);
+  const [about, now] = await page.evaluate(() => [window.__arena2!.review.state.get().of, window.__arena2!.match.onTable!.id]);
+  expect(now).not.toBe(about);
   expect(errors).toEqual([]);
 });

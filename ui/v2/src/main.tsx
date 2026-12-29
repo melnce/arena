@@ -5,6 +5,7 @@ import { loadCatalog } from "../../src/catalog.ts";
 import { loadEngine } from "../../src/engine.ts";
 import { readShareParams } from "../../src/share.ts";
 import { installAudioUnlock } from "../../src/sound.ts";
+import { Backlog } from "./app/backlog.ts";
 import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
 import { History } from "./app/history.ts";
@@ -40,7 +41,7 @@ async function boot(root: HTMLElement): Promise<void> {
   const review = new Review();
   const stage = new Stage(root, settings);
   const playback = new Playback(match, settings, stage);
-  const app: AppHandles = {
+  const parts = {
     match,
     shown: playback.shown,
     playback,
@@ -49,10 +50,11 @@ async function boot(root: HTMLElement): Promise<void> {
     review,
     history: new History(),
     screen,
-    toast: (message) => screen.set({ toast: message }),
+    toast: (message: string) => screen.set({ toast: message }),
   };
+  const app: AppHandles = { ...parts, backlog: new Backlog(parts) };
   match.onError = app.toast;
-  clearReviewOnNewMatch(app);
+  app.backlog.start();
   keepAddress(app);
   stopForReader(app);
   bindPointer(root, app);
@@ -123,17 +125,6 @@ function keepAddress({ match, history }: AppHandles): void {
     for (const name of ["match", "at", "watch", "seed", "deckA", "deckB", "a", "b", "mode"]) url.searchParams.delete(name);
     if (key) url.searchParams.set("match", key);
     window.history.replaceState(null, "", url);
-  });
-}
-
-function clearReviewOnNewMatch({ match, review }: AppHandles): void {
-  let session = match.session;
-  match.state.subscribe(() => {
-    if (match.session === session) return;
-    session = match.session;
-    // Another line of a match that is over, and the way back, also change the session; the review stays.
-    const { played } = match;
-    if (played && !match.state.get().behind) review.clearUnlessAbout(played.id);
   });
 }
 

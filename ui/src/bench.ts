@@ -4,6 +4,7 @@ import {
   autoBotCores,
   benchDecideAtPosition,
   configuredBotCores,
+  holdReview,
 } from "./bot-client.ts";
 import { decks, parseDeckJson } from "./catalog.ts";
 import { publicUrl } from "./base.ts";
@@ -256,6 +257,7 @@ export function initBenchUi(): void {
         );
       }
 
+      const resumeReview = holdReview();
       try {
         setOut("1 core: position 0 / 10…");
         const lines1 = await runBenchLines(
@@ -284,6 +286,7 @@ export function initBenchUi(): void {
       }
       running = false;
       benchAbort = null;
+      resumeReview();
     })();
   });
 }

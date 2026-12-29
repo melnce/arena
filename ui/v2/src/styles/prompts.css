@@ -194,6 +194,15 @@
 .dialog--result[data-won="true"] h1 {
   color: var(--brass-bright);
 }
+/* It has its place before there is something to say, so that no button moves. */
+.dialog--result .result-review {
+  min-height: 1lh;
+  margin-top: 0;
+  font-size: var(--text-m);
+  color: var(--bone-3);
+  text-align: center;
+  text-wrap: balance;
+}
 
 .deck-grid {
   display: grid;

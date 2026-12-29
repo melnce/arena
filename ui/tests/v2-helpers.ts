@@ -12,12 +12,16 @@ declare global {
 
 /**
  * Opens the client and returns the list that collects its uncaught errors. Moves happen at once unless
- * a test wants to see them; `rate` 10 shows them ten times as fast.
+ * a test wants to see them; `rate` 10 shows them ten times as fast. No match is reviewed by itself, which would
+ * take the processor from the rest of the test, unless the test has switched that on before.
  */
 export async function openTable(page: Page, animations: Animations = "off", rate = 1): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !m.location().url.startsWith("http") && errors.push(m.text()));
+  await page.addInitScript(() => {
+    if (localStorage.getItem("arena2.autoReview") === null) localStorage.setItem("arena2.autoReview", "0");
+  });
   await page.goto("/?localbot=0");
   await page.waitForFunction(() => window.__arena2 != null, null, { timeout: 30_000 });
   await expect(page.locator(".boot")).toHaveCount(0);

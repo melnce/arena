@@ -1,6 +1,7 @@
 /** What every component can reach: the match, the settings, and what is open on screen. */
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
+import type { Backlog } from "../app/backlog.ts";
 import type { History } from "../app/history.ts";
 import type { Match, MatchState } from "../app/match.ts";
 import type { Playback } from "../app/playback.ts";
@@ -32,6 +33,7 @@ export type App = {
   stage: Stage;
   settings: SettingsStore;
   review: Review;
+  backlog: Backlog;
   history: History;
   screen: Store<ScreenState>;
   toast(message: string): void;

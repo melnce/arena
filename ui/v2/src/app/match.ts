@@ -195,6 +195,14 @@ export class Match {
     return { id: captureSessionId(), cfg: real.cfg, actions: real.actions.slice() };
   }
 
+  /** The same by its session in the game record, and whether anything can still happen in it. */
+  get onTable(): { id: string | null; over: boolean } | null {
+    const { real } = this;
+    if (real?.cfg.mode === "replay") return { id: this.replayed!.id, over: true };
+    if (real?.cfg.mode !== "vs-bot") return null;
+    return { id: captureSessionId(), over: real.game.phase() === "terminal" };
+  }
+
   /** A match is looked through, or it waits behind another line of it. */
   get lookingBack(): boolean {
     return this.real?.cfg.mode === "replay";

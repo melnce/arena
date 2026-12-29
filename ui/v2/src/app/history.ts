@@ -1,6 +1,6 @@
 /** The match history: every match against the bot in the record of this device, and those it can get from the others. */
+import { Game } from "../../../pkg/arena_wasm.js";
 import { fetchOtherMatches, playedSteps, recordedMatches, type GameCapture } from "../../../src/captures.ts";
-import { disposeSession, replaySession } from "../../../src/session.ts";
 import type { First, LogStep, SessionConfig } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
 import { AT_FIRST, keyOf, pastMatch, type Filter, type PastMatch } from "../model/history.ts";
@@ -22,9 +22,7 @@ export class History {
     turn: string | null;
     /** So many matches from other devices are on their way. */
     coming: number;
-    /** Matches without a review get one for as long as the list of turns is open. */
-    reviewing: boolean;
-  }>({ matches: null, filter: AT_FIRST, view: "matches", opened: null, turn: null, coming: 0, reviewing: false });
+  }>({ matches: null, filter: AT_FIRST, view: "matches", opened: null, turn: null, coming: 0 });
 
   private readonly record = new Map<string, GameCapture>();
   private fetching: Promise<void> | null = null;
@@ -61,53 +59,63 @@ export class History {
     return this.record.has(key);
   }
 
-  open(key: string): ReturnType<History["find"]> {
+  open(key: string): ReturnType<typeof asPlayed> {
     this.state.set({ opened: key });
-    return this.find(key);
-  }
-
-  /** Under the rules it was played by, as far as the engine knows them. `asItWas`: it still comes to the end it had. */
-  find(key: string): { match: Played; asItWas: boolean } {
-    const capture = this.record.get(key)!;
-    const { session_id: id, seed, deckA, deckB, humanSide, policy, review } = capture;
-    const all = playedSteps(capture);
-    const cfg: SessionConfig = {
-      seed: BigInt(seed),
-      deckA,
-      deckB,
-      deckAId: "",
-      deckBId: "",
-      first: capture.first as First,
-      mode: "replay",
-      humanSide,
-      hideBotHand: true,
-      policyA: policy,
-      policyB: policy,
-    };
-    const rules: Array<SessionConfig["boundaryDeaths"]> = [undefined, "as_recorded"];
-    if (capture.created < RULES_CHANGED) rules.reverse();
-    let best = { boundaryDeaths: rules[0], length: -1, asItWas: false };
-    for (const boundaryDeaths of rules) {
-      const found = { boundaryDeaths, ...follow(capture, { ...cfg, boundaryDeaths }, all) };
-      if (found.asItWas || found.length > best.length) best = found;
-      if (found.asItWas) break;
-    }
-    const { boundaryDeaths, length, asItWas } = best;
-    const cutShort = length < all.length;
-    return { match: { id, cfg: { ...cfg, boundaryDeaths }, actions: all.slice(0, length), cutShort, review }, asItWas };
+    return asPlayed(this.record.get(key)!);
   }
 }
 
+/** Under the rules it was played by, as far as the engine knows them. `asItWas`: it still comes to the end it had. */
+export function asPlayed(capture: GameCapture): { match: Played; asItWas: boolean } {
+  const { session_id: id, seed, deckA, deckB, humanSide, policy, review, created } = capture;
+  const all = playedSteps(capture);
+  const cfg: SessionConfig = {
+    seed: BigInt(seed),
+    deckA,
+    deckB,
+    deckAId: "",
+    deckBId: "",
+    first: capture.first as First,
+    mode: "replay",
+    humanSide,
+    hideBotHand: true,
+    policyA: policy,
+    policyB: policy,
+  };
+  const rules: Array<SessionConfig["boundaryDeaths"]> = [undefined, "as_recorded"];
+  if (created < RULES_CHANGED) rules.reverse();
+  let best = { boundaryDeaths: rules[0], length: -1, asItWas: false };
+  for (const boundaryDeaths of rules) {
+    const found = { boundaryDeaths, ...follow(capture, all, boundaryDeaths) };
+    if (found.asItWas || found.length > best.length) best = found;
+    if (found.asItWas) break;
+  }
+  const { boundaryDeaths, length, asItWas } = best;
+  const cutShort = length < all.length;
+  return { match: { id, cfg: { ...cfg, boundaryDeaths }, actions: all.slice(0, length), cutShort, review }, asItWas };
+}
+
 /** How much of a match the engine takes under these rules, and whether it comes out as it did. */
-function follow({ final, winner }: GameCapture, cfg: SessionConfig, actions: LogStep[]): { length: number; asItWas: boolean } {
-  const session = replaySession(cfg, actions);
+function follow(
+  { seed, deckA, deckB, first, final, winner }: GameCapture,
+  actions: LogStep[],
+  rules: SessionConfig["boundaryDeaths"],
+): { length: number; asItWas: boolean } {
+  const game = new Game(seed, JSON.stringify(deckA), JSON.stringify(deckB), first, rules);
+  let length = 0;
   try {
-    const last = session.future[0];
-    const length = last ? actions.indexOf(last.action) + 1 : 0;
-    const whole = !actions.slice(length).some((step) => !("reseed" in step));
-    const same = last?.after.phase() === "terminal" ? final && (last.after.winner() ?? null) === winner : !final;
-    return { length: whole ? actions.length : length, asItWas: whole && same };
+    for (const [i, step] of actions.entries()) {
+      if ("reseed" in step) game.reseed(String(step.reseed));
+      else {
+        game.apply(JSON.stringify(step));
+        length = i + 1;
+      }
+    }
+    const same = game.phase() === "terminal" ? final && (game.winner() ?? null) === winner : !final;
+    return { length: actions.length, asItWas: same };
+  } catch {
+    return { length, asItWas: false }; // it takes no such step any more
   } finally {
-    disposeSession(session);
+    game.free();
   }
 }

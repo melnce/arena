@@ -114,7 +114,8 @@
   color: var(--special);
 }
 
-.costly-do {
+.costly-do,
+.unreviewed-do {
   display: flex;
   gap: calc(0.6 * var(--u));
 }

@@ -1,32 +1,25 @@
 /** "Review my turns": each decision of yours beside the bot's, and the way to one of them and back. */
 import { lookupText } from "../../../src/catalog.ts";
 import type { Behind } from "../app/match.ts";
-import { backToMatch, openTurn, watchTurn } from "../app/replay.ts";
+import { backToMatch, closeReview, openTurn, watchTurn } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
-import { MULLIGAN, reviewTable, swapText, type Compared, type ReviewRow, type Swap } from "../model/review.ts";
+import { MULLIGAN, nowAt, reviewTable, swapText, type Compared, type ReviewRow, type Swap } from "../model/review.ts";
 import { CardImage } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { Icon } from "./glyphs.tsx";
 import { MoveStrip } from "./MoveStrip.tsx";
 
 export function ReviewPanel() {
-  const { review } = useApp();
-  const { open, mulligan, turns, opened } = useStore(review.state, (s) => s);
+  const app = useApp();
+  const { open, mulligan, turns, opened } = useStore(app.review.state, (s) => s);
   if (!open) return null;
-  const all = mulligan?.cost != null && turns != null && turns.done === turns.total;
-  const { heading, rows } = reviewTable(mulligan, turns?.rows ?? [], all);
+  const { heading, rows } = reviewTable(mulligan, turns?.rows ?? [], app.review.whole);
   return (
     <div class="dialog" role="dialog" aria-label="Review my turns">
       <div class="dialog-body dialog-body--wide review" data-reads-aside>
         <h2>{heading}</h2>
         <p class="review-progress">
-          {mulligan?.cost == null
-            ? "Looking at the mulligan"
-            : !turns
-              ? "Reading the game…"
-              : turns.running
-                ? `Looking at turn ${Math.min(turns.done + 1, turns.total)} of ${turns.total}`
-                : `${turns.done} of ${turns.total} turns`}
+          {!turns || turns.running ? `Looking at ${nowAt(turns)}` : `${turns.done} of ${turns.total} turns`}
         </p>
         <p class="review-hint">
           Point at a card or tap it to read it. A gold bar marks where your turn and the bot’s differ. A die marks
@@ -52,7 +45,7 @@ export function ReviewPanel() {
           </table>
         </div>
         <div class="dialog-actions">
-          <button type="button" class="button" onClick={() => review.close()}>
+          <button type="button" class="button" onClick={() => closeReview(app)}>
             Close
           </button>
         </div>
