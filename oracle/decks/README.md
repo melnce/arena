@@ -16,7 +16,7 @@ These decks are **not** in the `all` pool (that set is frozen for engine identit
 
 **Mulligan:** there is no fitted `h0-mullcards-v1` table for these fingerprints — lookup returns `None` and the bot uses search alone during mulligan. That is intentional.
 
-Refresh `meta` with `py/meta_decks.py` without removing `pro-*`, `wgp-*`, `s11-*`, or `s11bot-*` files; the script preserves the `pro`, `wgp`, `s11`, and `s11bot` pools in `POOLS.json`.
+Refresh `meta` with `py/meta_decks.py` without removing `pro-*`, `wgp-*`, `s11-*`, or `s11bot-*` files; the script preserves the `pro`, `wgp`, `s11`, `s11new`, and `s11bot` pools in `POOLS.json`.
 
 ## `wgp` pool (World Grand Prix 2026)
 
@@ -45,9 +45,15 @@ The site deck menu only offers Rotation-legal lists. After set 5 left Rotation, 
 
 ## `s11` pool (Winterfest Wonders, set 11)
 
-Twenty-four public lists from the official deck portal after the 2026-12-24 release (collected 2026-12-24 to 2026-12-26), one typical list for each deck type that is played now. These decks are **not** in the `all` pool.
+Twenty-four public lists from the official deck portal after the 2026-12-24 release (collected 2026-12-24 to 2026-12-26), one typical list for each deck type that is played now. These decks are **not** in the `all` pool. Pool `s11new` holds one newer list (collected 2026-12-29) that is also **not** in `all`.
 
-The site menu is pool `s11` first (labels below, no suffix), then pool `s11bot` (labels below, `(bot)` suffix), then remaining Rotation-legal `wgp` lists, then the rest as today. The default deck for both players is the first menu entry (`s11-sword-enhance`).
+Since **2026-12-29** the site deck menu shows the `s11new` list for Fennie Dragon instead of the 26 December version, because that list is only 30 of 40 cards the same as what people publish or play now. The original `s11-dragon-fennie` file stays for engine tests, goldens, the bot mulligan table, and saved matches.
+
+| file | label | in | out |
+|------|-------|----|-----|
+| `s11-dragon-fennie-1229` | Fennie Dragon | 3 Kimika, 2 Dragonewt Promoter, 2 Frost Dragon, 2 Fierce Landing, 1 Vorlalai | 3 Dynames, 3 Obliviationist Mugger, 2 Alabaster Bahamut, 1 Exias, 1 Sagatsumatsu |
+
+The site menu is pool `s11` first (labels below, no suffix; Fennie Dragon uses the `s11new` file), then pool `s11bot` (labels below, `(bot)` suffix), then remaining Rotation-legal `wgp` lists, then the rest as today. The default deck for both players is the first menu entry (`s11-sword-enhance`).
 
 | file | label | share of the published lists |
 |------|-------|------------------------------|

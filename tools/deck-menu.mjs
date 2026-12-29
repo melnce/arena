@@ -5,6 +5,11 @@ import path from "node:path";
 
 const GENERIC_ARCHETYPES = new Set(["combo", "tempo", "ramp", "midrange", "aggro"]);
 
+/** Pool `s11` list id → newer menu list (pool `s11new`). Old files stay for tests and history. */
+export const S11_NEWER = {
+  "s11-dragon-fennie": "s11-dragon-fennie-1229",
+};
+
 export function titleCase(s) {
   return s
     .split("-")
@@ -19,6 +24,7 @@ const S11_LABELS = {
   "s11-haven-elana": "Elana Haven",
   "s11-abyss-vania": "Vania Abyss",
   "s11-dragon-fennie": "Fennie Dragon",
+  "s11-dragon-fennie-1229": "Fennie Dragon",
   "s11-portal-puppet-artifact": "Puppet Artifact Portal",
   "s11-forest-tempo": "Tempo Forest",
   "s11-portal-puppet": "Puppet Portal",
@@ -116,7 +122,7 @@ export function deckIsRotationLegal(cards, catalog) {
 
 export function s11Order(pools) {
   const list = pools && Array.isArray(pools.s11) ? pools.s11 : [];
-  return list.map(String);
+  return list.map((id) => S11_NEWER[id] ?? String(id));
 }
 
 export function s11botOrder(pools) {
@@ -155,10 +161,12 @@ export function buildMenuEntries({ decksDir, catalog, pools, sidecarStems }) {
     .filter((f) => !skip.has(f.replace(/\.json$/i, "")))
     .sort();
   const legal = [];
+  const menuIds = new Set();
   for (const file of files) {
     const id = file.replace(/\.json$/i, "");
     const cards = loadDeckCounts(path.join(decksDir, file));
     if (!cards || !deckIsRotationLegal(cards, catalog)) continue;
+    menuIds.add(id);
     legal.push({
       file,
       id,
@@ -166,6 +174,12 @@ export function buildMenuEntries({ decksDir, catalog, pools, sidecarStems }) {
       category: "deck",
     });
   }
-  legal.sort((a, b) => compareMenuOrder(a.id, b.id, s11, s11bot, wgp));
-  return legal;
+  const superseded = new Set(
+    Object.entries(S11_NEWER)
+      .filter(([oldId, newId]) => menuIds.has(newId))
+      .map(([oldId]) => oldId),
+  );
+  const menu = legal.filter((e) => !superseded.has(e.id));
+  menu.sort((a, b) => compareMenuOrder(a.id, b.id, s11, s11bot, wgp));
+  return menu;
 }

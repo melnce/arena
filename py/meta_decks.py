@@ -635,6 +635,7 @@ def run(repo: Path) -> int:
     meta_stems = sorted(wanted_stems)
     existing = json.loads((decks_dir / "POOLS.json").read_text(encoding="utf-8"))
     s11_stems = list(existing.get("s11") or [])
+    s11new_stems = list(existing.get("s11new") or [])
     s11bot_stems = list(existing.get("s11bot") or [])
     pools = {
         "meta": meta_stems,
@@ -642,6 +643,7 @@ def run(repo: Path) -> int:
         "synthetic": list(SYNTHETIC_STEMS),
         "pro": list(PRO_STEMS),
         "s11": s11_stems,
+        "s11new": s11new_stems,
         "s11bot": s11bot_stems,
         "wgp": list(WGP_STEMS),
         "all": sorted(set(meta_stems) | set(REAL_STEMS) | set(SYNTHETIC_STEMS)),
