@@ -222,3 +222,32 @@ fn s11_pool_neighbour_soak() {
 fn s11bot_pool_neighbour_soak() {
     neighbour_soak("s11bot", 12, 91_000);
 }
+
+#[test]
+fn s11new_pool_neighbour_soak() {
+    let n: u32 = std::env::var("ARENA_S11_NEIGHBOUR_SOAK_GAMES")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(20);
+    let db = load_db();
+    let stems = pool_stems("s11new");
+    assert_eq!(stems.len(), 1, "s11new pool size");
+    let da = load_deck_file(format!("oracle/decks/{}.json", stems[0]));
+    let neighbour = load_deck_file(repo_root().join("oracle/decks/s11-sword-enhance.json"));
+    assert!(deck_ready(&db, &da), "{} deck not ready", stems[0]);
+    assert!(deck_ready(&db, &neighbour), "s11-sword-enhance deck not ready");
+    assert_eq!(da.len(), 40, "{} must be 40 cards", stems[0]);
+    assert_eq!(neighbour.len(), 40, "s11-sword-enhance must be 40 cards");
+
+    let start = std::time::Instant::now();
+    let mut actions = 0u64;
+    for g in 0..n {
+        let seed = 92_000 + u64::from(g);
+        actions += u64::from(play_pair(&db, seed, &da, &neighbour));
+    }
+    eprintln!(
+        "s11new_neighbour_soak {n} games (1 deck × {n} vs s11-sword-enhance): mean_actions={} elapsed={:.2}s",
+        actions / u64::from(n.max(1)),
+        start.elapsed().as_secs_f64()
+    );
+}

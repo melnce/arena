@@ -82,7 +82,7 @@ const S11_MENU = [
   { id: "s11-rune-spell", label: "Spell Rune" },
   { id: "s11-haven-elana", label: "Elana Haven" },
   { id: "s11-abyss-vania", label: "Vania Abyss" },
-  { id: "s11-dragon-fennie", label: "Fennie Dragon" },
+  { id: "s11-dragon-fennie-1229", label: "Fennie Dragon" },
   { id: "s11-portal-puppet-artifact", label: "Puppet Artifact Portal" },
   { id: "s11-forest-tempo", label: "Tempo Forest" },
   { id: "s11-portal-puppet", label: "Puppet Portal" },
@@ -174,6 +174,7 @@ test("deck menu lists only Rotation-legal decks, s11 then s11bot then WGP, and o
   expect(opts.map((o) => o.id)).not.toContain("abyss-pool");
   expect(opts.map((o) => o.id)).not.toContain("pro-forest-lind");
   expect(opts.map((o) => o.id)).not.toContain("meta-forest-combo");
+  expect(opts.map((o) => o.id)).not.toContain("s11-dragon-fennie");
   expect(opts).toEqual([...EXPECTED_MENU]);
   expect(red).toEqual([...EXPECTED_MENU]);
   await artShot(page.locator(".deck-picker-row"), `${ART}/wgp_deck_menu.png`);
