@@ -5,9 +5,11 @@ import path from "node:path";
 
 const GENERIC_ARCHETYPES = new Set(["combo", "tempo", "ramp", "midrange", "aggro"]);
 
-/** Pool `s11` list id → newer menu list (pool `s11new`). Old files stay for tests and history. */
+/** Pool `s11` / `s11bot` list id → newer menu list (pool `s11new`). Old files stay for tests and history. */
 export const S11_NEWER = {
   "s11-dragon-fennie": "s11-dragon-fennie-1229",
+  "s11bot-haven-verdilia": "s11bot-haven-verdilia-1230",
+  "s11bot-sword-midrange": "s11bot-sword-midrange-1230",
 };
 
 export function titleCase(s) {
@@ -54,7 +56,9 @@ const S11BOT_LABELS = {
   "s11bot-forest-tempo": "Tempo Forest (bot)",
   "s11bot-haven-bunny": "Bunny Haven (bot)",
   "s11bot-sword-midrange": "Midrange Sword (bot)",
+  "s11bot-sword-midrange-1230": "Midrange Sword (bot)",
   "s11bot-haven-verdilia": "Verdilia Haven (bot)",
+  "s11bot-haven-verdilia-1230": "Verdilia Haven (bot)",
   "s11bot-sword-clue": "Clue Sword (bot)",
   "s11bot-rune-test-subject": "Test Subject Rune (bot)",
   "s11bot-dragon-aggro": "Aggro Dragon (bot)",
@@ -127,7 +131,7 @@ export function s11Order(pools) {
 
 export function s11botOrder(pools) {
   const list = pools && Array.isArray(pools.s11bot) ? pools.s11bot : [];
-  return list.map(String);
+  return list.map((id) => S11_NEWER[id] ?? String(id));
 }
 
 export function wgpOrder(pools) {

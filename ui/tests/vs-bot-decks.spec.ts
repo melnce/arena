@@ -111,8 +111,8 @@ const S11BOT_MENU = [
   { id: "s11bot-abyss-vania", label: "Vania Abyss (bot)" },
   { id: "s11bot-forest-tempo", label: "Tempo Forest (bot)" },
   { id: "s11bot-haven-bunny", label: "Bunny Haven (bot)" },
-  { id: "s11bot-sword-midrange", label: "Midrange Sword (bot)" },
-  { id: "s11bot-haven-verdilia", label: "Verdilia Haven (bot)" },
+  { id: "s11bot-sword-midrange-1230", label: "Midrange Sword (bot)" },
+  { id: "s11bot-haven-verdilia-1230", label: "Verdilia Haven (bot)" },
   { id: "s11bot-sword-clue", label: "Clue Sword (bot)" },
   { id: "s11bot-rune-test-subject", label: "Test Subject Rune (bot)" },
   { id: "s11bot-dragon-aggro", label: "Aggro Dragon (bot)" },
@@ -175,6 +175,8 @@ test("deck menu lists only Rotation-legal decks, s11 then s11bot then WGP, and o
   expect(opts.map((o) => o.id)).not.toContain("pro-forest-lind");
   expect(opts.map((o) => o.id)).not.toContain("meta-forest-combo");
   expect(opts.map((o) => o.id)).not.toContain("s11-dragon-fennie");
+  expect(opts.map((o) => o.id)).not.toContain("s11bot-sword-midrange");
+  expect(opts.map((o) => o.id)).not.toContain("s11bot-haven-verdilia");
   expect(opts).toEqual([...EXPECTED_MENU]);
   expect(red).toEqual([...EXPECTED_MENU]);
   await artShot(page.locator(".deck-picker-row"), `${ART}/wgp_deck_menu.png`);
