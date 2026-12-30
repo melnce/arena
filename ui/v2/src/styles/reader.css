@@ -43,76 +43,76 @@
   color: var(--bone-2);
 }
 
-.reader .tooltip-header-name {
+.card-text .tooltip-header-name {
   font-family: var(--title);
   font-weight: 700;
   font-size: var(--text-l);
   line-height: 1.1;
   color: var(--bone);
 }
-.reader .tooltip-header-meta {
+.card-text .tooltip-header-meta {
   margin: 0.1em 0 0.5em;
   color: var(--bone-3);
   font-size: var(--text-s);
 }
 /* Craft and set share a line. */
-.reader .tooltip-header-meta br {
+.card-text .tooltip-header-meta br {
   display: none;
 }
-.reader .card-set-line {
+.card-text .card-set-line {
   margin-left: 0.6em;
 }
-.reader .tooltip-counter-block {
+.card-text .tooltip-counter-block {
   margin-bottom: 0.5em;
   padding: 0.3em 0.6em;
   border-radius: 0.4em;
   background: var(--stone-2);
   font-weight: 700;
 }
-.reader .gate-met {
+.card-text .gate-met {
   color: var(--special);
 }
-.reader .tooltip-desc-line + .tooltip-desc-line {
+.card-text .tooltip-desc-line + .tooltip-desc-line {
   margin-top: 0.4em;
 }
-.reader .tooltip-keyword {
+.card-text .tooltip-keyword {
   color: var(--brass-bright);
   font-weight: 700;
 }
-.reader .tooltip-card-name {
+.card-text .tooltip-card-name {
   color: #a9cdf5;
 }
-.reader .tooltip-crest-block,
-.reader .tooltip-granted,
-.reader .tooltip-lost,
-.reader .tooltip-play-blocked,
-.reader .tooltip-leader-blocked,
-.reader .tooltip-earth-sigils {
+.card-text .tooltip-crest-block,
+.card-text .tooltip-granted,
+.card-text .tooltip-lost,
+.card-text .tooltip-play-blocked,
+.card-text .tooltip-leader-blocked,
+.card-text .tooltip-earth-sigils {
   margin-top: 0.6em;
 }
-.reader .tooltip-crest-panel {
+.card-text .tooltip-crest-panel {
   display: grid;
   gap: 0.2em;
   padding: 0.5em 0.7em;
   border-radius: 0.5em;
   background: var(--stone-2);
 }
-.reader .tooltip-crest-panel + .tooltip-crest-panel {
+.card-text .tooltip-crest-panel + .tooltip-crest-panel {
   margin-top: 0.4em;
 }
-.reader .crest-icon {
+.card-text .crest-icon {
   display: none;
 }
-.reader .tooltip-crest-name,
-.reader .tooltip-granted-label {
+.card-text .tooltip-crest-name,
+.card-text .tooltip-granted-label {
   font-weight: 700;
   color: var(--brass-bright);
 }
-.reader .tooltip-lost {
+.card-text .tooltip-lost {
   color: var(--bone-3);
 }
-.reader .tooltip-play-blocked,
-.reader .tooltip-leader-blocked {
+.card-text .tooltip-play-blocked,
+.card-text .tooltip-leader-blocked {
   color: #ff9c94;
   font-weight: 700;
 }

@@ -103,8 +103,8 @@
   flex-wrap: wrap;
   gap: calc(0.8 * var(--u));
 }
-/* The opening hand covers the table, but not the way to the settings or back to the review. */
-.table[data-opening] .menu {
+/* The opening hand covers the table, but not the way to the settings, back to the review or to the two decks. */
+.table[data-opening] :is(.menu, .corner) {
   z-index: 61;
 }
 .table--setup .menu {

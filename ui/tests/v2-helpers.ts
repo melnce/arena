@@ -286,7 +286,7 @@ export async function layoutFaults(): Promise<string[]> {
   const parts = [
     ".menu button", ".tools .icon-button", ".crest, .counts", ".orb, .leader", ".seat-name:not(:empty)",
     ".piece", ".turn", ".hand .card, .card-back", ".dial-button, .pp-value, .bonus", ".feed",
-    ".segmented button", ".setup-portrait", ".setup-deck, .setup-bot select", ".setup-start", ".setup-seed input",
+    ".segmented button", ".setup-portrait", ".setup-deck, .setup-bot select", ".setup-cards", ".setup-start", ".setup-seed input",
   ].flatMap((selector) =>
     shown(selector).map((el) => {
       const { left, top, right, bottom, width } = el.getBoundingClientRect();

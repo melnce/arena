@@ -44,7 +44,7 @@ function Text({ reading, at }: { reading: Reading; at?: DOMRect }) {
   return (
     <aside ref={el} class="reader" data-beside={at ? "" : undefined} data-pinned={pinned || undefined}>
       {reading.card && <CardImage card={reading.card} evolved={reading.evolved} />}
-      <div class="reader-text" dangerouslySetInnerHTML={{ __html: reading.html }} />
+      <div class="reader-text card-text" dangerouslySetInnerHTML={{ __html: reading.html }} />
       {pinned && (
         <button type="button" class="reader-close" aria-label="Close" onClick={() => screen.set(NOTHING_READ)}>
           <Icon name="close" />

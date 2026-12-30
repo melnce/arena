@@ -57,12 +57,29 @@
   flex: 1;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: calc(0.6 * var(--u));
 }
 .setup-name {
   font-weight: 700;
   color: var(--bone-2);
+}
+/* A long name may go on beyond the seat, up to the edge of the screen. */
+.setup-title {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-items: start;
+  gap: calc(0.6 * var(--u)) calc(2 * var(--u));
+  width: max-content;
+  max-width: calc(100% + (100vw - min(92 * var(--u), 94vw)) / 2 - 2 * var(--u));
+}
+.setup-cards {
+  grid-area: 1 / 2 / span 2;
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
 }
 .setup-deck {
   font-family: var(--title);

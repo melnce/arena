@@ -8,7 +8,8 @@ import type { First, Mode, PlayerId } from "../../../src/types.ts";
 import { Portrait } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { DeckPicker } from "./DeckPicker.tsx";
-import { CraftGlyph } from "./glyphs.tsx";
+import { lookAtDeck } from "./DeckViewer.tsx";
+import { CraftGlyph, Icon } from "./glyphs.tsx";
 
 const MODES: Array<[Mode, string]> = [
   ["vs-bot", "Play the bot"],
@@ -113,8 +114,8 @@ type SeatProps = {
 };
 
 function SetupSeat({ player, name, deck: id, onPick, bot, onBot }: SeatProps) {
-  const { settings } = useApp();
-  const custom = useStore(settings, (v) => v.customSpec);
+  const app = useApp();
+  const custom = useStore(app.settings, (v) => v.customSpec);
   const deck = deckById(id);
   const levels = botLevels(custom);
   return (
@@ -124,10 +125,17 @@ function SetupSeat({ player, name, deck: id, onPick, bot, onBot }: SeatProps) {
         {deck?.ace && <Portrait card={deck.ace} />}
       </button>
       <div class="setup-choice">
-        <span class="setup-name">{name}</span>
-        <button type="button" class="setup-deck" onClick={onPick}>
-          {deck?.name ?? "Choose a deck"}
-        </button>
+        <div class="setup-title">
+          <span class="setup-name">{name}</span>
+          <button type="button" class="setup-deck" onClick={onPick}>
+            {deck?.name ?? "Choose a deck"}
+          </button>
+          {deck && (
+            <button type="button" class="button setup-cards" aria-label={`${name}: see the cards`} onClick={() => lookAtDeck(app, deck)}>
+              <Icon name="deck" /> Cards
+            </button>
+          )}
+        </div>
         {bot != null && (
           <label class="setup-bot">
             <select value={bot} onChange={(e) => onBot(e.currentTarget.value)} aria-label={`${name}: strength`}>
