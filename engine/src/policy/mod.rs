@@ -785,11 +785,11 @@ fn h0_spec(h: &H0) -> String {
             if h.mullm != 0.0 {
                 parts.push(format!("mullm={}", h.mullm));
             }
-            if h.mulldeals != 0 {
-                parts.push(format!("mulldeals={}", h.mulldeals));
-            }
             if let Some(path) = &h.mullcards_path {
                 parts.push(format!("mullcards={path}"));
+            }
+            if h.mulldeals != 0 {
+                parts.push(format!("mulldeals={}", h.mulldeals));
             }
         }
         MullMode::Table => {

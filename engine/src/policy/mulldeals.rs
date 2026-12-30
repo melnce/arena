@@ -1,7 +1,7 @@
 //! The opening hand, played on (`mulldeals=`).
 //!
 //! `mull=leaf` asks the network about the hand right after the swap. What the cards do together shows
-//! only later: beyond that score the swaps of one opening hand still differ by about 4 % win chance. So quick
+//! only later: beyond that score the swaps of one hand still differ by about 4 % win chance. So quick
 //! bots play the best of them on, all in the same deals, and the network speaks again at the starts of
 //! the own turns 5 and 8: the later word sees more of what a hand is worth, the earlier one has less luck
 //! in it, and their mean chooses better than either.

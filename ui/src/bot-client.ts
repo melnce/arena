@@ -64,7 +64,7 @@ import {
   nextBotSeed,
   type Session,
 } from "./session.ts";
-import type { EngineEvent, NeutralAction, PlayerId } from "./types.ts";
+import type { EngineEvent, PlayerId } from "./types.ts";
 
 export type BotWorkerStepMeta = {
   stale?: boolean;
@@ -697,7 +697,7 @@ async function jobUntilWorlds(
       // An opening hand whose best swaps are played on (`mulldeals`): there is no search before that.
       const first = JSON.parse(start.stepJson) as LookStep;
       const serialMs = performance.now() - startT0;
-      const result = await drainLookTasks(pool, home, W, allocId(), fields, first, startT0, serialMs, 0, [], 0);
+      const result = await drainLookTasks(pool, home, W, allocId, fields, first, startT0, serialMs, 0, [], 0);
       return { kind: "done", result, pendingKillRoll };
     }
     throw new Error(`unexpected job step ${step.step}`);
