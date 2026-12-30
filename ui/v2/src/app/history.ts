@@ -1,5 +1,6 @@
 /** The match history: every match against the bot in the record of this device, and those it can get from the others. */
 import { Game } from "../../../pkg/arena_wasm.js";
+import { publicUrl } from "../../../src/base.ts";
 import {
   amendReview,
   fetchOtherMatches,
@@ -13,6 +14,7 @@ import { sessionLog } from "../../../src/review-session.ts";
 import type { First, LogStep, SessionConfig } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
 import { AT_FIRST, keyOf, pastMatch, type Filter, type PastMatch } from "../model/history.ts";
+import { judgedAgain, type Rejudged } from "../model/rejudged.ts";
 import { deckAsPlayed, loadDeckNames } from "./decks.ts";
 import type { Played } from "./match.ts";
 
@@ -36,16 +38,26 @@ export class History {
   }>({ matches: null, filter: AT_FIRST, view: "matches", lethals: false, opened: null, turn: null, coming: 0 });
 
   private readonly record = new Map<string, GameCapture>();
+  /** Until they are there the reviews say what they have always said. */
+  private rejudged: Rejudged | null = null;
   private fetching: Promise<void> | null = null;
   private amending = false;
 
   async load(): Promise<void> {
-    const [captures] = await Promise.all([recordedMatches(), loadDeckNames().catch(() => {})]);
+    const [recorded, rejudged] = await Promise.all([recordedMatches(), this.newCosts(), loadDeckNames().catch(() => {})]);
+    const captures = recorded.map((capture) => judgedAgain(capture, rejudged));
     captures.sort((a, b) => b.created.localeCompare(a.created));
     this.record.clear();
     for (const capture of captures) this.record.set(keyOf(capture), capture);
     this.state.set({ matches: captures.map((capture) => pastMatch(capture, deckAsPlayed)) });
     if (!this.amending) void this.amend();
+  }
+
+  private async newCosts(): Promise<Rejudged> {
+    this.rejudged ??= await fetch(publicUrl("rejudged.json"))
+      .then((r) => r.json() as Promise<Rejudged>)
+      .catch(() => null);
+    return this.rejudged ?? {};
   }
 
   /** Looks for missed lethals in the reviews that do not know them yet, one after the other. The record keeps what is found. */
