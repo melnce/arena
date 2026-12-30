@@ -1005,7 +1005,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-30T03:33:07.672Z",
+  "created": "2026-12-30T03:34:10.008Z",
   "total": 9,
   "better": [],
   "mulligan": {
@@ -1103,6 +1103,551 @@
     "bot_text": [
      "Bladebound: Play → Eudie, Your Dependable Mentor",
      "Lilith, Devilish Cutie: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 14,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11054120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90051120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Bat: Play"
+    ],
+    "bot_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Bat: Play"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 28,
+    "after": null,
+    "cost": 0.03252921042004962,
+    "error": 0.012451131258713003,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11153310"
+      }
+     }
+    ],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hellhound's Snow Day: Play"
+    ],
+    "bot_text": []
+   },
+   {
+    "turn": 5,
+    "at": 34,
+    "after": null,
+    "cost": 0,
+    "error": 0.019992774302573027,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10752110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Highwire Feline: Play → Ancient Artifact",
+     "Highwire Feline: Evolve → Myuu, Hot on His Heels",
+     "Highwire Feline: Attack → Myuu, Hot on His Heels"
+    ],
+    "bot_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Bat: Attack → Ancient Artifact",
+     "Bat: Attack → Myuu, Hot on His Heels",
+     "Vania, Moonlit Princess: Attack → Myuu, Hot on His Heels"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 48,
+    "after": null,
+    "cost": 0,
+    "error": 0.015950236069031877,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11154110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10753310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Bat: Attack → Analyzing Artifact",
+     "Vania, Moonlit Princess: Attack → Myuu, Hot on His Heels"
+    ],
+    "bot_text": [
+     "Hark to the Night Song: Play",
+     "Dynames, Angel of Piety: Play → Myuu, Hot on His Heels"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 58,
+    "after": null,
+    "cost": 0.15982883708809223,
+    "error": 0.030550348300164523,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10753310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11002110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90001210"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hark to the Night Song: Play",
+     "Dynames, Angel of Piety: Play",
+     "Divine Evidence: Play"
+    ],
+    "bot_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Super-evolve",
+     "Vania, Moonlit Princess: Attack → Bestial Beamcannoneer",
+     "Bat: Attack → Striker Artifact",
+     "Bat: Attack → Ancient Artifact"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 66,
+    "after": null,
+    "cost": 0.2864113098225733,
+    "error": 0.04976290955358898,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10954120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ],
+    "bot_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Storm. Deal 2 damage to your leader.",
+     "Bat: Super-evolve",
+     "Bat: Attack → Mystic Artifact",
+     "Garodeth vs. Zeth: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 78,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10954120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": null,
+    "human_text": [
+     "Divine Evidence: Engage",
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ],
+    "bot_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers.",
+     "Garodeth vs. Zeth: Super-evolve"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 79,
+    "after": 78,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10954120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ],
+    "bot_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers.",
+     "Garodeth vs. Zeth: Super-evolve"
     ]
    }
   ]
