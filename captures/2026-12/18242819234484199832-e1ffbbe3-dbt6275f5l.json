@@ -1033,7 +1033,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-30T03:38:56.683Z",
+  "created": "2026-12-30T03:39:27.662Z",
   "total": 9,
   "better": [],
   "mulligan": {
@@ -1066,6 +1066,602 @@
     "bot_luck": null,
     "human_text": [],
     "bot_text": []
+   },
+   {
+    "turn": 2,
+    "at": 6,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10851120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10851120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bladebound: Play → Eudie, Your Dependable Mentor",
+     "Lilith, Devilish Cutie: Play"
+    ],
+    "bot_text": [
+     "Bladebound: Play → Eudie, Your Dependable Mentor",
+     "Lilith, Devilish Cutie: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 14,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11054120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90051120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Bat: Play"
+    ],
+    "bot_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Bat: Play"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 28,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 5,
+    "at": 33,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10752110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10752110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Highwire Feline: Play → Analyzing Artifact",
+     "Highwire Feline: Evolve → Myuu, Hot on His Heels",
+     "Highwire Feline: Attack → Myuu, Hot on His Heels"
+    ],
+    "bot_text": [
+     "Highwire Feline: Play → Analyzing Artifact",
+     "Highwire Feline: Evolve → Myuu, Hot on His Heels",
+     "Highwire Feline: Attack → Myuu, Hot on His Heels"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 46,
+    "after": null,
+    "cost": 0.05366933466829205,
+    "error": 0.018299166916804353,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11154110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10753310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Vania, Moonlit Princess: Attack → Myuu, Hot on His Heels"
+    ],
+    "bot_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Hark to the Night Song: Play",
+     "Gremory, Doom Dispeller: Evolve"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 55,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "11153110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11153310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Hellhound's Snow Day: Play",
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Hellhound's Snow Day: Play",
+     "Wild Snowman: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 66,
+    "after": null,
+    "cost": 0.07369628703156614,
+    "error": 0.01672988475524334,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10754110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11054120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Attack → Scarlet, Anathema of Dislocation",
+     "Gremory, Doom Dispeller: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Scarlet, Anathema of Dislocation",
+     "Adahime, Anathema of Death: Attack → Scarlet, Anathema of Dislocation"
+    ],
+    "bot_text": [
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Attack → Scarlet, Anathema of Dislocation",
+     "Gremory, Doom Dispeller: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Scarlet, Anathema of Dislocation"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 86,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "10954120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Storm. Deal 2 damage to your leader.",
+     "Garodeth vs. Zeth: Attack → the leader",
+     "Cerberus, Festive Hellfire: Attack → the leader"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Attack → the leader",
+     "Garodeth vs. Zeth: Play → Give this follower Storm. Deal 2 damage to your leader.",
+     "Garodeth vs. Zeth: Attack → the leader"
+    ]
    }
   ]
  }
