@@ -85,7 +85,7 @@ test("the review follows its match into the game record, also what there is of i
     })),
   );
   expect(review.better).toEqual([...new Set(rows.filter((r) => r.better).map((r) => r.turn))]);
-  const listed = review.turns.filter(hasRow);
+  const listed = review.turns.filter((t) => hasRow({ ...t, missedLethal: t.missed_lethal }));
   expect(rows.slice(1).map((r) => r.turn)).toEqual(listed.map((t) => t.turn));
   for (const [i, { told }] of rows.slice(1).entries()) {
     const { human_text, bot_text } = listed[i]!;

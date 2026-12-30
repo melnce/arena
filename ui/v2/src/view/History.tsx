@@ -1,4 +1,5 @@
 /** The match history: every match against the bot, the latest first, and beside it the turns that cost most in them. */
+import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { PATCHES } from "../../../src/patches.ts";
 import { openPastMatch } from "../app/replay.ts";
@@ -32,7 +33,7 @@ const PAGE = { matches: 60, turns: 25 };
 
 export function HistoryPanel() {
   const { history, screen } = useApp();
-  const { matches, filter, view, opened, turn, coming } = useStore(history.state, (s) => s);
+  const { matches, filter, view, lethals, opened, turn, coming } = useStore(history.state, (s) => s);
   const [lines, setLines] = useState(0);
   const close = () => screen.set({ panel: null, ...NOTHING_READ });
   const change = (some: Partial<Filter>) => {
@@ -41,7 +42,9 @@ export function HistoryPanel() {
   };
   const all = matches ?? [];
   const found = useMemo(() => matching(all, filter), [matches, filter]);
-  const costly = useMemo(() => (view === "turns" ? turnsByLoss(found) : []), [found, view]);
+  const turns = useMemo(() => (view === "turns" ? turnsByLoss(found) : []), [found, view]);
+  const missed = turns.filter(({ row }) => row.missedLethal);
+  const costly = lethals ? missed : turns;
   const [total, last] =
     view === "turns" ? [costly.length, costly.findIndex(({ key }) => key === turn)] : [found.length, found.findIndex(({ key }) => key === opened)];
   const page = PAGE[view];
@@ -72,7 +75,23 @@ export function HistoryPanel() {
             {view === "matches" ? <Won matches={found} /> : total > 0 && <><b>{total}</b> {total === 1 ? "turn" : "turns"}</>}
           </p>
         </header>
-        {all.length > 0 && <Filters matches={onPatch(all, filter.patch)} filter={filter} onChange={change} />}
+        {all.length > 0 && (
+          <Filters matches={onPatch(all, filter.patch)} filter={filter} onChange={change}>
+            {view === "turns" && (lethals || missed.length > 0) && (
+              <button
+                type="button"
+                class="history-lethals"
+                aria-pressed={lethals}
+                onClick={() => {
+                  setLines(0);
+                  history.state.set({ lethals: !lethals });
+                }}
+              >
+                Missed lethal ({missed.length})
+              </button>
+            )}
+          </Filters>
+        )}
         <div
           key={view}
           class="history-days"
@@ -85,7 +104,9 @@ export function HistoryPanel() {
             <>
               <Unreviewed matches={found} />
               <CostlyTurns turns={costly.slice(0, shown)} opened={turn} />
-              {total === 0 && found.some(({ unreviewed }) => !unreviewed) && <p class="history-empty">No turn here cost you anything.</p>}
+              {total === 0 && found.some(({ unreviewed }) => !unreviewed) && (
+                <p class="history-empty">{lethals ? "No missed lethal here." : "No turn here cost you anything."}</p>
+              )}
             </>
           ) : (
             byDay(found.slice(0, shown), new Date()).map(({ name, matches }) => (
@@ -152,7 +173,7 @@ function Patches({ matches, filter, onChange }: FilterProps) {
   );
 }
 
-function Filters({ matches, filter, onChange }: FilterProps) {
+function Filters({ matches, filter, onChange, children }: FilterProps & { children: ComponentChildren }) {
   const deck = (whose: "yours" | "bots", who: string, label: string) => (
     <label>
       <span>{who}</span>
@@ -177,6 +198,7 @@ function Filters({ matches, filter, onChange }: FilterProps) {
           </button>
         ))}
       </div>
+      {children}
     </div>
   );
 }
@@ -213,9 +235,10 @@ function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
 
 /** The worst of what its review has found. */
 function costlyNote(costly: Map<number, string>): string {
-  const [worst] = [...costly].sort((a, b) => parseInt(a[1]) - parseInt(b[1]));
+  const [worst] = costly;
   if (!worst) return "Nothing costly";
-  return `${worst[0] === MULLIGAN ? "Opening hand" : `Turn ${worst[0]}`}: ${worst[1]}`;
+  const [turn, what] = worst;
+  return `${turn === MULLIGAN ? "Opening hand" : `Turn ${turn}`}: ${what}`;
 }
 
 function Side({ deck: { name, craft, ace } }: { deck: DeckFace }) {

@@ -63,6 +63,17 @@
   font-weight: 700;
 }
 
+/* A win that was there. Here and in the list of the costly turns it stands out more than what it cost. */
+:is(.review td, .costly-where) .missed-lethal {
+  display: inline-block;
+  padding: 0.05em 0.55em 0.1em;
+  border-radius: 0.5em;
+  background: var(--defense);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--bone);
+}
+
 /* A turn, move by move. */
 .review-line {
   display: grid;

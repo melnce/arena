@@ -67,7 +67,7 @@ export function reviewed(match: GameCapture, judged: (turn: number) => Partial<R
     const human = actions.slice(startAt, hisEndAt);
     const bot = from(startAt, (game) => restOfTurn(game, you));
     const lines = { human, bot, human_luck: null, bot_luck: null, human_text: words(human), bot_text: words(bot) };
-    return { turn, at: startAt, after: null, cost: 0, error: 0.005, deals: 64, ...lines, ...judged(turn) };
+    return { turn, at: startAt, after: null, cost: 0, error: 0.005, deals: 64, missed_lethal: false, ...lines, ...judged(turn) };
   });
   const hand = [false, false, false, false];
   const mulligan = { at: you === first ? 0 : 1, cost: 0, human: hand, bot: hand };
