@@ -9,6 +9,7 @@
 
 import { mixSeed, type Game as WasmGame, type PlansHost } from "../pkg/arena_wasm.js";
 import type { BestofPool } from "./bestof-driver.ts";
+import type { ReviewedTurn } from "./captures.ts";
 import { decidePlans, drivePlansJobOnGame, planFollower } from "./plans-driver.ts";
 import { judgeSpec, REVIEW_VALUE_SALT, type Deals, type ReviewEffort } from "./review-spec.ts";
 import { isEven, lead, unpackPlayedOn, type PlayedOn } from "./review-values.ts";
@@ -21,6 +22,8 @@ const BOT_TURN_CAP = 40;
 const TO_THE_END = 1 << 20;
 /** A coin would have to fall on the same side twelve times in a row for its luck to be missed. */
 const LUCK_TRIES = 12;
+/** A line that wins as often as this, each time with new luck, wins for certain. */
+const SURE_WINS = 32;
 
 export type ReviewPool = Pick<BestofPool, "job" | "applyPlanAction" | "copyPlanFromLive" | "lookWorlds">;
 
@@ -65,6 +68,8 @@ export type Decision = {
   cost: number;
   error: number;
   deals: number;
+  /** The bot's line wins in this very turn, whatever luck does, and he did not. It may have cost nothing: he won later. */
+  missedLethal: boolean;
   ms: number;
 };
 
@@ -337,6 +342,46 @@ function parting(start: WasmGame, his: LogStep[], bot: LogStep[]) {
   return { from: { his: after(h), bot: after(b) }, hisLuck, botLuck, same, alike };
 }
 
+/** Before the other side is to move. The end of the turn belongs to the line: some cards deal their damage there. */
+function winsAtOnce(start: WasmGame, line: LogStep[], side: PlayerId, luck?: number): boolean {
+  const game = start.clone();
+  try {
+    if (luck != null) game.reseed(String(luck));
+    replayLogOnto(game, line);
+    if (game.phase() !== "terminal") game.apply(JSON.stringify({ end_turn: { player: side } }));
+    return game.winner() === side;
+  } catch {
+    return false; // with this luck it cannot be played to its end
+  } finally {
+    game.free();
+  }
+}
+
+/** `Decision.missedLethal`, of the rest of a turn as `side` played it and as the bot would have. */
+export function missesLethal(start: WasmGame, his: LogStep[], bot: LogStep[], side: PlayerId): boolean {
+  if (!winsAtOnce(start, bot, side) || winsAtOnce(start, his, side)) return false;
+  for (let luck = 1; luck <= SURE_WINS; luck++) if (!winsAtOnce(start, bot, side, luck)) return false;
+  return true;
+}
+
+/** The same for what has been reviewed before, in the order it was played. */
+export function missedLethals(
+  { seed, deckA, deckB, first, actions, human, boundaryDeaths }: ReviewLog,
+  turns: Array<Pick<ReviewedTurn, "at" | "human" | "bot">>,
+): boolean[] {
+  const game = createWasmGame(seed, deckA, deckB, first, boundaryDeaths);
+  let played = 0;
+  try {
+    return turns.map(({ at, human: his, bot }) => {
+      replayLogOnto(game, actions.slice(played, at));
+      played = at;
+      return missesLethal(game, his, bot, human);
+    });
+  } finally {
+    game.free();
+  }
+}
+
 /** A line as the bot writes its own: the engine's actions, and the end of the turn. */
 export function planOf(start: WasmGame, steps: LogStep[]): string {
   const game = start.clone();
@@ -418,6 +463,8 @@ export async function* reviewTurn(
       await breathe();
       const { from, hisLuck, botLuck, same, alike } = parting(start, hisSteps, botActions);
       await breathe();
+      const missedLethal = missesLethal(start, hisSteps, botActions, human);
+      await breathe();
       let judged = { cost: 0, error: 0, deals: 0 };
       if (!alike) {
         const parted = makeGameFromLog(seed, deckA, deckB, first, actions, startAt + from.his, boundaryDeaths);
@@ -431,7 +478,7 @@ export async function* reviewTurn(
       }
       throwIfAborted(abort);
       const ms = performance.now() - t0;
-      yield { turn, startAt, after, hisSteps, botActions, hisLuck, botLuck, same, ...judged, ms };
+      yield { turn, startAt, after, hisSteps, botActions, hisLuck, botLuck, same, ...judged, missedLethal, ms };
       if (hisLuck == null) return;
       after = startAt + hisLuck;
       startAt = after + 1;

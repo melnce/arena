@@ -363,8 +363,8 @@ test("copies of a card, the marks and the heading of the review", () => {
 
   const mulligan = (cost: number | null): MulliganReview => ({ startAt: 0, cards: [], yours: swap("0000"), bots: swap("0001"), cost });
   const turn = (turn: number, cost: number, more: Partial<TurnReview> = {}): TurnReview => ({
-    turn, startAt: 10 * turn, after: null, same: false, cost, error: 0.01, deals: 64, you: [], better: [],
-    hisSteps: [], botActions: [], hisLuck: null, botLuck: null, ...more,
+    turn, startAt: 10 * turn, after: null, same: false, cost, error: 0.01, deals: 64, missedLethal: false,
+    you: [], better: [], hisSteps: [], botActions: [], hisLuck: null, botLuck: null, ...more,
   });
   const read = (...args: Parameters<typeof reviewTable>) => {
     const { heading, rows } = reviewTable(...args);

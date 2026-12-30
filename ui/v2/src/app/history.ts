@@ -1,6 +1,15 @@
 /** The match history: every match against the bot in the record of this device, and those it can get from the others. */
 import { Game } from "../../../pkg/arena_wasm.js";
-import { fetchOtherMatches, playedSteps, recordedMatches, type GameCapture } from "../../../src/captures.ts";
+import {
+  amendReview,
+  fetchOtherMatches,
+  playedSteps,
+  recordedMatches,
+  type CaptureReview,
+  type GameCapture,
+} from "../../../src/captures.ts";
+import { breathe, missedLethals } from "../../../src/review-driver.ts";
+import { sessionLog } from "../../../src/review-session.ts";
 import type { First, LogStep, SessionConfig } from "../../../src/types.ts";
 import { createStore } from "../lib/store.ts";
 import { AT_FIRST, keyOf, pastMatch, type Filter, type PastMatch } from "../model/history.ts";
@@ -17,15 +26,18 @@ export class History {
     filter: Filter;
     /** The matches, or the turns in them that cost most. */
     view: "matches" | "turns";
+    /** Of the turns only those with a missed lethal. */
+    lethals: boolean;
     /** The one that was looked at last, and the same for the turns. */
     opened: string | null;
     turn: string | null;
     /** So many matches from other devices are on their way. */
     coming: number;
-  }>({ matches: null, filter: AT_FIRST, view: "matches", opened: null, turn: null, coming: 0 });
+  }>({ matches: null, filter: AT_FIRST, view: "matches", lethals: false, opened: null, turn: null, coming: 0 });
 
   private readonly record = new Map<string, GameCapture>();
   private fetching: Promise<void> | null = null;
+  private amending = false;
 
   async load(): Promise<void> {
     const [captures] = await Promise.all([recordedMatches(), loadDeckNames().catch(() => {})]);
@@ -33,6 +45,26 @@ export class History {
     this.record.clear();
     for (const capture of captures) this.record.set(keyOf(capture), capture);
     this.state.set({ matches: captures.map((capture) => pastMatch(capture, deckAsPlayed)) });
+    if (!this.amending) void this.amend();
+  }
+
+  /** Looks for missed lethals in the reviews that do not know them yet, one after the other. The record keeps what is found. */
+  private async amend(): Promise<void> {
+    this.amending = true;
+    for (;;) {
+      await breathe();
+      const [key, capture] = [...this.record].find(([, { review }]) => review && !knowsLethals(review)) ?? [];
+      if (!key || !capture) break;
+      const review = asPlayed(capture).match.review!;
+      const amended = { ...capture, review };
+      this.record.set(key, amended);
+      if (review.turns.some((turn) => turn.missed_lethal)) {
+        const found = pastMatch(amended, deckAsPlayed);
+        this.state.set({ matches: this.state.get().matches!.map((match) => (match.key === key ? found : match)) });
+      }
+      await amendReview(key, review);
+    }
+    this.amending = false;
   }
 
   /** Without a network, or a key for the record, there is only what this device has. */
@@ -91,8 +123,17 @@ export function asPlayed(capture: GameCapture): { match: Played; asItWas: boolea
     if (found.asItWas) break;
   }
   const { boundaryDeaths, length, asItWas } = best;
-  const cutShort = length < all.length;
-  return { match: { id, cfg: { ...cfg, boundaryDeaths }, actions: all.slice(0, length), cutShort, review }, asItWas };
+  const match = { id, cfg: { ...cfg, boundaryDeaths }, actions: all.slice(0, length), cutShort: length < all.length };
+  return { match: { ...match, review: review && withLethals(match, review) }, asItWas };
+}
+
+const knowsLethals = ({ turns }: CaptureReview): boolean => turns.every((turn) => turn.missed_lethal !== undefined);
+
+/** Until 30 December 2026 a review did not say where you missed lethal. Both lines are in it, and they can tell. */
+function withLethals(match: Pick<Played, "cfg" | "actions">, review: CaptureReview): CaptureReview {
+  if (knowsLethals(review)) return review;
+  const missed = missedLethals(sessionLog(match), review.turns);
+  return { ...review, turns: review.turns.map((turn, i) => ({ ...turn, missed_lethal: missed[i]! })) };
 }
 
 /** How much of a match the engine takes under these rules, and whether it comes out as it did. */

@@ -85,7 +85,7 @@ export function clearReviewCache(): void {
 /** A match that is over, as it was played. */
 type Match = Pick<Session, "cfg" | "actions">;
 
-function sessionLog(s: Match): ReviewLog {
+export function sessionLog(s: Match): ReviewLog {
   return {
     seed: s.cfg.seed.toString(),
     deckA: deckJson(s.cfg.deckA),
@@ -122,7 +122,7 @@ function textForLine(log: ReviewLog, startAt: number, actions: LogStep[]): strin
 }
 
 function rowOf(log: ReviewLog, d: Decision, inWords: boolean): ReviewRowView {
-  const label = formatCostLabel(d.cost);
+  const label = formatCostLabel(d.cost, d.missedLethal);
   const text = (at: number, line: LogStep[]) => (inWords ? textForLine(log, at, line) : "");
   const luck = d.after == null ? "" : text(d.after, [log.actions[d.after]!]);
   return {
