@@ -2,6 +2,7 @@
 
 pub(crate) mod bestof;
 pub(crate) mod finish;
+pub(crate) mod mulldeals;
 pub(crate) mod plans;
 pub(crate) mod planvar;
 pub(crate) mod roundend;
@@ -425,12 +426,7 @@ pub(super) fn run_h0_decision_mode(
         plans::drop_plans_on_shortcut(h);
         let idx = h.choose_mulligan(db, state, legal, rng);
         if recording {
-            let mut rec = ExplainRecord::new(ChoosePath::Mulligan, 0, h.node_cap, h.alloc_label());
-            rec.chosen_index = idx;
-            rec.tie_set = vec![idx];
-            rec.mull = h.take_pending_mull_explain();
-            h.stamp_explain_deal(&mut rec, None, state);
-            h.explain = Some(rec);
+            explain_mulligan(h, state, idx);
         }
         h.last_path = Some(ChoosePath::Mulligan);
         return idx;
@@ -1166,6 +1162,17 @@ pub struct H0Job {
     last_rounds: Option<rounds::RoundsResult>,
     var_chosen: Option<usize>,
     end: Option<roundend::JobEnd>,
+    /// An opening hand whose best swaps are played on (`mulldeals=`).
+    mull: Option<mulldeals::MullDeals>,
+}
+
+fn explain_mulligan(h: &mut H0, state: &State, idx: usize) {
+    let mut rec = ExplainRecord::new(ChoosePath::Mulligan, 0, h.node_cap, h.alloc_label());
+    rec.chosen_index = idx;
+    rec.tie_set = vec![idx];
+    rec.mull = h.take_pending_mull_explain();
+    h.stamp_explain_deal(&mut rec, None, state);
+    h.explain = Some(rec);
 }
 
 fn encode_plan_lists(plans: &[Vec<Action>]) -> Vec<Vec<String>> {
@@ -1771,15 +1778,17 @@ impl H0Job {
             ));
         }
         if matches!(state.phase, Phase::Mulligan { .. }) {
-            let idx = h.choose_mulligan(db, state, &legal, &mut rng);
+            let (idx, deals) = h.begin_mulligan(db, state, &legal, &mut rng);
+            if let Some(deals) = deals {
+                let step = deals.step(&legal);
+                let mut job = H0Job::terminal(h, state, legal, seed, idx, None);
+                job.done_index = None;
+                job.drive = JobDrive::Tasks;
+                job.mull = Some(deals);
+                return Ok((job, step));
+            }
             if h.explain_armed {
-                let mut rec =
-                    ExplainRecord::new(ChoosePath::Mulligan, 0, h.node_cap, h.alloc_label());
-                rec.chosen_index = idx;
-                rec.tie_set = vec![idx];
-                rec.mull = h.take_pending_mull_explain();
-                h.stamp_explain_deal(&mut rec, None, state);
-                h.explain = Some(rec);
+                explain_mulligan(&mut h, state, idx);
             }
             return Ok((
                 H0Job::terminal(h, state, legal, seed, idx, None),
@@ -1840,6 +1849,7 @@ impl H0Job {
             last_rounds: None,
             var_chosen: None,
             end: None,
+            mull: None,
         };
         let step = if needs_kill {
             JobStep::Kill {
@@ -1896,6 +1906,7 @@ impl H0Job {
             last_rounds: None,
             var_chosen: None,
             end: None,
+            mull: None,
         }
     }
 
@@ -2242,6 +2253,21 @@ impl H0Job {
         values: &[f32],
         abort: bool,
     ) -> Result<JobStep, String> {
+        if let Some(mut deals) = self.mull.take() {
+            if deals.take(values) && !abort {
+                let step = deals.step(&self.legal);
+                self.mull = Some(deals);
+                return Ok(step);
+            }
+            let h = self.owned.as_mut().ok_or("no bot in this job")?;
+            let idx = h.end_mulligan(&deals);
+            if h.explain_armed {
+                explain_mulligan(h, &self.state, idx);
+            }
+            self.done_index = Some(idx);
+            self.drive = JobDrive::Done;
+            return Ok(JobStep::done(idx, None));
+        }
         if self.var_look.is_some() {
             return self.provide_var_look_tasks(db, values, abort);
         }

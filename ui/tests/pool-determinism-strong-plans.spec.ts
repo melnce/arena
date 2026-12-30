@@ -44,6 +44,7 @@ function cheapServedStrong(spec: string): string {
     nodes: "80",
     k: "2",
     threads: "1",
+    mulldeals: "2",
     tkill: "0",
     tkroll: "0",
     hbcheck: "0",

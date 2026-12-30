@@ -218,6 +218,9 @@ pub struct MullExplainRecord {
     /// leaf means without these scores.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cards: Option<Vec<f32>>,
+    /// `mulldeals=`: the swaps that were played on (legal index) and what the network then said, points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played: Option<Vec<(usize, f32)>>,
 }
 
 /// Full explain record for one `choose` call.

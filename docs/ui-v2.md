@@ -203,10 +203,12 @@ it, and the cost says "even". But the match could have been over, and nobody kno
 - Reviews from before do not say it. Their lines can still tell, so it is looked up when such a match is opened, and for
   all of them, one by one, when the match history is (`History.amend`). The record of the device keeps what is found.
 
-The opening hand is valued by `app/mulligan-review.ts`: up to 400 deals, each played on to your fourth turn with
-your swap and with the bot's. The points the bot itself chooses its swap by are no measure of the cost. Checked
-on 25 December 2026 with 48 swaps of 16 opening hands, 120 games each to the end: the value at the fourth turn
-agrees with the results (chi-square 40 for 48 swaps), those points do not (344, about seven times too large).
+The opening hand is valued by `app/mulligan-review.ts`: up to 600 deals, each played on to your eighth turn with
+your swap and with the bot's, and valued by the networks at your turns 5 and 8. The bot does the same before it swaps
+(`mulldeals` in `docs/engine-api.md`), in other deals. What the networks say of the hand alone is no measure of the
+cost. Checked on 25 December 2026, then still with the fourth turn, with 48 swaps of 16 opening hands, 120 games each
+to the end: the value there agrees with the results (chi-square 40 for 48 swaps), the word on the hand alone does not
+(344, about seven times too large).
 
 What the review found goes into the game record beside its match (`Review.record`, `storeReview` in
 `ui/src/captures.ts`; `docs/captures.md`), so that whoever improves the bot sees the turns that beat it.
@@ -222,9 +224,9 @@ within seconds, so it goes on beside that one:
   While you play the review takes half of the cores, and as many workers; each needs about 100 MB. With nobody at the
   table it takes as many as the bot.
 - **It never holds up the page.** The review has workers of its own, which neither a new match nor a bot that is
-  interrupted takes away. The opening hand is judged in one of them too (`decideHere`), and what follows the bot's plan
-  on the page's own thread does without the networks (`planFollower`). If there are no workers, a review thinks on this
-  thread only while it is open on the screen.
+  interrupted takes away. The opening hand is their work too, and what follows the bot's plan on the page's own thread
+  does without the networks (`planFollower`). If there are no workers, a review thinks on this thread only while it is
+  open on the screen.
 - **There is one review at a time** (`nextReview` in `model/backlog.ts`): first what somebody has opened, then the
   match on the table once it is over, then what has been begun, then the latest. Whatever is interrupted goes on later
   with what had been found by then.

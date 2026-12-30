@@ -132,6 +132,12 @@ export const FORMER_SERVED_STRONG_V115 =
 /** Spec served as Max with drawing first until shorter test games. */
 export const FORMER_SERVED_MAX_V115 =
   "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=16,endcost=0.00015,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
+/** Spec served as Full strength with shorter test games until the best opening swaps were played on. */
+export const FORMER_SERVED_STRONG_V116 =
+  "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
+/** Spec served as Max with shorter test games until the best opening swaps were played on. */
+export const FORMER_SERVED_MAX_V116 =
+  "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=96,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=20,endcost=0.00005,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=32,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
 
 export function resolveStoredBotPolicy(
   stored: string | null,
@@ -160,7 +166,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_STRONG_V112 ||
     stored === FORMER_SERVED_STRONG_V113 ||
     stored === FORMER_SERVED_STRONG_V114 ||
-    stored === FORMER_SERVED_STRONG_V115
+    stored === FORMER_SERVED_STRONG_V115 ||
+    stored === FORMER_SERVED_STRONG_V116
   ) {
     return servedStrong;
   }
@@ -180,7 +187,8 @@ export function resolveStoredBotPolicy(
     stored === FORMER_SERVED_MAX_V112 ||
     stored === FORMER_SERVED_MAX_V113 ||
     stored === FORMER_SERVED_MAX_V114 ||
-    stored === FORMER_SERVED_MAX_V115
+    stored === FORMER_SERVED_MAX_V115 ||
+    stored === FORMER_SERVED_MAX_V116
   ) {
     return servedMax;
   }
@@ -272,6 +280,7 @@ const PLAN_FOLLOW_KEYS = new Set([
   "roundline",
   "roundbot",
   "finbot",
+  "mulldeals",
   "okcheck",
   "oknodes",
   "oknear",
