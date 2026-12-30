@@ -157,7 +157,7 @@ one of the two lines has at that place (`compareLines`).
   the line's own rest and what the quick bot would do is played. Without it a line that shoots first and then
   decides is played on as a fixed list: of eleven decisions with luck, four came out 11 to 19 % off. A strong bot
   would finish such a turn 4 % better than the quick one (25 positions); that is left out for both lines alike.
-- The cost puts together what the networks say after three half-turns and who won in the end, each for as much as
+- The cost puts together what the networks say after four half-turns and who won in the end, each for as much as
   it is sure (`lead` in `ui/src/review-values.ts`), as the bot does when it chooses between two lines. Under 2 %, or
   under two standard errors, it is "even". Checked on 26 December 2026 with 47 decisions: the estimate from 64, 128
   and 256 deals differs from the results of the others by 0.8, 0.9 and 1.1 of its own error.

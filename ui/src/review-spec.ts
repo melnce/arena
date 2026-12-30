@@ -9,10 +9,11 @@ export const REVIEW_VALUE_SALT = 0x52455649;
 
 /**
  * Who judges both lines: the same bot, but when luck has spoken it may finish a turn differently, as anyone would
- * in a match (`planadapt=2`), whatever the served string says.
+ * in a match (`planadapt=2`), whatever the served string says. `endcap` and `endsd` come off so the deals go on
+ * to a winner (or forty half-turns), as today.
  */
 export function judgeSpec(bot: string): string {
-  return `${bot.replace(/,planadapt=\d+/, "")},planadapt=2`;
+  return `${bot.replace(/,planadapt=\d+/, "").replace(/,endcap=\d+/, "").replace(/,endsd=[^,]+/, "")},planadapt=2`;
 }
 
 /** In how many deals the two lines of a decision are played on: so many, then twice as many, until it is clear. */

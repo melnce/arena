@@ -127,12 +127,48 @@ test("luck that fell alike is no difference: only what follows it is judged", as
 });
 
 test("the judge thinks again after luck, whatever the served bot does", () => {
-  for (const bot of [FULL_REVIEW.spec, "h0:nodes=1,planadapt=1,depth=3", "h0:nodes=1,planadapt=2"]) {
+  const notJudge = (key: string) =>
+    !key.startsWith("planadapt=") && !key.startsWith("endcap=") && !key.startsWith("endsd=");
+  for (const bot of [
+    FULL_REVIEW.spec,
+    "h0:nodes=1,planadapt=1,depth=3",
+    "h0:nodes=1,planadapt=2",
+    "h0:nodes=1,endcap=5,endsd=27",
+  ]) {
     const keys = judgeSpec(bot).split(",");
     expect(keys.filter((key) => key.startsWith("planadapt="))).toEqual(["planadapt=2"]);
-    expect(keys.filter((key) => !key.startsWith("planadapt="))).toEqual(bot.split(",").filter((key) => !key.startsWith("planadapt=")));
+    expect(keys.filter((key) => key.startsWith("endcap="))).toEqual([]);
+    expect(keys.filter((key) => key.startsWith("endsd="))).toEqual([]);
+    expect(keys.filter(notJudge)).toEqual(bot.split(",").filter(notJudge));
   }
   expect(judgeSpec(QUICK_REVIEW.spec)).toBe(JUDGE);
+  expect(judgeSpec(FULL_REVIEW.spec).includes("endcap=")).toBe(false);
+});
+
+test("the judge of FULL_REVIEW plays a game longer than five half-turns to a winner", () => {
+  loadEngine();
+  const judge = judgeSpec(FULL_REVIEW.spec);
+  expect(judge.includes("endcap=")).toBe(false);
+  const capped = `${judge},endcap=5`;
+  const start = turnStarts().next().value;
+  expect(start).toBeDefined();
+  const game = positionAfter(start!, start!.actions);
+  const plan = planOf(game, []);
+  const seed = reviewValueSeed(start!.seed, 1);
+  try {
+    for (let n = 0; n < 48; n++) {
+      const world = (1 << 20) + n;
+      const packedCap = game.roundsLookWorld(capped, plan, seed, world);
+      const tagCap = Math.round(packedCap / 400);
+      if (tagCap < 2) continue;
+      const deal = unpackPlayedOn(game.roundsLookWorld(judge, plan, seed, world));
+      expect(deal.result === 0 || deal.result === 1).toBe(true);
+      return;
+    }
+    throw new Error("no deal lasted longer than five half-turns under endcap=5");
+  } finally {
+    game.free();
+  }
 });
 
 test("deals are played until the cost is clear", async () => {

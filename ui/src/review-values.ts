@@ -33,7 +33,7 @@ export function turnCost(botScore: number, hisScore: number): number {
 export type PlayedOn = {
   /** What the bot's networks say after four half-turns. */
   word: number;
-  /** Who won in the end: 1 or 0, or their word if nobody has after five half-turns. */
+  /** Who won in the end: 1 or 0, or their word if nobody has after forty half-turns. */
   result: number;
 };
 
