@@ -1284,7 +1284,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-30T02:52:07.773Z",
+  "created": "2026-12-30T02:53:17.644Z",
   "total": 12,
   "better": [],
   "mulligan": {
@@ -1594,6 +1594,892 @@
      "Wild Snowman: Attack → the leader",
      "Coco, Left Paw Hellhound: Play",
      "Coco, Left Paw Hellhound: Attack → Cool Courier"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 52,
+    "after": null,
+    "cost": 0.0379958509358246,
+    "error": 0.014235581718408264,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10953110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10953110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Rampaging Commander: Play"
+    ],
+    "bot_text": [
+     "Rampaging Commander: Play",
+     "Rampaging Commander: Evolve"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 61,
+    "after": null,
+    "cost": 0,
+    "error": 0.017659534162376707,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10754110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90054110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 2
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 1
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 1
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 6,
+    "human_text": [
+     "Adahime, Anathema of Death: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Mimi, Right Paw Hellhound: Play",
+     "Lilith, Devilish Cutie: Attack → Ancient Artifact",
+     "Mimi, Right Paw Hellhound: Attack → Puppet Lancer",
+     "Cerberus, Festive Hellfire: Attack → Analyzing Artifact"
+    ],
+    "bot_text": [
+     "Dynames, Angel of Piety: Play → Ancient Artifact",
+     "Dynames, Angel of Piety: Evolve → Puppet Lancer",
+     "Dynames, Angel of Piety: Attack → Analyzing Artifact",
+     "Divine Evidence: Play",
+     "Divine Evidence: Engage",
+     "Divine Evidence: Play",
+     "Divine Evidence: Engage"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 62,
+    "after": 61,
+    "cost": 0,
+    "error": 0.014578239007831405,
+    "deals": 64,
+    "human": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90054110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "card": "90054110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Cerberus, Festive Hellfire: Evolve",
+     "Mimi, Right Paw Hellhound: Play",
+     "Lilith, Devilish Cutie: Attack → Ancient Artifact",
+     "Mimi, Right Paw Hellhound: Attack → Puppet Lancer",
+     "Cerberus, Festive Hellfire: Attack → Analyzing Artifact"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Evolve",
+     "Mimi, Right Paw Hellhound: Play",
+     "Mimi, Right Paw Hellhound: Attack → Analyzing Artifact",
+     "Lilith, Devilish Cutie: Attack → Ancient Artifact",
+     "Cerberus, Festive Hellfire: Attack → Puppet Lancer"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 71,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10652310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90051120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10652310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Allure of the Mightiest: Play → Aizeden, Killshot Revenant",
+     "Bat: Play",
+     "Bat: Super-evolve",
+     "Bat: Attack → Warden of the Trigger",
+     "Aizeden, Killshot Revenant: Attack → Warden of the Trigger"
+    ],
+    "bot_text": [
+     "Allure of the Mightiest: Play → Aizeden, Killshot Revenant",
+     "Bat: Play",
+     "Aizeden, Killshot Revenant: Attack → Warden of the Trigger",
+     "Bat: Super-evolve",
+     "Bat: Attack → Warden of the Trigger"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 81,
+    "after": null,
+    "cost": 0.2706924772298795,
+    "error": 0.040246721453426546,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10754120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Warden of the Trigger",
+     "Rotting Zombie: Attack → Ancient Artifact",
+     "Rotting Zombie: Attack → Aizeden, Killshot Revenant",
+     "Rotting Zombie: Attack → Aizeden, Killshot Revenant"
+    ],
+    "bot_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Warden of the Trigger",
+     "Rotting Zombie: Attack → Aizeden, Killshot Revenant",
+     "Macmillan, Reaper of Ceremonies: Super-evolve",
+     "Rotting Zombie: Attack → Aizeden, Killshot Revenant",
+     "Macmillan, Reaper of Ceremonies: Attack → Ancient Artifact"
+    ]
+   },
+   {
+    "turn": 10,
+    "at": 93,
+    "after": null,
+    "cost": 0.21323965284419955,
+    "error": 0.027373370188867367,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10954120"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10754120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Garodeth vs. Zeth: Play → Give this follower Ward. Deal 8 damage to all enemy followers."
+    ],
+    "bot_text": [
+     "Bladebound: Play → Aizeden, Killshot Revenant",
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Warden of the Trigger",
+     "Rotting Zombie: Attack → Warden of the Trigger",
+     "Rotting Zombie: Attack → Cool Courier",
+     "Rotting Zombie: Attack → Aizeden, Killshot Revenant",
+     "Rotting Zombie: Attack → Aizeden, Killshot Revenant"
+    ]
+   },
+   {
+    "turn": 11,
+    "at": 101,
+    "after": null,
+    "cost": 0.30155051531980576,
+    "error": 0.04300417927520205,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10754120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10854110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Asher & Lydia, Paths Beyond",
+     "Rotting Zombie: Attack → Asher & Lydia, Paths Beyond",
+     "Rotting Zombie: Attack → Asher & Lydia, Paths Beyond",
+     "Bladebound: Play → Ancient Artifact"
+    ],
+    "bot_text": [
+     "Itsurugi & Taketsumi, Brothers: Play → Deal 4 damage to the enemy leader. Restore 4 defense to your leader.",
+     "Itsurugi & Taketsumi, Brothers: Super-evolve → Recover 2 play points.",
+     "Dynames, Angel of Piety: Play → Ancient Artifact",
+     "Itsurugi & Taketsumi, Brothers: Attack → Asher & Lydia, Paths Beyond"
+    ]
+   },
+   {
+    "turn": 12,
+    "at": 113,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10854110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "10753310"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10854110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "10753310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Itsurugi & Taketsumi, Brothers: Play → Deal 4 damage to the enemy leader. Restore 4 defense to your leader.",
+     "Itsurugi & Taketsumi, Brothers: Super-evolve → Recover 2 play points.",
+     "Hark to the Night Song: Play"
+    ],
+    "bot_text": [
+     "Itsurugi & Taketsumi, Brothers: Play → Deal 4 damage to the enemy leader. Restore 4 defense to your leader.",
+     "Itsurugi & Taketsumi, Brothers: Super-evolve → Recover 2 play points.",
+     "Itsurugi & Taketsumi, Brothers: Attack → Scarlet, Anathema of Dislocation",
+     "Hark to the Night Song: Play"
     ]
    }
   ]
