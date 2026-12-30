@@ -965,9 +965,11 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-30T14:46:13.623Z",
+  "created": "2026-12-30T14:47:07.207Z",
   "total": 9,
-  "better": [],
+  "better": [
+   7
+  ],
   "mulligan": {
    "at": 1,
    "cost": 0,
@@ -1592,6 +1594,556 @@
      "Rampaging Commander: Super-evolve",
      "Bat: Attack → the leader",
      "Rampaging Commander: Attack → Zoe, Dazzling Hope"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 45,
+    "after": 44,
+    "cost": 0.02720993716834071,
+    "error": 0.013031349309216017,
+    "deals": 2048,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Lilith, Devilish Cutie: Attack → Elana, Winter Prayer",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Elana, Winter Prayer",
+     "Adahime, Anathema of Death: Attack → Zoe, Dazzling Hope",
+     "Bat: Attack → the leader"
+    ],
+    "bot_text": [
+     "Adahime, Anathema of Death: Super-evolve",
+     "Lilith, Devilish Cutie: Attack → Elana, Winter Prayer",
+     "Bat: Attack → the leader",
+     "Adahime, Anathema of Death: Attack → Zoe, Dazzling Hope",
+     "Extra play point",
+     "Bat: Play"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 58,
+    "after": null,
+    "cost": 0.46134108181254496,
+    "error": 0.053805792138201164,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10953110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10954120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": 3,
+    "bot_luck": null,
+    "human_text": [
+     "Rampaging Commander: Play",
+     "Bladebound: Play → Verdilia & Castelle, Sisters",
+     "Rampaging Commander: Super-evolve",
+     "Extra play point",
+     "Extra play point",
+     "Bat: Attack → Verdilia & Castelle, Sisters",
+     "Bat: Attack → Lilium, Witch of the Tomes",
+     "Rampaging Commander: Attack → Lilium, Witch of the Tomes"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Garodeth vs. Zeth: Play → Give this follower Storm. Deal 2 damage to your leader.",
+     "Garodeth vs. Zeth: Super-evolve",
+     "Garodeth vs. Zeth: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 62,
+    "after": 61,
+    "cost": -0.11080240725076532,
+    "error": 0.018295189515494577,
+    "deals": 1024,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": 4,
+    "bot_luck": 0,
+    "human_text": [
+     "Extra play point",
+     "Extra play point",
+     "Bat: Attack → Verdilia & Castelle, Sisters",
+     "Bat: Attack → Lilium, Witch of the Tomes",
+     "Rampaging Commander: Attack → Lilium, Witch of the Tomes"
+    ],
+    "bot_text": [
+     "Rampaging Commander: Attack → Lilium, Witch of the Tomes",
+     "Bat: Attack → Verdilia & Castelle, Sisters"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 67,
+    "after": 66,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 8,
+    "at": 73,
+    "after": null,
+    "cost": 0.4792764489316193,
+    "error": 0.05467063080998328,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11151110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11153310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10754120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Snowball Scamps: Play",
+     "Snowball Scamps: Attack → Unica, Festival Dancer",
+     "Extra play point",
+     "Hellhound's Snow Day: Play",
+     "Bat: Attack → the leader",
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Bat: Attack → the leader",
+     "Rotting Zombie: Attack → Unica, Festival Dancer",
+     "Rotting Zombie: Attack → Unica, Festival Dancer",
+     "Rotting Zombie: Attack → Unica, Festival Dancer"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 88,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10754120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Aether, Wings of Snow White",
+     "Rotting Zombie: Attack → Aether, Wings of Snow White",
+     "Rotting Zombie: Attack → Agent of the Testaments"
+    ],
+    "bot_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Aether, Wings of Snow White",
+     "Rotting Zombie: Attack → Aether, Wings of Snow White",
+     "Rotting Zombie: Attack → Agent of the Testaments"
     ]
    }
   ]
