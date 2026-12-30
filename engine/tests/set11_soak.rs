@@ -231,26 +231,31 @@ fn s11new_pool_neighbour_soak() {
         .unwrap_or(20);
     let db = load_db();
     let stems = pool_stems("s11new");
-    assert_eq!(stems.len(), 1, "s11new pool size");
-    let da = load_deck_file(format!("oracle/decks/{}.json", stems[0]));
+    assert_eq!(stems.len(), 3, "s11new pool size");
     let neighbour = load_deck_file(repo_root().join("oracle/decks/s11-sword-enhance.json"));
-    assert!(deck_ready(&db, &da), "{} deck not ready", stems[0]);
     assert!(
         deck_ready(&db, &neighbour),
         "s11-sword-enhance deck not ready"
     );
-    assert_eq!(da.len(), 40, "{} must be 40 cards", stems[0]);
     assert_eq!(neighbour.len(), 40, "s11-sword-enhance must be 40 cards");
 
     let start = std::time::Instant::now();
     let mut actions = 0u64;
-    for g in 0..n {
-        let seed = 92_000 + u64::from(g);
-        actions += u64::from(play_pair(&db, seed, &da, &neighbour));
+    let mut games = 0u64;
+    for (li, stem) in stems.iter().enumerate() {
+        let da = load_deck_file(format!("oracle/decks/{}.json", stem));
+        assert!(deck_ready(&db, &da), "{stem} deck not ready");
+        assert_eq!(da.len(), 40, "{stem} must be 40 cards");
+        for g in 0..n {
+            let seed = 92_000 + (u64::from(li as u32) * u64::from(n) + u64::from(g)) * 100;
+            actions += u64::from(play_pair(&db, seed, &da, &neighbour));
+            games += 1;
+        }
     }
+    let deck_count = stems.len();
     eprintln!(
-        "s11new_neighbour_soak {n} games (1 deck × {n} vs s11-sword-enhance): mean_actions={} elapsed={:.2}s",
-        actions / u64::from(n.max(1)),
+        "s11new_neighbour_soak {games} games ({deck_count} decks × {n} vs s11-sword-enhance): mean_actions={} elapsed={:.2}s",
+        actions / games.max(1),
         start.elapsed().as_secs_f64()
     );
 }

@@ -45,7 +45,7 @@ The site deck menu only offers Rotation-legal lists. After set 5 left Rotation, 
 
 ## `s11` pool (Winterfest Wonders, set 11)
 
-Twenty-four public lists from the official deck portal after the 2026-12-24 release (collected 2026-12-24 to 2026-12-26), one typical list for each deck type that is played now. These decks are **not** in the `all` pool. Pool `s11new` holds one newer list (collected 2026-12-29) that is also **not** in `all`.
+Twenty-four public lists from the official deck portal after the 2026-12-24 release (collected 2026-12-24 to 2026-12-26), one typical list for each deck type that is played now. These decks are **not** in the `all` pool. Pool `s11new` holds three newer lists that are also **not** in `all` (one collected 2026-12-29, two from the bot search of 2026-12-30).
 
 Since **2026-12-29** the site deck menu shows the `s11new` list for Fennie Dragon instead of the 26 December version, because that list is only 30 of 40 cards the same as what people publish or play now. The original `s11-dragon-fennie` file stays for engine tests, goldens, the bot mulligan table, and saved matches.
 
@@ -85,6 +85,13 @@ The site menu is pool `s11` first (labels below, no suffix; Fennie Dragon uses t
 ## `s11bot` pool (found by the bot, set 11)
 
 Twelve lists from the bot's own deck search on **2026-12-27**: a model of the strength of all lists of a class, learned from practice games, that goes uphill card by card; the winners were played by a stronger bot on the same deals against the best published list of their type. They are a snapshot of the first days of the set. These decks are **not** in the `all` pool.
+
+Since **2026-12-30** the site deck menu shows newer `s11new` lists for Verdilia Haven and Midrange Sword instead of the 27 December bot versions, from a second bot search weighted against the Japanese tier list of that day. The original `s11bot-haven-verdilia` and `s11bot-sword-midrange` files stay for engine tests and saved matches.
+
+| file | label | takes the place of | in | out | points of win rate vs the 27 Dec list | official deck link |
+|------|-------|--------------------|----|-----|----------------------------------------|-------------------|
+| `s11bot-haven-verdilia-1230` | Verdilia Haven (bot) | `s11bot-haven-verdilia` | 3 Avian Statue, 2 Hedonistic Socialite, 2 Lapinette, 1 Theresa | 2 Olivia, 2 Unica, 1 Altaro, 1 Executor of the Vow, 1 Juratio, 1 Fruitless Testimony | +7 (small fast bots), +11 (stronger bot, error 1.6) | https://shadowverse-wb.com/en/deck/detail/?hash=1.6.cOMQ.cOMQ.cOMQ.er46.er46.f3lA.f3lA.fRes.fRes.fRes.fRf0.fS9g.fS9g.fSNk.fSNk.fSNk.fSNu.fSNu.fSNu.fq4w.fq4w.fq4w.fqJ8.fqM6.fqM6.fqM6.fqoE.fqoE.fqoE.gCjU.gCmc.gCmc.gCz6.gCz6.gCz6.gDCk.gDCk.gDCk.gbNc.gbQk |
+| `s11bot-sword-midrange-1230` | Midrange Sword (bot) | `s11bot-sword-midrange` | 1 Yidmetra, 1 Lucius, 1 Teena, 1 Monika's Taste Test, 1 Albert | 3 Sharp-Eared Operative, 1 High-Strung Liaison, 1 Knellclaw Lieutenant | +2 (error 0.8) | https://shadowverse-wb.com/en/deck/detail/?hash=1.2.cEZs.cEZs.cEZs.eXnk.eXnk.eXnk.eXnu.eXnu.eXnu.evTW.ewCE.ewCE.ewCE.ewCO.ewCO.ewCO.fIAc.fIck.fIck.fIck.fIcu.fIcu.fIcu.gRM-.gRM-.gRM-.gRN8.gRN8.gRN8.gRcc.gRcc.gRcc.gRfk.gRfk.gRfk.gRsE.gRsE.gRsE.gRsO.gRsO |
 
 | file | label | points better than the best published list of its type (bot against bot) | official deck link |
 |------|-------|-----------------------------------------------------------------------------|-------------------|
