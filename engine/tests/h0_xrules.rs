@@ -89,10 +89,19 @@ fn xrules_parses_and_round_trips() {
     assert!(err.contains("unknown xrules 'bonuspp'"), "{err}");
     assert_eq!(THESTAE, cid(THESTAE_STR));
 
-    let all = parse_h0("h0:xrules=thestae1+pp4+keep1+combo3");
-    assert!(all.xrules.thestae1 && all.xrules.pp4 && all.xrules.keep1 && all.xrules.combo3);
+    let forest = parse_h0("h0:xrules=thestae1+pp4+keep1+combo3");
+    assert!(
+        forest.xrules.thestae1 && forest.xrules.pp4 && forest.xrules.keep1 && forest.xrules.combo3
+    );
+    assert!(
+        !forest.xrules.cevo
+            && !forest.xrules.shymmevo
+            && !forest.xrules.corder
+            && !forest.xrules.depths
+            && !forest.xrules.depthsgo
+    );
     assert_eq!(
-        AnyPolicy::H0(all).spec(),
+        AnyPolicy::H0(forest).spec(),
         "h0:xrules=thestae1+pp4+keep1+combo3"
     );
     let shuffled = parse_h0("h0:xrules=combo3+keep1+pp4+thestae1");
@@ -105,6 +114,27 @@ fn xrules_parses_and_round_trips() {
     assert!(parse_h0("h0:xrules=combo3").xrules.combo3);
     assert!(!parse_h0("h0:xrules=pp4").xrules.thestae1);
     let err = AnyPolicy::parse_spec("h0:xrules=pp4+nope").unwrap_err();
+    assert!(err.contains("unknown xrules 'nope'"), "{err}");
+
+    const ALL: &str = "thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo";
+    let all = parse_h0(&format!("h0:xrules={ALL}"));
+    assert!(
+        all.xrules.cevo
+            && all.xrules.shymmevo
+            && all.xrules.corder
+            && all.xrules.depths
+            && all.xrules.depthsgo
+    );
+    assert_eq!(AnyPolicy::H0(all).spec(), format!("h0:xrules={ALL}"));
+    let shuffled_all =
+        parse_h0("h0:xrules=depthsgo+depths+corder+shymmevo+cevo+combo3+keep1+pp4+thestae1");
+    assert_eq!(shuffled_all.xrules.spec_value().as_deref(), Some(ALL));
+    assert!(parse_h0("h0:xrules=cevo").xrules.cevo);
+    assert!(parse_h0("h0:xrules=shymmevo").xrules.shymmevo);
+    assert!(parse_h0("h0:xrules=corder").xrules.corder);
+    assert!(parse_h0("h0:xrules=depths").xrules.depths);
+    assert!(parse_h0("h0:xrules=depthsgo").xrules.depthsgo);
+    let err = AnyPolicy::parse_spec("h0:xrules=cevo+nope").unwrap_err();
     assert!(err.contains("unknown xrules 'nope'"), "{err}");
 }
 
