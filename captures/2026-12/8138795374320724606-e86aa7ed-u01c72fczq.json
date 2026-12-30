@@ -870,7 +870,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-30T02:32:07.826Z",
+  "created": "2026-12-30T02:32:28.602Z",
   "total": 9,
   "better": [],
   "mulligan": {
@@ -1258,6 +1258,136 @@
     "bot_text": [
      "Aizeden, Killshot Revenant: Play",
      "Aizeden, Killshot Revenant: Super-evolve"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 64,
+    "after": null,
+    "cost": 0.1207536006745036,
+    "error": 0.022263569339028674,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 8,
+       "card": "10774110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10071120",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10974120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 4,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 4,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 1,
+    "human_text": [
+     "Scarlet, Anathema of Dislocation: Play",
+     "Puppet: Play",
+     "Puppet: Attack → Macmillan, Reaper of Ceremonies",
+     "Scarlet, Anathema of Dislocation: Super-evolve",
+     "Scarlet, Anathema of Dislocation: Attack → the leader"
+    ],
+    "bot_text": [
+     "Puppet Lancer: Play",
+     "Aizeden, Killshot Revenant: Play",
+     "Aizeden, Killshot Revenant: Super-evolve",
+     "Puppet: Play",
+     "Puppet: Attack → Rotting Zombie",
+     "Puppet: Play",
+     "Puppet: Attack → Rotting Zombie",
+     "Aizeden, Killshot Revenant: Attack → Rotting Zombie"
     ]
    }
   ]
