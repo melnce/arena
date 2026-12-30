@@ -2,6 +2,7 @@
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { Backlog } from "../app/backlog.ts";
+import type { Deck } from "../app/decks.ts";
 import type { History } from "../app/history.ts";
 import type { Match, MatchState } from "../app/match.ts";
 import type { Playback } from "../app/playback.ts";
@@ -11,10 +12,12 @@ import { createStore, type Store } from "../lib/store.ts";
 import type { Focus } from "../model/reader.ts";
 import type { Stage } from "./stage.tsx";
 
-export type Panel = "log" | "settings" | "history" | null;
+export type Panel = "log" | "settings" | "history" | "deck" | null;
 
 export type ScreenState = {
   panel: Panel;
+  /** The one whose cards are looked at, in the panel of that name. */
+  deck: Deck | null;
   focus: Focus;
   /** Opened by a long press or a tap; stays until the next tap elsewhere. */
   focusPinned: boolean;
@@ -42,6 +45,7 @@ export type App = {
 export function createScreen(): Store<ScreenState> {
   return createStore<ScreenState>({
     panel: null,
+    deck: null,
     ...NOTHING_READ,
     toast: "",
   });

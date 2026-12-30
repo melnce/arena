@@ -143,8 +143,9 @@ function rallyLine(opts: TooltipPaint, text: string): string {
   const m = text.match(RALLY_RE);
   if (!gate && !m) return "";
   const need = gate?.need ?? (m?.[1] ? Number(m[1]) : 0);
-  if (!need) return "";
-  const have = gate?.have ?? opts.rallyHave ?? 0;
+  // Read in a list or in a deck, a card is in no match and nothing has been counted for it.
+  const have = gate?.have ?? opts.rallyHave;
+  if (!need || have == null) return "";
   return `<br><br><span class="rally-line" style="color:#7af;">Rally: <span class="rally-value">${have} / ${need}</span></span>`;
 }
 
@@ -153,7 +154,8 @@ function skyboundLine(opts: TooltipPaint, text: string): string {
   const hasText = SKYBOUND_RE.test(text);
   if (!gate && !hasText) return "";
   const need = gate?.need ?? (Number(text.match(SKYBOUND_RE)?.[1] ?? 10) || 10);
-  const have = gate?.have ?? (opts.turn ?? 1) + (opts.inst?.skybound ?? 0);
+  const have = gate?.have ?? (opts.turn == null ? null : opts.turn + (opts.inst?.skybound ?? 0));
+  if (have == null) return "";
   return `<br><br><span class="skybound-line" style="color:#ebd04f;">Skybound Art: <span class="skybound-value">${have} / ${need}</span></span>`;
 }
 

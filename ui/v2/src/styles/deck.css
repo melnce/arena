@@ -1,0 +1,172 @@
+/* Over the opening hand too, and the corners that stay in reach of it. */
+.dialog--deck {
+  z-index: 70;
+}
+/* All the cards of a deck on the left, and on the right the one that is read. */
+.deck {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) max(250px, calc(33 * var(--u)));
+  justify-items: stretch;
+  gap: calc(1.4 * var(--u)) calc(2 * var(--u));
+  width: min(calc(150 * var(--u)), 100%);
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+  overflow: hidden;
+}
+
+.deck-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+}
+.deck-head > .craft-glyph {
+  flex: none;
+  width: calc(5 * var(--u));
+  color: var(--glass-light);
+  stroke-width: 2.6;
+}
+.deck-title {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.deck-title h2 {
+  text-align: left;
+}
+.deck-title p {
+  color: var(--bone-2);
+}
+
+/* A bar for each cost, its number of cards on top. */
+.deck-curve {
+  --label: max(11px, calc(1.3 * var(--u)));
+  flex: none;
+  display: flex;
+  gap: 3px;
+  height: max(50px, calc(6.8 * var(--u)));
+  font-size: var(--label);
+  line-height: 1.15;
+}
+.deck-curve span {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: max(17px, calc(2.2 * var(--u)));
+}
+.deck-curve i {
+  width: 100%;
+  height: calc((100% - 2.3 * var(--label)) * var(--share));
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--glass);
+}
+.deck-curve small {
+  font-size: inherit;
+  color: var(--bone-2);
+}
+.deck-curve b {
+  color: var(--bone-3);
+}
+
+.deck-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 6), minmax(0, 1fr));
+  align-content: start;
+  gap: calc(0.6 * var(--u));
+  padding: 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.deck-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 530 / 687;
+  border-radius: calc(1 * var(--u));
+}
+.deck-card[aria-pressed="true"] {
+  background: rgb(243 211 145 / 0.2);
+  box-shadow: 0 0 0 2.5px var(--brass-bright);
+}
+/* Between the two numbers printed on the card. */
+.deck-card > b {
+  position: absolute;
+  inset: auto auto 3.5% 50%;
+  translate: -50% 0;
+  padding: 0.04em 0.4em 0.12em;
+  border-radius: 0.5em;
+  background: #14181c;
+  box-shadow: 0 0 0 1.5px var(--brass);
+  color: var(--brass-bright);
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: max(15px, calc(2.3 * var(--u)));
+  line-height: 1;
+}
+
+/* As high as the cards beside it: a long text scrolls and moves nothing else. */
+.deck-text {
+  contain: size;
+  min-height: min(calc(58 * var(--u)), 60dvh);
+  display: flex;
+  flex-direction: column;
+  gap: calc(1 * var(--u));
+}
+.deck-text > .card-image {
+  position: relative;
+  inset: auto;
+  flex: none;
+  align-self: center;
+  width: calc(21 * var(--u));
+  aspect-ratio: 530 / 687;
+}
+.deck-words {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  font-size: max(14.5px, calc(1.8 * var(--u)));
+  line-height: 1.34;
+}
+.deck-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-width: 100%;
+  margin-bottom: 0.6em;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.deck-related {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+  gap: calc(0.6 * var(--u));
+  margin-top: 0.9em;
+}
+.deck-related h3 {
+  grid-column: 1 / -1;
+  font-size: var(--text-s);
+  font-weight: 700;
+  color: var(--bone-3);
+}
+.deck-related button {
+  position: relative;
+  overflow: hidden;
+  min-height: max(40px, calc(4.8 * var(--u)));
+  padding: 0.2em 0.7em;
+  border-radius: calc(0.6 * var(--u));
+  background: var(--stone-2);
+  text-align: left;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.deck-related button:hover {
+  filter: brightness(1.2);
+}
+.deck-related span {
+  position: relative;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+}

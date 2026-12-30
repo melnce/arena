@@ -56,6 +56,7 @@
 
 .counts {
   display: flex;
+  align-items: center;
   justify-self: start;
   gap: calc(1.1 * var(--u));
   padding: calc(0.5 * var(--u)) calc(0.9 * var(--u));
@@ -64,6 +65,24 @@
 }
 .corner[data-side="top"] .counts {
   justify-self: end;
+}
+/* It opens the list of the deck. */
+.count-deck {
+  position: relative;
+  display: flex;
+  margin: -3px -5px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--stone-3);
+}
+.count-deck:hover {
+  background: var(--stone-4);
+}
+/* A finger may miss it by a little. */
+.count-deck::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
 }
 .count {
   display: inline-flex;

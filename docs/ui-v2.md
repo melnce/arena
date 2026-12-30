@@ -40,7 +40,7 @@ Each layer knows only the ones above it in this list.
 | Folder (`ui/v2/src`) | Holds | Rule |
 |---|---|---|
 | `lib/` | a small store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
-| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over | pure functions, no page access |
+| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to | pure functions, no page access |
 | `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), the PC bot server, `update.ts` (how the page becomes a new version) | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
@@ -130,6 +130,22 @@ take turns in one place, a second each; without motion they stand side by side. 
 
 N and the damage limit come from the engine (`attacks_per_turn` and `damage_cap` in `wasm/src/ser.rs`, sent
 only for a card that has them).
+
+## The cards of a deck
+
+One view for every deck (`view/DeckViewer.tsx`, `model/deck.ts`): each card once, the cheapest first, with its number of
+copies, and beside them what the card does that is pointed at, tapped or held. Three ways lead to it:
+
+- **"Cards"** beside the name of a deck on the start screen.
+- **The stack** at the end of each deck while one is being chosen. "Choose" takes the deck that is looked at.
+- **The deck count** in the corner of each player, in a match and in a replay. It has the list the match is played with
+  (`cfg.deckA`, `cfg.deckB`), whatever the menu holds under that name by now, and says nothing of what has been drawn. The
+  corners stay in reach of the opening hand.
+
+**Related cards** are those on the official page of a card: what it adds, summons or names. `tools/gen-ui-catalog.mjs`
+takes them over (`related`). A tap leads to one of them, further on to its own, and back.
+
+A text read here or in a list has no "Rally: 7 / 20" below it: only the table knows how far a match has come.
 
 ## The review
 
@@ -268,6 +284,7 @@ did (`Match.showLine`).
 | Engage | click or right click | tap |
 | Read | point at it | hold it, or tap something that has no action |
 | Read a card named in the log, the review or the costly turns | point at its name | tap or hold its name |
+| Read a card of a deck | point at it; click it to keep it | tap or hold it |
 | Go through a replay | click a turn or drag along the line; arrow keys, with Shift for a turn; space bar | tap a turn, or draw along the line |
 | Go through one turn | click a move or drag along the line; arrow keys, with Shift to its beginning or end; space bar | tap a move, or draw along the line |
 
@@ -281,9 +298,10 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to one
 of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
 replays against the engine alone, `v2-line` one turn that is watched, also against the engine alone, and every way
-into it and out, `v2-costly` the list of the costly turns and how it is filled, `v2-backlog` that every match is
-reviewed by itself, what goes first, and that the bot of a match does not notice, `v2-screen-on` that the screen stays
-on, `v2-update` that a page goes on when the site is updated behind it, and when it becomes the new version.
+into it and out, `v2-deck` the cards of a deck and every way to them, `v2-costly` the list of the costly turns and how it
+is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and that the bot of a match does not
+notice, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when the site is updated behind it, and
+when it becomes the new version.
 `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
 its scrolling and reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then
 what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot.
