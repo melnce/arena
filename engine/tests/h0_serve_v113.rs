@@ -17,8 +17,8 @@ mod common;
 use common::decide::{native as decide_native, replay as replay_fixture};
 use common::*;
 
-const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
-const DEFAULT_MAX: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=16,endcost=0.00015,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
+const DEFAULT_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
+const DEFAULT_MAX: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=96,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=20,endcost=0.00005,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=32,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
 /// Fallback after dropping plan-follow keys (same string as `py/serve.py` `strip_bestof_keys`).
 const STRIPPED_STRONG: &str = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,beam=12,depth=10,trim=1";
 const DEFAULT_CHEAT: &str = "h0:nodes=64000,horizon=3,k=16,info=all,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,osteps=12,net=h0-value-v112";
@@ -568,10 +568,15 @@ fn served_v113_strings_parse_builtins_only() {
     assert_eq!(strong.plans, 24);
     assert_eq!(strong.planw, 4);
     assert_eq!(strong.planin, 30.0);
+    assert_eq!(strong.rounds, 3);
+    assert_eq!(strong.roundavg_from, 4);
+    assert_eq!(strong.roundavg_to, 4);
     assert_eq!(strong.roundw, 32);
     assert_eq!(strong.endw, 4096);
     assert_eq!(strong.endp, 12);
-    assert_eq!(strong.endpk, 4);
+    assert_eq!(strong.endpk, 8);
+    assert_eq!(strong.endcap, 5);
+    assert!((strong.endsd - 27.0).abs() < 1e-6);
     assert_eq!(
         strong.endabs,
         spec_key(DEFAULT_STRONG, "endabs").parse::<f32>().unwrap()
@@ -586,7 +591,7 @@ fn served_v113_strings_parse_builtins_only() {
         strong.endearly,
         spec_key(DEFAULT_STRONG, "endearly").parse::<u32>().unwrap()
     );
-    assert!((strong.endcost - 0.0003).abs() < 1e-6);
+    assert!((strong.endcost - 0.0002).abs() < 1e-6);
     assert_eq!(strong.roundp, 24);
     assert_eq!(strong.roundin, 30.0);
     assert!((strong.roundown - 0.4).abs() < 1e-6);
@@ -642,8 +647,12 @@ fn served_v113_strings_parse_builtins_only() {
     assert!(printed.contains("planvarin=60"), "{printed}");
     assert!(!printed.contains("planvarp="), "{printed}");
     assert!(printed.contains("endw=4096"), "{printed}");
-    assert!(printed.contains("endcost=0.0003"), "{printed}");
-    assert!(printed.contains("endpk=4"), "{printed}");
+    assert!(printed.contains("endcost=0.0002"), "{printed}");
+    assert!(printed.contains("endpk=8"), "{printed}");
+    assert!(printed.contains("roundavg=4-4"), "{printed}");
+    assert!(printed.contains("endcap=5"), "{printed}");
+    assert!(printed.contains("endsd=27"), "{printed}");
+    assert!(printed.contains("rounds=3"), "{printed}");
     for key in ["endabs", "endscreen", "endearly"] {
         let part = format!("{key}={}", spec_key(DEFAULT_STRONG, key));
         assert!(printed.contains(&part), "{part} in {printed}");
@@ -665,7 +674,10 @@ fn served_v113_strings_parse_builtins_only() {
     assert!(max.rsync);
     assert_eq!(max.determinizations, 4);
     assert_eq!(max.node_cap, 8_000);
-    assert_eq!(max.roundw, 32);
+    assert_eq!(max.rounds, 3);
+    assert_eq!(max.roundavg_from, 4);
+    assert_eq!(max.roundavg_to, 4);
+    assert_eq!(max.roundw, 96);
     assert_eq!(max.roundp, 24);
     assert_eq!(max.plans, 24);
     assert_eq!(max.planin, 30.0);
@@ -673,8 +685,11 @@ fn served_v113_strings_parse_builtins_only() {
     assert_eq!(max.beam, 12);
     assert_eq!(max.depth, 10);
     assert_eq!(max.endw, 4096);
-    assert_eq!(max.endp, 16);
-    assert_eq!(max.endpk, 4);
+    assert_eq!(max.endp, 20);
+    assert_eq!(max.endpk, 8);
+    assert_eq!(max.endcap, 5);
+    assert_eq!(max.endscreen, 32);
+    assert!((max.endsd - 27.0).abs() < 1e-6);
     assert_eq!(
         max.endabs,
         spec_key(DEFAULT_MAX, "endabs").parse::<f32>().unwrap()
@@ -687,7 +702,7 @@ fn served_v113_strings_parse_builtins_only() {
         max.endearly,
         spec_key(DEFAULT_MAX, "endearly").parse::<u32>().unwrap()
     );
-    assert!((max.endcost - 0.00015).abs() < 1e-6);
+    assert!((max.endcost - 0.00005).abs() < 1e-8);
     assert_eq!(max.planpol, 8);
     assert!(max.planrace);
     assert!(max.vardraw);
@@ -708,14 +723,19 @@ fn served_v113_strings_parse_builtins_only() {
     assert!(max_printed.contains(BUILTIN_QUICK_V9_NAME), "{max_printed}");
     assert!(max_printed.contains(BUILTIN_QUICK_V8_NAME), "{max_printed}");
     assert!(max_printed.contains("endw=4096"), "{max_printed}");
-    assert!(max_printed.contains("endcost=0.00015"), "{max_printed}");
+    assert!(max_printed.contains("endcost=0.00005"), "{max_printed}");
+    assert!(max_printed.contains("roundavg=4-4"), "{max_printed}");
+    assert!(max_printed.contains("endcap=5"), "{max_printed}");
+    assert!(max_printed.contains("endsd=27"), "{max_printed}");
+    assert!(max_printed.contains("roundw=96"), "{max_printed}");
+    assert!(max_printed.contains("endscreen=32"), "{max_printed}");
     assert!(max_printed.contains("lostrace=1"), "{max_printed}");
     assert!(max_printed.contains("trim=1"), "{max_printed}");
     assert!(max_printed.contains("rsync=1"), "{max_printed}");
     assert!(max_printed.contains("vardraw=1"), "{max_printed}");
     assert!(max_printed.contains("drawfirst=1"), "{max_printed}");
     assert!(!max_printed.contains("planadapt="), "{max_printed}");
-    assert!(max_printed.contains("endpk=4"), "{max_printed}");
+    assert!(max_printed.contains("endpk=8"), "{max_printed}");
     for key in ["endabs", "endscreen", "endearly"] {
         let part = format!("{key}={}", spec_key(DEFAULT_MAX, key));
         assert!(max_printed.contains(&part), "{part} in {max_printed}");
@@ -836,6 +856,10 @@ fn served_v113_native_job_agree() {
         cases.len() >= 10,
         "need 10 s11 positions, got {}",
         cases.len()
+    );
+    assert!(
+        cases.iter().any(|c| c.state.turn > 3),
+        "need a position after the third turn"
     );
     let spec = cheap_served(DEFAULT_STRONG);
     assert!(spec.contains("net=h0-value-v112"));

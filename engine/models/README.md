@@ -1190,4 +1190,4 @@ Reach it with `endpts=h0-endpts-quick-v6`. Named by the built-in `h0-quick-v8` b
 
 # `h0-quick-v9`
 
-The built-in `h0-quick-v9` bot is [`h0-quick-v8`](#h0-policy-v3) with `psync=2`: the dice of its drawn turns (`pnet=h0-policy-v3`) are named by the action, one roll a turn, so like positions get like turns. `h0-quick-v8` stays. Served Full strength and Max use `roundbot=h0-quick-v9` since brief X49; `planbot` stays `h0-quick-v8`.
+The built-in `h0-quick-v9` bot is [`h0-quick-v8`](#h0-policy-v3) with `psync=2`: the dice of its drawn turns (`pnet=h0-policy-v3`) are named by the action, one roll a turn, so like positions get like turns. `h0-quick-v8` stays. Served Full strength and Max use `roundbot=h0-quick-v9` since brief X49; `planbot` stays `h0-quick-v8`. Their race takes the word of the networks after four half-turns (`rounds=3,roundavg=4-4`); last-stage games stop after five (`endcap=5`).

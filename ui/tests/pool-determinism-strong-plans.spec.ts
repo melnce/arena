@@ -109,13 +109,16 @@ test("served Full strength parses in the browser (built-ins, plans, rounds)", as
   expect(served).toBe(SERVED_STRONG);
   expect(served).toContain("plans=24");
   expect(served).toContain("planw=4");
-  expect(served).toContain("rounds=2");
+  expect(served).toContain("rounds=3");
+  expect(served).toContain("roundavg=4-4");
   expect(served).toContain("roundw=32");
   expect(served).toContain("endw=4096");
   expect(served).toContain("endp=12");
-  expect(served).toContain("endcost=0.0003");
+  expect(served).toContain("endcost=0.0002");
   expect(served.includes("planadapt=")).toBe(false);
-  expect(served).toContain("endpk=4");
+  expect(served).toContain("endpk=8");
+  expect(served).toContain("endcap=5");
+  expect(served).toContain("endsd=27");
   expect(served).toContain("roundp=24");
   expect(served).toContain("roundown=0.4");
   expect(served).toContain("endpts=h0-endpts-v7");
@@ -146,7 +149,7 @@ test("one own turn: cheapened served Full, native vs plan driver 1w/8w", async (
   expect(spec).toContain("hand=h0-hand-v2");
   expect(spec).toContain("roundbot=h0-quick-v9");
   expect(spec).toContain("plans=8");
-  expect(spec).toContain("rounds=2");
+  expect(spec).toContain("rounds=3");
   const side = pos.humanSide === "a" ? "b" : "a";
   const native = await nativePlayBotTurn(page, pos, spec, side);
   expect(native.length, "need a complete own turn").toBeGreaterThan(0);
