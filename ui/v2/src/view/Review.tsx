@@ -78,7 +78,7 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
       </td>
       <td>
         {row.cost}
-        {row.note && <small> {row.note}</small>}
+        {row.missedLethal ? <> <MissedLethal /></> : row.note && <small> {row.note}</small>}
       </td>
       {"hand" in row ? (
         <>
@@ -110,6 +110,9 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
     </tr>
   );
 }
+
+/** Said of a turn in which the match could have been won, whatever else it cost. */
+export const MissedLethal = () => <small class="missed-lethal">Missed lethal</small>;
 
 /** One turn, one move below the other. */
 function Line({ moves, planned }: { moves: Compared[]; planned?: boolean }) {

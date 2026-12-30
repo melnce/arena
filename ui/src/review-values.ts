@@ -67,11 +67,15 @@ export function isEven(cost: number, error: number): boolean {
   return Math.abs(cost) < Math.max(EVEN_COST, 2 * error);
 }
 
-export function formatCostLabel(cost: number): { cost: string; note?: string } {
+export function formatCostLabel(cost: number, missedLethal = false): { cost: string; note?: string } {
   const costText = formatCostPct(cost);
+  if (missedLethal) return { cost: costText, note: MISSED_LETHAL };
   if (playerBeatBot(cost)) return { cost: costText, note: "better than the bot" };
   return { cost: costText };
 }
+
+/** Said of it whatever it cost: a match that is not over can still be lost. */
+export const MISSED_LETHAL = "missed lethal";
 
 /** Display string for a signed win-chance delta already in [−1, 1]. */
 export function formatCostPct(cost: number): string {
@@ -92,8 +96,8 @@ export function playerPaidCost(cost: number): boolean {
 }
 
 /** The first decision of a turn has a row in the list, a later one only if there was something in it. */
-export function hasRow({ after, cost }: { after: number | null; cost: number }): boolean {
-  return after == null || formatCostPct(cost) !== "even";
+export function hasRow({ after, cost, missedLethal }: { after: number | null; cost: number; missedLethal?: boolean }): boolean {
+  return after == null || missedLethal === true || formatCostPct(cost) !== "even";
 }
 
 /** The `n` that cost the player most, in the order they were made. */
