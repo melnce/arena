@@ -165,6 +165,20 @@ one of the two lines has at that place (`compareLines`).
 Until then the ends of both turns were compared as they had come out. In ten matches luck had a part in 37 of 89
 turns, and those held 393 of the 539 percent that were counted against the player.
 
+**A missed lethal is marked whatever it cost** (since 30 December 2026). Whoever wins two turns later has lost nothing by
+it, and the cost says "even". But the match could have been over, and nobody knows what the other side still holds.
+
+- It is one when the bot's line wins before the bot of the match is to move, the end of the turn included, and yours did
+  not (`missesLethal`). The win has to be certain: it is played with 32 other kinds of luck as well. A line that needed a
+  good draw is none.
+- The row has a red mark beside its cost, also when it is the second or third decision of a turn, the heading and the
+  line under the result begin with it, and the turn is marked in the match history, on the line of a replay and in
+  "Costly turns".
+- No search of its own is made for it. In 101 stored reviews the bot's line won at once in 48 decisions. A solver with
+  100,000 nodes, which tries every move, found 45 of these wins and no other one.
+- Reviews from before do not say it. Their lines can still tell, so it is looked up when such a match is opened, and for
+  all of them, one by one, when the match history is (`History.amend`). The record of the device keeps what is found.
+
 The opening hand is valued by `app/mulligan-review.ts`: up to 400 deals, each played on to your fourth turn with
 your swap and with the bot's. The points the bot itself chooses its swap by are no measure of the cost. Checked
 on 25 December 2026 with 48 swaps of 16 opening hands, 120 games each to the end: the value at the fourth turn
@@ -227,7 +241,8 @@ again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it th
   it. A link may add `&at=<steps>` for one position. Once the table is left the address names no match any more.
 
 **"Costly turns"**, the other tab, has your turns that cost you 2 % or more, the most expensive first, out of all the
-matches that are looked for (`view/Costly.tsx`). "Watch" and "Open" do what they do in the review.
+matches that are looked for (`view/Costly.tsx`). "Watch" and "Open" do what they do in the review. A missed lethal is in it
+too, at the end if it cost nothing; "Missed lethal" above the list leaves only those.
 
 - **In short:** each line says what only one of the two did (`gistOf` in `model/gist.ts`): cards that were played,
   evolved, fused or engaged, the extra play point, and how many attacks if the numbers differ. If none of this is

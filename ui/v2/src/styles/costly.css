@@ -23,6 +23,9 @@
   font-size: var(--text-l);
   color: var(--down);
 }
+.costly-loss[data-even] {
+  color: var(--bone-2);
+}
 .costly-where {
   display: grid;
 }
@@ -30,9 +33,14 @@
   font-size: var(--text-s);
   color: var(--bone-3);
 }
+.costly-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.7em;
+}
 .costly-when {
-  display: inline-block;
-  margin-left: 0.8em;
+  white-space: nowrap;
 }
 .costly-deck {
   white-space: nowrap;

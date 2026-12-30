@@ -1,4 +1,4 @@
-/** The turns that cost you most, over many matches: in short what you did and what the bot would, to be watched or played again. */
+/** The turns that cost you most, over many matches, and those with a missed lethal: in short what you did and what the bot would, to be watched or played again. */
 import { openCostly } from "../app/replay.ts";
 import { useIntoView } from "../lib/into-view.ts";
 import { useStore } from "../lib/store.ts";
@@ -10,6 +10,7 @@ import { Banner } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { CraftGlyph } from "./glyphs.tsx";
 import { Sign } from "./Line.tsx";
+import { MissedLethal } from "./Review.tsx";
 
 export function CostlyTurns({ turns, opened }: { turns: CostlyTurn[]; opened: string | null }) {
   return (
@@ -28,11 +29,16 @@ function Turn({ turn, opened }: { turn: CostlyTurn; opened: boolean }) {
   const intoView = useIntoView(opened);
   return (
     <li ref={intoView} class="costly" data-turn={turn.key} aria-current={opened || undefined}>
-      <b class="costly-loss">{row.cost}</b>
+      <b class="costly-loss" data-even={row.cost === "even" || undefined}>
+        {row.cost}
+      </b>
       <div class="costly-where">
-        <span>
-          <b>Turn {row.turn}</b>
-          {row.after && <small> after {row.after}</small>}
+        <span class="costly-turn">
+          <span>
+            <b>Turn {row.turn}</b>
+            {row.after && <small> after {row.after}</small>}
+          </span>
+          {row.missedLethal && <MissedLethal />}
           <small class="costly-when">
             {dayName(started, new Date())}, {clock(started)}, {ENDINGS[ending].toLowerCase()}
           </small>

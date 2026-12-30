@@ -48,6 +48,8 @@ export type ReviewedTurn = {
   /** Its standard error, and in how many deals both lines were played to the end. */
   error: number;
   deals: number;
+  /** The bot's line wins in this very turn, whatever luck does, and the human did not. Not said before 30 December 2026. */
+  missed_lethal?: boolean;
   /** Both lines to the end of the turn. The decision ends with the step whose luck is up to chance, if there is one. */
   human: LogStep[];
   bot: NeutralAction[];
@@ -772,6 +774,13 @@ export async function storeReview(
   await onItsWay(makeGameId(seed.toString(), deckA, deckB, first).then((id) => idbUpdate(`${id}-${sessionId}`, beside)));
   refreshCaptureStatusUi();
   if (sendNow) await scheduleUploadDrain();
+}
+
+/** Puts into a review what was not written down when it was made. It has been sent up as it was, and once is enough. */
+export async function amendReview(key: string, review: CaptureReview): Promise<void> {
+  const amend = (record: StoredRecord): StoredRecord | null =>
+    record.capture.review?.created === review.created ? { ...record, capture: { ...record.capture, review } } : null;
+  await onItsWay(idbUpdate(key, amend));
 }
 
 let cachedStats = { waiting: 0, uploaded: 0, lastError: null as string | null };

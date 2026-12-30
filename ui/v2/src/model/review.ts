@@ -1,7 +1,15 @@
 /** The review as it is read: the opening hand first, then the turns, the costliest ones marked. */
 import type { CaptureReview, ReviewedTurn } from "../../../src/captures.ts";
 import type { Decision } from "../../../src/review-driver.ts";
-import { formatCostLabel, formatCostPct, hasRow, mostExpensive, playerBeatBot, playerPaidCost } from "../../../src/review-values.ts";
+import {
+  formatCostLabel,
+  formatCostPct,
+  hasRow,
+  MISSED_LETHAL,
+  mostExpensive,
+  playerBeatBot,
+  playerPaidCost,
+} from "../../../src/review-values.ts";
 import type { LogStep } from "../../../src/types.ts";
 import { lineInWords, moveText, type MoveLine } from "./log.ts";
 
@@ -44,6 +52,8 @@ type Row = {
   cost: string;
   note?: string;
   expensive: boolean;
+  /** You could have won right there. */
+  missedLethal: boolean;
 };
 type HandRow = Row & { hand: Pick<MulliganReview, "cards" | "yours" | "bots"> };
 /** `steps`: both lines as they are played, with the targets that were picked. */
@@ -63,7 +73,8 @@ export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[]
     after: followed(t, turns),
     startAt: t.startAt,
     loss: t.cost,
-    ...formatCostLabel(t.cost),
+    ...formatCostLabel(t.cost, t.missedLethal),
+    missedLethal: t.missedLethal,
     same: t.same,
     steps: { you: t.hisSteps, better: t.botActions },
     you: t.you,
@@ -78,11 +89,13 @@ export function reviewTable(mulligan: MulliganReview | null, turns: TurnReview[]
       startAt,
       loss: cost ?? 0,
       ...(cost == null ? { cost: "…" } : formatCostLabel(cost)),
+      missedLethal: false,
       hand: { cards, yours, bots },
       expensive: expensive(startAt),
     });
   }
-  return { heading: heading(top, known.length, all), rows };
+  const missed = turns.filter((t) => t.missedLethal).map((t) => t.turn);
+  return { heading: heading(top, [...new Set(missed)], known.length, all), rows };
 }
 
 /** What a review is looking at. `turns`: how many it has been through, or null as long as it is not at them. */
@@ -103,24 +116,28 @@ function followed({ turn, startAt }: TurnReview, turns: TurnReview[]): string | 
   return nth === 1 ? name : `the ${nth}${["nd", "rd"][nth - 2] ?? "th"} ${name}`;
 }
 
-function heading(top: Known[], known: number, all: boolean): string {
+const inWords = new Intl.ListFormat("en-GB");
+
+/** `missed`: the turns with a missed lethal. They come first, whatever they cost. */
+function heading(top: Known[], missed: number[], known: number, all: boolean): string {
   if (known === 0) return "Your decisions, compared with the bot’s";
   const soFar = all ? "" : " so far";
-  if (top.length === 0) return `No costly decision${soFar}`;
+  const lethal = missed.length > 0 ? `You missed lethal in turn${missed.length > 1 ? "s" : ""}\u00a0${inWords.format(missed.map(String))}. ` : "";
+  if (top.length === 0) return `${lethal}No ${lethal && "other "}costly decision${soFar}`;
   const list = top.map(({ turn, after, cost }) => {
     // Lines break between the decisions, or within the name of a card, but not before a number.
     const which = turn === MULLIGAN ? "mulligan" : `turn\u00a0${turn}${after ? ` after ${after}` : ""}`;
     return `${which}\u00a0(${formatCostPct(cost).replace(" ", "\u00a0")})`;
   });
-  return `Your most expensive ${top.length === 1 ? "decision" : "decisions"}${soFar}: ${list.join(", ")}`;
+  return `${lethal}Your most expensive ${top.length === 1 ? "decision" : "decisions"}${soFar}: ${list.join(", ")}`;
 }
 
-/** The turns with the most expensive decisions, and what the worst of each cost. 0 is the opening hand. */
+/** The turns with a missed lethal, then those with the most expensive decisions, and the worst there is to say of each. 0 is the opening hand. */
 export function costlyTurns({ mulligan, turns }: Pick<CaptureReview, "mulligan" | "turns">): Map<number, string> {
-  const known = [...(mulligan ? [{ turn: MULLIGAN, cost: mulligan.cost }] : []), ...turns];
-  const worst = new Map<number, number>();
-  for (const { turn, cost } of mostExpensive(known)) worst.set(turn, Math.max(cost, worst.get(turn) ?? 0));
-  return new Map([...worst].map(([turn, cost]) => [turn, formatCostPct(cost)]));
+  const known = [...(mulligan ? [{ turn: MULLIGAN, cost: mulligan.cost }] : []), ...turns].sort((a, b) => b.cost - a.cost);
+  const costly = new Map(turns.filter((t) => t.missed_lethal).map(({ turn }) => [turn, MISSED_LETHAL]));
+  for (const { turn, cost } of mostExpensive(known)) if (!costly.has(turn)) costly.set(turn, formatCostPct(cost));
+  return costly;
 }
 
 /** Decisions out of the game record, as they were when they had just been looked at. */
@@ -138,6 +155,7 @@ export function decisionsOf(review: CaptureReview): Decision[] {
     cost: t.cost,
     error: t.error,
     deals: t.deals,
+    missedLethal: t.missed_lethal ?? false,
     ms: 0,
   }));
 }
@@ -152,11 +170,11 @@ export function recordedLines({ human, bot, human_text, bot_text, human_luck, bo
   return compareDecision(lineInWords(human, human_text), lineInWords(bot, bot_text), { you: human_luck, better: bot_luck });
 }
 
-/** The turns that cost you something, out of the game record. */
+/** The turns that cost you something or in which you missed lethal, out of the game record. */
 export function costlyRows(review: CaptureReview): TurnRow[] {
   const judged = { ...review, turns: review.turns.filter((t) => t.after !== undefined) };
   const turns = decisionsOf(judged).map((decision, i): TurnReview => ({ ...decision, ...recordedLines(judged.turns[i]!) }));
-  return reviewTable(null, turns, true).rows.filter((row): row is TurnRow => "steps" in row && playerPaidCost(row.loss));
+  return reviewTable(null, turns, true).rows.filter((row): row is TurnRow => "steps" in row && (row.missedLethal || playerPaidCost(row.loss)));
 }
 
 /** What the game record keeps of it, for whoever improves the bot. */
@@ -176,6 +194,7 @@ export function reviewRecord(
       cost: t.cost,
       error: t.error,
       deals: t.deals,
+      missed_lethal: t.missedLethal,
       human: t.hisSteps,
       bot: t.botActions,
       human_luck: t.hisLuck,
