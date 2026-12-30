@@ -1181,5 +1181,391 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
+  "created": "2026-12-30T02:37:10.576Z",
+  "total": 11,
+  "better": [],
+  "mulligan": {
+   "at": 0,
+   "cost": 0,
+   "human": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "bot": [
+    true,
+    true,
+    false,
+    false
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 2,
+    "after": null,
+    "cost": 0,
+    "error": 0.012523221983697335,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10771310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Freerunning: Play → Add an Ancient Artifact to your hand."
+    ],
+    "bot_text": []
+   },
+   {
+    "turn": 2,
+    "at": 6,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 3,
+    "at": 8,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10773110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10773110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Brazen Broadcaster: Play"
+    ],
+    "bot_text": [
+     "Brazen Broadcaster: Play"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 13,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "11173110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11173110",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Lazuli, Warmth Connector: Enhance",
+     "Lazuli, Warmth Connector: Attack → Dynames, Angel of Piety",
+     "Analyzing Artifact: Attack → the leader"
+    ],
+    "bot_text": [
+     "Lazuli, Warmth Connector: Enhance",
+     "Lazuli, Warmth Connector: Attack → Dynames, Angel of Piety",
+     "Analyzing Artifact: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 24,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90071140"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10072210"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90071140",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10072210",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Ancient Artifact: Play",
+     "Ancient Artifact: Evolve",
+     "Ancient Artifact: Attack → Vania, Moonlit Princess",
+     "Puppet Theater: Play"
+    ],
+    "bot_text": [
+     "Ancient Artifact: Play",
+     "Puppet Theater: Play",
+     "Ancient Artifact: Evolve",
+     "Ancient Artifact: Attack → Vania, Moonlit Princess"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 33,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 8,
+       "card": "10774120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10774120",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Myuu, Hot on His Heels: Play",
+     "Myuu, Hot on His Heels: Evolve"
+    ],
+    "bot_text": [
+     "Myuu, Hot on His Heels: Play",
+     "Myuu, Hot on His Heels: Evolve"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 46,
+    "after": null,
+    "cost": 0,
+    "error": 0.010422605601905399,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10974120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10974120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Aizeden, Killshot Revenant: Play"
+    ],
+    "bot_text": [
+     "Aizeden, Killshot Revenant: Play"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 55,
+    "after": null,
+    "cost": 0.2877506057934248,
+    "error": 0.05059927285869397,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10974120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10974120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Aizeden, Killshot Revenant: Play"
+    ],
+    "bot_text": [
+     "Aizeden, Killshot Revenant: Play",
+     "Aizeden, Killshot Revenant: Super-evolve"
+    ]
+   }
+  ]
  }
 }
