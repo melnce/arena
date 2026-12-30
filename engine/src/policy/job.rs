@@ -1,6 +1,7 @@
 //! H0 decision job: one `choose` split into steps for multi-instance wasm workers.
 
 pub(crate) mod bestof;
+pub(crate) mod finish;
 pub(crate) mod plans;
 pub(crate) mod planvar;
 pub(crate) mod roundend;

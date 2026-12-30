@@ -271,6 +271,7 @@ const PLAN_FOLLOW_KEYS = new Set([
   "planbot",
   "roundline",
   "roundbot",
+  "finbot",
   "okcheck",
   "oknodes",
   "oknear",

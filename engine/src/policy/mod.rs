@@ -768,6 +768,9 @@ fn h0_spec(h: &H0) -> String {
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
     }
+    if let Some(path) = &h.finbot_path {
+        parts.push(format!("finbot={path}"));
+    }
     if let Some(path) = &h.planbot_path {
         parts.push(format!("planbot={path}"));
     }
@@ -924,6 +927,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.drawfirst == b.drawfirst
         && a.roundline == b.roundline
         && a.roundbot_path == b.roundbot_path
+        && a.finbot_path == b.finbot_path
         && a.planbot_path == b.planbot_path
         && a.pnet_path == b.pnet_path
         && a.pk == b.pk
@@ -1596,6 +1600,14 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 h.roundbot_path = Some(path);
                 h.roundbot = Some(bot);
             }
+            "finbot" => {
+                if val.is_empty() {
+                    return Err("missing key 'finbot'".to_string());
+                }
+                let (path, bot) = load_roundbot(val)?;
+                h.finbot_path = Some(path);
+                h.finbot = Some(bot);
+            }
             "mull" => match val {
                 "builtin" => {
                     h.mull = MullMode::Table;
@@ -1826,6 +1838,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "rounds>0 needs roundbot= (got rounds={})",
             h.rounds
         ));
+    }
+    if h.finbot.is_some() && h.rounds == 0 {
+        return Err("finbot needs rounds>0 (got rounds=0)".to_string());
     }
     if h.planadapt {
         if h.plans == 0 {
@@ -2158,6 +2173,13 @@ pub const BUILTIN_QUICK_V9_NAME: &str = "h0-quick-v9";
 pub const BUILTIN_QUICK_V9_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v112,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v6,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4,psync=2";
 static BUILTIN_QUICK_V9: OnceLock<H0> = OnceLock::new();
 
+/// Committed name of the thinking bot that finishes a turn in the review (`finbot=h0-finish-v1`).
+pub const BUILTIN_FINISH_V1_NAME: &str = "h0-finish-v1";
+/// Spec body stored under [`BUILTIN_FINISH_V1_NAME`]: Full strength of 30 December 2026 with 12 lines, 16
+/// worlds in the race and no games to the end. 4 seconds a turn on one core.
+pub const BUILTIN_FINISH_V1_SPEC: &str = "h0:nodes=1000,horizon=3,k=2,tkill=2000,tkroll=2,hbcheck=0,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=32,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=12,planw=2,planin=30,planoopen=3,planhres=400,rounds=3,roundavg=4-4,roundw=16,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planvarof=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=0,planrace=1,planpol=8,okcheck=0,endw=0,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
+static BUILTIN_FINISH_V1: OnceLock<H0> = OnceLock::new();
+
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
     BUILTIN_QUICK
@@ -2266,6 +2288,18 @@ pub fn builtin_quick_v9() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-finish-v1` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_finish_v1() -> H0 {
+    BUILTIN_FINISH_V1
+        .get_or_init(|| {
+            let body = BUILTIN_FINISH_V1_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-finish-v1 spec");
+            parse_h0_params(body).expect("built-in h0-finish-v1 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
@@ -2293,6 +2327,9 @@ fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     }
     if val == BUILTIN_QUICK_V9_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v9())));
+    }
+    if val == BUILTIN_FINISH_V1_NAME {
+        return Ok((val.to_string(), Box::new(builtin_finish_v1())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()

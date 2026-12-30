@@ -11,8 +11,8 @@ import { mixSeed, type Game as WasmGame, type PlansHost } from "../pkg/arena_was
 import type { BestofPool } from "./bestof-driver.ts";
 import type { ReviewedTurn } from "./captures.ts";
 import { decidePlans, drivePlansJobOnGame, planFollower } from "./plans-driver.ts";
-import { judgeSpec, REVIEW_VALUE_SALT, type Deals, type ReviewEffort } from "./review-spec.ts";
-import { isEven, lead, unpackPlayedOn, type PlayedOn } from "./review-values.ts";
+import { judgeSpec, REVIEW_VALUE_SALT, thinkingJudgeSpec, type Deals, type ReviewEffort } from "./review-spec.ts";
+import { careful, isEven, lead, unpackPlayedOn, type PlayedOn } from "./review-values.ts";
 import type { LogStep, NeutralAction, PlayerId, SessionConfig } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 import { createWasmGame } from "./wasm-game.ts";
@@ -20,6 +20,8 @@ import { createWasmGame } from "./wasm-game.ts";
 const BOT_TURN_CAP = 40;
 /** World numbers from here on are games to the end (`END_WORLD` in `engine/src/policy/roundend.rs`). */
 const TO_THE_END = 1 << 20;
+/** So far apart are the deals of the two judges: no decision of a match has such a number. */
+const THINKING_SEED = 1 << 20;
 /** A coin would have to fall on the same side twelve times in a row for its luck to be missed. */
 const LUCK_TRIES = 12;
 /** A line that wins as often as this, each time with new luck, wins for certain. */
@@ -413,21 +415,44 @@ export function lookWith(pool: ReviewPool | null, game: WasmGame, spec: string, 
   };
 }
 
+type Judged = Pick<Decision, "cost" | "error" | "deals">;
+
 /** What `his` loses against `bot`, played on in as many deals as it takes to know it well enough. */
-export async function costOf(his: string, bot: string, look: Look, { first, most }: Deals) {
+export async function costOf(
+  his: string,
+  bot: string,
+  look: Look,
+  { first, most, games, ms = Infinity }: Deals,
+): Promise<Judged> {
   const played: Record<"his" | "bot", PlayedOn[]> = { his: [], bot: [] };
+  const end = performance.now() + ms;
   for (let deals = first; ; deals = Math.min(2 * deals, most)) {
     const fresh = Array.from({ length: deals - played.his.length }, (_, i) => TO_THE_END + played.his.length + i);
-    for (const [h, b] of await look([his, bot], fresh)) {
-      played.his.push(unpackPlayedOn(h!));
-      played.bot.push(unpackPlayedOn(b!));
+    for (const [hisDeal, botDeal] of await look([his, bot], fresh)) {
+      played.his.push(unpackPlayedOn(hisDeal!));
+      played.bot.push(unpackPlayedOn(botDeal!));
     }
-    const { by, error } = lead(played.bot, played.his);
-    const even = isEven(by, error);
+    const { by, error } = lead(played.bot, played.his, games);
     // It looks like something, but not surely: that is worth more deals than what looks like nothing.
-    const unsure = even && !isEven(by, 0);
-    if (deals >= most || (!unsure && error <= Math.max(0.02, Math.abs(by) / 5))) return { cost: even ? 0 : by, error, deals };
+    const unsure = isEven(by, error) && !isEven(by, 0);
+    const known = !unsure && error <= Math.max(0.02, Math.abs(by) / 5);
+    if (known || deals >= most || performance.now() > end) return { cost: careful(by, error), error, deals };
   }
+}
+
+/**
+ * The same by both judges. The quick one is enough unless the line that looks worse has `luck` in it: perhaps it only
+ * looks worse because nobody thought again after that. Then the thinking one has the last word, in deals of its own.
+ */
+export async function judge(
+  [his, bot]: readonly [string, string],
+  luck: { his: boolean; bot: boolean },
+  { spec, deals, thinking }: ReviewEffort,
+  look: (judge: string, nth: number) => Look,
+): Promise<Judged> {
+  const quick = await costOf(his, bot, look(judgeSpec(spec), 0), deals);
+  if (!thinking || quick.cost === 0 || !(quick.cost > 0 ? luck.his : luck.bot)) return quick;
+  return costOf(his, bot, look(thinkingJudgeSpec(spec), 1), thinking);
 }
 
 /** The decisions of one turn, one after the other, from the first that is not yet `known`. */
@@ -435,10 +460,9 @@ export async function* reviewTurn(
   { seed, deckA, deckB, first, actions, human, boundaryDeaths }: ReviewLog,
   { turn, startAt: turnStart, hisEndAt }: HumanTurnSpan,
   {
-    spec,
-    deals,
     poolAt,
     abort,
+    ...effort
   }: ReviewEffort & {
     /** Workers that hold the position after so many steps of the log, or null to do without. */
     poolAt: (at: number) => Promise<ReviewPool | null>;
@@ -459,7 +483,7 @@ export async function* reviewTurn(
       if (!start.botTurnStillActive(human)) return;
       const hisSteps = actions.slice(startAt, hisEndAt).map(cleanAction);
       const pool = await poolAt(startAt);
-      const botActions = await playBotTurn(game, spec, reviewBotSeed(seed, number), human, pool, abort);
+      const botActions = await playBotTurn(game, effort.spec, reviewBotSeed(seed, number), human, pool, abort);
       await breathe();
       const { from, hisLuck, botLuck, same, alike } = parting(start, hisSteps, botActions);
       await breathe();
@@ -471,7 +495,12 @@ export async function* reviewTurn(
         try {
           const plans = [planOf(parted, hisSteps.slice(from.his)), planOf(parted, botActions.slice(from.bot))] as const;
           const here = from.his === 0 ? pool : await poolAt(startAt + from.his);
-          judged = await costOf(...plans, lookWith(here, parted, judgeSpec(spec), reviewValueSeed(seed, number)), deals);
+          const luck = { his: hisLuck != null, bot: botLuck != null };
+          // Seconds a deal: too long for the page's own thread.
+          const how = here ? effort : { ...effort, thinking: undefined };
+          judged = await judge(plans, luck, how, (judge, nth) =>
+            lookWith(here, parted, judge, reviewValueSeed(seed, number + THINKING_SEED * nth)),
+          );
         } finally {
           parted.free();
         }

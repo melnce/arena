@@ -29,7 +29,7 @@ export function turnCost(botScore: number, hisScore: number): number {
   return winChance(botScore) - winChance(hisScore);
 }
 
-/** One deal played on to the end, as win chances. */
+/** One deal played on to the end, as win chances. Means, if it was played on in several games. */
 export type PlayedOn = {
   /** What the bot's networks say after four half-turns. */
   word: number;
@@ -46,12 +46,13 @@ export function unpackPlayedOn(packed: number): PlayedOn {
 /**
  * How much better `a` is than `b`, both played on in the same deals, and how far off that may be (standard error).
  * The words have little noise but miss part of what decides a game, the results miss nothing but are noisy: each
- * counts for as much as it is sure, as when the bot itself chooses between two lines (`end_gap`, same file).
+ * counts for as much as it is sure, as when the bot itself chooses between two lines (`end_gap`, same file). With
+ * several `games` in each deal both have less noise, but the words miss as much as before.
  */
-export function lead(a: PlayedOn[], b: PlayedOn[]): { by: number; error: number } {
-  const word = spread(a.map((deal, i) => deal.word - b[i]!.word), 0.15);
-  const result = spread(a.map((deal, i) => deal.result - b[i]!.result), 0.42);
-  const wordCounts = 1 / (word.variance * (0.2 ** 2 + 1 / a.length));
+export function lead(a: PlayedOn[], b: PlayedOn[], games = 1): { by: number; error: number } {
+  const word = spread(a.map((deal, i) => deal.word - b[i]!.word), 0.15 / Math.sqrt(games));
+  const result = spread(a.map((deal, i) => deal.result - b[i]!.result), 0.42 / Math.sqrt(games));
+  const wordCounts = 1 / (word.variance * (games * 0.2 ** 2 + 1 / a.length));
   const resultCounts = a.length / result.variance;
   const all = wordCounts + resultCounts;
   return { by: (wordCounts * word.mean + resultCounts * result.mean) / all, error: Math.sqrt(1 / all) };
@@ -65,6 +66,16 @@ function spread(xs: number[], usual: number): { mean: number; variance: number }
 /** Less than 2 %, or not to be told from nothing: less than two standard errors. */
 export function isEven(cost: number, error: number): boolean {
   return Math.abs(cost) < Math.max(EVEN_COST, 2 * error);
+}
+
+/**
+ * What is said of a cost: nothing if it is even, else one standard error less than it looks. The deals go on until it
+ * is clear, which comes sooner when they happen to make it look large. 643 decisions judged again in fresh deals: what
+ * had been shown was too large by about that much, the small ones as well as the large ones.
+ */
+export function careful(cost: number, error: number): number {
+  const sure = Math.sign(cost) * (Math.abs(cost) - error);
+  return isEven(cost, error) || isEven(sure, 0) ? 0 : sure;
 }
 
 export function formatCostLabel(cost: number, missedLethal = false): { cost: string; note?: string } {

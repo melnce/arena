@@ -122,6 +122,7 @@ _PLAN_FOLLOW_STRIP_KEYS = frozenset(
         "planbot",
         "roundline",
         "roundbot",
+        "finbot",
         "okcheck",
         "oknodes",
         "oknear",

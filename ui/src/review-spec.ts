@@ -16,12 +16,30 @@ export function judgeSpec(bot: string): string {
   return `${bot.replace(/,planadapt=\d+/, "").replace(/,endcap=\d+/, "").replace(/,endsd=[^,]+/, "")},planadapt=2`;
 }
 
-/** In how many deals the two lines of a decision are played on: so many, then twice as many, until it is clear. */
-export type Deals = { first: number; most: number };
+/**
+ * The judge for a line with luck in it. After a drawn card or a random hit the rest of the line is only a guess.
+ * `judgeSpec` finishes such a turn in no time, and that makes the line look up to 25 % worse than it is. Here a bot
+ * that thinks finishes it (`finbot` in `docs/engine-api.md`), seconds for each new hand or field that luck deals it.
+ */
+export function thinkingJudgeSpec(bot: string): string {
+  return `${judgeSpec(bot)},finbot=h0-finish-v1`;
+}
 
-export type ReviewEffort = { spec: string; deals: Deals };
+/**
+ * In how many deals the two lines of a decision are played on: so many, then twice as many, until it is clear, there
+ * are the `most`, or it has taken `ms` milliseconds. `games` go into each, one if nothing is said.
+ */
+export type Deals = { first: number; most: number; games?: number; ms?: number };
 
-export const FULL_REVIEW: ReviewEffort = { spec: REVIEW_SPEC, deals: { first: 64, most: 2048 } };
+/** `thinking`: the deals of `thinkingJudgeSpec`. */
+export type ReviewEffort = { spec: string; deals: Deals; thinking?: Deals };
+
+export const FULL_REVIEW: ReviewEffort = {
+  spec: REVIEW_SPEC,
+  deals: { first: 64, most: 2048 },
+  // The engine decides how many games it plays after a turn that has been thought about (`GAMES` in `finish.rs`).
+  thinking: { first: 8, most: 128, games: 16, ms: 60_000 },
+};
 
 /** For tests that are not about how well it judges. */
 export const QUICK_REVIEW: ReviewEffort = {
