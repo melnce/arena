@@ -1,0 +1,186 @@
+/* The match history: a line for each match, the two decks in it as on the table, yours first. */
+.history {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  justify-items: stretch;
+  gap: calc(1.4 * var(--u));
+  height: 100%;
+  overflow: hidden;
+}
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(0.8 * var(--u)) calc(1.6 * var(--u));
+}
+/* Two headings, one for each of the lists. */
+.history-views {
+  display: flex;
+  gap: calc(2 * var(--u));
+}
+.history-views button {
+  padding: 0.1em 0 0.2em;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-xl);
+  line-height: 1.05;
+  color: var(--bone-3);
+  box-shadow: inset 0 -2px transparent;
+}
+.history-views button[aria-selected="true"] {
+  color: var(--bone);
+  box-shadow: inset 0 -2px var(--brass);
+}
+.history-head p {
+  font-size: var(--text-l);
+  color: var(--bone-2);
+}
+.history-head small {
+  margin-right: 1em;
+  font-size: var(--text-s);
+  color: var(--bone-3);
+}
+.history-head b {
+  color: var(--brass-bright);
+}
+/* The score is that of the patch beside the heading. */
+.history-patch {
+  flex: 1 1 130px;
+  min-width: 0;
+  max-width: max-content;
+  margin-right: auto;
+  text-overflow: ellipsis;
+}
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(1 * var(--u)) calc(1.6 * var(--u));
+}
+.history-filters label {
+  flex: 1 1 130px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-weight: 700;
+  color: var(--bone-2);
+}
+.history-filters select {
+  flex: 1;
+  min-width: 0;
+}
+/* A switch of its own beside the three for the result. */
+.history-lethals {
+  min-height: calc(max(34px, 3.8 * var(--u)) + 6px);
+  padding: 0 calc(1.9 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: rgb(20 24 28 / 0.8);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--bone-2);
+}
+.history-lethals[aria-pressed="true"] {
+  background: var(--bone);
+  color: var(--stone-0);
+}
+.history-days {
+  container-type: inline-size;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.history-days h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: calc(0.8 * var(--u)) 0 calc(0.6 * var(--u));
+  background: var(--stone-1);
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  line-height: 1.1;
+  color: var(--brass-bright);
+}
+.history-days ul {
+  display: grid;
+  gap: calc(0.6 * var(--u));
+  padding: 0 3px calc(1 * var(--u));
+}
+.history-empty {
+  padding: calc(6 * var(--u)) 0;
+  text-align: center;
+  color: var(--bone-2);
+}
+
+.past {
+  width: 100%;
+  min-height: max(48px, calc(6.4 * var(--u)));
+  display: grid;
+  grid-template-columns: 3.4em minmax(0, 1fr) minmax(0, 1fr) max(170px, calc(21 * var(--u)));
+  align-items: stretch;
+  gap: calc(0.5 * var(--u));
+  text-align: left;
+  border-radius: calc(0.7 * var(--u));
+}
+.past:hover {
+  filter: brightness(1.15);
+}
+.past[aria-current] {
+  box-shadow: 0 0 0 2.5px var(--brass-bright);
+}
+.past-ending {
+  align-self: center;
+  padding-left: calc(0.8 * var(--u));
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  color: var(--bone-3);
+}
+.past[data-ending="won"] .past-ending {
+  color: var(--brass-bright);
+}
+.past-deck {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: calc(0.9 * var(--u));
+  padding: 0 calc(1.2 * var(--u));
+  border-radius: calc(0.7 * var(--u));
+  background: linear-gradient(90deg, var(--glass-deep), var(--stone-2) 85%);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.past-deck .craft-glyph {
+  position: relative;
+  flex: none;
+  width: calc(3 * var(--u));
+  color: var(--glass-light);
+  stroke-width: 3;
+}
+.past-deck > span {
+  position: relative;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+}
+/* Whoever lost fades. */
+.past[data-ending="won"] .past-deck:nth-of-type(2),
+.past[data-ending="lost"] .past-deck:nth-of-type(1) {
+  filter: brightness(0.55) saturate(0.6);
+}
+.past-facts {
+  align-self: center;
+  display: grid;
+  grid-template-columns: 3.2em 1fr;
+  padding-left: calc(1 * var(--u));
+  font-size: var(--text-s);
+  line-height: 1.25;
+  color: var(--bone-2);
+}
+.past-facts > b {
+  grid-row: span 2;
+  align-self: center;
+}
+.past-costly {
+  color: var(--down);
+}

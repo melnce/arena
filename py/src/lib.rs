@@ -10,11 +10,13 @@ mod game;
 mod lethal;
 mod matchup;
 mod play;
+mod policy_cache;
 
 use convert::{deck_counts_from_value, py_to_value};
 use game::{load_cards, play_random, PyBot, PyCardDb, PyGame};
 use lethal::py_forced_lethal;
 use matchup::py_matchup;
+use policy_cache::policy_cache_len;
 
 pyo3::create_exception!(arena, Illegal, pyo3::exceptions::PyException);
 
@@ -40,5 +42,6 @@ fn arena(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_matchup, m)?)?;
     m.add_function(wrap_pyfunction!(py_forced_lethal, m)?)?;
     m.add_function(wrap_pyfunction!(deck_fingerprint, m)?)?;
+    m.add_function(wrap_pyfunction!(policy_cache_len, m)?)?;
     Ok(())
 }

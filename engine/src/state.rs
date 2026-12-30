@@ -10,6 +10,9 @@ use crate::rng::GameRng;
 use crate::shared::{Memo, Shared};
 
 pub const HAND_LIMIT: usize = 9;
+/// Evolution points and super-evolution points each player starts with; also the most they can
+/// recover to (official glossary EP / SEP: "You start the match with 2 points.").
+pub const EVOLUTION_POINTS: i32 = 2;
 pub const FIELD_SIZE: usize = 5;
 pub const DECK_SIZE: usize = 40;
 pub const LEADER_MAX: i32 = 20;
@@ -117,7 +120,7 @@ pub struct InstStatic {
 }
 
 /// A `grantTraits` that expires at a turn boundary.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TempTraitGrant {
     pub traits: Traits,
     pub until: crate::card::Until,
@@ -213,6 +216,9 @@ impl CardInstance {
     pub fn cant_be_played(&self) -> bool {
         self.traits.cant_be_played == Some(true)
     }
+    pub fn is_only_selectable(&self) -> bool {
+        self.traits.only_selectable == Some(true)
+    }
     pub fn is_earth_sigil(&self) -> bool {
         self.statics.tribes.contains(&Tribe::EarthSigil)
     }
@@ -230,7 +236,7 @@ impl CardInstance {
         self.granted.push(ability);
     }
 
-    pub fn remove_granted_abilities(&mut self, on: Option<&[TriggerTag]>) {
+    pub fn remove_granted_abilities(&mut self, on: Option<&[TriggerTag]>, keywords: bool) {
         match on {
             Some(tags) => {
                 self.granted.retain(|a| !tags.contains(&a.tag()));
@@ -239,8 +245,17 @@ impl CardInstance {
                 }
             }
             None => {
+                // "Remove all abilities" takes the keywords as well (rulebook "Ability
+                // buffs/debuffs"): Ward, Bane, Storm, damage caps, "can't be destroyed".
+                // Stat changes and the evolved state stay.
                 self.granted.clear();
                 self.statics.printed_tags.clear();
+                if keywords {
+                    self.traits = Traits::default();
+                    self.temp_traits.clear();
+                    self.flags.ambush_active = false;
+                    self.flags.attacks_left = self.flags.attacks_left.min(1);
+                }
             }
         }
         self.granted_whens = self
@@ -371,6 +386,10 @@ pub struct PlayerState {
     /// True once an allied Clue amulet was Engaged this turn. Same
     /// snapshot / search_key rules as `engaged_amulet_this_turn`.
     pub engaged_clue_amulet_this_turn: bool,
+    /// True once this player's leader took damage this turn (including 0).
+    /// Enters hash / search_key / snapshot JSON only when
+    /// [`State::track_leader_damage_this_turn`] is true.
+    pub leader_taken_damage_this_turn: bool,
 }
 
 impl PlayerState {
@@ -381,8 +400,8 @@ impl PlayerState {
             pp: 0,
             pp_max: 0,
             bonus_pp: BonusPp::default(),
-            ep: 2,
-            sep: 2,
+            ep: EVOLUTION_POINTS,
+            sep: EVOLUTION_POINTS,
             evolves_used: 0,
             evolved_this_turn: false,
             shadows: 0,
@@ -415,6 +434,7 @@ impl PlayerState {
             turn_ends: Memo::default(),
             engaged_amulet_this_turn: false,
             engaged_clue_amulet_this_turn: false,
+            leader_taken_damage_this_turn: false,
         }
     }
 
@@ -825,6 +845,10 @@ pub struct State {
     /// because card creation never leaves it (`RandomFrom` draws from the deck;
     /// `Named` / `RandomNamed` ids are in `named_reachable`).
     pub track_engage_history: bool,
+    /// Per-game constant: true iff some card in either starting deck (or its
+    /// named_reachable closure) reads `leaderTakenDamageThisTurn`. Gates whether
+    /// `leader_taken_damage_this_turn` enters hash / search_key / snapshot JSON.
+    pub track_leader_damage_this_turn: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -858,6 +882,9 @@ pub enum Aftermath {
         defender_id: Option<u32>,
         knockback: bool,
     },
+    /// Between the Strike / Clash wave and combat damage: the knockback for a target that wave
+    /// destroyed. Always directly above its `AfterCombat` frame.
+    AfterStrikes,
     AfterEvolve {
         player: PlayerId,
         slot: u8,
@@ -876,6 +903,10 @@ pub enum Aftermath {
         player: PlayerId,
         played_id: u32,
         items: Vec<QueuedTrigger>,
+    },
+    /// Turn start: the Countdowns of the active player's crests or amulets advance.
+    Countdown {
+        crests: bool,
     },
     ContinueTurnStart {
         step: u8,

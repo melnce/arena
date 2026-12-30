@@ -3,13 +3,10 @@ import init, { Game, planJudgeReduce, version } from "../pkg/arena_wasm.js";
 import type { LogStep, NeutralAction } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 import { stripPlanFollowKeys } from "./policy-labels.ts";
+import { createWasmGame } from "./wasm-game.ts";
 
-let wasmReady: Promise<void> | null = null;
-
-function ensureWasm(): Promise<void> {
-  if (!wasmReady) wasmReady = init().then(() => undefined);
-  return wasmReady;
-}
+/** The first message: the engine of the page. */
+export type EngineMessage = { type: "engine"; engine: WebAssembly.Module };
 
 export type DecideRequest = {
   type: "decide";
@@ -25,6 +22,8 @@ export type DecideRequest = {
   fail?: boolean;
   /** Test-only: busy-spin in the worker before `botAction` (`?botworkerspin=`). */
   spinMs?: number;
+  /** E47 recording switch. */
+  boundaryDeaths?: string;
 };
 
 export type DecideReply =
@@ -50,6 +49,8 @@ export type PrepareRequest = {
   botSeed: string;
   /** Test sabotage: wrong seed on world workers. */
   worldSeedBump?: number;
+  /** E47 recording switch. */
+  boundaryDeaths?: string;
 };
 
 export type JobWhich = "live" | "plan";
@@ -110,6 +111,7 @@ export type PoolJobRequest =
     }
   | { type: "planJudgeReduce"; id: number; values: number[] }
   | { type: "planViewKey"; id: number; planSlot?: number }
+  | { type: "decideHere"; id: number; policy: string; botSeed: string }
   | { type: "release"; id: number };
 
 export type PrepareReply =
@@ -171,6 +173,7 @@ export type BenchReply =
   | { type: "bench-error"; id: number; message: string };
 
 export type WorkerInbound =
+  | EngineMessage
   | DecideRequest
   | PrepareRequest
   | PoolJobRequest
@@ -264,7 +267,7 @@ function handleDecide(req: DecideRequest): DecideReply {
   if (req.fail) {
     return { type: "error", id: req.id, message: "forced worker failure (test)" };
   }
-  const game = new Game(req.seed, req.deckA, req.deckB, req.first);
+  const game = createWasmGame(req.seed, req.deckA, req.deckB, req.first, req.boundaryDeaths);
   try {
     replayActions(game, req.actions);
     const h = game.hash();
@@ -288,7 +291,19 @@ function handleDecide(req: DecideRequest): DecideReply {
 function handlePrepare(req: PrepareRequest): PrepareReply {
   releaseHeld();
   try {
-    const game = new Game(req.seed, req.deckA, req.deckB, req.first);
+    const game = createWasmGame(req.seed, req.deckA, req.deckB, req.first, req.boundaryDeaths);
+    if (
+      req.boundaryDeaths &&
+      req.boundaryDeaths !== "rulebook" &&
+      game.boundaryDeaths() !== req.boundaryDeaths
+    ) {
+      game.free();
+      return {
+        type: "error",
+        id: req.id,
+        message: `E47 worker Game.boundaryDeaths=${game.boundaryDeaths()} req=${req.boundaryDeaths}`,
+      };
+    }
     replayActions(game, req.actions);
     const h = game.hash();
     if (h !== req.hash) {
@@ -433,6 +448,11 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
       const which = req.planSlot && req.planSlot > 0 ? `plan:${req.planSlot}` : "plan";
       return { type: "planViewKey", id: req.id, viewKey: game.viewKey(which) };
     }
+    if (req.type === "decideHere") {
+      const t0 = performance.now();
+      const action = JSON.parse(game.botAction(req.policy, req.botSeed)) as NeutralAction;
+      return { type: "decided", id: req.id, action, ms: performance.now() - t0 };
+    }
     if (req.type === "h0JobStart") {
       const t0 = performance.now();
       const stepJson = game.h0JobStart(
@@ -561,8 +581,9 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
   const msg = ev.data;
   inboundChain = inboundChain
     .then(async () => {
-      await ensureWasm();
-      if (msg.type === "decide") {
+      if (msg.type === "engine") {
+        await init({ module_or_path: msg.engine });
+      } else if (msg.type === "decide") {
         self.postMessage(handleDecide(msg));
       } else if (msg.type === "prepare") {
         self.postMessage(handlePrepare(msg));
@@ -588,6 +609,7 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "planJudgeWorld" ||
         msg.type === "planJudgeReduce" ||
         msg.type === "planViewKey" ||
+        msg.type === "decideHere" ||
         msg.type === "release"
       ) {
         self.postMessage(handlePoolJob(msg));

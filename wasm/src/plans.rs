@@ -4,12 +4,11 @@ use std::cell::RefCell;
 
 use arena_engine::{
     decode_engine_action, encode_engine_action, legal_actions, parse_h0_policy, to_neutral,
-    PlansHost, PlansHostOutcome,
+    AnyPolicy, PlansHost, PlansHostOutcome,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
-use crate::bundle::card_db;
 use crate::Game;
 
 #[derive(Serialize)]
@@ -110,7 +109,7 @@ impl PlansHostJs {
 
     #[wasm_bindgen(js_name = beginDecision)]
     pub fn begin_decision(&self, game: &Game) -> Result<String, JsValue> {
-        let db = card_db();
+        let db = game.inner.db();
         let state = game.inner.state();
         let legal = legal_actions(db, state);
         let mut h = parse_h0_policy(&self.spec).map_err(JsValue::from)?;
@@ -161,4 +160,12 @@ impl PlansHostJs {
 #[wasm_bindgen(js_name = specPlans)]
 pub fn js_spec_plans(spec: String) -> u32 {
     parse_h0_policy(&spec).map(|h| h.plans).unwrap_or(0)
+}
+
+/// `parse(spec).spec()` — canonical printed form of a parsed h0 bot.
+#[wasm_bindgen(js_name = h0PrintedSpec)]
+pub fn js_h0_printed_spec(spec: String) -> Result<String, JsValue> {
+    AnyPolicy::parse_spec(&spec)
+        .map(|p| p.spec())
+        .map_err(JsValue::from)
 }

@@ -21,7 +21,8 @@ OP_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"swap this follower's attack and defense", re.I), "swapStats"),
     (re.compile(r"set (?:their|its|this follower's) attack and defense", re.I), "setStats"),
     (re.compile(rf"give .{{0,80}}?\b(?:{TRAIT_WORDS})\b", re.I), "grantTraits"),
-    (re.compile(r'give .{0,80}?"(?:Can\'t attack|Can attack)', re.I), "grantTraits"),
+    (re.compile(r'give .{0,80}?"(?:Can\'t attack|Can attack|Ignores Ward)', re.I), "grantTraits"),
+    (re.compile(r"give .{0,80}?the Snowman trait", re.I), "grantTribes"),
     (re.compile(r"remove (?:all )?abilit", re.I), "removeAbilities"),
     (re.compile(r"\bInvoke\b", re.I), "invoke"),
     (re.compile(r"max defense|Takes \d+ more damage|damage cap", re.I), "leaderModifier"),
@@ -64,6 +65,8 @@ COND_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"Engaged a Clue amulet this turn", re.I), "engagedClueAmuletThisTurn"),
     (re.compile(r"Engaged an amulet this turn", re.I), "engagedAmuletThisTurn"),
     (re.compile(r"during your turn|during the opponent", re.I), "turnOwner"),
+    (re.compile(r"If this card's cost is \d+ or less", re.I), "costLte"),
+    (re.compile(r"your leader has taken damage this turn", re.I), "leaderTakenDamageThisTurn"),
     (re.compile(r"super-evolved this match|evolved .{0,20}this match", re.I), "evolvedCountAtLeast"),
 ]
 

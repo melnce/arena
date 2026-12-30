@@ -238,7 +238,7 @@ fn spec_hbk_round_trip() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn hbk_default_play_unchanged_gate() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
         let deck = load_meta_deck(&stems[i]);
@@ -263,7 +263,7 @@ fn hbk_default_play_unchanged_gate() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn hbk_noise_moments_flip() {
-    let db = with_earrings_engage_as_recorded(load_db());
+    let db = with_earrings_engage_as_recorded(load_pinned_rules_db());
     let served_hbk = format!("{SERVED_SPEC},hbk=16");
     for m in NOISE {
         let (pick_served, legal, _) = decide_moment(&db, &m, SERVED_SPEC);
@@ -301,7 +301,7 @@ fn hbk_noise_moments_flip() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn hbk_consistent_moments_still_end_turn() {
-    let db = with_earrings_engage_as_recorded(load_db());
+    let db = with_earrings_engage_as_recorded(load_pinned_rules_db());
     let served_hbk = format!("{SERVED_SPEC},hbk=16");
     for m in CONSISTENT {
         let (pick, legal, _) = decide_moment(&db, &m, &served_hbk);
@@ -317,7 +317,7 @@ fn hbk_consistent_moments_still_end_turn() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn hbk_no_rng_consumption_when_keeps_end_turn() {
-    let db = with_earrings_engage_as_recorded(load_db());
+    let db = with_earrings_engage_as_recorded(load_pinned_rules_db());
     let m = &CONSISTENT[0];
     let raw = fs::read_to_string(review_fixture(m.review, m.game)).expect("fixture");
     let cap: Value = serde_json::from_str(&raw).expect("json");

@@ -5,7 +5,7 @@ import { openSettings, turnState } from "./helpers.ts";
 const SPIN = "localbot=0&botworkerspin=12000";
 
 async function boot(page: Page, query = "") {
-  await page.goto(`/${query ? `?${query}` : ""}`);
+  await page.goto(`/old/${query ? `?${query}` : ""}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

@@ -7,7 +7,7 @@
   "rarity": "legendary",
   "token": false,
   "cost": 2,
-  "text": "Fanfare: Give this follower +X/+X. X is your Combo.\n\nEvolve: Discard your hand. Add an exact copy each of 5 random cards in your opponent's deck to your hand without revealing them.",
+  "text": "Fanfare: Give this follower +X/+X. X is your Combo.\n\nEvolve: Discard your hand. Add an exact copy each of 6 random cards in your opponent's deck to your hand without revealing them.\nSuper-Evolve: Reduce their costs by 1.",
   "attack": 1,
   "defense": 1,
   "abilities": [
@@ -32,7 +32,7 @@
     },
     {
       "on": "evolve",
-      "printed": "Evolve: Discard your hand. Add an exact copy each of 5 random cards in your opponent's deck to your hand without revealing them.",
+      "printed": "Evolve: Discard your hand. Add an exact copy each of 6 random cards in your opponent's deck to your hand without revealing them.",
       "effects": [
         {
           "printed": "Discard your hand.",
@@ -45,7 +45,7 @@
           }
         },
         {
-          "printed": "Add an exact copy each of 5 random cards in your opponent's deck to your hand without revealing them.",
+          "printed": "Add an exact copy each of 6 random cards in your opponent's deck to your hand without revealing them.",
           "op": "addToHand",
           "card": {
             "copyOf": {
@@ -53,11 +53,27 @@
               "side": "enemy",
               "zone": "deck",
               "kind": "card",
-              "count": 5
+              "count": 6
             },
             "exact": true
           },
-          "count": 5
+          "count": 6,
+          "as": "g"
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Reduce their costs by 1.",
+      "effects": [
+        {
+          "printed": "Reduce their costs by 1.",
+          "op": "cost",
+          "select": {
+            "pick": "bound",
+            "ref": "g"
+          },
+          "delta": -1
         }
       ]
     }

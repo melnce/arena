@@ -1,0 +1,48 @@
+{
+  "id": "11124120",
+  "name": "Lecia & Nano, Twilight Gifts",
+  "kind": "follower",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 1,
+  "text": "Enhance (4): Gain Crest: Lecia & Nano, Twilight Gifts.\n\nBane\n\nEvolve: Summon a Frosty Snowman.",
+  "attack": 1,
+  "defense": 1,
+  "traits": {
+    "bane": true
+  },
+  "abilities": [
+    {
+      "on": "evolve",
+      "printed": "Evolve: Summon a Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Summon a Frosty Snowman.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 4,
+      "printed": "Enhance (4): Gain Crest: Lecia & Nano, Twilight Gifts.",
+      "effects": [
+        {
+          "printed": "Gain Crest: Lecia & Nano, Twilight Gifts.",
+          "op": "crest",
+          "gain": "crest:11124120",
+          "player": "self"
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

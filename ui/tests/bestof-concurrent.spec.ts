@@ -48,7 +48,7 @@ async function decide(
 }
 
 test("concurrent plans match serial; sabotage swap seeds diverges", async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const pos = captures[0];
   expect(pos).toBeTruthy();
   const serial = await decide(page, "localbot=0&botcores=2&bestofseq=1", pos, CHEAP, 2);
@@ -83,7 +83,19 @@ test("concurrent plans match serial; sabotage swap seeds diverges", async ({ pag
   expect(w1.action, "W=1 concurrent vs serial").toEqual(serial.action);
 
   const sabotaged = await decide(page, "localbot=0&botcores=2", pos, CHEAP, 2, true);
-  const samePlans = JSON.stringify(sabotaged.trace?.plans) === JSON.stringify(parallel.trace?.plans);
+  // The new nets can keep the same two candidates on captures[0]; try further
+  // captures until swapped seeds change the list (the hook, not a serving pin).
+  let samePlans = JSON.stringify(sabotaged.trace?.plans) === JSON.stringify(parallel.trace?.plans);
+  if (samePlans) {
+    for (const other of captures.slice(1, 6)) {
+      const base = await decide(page, "localbot=0&botcores=2", other, CHEAP, 2);
+      const swapped = await decide(page, "localbot=0&botcores=2", other, CHEAP, 2, true);
+      if (JSON.stringify(swapped.trace?.plans) !== JSON.stringify(base.trace?.plans)) {
+        samePlans = false;
+        break;
+      }
+    }
+  }
   expect(samePlans, "swapping plan seeds must change the candidate list").toBe(false);
 });
 

@@ -9,7 +9,7 @@ type PlayerId = "a" | "b";
 type TargetOpt = { slot: number; player: PlayerId };
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

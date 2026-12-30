@@ -1,0 +1,42 @@
+{
+  "id": "11121310",
+  "name": "Weapon Appraisal",
+  "kind": "spell",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 1,
+  "text": "Draw a card.\nEnhance (2): Add a Gilded Blade to your hand.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Draw a card.",
+      "effects": [
+        {
+          "printed": "Draw a card.",
+          "op": "draw",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 2,
+      "printed": "Enhance (2): Add a Gilded Blade to your hand.",
+      "effects": [
+        {
+          "printed": "Add a Gilded Blade to your hand.",
+          "op": "addToHand",
+          "card": {
+            "named": "90021310"
+          },
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

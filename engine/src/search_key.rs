@@ -99,7 +99,12 @@ fn write_canonical(w: &mut Writer, state: &State) {
         None => w.u8(0),
     }
     for p in &state.players {
-        hash_player(w, p, state.track_engage_history);
+        hash_player(
+            w,
+            p,
+            state.track_engage_history,
+            state.track_leader_damage_this_turn,
+        );
     }
     w.u32(state.picks.len() as u32);
     for pick in &state.picks {
@@ -568,7 +573,12 @@ fn hash_opt_target(w: &mut Writer, t: Option<&TargetOpt>) {
     }
 }
 
-fn hash_player(w: &mut Writer, p: &PlayerState, track_engage_history: bool) {
+fn hash_player(
+    w: &mut Writer,
+    p: &PlayerState,
+    track_engage_history: bool,
+    track_leader_damage_this_turn: bool,
+) {
     w.i32(p.leader_defense);
     w.i32(p.leader_max);
     w.i32(p.pp);
@@ -617,6 +627,10 @@ fn hash_player(w: &mut Writer, p: &PlayerState, track_engage_history: bool) {
         w.u8(1);
         w.bool(p.engaged_amulet_this_turn);
         w.bool(p.engaged_clue_amulet_this_turn);
+    }
+    if track_leader_damage_this_turn {
+        w.u8(1);
+        w.bool(p.leader_taken_damage_this_turn);
     }
 }
 
@@ -780,6 +794,20 @@ fn hash_destroyed(w: &mut Writer, d: &DestroyedRecord) {
 
 fn hash_inst(w: &mut Writer, c: &CardInstance) {
     w.u32(c.id);
+    hash_inst_content(w, c);
+}
+
+/// Copies of one card that differ in nothing: same cost, stats, abilities and counters (E54).
+pub(crate) fn same_content(a: &CardInstance, b: &CardInstance) -> bool {
+    let bytes = |c: &CardInstance| {
+        let mut w = Writer::with_capacity(256);
+        hash_inst_content(&mut w, c);
+        w.buf
+    };
+    a.card == b.card && bytes(a) == bytes(b)
+}
+
+fn hash_inst_content(w: &mut Writer, c: &CardInstance) {
     w.card(c.card);
     w.i32(c.cost);
     w.i32(c.base_cost);

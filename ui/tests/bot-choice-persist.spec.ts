@@ -6,12 +6,42 @@ import {
   CUSTOM_SPEC_MENU_VALUE,
   FORMER_SERVED_CHEAT,
   FORMER_SERVED_CHEAT_OCUT,
+  FORMER_SERVED_CHEAT_V107,
+  FORMER_SERVED_CHEAT_V108,
   FORMER_SERVED_MAX,
   FORMER_SERVED_MAX_BESTOF,
   FORMER_SERVED_MAX_ROUNDS,
+  FORMER_SERVED_MAX_V107,
+  FORMER_SERVED_MAX_V108,
+  FORMER_SERVED_MAX_PLANS,
+  FORMER_SERVED_MAX_RACE,
   FORMER_SERVED_STRONG,
   FORMER_SERVED_STRONG_OCUT,
   FORMER_SERVED_STRONG_ROUNDS,
+  FORMER_SERVED_STRONG_V107,
+  FORMER_SERVED_STRONG_V108,
+  FORMER_SERVED_STRONG_PLANS,
+  FORMER_SERVED_STRONG_RACE,
+  FORMER_SERVED_STRONG_OKCHECK,
+  FORMER_SERVED_MAX_OKCHECK,
+  FORMER_SERVED_STRONG_ENDGAMES,
+  FORMER_SERVED_MAX_ENDGAMES,
+  FORMER_SERVED_STRONG_FEWER,
+  FORMER_SERVED_MAX_FEWER,
+  FORMER_SERVED_STRONG_SET11,
+  FORMER_SERVED_MAX_SET11,
+  FORMER_SERVED_CHEAT_SET11,
+  FORMER_SERVED_STRONG_V111,
+  FORMER_SERVED_MAX_V111,
+  FORMER_SERVED_CHEAT_V111,
+  FORMER_SERVED_STRONG_V112,
+  FORMER_SERVED_MAX_V112,
+  FORMER_SERVED_STRONG_V113,
+  FORMER_SERVED_MAX_V113,
+  FORMER_SERVED_STRONG_V114,
+  FORMER_SERVED_MAX_V114,
+  FORMER_SERVED_STRONG_V115,
+  FORMER_SERVED_MAX_V115,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
   STORED_SERVED_MAX,
@@ -39,7 +69,7 @@ function readPcPolicies(): { strong: string; max: string; cheat: string } {
 const PC = readPcPolicies();
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -76,11 +106,41 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: FORMER_SERVED_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG_OCUT, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG_ROUNDS, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V107, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V108, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_PLANS, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_RACE, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_OKCHECK, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_ENDGAMES, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_FEWER, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_SET11, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V111, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V112, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V113, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V114, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V115, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_BESTOF, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_ROUNDS, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V107, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V108, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_PLANS, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_RACE, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_OKCHECK, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_ENDGAMES, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_FEWER, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_SET11, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V111, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V112, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V113, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V114, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V115, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: FORMER_SERVED_CHEAT_OCUT, fallback: fallbackDesktop, want: servedCheat },
+    { stored: FORMER_SERVED_CHEAT_V107, fallback: fallbackDesktop, want: servedCheat },
+    { stored: FORMER_SERVED_CHEAT_V108, fallback: fallbackDesktop, want: servedCheat },
+    { stored: FORMER_SERVED_CHEAT_SET11, fallback: fallbackDesktop, want: servedCheat },
+    { stored: FORMER_SERVED_CHEAT_V111, fallback: fallbackDesktop, want: servedCheat },
     { stored: SUNDAY_STRONG, fallback: fallbackTablet, want: servedStrong },
     { stored: SUNDAY_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: "h0:nodes=999999999", fallback: fallbackDesktop, want: fallbackDesktop },
@@ -189,6 +249,294 @@ test.describe("desktop: former served spec", () => {
     }, FORMER_SERVED_CHEAT_OCUT);
     await boot(page);
     await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
+  });
+
+  test("former served Full strength (v107) → current DEFAULT_STRONG", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V107);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label?.startsWith("Full strength")).toBe(true);
+  });
+
+  test("former served Max (v107) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V107);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served cheat (v107) → current DEFAULT_CHEAT", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_CHEAT_V107);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
+  });
+
+  test("former served Full strength (v108) → current DEFAULT_STRONG", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V108);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label?.startsWith("Full strength")).toBe(true);
+  });
+
+  test("former served Max (v108) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V108);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (plans/v4) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_PLANS);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (plans/v4) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_PLANS);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (race) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_RACE);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (race) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_RACE);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (okcheck) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_OKCHECK);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (okcheck) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_OKCHECK);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (endgames) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_ENDGAMES);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (endgames) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_ENDGAMES);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (fewer) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_FEWER);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (fewer) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_FEWER);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served cheat (v108) → current DEFAULT_CHEAT", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_CHEAT_V108);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
+  });
+
+  test("former served Full strength (set 11) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_SET11);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (set 11) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_SET11);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served cheat (set 11) → current DEFAULT_CHEAT", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_CHEAT_SET11);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
+  });
+
+  test("former served Full strength (v111) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V111);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (v111) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V111);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served cheat (v111) → current DEFAULT_CHEAT", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_CHEAT_V111);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.cheat);
+  });
+
+  test("former served Full strength (v112) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V112);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (v112) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V112);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (v113) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V113);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (v113) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V113);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (v114) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V114);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (v114) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V114);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (v115) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V115);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (v115) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V115);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
   });
 });
 

@@ -43,12 +43,7 @@ use crate::trace::{ChooseOptionJson, NeutralAction};
 use super::prof::{self, DupKind, Zone, ZoneGuard};
 
 thread_local! {
-    static ENC: RefCell<Observation> = const {
-        RefCell::new(Observation {
-            features: Vec::new(),
-            ids: Vec::new(),
-        })
-    };
+    static ENC: RefCell<Option<Box<Observation>>> = const { RefCell::new(None) };
 }
 
 /// Drop per-decision encode scratch. Call at each search.
@@ -63,7 +58,13 @@ fn with_encoded_obs<R>(
     f: impl FnOnce(&Observation) -> R,
 ) -> R {
     ENC.with(|cell| {
-        let mut obs = cell.borrow_mut();
+        let mut slot = cell.borrow_mut();
+        let obs = slot.get_or_insert_with(|| {
+            Box::new(Observation {
+                features: Vec::new(),
+                ids: Vec::new(),
+            })
+        });
         let feat_len = encoding.feature_len();
         let ids_len = encoding.ids_len();
         if obs.features.len() != feat_len {
@@ -82,10 +83,10 @@ fn with_encoded_obs<R>(
         }
         {
             let _z = ZoneGuard::enter(Zone::LeafEncode);
-            let Observation { features, ids } = &mut *obs;
+            let Observation { features, ids } = &mut **obs;
             encode_into(state, me, vocab, encoding, db, features, ids);
         }
-        f(&obs)
+        f(obs)
     })
 }
 
@@ -444,13 +445,17 @@ pub fn builtin_value_v106() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_VALUE_V107_JSON: &str = include_str!("../../models/h0-value-v107.json");
-/// Committed name of the served-bot residual value leaf since brief X19 (`engine/models/h0-value-v107.json`).
+/// Committed name of the served-bot residual value leaf from brief X19 to brief X24 (`engine/models/h0-value-v107.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_VALUE_V107_NAME: &str = "h0-value-v107";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_VALUE_V107: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-value-v107` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_value_v107() -> Arc<ValueNet> {
     BUILTIN_VALUE_V107
         .get_or_init(|| {
@@ -460,7 +465,83 @@ pub fn builtin_value_v107() -> Arc<ValueNet> {
         .clone()
 }
 
-/// Resolve a built-in value leaf by committed name (`builtin`, `h0-linear-v4`, `h0-value-v64`…`h0-value-v97` (native only), `h0-value-v106`, `h0-value-v107`, `h0-own-v1`, `h0-own-v2`).
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_VALUE_V108_JSON: &str = include_str!("../../models/h0-value-v108.json");
+/// Committed name of the served-bot residual value leaf from brief X24 to brief X41 (`engine/models/h0-value-v108.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_VALUE_V108_NAME: &str = "h0-value-v108";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_VALUE_V108: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-value-v108` residual leaf, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_value_v108() -> Arc<ValueNet> {
+    BUILTIN_VALUE_V108
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_VALUE_V108_NAME, BUILTIN_VALUE_V108_JSON)
+                .expect("built-in h0-value-v108 parses")
+        })
+        .clone()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_VALUE_V110_JSON: &str = include_str!("../../models/h0-value-v110.json");
+/// Committed name of the served-bot residual value leaf from brief X41 to brief X44 (`engine/models/h0-value-v110.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_VALUE_V110_NAME: &str = "h0-value-v110";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_VALUE_V110: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-value-v110` residual leaf, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_value_v110() -> Arc<ValueNet> {
+    BUILTIN_VALUE_V110
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_VALUE_V110_NAME, BUILTIN_VALUE_V110_JSON)
+                .expect("built-in h0-value-v110 parses")
+        })
+        .clone()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_VALUE_V111_JSON: &str = include_str!("../../models/h0-value-v111.json");
+/// Committed name of the served-bot residual value leaf from brief X44 to brief X47 (`engine/models/h0-value-v111.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_VALUE_V111_NAME: &str = "h0-value-v111";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_VALUE_V111: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-value-v111` residual leaf, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_value_v111() -> Arc<ValueNet> {
+    BUILTIN_VALUE_V111
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_VALUE_V111_NAME, BUILTIN_VALUE_V111_JSON)
+                .expect("built-in h0-value-v111 parses")
+        })
+        .clone()
+}
+
+const BUILTIN_VALUE_V112_JSON: &str = include_str!("../../models/h0-value-v112.json");
+/// Committed name of the served-bot residual value leaf since brief X47 (`engine/models/h0-value-v112.json`).
+pub const BUILTIN_VALUE_V112_NAME: &str = "h0-value-v112";
+static BUILTIN_VALUE_V112: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-value-v112` residual leaf, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_value_v112() -> Arc<ValueNet> {
+    BUILTIN_VALUE_V112
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_VALUE_V112_NAME, BUILTIN_VALUE_V112_JSON)
+                .expect("built-in h0-value-v112 parses")
+        })
+        .clone()
+}
+
+/// Resolve a built-in value leaf by committed name (`builtin`, `h0-linear-v4`, `h0-value-v64`…`h0-value-v97`, `h0-value-v107`, `h0-value-v108`/`h0-value-v110`/`h0-value-v111` (native only), `h0-value-v106`, `h0-value-v112`, `h0-own-v1`, `h0-own-v2`/`h0-own-v3`/`h0-own-v4`/`h0-own-v5` (native only), `h0-own-v6`).
 pub fn builtin_net_by_name(name: &str) -> Option<Arc<ValueNet>> {
     match name {
         "builtin" | BUILTIN_NET_NAME => Some(builtin_net()),
@@ -489,9 +570,25 @@ pub fn builtin_net_by_name(name: &str) -> Option<Arc<ValueNet>> {
         #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V97_NAME => Some(builtin_value_v97()),
         BUILTIN_VALUE_V106_NAME => Some(builtin_value_v106()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_VALUE_V107_NAME => Some(builtin_value_v107()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_VALUE_V108_NAME => Some(builtin_value_v108()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_VALUE_V110_NAME => Some(builtin_value_v110()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_VALUE_V111_NAME => Some(builtin_value_v111()),
+        BUILTIN_VALUE_V112_NAME => Some(builtin_value_v112()),
         BUILTIN_OWN_V1_NAME => Some(builtin_own_v1()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_OWN_V2_NAME => Some(builtin_own_v2()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_OWN_V3_NAME => Some(builtin_own_v3()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_OWN_V4_NAME => Some(builtin_own_v4()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_OWN_V5_NAME => Some(builtin_own_v5()),
+        BUILTIN_OWN_V6_NAME => Some(builtin_own_v6()),
         _ => None,
     }
 }
@@ -513,18 +610,98 @@ pub fn builtin_own_v1() -> Arc<ValueNet> {
         .clone()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_OWN_V2_JSON: &str = include_str!("../../models/h0-own-v2.json");
 /// Committed name of the own-side endpts leaf (`engine/models/h0-own-v2.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_OWN_V2_NAME: &str = "h0-own-v2";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_OWN_V2: OnceLock<Arc<ValueNet>> = OnceLock::new();
 
 /// The built-in `h0-own-v2` residual leaf, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_own_v2() -> Arc<ValueNet> {
     BUILTIN_OWN_V2
         .get_or_init(|| {
             ValueNet::from_json_named(BUILTIN_OWN_V2_NAME, BUILTIN_OWN_V2_JSON)
                 .expect("built-in h0-own-v2 parses")
+        })
+        .clone()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_OWN_V3_JSON: &str = include_str!("../../models/h0-own-v3.json");
+/// Committed name of the own-side endpts leaf (`engine/models/h0-own-v3.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_OWN_V3_NAME: &str = "h0-own-v3";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_OWN_V3: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-own-v3` residual leaf, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_own_v3() -> Arc<ValueNet> {
+    BUILTIN_OWN_V3
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_OWN_V3_NAME, BUILTIN_OWN_V3_JSON)
+                .expect("built-in h0-own-v3 parses")
+        })
+        .clone()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_OWN_V4_JSON: &str = include_str!("../../models/h0-own-v4.json");
+/// Committed name of the own-side endpts leaf (`engine/models/h0-own-v4.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_OWN_V4_NAME: &str = "h0-own-v4";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_OWN_V4: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-own-v4` residual leaf, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_own_v4() -> Arc<ValueNet> {
+    BUILTIN_OWN_V4
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_OWN_V4_NAME, BUILTIN_OWN_V4_JSON)
+                .expect("built-in h0-own-v4 parses")
+        })
+        .clone()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_OWN_V5_JSON: &str = include_str!("../../models/h0-own-v5.json");
+/// Committed name of the own-side endpts leaf (`engine/models/h0-own-v5.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_OWN_V5_NAME: &str = "h0-own-v5";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_OWN_V5: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-own-v5` residual leaf, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_own_v5() -> Arc<ValueNet> {
+    BUILTIN_OWN_V5
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_OWN_V5_NAME, BUILTIN_OWN_V5_JSON)
+                .expect("built-in h0-own-v5 parses")
+        })
+        .clone()
+}
+
+const BUILTIN_OWN_V6_JSON: &str = include_str!("../../models/h0-own-v6.json");
+/// Committed name of the own-side endpts leaf (`engine/models/h0-own-v6.json`).
+pub const BUILTIN_OWN_V6_NAME: &str = "h0-own-v6";
+static BUILTIN_OWN_V6: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-own-v6` residual leaf, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_own_v6() -> Arc<ValueNet> {
+    BUILTIN_OWN_V6
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_OWN_V6_NAME, BUILTIN_OWN_V6_JSON)
+                .expect("built-in h0-own-v6 parses")
         })
         .clone()
 }
@@ -561,11 +738,28 @@ pub fn builtin_order_v59() -> Arc<ValueNet> {
         .clone()
 }
 
+const BUILTIN_ORDER_V60_JSON: &str = include_str!("../../models/h0-order-v60.json");
+/// Committed name of the served bot's own-turn ordering model (`engine/models/h0-order-v60.json`).
+pub const BUILTIN_ORDER_V60_NAME: &str = "h0-order-v60";
+static BUILTIN_ORDER_V60: OnceLock<Arc<ValueNet>> = OnceLock::new();
+
+/// The built-in `h0-order-v60` move-ordering model, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_order_v60() -> Arc<ValueNet> {
+    BUILTIN_ORDER_V60
+        .get_or_init(|| {
+            ValueNet::from_json_named(BUILTIN_ORDER_V60_NAME, BUILTIN_ORDER_V60_JSON)
+                .expect("built-in order v60 model parses")
+        })
+        .clone()
+}
+
 /// Resolve a built-in move-ordering model by committed name (`builtin` is `h0-order-v53`).
 pub fn builtin_order_by_name(name: &str) -> Option<Arc<ValueNet>> {
     match name {
         "builtin" | BUILTIN_ORDER_NAME => Some(builtin_order()),
         BUILTIN_ORDER_V59_NAME => Some(builtin_order_v59()),
+        BUILTIN_ORDER_V60_NAME => Some(builtin_order_v60()),
         _ => None,
     }
 }
@@ -741,6 +935,73 @@ impl Evaluator<'_> {
         } else {
             -(raw as f64)
         }
+    }
+
+    /// Static `s` and own `u` for a finished turn. One sparse encode when both
+    /// nets read the same side; otherwise the two existing leaves.
+    fn mix_static_and_own(
+        self,
+        state: &State,
+        me: PlayerId,
+        need_s: bool,
+        need_u: bool,
+    ) -> (f64, f64) {
+        if need_s && need_u && self.leaf_avg.is_none() {
+            let s_side = if self.endpts_opts.mix_own_side {
+                me
+            } else {
+                me.opponent()
+            };
+            let u_side = if self.endpts_opts.mix_own_opp_side {
+                me.opponent()
+            } else {
+                me
+            };
+            if s_side == u_side {
+                if let (Some(s_net), Some(u_net)) = (
+                    self.endpts.and_then(|t| t.mix_net()).or(self.net),
+                    self.endpts.and_then(|t| t.mix_own_net()),
+                ) {
+                    if let Some((sv, uv)) = ValueNet::value_state_pair(
+                        s_net,
+                        u_net,
+                        state,
+                        s_side,
+                        self.vocab,
+                        self.db,
+                        self.clip.max(0.0),
+                    ) {
+                        let sv = if self.endpts.and_then(|t| t.mix_net()).is_none() {
+                            sv + self.bpp_prior(state, s_side)
+                        } else {
+                            sv
+                        };
+                        let s = if self.endpts_opts.mix_no_sign {
+                            sv as f64
+                        } else {
+                            -(sv as f64)
+                        };
+                        let u = if self.endpts_opts.mix_own_negate {
+                            -(uv as f64)
+                        } else {
+                            uv as f64
+                        };
+                        return (s, u);
+                    }
+                }
+            }
+        }
+        let s = if need_s {
+            self.mix_static_s(state, me)
+        } else {
+            0.0
+        };
+        let u = if need_u {
+            self.mix_own_u(state, me)
+        } else {
+            0.0
+        };
+        (s, u)
     }
 
     /// Bot-side `own_net` leaf `u` on the reply state. Not negated.
@@ -1047,6 +1308,12 @@ pub struct SearchStats {
     /// Plan×world continuations scored (`rounds>`0).
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_continuations: u64,
+    /// Continuations actually played, including a `planrace` race that then aborted.
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub rounds_continuations_run: u64,
+    /// End-of-game stage simulations (`endw>`0).
+    #[serde(skip_serializing_if = "is_zero_u64")]
+    pub rounds_end_games: u64,
     /// Quick-bot searches inside those continuations.
     #[serde(skip_serializing_if = "is_zero_u64")]
     pub rounds_searches: u64,
@@ -1181,6 +1448,8 @@ impl SearchStats {
         self.plans_looks += other.plans_looks;
         self.plans_followed += other.plans_followed;
         self.rounds_continuations += other.rounds_continuations;
+        self.rounds_continuations_run += other.rounds_continuations_run;
+        self.rounds_end_games += other.rounds_end_games;
         self.rounds_searches += other.rounds_searches;
         self.xrules_thestae1 += other.xrules_thestae1;
         self.xrules_pp4 += other.xrules_pp4;
@@ -1322,6 +1591,11 @@ pub struct H0 {
     /// [`forced_lethal_det`] on the first determinization before search.
     /// `0` = off (today).
     pub tkill: u32,
+    /// After a `pnet=` drawn turn that did not win: run [`forced_lethal_det`]
+    /// with budget `tkill` only when a drawn line left the opposing leader at
+    /// this many life or less. `0` = `tkill` runs before the draws (today).
+    /// Needs `pnet=`; allowed `0..=40`.
+    pub tknear: u32,
     /// After a deterministic miss, run [`forced_lethal`] on the first
     /// determinization and confirm the line under rerolled dice on every
     /// root. Only when `tkill>0`; `0` = off (today).
@@ -1486,10 +1760,128 @@ pub struct H0 {
     pub roundshare: [f32; 5],
     /// Blend prior count. Default 8.
     pub roundn0: f32,
+    /// Drop-rule multiplier in the rounds. Default 1.6.
+    pub roundk: f32,
+    /// Drop a non-leader when `gain(j over leader)` is below this (`0` = old `roundk`).
+    pub rounddrop: f32,
+    /// Stop the race when expected gain of going on is below this (`0` = off).
+    pub roundeps: f32,
+    /// Prior spread in paired `tau` (weight of four worlds). Default 18.
+    pub roundsd: f32,
+    /// Growing batch schedule (8, 12, 16, …) instead of 8 then every 4.
+    pub roundgrow: bool,
+    /// Mix the opponent-view own-side net into the last-round leaf (`0` = off).
+    pub roundown: f32,
+    /// First half-turn included in the continuation mean (`0` = off). `roundavg=A-B`.
+    pub roundavg_from: u8,
+    /// Last half-turn included in the continuation mean (`0` = off).
+    pub roundavg_to: u8,
+    /// Race worlds of the leading line that are searched for a certain kill of the enemy (`0` = off).
+    pub okcheck: u32,
+    /// Node budget of one such search (`okcheck>0`). Default 10000.
+    pub oknodes: u32,
+    /// The search runs only if a drawn turn of the enemy leaves my leader at most this much life
+    /// (as `tknear`). Default 9.
+    pub oknear: u32,
+    /// Most worlds of the end-of-game stage (`0` = no stage).
+    pub endw: u32,
+    /// Most lines in the end-of-game stage. Default 8.
+    pub endp: u32,
+    /// What one further end-stage world has to be worth. Default 0.003.
+    pub endcost: f32,
+    /// Network error in units of the world-to-world spread. Default 0.2.
+    pub endsys: f32,
+    /// Systematic error of the race's word in points, however quiet the race is (`endw>0`).
+    /// Default `0`.
+    pub endabs: f32,
+    /// Games to the end for every raced line before the lines of the last stage are chosen
+    /// (`endw>0`; `0` = off) ...
+    pub endscreen: u32,
+    /// ... and how many lines get them at most. Default `32`.
+    pub endscreenn: u32,
+    /// `endabs` and `endscreen` only in the first turns of the bot, up to this one (`0` = in all).
+    pub endearly: u32,
+    /// Prior spread of a difference of two results in one world. Default 50.
+    pub endsd: f32,
+    /// `nodes=` of the quick bot after the first `2*rounds-1` half-turns (`0` = as in `roundbot`).
+    /// Changes only `node_cap`, so it does nothing when the race's quick bot is a `pnet` bot.
+    pub endnodes: u32,
+    /// Turns that a policy quick bot draws after the race's half-turns, in games to the end
+    /// (`0` = as many as before, its `pk`).
+    pub endpk: u32,
+    /// Half-turns after which a still-going game is judged by the networks. Default 40.
+    pub endcap: u32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
     pub roundbot_path: Option<String>,
     /// Parsed quick bot (`rounds>`0). Not in `spec()`.
     pub(crate) roundbot: Option<Box<H0>>,
+    /// Spec path / name printed by `spec()` (`finbot=`).
+    pub finbot_path: Option<String>,
+    /// Parsed bot that finishes the turn after the first draw or random result of a line, in the games
+    /// of `rounds_look_world` that go on to the end. Nobody else asks it. Not in `spec()`.
+    pub(crate) finbot: Option<Box<H0>>,
+    /// `planadapt=1`: after a plan draws, finish the turn with the new cards when that is better.
+    pub planadapt: bool,
+    /// `planadapt=2`: the same after any own action whose result is up to chance (random hits).
+    pub planadapt_chance: bool,
+    /// Extra plans: each legal first action, then the quick bot finishes (`0` = off).
+    pub planfirst: bool,
+    /// Extra plans: a second search after `BonusPp` (`0` = off).
+    pub planbonus: bool,
+    /// Dealt worlds in which policy-network lines are drawn (`planpol=`; 0 = off).
+    pub planpol: u32,
+    /// Best lines taken from each `planpol` world (`planpoln=`; default 6).
+    pub planpoln: u32,
+    /// Turns drawn in each `planpol` world (`planpolk=`; default 32).
+    pub planpolk: u32,
+    /// `lostrace=1`: a position in which the search sees only lost lines still gets its other lines,
+    /// the look and the race.
+    pub lostrace: bool,
+    /// `trim=1`: lines lose an extra play point that they switch on but do not spend.
+    pub trim: bool,
+    /// `rsync=1`: in every dealt world of the race both decks have a fixed order and all other rolls
+    /// start afresh with every turn, so that the lines that are compared draw the same cards.
+    pub rsync: bool,
+    /// Dice of the drawn turns (`pnet=`): 0 = a stream of numbers, 1 = named by the action and the
+    /// step, 2 = named by the action, one roll a turn.
+    pub psync: u32,
+    /// After rounds, this many generations of one-step-away lines (`0`–`4`, default `0`).
+    pub planvar: u32,
+    /// How many top plans seed each `planvar` generation. Default `1`.
+    pub planvarof: u32,
+    /// How many new lines go on to rounds each generation. Default `24`.
+    pub planvarp: u32,
+    /// Look-mean window behind the parent for a `planvar` line. Default `12`.
+    pub planvarin: f32,
+    /// `planrace=1`: the `planvar` race is new lines plus the two best old ones.
+    pub planrace: bool,
+    /// `vardraw=1`: the changed lines (`planvar`) keep what the line does after its first own draw,
+    /// and an action can move behind it.
+    pub vardraw: bool,
+    /// `drawfirst=1`: the first own draw of the chosen line is played as early as the line allows.
+    pub drawfirst: bool,
+    /// Spec path / name printed by `spec()` (`planbot=`). Default: the `roundbot`.
+    pub planbot_path: Option<String>,
+    /// Quick bot used to finish `planfirst` lines. Not in `spec()`.
+    pub(crate) planbot: Option<Box<H0>>,
+    /// Test sabotage: drop held `planvar` plans between rounds batches. Not in `spec()`.
+    pub planvar_sabotage_drop_held: bool,
+    /// Test sabotage: keep racing after every `planvar` new line has dropped. Not in `spec()`.
+    pub planrace_sabotage_keep_going: bool,
+    /// Test sabotage: job path ignores `roundeps` (native still stops). Not in `spec()`.
+    pub roundeps_sabotage_ignore: bool,
+    /// Test sabotage: job end-stage uses race world numbers instead of `END_WORLD+w`.
+    pub end_sabotage_race_worlds: bool,
+    /// Test sabotage: job end-stage leaves `endsys` out of the gap formula.
+    pub end_sabotage_ignore_sys: bool,
+    /// Test sabotage: ignore `END_DEEP` so kill-aware games play as ordinary ones.
+    pub end_sabotage_ignore_deep: bool,
+    /// Test sabotage: the kill check always answers "no". Not in `spec()`.
+    pub okcheck_sabotage_never: bool,
+    /// `roundline=1`: the quick bot of the rounds follows its own line (one search until a card is drawn).
+    pub roundline: bool,
+    /// Set on the quick bot by `roundline=1`. Not in `spec()`.
+    pub keep_line: bool,
     /// Keep the chosen world's PV without a full explain record. Not in `spec()`.
     pub capture_line: bool,
     /// Chosen candidate's search line when [`capture_line`] ran.
@@ -1500,6 +1892,22 @@ pub struct H0 {
     pub rounds_sabotage_look_worlds: bool,
     /// Test sabotage: continuation value from the last search instead of the net.
     pub rounds_sabotage_search_value: bool,
+    /// Test sabotage: `roundown` `u` from the bot's view instead of the opponent's.
+    pub rounds_sabotage_own_view: bool,
+    /// Test sabotage: `roundown` uses `+u` instead of `-u`.
+    pub rounds_sabotage_own_sign: bool,
+    /// Test sabotage: apply the `roundown` mix to won/lost/drawn games too.
+    pub rounds_sabotage_mix_won: bool,
+    /// Test sabotage: take the worse of the two `planadapt` ends. Not in `spec()`.
+    pub planadapt_sabotage_worse: bool,
+    /// Test sabotage: mix the plan index into the `planadapt` quick-bot seed. Not in `spec()`.
+    pub planadapt_sabotage_mix_plan: bool,
+    /// Test sabotage: leave `planadapt` off in the rounds stage. Not in `spec()`.
+    pub planadapt_sabotage_skip_rounds: bool,
+    /// Test sabotage: `planadapt=2` does not split after chance. Not in `spec()`.
+    pub planadapt_sabotage_no_chance: bool,
+    /// Test sabotage: keep the old line after a draw (`roundline`). Not in `spec()`.
+    pub roundline_sabotage_keep_after_draw: bool,
     /// In-flight own-turn plan (`plans>0` only; not in `spec()`).
     pub(crate) plans_runtime: job::plans::PlansRuntime,
     /// Lost-rerank decided this call: skip the look and drop the plan.
@@ -1517,6 +1925,17 @@ pub struct H0 {
     /// Test sabotage: scan for a matching view key by advancing `step_ix`, so a
     /// miss empties the remaining plan instead of carrying it. Not in `spec()`.
     pub plans_sabotage_eat_unmatched: bool,
+    /// Policy network (`pnet=`). Turns on the drawn-turn search.
+    pub pnet: Option<Arc<super::pnet::PolicyNet>>,
+    /// Spec path compared by `h0_fields_eq` and printed by `spec()`.
+    pub pnet_path: Option<String>,
+    /// Turns drawn (`pk=`; default 24).
+    pub pk: u32,
+    /// Softmax temperature (`ptemp=`; default 1).
+    pub ptemp: f32,
+    /// Context card of the last play / evolve / engage / fuse this own turn.
+    /// Reset at the start of [`play_quick_turn`]. Not in `spec()`.
+    pub pnet_last: u32,
 }
 
 impl Default for H0 {
@@ -1552,6 +1971,7 @@ impl Default for H0 {
             omacro: false,
             olsolve: 0,
             tkill: 0,
+            tknear: 0,
             tkroll: 0,
             hbcheck: 0,
             hbk: 0,
@@ -1620,13 +2040,75 @@ impl Default for H0 {
             roundin: job::rounds::DEFAULT_ROUNDIN,
             roundshare: job::rounds::DEFAULT_ROUNDSHARE,
             roundn0: job::rounds::DEFAULT_ROUNDN0,
+            roundk: job::rounds::DEFAULT_ROUNDK,
+            rounddrop: job::rounds::DEFAULT_ROUNDDROP,
+            roundeps: job::rounds::DEFAULT_ROUNDEPS,
+            roundsd: job::rounds::DEFAULT_ROUNDSD,
+            roundgrow: false,
+            roundown: 0.0,
+            roundavg_from: 0,
+            roundavg_to: 0,
+            okcheck: 0,
+            oknodes: job::rounds::DEFAULT_OKNODES,
+            oknear: job::rounds::DEFAULT_OKNEAR,
+            endw: job::roundend::DEFAULT_ENDW,
+            endp: job::roundend::DEFAULT_ENDP,
+            endcost: job::roundend::DEFAULT_ENDCOST,
+            endsys: job::roundend::DEFAULT_ENDSYS,
+            endabs: 0.0,
+            endscreen: 0,
+            endscreenn: job::roundend::DEFAULT_ENDSCREENN,
+            endearly: 0,
+            endsd: job::roundend::DEFAULT_ENDSD,
+            endnodes: job::roundend::DEFAULT_ENDNODES,
+            endpk: 0,
+            endcap: job::roundend::DEFAULT_ENDCAP,
             roundbot_path: None,
             roundbot: None,
+            finbot_path: None,
+            finbot: None,
+            planadapt: false,
+            planadapt_chance: false,
+            planfirst: false,
+            planbonus: false,
+            planpol: 0,
+            planpoln: 6,
+            planpolk: 32,
+            lostrace: false,
+            trim: false,
+            rsync: false,
+            psync: 0,
+            planvar: 0,
+            planvarof: 1,
+            planvarp: 24,
+            planvarin: 12.0,
+            planrace: false,
+            vardraw: false,
+            drawfirst: false,
+            planbot_path: None,
+            planbot: None,
+            planvar_sabotage_drop_held: false,
+            planrace_sabotage_keep_going: false,
+            roundeps_sabotage_ignore: false,
+            end_sabotage_race_worlds: false,
+            end_sabotage_ignore_sys: false,
+            end_sabotage_ignore_deep: false,
+            okcheck_sabotage_never: false,
+            roundline: false,
+            keep_line: false,
             capture_line: false,
             last_line: None,
             rounds_sabotage_mix_plan: false,
             rounds_sabotage_look_worlds: false,
             rounds_sabotage_search_value: false,
+            rounds_sabotage_own_view: false,
+            rounds_sabotage_own_sign: false,
+            rounds_sabotage_mix_won: false,
+            planadapt_sabotage_worse: false,
+            planadapt_sabotage_mix_plan: false,
+            planadapt_sabotage_skip_rounds: false,
+            planadapt_sabotage_no_chance: false,
+            roundline_sabotage_keep_after_draw: false,
             plans_runtime: job::plans::PlansRuntime::default(),
             plans_block_look: false,
             plans_sabotage_ignore_view_key: false,
@@ -1635,6 +2117,11 @@ impl Default for H0 {
             plans_sabotage_illegal_ends: false,
             plans_sabotage_same_hand: false,
             plans_sabotage_eat_unmatched: false,
+            pnet: None,
+            pnet_path: None,
+            pk: 24,
+            ptemp: 1.0,
+            pnet_last: 0,
         }
     }
 }
@@ -1675,6 +2162,44 @@ impl H0 {
 
     fn k(&self) -> u32 {
         self.determinizations.max(1)
+    }
+
+    /// Keep per-candidate PVs: `plans>0` (today), or the quick bot's `roundline` line.
+    /// `plans>0` short-circuits so the default path does no extra work.
+    #[inline]
+    pub(crate) fn keep_world_plans(&self) -> bool {
+        self.plans > 0 || (self.capture_line && self.keep_line)
+    }
+
+    /// Nested quick bot's `keep_line`. Integration tests cannot see `roundbot`.
+    #[doc(hidden)]
+    pub fn nested_keep_line(&self) -> bool {
+        self.roundbot.as_ref().is_some_and(|q| q.keep_line)
+    }
+
+    /// Take the nested quick bot. Integration tests cannot see `roundbot`.
+    #[doc(hidden)]
+    pub fn take_nested_roundbot(&mut self) -> Option<H0> {
+        self.roundbot.take().map(|b| *b)
+    }
+
+    /// Attach a policy net loaded from JSON (no filesystem). Wasm cannot
+    /// pass a path; this sets the parent and, when `nested`, the `planbot`
+    /// / `roundbot`. Those fields stay crate-private.
+    #[doc(hidden)]
+    pub fn inject_pnet(&mut self, net: Arc<super::pnet::PolicyNet>, nested: bool) {
+        self.pnet = Some(net.clone());
+        self.pnet_path = Some("<json>".into());
+        if nested {
+            if let Some(bot) = self.planbot.as_mut() {
+                bot.pnet = Some(net.clone());
+                bot.pnet_path = Some("<json>".into());
+            }
+            if let Some(bot) = self.roundbot.as_mut() {
+                bot.pnet = Some(net);
+                bot.pnet_path = Some("<json>".into());
+            }
+        }
     }
 
     fn evaluator<'a>(&'a self, db: &'a CardDb, root_vocab: &'a [CardId]) -> Evaluator<'a> {
@@ -1752,6 +2277,43 @@ impl H0 {
                 self.endpts_lists = None;
             }
         }
+    }
+
+    /// Finished-turn score for a `pnet` walk: win/loss infinity, else static + own mix (`v = 0`).
+    pub(crate) fn pnet_turn_value(
+        &self,
+        db: &CardDb,
+        origin: &State,
+        state: &State,
+        me: PlayerId,
+    ) -> f32 {
+        if let Some(w) = state.winner {
+            return if w == me {
+                f32::INFINITY
+            } else {
+                f32::NEG_INFINITY
+            };
+        }
+        let Some(table) = self.endpts.as_ref() else {
+            return 0.0;
+        };
+        let root_vocab = self.root_vocab(origin);
+        let eval = self.evaluator(db, &root_vocab);
+        let p = eval.mix_phase(state, me);
+        let need_s = table.has_mix() && table.mix_needs_static(p);
+        let need_u = table.mix_own(p) != 0.0;
+        let (s, u) = eval.mix_static_and_own(state, me, need_s, need_u);
+        let pts = match self.endpts_lists.as_ref() {
+            Some(lists) => table.points_with_lists(db, state, me, self.endpts_opts, lists),
+            None => table.points_opts(db, state, me, self.endpts_opts),
+        };
+        let base = if self.endpts_use_base {
+            self.endpts_base
+        } else {
+            0.0
+        };
+        let mixed = table.mix_line(p, 0.0, s, u, pts - base);
+        clamp_open_wv(mixed as f32, self.wv)
     }
 
     /// Direct `opponent_value` / outside calls: do not subtract a decision base.
@@ -1859,7 +2421,7 @@ impl H0 {
         }
     }
 
-    fn turn_stable_worlds(&self) -> bool {
+    pub(crate) fn turn_stable_worlds(&self) -> bool {
         self.wseed == Wseed::Turn || self.wbase.is_some()
     }
 
@@ -1920,7 +2482,7 @@ impl H0 {
         })
     }
 
-    fn root_world_seeds(
+    pub(crate) fn root_world_seeds(
         &mut self,
         state: &State,
         me: PlayerId,
@@ -2150,6 +2712,9 @@ impl Policy for H0 {
         legal: &[Action],
         rng: &mut Xoshiro256ss,
     ) -> usize {
+        if self.pnet.is_some() && self.plans == 0 {
+            return psearch::choose(self, db, state, legal, rng);
+        }
         self::job::choose_sync(self, db, state, legal, rng)
     }
 
@@ -2162,11 +2727,14 @@ impl Policy for H0 {
     }
 }
 
+#[path = "psearch.rs"]
+mod psearch;
+
 #[path = "job.rs"]
 pub mod job;
 
 impl H0 {
-    fn choose_mulligan(
+    pub(crate) fn choose_mulligan(
         &mut self,
         db: &CardDb,
         state: &State,
@@ -2446,7 +3014,7 @@ fn mulligan_leaf(
     chosen
 }
 
-fn useful_action(state: &State, me: PlayerId, a: &Action, bpp1: u32, bpp2: u32) -> bool {
+pub(crate) fn useful_action(state: &State, me: PlayerId, a: &Action, bpp1: u32, bpp2: u32) -> bool {
     match a {
         // Activate only — never cancel an unspent orb.
         Action::BonusPp => {
@@ -2614,6 +3182,47 @@ struct WorldSearchResult {
     skipped_worlds: u64,
     explain: Vec<Vec<WorldRecord>>,
     plan_pvs: Vec<Option<Vec<Action>>>,
+}
+
+/// Search one dealt world, or draw `pk` turns in it when `pnet` is set on a `plans>`0 bot.
+#[allow(clippy::too_many_arguments)]
+fn search_or_draw_world(
+    h: &H0,
+    db: &CardDb,
+    root: &State,
+    r: usize,
+    world_budget: u32,
+    subset: &[Action],
+    me: PlayerId,
+    eval: Evaluator<'_>,
+    odepth: u32,
+    obeam: usize,
+    recording: bool,
+    keep_plans: bool,
+) -> WorldSearchResult {
+    if h.pnet.is_some() && h.plans > 0 {
+        return psearch::draw_world(h, db, root, r, subset, me);
+    }
+    search_world(
+        db,
+        root,
+        r,
+        world_budget,
+        subset,
+        me,
+        h.depth,
+        h.beam,
+        h.tt,
+        h.info,
+        eval,
+        odepth,
+        obeam,
+        h.fusemacro,
+        h.horizon,
+        h.hres,
+        recording,
+        keep_plans,
+    )
 }
 
 fn fair_world_pair_cap(remaining: u32, pairs_left: usize, nodes_so_far: u32, hard_cap: u32) -> u32 {
@@ -2972,7 +3581,7 @@ fn try_take_kill_parallel(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn try_take_kill(
+pub(crate) fn try_take_kill(
     db: &CardDb,
     roots: &[State],
     legal: &[Action],

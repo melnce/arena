@@ -1,7 +1,7 @@
 //! JSON for `Event` and the full `State`. Engine types are not all `Serialize`.
 
 use arena_engine::card::{CardId, TriggerTag};
-use arena_engine::event::{Event, EventTarget, ZoneLabel};
+use arena_engine::event::{Event, EventTarget, Fighter, ZoneLabel};
 use arena_engine::ids::PlayerId;
 use arena_engine::state::{
     BoundRef, CardInstance, ChoiceNode, CrestInstance, DestroyedRecord, LeaderMod, PendingKind,
@@ -29,6 +29,9 @@ fn event_json(event: &Event) -> Value {
         Event::Draw { player, card } => {
             json!({"draw": {"player": pl(*player), "card": card.as_str()}})
         }
+        Event::Burn { player, card } => {
+            json!({"burn": {"player": pl(*player), "card": card.as_str()}})
+        }
         Event::Mulligan { player, swapped } => json!({
             "mulligan": {"player": pl(*player), "swapped": ids(swapped)}
         }),
@@ -39,6 +42,9 @@ fn event_json(event: &Event) -> Value {
             "summon": {"player": pl(*player), "card": card.as_str(), "slot": slot.0}
         }),
         Event::Enter { slot } => json!({"enter": {"slot": slot.0}}),
+        Event::Combat { attacker, defender } => json!({
+            "combat": {"attacker": fighter(attacker), "defender": defender.as_ref().map(fighter)}
+        }),
         Event::Damage {
             target,
             amount,
@@ -197,21 +203,35 @@ fn instance_json(c: &CardInstance) -> Value {
         "tribes": c.statics.tribes,
         "once_used": c.once_used,
     });
+    if c.sequence_index > 0 {
+        v["sequence_index"] = json!(c.sequence_index);
+    }
     if c.is_clue() || c.clue_count > 0 {
         v["clue_count"] = json!(c.clue_count);
+    }
+    // Only on a card that has them: several attacks per turn, and a limit on a single hit.
+    if let Some(n) = c.traits.attacks_per_turn.filter(|n| *n > 1) {
+        v["attacks_per_turn"] = json!(n);
+    }
+    if let Some(n) = c.traits.damage_cap {
+        v["damage_cap"] = json!(n);
     }
     v
 }
 
 fn crest_json(c: &CrestInstance) -> Value {
-    json!({
+    let mut v = json!({
         "id": c.id,
         "countdown": c.countdown,
         "faith": c.faith,
         "once_used": c.once_used,
         "granted_order": c.granted_order,
         "granted": c.granted,
-    })
+    });
+    if c.sequence_index > 0 {
+        v["sequence_index"] = json!(c.sequence_index);
+    }
+    v
 }
 
 fn leader_mod(m: &LeaderMod) -> Value {
@@ -404,6 +424,10 @@ fn play_form(form: &PlayForm) -> Value {
     }
 }
 
+fn fighter(f: &Fighter) -> Value {
+    json!({"player": pl(f.player), "slot": f.slot.0, "attack": f.attack, "defense": f.defense})
+}
+
 fn event_target(t: &EventTarget) -> Value {
     match *t {
         EventTarget::Leader(p) => json!({"leader": pl(p)}),
@@ -441,4 +465,31 @@ fn pl(p: PlayerId) -> &'static str {
 
 fn ids(list: &[CardId]) -> Vec<String> {
     list.iter().map(|c| c.as_str()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exported(id: &str) -> Value {
+        let card = crate::bundle::card_db()
+            .card(CardId::parse(id).expect(id))
+            .expect(id);
+        instance_json(&CardInstance::from_card(card, 1))
+    }
+
+    #[test]
+    fn attacks_per_turn_and_damage_cap_only_on_cards_that_have_them() {
+        let beltezore = exported("10924120");
+        assert_eq!(beltezore["attacks_per_turn"], 3);
+        assert!(beltezore.get("damage_cap").is_none());
+
+        let katalina = exported("10401110");
+        assert_eq!(katalina["damage_cap"], 3);
+        assert!(katalina.get("attacks_per_turn").is_none());
+
+        let ghost = exported("90051130");
+        assert!(ghost.get("attacks_per_turn").is_none());
+        assert!(ghost.get("damage_cap").is_none());
+    }
 }

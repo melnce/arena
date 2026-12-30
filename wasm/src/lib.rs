@@ -5,6 +5,15 @@
 
 use wasm_bindgen::prelude::*;
 
+#[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
+compile_error!("fastalloc requires a single-threaded WASM build (no target_feature = \"atomics\")");
+
+#[cfg(any(target_arch = "wasm32", test))]
+mod fastalloc;
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static ALLOC: fastalloc::FastAlloc = fastalloc::FastAlloc::new();
+
 mod bestof;
 mod bundle;
 mod inner;
@@ -22,17 +31,28 @@ pub struct Game {
 #[wasm_bindgen]
 impl Game {
     /// `seed` is a JS number, bigint, or decimal string.
+    /// `boundary_deaths` is `"rulebook"` (default) or `"as_recorded"` (E47
+    /// recording switch: turn passes, then 0-defense deaths settle).
     #[wasm_bindgen(constructor)]
     pub fn new(
         seed: JsValue,
         deck_a: String,
         deck_b: String,
         first: String,
+        boundary_deaths: Option<String>,
     ) -> Result<Game, JsValue> {
         let seed = seed_from_js(&seed)?;
-        GameInner::new(seed, &deck_a, &deck_b, &first)
-            .map(|inner| Game { inner })
-            .map_err(JsValue::from)
+        let inner = match boundary_deaths.as_deref() {
+            None | Some("") | Some("rulebook") => GameInner::new(seed, &deck_a, &deck_b, &first),
+            other => GameInner::with_opts(seed, &deck_a, &deck_b, &first, other),
+        };
+        inner.map(|inner| Game { inner }).map_err(JsValue::from)
+    }
+
+    /// `"rulebook"` or `"as_recorded"` — turn-boundary death order for this game.
+    #[wasm_bindgen(js_name = boundaryDeaths)]
+    pub fn boundary_deaths(&self) -> String {
+        self.inner.boundary_deaths().to_string()
     }
 
     pub fn legal(&self) -> Result<String, JsValue> {
@@ -107,6 +127,60 @@ impl Game {
         self.inner.bot_action(&policy, seed).map_err(JsValue::from)
     }
 
+    /// Value-net evaluation from a JSON model (current position, acting seat).
+    #[wasm_bindgen(js_name = valueFromJson)]
+    pub fn value_from_json(&self, model_json: String) -> Result<f32, JsValue> {
+        self.inner
+            .value_from_json(&model_json)
+            .map_err(JsValue::from)
+    }
+
+    /// Policy-network logits from a JSON model (one number per engine legal).
+    #[wasm_bindgen(js_name = policyLogitsFromJson)]
+    pub fn policy_logits_from_json(
+        &self,
+        model_json: String,
+        last: u32,
+    ) -> Result<Vec<f32>, JsValue> {
+        self.inner
+            .policy_logits(&model_json, last)
+            .map_err(JsValue::from)
+    }
+
+    /// `pnet=` choose with a JSON model. Same seed as native `H0::choose`.
+    #[wasm_bindgen(js_name = pnetChoose)]
+    pub fn pnet_choose(
+        &self,
+        model_json: String,
+        pk: u32,
+        seed: JsValue,
+    ) -> Result<String, JsValue> {
+        let seed = seed_from_js(&seed)?;
+        self.inner
+            .pnet_choose(&model_json, pk, seed)
+            .map_err(JsValue::from)
+    }
+
+    /// Inject a JSON model into an h0 spec (no `pnet=` file). Returns `{action, value}`.
+    /// Extra keys stay off the spec so parse does not demand a nested `pnet=` path.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = pnetInjectChoose)]
+    pub fn pnet_inject_choose(
+        &self,
+        model_json: String,
+        spec: String,
+        seed: JsValue,
+        pk: u32,
+        planpol: u32,
+        planpoln: u32,
+        planpolk: u32,
+    ) -> Result<String, JsValue> {
+        let seed = seed_from_js(&seed)?;
+        self.inner
+            .pnet_inject_choose(&model_json, &spec, seed, pk, planpol, planpoln, planpolk)
+            .map_err(JsValue::from)
+    }
+
     /// `HandCardInfo[]` JSON for `player` (`"a"` / `"b"`).
     #[wasm_bindgen(js_name = handInfo)]
     pub fn hand_info(&self, player: String) -> Result<String, JsValue> {
@@ -177,6 +251,23 @@ pub fn bundle_info() -> String {
 #[wasm_bindgen]
 pub fn version() -> String {
     crate::bundle::version().to_string()
+}
+
+/// Seeded tiny policy model (`h=16,e=8,m=12,a=10,o=6`) for tests.
+#[wasm_bindgen(js_name = randomPolicyJson)]
+pub fn random_policy_json_tiny(seed: u32) -> String {
+    arena_engine::random_policy_json(u64::from(seed), 16, 8, 12, 10, 6, 32, 4)
+}
+
+/// Seeded residual encoding-3 model (`hidden`, `n_zones`, `emb_dim`) for stack tests.
+#[wasm_bindgen(js_name = randomResidualJson)]
+pub fn random_residual_json_wasm(seed: u32, hidden: u32, n_zones: u32, emb_dim: u32) -> String {
+    arena_engine::random_residual_json(
+        u64::from(seed),
+        hidden as usize,
+        n_zones as usize,
+        emb_dim as usize,
+    )
 }
 
 /// simd128 vs scalar of `accumulate` (hidden 7/8/32/64/65, lists of 0/1/300).
@@ -273,5 +364,17 @@ mod tests {
         assert_eq!(h1, h2);
         let err = g.bot_action("no-such-policy", 1).unwrap_err();
         assert!(err.contains("unknown policy no-such-policy"), "{err}");
+    }
+
+    #[test]
+    fn as_recorded_boundary_keeps_opening_hash() {
+        let a = read_deck("basic-forest.json");
+        let b = read_deck("basic-rune.json");
+        let live = GameInner::new(1, &a, &b, "a").expect("live");
+        let rec = GameInner::with_opts(1, &a, &b, "a", Some("as_recorded")).expect("rec");
+        assert_eq!(live.hash(), rec.hash());
+        assert_eq!(live.boundary_deaths(), "rulebook");
+        assert_eq!(rec.boundary_deaths(), "as_recorded");
+        assert_eq!(rec.clone().boundary_deaths(), "as_recorded");
     }
 }

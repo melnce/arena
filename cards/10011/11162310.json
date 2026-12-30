@@ -1,0 +1,31 @@
+{
+  "id": "11162310",
+  "name": "Punishment from Above",
+  "kind": "spell",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 2,
+  "text": "Destroy a random follower with the highest attack.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Destroy a random follower with the highest attack.",
+      "effects": [
+        {
+          "printed": "Destroy a random follower with the highest attack.",
+          "op": "destroy",
+          "select": {
+            "pick": "highest",
+            "side": "any",
+            "zone": "field",
+            "kind": "follower",
+            "orderBy": "attack"
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

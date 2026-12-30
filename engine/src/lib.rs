@@ -47,7 +47,8 @@ pub use encode::{
 };
 pub use error::{Illegal, LoadError, OraclePickNotLegal, ReplayError, Unsupported};
 pub use hand::{
-    builtin_hand, load_hand, pp_column, HandDeal, HandOpts, HandTable, BUILTIN_HAND_NAME,
+    builtin_hand, builtin_hand_v2, load_hand, pp_column, HandDeal, HandOpts, HandTable,
+    BUILTIN_HAND_NAME, BUILTIN_HAND_V2_NAME,
 };
 pub use ids::{AttackTarget, First, PlayerId, Slot};
 pub use info::{
@@ -66,48 +67,76 @@ pub use policy::{accumulate_hidden, accumulate_hidden_avx, accumulate_hidden_sca
 pub use policy::{
     action_plays_calge, action_plays_depths, action_plays_maker, action_plays_printed_one,
     action_plays_thestae, board_kills, builtin_endpts, builtin_endpts_quick,
-    builtin_endpts_quick_v2, builtin_endpts_v2, builtin_endpts_v3, builtin_mullcards,
-    builtin_mullcards_v2, builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order,
-    builtin_order_by_name, builtin_order_v59, builtin_own_v1, builtin_own_v2, builtin_quick,
-    builtin_quick_v2, builtin_value_v106, builtin_value_v107, by_name, cevo_applies,
+    builtin_endpts_quick_v6, builtin_endpts_v2, builtin_endpts_v7, builtin_finish_v1,
+    builtin_mullcards, builtin_mullcards_v4, builtin_mulligan, builtin_net, builtin_net_by_name,
+    builtin_order, builtin_order_by_name, builtin_order_v59, builtin_order_v60, builtin_own_v1,
+    builtin_own_v6, builtin_policy_v3, builtin_quick, builtin_quick_v2, builtin_quick_v3,
+    builtin_quick_v4, builtin_quick_v5, builtin_quick_v6, builtin_quick_v7, builtin_quick_v8,
+    builtin_quick_v9, builtin_value_v106, builtin_value_v112, by_name, cevo_applies,
     combo3_applies, corder_applies, danger, deck_fingerprint_counts, deck_fingerprint_player,
     depths_applies, depthsgo_applies, endpts_phase, endpts_report, faith, filter_cand_xrules,
     filter_cand_xrules_drops, fingerprint_starting, fuse_is_noop, keep1_applies, kill_det,
     kill_det_skip, kill_roll, kill_roll_skip, load_endpts, load_mullcards, mix_combine,
     mulligan_seat, names, numbers as endpts_numbers, opp_board_attack, own_face_attack,
     own_turn as endpts_own_turn, phase_from_t, pp4_applies, score_hand, shymmevo_applies,
-    thestae1_applies, world, world_skip, AnyPolicy, CandidateRecord, CardNeeds, ChoosePath,
-    DeckMulligan, EndptsOpts, EndptsReport, EndptsTable, ExplainRecord, FirstLegal, H0Job, JobStep,
-    KillDetOutcome, KillRollOutcome, MullCardsDeck, MullCardsTable, MullCardsTerms, MullMode,
-    MulliganTable, NeedsTable, NetArch, Policy, PvEnd, PvLeaf, Random, Recorder, Sample,
-    SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome, WorldRecord, XRules, XRulesDrops,
-    ADVENT, BEWITCHING, BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME,
-    BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V3_NAME,
-    BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V2_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME,
-    BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V2_NAME,
-    BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME, BUILTIN_QUICK_V2_SPEC,
-    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V107_NAME, CALGE, CRYSTALSPAWN, DEPTHS, H0,
-    NUMBER_NAMES, SHYMM, SHYMM_CREST, THESTAE, THESTAE_CREST,
+    thestae1_applies, world, world_skip, ActionRow, AnyPolicy, CandidateRecord, CardNeeds,
+    ChoosePath, DeckMulligan, DrawnExplain, EndptsOpts, EndptsReport, EndptsTable, ExplainRecord,
+    FirstLegal, H0Job, JobStep, KillDetOutcome, KillRollOutcome, MullCardsDeck, MullCardsTable,
+    MullCardsTerms, MullMode, MulliganTable, NeedsTable, NetArch, Policy, PolicyNet, PvEnd, PvLeaf,
+    Random, Recorder, Sample, SkippedAmount, ValueNet, ValueVersion, Weights, WorldOutcome,
+    WorldRecord, XRules, XRulesDrops, ADVENT, BEWITCHING, BUILTIN_ENDPTS_NAME,
+    BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V6_NAME, BUILTIN_ENDPTS_V2_NAME,
+    BUILTIN_ENDPTS_V7_NAME, BUILTIN_FINISH_V1_NAME, BUILTIN_FINISH_V1_SPEC, BUILTIN_MULLCARDS_NAME,
+    BUILTIN_MULLCARDS_V4_NAME, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME,
+    BUILTIN_ORDER_V59_NAME, BUILTIN_ORDER_V60_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V6_NAME,
+    BUILTIN_POLICY_V3_NAME, BUILTIN_QUICK_NAME, BUILTIN_QUICK_SPEC, BUILTIN_QUICK_V2_NAME,
+    BUILTIN_QUICK_V2_SPEC, BUILTIN_QUICK_V3_NAME, BUILTIN_QUICK_V3_SPEC, BUILTIN_QUICK_V4_NAME,
+    BUILTIN_QUICK_V4_SPEC, BUILTIN_QUICK_V5_NAME, BUILTIN_QUICK_V5_SPEC, BUILTIN_QUICK_V6_NAME,
+    BUILTIN_QUICK_V6_SPEC, BUILTIN_QUICK_V7_NAME, BUILTIN_QUICK_V7_SPEC, BUILTIN_QUICK_V8_NAME,
+    BUILTIN_QUICK_V8_SPEC, BUILTIN_QUICK_V9_NAME, BUILTIN_QUICK_V9_SPEC, BUILTIN_VALUE_V106_NAME,
+    BUILTIN_VALUE_V112_NAME, CALGE, CRYSTALSPAWN, DEPTHS, H0, NUMBER_NAMES, SHYMM, SHYMM_CREST,
+    THESTAE, THESTAE_CREST,
 };
 pub use policy::{
-    apply_plan, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active, continuation_value,
-    deal_plan_world, deal_round_world, decode_engine_action, encode_engine_action, follow_index,
-    judge_deal_seed, judge_end_value_at, judge_plan_end, judge_plan_reduce, judge_plan_terminal,
-    judge_plan_world, judge_world_seed, mix_seed, own_part, own_turn_bot_decision, parse_h0_policy,
-    plan_base_from_spec, plan_deal_base, plan_end_value, plan_seed_from_decision_seed,
+    apply_plan, apply_plan_adapt, bot_plan_view_eq, bot_plan_view_key, bot_turn_still_active,
+    continuation_end_game, continuation_value, continuation_value_end, deal_plan_world,
+    deal_round_world, decode_engine_action, encode_engine_action, follow_index, judge_deal_seed,
+    judge_end_value_at, judge_plan_end, judge_plan_reduce, judge_plan_terminal, judge_plan_world,
+    judge_world_seed, local_plan_lines, mix_seed, own_part, own_turn_bot_decision, own_word,
+    pack_end, parse_h0_policy, plan_base_from_spec, plan_deal_base, plan_end_value,
+    plan_legal_in_world0, plan_seed_from_decision_seed, planadapt_seed, planadapt_split,
     plans_look_world, play_quick_turn, refuse_bestof, rollout_continues, rollout_decision_seed,
-    rollout_search_base, rollout_spec, rounds_look_world, strip_bestof_keys, BestofCounters,
-    BestofHost, BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain, PlansHost,
-    PlansHostOutcome, RoundsExplain, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
+    rollout_search_base, rollout_spec, rounds_look_world, score_continuation, score_half_turn,
+    strip_bestof_keys, take_count_look_adapted_calls, unpack_end, BestofCounters, BestofHost,
+    BestofOutcome, PlanCandExplain, PlanPair, PlanTask, PlansExplain, PlansHost, PlansHostOutcome,
+    RoundsEndExplain, RoundsExplain, END_DEEP, END_WORLD, JUDGE_DEAL_SEED_SALT, KILL_WORLD,
+    PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT, ROLLOUT_SEED_BUMP, ROUND_CLIP,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use policy::{
-    builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73,
-    builtin_value_v75, builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89,
-    builtin_value_v92, builtin_value_v97, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    builtin_endpts_quick_v2, builtin_endpts_quick_v3, builtin_endpts_quick_v4,
+    builtin_endpts_quick_v5, builtin_endpts_v3, builtin_endpts_v4, builtin_endpts_v5,
+    builtin_endpts_v6, builtin_mullcards_v2, builtin_mullcards_v3, builtin_own_v2, builtin_own_v3,
+    builtin_own_v4, builtin_own_v5, builtin_policy, builtin_policy_v2, builtin_value_v107,
+    builtin_value_v108, builtin_value_v110, builtin_value_v111, builtin_value_v64,
+    builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73, builtin_value_v75,
+    builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89, builtin_value_v92,
+    builtin_value_v97, BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME,
+    BUILTIN_ENDPTS_QUICK_V4_NAME, BUILTIN_ENDPTS_QUICK_V5_NAME, BUILTIN_ENDPTS_V3_NAME,
+    BUILTIN_ENDPTS_V4_NAME, BUILTIN_ENDPTS_V5_NAME, BUILTIN_ENDPTS_V6_NAME,
+    BUILTIN_MULLCARDS_V2_NAME, BUILTIN_MULLCARDS_V3_NAME, BUILTIN_OWN_V2_NAME, BUILTIN_OWN_V3_NAME,
+    BUILTIN_OWN_V4_NAME, BUILTIN_OWN_V5_NAME, BUILTIN_POLICY_NAME, BUILTIN_POLICY_V2_NAME,
+    BUILTIN_VALUE_V107_NAME, BUILTIN_VALUE_V108_NAME, BUILTIN_VALUE_V110_NAME,
+    BUILTIN_VALUE_V111_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
+};
+#[doc(hidden)]
+pub use policy::{
+    encode_f16_array, encoding3_zones, encoding3_zones_with_board_strides,
+    encoding3_zones_with_hand_boosts, random_policy_json, random_policy_json_with_hand_boosts,
+    random_policy_json_with_vocab, random_policy_json_with_zones, random_residual_json,
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
@@ -121,8 +150,9 @@ pub use state::{
 pub use support::m1_unsupported_list;
 pub use trace::{
     json_eq_first_diff, legal_divergence_parts, neutral_json, picks_from_trace_rng,
-    replay_compare_legal, replay_state_diff, sort_json, ActionLine, NeutralAction,
-    OpeningHandsJson, Pick, PickChose, PickWhat, TraceHeader,
+    replay_compare_legal, replay_state_diff, sort_json, ActionLine, AttackTargetJson,
+    ChooseOptionJson, LeaderWord, NeutralAction, OpeningHandsJson, Pick, PickChose, PickWhat,
+    TraceHeader,
 };
 
 /// Re-export used by bins that only need to list legal actions as NeutralAction.

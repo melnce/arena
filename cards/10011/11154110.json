@@ -1,0 +1,86 @@
+{
+  "id": "11154110",
+  "name": "Vania, Moonlit Princess",
+  "kind": "follower",
+  "class": "abysscraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 5,
+  "attack": 4,
+  "defense": 4,
+  "text": "Fanfare: Gain Crest: Vania, Moonlit Princess. Deal 1 damage to both leaders.\n\nEvolve: Do this 1 time: \"Deal 1 damage to both leaders.\"\nSuper-Evolve: Do it 2 times instead.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Gain Crest: Vania, Moonlit Princess. Deal 1 damage to both leaders.",
+      "effects": [
+        {
+          "printed": "Gain Crest: Vania, Moonlit Princess.",
+          "op": "crest",
+          "gain": "crest:11154110",
+          "player": "self"
+        },
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "any",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1,
+          "printed": "Deal 1 damage to both leaders."
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Do this 1 time: \"Deal 1 damage to both leaders.\"",
+      "effects": [
+        {
+          "printed": "Do this 1 time: \"Deal 1 damage to both leaders.\"",
+          "op": "repeat",
+          "times": 1,
+          "effects": [
+            {
+              "op": "damage",
+              "select": {
+                "pick": "all",
+                "side": "any",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Do it 2 times instead.",
+      "effects": [
+        {
+          "printed": "Do it 2 times instead.",
+          "op": "repeat",
+          "times": 2,
+          "effects": [
+            {
+              "op": "damage",
+              "select": {
+                "pick": "all",
+                "side": "any",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "replaces": "evolve"
+    }
+  ]
+}

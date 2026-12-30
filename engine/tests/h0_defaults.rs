@@ -139,6 +139,23 @@
 //! | table | seed | deck | main → branch | n | note |
 //! |-------|------|------|---------------|---|------|
 //! | `V2_DEFAULT_FINGERPRINTS` | 97 | meta-haven-kukishiro | `0x4836411694e56361` → `0xfa56af64fca7aacd` | 17 | `h0:mull=v1,net=v2`. Branch B `play` `10624120` (Faith: Yidmetra); main B `end_turn`. Seat-B search worlds see spell play-reaction order on A's turns. |
+//!
+//! ## Turn-boundary deaths (E47, `main` → this branch)
+//!
+//! Proof: `with_boundary_deaths_as_recorded(load_db())` restores the `main` pin;
+//! lockstep of the as-recorded action list finds an `end_turn` whose event lists
+//! disagree on where a `Destroy` stands relative to `TurnStart` / `Draw`.
+//! `as_recorded_boundary_restores_moved_fingerprints` holds both rows.
+//!
+//! | table | seed | deck | main → branch | n | note |
+//! |-------|------|------|---------------|---|------|
+//! | `LEGACY_FINGERPRINTS` | 41 | meta-dragon-ramp | `0x3d7f2f1b9db599cc` → `0x721cc19d5ab8b34a` | 86 | A's `end_turn`; live Destroys Zeta & Bea `10424110` and Sharp-Eared Operative `10722110` before `TurnStart`; rec after the turn `Draw`. Rec pin restored. |
+//! | `V1_DEFAULT_FINGERPRINTS` | 67 | meta-haven-amulet | `0xb1abe142aa179c09` → `0x961b9ccfe9a6bf8f` | 85 | B's `end_turn`; live Destroys Knellclaw Lieutenant `10723110` and Yidmetra `10624120` before the turn-start `Draw`; rec `Draw` then `Destroy`. Rec pin restored. |
+//!
+//! ## Rules review of 2026-12-24 (E48 to E53, no pin moves)
+//!
+//! From here on these tests load `load_pinned_rules_db()`: the rules from before the
+//! review, with E47. The pins check the search and stay as they are when a rule changes.
 
 use arena_engine::{
     apply, hash, legal_actions, new_game, play_game, policy_rng, to_neutral, trace::fnv1a64,
@@ -298,7 +315,7 @@ const V1_DEFAULT_FINGERPRINTS: [u64; 8] = [
     0x0c5e_00eb_14bd_ce85,
     0xa024_135f_cf64_4006,
     0x7099_b9ba_b571_926b,
-    0xb1ab_e142_aa17_9c09,
+    0x961b_9ccf_e9a6_bf8f,
     0x1aab_6bac_aa68_cfb1,
     0xb971_6918_b6f7_e319,
 ];
@@ -309,7 +326,7 @@ const LEGACY_FINGERPRINTS: [u64; 8] = [
     0x8a3c_ed65_9428_71b4,
     0x5fe8_8bb6_8e5d_65fc,
     0x0c5e_00eb_14bd_ce85,
-    0x3d7f_2f1b_9db5_99cc,
+    0x721c_c19d_5ab8_b34a,
     0x7099_b9ba_b571_926b,
     0x6af1_5e55_60a1_0a58,
     0x4e0f_0345_4ca1_2711,
@@ -320,7 +337,7 @@ const LEGACY_FINGERPRINTS: [u64; 8] = [
 #[test]
 #[ignore]
 fn dump_gate_hashes() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     let seeds: Vec<u64> = std::env::var("H0_DUMP_SEEDS")
@@ -407,7 +424,7 @@ fn pending_summary(state: &arena_engine::State) -> String {
 #[test]
 #[ignore]
 fn dump_gate_explain_at() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| with_v2_net("h0"));
     let seed: u64 = std::env::var("H0_DUMP_SEEDS")
@@ -510,7 +527,7 @@ fn dump_gate_explain_at() {
 #[test]
 #[ignore]
 fn dump_gate_legal_at() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     let seed: u64 = std::env::var("H0_DUMP_SEEDS")
@@ -588,7 +605,7 @@ fn dump_gate_legal_at() {
 #[test]
 #[ignore]
 fn dump_gate_actions() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     let seeds: Vec<u64> = std::env::var("H0_DUMP_SEEDS")
@@ -643,7 +660,7 @@ fn dump_gate_actions() {
 #[test]
 #[ignore]
 fn dump_trace_for_diff() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let cases = [
         ("h0", 97u64, "meta-haven-kukishiro"),
         ("h0:mull=rule,info=fair", 67, "meta-haven-amulet"),
@@ -663,7 +680,7 @@ fn dump_trace_for_diff() {
 #[test]
 #[ignore]
 fn trace_bonus_pp_divergence_cases() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let cases = [
         ("h0", 97u64, "meta-haven-kukishiro"),
         ("h0:mull=rule,info=fair", 67, "meta-haven-amulet"),
@@ -718,7 +735,7 @@ fn trace_bonus_pp_divergence_cases() {
 #[test]
 #[ignore]
 fn print_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let spec = std::env::var("H0_SPEC").unwrap_or_else(|_| "h0".into());
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
@@ -731,7 +748,7 @@ fn print_default_fingerprints() {
 #[test]
 #[ignore]
 fn print_legacy_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
         let deck = load_meta_deck(&stems[i]);
@@ -743,7 +760,7 @@ fn print_legacy_fingerprints() {
 #[test]
 #[ignore]
 fn print_v1_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v1 = h0_linear_v1_path();
     let spec = format!("h0:net={v1}");
@@ -757,7 +774,7 @@ fn print_v1_net_fingerprints() {
 #[test]
 #[ignore]
 fn print_v2_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v2 = h0_linear_v2_path();
     let spec = format!("h0:net={v2}");
@@ -771,7 +788,7 @@ fn print_v2_net_fingerprints() {
 #[test]
 #[ignore]
 fn print_v3_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v3 = h0_linear_v3_path();
     let spec = format!("h0:net={v3}");
@@ -785,7 +802,7 @@ fn print_v3_net_fingerprints() {
 #[test]
 #[ignore]
 fn print_v4_net_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v4 = h0_linear_v4_path();
     let spec = format!("h0:net={v4}");
@@ -796,10 +813,147 @@ fn print_v4_net_fingerprints() {
     }
 }
 
+/// Class (b): the two fingerprints that moved under E47. With the recording
+/// switch they match `main`; live matches the re-pinned constants. Lockstep of
+/// the as-recorded action list hits an `end_turn` whose Destroy vs TurnStart /
+/// Draw order differs.
+const PRE_E47_LEGACY_SEED_41: u64 = 0x3d7f_2f1b_9db5_99cc;
+const PRE_E47_V1_SEED_67: u64 = 0xb1ab_e142_aa17_9c09;
+
+#[test]
+#[cfg_attr(debug_assertions, ignore)]
+fn as_recorded_boundary_restores_moved_fingerprints() {
+    let live = load_pinned_rules_db();
+    let rec = with_boundary_deaths_as_recorded(load_db());
+    let stems = meta_deck_stems();
+    let v1 = h0_linear_v1_path();
+    let mull_v1 = repo_root()
+        .join("engine/models/mulligan-v1.json")
+        .display()
+        .to_string();
+
+    let legacy_spec = format!("h0:mull=rule,info=fair,net={v1}");
+    let deck_41 = load_meta_deck(&stems[3]);
+    assert_eq!(
+        action_fingerprint(&rec, &legacy_spec, 41, &deck_41),
+        PRE_E47_LEGACY_SEED_41,
+        "legacy seed=41 rec must restore main"
+    );
+    assert_eq!(
+        action_fingerprint(&live, &legacy_spec, 41, &deck_41),
+        LEGACY_FINGERPRINTS[3],
+        "legacy seed=41 live pin"
+    );
+    let (n, neu, note) = first_fingerprint_event_diff(&rec, &live, &legacy_spec, 41, &deck_41)
+        .expect("legacy seed=41 event diff");
+    assert_eq!(n, 86, "legacy seed=41 first diff n");
+    assert!(
+        neu.contains("end_turn"),
+        "legacy seed=41 first diff must be end_turn: {neu}"
+    );
+    assert!(
+        note.contains("Destroy") && note.contains("TurnStart"),
+        "legacy seed=41 Destroy vs TurnStart: {note}"
+    );
+
+    let v1_spec = format!("h0:mull={mull_v1},net={v1}");
+    let deck_67 = load_meta_deck(&stems[5]);
+    assert_eq!(
+        action_fingerprint(&rec, &v1_spec, 67, &deck_67),
+        PRE_E47_V1_SEED_67,
+        "v1 seed=67 rec must restore main"
+    );
+    assert_eq!(
+        action_fingerprint(&live, &v1_spec, 67, &deck_67),
+        V1_DEFAULT_FINGERPRINTS[5],
+        "v1 seed=67 live pin"
+    );
+    let (n, neu, note) = first_fingerprint_event_diff(&rec, &live, &v1_spec, 67, &deck_67)
+        .expect("v1 seed=67 event diff");
+    assert_eq!(n, 85, "v1 seed=67 first diff n");
+    assert!(
+        neu.contains("end_turn"),
+        "v1 seed=67 first diff must be end_turn: {neu}"
+    );
+    assert!(
+        note.contains("Destroy") && note.contains("Draw"),
+        "v1 seed=67 Destroy vs Draw: {note}"
+    );
+}
+
+fn first_fingerprint_event_diff(
+    db_rec: &CardDb,
+    db_live: &CardDb,
+    spec: &str,
+    seed: u64,
+    deck_a: &[arena_engine::CardId],
+) -> Option<(u32, String, String)> {
+    let deck_b = load_meta_deck("meta-sword-rally");
+    let mut rec = new_game(
+        db_rec,
+        GameConfig {
+            seed,
+            deck_a: deck_a.to_vec(),
+            deck_b: deck_b.clone(),
+            first: First::A,
+            opening_hands: None,
+        },
+    )
+    .expect("new_game rec");
+    let mut live = new_game(
+        db_live,
+        GameConfig {
+            seed,
+            deck_a: deck_a.to_vec(),
+            deck_b,
+            first: First::A,
+            opening_hands: None,
+        },
+    )
+    .expect("new_game live");
+    let mut a = parse_h0(spec);
+    let mut b = parse_h0(spec);
+    let mut rng = policy_rng(seed);
+    let mut n = 0u32;
+    while rec.winner.is_none()
+        && live.winner.is_none()
+        && !matches!(rec.phase, arena_engine::Phase::Terminal)
+        && !matches!(live.phase, arena_engine::Phase::Terminal)
+    {
+        let legal_rec = legal_actions(db_rec, &rec);
+        if legal_rec.is_empty() {
+            break;
+        }
+        let me = arena_engine::acting_player(&rec);
+        let idx = match me {
+            PlayerId::A => a.choose(db_rec, &rec, &legal_rec, &mut rng),
+            PlayerId::B => b.choose(db_rec, &rec, &legal_rec, &mut rng),
+        };
+        let action = legal_rec[idx.min(legal_rec.len().saturating_sub(1))].clone();
+        let neu = serde_json::to_string(&to_neutral(&rec, &action)).unwrap();
+        let rec_ev = apply(db_rec, &mut rec, action.clone()).expect("apply rec");
+        let live_ev = match apply(db_live, &mut live, action.clone()) {
+            Ok(ev) => ev,
+            Err(e) => {
+                return Some((n, neu, format!("live apply failed: {e:?}")));
+            }
+        };
+        if format!("{rec_ev:?}") != format!("{live_ev:?}") {
+            return Some((
+                n,
+                neu,
+                format!("events_rec={rec_ev:?} events_live={live_ev:?}"),
+            ));
+        }
+        n += 1;
+    }
+    None
+}
+
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn default_h0_matches_pinned_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     assert_eq!(stems.len(), 16);
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
@@ -816,7 +970,7 @@ fn default_h0_matches_pinned_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn legacy_spec_matches_pre_flip_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v1 = h0_linear_v1_path();
     let spec = format!("h0:mull=rule,info=fair,net={v1}");
@@ -835,7 +989,7 @@ fn legacy_spec_matches_pre_flip_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn v1_net_matches_pre_v2_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v1 = h0_linear_v1_path();
     let mull = repo_root()
@@ -858,7 +1012,7 @@ fn v1_net_matches_pre_v2_default_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn v3_net_matches_pre_v4_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v3 = h0_linear_v3_path();
     let mull = repo_root()
@@ -881,7 +1035,7 @@ fn v3_net_matches_pre_v4_default_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn v2_net_matches_pre_v3_default_fingerprints() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let v2 = h0_linear_v2_path();
     let mull = repo_root()
@@ -904,7 +1058,7 @@ fn v2_net_matches_pre_v3_default_fingerprints() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn default_matches_explicit_builtin_table_and_open() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let table = repo_root()
         .join("engine/models/mulligan-v3.json")
         .display()
@@ -926,7 +1080,7 @@ fn default_matches_explicit_builtin_table_and_open() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn default_uses_builtin_mulligan_table_on_meta_decks() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     let mut mull_table = 0u64;
     let mut mull_fallback = 0u64;

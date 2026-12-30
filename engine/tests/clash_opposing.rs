@@ -113,8 +113,10 @@ fn evolved_attacker_only_clash_hits_defender() {
     );
 }
 
+/// The attacker's Clash comes first. A defender it kills does not use its own Clash and there is no
+/// combat damage (E49; official FAQ: Medusa takes no damage from Eustace's Clash).
 #[test]
-fn both_clash_attacker_first_then_queued_defender() {
+fn a_defender_killed_by_the_attackers_clash_does_nothing() {
     let db = load_db();
     let mut st = started(&db, 4);
     let att = put_field(&db, &mut st, PlayerId::A, EUSTACE);
@@ -126,15 +128,16 @@ fn both_clash_attacker_first_then_queued_defender() {
     let eustace_atk = field_atk(&st, PlayerId::A, EUSTACE).unwrap();
     let ceres_atk = field_atk(&st, PlayerId::B, CERES).unwrap();
     assert_eq!(eustace_atk, 5);
-    assert_eq!(ceres_atk, 1, "combat damage cannot kill Eustace (4 def)");
+    assert_eq!(ceres_atk, 1);
     attack_follower(&db, &mut st, att, def);
     assert!(
         !field_has(&st, PlayerId::B, CERES),
         "Eustace clash 3 destroys Ceres at 3 def"
     );
-    assert!(
-        !field_has(&st, PlayerId::A, EUSTACE),
-        "queued Ceres clash 4 destroys Eustace; combat never reached him"
+    assert_eq!(
+        field_def(&st, PlayerId::A, EUSTACE),
+        Some(4),
+        "neither Ceres's Clash (4) nor her combat damage (1)"
     );
 }
 

@@ -64,7 +64,7 @@ Closed. Discriminator is the single key.
 | engage | `{ "engage": { "player", "slot": 0 } }` |
 | fuse | `{ "fuse": { "player", "host_pos": 0, "partner_pos": [1, 2] } }` |
 | bonus_pp | `{ "bonus_pp": { "player" } }` |
-| choose | `{ "choose": { "player", "option": { "card": "<id>" } \| { "slot": 0 } \| { "slot": 0, "player": "a"\|"b" } \| "leader" \| { "mode": 0 } } }` |
+| choose | `{ "choose": { "player", "option": { "card": "<id>" } \| { "card": "<id>", "hand_pos": 3 } \| { "slot": 0 } \| { "slot": 0, "player": "a"\|"b" } \| "leader" \| { "mode": 0 } } }` |
 | confirm | `{ "confirm": { "player" } }` |
 | end_turn | `{ "end_turn": { "player" } }` |
 
@@ -98,6 +98,7 @@ Every random decision, by outcome.
 
 ```jsonc
 {"what":"draw","chose":"10131320"}
+{"what":"draw","chose":"10834110","copy":2}  // third copy of that id among the candidates (E55); omitted when 0
 {"what":"random_target","among":"enemy_followers","chose":{"slot":2}}
 {"what":"random_card","chose":"10131320"}   // `CardSource.randomNamed` summon (uniform among listed ids; `among` omitted)
 {"what":"random_split","chose":[2,0,1]}   // counts for `keys` in schema order (e.g. X,Y,Z); one independent uniform draw per faith point in live play, recorded as the final bucket counts
@@ -107,7 +108,7 @@ Every random decision, by outcome.
 {"what":"multiset_pick","among":"deck","chose":"10001110"}
 ```
 
-`ScriptedRng` matches `chose` against its candidate list. If `chose` is not a candidate, the run fails with `oracle picked X; not legal here`.
+`ScriptedRng` matches `chose` against its candidate list. If `chose` is not a candidate, the run fails with `oracle picked X; not legal here`. Optional `copy` (E55) is how many copies of that id stand before the taken one among the candidates, in deck order; left out when 0. A scripted pick with `copy: k` takes the k-th copy (counted from 0); without `copy`, the first. A `copy` that does not exist is `OraclePickNotLegal`.
 
 **`random_target` slots** are numbered among **surviving** board cards at roll time: followers already at 0 defense or marked for destruction, and amulets at countdown 0, are skipped; the order of the rest is preserved. The `chose.slot` is that survivor index, not the raw field slot. Live play still picks by index into the candidate list; only the recorded/matched label uses the survivor index. Scripted replay also accepts a raw field slot as an alias when that label is not already a survivor key of another candidate (M1 traces).
 
@@ -216,14 +217,15 @@ Pinned 2026-09-10 from the first differential run. Both emitters follow these; a
 - **Actor.** The `player` of every action is the player who performs it: `end_turn.player` is the player whose turn ends, `mulligan.player` the player deciding, `choose`/`confirm` the player who owns the pending choice.
 - **`play.hand_pos` / `play.card`**, `fuse.host_pos` / `partner_pos` and `choose.option.card` are resolved against the state **before** the action is applied. `play` carries no form: whether the card resolves as Enhance, printed, Accelerate or Crystallize is the engine's decision from the PP available (Enhance when affordable; the printed form when affordable; otherwise the highest payable alternate form).
 - **`legal` is a set** — identical NeutralActions appear once.
-- **A card chosen from hand, deck or cemetery** is `choose {card: "<id>"}`; copies of one id collapse to one option; the engine picks any copy.
+- **A card chosen from hand, deck or cemetery** is `choose {card: "<id>"}`; equal copies of one id collapse to one option; the engine picks any copy.
 - **When a `choose {card}` names an id with several copies in the zone, the copy at the lowest position is taken.**
+- **A copy in hand that differs from the leftmost copy of its card** (cost, stats, Spellboosts, abilities) is an option of its own: `choose {card: "<id>", hand_pos: n}`, `n` being the position of the first such copy before the action (E54). Older traces have only `{card}`; it still means the leftmost copy.
 - **`evolves_used` counts every allied follower evolution this match — EP, SEP or effect.**
 - **`leader_defense` is clamped at 0.**
 - **A crest entry carries `countdown` only when it has one.**
 - **At a line whose `phase` is `terminal`, only `phase` and `winner` are compared; the rest of the state is post-mortem and engine-private.**
 - **`bonus_pp`** is a toggle. It activates the second player's current-tier charge, and cancels an activated one while the bonus orb is still unspent (regular orbs are spent first; the orb is spent last). Activate → cancel → activate in one turn is legal; once the orb is spent, `bonus_pp` is not legal again that turn. End of turn consumes the charge only when the orb was spent; an activated, unspent orb is switched off and the charge stays (within its tier window). `legal` lists `bonus_pp` in both the activatable and the cancellable state.
-- **`traits`** is the sorted list of the schema's boolean `Traits` flags that are true on the instance: `ambush, aura, bane, barrier, cantAttackFollowers, cantAttackLeader, cantBeDestroyedByAbilities, cantBePlayed, drain, ignoresWard, intimidate, rush, storm, ward`. Keyword and mechanic names (`lastWords`, `enhance`, `engage`, `countdown`, `spellboost`, `accelerate`, `counter`, …) are never traits.
+- **`traits`** is the sorted list of the schema's boolean `Traits` flags that are true on the instance: `ambush, aura, bane, barrier, cantAttackFollowers, cantAttackLeader, cantBeDestroyedByAbilities, cantBePlayed, drain, ignoresWard, intimidate, onlySelectable, rush, storm, ward`. Keyword and mechanic names (`lastWords`, `enhance`, `engage`, `countdown`, `spellboost`, `accelerate`, `counter`, …) are never traits.
 - **`granted`** is the sorted **set** of trigger tags present on the instance that the printed card does not carry — runtime grants only — and is omitted when empty. Tags are the schema's trigger names: `fanfare, lastWords, evolve, superEvolve, anyEvolve, anySuperEvolve, strike, followerStrike, clash, enter, leave, discarded, invoked, fused, spellboost, engage, startOfTurn, endOfTurn, when, enhance`. A grant of an ability the card already prints (a second Last Words on a printed Last Words follower) is invisible under this definition; accepted for M1.
 - **Picks for every card that leaves the deck.** A card that leaves the deck by a draw is a `draw` pick; one that leaves by any other effect (a search, a summon from the deck) is `{"what":"multiset_pick","among":"deck","chose":"<card id>"}`, one per card in engine order. Invoke names its card and records nothing. Filtered draws ("draw a follower") are `draw` picks whose `chose` must be among the matching candidates.
 - **`raw` picks** are engine-private (the old engine's shuffles) and are ignored by every reader.

@@ -1,0 +1,435 @@
+/* Small screens and upright screens. Everything else scales by itself. */
+
+/* Phones, either way round: fewer words, counts in two rows. */
+@media (max-height: 520px), (max-width: 600px) {
+  .orb-face small,
+  .icon-button small,
+  .tools-note,
+  .pp-value small {
+    display: none;
+  }
+  .counts {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 8px;
+    padding: 4px 7px;
+  }
+  .dial-word {
+    display: none;
+  }
+  .dial-button small {
+    max-width: 4.2em;
+    line-height: 1;
+  }
+  /* A crest stays recognisable: its number hangs below it. */
+  .corner {
+    gap: 7px;
+  }
+  .crest b {
+    bottom: -6px;
+  }
+  /* The line through a match has its turns too. */
+  .tools-turn {
+    display: none;
+  }
+  /* Two headings, and the score still beside them. */
+  .history-views {
+    gap: 8px;
+  }
+  .history-views button {
+    padding: 7px 0;
+    font-size: var(--text-l);
+  }
+  .history-head p {
+    font-size: var(--text-m);
+  }
+  .history-patch {
+    flex-basis: 100px;
+  }
+}
+
+/* The cards of a deck on a phone: they come in the order of their costs, so the bars say little more. */
+@media (max-height: 520px), (max-width: 600px) {
+  .deck {
+    --columns: 5;
+  }
+  .deck-curve {
+    display: none;
+  }
+}
+
+/* The match history on an upright phone: how a match went above its two decks. */
+@media (max-width: 600px) {
+  .history-patch {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .past {
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: 8px;
+  }
+  .past-ending,
+  .past-facts {
+    grid-row: 1;
+  }
+  .past-deck {
+    min-height: 40px;
+  }
+}
+
+/* The review on an upright phone: each decision above what you and the bot did, not beside it. */
+@media (max-width: 600px) {
+  .review table,
+  .review tbody {
+    display: block;
+  }
+  .review thead {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--stone-1);
+  }
+  .review tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .review tbody tr {
+    border-top: 1px solid var(--stone-3);
+  }
+  .review td {
+    border: 0;
+  }
+  .review th:not(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+  .review :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    order: 2;
+    flex: 0 0 50%;
+    align-self: start;
+    padding-top: 0;
+  }
+  .review td:first-child {
+    min-width: 5.5em;
+  }
+  .review td:last-child {
+    order: 1;
+    margin-left: auto;
+  }
+  .review tbody tr::after {
+    content: ""; /* ends the first line */
+    order: 1;
+    flex: 0 0 100%;
+  }
+  .review-turn,
+  .review td small {
+    display: inline;
+  }
+}
+
+/* A phone on its side: the table keeps the width, reading happens on demand. */
+@media (max-height: 520px) {
+  :root {
+    --side: calc(29 * var(--u));
+  }
+  .crest {
+    width: calc(4.8 * var(--u));
+    height: calc(4.8 * var(--u));
+  }
+  .column {
+    padding: 6px;
+  }
+  .feed:not(.script) ol,
+  .reader > .card-image {
+    display: none;
+  }
+  .tools {
+    --gap: 4px;
+    grid-template-columns: auto auto;
+    align-self: flex-end;
+    min-height: 0;
+  }
+  .tools-row {
+    display: contents;
+  }
+  .setup > .setup-seat[data-seat="b"] {
+    align-self: end;
+    margin-bottom: 10px;
+  }
+  .setup-bot small {
+    display: none;
+  }
+  .deck {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    width: 100%;
+  }
+  .deck-text {
+    flex-direction: row;
+  }
+  .deck-text > .card-image {
+    align-self: start;
+  }
+}
+
+/* A small tablet on its side: one row of counts would reach into the hand. */
+@media (max-width: 1200px) and (min-aspect-ratio: 101/100) {
+  .counts {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+}
+
+/* Upright: the rows take the full width, and the side columns meet between them. */
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --u: min(1vw, 0.68dvh);
+    --edge-gap: calc(1.5 * var(--u));
+    --side: 0px;
+    --piece-h: calc(21.8 * var(--u));
+    --piece-w: calc(var(--piece-h) / 1.22);
+    --card-h: calc(27 * var(--u));
+    --card-w: calc(var(--card-h) * 0.7715);
+  }
+  [data-hands="open"] {
+    --piece-h: calc(18.5 * var(--u));
+    --piece-w: calc(var(--piece-h) / 1.22);
+    --card-h: calc(20 * var(--u));
+    --card-w: calc(var(--card-h) * 0.7715);
+  }
+  [data-replay][data-hands="open"] {
+    --piece-h: calc(16.4 * var(--u));
+    --piece-w: calc(var(--piece-h) / 1.22);
+  }
+  [data-replay] .field[data-side="top"] {
+    align-self: end;
+  }
+  [data-replay] .field[data-side="bottom"] {
+    align-self: start;
+  }
+  .table {
+    --split: calc(50% - 12.75 * var(--u) - var(--line, 0px) / 2);
+    --between: calc(36 * var(--u));
+    --under-menu: calc(10.2 * var(--u));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .table[data-hands="open"] {
+    --split: calc(50% + 0.45 * var(--u) + var(--under-menu) / 2 - var(--line, 0px) / 2);
+  }
+  /* Two open hands: the far one starts below the menu. */
+  .table[data-hands="open"] .middle {
+    padding-top: var(--under-menu);
+  }
+  .middle {
+    grid-area: 1 / 1;
+  }
+  .column {
+    display: contents;
+  }
+  .field {
+    gap: calc(1.4 * var(--u));
+  }
+  .seam {
+    height: var(--between);
+  }
+  .floor-light {
+    inset: 0 -100%;
+    width: 300%;
+  }
+
+  .column > * {
+    position: absolute;
+    z-index: 5;
+  }
+  .menu {
+    left: var(--edge-gap);
+    top: var(--edge-gap);
+  }
+  .corner[data-side="top"] {
+    right: var(--edge-gap);
+    top: var(--edge-gap);
+  }
+  .corner[data-side="bottom"] {
+    left: var(--edge-gap);
+    bottom: calc(var(--card-h) + 2.5 * var(--u));
+  }
+  .crest {
+    width: calc(3.6 * var(--u));
+    height: calc(3.6 * var(--u));
+  }
+  .hand[data-hidden] {
+    --back-h: calc(7.5 * var(--u));
+    top: calc(8.4 * var(--u));
+    left: var(--edge-gap);
+  }
+  .dial,
+  .feed,
+  .tools {
+    top: var(--split);
+    translate: 0 -50%;
+  }
+  .dial {
+    --dial: calc(19 * var(--u));
+    left: 50%;
+    translate: -50% -50%;
+  }
+  .feed {
+    left: var(--edge-gap);
+    width: calc(30 * var(--u));
+    height: calc(30 * var(--u));
+  }
+  .tools {
+    right: var(--edge-gap);
+    min-height: 0;
+  }
+  .reader:not([data-beside]) {
+    left: var(--edge-gap);
+    bottom: calc(var(--card-h) + 4 * var(--u));
+    width: min(97vw, 420px);
+    max-height: 60dvh;
+  }
+  .reader[data-beside] {
+    max-height: 46dvh;
+  }
+  /* Over the dial. */
+  .spotlight {
+    left: calc(50% - var(--h) * 0.386);
+    top: calc(var(--split) - var(--h) / 2);
+  }
+  /* The dial fills the gap between the fields, so the question lies over the asked player's field. */
+  .ribbon {
+    max-width: 96vw;
+    white-space: normal;
+  }
+  .middle > .ribbon[data-place="seam"][data-side="top"] {
+    grid-row: 3 / 4;
+  }
+  .middle > .ribbon[data-place="seam"][data-side="bottom"] {
+    grid-row: 5 / 6;
+  }
+
+  .setup-seat {
+    gap: calc(4 * var(--u));
+  }
+  .setup-middle {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: calc(2 * var(--u));
+  }
+  .setup-first {
+    justify-self: center;
+    order: 1;
+  }
+  .setup-seed {
+    order: 2;
+  }
+  .dialog--hand {
+    --card-w: min(calc(42 * var(--u)), 40vw);
+  }
+  .opening-cards {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  /* The card that is read lies below the others. */
+  .deck {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .deck-text {
+    flex-direction: row;
+    min-height: max(186px, 25dvh);
+  }
+  .deck-text > .card-image {
+    align-self: start;
+    width: calc(25 * var(--u));
+  }
+}
+
+/* An upright phone: counts on one side of the leader, crests on the other, and the dial fills the gap. */
+@media (max-aspect-ratio: 1/1) and (max-width: 600px) {
+  .table {
+    --under-menu: 50px;
+    --between: 158px;
+  }
+  [data-replay] {
+    --between: max(158px, calc(40 * var(--u)));
+  }
+  .crest {
+    width: calc(5.4 * var(--u));
+    height: calc(5.4 * var(--u));
+  }
+  /* Against the bot, the far leader's other side belongs to the menu, so there the crests stay above the counts. */
+  .corner[data-side="bottom"],
+  .table[data-hands="open"] .corner {
+    left: var(--edge-gap);
+    right: var(--edge-gap);
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    align-items: start;
+    pointer-events: none;
+  }
+  .corner > * {
+    pointer-events: auto;
+  }
+  .corner[data-side="bottom"] .counts {
+    grid-area: 1 / 1;
+  }
+  .corner[data-side="bottom"] .crests {
+    grid-area: 1 / 2;
+  }
+  /* Against the bot, the far leader stands beside the menu, and the way back is among the tools. */
+  .table[data-hands="closed"] .menu .button {
+    display: none;
+  }
+  .table[data-hands="closed"] .tools-back {
+    display: grid;
+  }
+  .table--setup .menu .button {
+    position: fixed;
+    right: var(--edge-gap);
+    bottom: var(--edge-gap);
+  }
+  /* Beside the settings button. */
+  .setup > .segmented {
+    inset-inline: 52px 6px;
+    width: max-content;
+    margin-inline: auto;
+  }
+  /* The dial already says whose turn it is. */
+  .seat-name {
+    visibility: hidden;
+  }
+  .field[data-side="top"] {
+    padding-top: calc(3 * var(--u));
+  }
+  .table[data-hands="open"] .corner[data-side="top"] {
+    top: calc(var(--under-menu) + var(--card-h) + 1.5 * var(--u));
+  }
+  .hand[data-hidden] {
+    top: 52px;
+  }
+  .dial {
+    --dial: 104px;
+  }
+  .tools {
+    --gap: 4px;
+  }
+  .tools-row {
+    display: contents;
+  }
+  .tools {
+    grid-template-columns: auto auto;
+  }
+}
+
+/* Upright, the opening hand takes the middle and no hand lies at the edges yet, so the way to the decks goes there. */
+@media (max-aspect-ratio: 1/1) {
+  .table[data-opening] .corner[data-side="top"] {
+    top: var(--edge-gap);
+  }
+  .table[data-opening] .corner[data-side="bottom"] {
+    bottom: var(--edge-gap);
+  }
+  .table[data-opening] .crests {
+    visibility: hidden;
+  }
+}

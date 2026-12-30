@@ -154,6 +154,7 @@ fn scripted_multiset_pick_not_candidate_is_oracle_error() {
             what: PickWhat::MultisetPick,
             among: Some("deck".into()),
             chose: PickChose::Id("99999999".into()),
+            copy: None,
         }],
         8,
     );

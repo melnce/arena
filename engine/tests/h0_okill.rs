@@ -153,7 +153,7 @@ fn replay_review5(db: &CardDb, fixture: &str, n: usize) -> arena_engine::State {
 
 #[test]
 fn review5_1537_after_ward_clear_core_sees_lethal() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let mut st = replay_review5(&db, "15374915787985923294-5ce21003.json", 75);
     apply(&db, &mut st, Action::EndTurn).expect("EndTurn");
     for a in [
@@ -191,7 +191,7 @@ fn review5_1537_after_ward_clear_core_sees_lethal() {
 
 #[test]
 fn review5_1537_after_end_turn_okill1() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let mut st = replay_review5(&db, "15374915787985923294-5ce21003.json", 75);
     apply(&db, &mut st, Action::EndTurn).expect("EndTurn");
     assert_eq!(st.active, PlayerId::A);
@@ -219,7 +219,7 @@ fn review5_1537_after_end_turn_okill1() {
 
 #[test]
 fn review5_1043_after_end_turn_okill2() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let mut st = replay_review5(&db, "10436817046835498199-5ce21003.json", 109);
     apply(&db, &mut st, Action::EndTurn).expect("EndTurn");
     assert_eq!(st.active, PlayerId::A);
@@ -299,7 +299,7 @@ fn slot_free_lethal_state(db: &CardDb) -> arena_engine::State {
 
 #[test]
 fn slot_free_has_sacrifice_attacks() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let st = slot_free_lethal_state(&db);
     let legal = legal_actions(&db, &st);
     let trades = legal
@@ -319,7 +319,7 @@ fn slot_free_has_sacrifice_attacks() {
 
 #[test]
 fn okill_slot_free_fixture() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const WV: f32 = 300.0;
     let st = slot_free_lethal_state(&db);
     let mut off = parse_h0_v1("h0:olethal=1,okill=0,wv=300,lcap=1,clip=0,fusemacro=0");
@@ -341,7 +341,7 @@ fn okill_slot_free_fixture() {
 
 #[test]
 fn okill_ward_break_fixture() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const WV: f32 = 300.0;
     let st = ward_first_opp_lethal_state(&db);
     let mut off = parse_h0_v1("h0:olethal=1,okill=0,wv=300,lcap=1,clip=0,fusemacro=0");
@@ -396,7 +396,7 @@ fn play_pair_spec(
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn okill0_omacro0_play_unchanged() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const SEED: u64 = 20260919;
     let base = play_pair_spec(&db, &with_v2_net("h0"), &with_v2_net("h0"), 20, SEED);
     let off = play_pair_spec(
@@ -411,7 +411,7 @@ fn okill0_omacro0_play_unchanged() {
 
 #[test]
 fn okill_omacro_determinism_smoke() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const SEED: u64 = 20260919;
     let spec = "h0:okill=7,omacro=1,depth=2,nodes=200";
     let first = play_pair_spec(&db, spec, spec, 2, SEED);
@@ -578,7 +578,7 @@ fn end_turn_candidate(
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn okill_default_play_unchanged_gate() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
         let deck = load_meta_deck(&stems[i]);
@@ -607,7 +607,7 @@ fn okill_default_play_unchanged_gate() {
 
 #[test]
 fn okill8_two_storm_fixture() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const WV: f32 = 300.0;
     let st = two_storm_lethal_state(&db);
     let mut off = parse_h0_v1("h0:olethal=1,okill=0,wv=300,lcap=1,clip=0,fusemacro=0");
@@ -666,7 +666,7 @@ fn two_play_choice_second_lethal_state(db: &CardDb) -> arena_engine::State {
 
 #[test]
 fn okill8_two_play_choice_second_fixture() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const WV: f32 = 300.0;
     let st = two_play_choice_second_lethal_state(&db);
     let mut off = parse_h0_v1("h0:olethal=1,okill=0,wv=300,lcap=1,clip=0,fusemacro=0");
@@ -695,7 +695,7 @@ fn okill8_two_play_choice_second_fixture() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn review12_game6_okill8_sees_sephie_kill() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let raw = fs::read_to_string(review12_fixture(REVIEW12_GAME6)).expect("fixture");
     let cap: Value = serde_json::from_str(&raw).expect("json");
     let st = replay_review12(&db, REVIEW12_GAME6, REVIEW12_GAME6_PLY);

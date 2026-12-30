@@ -1,0 +1,45 @@
+{
+  "id": "11161310",
+  "name": "Blessing of the Fount",
+  "kind": "spell",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 1,
+  "text": "Restore 1 defense to your leader.\nEnhance (3): Draw 2 cards.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Restore 1 defense to your leader.",
+      "effects": [
+        {
+          "printed": "Restore 1 defense to your leader.",
+          "op": "restore",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 3,
+      "printed": "Enhance (3): Draw 2 cards.",
+      "effects": [
+        {
+          "printed": "Draw 2 cards.",
+          "op": "draw",
+          "count": 2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

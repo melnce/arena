@@ -283,6 +283,36 @@ fn construct_condition_costEq() {
 }
 
 #[test]
+fn construct_condition_costLte() {
+    // no-op engine: damages when current cost is above 2
+    let db = load_db();
+    let mut st = started(&db, 1100);
+    play_costed(&db, &mut st, "89501110", 2);
+    assert_eq!(opp_def(&st), 19);
+    let mut st = started(&db, 1100);
+    let h = put_hand(&db, &mut st, PlayerId::A, "89501110");
+    if let Some(c) = st.player_mut(PlayerId::A).hand.get_mut(h as usize) {
+        c.cost = 3;
+    }
+    give_pp(&mut st, PlayerId::A, 3, 3);
+    play(&db, &mut st, h);
+    assert_eq!(opp_def(&st), 20);
+}
+
+#[test]
+fn construct_condition_leaderTakenDamageThisTurn() {
+    // Card must be in the starting deck so the history flag is tracked.
+    let db = load_db();
+    let mut st = started_decks(&db, 1101, &["89501120"], &["88001110"]);
+    play_costed(&db, &mut st, "89501120", 1);
+    assert_eq!(opp_def(&st), 20, "no damage taken this turn");
+    let mut st = started_decks(&db, 1101, &["89501120"], &["88001110"]);
+    play_costed(&db, &mut st, "10051120", 3);
+    play_costed(&db, &mut st, "89501120", 1);
+    assert_eq!(opp_def(&st), 19, "own leader took damage this turn");
+}
+
+#[test]
 fn construct_condition_countAtLeast() {
     // no-op engine: damages with 1 allied follower
     let db = load_db();

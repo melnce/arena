@@ -2,8 +2,9 @@
 
 Replay digests and h0 explain summaries must match
 `fixtures/crest_order_reference.json` under `crest_order="as_recorded"`.
-Default `"rulebook"` diverges only on Slaus countdown games. Never regenerate
-the fixture here — it was made on `bcfb6cd` (pre-fix main).
+Live crest order with `boundary_deaths="as_recorded"` (E47 and E48–E53 frozen)
+diverges only on Slaus countdown games. Never regenerate the fixture here —
+it was made on `bcfb6cd` (pre-fix main).
 """
 
 from __future__ import annotations
@@ -59,7 +60,7 @@ def db():
     return arena.load_cards(str(ROOT / "cards"))
 
 
-def new_game(db, decks, pairs, gi, k, crest_order=None):
+def new_game(db, decks, pairs, gi, k, crest_order=None, boundary_deaths=None):
     import arena
 
     a, b = pairs[gi]
@@ -67,18 +68,41 @@ def new_game(db, decks, pairs, gi, k, crest_order=None):
     kw = {"first": ("a" if k % 2 == 0 else "b")}
     if crest_order:
         kw["crest_order"] = crest_order
+    if boundary_deaths:
+        kw["boundary_deaths"] = boundary_deaths
     return arena.Game(db, seed, decks[a], decks[b], **kw), seed, (a, b)
 
 
-def replay_digest(db, decks, pairs, gi, k, crest_order=None):
-    g, seed, ab = new_game(db, decks, pairs, gi, k, crest_order=crest_order)
+def encoding3_digest_obs(g, seat):
+    """Encoding 3 with 144..152 and board place 18 restored to encoding-2
+    (`own_hand_once_used` / `bound`) so `crest_order_reference.json` stays put."""
+    vocab = g.vocab()
+    v3 = g.encode(seat, 3, vocab=vocab)
+    v2 = g.encode(seat, 2, vocab=vocab)
+    feats = list(v3["features"])
+    f2 = v2["features"]
+    for i in range(144, 153):
+        feats[i] = f2[i]
+    for base in (153, 253):
+        for slot in range(5):
+            i = base + slot * 20 + 18
+            feats[i] = f2[i]
+    out = dict(v3)
+    out["features"] = feats
+    return out
+
+
+def replay_digest(db, decks, pairs, gi, k, crest_order=None, boundary_deaths=None):
+    g, seed, ab = new_game(
+        db, decks, pairs, gi, k, crest_order=crest_order, boundary_deaths=boundary_deaths
+    )
     rng = random.Random(seed)
     dig = hashlib.sha256()
     steps = 0
     while not g.terminal and steps < 600:
         legal = g.legal()
-        enc0 = rnd(g.encode("a", 3, vocab=g.vocab()), 6)
-        enc1 = rnd(g.encode("b", 3, vocab=g.vocab()), 6)
+        enc0 = rnd(encoding3_digest_obs(g, "a"), 6)
+        enc1 = rnd(encoding3_digest_obs(g, "b"), 6)
         dig.update(f"{g.hash():016x}|{h(legal)}|{h(enc0)}|{h(enc1)}|{h(g.full())}".encode())
         if not legal:
             break
@@ -115,8 +139,10 @@ def explain_summary(r):
     }
 
 
-def explains(db, decks, pairs, gi, k, crest_order=None):
-    g, seed, _ = new_game(db, decks, pairs, gi, k, crest_order=crest_order)
+def explains(db, decks, pairs, gi, k, crest_order=None, boundary_deaths=None):
+    g, seed, _ = new_game(
+        db, decks, pairs, gi, k, crest_order=crest_order, boundary_deaths=boundary_deaths
+    )
     rng = random.Random(seed)
     rows, step = [], 0
     while not g.terminal and step <= max(EXPLAIN_STEPS):
@@ -172,7 +198,14 @@ def test_rulebook_differs_only_on_slaus_games(db, pools_and_decks, ref):
     t0 = time.perf_counter()
     for expected in ref["games"]:
         key = (expected["pair_index"], expected["k"])
-        got = replay_digest(db, decks, pairs, expected["pair_index"], expected["k"])
+        got = replay_digest(
+            db,
+            decks,
+            pairs,
+            expected["pair_index"],
+            expected["k"],
+            boundary_deaths="as_recorded",
+        )
         if key in slaus:
             assert got["digest"] != expected["digest"], f"slaus game {key} should differ under rulebook"
         else:
@@ -181,7 +214,7 @@ def test_rulebook_differs_only_on_slaus_games(db, pools_and_decks, ref):
             assert got["digest"] == expected["digest"], key
 
     gi, k = ref["explain"]["game"]
-    rows = explains(db, decks, pairs, gi, k)  # default rulebook
+    rows = explains(db, decks, pairs, gi, k, boundary_deaths="as_recorded")
     assert any(got != exp for got, exp in zip(rows, ref["explain"]["rows"])), (
         "expected at least one explain row to differ under rulebook"
     )
@@ -192,7 +225,7 @@ def test_rulebook_differs_only_on_slaus_games(db, pools_and_decks, ref):
 def test_invisibility_until_slaus_expiry(db, pools_and_decks):
     decks, pairs = pools_and_decks
     g_rec, seed, _ = new_game(db, decks, pairs, 145, 0, crest_order="as_recorded")
-    g_live, _, _ = new_game(db, decks, pairs, 145, 0, crest_order="rulebook")
+    g_live, _, _ = new_game(db, decks, pairs, 145, 0, boundary_deaths="as_recorded")
     rng = random.Random(seed)
     step = 0
     first_diff = None

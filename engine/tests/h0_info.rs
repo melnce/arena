@@ -982,7 +982,7 @@ fn check_meta_play_baseline(
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn other_info_modes_play_unchanged_on_meta_games() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const SEED: u64 = 99;
     check_meta_play_baseline(
         &db,
@@ -1030,7 +1030,7 @@ fn other_info_modes_play_unchanged_on_meta_games() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn okill_omacro_defaults_play_unchanged_on_meta_games() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     const SEED: u64 = 99;
     check_meta_play_baseline(
         &db,

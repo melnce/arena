@@ -33,6 +33,11 @@ export function namedCounterValue(inst: CardInstance): number | null {
   return null;
 }
 
+/** Trigger tags of the abilities other cards gave it ("lastWords", "endOfTurn", …). */
+function grantedTags(inst: CardInstance): string[] {
+  return (inst.granted ?? []).map((a) => String(a.on ?? ""));
+}
+
 export function cardSignature(c: CardInstance | null, extras = ""): string {
   if (!c) return `empty|${extras}`;
   return [
@@ -46,6 +51,7 @@ export function cardSignature(c: CardInstance | null, extras = ""): string {
     c.super_evolved ? 1 : 0,
     (c.traits || []).join(","),
     (c.printed_tags || []).join(","),
+    grantedTags(c).join(","),
     c.countdown ?? "",
     c.clue_count ?? "",
     namedCounterValue(c) ?? "",
@@ -141,7 +147,6 @@ function buildCard(opts: CardPaintOpts): HTMLElement {
   wrap.className = "card-image-wrapper";
   paintWrapper(wrap, opts);
   div.appendChild(wrap);
-  div.dataset.name = lookupText(inst.card).name;
   div.dataset.sig = cardSignature(inst, sigExtra(opts));
   applyChrome(div, opts);
   return div;
@@ -210,6 +215,7 @@ function paintIdentity(div: HTMLElement, opts: CardPaintOpts): void {
   div.dataset.uid = String(inst.id);
   div.dataset.card = inst.card;
   div.dataset.traits = (inst.traits || []).join(",");
+  div.dataset.name = lookupText(inst.card).name;
   delete div.dataset.faceDown;
   div.classList.toggle("spell", inst.kind === "spell");
   div.classList.toggle("super-evo", !!inst.super_evolved);
@@ -358,7 +364,7 @@ function applyOverlays(
   };
   if (traits.has("bane")) add(publicUrl("images/icon_bane.png"), "bane-icon");
   if (traits.has("drain")) add(publicUrl("images/icon_drain.png"), "drain-icon");
-  if (tags.has("lastwords") || tags.has("last_words") || tags.has("lastWords")) {
+  if (tags.has("lastwords") || grantedTags(inst).includes("lastWords")) {
     add(publicUrl("images/icon_last-words.png"), "lastwords-icon");
   }
   if (

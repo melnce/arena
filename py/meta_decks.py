@@ -103,6 +103,22 @@ PRO_STEMS = [
     "pro-portal-lind",
     "pro-sword-maya",
 ]
+WGP_STEMS = [
+    "wgp-forest-combo",
+    "wgp-rune-test-subject",
+    "wgp-haven-bunny",
+    "wgp-dragon-ramp",
+    "wgp-portal-fusion",
+    "wgp-rune-dawnblossom",
+    "wgp-abyss-midrange",
+    "wgp-sword-pirate",
+    "wgp-rune-earth",
+    "wgp-forest-tempo",
+    "wgp-portal-artifact",
+    "wgp-rune-chimera",
+    "wgp-portal-highlander",
+    "wgp-rune-spell",
+]
 SYNTHETIC_STEMS = [
     "abyss-pool",
     "basic-forest",
@@ -617,11 +633,19 @@ def run(repo: Path) -> int:
             print(f"removed   {path.name} (no longer selected)", flush=True)
 
     meta_stems = sorted(wanted_stems)
+    existing = json.loads((decks_dir / "POOLS.json").read_text(encoding="utf-8"))
+    s11_stems = list(existing.get("s11") or [])
+    s11new_stems = list(existing.get("s11new") or [])
+    s11bot_stems = list(existing.get("s11bot") or [])
     pools = {
         "meta": meta_stems,
         "real": list(REAL_STEMS),
         "synthetic": list(SYNTHETIC_STEMS),
         "pro": list(PRO_STEMS),
+        "s11": s11_stems,
+        "s11new": s11new_stems,
+        "s11bot": s11bot_stems,
+        "wgp": list(WGP_STEMS),
         "all": sorted(set(meta_stems) | set(REAL_STEMS) | set(SYNTHETIC_STEMS)),
     }
     action = write_json(decks_dir / "POOLS.json", pools)

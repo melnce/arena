@@ -7,9 +7,9 @@
   "rarity": "gold",
   "token": false,
   "cost": 4,
-  "attack": 3,
-  "defense": 3,
-  "text": "Fanfare: If you have a Clue amulet in your hand, discard a random Clue amulet and gain 1 max play point.\n\nEvolve: Select an enemy follower on the field and deal it 3 damage.",
+  "attack": 4,
+  "defense": 4,
+  "text": "Fanfare: If you have a Clue amulet in your hand, discard a random Clue amulet and gain 1 max play point.\n\nEvolve: Select an enemy follower on the field and deal it 4 damage.",
   "abilities": [
     {
       "on": "fanfare",
@@ -51,10 +51,10 @@
     },
     {
       "on": "evolve",
-      "printed": "Evolve: Select an enemy follower on the field and deal it 3 damage.",
+      "printed": "Evolve: Select an enemy follower on the field and deal it 4 damage.",
       "effects": [
         {
-          "printed": "Select an enemy follower on the field and deal it 3 damage.",
+          "printed": "Select an enemy follower on the field and deal it 4 damage.",
           "op": "damage",
           "select": {
             "pick": "choose",
@@ -62,7 +62,7 @@
             "zone": "field",
             "kind": "follower"
           },
-          "amount": 3
+          "amount": 4
         }
       ]
     }

@@ -24,6 +24,25 @@ pub struct AsRecorded {
     /// before crest start-of-turn triggers were queued (Slaus's crest fired
     /// twice). With this on, `queue_turn_boundary` matches today's `main`.
     pub crest_countdown_before_start_triggers: bool,
+    /// Recordings before the turn-boundary death PR (E47): lethal damage and
+    /// −X/−X at a turn boundary left the body on the field until after the
+    /// turn passed (start-of-turn abilities, the draw). Default `false` is
+    /// the rulebook: deaths settle after the wave and before step 7 / 8.
+    pub turn_passes_before_boundary_deaths: bool,
+    /// Every rule as it was before the rules review of 2026-12-24 (E48 to E54): reactions resolved
+    /// between two ops of an ability, deaths settled late, Strike deaths after combat damage, Last
+    /// Words of Countdown cards out of order at the turn start, turn-boundary conditions read when
+    /// the ability resolved, "can attack 2 times" added up without limit, "Super-Evolve:" set off
+    /// by abilities, keywords left after "remove all abilities", hand selections that ignored the
+    /// card kind.
+    pub rules_before_2026_12_24: bool,
+    /// Recordings from before E55 (26 December 2026): a draw of an id always took the oldest
+    /// copy in the deck. Default `false` is every copy equally likely.
+    pub oldest_copy_drawn: bool,
+    /// Recordings from before E56 (27 December 2026): evolving was not "given + attack or defense",
+    /// and a played spell counted its own shadow for its own Necromancy. `rules_before_2026_12_24`
+    /// includes it.
+    pub rules_before_2026_12_27: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -54,6 +73,8 @@ pub struct CardDb {
     /// (`engagedAmuletThisTurn` / `engagedClueAmuletThisTurn`). Rebuilt with
     /// the other indexes after every load.
     reads_engage_history: FxSet<CardId>,
+    /// Cards whose printed text reads `leaderTakenDamageThisTurn`.
+    reads_leader_damage_this_turn: FxSet<CardId>,
     #[doc(hidden)]
     pub as_recorded: AsRecorded,
 }
@@ -74,6 +95,7 @@ impl CardDb {
             static_crests: FxSet::default(),
             needs: NeedsTable::default(),
             reads_engage_history: FxSet::default(),
+            reads_leader_damage_this_turn: FxSet::default(),
             as_recorded: AsRecorded::default(),
         }
     }
@@ -119,6 +141,7 @@ impl CardDb {
         db.rebuild_static_index();
         db.rebuild_needs_index();
         db.rebuild_engage_history_index();
+        db.rebuild_leader_damage_index();
         Ok(db)
     }
 
@@ -137,6 +160,7 @@ impl CardDb {
         self.rebuild_static_index();
         self.rebuild_needs_index();
         self.rebuild_engage_history_index();
+        self.rebuild_leader_damage_index();
         Ok(())
     }
 
@@ -148,13 +172,25 @@ impl CardDb {
             return Ok(());
         }
         walk_json(dir, &mut |path| self.load_file_replace(path))?;
+        self.rebuild_after_load();
+        Ok(())
+    }
+
+    /// Replace one authored file (same rebuild as [`load_replace_dir`]).
+    pub fn load_replace_file(&mut self, path: impl AsRef<Path>) -> Result<(), LoadError> {
+        self.load_file_replace(path.as_ref())?;
+        self.rebuild_after_load();
+        Ok(())
+    }
+
+    fn rebuild_after_load(&mut self) {
         self.rebuild_card_index();
         self.rebuild_when_index();
         self.rebuild_boundary_index();
         self.rebuild_static_index();
         self.rebuild_needs_index();
         self.rebuild_engage_history_index();
-        Ok(())
+        self.rebuild_leader_damage_index();
     }
 
     fn load_file(&mut self, path: &Path, skip_existing: bool) -> Result<(), LoadError> {
@@ -476,6 +512,22 @@ impl CardDb {
     #[inline]
     pub fn card_reads_engage_history(&self, id: CardId) -> bool {
         self.reads_engage_history.contains(&id)
+    }
+
+    fn rebuild_leader_damage_index(&mut self) {
+        let mut reads = FxSet::default();
+        for (id, card) in &self.cards {
+            if support::card_reads_leader_damage_this_turn(card) {
+                reads.insert(*id);
+            }
+        }
+        self.reads_leader_damage_this_turn = reads;
+    }
+
+    /// True when this card's printed text reads `leaderTakenDamageThisTurn`.
+    #[inline]
+    pub fn card_reads_leader_damage_this_turn(&self, id: CardId) -> bool {
+        self.reads_leader_damage_this_turn.contains(&id)
     }
 }
 

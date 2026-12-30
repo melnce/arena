@@ -36,11 +36,13 @@ fn simultaneous_last_words_active_side_draws_first() {
                 what: PickWhat::Draw,
                 among: None,
                 chose: PickChose::Id("10032310".into()),
+                copy: None,
             },
             Pick {
                 what: PickWhat::Draw,
                 among: None,
                 chose: PickChose::Id("88001110".into()),
+                copy: None,
             },
         ],
         1,
@@ -84,16 +86,19 @@ fn draw_count_two_then_random_destroy_replays() {
                 what: PickWhat::Draw,
                 among: None,
                 chose: PickChose::Id("88001110".into()),
+                copy: None,
             },
             Pick {
                 what: PickWhat::Draw,
                 among: None,
                 chose: PickChose::Id("88001110".into()),
+                copy: None,
             },
             Pick {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: PickChose::Slot { slot: 0 },
+                copy: None,
             },
         ],
         2,
@@ -102,8 +107,10 @@ fn draw_count_two_then_random_destroy_replays() {
     assert_eq!(field_count(&st, opp), 2);
 }
 
+/// Fate of the World is one ability: draw 2, destroy. Reactions to the draws wait for its end (E48,
+/// which replaces E28).
 #[test]
-fn ally_draw_reaction_fires_after_both_draws_before_destroy() {
+fn ally_draw_reactions_wait_for_the_whole_spell() {
     let db = load_db();
     let mut st = started(&db, 3);
     let me = PlayerId::A;
@@ -133,8 +140,8 @@ fn ally_draw_reaction_fires_after_both_draws_before_destroy() {
     }
     assert_eq!(
         seq,
-        vec!["draw", "draw", "ping", "ping", "destroy"],
-        "both draws, then both ally_draw pings, then destroy; {seq:?}"
+        vec!["draw", "draw", "destroy", "ping", "ping"],
+        "both draws, then destroy, then both ally_draw pings; {seq:?}"
     );
     assert_eq!(st.player(opp).leader_defense, 18);
     assert_eq!(field_count(&st, opp), 0);

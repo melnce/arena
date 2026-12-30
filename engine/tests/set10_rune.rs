@@ -132,7 +132,8 @@ fn interrogation_crest_three_engages_then_destroyed_fourth_noop() {
 
     // 3rd Engage: recover 1 EP and destroy crest.
     let slot = put_field(&db, &mut st, PlayerId::A, ENGAGE_HELPER);
-    let ep0 = st.player(PlayerId::A).ep;
+    st.player_mut(PlayerId::A).ep = 0;
+    let ep0 = 0;
     engage_slot(&db, &mut st, slot);
     assert_eq!(
         st.player(PlayerId::A).ep,

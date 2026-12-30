@@ -1,0 +1,76 @@
+{
+  "id": "11104120",
+  "name": "Gabriel, Charitable Angel",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 3,
+  "text": "Whenever you play another follower, activate an ability that hasn't been activated yet in sequence from the following.\n1. Give it Rush.\n2. Give it Ward and Barrier.\n3. Give it +3/+3.",
+  "attack": 3,
+  "defense": 3,
+  "abilities": [
+    {
+      "on": "when",
+      "event": "ally_card_played",
+      "other": true,
+      "filter": {
+        "kind": "follower"
+      },
+      "printed": "Whenever you play another follower, activate an ability that hasn't been activated yet in sequence from the following.\n1. Give it Rush.\n2. Give it Ward and Barrier.\n3. Give it +3/+3.",
+      "effects": [
+        {
+          "printed": "activate an ability that hasn't been activated yet in sequence from the following.\n1. Give it Rush.\n2. Give it Ward and Barrier.\n3. Give it +3/+3.",
+          "op": "sequence",
+          "wrap": false,
+          "steps": [
+            {
+              "printed": "1. Give it Rush.",
+              "effects": [
+                {
+                  "op": "grantTraits",
+                  "select": {
+                    "pick": "entering"
+                  },
+                  "traits": {
+                    "rush": true
+                  }
+                }
+              ]
+            },
+            {
+              "printed": "2. Give it Ward and Barrier.",
+              "effects": [
+                {
+                  "op": "grantTraits",
+                  "select": {
+                    "pick": "entering"
+                  },
+                  "traits": {
+                    "ward": true,
+                    "barrier": true
+                  }
+                }
+              ]
+            },
+            {
+              "printed": "3. Give it +3/+3.",
+              "effects": [
+                {
+                  "op": "buff",
+                  "select": {
+                    "pick": "entering"
+                  },
+                  "attack": 3,
+                  "defense": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

@@ -423,7 +423,7 @@ fn mugger_clue_ramp_and_evolve_damage() {
     assert_eq!(st.player(me).pp_max, max0 + 1);
     assert_eq!(hand_count(&st, me, EVIDENCE), 0);
 
-    // Evolve: Select an enemy follower and deal it 3 damage.
+    // Evolve: Select an enemy follower on the field and deal it 4 damage.
     let mut st = started(&db, 110_4311);
     let me = PlayerId::A;
     put_field(&db, &mut st, PlayerId::B, TANK);
@@ -437,8 +437,8 @@ fn mugger_clue_ramp_and_evolve_damage() {
             .next()
             .unwrap()
             .defense,
-        7,
-        "Evolve: Deal 3 → tank 10−3=7"
+        6,
+        "Evolve: Deal 4 → tank 10−4=6"
     );
 
     // Negative: no Clue → no ramp.
