@@ -210,6 +210,11 @@
   gap: calc(0.9 * var(--u));
   width: 100%;
 }
+/* The deck to be chosen, and at its end the way to its cards. */
+.deck-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(40px, calc(5 * var(--u)));
+}
 .deck-tile {
   position: relative;
   overflow: hidden;
@@ -218,7 +223,7 @@
   display: flex;
   align-items: center;
   gap: calc(0.9 * var(--u));
-  border-radius: calc(0.7 * var(--u));
+  border-radius: calc(0.7 * var(--u)) 0 0 calc(0.7 * var(--u));
   background: linear-gradient(90deg, var(--glass-deep), var(--stone-2) 85%);
   text-align: left;
   font-weight: 700;
@@ -240,6 +245,17 @@
 }
 .deck-tile[aria-pressed="true"] {
   box-shadow: 0 0 0 2.5px var(--brass-bright);
+}
+.deck-look {
+  display: grid;
+  place-items: center;
+  border-radius: 0 calc(0.7 * var(--u)) calc(0.7 * var(--u)) 0;
+  background: var(--stone-3);
+  color: var(--bone-2);
+}
+.deck-look:hover {
+  background: var(--stone-4);
+  color: var(--bone);
 }
 
 /* The result put aside, to look at the final table. */

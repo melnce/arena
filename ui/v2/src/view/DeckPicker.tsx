@@ -1,21 +1,24 @@
 /** Pick a deck: every list with its craft's colour and its strongest card. */
-import { useEffect, useRef } from "preact/hooks";
-import { allDecks, deckAsText, deckById, importDeck } from "../app/decks.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { allDecks, deckAsText, deckById, importDeck, type Deck } from "../app/decks.ts";
 import { copyText } from "../lib/clipboard.ts";
 import { Banner } from "./art.tsx";
 import { useApp } from "./context.ts";
-import { CraftGlyph } from "./glyphs.tsx";
+import { DeckViewer } from "./DeckViewer.tsx";
+import { CraftGlyph, Icon } from "./glyphs.tsx";
 
 type Props = { title: string; value: string; onPick(id: string): void; onClose(): void };
 
 export function DeckPicker({ title, value, onPick, onClose }: Props) {
   const app = useApp();
   const file = useRef<HTMLInputElement>(null);
+  const [looking, setLooking] = useState<Deck | null>(null);
+  const back = looking ? () => setLooking(null) : onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && back();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [back]);
   const bring = async (picked: File | undefined) => {
     if (!picked) return;
     try {
@@ -35,19 +38,23 @@ export function DeckPicker({ title, value, onPick, onClose }: Props) {
         <h2>{title}</h2>
         <div class="deck-grid">
           {allDecks().map((deck) => (
-            <button
-              key={deck.id}
-              type="button"
-              class="deck-tile"
-              data-craft={deck.craft}
-              data-deck={deck.id}
-              aria-pressed={deck.id === value}
-              onClick={() => onPick(deck.id)}
-            >
-              {deck.ace && <Banner card={deck.ace} />}
-              <CraftGlyph craft={deck.craft} />
-              <span>{deck.name}</span>
-            </button>
+            <div key={deck.id} class="deck-choice">
+              <button
+                type="button"
+                class="deck-tile"
+                data-craft={deck.craft}
+                data-deck={deck.id}
+                aria-pressed={deck.id === value}
+                onClick={() => onPick(deck.id)}
+              >
+                {deck.ace && <Banner card={deck.ace} />}
+                <CraftGlyph craft={deck.craft} />
+                <span>{deck.name}</span>
+              </button>
+              <button type="button" class="deck-look" aria-label={`${deck.name}: see the cards`} title="See the cards" onClick={() => setLooking(deck)}>
+                <Icon name="deck" />
+              </button>
+            </div>
           ))}
         </div>
         <div class="dialog-actions">
@@ -69,6 +76,7 @@ export function DeckPicker({ title, value, onPick, onClose }: Props) {
           />
         </div>
       </div>
+      {looking && <DeckViewer deck={looking} onClose={back} onChoose={() => onPick(looking.id)} />}
     </div>
   );
 }

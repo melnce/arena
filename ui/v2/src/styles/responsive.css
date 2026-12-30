@@ -48,6 +48,16 @@
   }
 }
 
+/* The cards of a deck on a phone: they come in the order of their costs, so the bars say little more. */
+@media (max-height: 520px), (max-width: 600px) {
+  .deck {
+    --columns: 5;
+  }
+  .deck-curve {
+    display: none;
+  }
+}
+
 /* The match history on an upright phone: how a match went above its two decks. */
 @media (max-width: 600px) {
   .history-patch {
@@ -149,6 +159,16 @@
   }
   .setup-bot small {
     display: none;
+  }
+  .deck {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    width: 100%;
+  }
+  .deck-text {
+    flex-direction: row;
+  }
+  .deck-text > .card-image {
+    align-self: start;
   }
 }
 
@@ -310,6 +330,18 @@
     display: grid;
     grid-template-columns: auto auto;
   }
+  /* The card that is read lies below the others. */
+  .deck {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .deck-text {
+    flex-direction: row;
+    min-height: max(186px, 25dvh);
+  }
+  .deck-text > .card-image {
+    align-self: start;
+    width: calc(25 * var(--u));
+  }
 }
 
 /* An upright phone: counts on one side of the leader, crests on the other, and the dial fills the gap. */
@@ -386,5 +418,18 @@
   }
   .tools {
     grid-template-columns: auto auto;
+  }
+}
+
+/* Upright, the opening hand takes the middle and no hand lies at the edges yet, so the way to the decks goes there. */
+@media (max-aspect-ratio: 1/1) {
+  .table[data-opening] .corner[data-side="top"] {
+    top: var(--edge-gap);
+  }
+  .table[data-opening] .corner[data-side="bottom"] {
+    bottom: var(--edge-gap);
+  }
+  .table[data-opening] .crests {
+    visibility: hidden;
   }
 }

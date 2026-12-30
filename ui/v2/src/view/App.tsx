@@ -8,6 +8,7 @@ import { useStore } from "../lib/store.ts";
 import { buildTable, type TableView } from "../model/table.ts";
 import { AppContext, NOTHING_READ, useApp, type App as AppHandles, type Panel } from "./context.ts";
 import { Corner } from "./Corner.tsx";
+import { DeckPanel } from "./DeckViewer.tsx";
 import { Dial } from "./Dial.tsx";
 import { Floor } from "./Floor.tsx";
 import { Hand } from "./Hand.tsx";
@@ -49,6 +50,7 @@ function Screen() {
       {panel === "log" && session && table && <LogPanel session={session} table={table} />}
       {panel === "settings" && <SettingsPanel />}
       {panel === "history" && <HistoryPanel />}
+      {panel === "deck" && <DeckPanel />}
       <ReviewPanel />
       <Aside />
       <Toast />

@@ -38,6 +38,8 @@ export type CatalogEntry = {
   banner: string;
   evoCard: string;
   evoBanner: string;
+  /** Other cards it brings or names, as on its official page. */
+  related: string[];
 };
 
 export type CrestText = {

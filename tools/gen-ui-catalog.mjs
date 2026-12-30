@@ -28,6 +28,7 @@ for (const [id, rec] of Object.entries(catalog)) {
     banner: rec.card_banner_image_hash ?? "",
     evoCard: rec.evo_card_image_hash ?? "",
     evoBanner: rec.evo_card_banner_image_hash ?? "",
+    related: (rec.related_card_ids ?? []).map(String).filter((other) => other !== id && catalog[other]),
   };
 }
 
