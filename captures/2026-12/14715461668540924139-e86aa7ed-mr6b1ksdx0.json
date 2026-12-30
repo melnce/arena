@@ -1,0 +1,1510 @@
+{
+ "v": 1,
+ "game_id": "14715461668540924139-e86aa7ed",
+ "seed": "14715461668540924139",
+ "deckA": {
+  "10071120": 2,
+  "10072210": 2,
+  "10771310": 3,
+  "10772110": 3,
+  "10772310": 1,
+  "10773110": 3,
+  "10773310": 1,
+  "10774110": 3,
+  "10774120": 3,
+  "10872120": 1,
+  "10874110": 2,
+  "10874120": 3,
+  "10974120": 3,
+  "11072120": 2,
+  "11172120": 1,
+  "11172310": 3,
+  "11173110": 1,
+  "11174110": 3
+ },
+ "deckB": {
+  "10652310": 1,
+  "10752110": 1,
+  "10753310": 3,
+  "10754110": 3,
+  "10754120": 3,
+  "10851120": 3,
+  "10854110": 2,
+  "10953110": 1,
+  "10954120": 3,
+  "11002110": 3,
+  "11054120": 3,
+  "11151110": 1,
+  "11151310": 2,
+  "11153110": 3,
+  "11153310": 2,
+  "11154110": 3,
+  "11154120": 3
+ },
+ "deckAId": "s11-portal-puppet-artifact",
+ "deckBId": "s11bot-abyss-vania",
+ "patch": "2026-12-24",
+ "first": "coin",
+ "actions": [
+  {
+   "mulligan": {
+    "player": "a",
+    "swap": [
+     true,
+     false,
+     true,
+     true
+    ]
+   }
+  },
+  {
+   "mulligan": {
+    "player": "b",
+    "swap": [
+     false,
+     true,
+     true,
+     true
+    ]
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "bonus_pp": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11153310",
+    "hand_pos": 2,
+    "player": "b"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 0,
+    "card": "10772110"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "play": {
+    "card": "11154120",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 4,
+    "card": "10773110"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 1,
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11054120",
+    "hand_pos": 0,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "90054120",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 6,
+    "card": "10872120"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 4,
+    "card": "90071140"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 1,
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11151310",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 0
+    },
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 0,
+    "super": false
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "play": {
+    "card": "90054110",
+    "hand_pos": 5,
+    "player": "b"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 3,
+    "card": "10874120"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 7,
+    "card": "90071130"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 4,
+    "card": "10072210"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 7,
+    "card": "90071110"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 3,
+    "target": {
+     "slot": 2
+    }
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 0,
+    "super": false
+   }
+  },
+  {
+   "choose": {
+    "player": "a",
+    "option": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 0,
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 0,
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11154110",
+    "hand_pos": 1,
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 0,
+    "super": false
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 3,
+    "card": "11072120"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 2,
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 6,
+    "card": "90071110"
+   }
+  },
+  {
+   "attack": {
+    "player": "a",
+    "attacker_slot": 3,
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11154110",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 0,
+    "super": true
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 3,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 4,
+    "card": "10974120"
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 0,
+    "super": true
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "bonus_pp": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10854110",
+    "hand_pos": 0,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "mode": 0
+    },
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 0,
+    "super": true
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "mode": 1
+    },
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  }
+ ],
+ "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=96,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=20,endcost=0.00005,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=32,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
+ "strong": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
+ "engine": "305474bfaf2ff79fc09fec0c60f3df41dde5db39",
+ "humanSide": "a",
+ "winner": "b",
+ "final": true,
+ "created": "2026-12-30T06:28:55.827Z",
+ "updated": "2026-12-30T06:32:26.625Z",
+ "finished": "2026-12-30T06:32:26.625Z",
+ "source": "browser",
+ "session_id": "mr6b1ksdx0",
+ "bot_meta": [
+  {
+   "ply": 1,
+   "backend": "main",
+   "ms": null,
+   "value": null
+  },
+  {
+   "ply": 3,
+   "backend": "worker",
+   "ms": 446.89999997615814,
+   "value": null
+  },
+  {
+   "ply": 4,
+   "backend": "worker",
+   "ms": 0.19999998807907104,
+   "value": null
+  },
+  {
+   "ply": 5,
+   "backend": "worker",
+   "ms": 0.5,
+   "value": null
+  },
+  {
+   "ply": 8,
+   "backend": "worker",
+   "ms": 2574.699999988079,
+   "value": null
+  },
+  {
+   "ply": 9,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 10,
+   "backend": "worker",
+   "ms": 0.3999999761581421,
+   "value": null
+  },
+  {
+   "ply": 14,
+   "backend": "worker",
+   "ms": 8602.100000023842,
+   "value": null
+  },
+  {
+   "ply": 15,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 16,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 17,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 18,
+   "backend": "worker",
+   "ms": 0.5,
+   "value": null
+  },
+  {
+   "ply": 23,
+   "backend": "worker",
+   "ms": 1578.800000011921,
+   "value": null
+  },
+  {
+   "ply": 24,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 25,
+   "backend": "worker",
+   "ms": 716.8999999761581,
+   "value": null
+  },
+  {
+   "ply": 26,
+   "backend": "worker",
+   "ms": 0.40000003576278687,
+   "value": null
+  },
+  {
+   "ply": 27,
+   "backend": "worker",
+   "ms": 0.3999999761581421,
+   "value": null
+  },
+  {
+   "ply": 28,
+   "backend": "worker",
+   "ms": 0.5999999642372131,
+   "value": null
+  },
+  {
+   "ply": 29,
+   "backend": "worker",
+   "ms": 0.5,
+   "value": null
+  },
+  {
+   "ply": 40,
+   "backend": "worker",
+   "ms": 8774.699999988079,
+   "value": null
+  },
+  {
+   "ply": 41,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 42,
+   "backend": "worker",
+   "ms": 0.5,
+   "value": null
+  },
+  {
+   "ply": 43,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 44,
+   "backend": "worker",
+   "ms": 0.6000000238418579,
+   "value": null
+  },
+  {
+   "ply": 50,
+   "backend": "worker",
+   "ms": 8905.5,
+   "value": null
+  },
+  {
+   "ply": 51,
+   "backend": "worker",
+   "ms": 0.2999999523162842,
+   "value": null
+  },
+  {
+   "ply": 52,
+   "backend": "worker",
+   "ms": 0.5,
+   "value": null
+  },
+  {
+   "ply": 53,
+   "backend": "worker",
+   "ms": 0.30000001192092896,
+   "value": null
+  },
+  {
+   "ply": 54,
+   "backend": "worker",
+   "ms": 0.2999999523162842,
+   "value": null
+  },
+  {
+   "ply": 55,
+   "backend": "worker",
+   "ms": 0.40000003576278687,
+   "value": null
+  },
+  {
+   "ply": 56,
+   "backend": "worker",
+   "ms": 84.69999998807907,
+   "value": null
+  },
+  {
+   "ply": 60,
+   "backend": "worker",
+   "ms": 4.300000011920929,
+   "value": null
+  },
+  {
+   "ply": 61,
+   "backend": "worker",
+   "ms": 1.5999999642372131,
+   "value": null
+  },
+  {
+   "ply": 62,
+   "backend": "worker",
+   "ms": 2.5,
+   "value": null
+  },
+  {
+   "ply": 63,
+   "backend": "worker",
+   "ms": 1.399999976158142,
+   "value": null
+  },
+  {
+   "ply": 64,
+   "backend": "worker",
+   "ms": 1.2999999523162842,
+   "value": null
+  },
+  {
+   "ply": 65,
+   "backend": "worker",
+   "ms": 1.300000011920929,
+   "value": null
+  }
+ ],
+ "device": {
+  "cores": 8,
+  "standalone": true,
+  "ua": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
+  "created": "2026-12-30T06:33:41.983Z",
+  "total": 7,
+  "better": [],
+  "mulligan": {
+   "at": 0,
+   "cost": 0,
+   "human": [
+    true,
+    false,
+    true,
+    true
+   ],
+   "bot": [
+    true,
+    false,
+    true,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 2,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 2,
+    "at": 6,
+    "after": null,
+    "cost": 0.11629086791986672,
+    "error": 0.022092809519903642,
+    "deals": 128,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10772110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10874120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Cool Courier: Play"
+    ],
+    "bot_text": [
+     "Eudie, Your Dependable Mentor: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 11,
+    "after": null,
+    "cost": 0.04421956670454651,
+    "error": 0.01922453922905777,
+    "deals": 256,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10773110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10874120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071130",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 1,
+    "human_text": [
+     "Brazen Broadcaster: Play",
+     "Analyzing Artifact: Attack → Snow Knight"
+    ],
+    "bot_text": [
+     "Eudie, Your Dependable Mentor: Play",
+     "Analyzing Artifact: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 12,
+    "after": 11,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Analyzing Artifact: Attack → Snow Knight"
+    ],
+    "bot_text": [
+     "Analyzing Artifact: Attack → Snow Knight"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 19,
+    "after": null,
+    "cost": 0.05025437904309835,
+    "error": 0.014538637765518931,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10872120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90071140"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90071140",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10072210",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": 2,
+    "bot_luck": 3,
+    "human_text": [
+     "Lazuli, Gateway Connector: Play",
+     "Ancient Artifact: Play",
+     "Ancient Artifact: Attack → Gremory, Doom Dispeller"
+    ],
+    "bot_text": [
+     "Ancient Artifact: Play",
+     "Puppet Theater: Play",
+     "Puppet: Play",
+     "Ancient Artifact: Attack → Gremory, Doom Dispeller",
+     "Puppet: Attack → Coco, Left Paw Hellhound"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 22,
+    "after": 21,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 5,
+    "at": 30,
+    "after": null,
+    "cost": 0,
+    "error": 0.01106093860067762,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10874120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90071130"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10072210"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10072210",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10874120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071130",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 2
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": 1,
+    "bot_luck": 2,
+    "human_text": [
+     "Eudie, Your Dependable Mentor: Play",
+     "Analyzing Artifact: Play",
+     "Puppet Theater: Play",
+     "Puppet: Play",
+     "Puppet: Attack → Mimi, Right Paw Hellhound",
+     "Eudie, Your Dependable Mentor: Evolve → Analyzing Artifact",
+     "Eudie, Your Dependable Mentor: Attack → Cerberus, Festive Hellfire",
+     "Analyzing Artifact: Attack → Coco, Left Paw Hellhound"
+    ],
+    "bot_text": [
+     "Puppet Theater: Play",
+     "Eudie, Your Dependable Mentor: Play",
+     "Analyzing Artifact: Play",
+     "Eudie, Your Dependable Mentor: Evolve → Analyzing Artifact",
+     "Puppet: Play",
+     "Analyzing Artifact: Attack → Coco, Left Paw Hellhound",
+     "Puppet: Attack → Mimi, Right Paw Hellhound",
+     "Eudie, Your Dependable Mentor: Attack → Cerberus, Festive Hellfire"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 32,
+    "after": 31,
+    "cost": 0,
+    "error": 0.010439327360292128,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10072210"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10072210",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90071110",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Puppet Theater: Play",
+     "Puppet: Play",
+     "Puppet: Attack → Mimi, Right Paw Hellhound",
+     "Eudie, Your Dependable Mentor: Evolve → Analyzing Artifact",
+     "Eudie, Your Dependable Mentor: Attack → Cerberus, Festive Hellfire",
+     "Analyzing Artifact: Attack → Coco, Left Paw Hellhound"
+    ],
+    "bot_text": [
+     "Puppet Theater: Play",
+     "Eudie, Your Dependable Mentor: Evolve → Analyzing Artifact",
+     "Analyzing Artifact: Attack → Mimi, Right Paw Hellhound",
+     "Puppet: Play",
+     "Puppet: Attack → Coco, Left Paw Hellhound",
+     "Eudie, Your Dependable Mentor: Attack → Cerberus, Festive Hellfire"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 45,
+    "after": null,
+    "cost": 0,
+    "error": 0.012248670670637478,
+    "deals": 1024,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11072120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90071110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10772110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071140",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90071160",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bestial Beamcannoneer: Play",
+     "Striker Artifact: Attack → Vania, Moonlit Princess",
+     "Puppet: Play",
+     "Puppet: Attack → Vania, Moonlit Princess"
+    ],
+    "bot_text": [
+     "Cool Courier: Play",
+     "Ancient Artifact: Play",
+     "Radiant Artifact: Play",
+     "Ancient Artifact: Attack → Vania, Moonlit Princess",
+     "Cool Courier: Evolve",
+     "Radiant Artifact: Attack → the leader",
+     "Cool Courier: Attack → Vania, Moonlit Princess"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 57,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10974120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10974120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Aizeden, Killshot Revenant: Play",
+     "Aizeden, Killshot Revenant: Super-evolve"
+    ],
+    "bot_text": [
+     "Aizeden, Killshot Revenant: Play",
+     "Aizeden, Killshot Revenant: Super-evolve"
+    ]
+   }
+  ]
+ }
+}
