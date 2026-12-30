@@ -3,6 +3,7 @@
 
 use super::super::{Deal, SearchStats, H0};
 use super::bestof::mix_seed;
+use super::finish::Finisher;
 use super::plans::{
     apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, planadapt_seed_of, Cand,
     LookAdvance, LookResult, PlansRuntime, PLANADAPT_ROUND_SALT,
@@ -930,14 +931,49 @@ pub fn continuation_end_game(
     let deep = world & super::roundend::END_DEEP != 0 && !judge.end_sabotage_ignore_deep;
     let world = world & !super::roundend::END_DEEP;
     reset_quick(quick);
-    let mut pos = deal_and_apply(
+    let pos = deal_and_apply(
         judge, db, origin, me, plan, plan_seed, world, mix_plan, adapt_ix,
     );
+    let cont_seed = continuation_seed(plan_seed, world, mix_plan);
+    end_game_from(judge, quick, db, pos, me, cont_seed, deep)
+}
+
+/// [`continuation_end_game`] when `finbot` finishes the turn after the first draw or random result of
+/// the line, instead of the rest of the list.
+#[allow(clippy::too_many_arguments)]
+fn finished_end_game(
+    judge: &H0,
+    quick: &mut H0,
+    finisher: &mut Finisher,
+    db: &CardDb,
+    origin: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+    world: u32,
+) -> (f32, f32, bool, u32) {
+    let deep = world & super::roundend::END_DEEP != 0 && !judge.end_sabotage_ignore_deep;
+    let world = world & !super::roundend::END_DEEP;
+    reset_quick(quick);
+    let pos = finisher.play_line(judge, db, origin, me, plan, plan_seed, world);
+    let cont_seed = continuation_seed(plan_seed, world, None);
+    end_game_from(judge, quick, db, pos, me, cont_seed, deep)
+}
+
+/// The game of [`continuation_end_game`] from the end of the line on.
+fn end_game_from(
+    judge: &H0,
+    quick: &mut H0,
+    db: &CardDb,
+    mut pos: State,
+    me: PlayerId,
+    cont_seed: u64,
+    deep: bool,
+) -> (f32, f32, bool, u32) {
     let race_ht = race_half_turns(judge);
     let (a, b) = avg_range(judge).unwrap_or((race_ht, race_ht));
     let cap = judge.endcap.max(3);
     let play_to = b.max(cap);
-    let cont_seed = continuation_seed(plan_seed, world, mix_plan);
     let (searches, scored) =
         play_half_turns(judge, quick, db, &mut pos, me, cont_seed, play_to, deep);
     let need = (b + 1 - a) as usize;
@@ -1823,11 +1859,16 @@ pub(crate) fn var_rounds_stage(gen: u32) -> u32 {
     2 * gen + 2
 }
 
+/// Spec, judge, quick bot, and with `finbot=` who finishes the turn.
+type LookBots = (String, H0, H0, Option<Finisher>);
+
 thread_local! {
-    static CACHED_QUICK: RefCell<Option<Box<(String, H0, H0)>>> = const { RefCell::new(None) };
+    static CACHED_QUICK: RefCell<Option<Box<LookBots>>> = const { RefCell::new(None) };
 }
 
-/// One continuation world: deal, apply the plan, play `rounds`, score.
+/// One continuation world: deal, apply the plan, play `rounds`, score. In a world that is played to the end
+/// (`END_WORLD`) the `finbot` of the spec, if it has one, finishes the turn after the first draw or random
+/// result of the plan.
 pub fn rounds_look_world(
     spec: &str,
     db: &CardDb,
@@ -1847,9 +1888,10 @@ pub fn rounds_look_world(
                 .clone();
             q.capture_line = true;
             q.threads = 1;
-            *g = Some(Box::new((spec.to_string(), h, q)));
+            let f = Finisher::of(&h);
+            *g = Some(Box::new((spec.to_string(), h, q, f)));
         }
-        let Some((_, h, q)) = g.as_deref_mut() else {
+        let Some((_, h, q, finisher)) = g.as_deref_mut() else {
             unreachable!();
         };
         let me = acting_player(origin);
@@ -1859,8 +1901,12 @@ pub fn rounds_look_world(
             return Ok(if hit { 1.0 } else { 0.0 });
         }
         if world >= super::roundend::END_WORLD {
-            let (x, z, ended, _) =
-                continuation_end_game(h, q, db, origin, me, plan, plan_seed, world, None, None);
+            let (x, z, ended, _) = match finisher {
+                Some(f) => finished_end_game(h, q, f, db, origin, me, plan, plan_seed, world),
+                None => {
+                    continuation_end_game(h, q, db, origin, me, plan, plan_seed, world, None, None)
+                }
+            };
             return Ok(super::roundend::pack_end(x, z, ended));
         }
         let (v, _) = continuation_value(h, q, db, origin, me, plan, plan_seed, world, None);

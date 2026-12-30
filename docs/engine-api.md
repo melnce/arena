@@ -847,6 +847,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `endcap` | 40 | half-turns after which a still-going last-stage game is judged by the networks. Served Full strength uses `5`. Needs `rounds>0` |
 | `endsd` | 50 | prior spread of a difference of two results in one world (`endw>0`). Served Full strength uses `27` |
 | `planadapt` | 0 | after a plan draws (`1`), or after any own action whose result is up to chance (`2`), finish the turn with the new cards when that is better. `0` = off. Needs `plans>0` and `roundbot=` |
+| `finbot` | — | for the review only: in the games to the end that `rounds_look_world` plays (`END_WORLD`), this bot thinks again after the first draw or random result of a line and finishes the turn; the bot at the table never asks it. `h0-finish-v1` (embedded: Full strength of 30 December 2026 with 12 lines, 16 worlds and no games to the end, about 4 seconds a turn on one core), a file path, or an `h0:…` spec. Needs `rounds>0` |
 | `planfirst` | 0 | extra plans: each legal first action (or each second action after `BonusPp`), then the quick bot finishes the turn in look world 0. At most 48, behind the search plans, not counted against `plans=`. Needs `plans>0`, `rounds>0`, `roundbot=` |
 | `planbot` | the `roundbot` | quick bot that finishes `planfirst` lines (`h0-quick-v5`, a path, or an `h0:` spec) |
 | `planbonus` | 0 | if `BonusPp` is legal, a second search from the position after it (same worlds and node budget); those plans get `BonusPp` in front. Needs `plans>0`, `rounds>0`, `roundbot=` |

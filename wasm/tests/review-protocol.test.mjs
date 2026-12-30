@@ -190,4 +190,46 @@ const wins = played.map((values) => values.filter((v) => Math.round(v / 400) ===
 assert.ok(played.flat().some((v) => Math.round(v / 400) === -1), "some of these games are lost");
 assert.ok(wins[0] > wins[1], "the bot's line wins more of them than ending the turn at once");
 
+
+// `finbot`: a thinking bot finishes the turn after the first draw or random result of a line. The bot's line of
+// this recorded turn summons two random followers with its first card.
+const sorted = (x) =>
+  Array.isArray(x)
+    ? x.map(sorted)
+    : x && typeof x === "object"
+      ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, sorted(x[key])]))
+      : x;
+const recorded = JSON.parse(
+  fs.readFileSync(path.join(repo, "engine/tests/fixtures/review-adahime.json"), "utf8"),
+);
+const table = () => {
+  const g = new Game(recorded.seed, JSON.stringify(recorded.deck_a), JSON.stringify(recorded.deck_b), recorded.first);
+  for (const act of recorded.actions) g.apply(JSON.stringify(act));
+  return g;
+};
+const lucky = (() => {
+  const g = table();
+  return JSON.stringify(
+    recorded.bot.map((act) => {
+      const want = JSON.stringify(sorted(act));
+      const index = JSON.parse(g.legal()).findIndex((a) => JSON.stringify(sorted(a)) === want);
+      assert.ok(index >= 0, `legal: ${want}`);
+      const action = JSON.parse(g.engineActionAt(undefined, index));
+      g.apply(JSON.stringify(act));
+      return action;
+    }),
+  );
+})();
+const THINKING = `${SPEC},finbot=h0-finish-v1`;
+const deals = [0, 1, 2, 3];
+const quick = deals.map((n) => table().roundsLookWorld(SPEC, lucky, "5", TO_THE_END + n));
+const asked = table();
+const thought = deals.map((n) => asked.roundsLookWorld(THINKING, lucky, "5", TO_THE_END + n));
+for (const value of thought) {
+  const won = Math.round(value / 400);
+  assert.ok(Math.abs(value - 400 * won) <= 80, `word in ${value}`);
+}
+assert.notDeepEqual(thought, quick, "the thinking bot finishes the turn");
+assert.equal(table().roundsLookWorld(THINKING, lucky, "5", TO_THE_END + 3), thought[3], "whatever was asked before");
+
 console.log(`review-protocol: ${native.acts.length} acts, won ${wins[0]} of 24 with them, ${wins[1]} without`);

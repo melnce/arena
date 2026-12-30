@@ -489,7 +489,7 @@ pub fn planadapt_split<'a>(
 /// Could `a` have ended differently than in `after`? Only asked when the game's own
 /// generator was used; an action with one possible target uses it too, so the same
 /// action is repeated with other seeds and the positions are compared.
-fn up_to_chance(db: &CardDb, before: &State, a: &Action, after: &State) -> bool {
+pub(crate) fn up_to_chance(db: &CardDb, before: &State, a: &Action, after: &State) -> bool {
     if before.rng.fingerprint() == after.rng.fingerprint() {
         return false;
     }

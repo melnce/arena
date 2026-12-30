@@ -1795,6 +1795,11 @@ pub struct H0 {
     pub roundbot_path: Option<String>,
     /// Parsed quick bot (`rounds>`0). Not in `spec()`.
     pub(crate) roundbot: Option<Box<H0>>,
+    /// Spec path / name printed by `spec()` (`finbot=`).
+    pub finbot_path: Option<String>,
+    /// Parsed bot that finishes the turn after the first draw or random result of a line, in the games
+    /// of `rounds_look_world` that go on to the end. Nobody else asks it. Not in `spec()`.
+    pub(crate) finbot: Option<Box<H0>>,
     /// `planadapt=1`: after a plan draws, finish the turn with the new cards when that is better.
     pub planadapt: bool,
     /// `planadapt=2`: the same after any own action whose result is up to chance (random hits).
@@ -2040,6 +2045,8 @@ impl Default for H0 {
             endcap: job::roundend::DEFAULT_ENDCAP,
             roundbot_path: None,
             roundbot: None,
+            finbot_path: None,
+            finbot: None,
             planadapt: false,
             planadapt_chance: false,
             planfirst: false,
