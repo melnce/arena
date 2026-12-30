@@ -155,12 +155,20 @@ one of the two lines has at that place (`compareLines`).
   itself counts for nobody, and the same play costs nothing even if it hit something else.
 - The judge is the served bot with `planadapt=2` (`judgeSpec` in `ui/src/review-spec.ts`): after luck the better of
   the line's own rest and what the quick bot would do is played. Without it a line that shoots first and then
-  decides is played on as a fixed list: of eleven decisions with luck, four came out 11 to 19 % off. A strong bot
-  would finish such a turn 4 % better than the quick one (25 positions); that is left out for both lines alike.
+  decides is played on as a fixed list: of eleven decisions with luck, four came out 11 to 19 % off.
+- If the line that looks worse has luck in it, a bot that thinks has the last word (`thinkingJudgeSpec`, since 31
+  December 2026). The quick finish makes such a line look up to 25 % worse than it is: "better than the bot, +23 %"
+  was even in a turn that the bot began with two random followers. The other one thinks again after every drawn card
+  and random hit, some seconds each time, and plays 16 games to the end after the turn, because nearly all of the
+  noise comes from there. It is asked in about two of three matches, for 8 to 128 deals of its own, and does not
+  begin with more after a minute.
 - The cost puts together what the networks say after four half-turns and who won in the end, each for as much as
   it is sure (`lead` in `ui/src/review-values.ts`), as the bot does when it chooses between two lines. Under 2 %, or
-  under two standard errors, it is "even". Checked on 26 December 2026 with 47 decisions: the estimate from 64, 128
-  and 256 deals differs from the results of the others by 0.8, 0.9 and 1.1 of its own error.
+  under two standard errors, it is "even", and what is left is said with one standard error less (`careful`): the
+  deals go on until the cost is clear, which comes sooner when they happen to make it look large. In 643 decisions
+  judged again with fresh deals, 4.0, 7.1 and 24.1 % had been shown for 2.5, 4.8 and 20.6. Checked on 26 December
+  2026 with 47 decisions: the estimate from 64, 128 and 256 deals differs from the results of the others by 0.8, 0.9
+  and 1.1 of its own error.
 
 Until then the ends of both turns were compared as they had come out. In ten matches luck had a part in 37 of 89
 turns, and those held 393 of the 539 percent that were counted against the player.
@@ -193,9 +201,10 @@ come and what it has found, and the review can be opened and closed as ever. Man
 within seconds, so it goes on beside that one:
 
 - **The bot of the match goes first.** While it is its turn no job of a review is begun (`giveReview` and `Room` in
-  `ui/src`). They take some 15 ms each, so its workers are free at once, and nothing is lost by waiting. While you play
-  the review takes half of the cores, and as many workers; each needs about 100 MB. With nobody at the table it takes
-  as many as the bot.
+  `ui/src`). They take some 15 ms each, so its workers are free at once, and nothing is lost by waiting. Only a deal
+  of the judge that thinks takes seconds, and the bot may have to begin its turn beside one of them in each worker.
+  While you play the review takes half of the cores, and as many workers; each needs about 100 MB. With nobody at the
+  table it takes as many as the bot.
 - **It never holds up the page.** The review has workers of its own, which neither a new match nor a bot that is
   interrupted takes away. The opening hand is judged in one of them too (`decideHere`), and what follows the bot's plan
   on the page's own thread does without the networks (`planFollower`). If there are no workers, a review thinks on this

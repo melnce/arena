@@ -3,7 +3,7 @@
 //! A line is a list of actions for the whole turn. After its first draw or random result the rest of
 //! the list is only a guess: in a match anyone thinks again there. A quick finish makes a line that
 //! begins with chance look up to 25 % worse than it is. So a thinking bot finishes the turn from there
-//! before the quick bots play the game to its end.
+//! before the quick bots play on to the end, in `GAMES` games.
 
 use super::super::H0;
 use super::bestof::{bot_plan_view_key, mix_seed};
@@ -22,6 +22,9 @@ use std::collections::HashMap;
 const MAX_THINKS: u32 = 40;
 /// Longest turn it may play without one.
 const MAX_ACTIONS: usize = 60;
+/// Games to the end after each turn, all from the same position with luck of their own. A finish takes seconds, a
+/// game milliseconds, and almost all of the noise is theirs (122 decisions: half of it with four games as with two).
+pub(crate) const GAMES: u16 = 16;
 
 /// The thinking bot, and what it has decided so far, by what it sees: many dealt worlds show it the
 /// same cards, and in a match it would not know them apart either.

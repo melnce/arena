@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
+  careful,
   formatCostLabel,
   formatCostPct,
   hasRow,
   isEven,
   lead,
+  mean,
   mostExpensive,
   playerBeatBot,
   playerPaidCost,
@@ -12,6 +14,7 @@ import {
   turnCost,
   unpackPlayedOn,
   winChance,
+  type PlayedOn,
 } from "../src/review-values.ts";
 
 test("win chance and cost labels", () => {
@@ -33,6 +36,9 @@ test("win chance and cost labels", () => {
   expect([isEven(0.05, 0.03), isEven(-0.05, 0.03), isEven(0.07, 0.03), isEven(0.019, 0), isEven(0.021, 0)]).toEqual([
     true, true, false, true, false,
   ]);
+  // What is clear is still said with one error less, for him and against him, and not at all if that is under 2 %.
+  const said = [careful(0.23, 0.05), careful(-0.23, 0.05), careful(0.09, 0.05), careful(0.03, 0.014)];
+  expect(said.map((cost) => Math.round(1000 * cost) / 1000)).toEqual([0.18, -0.18, 0, 0]);
 });
 
 test("a deal played on to the end comes in one number", () => {
@@ -76,6 +82,23 @@ test("the lead of one line over another: words when there are few deals, results
   const same = Array.from({ length: 64 }, (_, i) => ({ word: 0.5, result: i % 2 }));
   expect(lead(same, same)).toEqual({ by: 0, error: expect.any(Number) });
   expect(lead(same, same).error).toBeLessThan(0.0125);
+});
+
+test("the lead does not depend on how many deals the same games are put into", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const play = (chance: number) =>
+    Array.from({ length: 1024 }, () => ({ word: chance + 0.3 * (random() - 0.5), result: random() < chance ? 1 : 0 }));
+  const inDeals = (games: PlayedOn[]) =>
+    Array.from({ length: games.length / 16 }, (_, n) => {
+      const deal = games.slice(16 * n, 16 * n + 16);
+      return { word: mean(deal.map((game) => game.word)), result: mean(deal.map((game) => game.result)) };
+    });
+  const [a, b] = [play(0.6), play(0.5)];
+  const [one, sixteen] = [lead(a, b), lead(inDeals(a), inDeals(b), 16)];
+  expect(sixteen.by).toBeCloseTo(one.by, 2);
+  expect(sixteen.error / one.error).toBeGreaterThan(0.8);
+  expect(sixteen.error / one.error).toBeLessThan(1.25);
 });
 
 test("summary names the three largest costs in original order", () => {

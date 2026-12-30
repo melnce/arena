@@ -3,7 +3,7 @@
 
 use super::super::{Deal, SearchStats, H0};
 use super::bestof::mix_seed;
-use super::finish::Finisher;
+use super::finish::{Finisher, GAMES};
 use super::plans::{
     apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, planadapt_seed_of, Cand,
     LookAdvance, LookResult, PlansRuntime, PLANADAPT_ROUND_SALT,
@@ -939,9 +939,10 @@ pub fn continuation_end_game(
 }
 
 /// [`continuation_end_game`] when `finbot` finishes the turn after the first draw or random result of
-/// the line, instead of the rest of the list.
+/// the line, instead of the rest of the list. Packed like one game that is not over: the mean word and the mean
+/// result of `GAMES` games from there.
 #[allow(clippy::too_many_arguments)]
-fn finished_end_game(
+fn finished_end_games(
     judge: &H0,
     quick: &mut H0,
     finisher: &mut Finisher,
@@ -951,13 +952,23 @@ fn finished_end_game(
     plan: &[Action],
     plan_seed: u64,
     world: u32,
-) -> (f32, f32, bool, u32) {
-    let deep = world & super::roundend::END_DEEP != 0 && !judge.end_sabotage_ignore_deep;
-    let world = world & !super::roundend::END_DEEP;
-    reset_quick(quick);
+) -> f32 {
+    use super::roundend::{pack_end, END_DEEP, END_Z};
+    let deep = world & END_DEEP != 0 && !judge.end_sabotage_ignore_deep;
+    let world = world & !END_DEEP;
     let pos = finisher.play_line(judge, db, origin, me, plan, plan_seed, world);
-    let cont_seed = continuation_seed(plan_seed, world, None);
-    end_game_from(judge, quick, db, pos, me, cont_seed, deep)
+    let (mut word, mut result) = (0.0, 0.0);
+    for game in 0..GAMES {
+        // The same for every line of this world, so that they meet the same luck.
+        let seed = mix_seed(continuation_seed(plan_seed, world, None), u64::from(game));
+        let mut pos = pos.clone();
+        pos.rng = GameRng::synced(mix_seed(seed, RSYNC_SALT));
+        reset_quick(quick);
+        let (x, z, ..) = end_game_from(judge, quick, db, pos, me, seed, deep);
+        word += x.clamp(-END_Z, END_Z) / f32::from(GAMES);
+        result += z / f32::from(GAMES);
+    }
+    pack_end(word, result, false)
 }
 
 /// The game of [`continuation_end_game`] from the end of the line on.
@@ -1868,7 +1879,7 @@ thread_local! {
 
 /// One continuation world: deal, apply the plan, play `rounds`, score. In a world that is played to the end
 /// (`END_WORLD`) the `finbot` of the spec, if it has one, finishes the turn after the first draw or random
-/// result of the plan.
+/// result of the plan, and the answer is the mean of several games.
 pub fn rounds_look_world(
     spec: &str,
     db: &CardDb,
@@ -1901,12 +1912,13 @@ pub fn rounds_look_world(
             return Ok(if hit { 1.0 } else { 0.0 });
         }
         if world >= super::roundend::END_WORLD {
-            let (x, z, ended, _) = match finisher {
-                Some(f) => finished_end_game(h, q, f, db, origin, me, plan, plan_seed, world),
-                None => {
-                    continuation_end_game(h, q, db, origin, me, plan, plan_seed, world, None, None)
-                }
-            };
+            if let Some(f) = finisher {
+                return Ok(finished_end_games(
+                    h, q, f, db, origin, me, plan, plan_seed, world,
+                ));
+            }
+            let (x, z, ended, _) =
+                continuation_end_game(h, q, db, origin, me, plan, plan_seed, world, None, None);
             return Ok(super::roundend::pack_end(x, z, ended));
         }
         let (v, _) = continuation_value(h, q, db, origin, me, plan, plan_seed, world, None);

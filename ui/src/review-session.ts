@@ -210,14 +210,14 @@ export async function startReview(
   const { spans, rows, done } = cache;
   const gen = ++generation;
   running = true;
-  const { spec, deals, cores } = effort;
+  const { cores, ...how } = effort;
   const abort = () => generation !== gen;
   const snap = () => {
     const st = reviewUiSnapshot();
     if (st) onUpdate(st);
   };
   const poolAt = (at: number) =>
-    poolAfter(log, at, spec, cores).catch((err) => {
+    poolAfter(log, at, how.spec, cores).catch((err) => {
       if (abort() || !mayHoldUp()) throw err;
       console.debug("review pool prepare failed, using main thread", err);
       return null;
@@ -227,7 +227,7 @@ export async function startReview(
     for (const span of spans) {
       if (done.has(span.turn)) continue;
       const known = rows.filter((r) => r.turn === span.turn);
-      for await (const decision of reviewTurn(log, span, { spec, deals, poolAt, abort }, known)) {
+      for await (const decision of reviewTurn(log, span, { ...how, poolAt, abort }, known)) {
         await breathe();
         const row = rowOf(log, decision, inWords);
         await breathe();

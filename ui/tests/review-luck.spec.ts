@@ -3,15 +3,17 @@ import { expect, test } from "@playwright/test";
 import {
   costOf,
   humanTurnsFromLog,
+  judge,
   makeGameFromLog,
   planOf,
   reviewTurn,
   reviewValueSeed,
   type Decision,
+  type Look,
   type ReviewLog,
 } from "../src/review-driver.ts";
-import { FULL_REVIEW, judgeSpec, QUICK_REVIEW } from "../src/review-spec.ts";
-import { isEven, lead, unpackPlayedOn } from "../src/review-values.ts";
+import { FULL_REVIEW, judgeSpec, QUICK_REVIEW, thinkingJudgeSpec } from "../src/review-spec.ts";
+import { careful, isEven, lead, unpackPlayedOn } from "../src/review-values.ts";
 import type { LogStep, NeutralAction } from "../src/types.ts";
 import { deck, loadEngine, playMatch } from "./v2-engine.ts";
 import { openTable } from "./v2-helpers.ts";
@@ -71,7 +73,7 @@ function costFrom(here: ReviewLog, turn: number, his: LogStep[], bot: LogStep[])
   );
   game.free();
   const { by, error } = lead(a!, b!);
-  return { cost: isEven(by, error) ? 0 : by, error };
+  return { cost: careful(by, error), error };
 }
 
 const endTurn = { end_turn: { player: "a" } } as NeutralAction;
@@ -145,6 +147,79 @@ test("the judge thinks again after luck, whatever the served bot does", () => {
   expect(judgeSpec(FULL_REVIEW.spec).includes("endcap=")).toBe(false);
 });
 
+test("the judge for lines with luck is the same one with a bot that thinks, and more games in each deal", () => {
+  const spec = thinkingJudgeSpec(FULL_REVIEW.spec);
+  expect(spec).toBe(`${judgeSpec(FULL_REVIEW.spec)},finbot=h0-finish-v1`);
+  const start = turnStarts().next().value!;
+  const game = positionAfter(start, start.actions);
+  try {
+    // A turn that is ended at once leaves nothing to think about.
+    const won = Array.from({ length: 8 }, (_, n) => {
+      const deal = game.roundsLookWorld(spec, planOf(game, []), "7", (1 << 20) + n);
+      return unpackPlayedOn(deal).result * FULL_REVIEW.thinking!.games!;
+    });
+    // Whole numbers of games (the engine rounds to half a percent), and it plays no fewer than the page believes.
+    for (const games of won) expect(Math.abs(games - Math.round(games))).toBeLessThan(0.1);
+    expect(won.some((games) => Math.round(games) % 2 === 1)).toBe(true);
+  } finally {
+    game.free();
+  }
+});
+
+test("a line that may look worse only because of its luck is judged once more, by the bot that thinks", async () => {
+  const effort = { spec: QUICK_REVIEW.spec, deals: { first: 16, most: 16 }, thinking: { first: 8, most: 8 } };
+  /** Of eight deals `his` and `bot` win so many: by the quick judge, and by the thinking one. */
+  const ask = async (quick: number[], thought: number[], luck: { his: boolean; bot: boolean }, how: typeof effort | typeof QUICK_REVIEW = effort) => {
+    const asked: string[] = [];
+    const look = (spec: string, nth: number): Look => {
+      expect(spec).toBe(nth === 0 ? judgeSpec(how.spec) : thinkingJudgeSpec(how.spec));
+      return async (plans, worlds) => {
+        expect(plans).toEqual(["his", "bot"]);
+        asked.push(nth === 0 ? "quick" : "thinking");
+        // Won and lost, and the word after four half-turns says so too.
+        return worlds.map((_, n) => (nth === 0 ? quick : thought).map((wins) => (n % 8 < wins ? 440 : -440)));
+      };
+    };
+    return { ...(await judge(["his", "bot"], luck, how, look)), asked };
+  };
+  const [none, his, bot] = [{ his: false, bot: false }, { his: true, bot: false }, { his: false, bot: true }];
+  // His line looks worse, and luck has a part in it: with some thinking it is as good.
+  expect(await ask([1, 7], [6, 6], his)).toMatchObject({ cost: 0, deals: 8, asked: ["quick", "thinking"] });
+  // "Better than the bot", but only as long as nobody thinks after the bot's luck.
+  expect(await ask([7, 1], [6, 6], bot)).toMatchObject({ cost: 0, deals: 8, asked: ["quick", "thinking"] });
+  // It stands.
+  const stands = await ask([1, 7], [1, 7], his);
+  expect(stands.asked).toEqual(["quick", "thinking"]);
+  expect(stands.cost).toBeGreaterThan(0.2);
+  // The luck is in the line that looks better: it would only look better still. Or there is none, or nothing to it.
+  for (const luck of [bot, none]) expect((await ask([1, 7], [6, 6], luck)).asked).toEqual(["quick"]);
+  for (const luck of [his, none]) expect((await ask([7, 1], [6, 6], luck)).asked).toEqual(["quick"]);
+  expect(await ask([4, 4], [1, 7], { his: true, bot: true })).toMatchObject({ cost: 0, asked: ["quick"] });
+  // The reviews of the tests have no such judge.
+  expect((await ask([1, 7], [6, 6], his, QUICK_REVIEW)).asked).toEqual(["quick"]);
+});
+
+test("the bot that thinks is asked only where there are workers for it", async () => {
+  test.setTimeout(240_000);
+  // Nobody else plays on a single deal.
+  const how = { ...QUICK_REVIEW, thinking: { first: 1, most: 1 }, poolAt: async () => null, abort: () => false };
+  for (const start of turnStarts()) {
+    const game = positionAfter(start, start.actions);
+    const legal = JSON.parse(game.legal()) as NeutralAction[];
+    game.free();
+    const action = legal.find((action) => !("end_turn" in action) && twoLucks(start, [action]) != null);
+    if (!action) continue;
+    const { seed, deckA, deckB, first, human } = start;
+    const log = { ...start, actions: [...start.actions, action, endTurn] };
+    const span = humanTurnsFromLog(seed, deckA, deckB, first, log.actions, human).at(-1)!;
+    for await (const { cost, deals, hisLuck } of reviewTurn(log, span, how)) {
+      expect([0, QUICK_REVIEW.deals.most]).toContain(deals);
+      if (cost > 0 && hisLuck != null) return; // with workers it would have been asked here
+    }
+  }
+  throw new Error("no line with luck looked worse");
+});
+
 test("the judge of FULL_REVIEW plays a game longer than five half-turns to a winner", () => {
   loadEngine();
   const judge = judgeSpec(FULL_REVIEW.spec);
@@ -173,7 +248,7 @@ test("the judge of FULL_REVIEW plays a game longer than five half-turns to a win
 
 test("deals are played until the cost is clear", async () => {
   /** Two lines, his winning four of ten deals and the bot's more. In three of four deals they share their luck. */
-  const judge = async (more: number) => {
+  const judgeDeals = async (more: number, ms?: number) => {
     let seed = 7;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     let dealt = 0;
@@ -188,22 +263,24 @@ test("deals are played until the cost is clear", async () => {
         });
       });
     };
-    const judged = await costOf("his", "bot", look, FULL_REVIEW.deals);
+    const judged = await costOf("his", "bot", look, { ...FULL_REVIEW.deals, ms });
     expect(judged.deals).toBe(dealt);
     return judged;
   };
-  const [nothing, little, some, much] = [await judge(0), await judge(0.04), await judge(0.2), await judge(0.4)];
+  const [nothing, little, some, much] = [await judgeDeals(0), await judgeDeals(0.04), await judgeDeals(0.2), await judgeDeals(0.4)];
   expect(nothing.cost).toBe(0);
-  // It looked like something, but not surely: only that takes all the deals there are.
-  expect(little.deals).toBe(FULL_REVIEW.deals.most);
+  // It looks like something, but not surely: only that takes all the deals there are. Here too little of it is left.
+  expect(little).toMatchObject({ cost: 0, deals: FULL_REVIEW.deals.most });
   expect(nothing.deals).toBeLessThan(little.deals);
-  expect(little.cost).toBeCloseTo(0.03, 1);
+  // Unless that takes too long.
+  expect((await judgeDeals(0.04, 0)).deals).toBe(FULL_REVIEW.deals.first);
   // The larger it is, the sooner it is clear.
   expect(some.deals).toBeLessThan(nothing.deals);
   expect(much.deals).toBeLessThan(some.deals);
-  expect(Math.abs(some.cost - 0.2)).toBeLessThan(2 * some.error);
-  expect(Math.abs(much.cost - 0.4)).toBeLessThan(2 * much.error);
-  for (const { cost, error } of [little, some, much]) expect(cost).toBeGreaterThan(2 * error);
+  expect(Math.abs(some.cost + some.error - 0.2)).toBeLessThan(2 * some.error);
+  expect(Math.abs(much.cost + much.error - 0.4)).toBeLessThan(2 * much.error);
+  // Two errors make it clear, and one of them is taken off.
+  for (const { cost, error } of [some, much]) expect(cost).toBeGreaterThan(error);
 });
 
 test("another play costs the same whichever way luck fell", async () => {
@@ -265,7 +342,7 @@ test("the workers come to the same numbers as the driver without them, also when
   });
   expect(inPage.rows.map(told)).toEqual(here.map(told));
   expect(inPage).toMatchObject({ done: spans.length, total: spans.length, running: false });
-  for (const { cost, error } of here) expect(cost === 0 || !isEven(cost, error)).toBe(true);
+  for (const { cost, error } of here) expect(cost === 0 || !isEven(cost + Math.sign(cost) * error, error)).toBe(true);
   // Luck cut some of these turns in pieces, each beginning where the one before ended.
   expect(here.length).toBeGreaterThan(spans.length);
   here.forEach(({ after, startAt, turn }, i) => {

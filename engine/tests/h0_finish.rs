@@ -77,10 +77,6 @@ fn results(db: &CardDb, spec: &str, st: &State, line: &[Action], worlds: &[u32])
         .collect()
 }
 
-fn mean(xs: &[f32]) -> f32 {
-    xs.iter().sum::<f32>() / xs.len() as f32
-}
-
 #[test]
 fn finbot_parses() {
     let h = parse_h0(&thinking());
@@ -100,16 +96,31 @@ fn finbot_parses() {
     }
 }
 
-/// Without a draw or a random result in the line there is nothing to finish.
+/// Mean and spread of the results in the first `n` worlds.
+fn judged(db: &CardDb, spec: &str, st: &State, line: &[Action], n: u32) -> (f32, f32) {
+    let xs = results(db, spec, st, line, &(0..n).collect::<Vec<_>>());
+    let mean = xs.iter().sum::<f32>() / xs.len() as f32;
+    let square = xs.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / xs.len() as f32;
+    (mean, square.sqrt())
+}
+
+/// Without a draw or a random result in the line there is nothing to finish. It is worth the same, but a world says
+/// more: sixteen games with luck of their own go into it.
 #[test]
 #[cfg_attr(debug_assertions, ignore = "release: games to the end")]
-fn a_calm_line_is_judged_as_before() {
+fn a_calm_line_is_worth_the_same() {
     let db = load_db();
     let (st, his, _) = adahime(&db);
-    let worlds: Vec<u32> = (0..24).collect();
-    let before = results(&db, JUDGE, &st, &his, &worlds);
-    assert_eq!(before, results(&db, &thinking(), &st, &his, &worlds));
-    assert!(mean(&before).abs() < 60.0, "both results occur");
+    let (one, spread_of_one) = judged(&db, JUDGE, &st, &his, 480);
+    let (many, spread_of_many) = judged(&db, &thinking(), &st, &his, 30);
+    assert!(
+        (one - many).abs() < 10.0,
+        "one game a world {one:.1}, sixteen {many:.1}"
+    );
+    assert!(
+        spread_of_many < 0.5 * spread_of_one,
+        "{spread_of_one:.1} with one game, {spread_of_many:.1} with sixteen"
+    );
 }
 
 /// Adahime summons two random followers. A quick finish of the turn makes too little of them.
@@ -118,9 +129,8 @@ fn a_calm_line_is_judged_as_before() {
 fn a_thinking_finish_sees_what_the_line_is_worth() {
     let db = load_db();
     let (st, _, bot) = adahime(&db);
-    let worlds: Vec<u32> = (0..96).collect();
-    let quick = mean(&results(&db, JUDGE, &st, &bot, &worlds));
-    let thought = mean(&results(&db, &thinking(), &st, &bot, &worlds));
+    let (quick, _) = judged(&db, JUDGE, &st, &bot, 480);
+    let (thought, _) = judged(&db, &thinking(), &st, &bot, 30);
     assert!(
         thought >= quick + 8.0,
         "quick finish {quick:.1}, thinking finish {thought:.1}"
