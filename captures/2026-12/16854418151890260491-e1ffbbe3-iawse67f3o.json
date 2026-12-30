@@ -972,7 +972,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=2,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0003,endpk=4,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-30T03:15:49.155Z",
+  "created": "2026-12-30T03:16:27.588Z",
   "total": 8,
   "better": [],
   "mulligan": {
@@ -1024,6 +1024,716 @@
     ],
     "bot_text": [
      "Lilith, Devilish Cutie: Play"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 9,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11054120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Gremory, Doom Dispeller: Play"
+    ],
+    "bot_text": [
+     "Gremory, Doom Dispeller: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 15,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11054120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Bladebound: Play → Puppet Lancer"
+    ],
+    "bot_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Bladebound: Play → Puppet Lancer"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 28,
+    "after": null,
+    "cost": 0,
+    "error": 0.016379336232390282,
+    "deals": 512,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11154110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Bat: Attack → Cool Courier"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Vania, Moonlit Princess: Attack → Cool Courier"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 39,
+    "after": null,
+    "cost": 0,
+    "error": 0.01552250227646947,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11151310"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11154120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90054110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "90051120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90054110",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bladebound: Play → Myuu, Hot on His Heels",
+     "Bat: Attack → Ancient Artifact",
+     "Cerberus, Festive Hellfire: Play",
+     "Bat: Attack → Ancient Artifact",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Mimi, Right Paw Hellhound: Play",
+     "Bat: Attack → Myuu, Hot on His Heels",
+     "Mimi, Right Paw Hellhound: Attack → Myuu, Hot on His Heels",
+     "Bat: Play"
+    ],
+    "bot_text": [
+     "Bat: Play",
+     "Cerberus, Festive Hellfire: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Bat: Attack → Ancient Artifact",
+     "Bat: Attack → Ancient Artifact",
+     "Mimi, Right Paw Hellhound: Play",
+     "Mimi, Right Paw Hellhound: Attack → Myuu, Hot on His Heels",
+     "Bladebound: Play → Myuu, Hot on His Heels",
+     "Bat: Attack → Myuu, Hot on His Heels"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 56,
+    "after": null,
+    "cost": 0.03012681269900296,
+    "error": 0.011226436249338348,
+    "deals": 512,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11153110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90054120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Attack → Mystic Artifact",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → Analyzing Artifact",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Bat: Attack → Brazen Broadcaster"
+    ],
+    "bot_text": [
+     "Coco, Left Paw Hellhound: Play",
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → Mystic Artifact",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Coco, Left Paw Hellhound: Attack → Brazen Broadcaster",
+     "Bat: Attack → Analyzing Artifact",
+     "Bat: Attack → Analyzing Artifact"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 75,
+    "after": null,
+    "cost": 0,
+    "error": 0.011171021685838861,
+    "deals": 64,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10753310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11154120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90054120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90054110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "play": {
+       "card": "10753310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90054110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hark to the Night Song: Play",
+     "Cerberus, Festive Hellfire: Play",
+     "Cerberus, Festive Hellfire: Super-evolve",
+     "Coco, Left Paw Hellhound: Play",
+     "Mimi, Right Paw Hellhound: Play",
+     "Cerberus, Festive Hellfire: Attack → Mystic Artifact"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Attack → Mystic Artifact",
+     "Cerberus, Festive Hellfire: Super-evolve",
+     "Hark to the Night Song: Play",
+     "Cerberus, Festive Hellfire: Attack → Mystic Artifact",
+     "Mimi, Right Paw Hellhound: Play"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 85,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "11151110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11151110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Snowball Scamps: Play",
+     "Snowball Scamps: Attack → Scarlet, Anathema of Dislocation"
+    ],
+    "bot_text": [
+     "Snowball Scamps: Play",
+     "Snowball Scamps: Attack → Scarlet, Anathema of Dislocation"
     ]
    }
   ]
