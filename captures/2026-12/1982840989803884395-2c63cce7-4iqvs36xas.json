@@ -927,7 +927,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-31T00:13:38.158Z",
+  "created": "2026-12-31T00:14:22.115Z",
   "total": 7,
   "better": [],
   "mulligan": {
@@ -992,6 +992,719 @@
     "bot_text": [
      "Extra play point",
      "Cerberus, Festive Hellfire: Play"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 11,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11153310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hellhound's Snow Day: Play",
+     "Cerberus, Festive Hellfire: Attack → Elven Trapper"
+    ],
+    "bot_text": [
+     "Hellhound's Snow Day: Play",
+     "Cerberus, Festive Hellfire: Attack → Elven Trapper"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 18,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11002110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Dynames, Angel of Piety: Play → Magachiyo, Aromatic Convict"
+    ],
+    "bot_text": [
+     "Dynames, Angel of Piety: Play → Magachiyo, Aromatic Convict"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 24,
+    "after": null,
+    "cost": 0.07916067401336255,
+    "error": 0.01900862937098851,
+    "deals": 512,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10753310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "90054120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10753310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hark to the Night Song: Play",
+     "Coco, Left Paw Hellhound: Play"
+    ],
+    "bot_text": [
+     "Hark to the Night Song: Play",
+     "Divine Evidence: Play"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 34,
+    "after": null,
+    "cost": 0.05119245667477762,
+    "error": 0.016954473100296946,
+    "deals": 512,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11154120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90054110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 4
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90054120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "90001210"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90054110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Mimi, Right Paw Hellhound: Play",
+     "Mimi, Right Paw Hellhound: Attack → Snow Knight",
+     "Cerberus, Festive Hellfire: Attack → Moelle, Gloomy Maiden",
+     "Coco, Left Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Attack → Frosty Snowman",
+     "Divine Evidence: Play"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Divine Evidence: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Coco, Left Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Attack → Moelle, Gloomy Maiden",
+     "Mimi, Right Paw Hellhound: Play",
+     "Mimi, Right Paw Hellhound: Attack → Snow Knight",
+     "Cerberus, Festive Hellfire: Attack → Frosty Snowman"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 51,
+    "after": null,
+    "cost": 0.06318016194971922,
+    "error": 0.019450040470975875,
+    "deals": 256,
+    "missed_lethal": false,
+    "human": [
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10752110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 4
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "card": "10752110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 4
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 3
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Divine Evidence: Engage",
+     "Highwire Feline: Play → Snow Knight",
+     "Highwire Feline: Evolve → Wild Snowman",
+     "Highwire Feline: Attack → Lily, Niveous Nostalgia"
+    ],
+    "bot_text": [
+     "Divine Evidence: Engage",
+     "Highwire Feline: Play → Snow Knight",
+     "Highwire Feline: Super-evolve → Wild Snowman",
+     "Highwire Feline: Attack → Lily, Niveous Nostalgia"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 68,
+    "after": null,
+    "cost": 0,
+    "error": 0.01552203057746241,
+    "deals": 64,
+    "missed_lethal": false,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "10754110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90051120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     }
+    ],
+    "human_luck": 1,
+    "bot_luck": 0,
+    "human_text": [
+     "Extra play point",
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Attack → Wild Snowman",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Wild Snowman",
+     "Gremory, Doom Dispeller: Attack → Piercye, Queen of Beauty",
+     "Adahime, Anathema of Death: Attack → Lily, Niveous Nostalgia"
+    ],
+    "bot_text": [
+     "Adahime, Anathema of Death: Play",
+     "Extra play point",
+     "Gremory, Doom Dispeller: Attack → Wild Snowman",
+     "Lilith, Devilish Cutie: Attack → Piercye, Queen of Beauty",
+     "Bat: Play",
+     "Bat: Super-evolve",
+     "Bat: Attack → Wild Snowman"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 70,
+    "after": 69,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90051120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Lilith, Devilish Cutie: Attack → Wild Snowman",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Wild Snowman",
+     "Gremory, Doom Dispeller: Attack → Piercye, Queen of Beauty",
+     "Adahime, Anathema of Death: Attack → Lily, Niveous Nostalgia"
+    ],
+    "bot_text": [
+     "Lilith, Devilish Cutie: Attack → Wild Snowman",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Wild Snowman",
+     "Gremory, Doom Dispeller: Attack → Piercye, Queen of Beauty",
+     "Adahime, Anathema of Death: Attack → Lily, Niveous Nostalgia"
     ]
    }
   ]
