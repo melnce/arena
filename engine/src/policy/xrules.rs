@@ -45,6 +45,55 @@ impl XRulesDrops {
     }
 }
 
+/// Which named rules would drop one candidate. Same `*_applies` logic as the hard filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct XRulesMark {
+    pub thestae1: bool,
+    pub pp4: bool,
+    pub keep1: bool,
+    pub combo3: bool,
+}
+
+impl XRulesMark {
+    pub fn any(self) -> bool {
+        self.thestae1 || self.pp4 || self.keep1 || self.combo3
+    }
+
+    /// Rule names that are set, in canonical spec order.
+    pub fn names(self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.thestae1 {
+            out.push("thestae1");
+        }
+        if self.pp4 {
+            out.push("pp4");
+        }
+        if self.keep1 {
+            out.push("keep1");
+        }
+        if self.combo3 {
+            out.push("combo3");
+        }
+        out
+    }
+}
+
+/// Soft-rule pick among a searched argmax (`best`) and the argmax among unmarked
+/// candidates (`best_ok`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct XSoftResolve {
+    /// Subset index to play.
+    pub pick_j: usize,
+    /// `best` was marked and chosen over `best_ok` by more than the margin.
+    pub override_: bool,
+    /// `best.v - best_ok.v` when the two indices differ.
+    pub gap: Option<f32>,
+    /// Rules that marked `best`. Empty when `best` is unmarked.
+    pub marked_best: XRulesMark,
+    /// Every scored candidate was marked (hard-filter fallback: play `best`).
+    pub all_marked: bool,
+}
+
 impl XRules {
     pub fn is_empty(self) -> bool {
         !self.thestae1 && !self.pp4 && !self.keep1 && !self.combo3
@@ -253,6 +302,85 @@ pub fn filter_cand_xrules(
     filter_cand_xrules_drops(state, me, xrules, legal, cand).0
 }
 
+/// Which named rules would drop `action` under `xrules` (same `*_applies` as the hard filter).
+pub fn mark_action_xrules(
+    state: &State,
+    me: PlayerId,
+    xrules: XRules,
+    legal: &[Action],
+    action: &Action,
+) -> XRulesMark {
+    if xrules.is_empty() {
+        return XRulesMark::default();
+    }
+    let mut mark = XRulesMark::default();
+    if xrules.thestae1
+        && thestae1_applies(state, me, legal)
+        && action_plays_thestae(state, me, action)
+    {
+        mark.thestae1 = true;
+    }
+    if xrules.pp4 && pp4_applies(state, me) && matches!(action, Action::BonusPp) {
+        mark.pp4 = true;
+    }
+    if xrules.keep1 && keep1_applies(state, me) && action_plays_printed_one(state, me, action) {
+        mark.keep1 = true;
+    }
+    if xrules.combo3 && combo3_applies(state, me, legal) && matches!(action, Action::EndTurn) {
+        mark.combo3 = true;
+    }
+    mark
+}
+
+/// Per-candidate marks for `cand` indices into `legal`. Does not apply the empty-list fallback.
+pub fn mark_cand_xrules(
+    state: &State,
+    me: PlayerId,
+    xrules: XRules,
+    legal: &[Action],
+    cand: &[usize],
+) -> Vec<XRulesMark> {
+    cand.iter()
+        .map(|&i| mark_action_xrules(state, me, xrules, legal, &legal[i]))
+        .collect()
+}
+
+/// Soft pick: play `best` (search argmax among all) over `best_ok` (argmax among
+/// unmarked) only when `best` is marked and `best.v > best_ok.v + margin`.
+///
+/// `best_ok = None` means every scored candidate is marked: same fallback as the
+/// hard filter (keep the original list / play `best`).
+pub fn xsoft_resolve(
+    best: (usize, f32),
+    best_ok: Option<(usize, f32)>,
+    marked_best: XRulesMark,
+    margin: f32,
+) -> XSoftResolve {
+    let (best_j, best_v) = best;
+    let Some((ok_j, ok_v)) = best_ok else {
+        return XSoftResolve {
+            pick_j: best_j,
+            override_: false,
+            gap: None,
+            marked_best,
+            all_marked: true,
+        };
+    };
+    let gap = if best_j != ok_j {
+        Some(best_v - ok_v)
+    } else {
+        None
+    };
+    let override_ = marked_best.any() && best_v > ok_v + margin;
+    XSoftResolve {
+        pick_j: if override_ { best_j } else { ok_j },
+        override_,
+        gap,
+        marked_best,
+        all_marked: false,
+    }
+}
+
 /// Like [`filter_cand_xrules`], plus how many candidates each rule removed.
 pub fn filter_cand_xrules_drops(
     state: &State,
@@ -264,37 +392,33 @@ pub fn filter_cand_xrules_drops(
     if xrules.is_empty() || cand.is_empty() {
         return (cand, XRulesDrops::default());
     }
-    let drop_thestae = xrules.thestae1 && thestae1_applies(state, me, legal);
-    let drop_pp = xrules.pp4 && pp4_applies(state, me);
-    let drop_keep1 = xrules.keep1 && keep1_applies(state, me);
-    let drop_end = xrules.combo3 && combo3_applies(state, me, legal);
-    if !drop_thestae && !drop_pp && !drop_keep1 && !drop_end {
+    let marks = mark_cand_xrules(state, me, xrules, legal, &cand);
+    if marks.iter().all(|m| !m.any()) {
         return (cand, XRulesDrops::default());
     }
     let mut drops = XRulesDrops::default();
     let kept: Vec<usize> = cand
         .iter()
         .copied()
-        .filter(|&i| {
-            let a = &legal[i];
-            let mut drop = false;
-            if drop_thestae && action_plays_thestae(state, me, a) {
-                drops.thestae1 += 1;
-                drop = true;
+        .zip(marks.iter())
+        .filter_map(|(i, m)| {
+            if m.any() {
+                if m.thestae1 {
+                    drops.thestae1 += 1;
+                }
+                if m.pp4 {
+                    drops.pp4 += 1;
+                }
+                if m.keep1 {
+                    drops.keep1 += 1;
+                }
+                if m.combo3 {
+                    drops.combo3 += 1;
+                }
+                None
+            } else {
+                Some(i)
             }
-            if drop_pp && matches!(a, Action::BonusPp) {
-                drops.pp4 += 1;
-                drop = true;
-            }
-            if drop_keep1 && action_plays_printed_one(state, me, a) {
-                drops.keep1 += 1;
-                drop = true;
-            }
-            if drop_end && matches!(a, Action::EndTurn) {
-                drops.combo3 += 1;
-                drop = true;
-            }
-            !drop
         })
         .collect();
     if kept.is_empty() {
