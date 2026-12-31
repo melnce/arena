@@ -1,0 +1,199 @@
+/* The matchup table: every archetype against every other, the best one on top. */
+.matchups {
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: stretch;
+  gap: calc(1.2 * var(--u));
+  width: min(max(calc(156 * var(--u)), 960px), 100%);
+  height: 100%;
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+  overflow: hidden;
+}
+.matchups-head {
+  display: flex;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+}
+.matchups-head > .craft-glyph {
+  flex: none;
+  width: calc(5 * var(--u));
+  color: var(--glass-light);
+  stroke-width: 2.6;
+}
+.matchups-head > :last-child {
+  flex: none;
+  align-self: flex-start;
+  margin-left: auto;
+}
+.matchups-head h2 {
+  text-align: left;
+}
+.matchups-head p {
+  color: var(--bone-2);
+  text-wrap: pretty;
+}
+.matchups-none {
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 1em;
+  font-size: var(--text-l);
+}
+
+/* The further from even, the deeper the colour. Told apart by lightness too, for eyes that do not see red and green. */
+.matchups-win {
+  --colour: transparent;
+  background: linear-gradient(var(--colour), var(--colour)) var(--stone-2);
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+}
+.matchups-win[data-side="good"] {
+  --colour: rgb(42 143 82 / calc(0.12 + 0.88 * var(--depth)));
+}
+.matchups-win[data-side="bad"] {
+  --colour: rgb(166 40 52 / calc(0.12 + 0.88 * var(--depth)));
+}
+
+.matchups-scroll,
+.matchups-groups {
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+.matchups-scroll table {
+  --name: max(96px, calc(21 * var(--u)));
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  line-height: 1.05;
+}
+.matchups-scroll td {
+  min-width: 29px;
+  height: max(32px, calc(3.3 * var(--u)));
+  padding: 0;
+  text-align: center;
+  font-size: max(14px, calc(1.7 * var(--u)));
+}
+.matchups-scroll td[data-chosen] {
+  outline: 2px solid var(--brass-bright);
+}
+.matchups-scroll tbody tr {
+  cursor: pointer;
+}
+.matchups-scroll tbody tr:hover td {
+  filter: brightness(1.25);
+}
+.matchups-scroll td.matchups-all {
+  padding: 0 0.35em;
+  background: var(--stone-3);
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* The names stay in sight, whichever way the table is moved. */
+.matchups-scroll :is(thead td, th) {
+  position: sticky;
+  z-index: 1;
+  background: var(--stone-1);
+  font-weight: 700;
+}
+.matchups-scroll :is(thead td, tbody th) {
+  left: 0;
+  width: var(--name);
+  min-width: var(--name);
+}
+.matchups-scroll thead :is(td, th) {
+  top: 0;
+  z-index: 2;
+  vertical-align: bottom;
+}
+.matchups-scroll thead td {
+  z-index: 3;
+}
+.matchups-scroll th.matchups-all {
+  padding-bottom: 5px;
+}
+.matchups-scroll button {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  width: 100%;
+  font-weight: 700;
+}
+.matchups-scroll tbody button {
+  height: 100%;
+  padding-right: 4px;
+  text-align: left;
+  font-size: max(13.5px, calc(1.6 * var(--u)));
+}
+/* The name runs upwards, as on the back of a book. */
+.matchups-scroll thead button {
+  flex-direction: column;
+  padding-bottom: 4px;
+  font-size: max(13px, calc(1.45 * var(--u)));
+}
+.matchups-scroll thead span {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  max-height: 6.2em;
+}
+/* The two decks that wait on the start screen. */
+.matchups-scroll [data-chosen] button {
+  color: var(--brass-bright);
+}
+:is(.matchups-scroll, .matchups-groups) .craft-glyph {
+  flex: none;
+  width: 1.35em;
+  height: 1.35em;
+  color: var(--glass-light);
+  stroke-width: 3.2;
+}
+
+/* One archetype against all the others. */
+.matchups-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: calc(1.6 * var(--u));
+}
+.matchups-groups h3 {
+  padding-bottom: 0.35em;
+  font-size: var(--text-l);
+  color: var(--bone-2);
+}
+.matchups-groups ul {
+  display: grid;
+  gap: 3px;
+}
+.matchups-groups button {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: 100%;
+  min-height: max(38px, calc(4 * var(--u)));
+  padding-left: 0.7em;
+  border-radius: calc(0.6 * var(--u));
+  background: var(--stone-2);
+  overflow: hidden;
+  text-align: left;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.matchups-groups button:hover {
+  filter: brightness(1.2);
+}
+.matchups-groups span {
+  flex: 1;
+  min-width: 0;
+}
+.matchups-groups b {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 2.9em;
+  font-size: var(--text-l);
+}
+.matchups-nobody {
+  color: var(--bone-3);
+}

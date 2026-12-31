@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { GameCapture, ReviewedTurn } from "../src/captures.ts";
 import { humanTurnsFromLog, reviewTurn } from "../src/review-driver.ts";
 import { QUICK_REVIEW } from "../src/review-spec.ts";
@@ -18,6 +18,9 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const dial = (page: Page) => page.locator(".dial-button");
 const at = (page: Page) => page.evaluate(() => window.__arena2!.match.state.get().played.length);
 const keyOf = ({ game_id, session_id }: GameCapture) => `${game_id}-${session_id}`;
+/** Every line has a button of its own. */
+const BOTS = "Watch what the bot would play";
+const YOURS = "Watch what you played";
 /** One turn in the list. */
 const costly = (page: Page, match: GameCapture, { at }: ReviewedTurn) => page.locator(`.costly[data-turn="${keyOf(match)} ${at}"]`);
 
@@ -29,6 +32,30 @@ function oneCostly(match: GameCapture, rules?: "as_recorded"): { match: GameCapt
   expect(long.bot.length, "one of them has a target").toBeGreaterThan(long.bot_text.length);
   const judged = reviewed(match, (turn) => ({ cost: turn === long.turn ? 0.2 : turn === 2 ? 0.05 : 0 }), rules);
   return { match: judged, turn: judged.review!.turns.find(({ turn }) => turn === long.turn)!, key: keyOf(match) };
+}
+
+/**
+ * The match with one turn of each kind: the longest of yours, which cost much, one as the bot would play it, two in which only
+ * one of you does something, and one that is the same in another order.
+ */
+function eachKind(match: GameCapture): { match: GameCapture } & Record<"long" | "same" | "yours" | "bots" | "order", ReviewedTurn> {
+  const turns = reviewed(match, () => ({})).review!.turns.slice(0, -1); // The last one wins, and then the dial says so.
+  const long = turns.reduce((most, turn) => (turn.human_text.length > most.human_text.length ? turn : most));
+  expect(long.human_text.length).toBeGreaterThan(3);
+  // Every step a move of its own, so that they can change places.
+  const order = turns.find((t) => t !== long && t.human.length === t.human_text.length && new Set(t.human_text).size > 1)!;
+  const [same, yours, bots] = turns.filter((t) => t !== long && t !== order && t.human.length > 0 && t.bot.length > 0);
+  const bot = same!.human as ReviewedTurn["bot"];
+  const reversed = (order.human as ReviewedTurn["bot"]).toReversed();
+  const judged = reviewed(match, (turn) => {
+    if (turn === long.turn) return { cost: 0.2 };
+    if (turn === same!.turn) return { deals: 0, bot, bot_text: same!.human_text };
+    if (turn === yours!.turn) return { cost: 0.1, bot: [], bot_text: [] };
+    if (turn === order.turn) return { cost: 0.07, bot: reversed, bot_text: order.human_text.toReversed() };
+    return turn === bots!.turn ? { cost: 0.05, missed_lethal: true, human: [], human_text: [] } : {};
+  });
+  const as = ({ turn }: ReviewedTurn) => judged.review!.turns.find((t) => t.turn === turn)!;
+  return { match: judged, long, same: as(same!), yours: as(yours!), bots: as(bots!), order: as(order) };
 }
 
 type Stop = { at: number; hash: string };
@@ -99,7 +126,7 @@ test.describe("on a tablet", () => {
     const { match, turn } = oneCostly(record(played(5)));
     await putAway(page, [match]);
     await openCostly(page);
-    await costly(page, match, turn).getByRole("button", { name: "Watch" }).click();
+    await costly(page, match, turn).getByRole("button", { name: BOTS }).click();
     await toStart(page);
     const [bots, yours] = [stops(match, turn, "bot"), stops(match, turn, "human")];
     const words = page.locator(".script li");
@@ -141,6 +168,46 @@ test.describe("on a tablet", () => {
     expect(errors).toEqual([]);
   });
 
+  test("each line has a button of its own, yours too, also where the bot has the same", async ({ page }) => {
+    const errors = await openTable(page);
+    const { match, long, same, yours, bots, order } = eachKind(record(played(5)));
+    await putAway(page, [match]);
+    const youPlayed = async (turn: ReviewedTurn) => {
+      await expect(page.getByRole("radio", { name: "You" })).toHaveAttribute("aria-checked", "true");
+      await expect(page.locator(".script .feed-turn")).toHaveText(`Turn ${turn.turn}, played by`);
+      await toStart(page);
+      await stepThrough(page, stops(match, turn, "human"));
+    };
+    const watch = (row: Locator) => row.getByRole("button", { name: /^Watch/ }).evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+
+    await openCostly(page);
+    expect(await watch(costly(page, match, long))).toEqual([YOURS, BOTS]);
+    expect(await watch(costly(page, match, yours))).toEqual([YOURS]);
+    expect(await watch(costly(page, match, bots))).toEqual([BOTS]);
+    expect(await watch(costly(page, match, order))).toEqual([YOURS, BOTS]);
+    await expect(costly(page, match, order).locator(".costly-deeds")).toHaveText(["The same cards", "In another order or at other targets"]);
+    await costly(page, match, long).getByRole("button", { name: YOURS }).click();
+    await youPlayed(long);
+    await button(page, "Back to the list").click();
+    await expect(page.locator('.costly[aria-current="true"]')).toHaveAttribute("data-turn", `${keyOf(match)} ${long.at}`);
+
+    await page.getByRole("tab", { name: "Match history" }).click();
+    await page.locator(".past").click();
+    const row = ({ turn }: ReviewedTurn) => page.locator(".review tbody tr", { has: page.locator("td:first-child", { hasText: new RegExp(`^Turn ${turn}$`) }) });
+    await button(page, "Review my turns").click();
+    expect(await watch(row(bots))).toEqual([BOTS]);
+    await expect(row(bots).locator("td").nth(2)).toHaveText("Ended the turn");
+    await expect(row(same).locator("td").nth(2)).toHaveText("WatchThe same as the bot");
+    for (const [turn, names] of [[long, [YOURS, BOTS]], [same, [YOURS]], [yours, [YOURS]]] as const) {
+      expect(await watch(row(turn))).toEqual(names);
+      await row(turn).getByRole("button", { name: YOURS }).click();
+      await youPlayed(turn);
+      await button(page, "Back to review").click();
+      await expect(page.locator('.review tr[aria-current="true"] td:first-child')).toHaveText(`Turn ${turn.turn}`);
+    }
+    expect(errors).toEqual([]);
+  });
+
   test("by itself to its end, once more, and it stops for whoever reads a card", async ({ page }) => {
     const errors = await openTable(page, "normal", 10);
     const { match, turn } = oneCostly(record(played(5)));
@@ -156,7 +223,7 @@ test.describe("on a tablet", () => {
       Object.assign(window, { seen });
     });
     const seen = () => page.evaluate(() => (window as unknown as { seen: Array<[number, number]> }).seen);
-    await costly(page, match, turn).getByRole("button", { name: "Watch" }).click();
+    await costly(page, match, turn).getByRole("button", { name: BOTS }).click();
     await expect(page.locator(".banner")).toHaveText("The bot would play");
     await expect(dial(page)).toHaveText(/^Pause/);
     await expect(dial(page)).toHaveText(/^Again/, { timeout: 30_000 });
@@ -189,7 +256,7 @@ test.describe("on a tablet", () => {
     const before = await inRecord(page);
     const bots = stops(match, turn, "bot");
     await openCostly(page);
-    await costly(page, match, turn).getByRole("button", { name: "Watch" }).click();
+    await costly(page, match, turn).getByRole("button", { name: BOTS }).click();
     expect(new URL(page.url()).searchParams.get("match")).toBe(key);
     await toStart(page);
     // The hand of the bot is open or not, here as in the replay.
@@ -271,7 +338,7 @@ test("with the keyboard", async ({ page }) => {
   const bots = stops(match, turn, "bot");
   await putAway(page, [match]);
   await openCostly(page);
-  await costly(page, match, turn).getByRole("button", { name: "Watch" }).click();
+  await costly(page, match, turn).getByRole("button", { name: BOTS }).click();
   await toStart(page);
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   const press = async (key: string, i: number) => {
@@ -299,12 +366,12 @@ test("from the review of a match just over, and back to it", async ({ page }) =>
   const end = await tableHash(page);
   await page.evaluate(() => window.__arena2!.quickReviews());
   await button(page, "Review my turns").click();
-  const row = page.locator(".review tbody tr", { has: button(page, "Watch") }).first();
+  const row = page.locator(".review tbody tr", { has: button(page, BOTS) }).first();
   await expect(row).toBeVisible({ timeout: 60_000 });
   const name = (await row.locator("td").first().textContent())!;
   const count = await row.locator("td").nth(3).locator(".move").count();
   // While the others are still being looked at.
-  await row.getByRole("button", { name: "Watch" }).click();
+  await row.getByRole("button", { name: BOTS }).click();
   await toStart(page);
   await expect(page.locator(".script li")).toHaveCount(count);
   await page.getByRole("radio", { name: "You" }).click();
@@ -312,7 +379,7 @@ test("from the review of a match just over, and back to it", async ({ page }) =>
   expect(await page.evaluate(() => window.__arena2!.match.humanMayAct)).toBe(true);
   await button(page, "Back to review").click();
   await expect(page.locator('.review tr[aria-current="true"] td:first-child')).toHaveText(name);
-  await page.locator('.review tr[aria-current="true"]').getByRole("button", { name: "Watch" }).click();
+  await page.locator('.review tr[aria-current="true"]').getByRole("button", { name: BOTS }).click();
   await expect(page.locator(".script")).toBeVisible();
   await button(page, "Back to review").click();
   await button(page, "Close").click();
@@ -340,7 +407,7 @@ test("from the review of an earlier match, which opens at the turn on the table"
   await button(page, "Close").click();
   expect(await tableHash(page)).toBe(here);
   await button(page, "Review my turns").click();
-  await marked.getByRole("button", { name: "Watch" }).click();
+  await marked.getByRole("button", { name: BOTS }).click();
   await toStart(page);
   expect(await shown(page)).toMatchObject(stops(match, turn, "bot")[0]!);
   await button(page, "Back to review").click();
@@ -397,7 +464,7 @@ test("after luck in the same turn, and with new luck in it", async ({ page }) =>
   const rows = page.locator(`.costly[data-turn^="${keyOf(lucky)}"]`);
   await expect(rows).toHaveCount(found.length);
   for (const decision of found.slice(0, 2)) {
-    await costly(page, lucky, decision).getByRole("button", { name: "Watch" }).click();
+    await costly(page, lucky, decision).getByRole("button", { name: BOTS }).click();
     await toStart(page);
     const title = decision.after == null ? `Turn ${decision.turn}, played by` : new RegExp(`^Turn ${decision.turn} after .+, played by$`);
     await expect(page.locator(".script .feed-turn")).toHaveText(title);
@@ -411,7 +478,7 @@ test("after luck in the same turn, and with new luck in it", async ({ page }) =>
     await button(page, "Back to the list").click();
   }
   for (const turn of [inside!, begins!]) {
-    await costly(page, rerolled, turn).getByRole("button", { name: "Watch" }).click();
+    await costly(page, rerolled, turn).getByRole("button", { name: BOTS }).click();
     for (const [who, whose] of [["You", "human"], ["The bot", "bot"]] as const) {
       await page.getByRole("radio", { name: who }).click();
       await toStart(page);
@@ -439,12 +506,12 @@ test("a match from before a change of rules, by its own, and one that does not c
   const broken = { ...match, session_id: "session002", actions: match.actions.map((step, i) => (i === turn.at - 1 ? nonsense : step)) };
   await putAway(page, [match, broken]);
   await openCostly(page);
-  await costly(page, match, turn).getByRole("button", { name: "Watch" }).click();
+  await costly(page, match, turn).getByRole("button", { name: BOTS }).click();
   await toStart(page);
   await stepThrough(page, stops(match, turn, "bot", "as_recorded"), "You win");
   await button(page, "Back to the list").click();
 
-  for (const how of ["Watch", "Open"]) {
+  for (const how of [YOURS, BOTS, "Open"]) {
     await costly(page, broken, turn).getByRole("button", { name: how }).click();
     await expect(page.locator(".toast")).toHaveText(/^The rules have changed since this match\. It can be shown up to turn \d+\.$/);
     // As far as there is a match, it is there.
@@ -470,7 +537,7 @@ test("a line that wins says so, one without a move ends the turn", async ({ page
   });
   await putAway(page, [judged]);
   await openCostly(page);
-  await costly(page, judged, last).getByRole("button", { name: "Watch" }).click();
+  await costly(page, judged, last).getByRole("button", { name: BOTS }).click();
   await toStart(page);
   await button(page, "To the end").click();
   await expect(dial(page)).toHaveText(/^Again\s*You win$/);
@@ -479,7 +546,10 @@ test("a line that wins says so, one without a move ends the turn", async ({ page
   await expect(button(page, "Take over")).toBeDisabled();
   await button(page, "Back to the list").click();
 
-  await costly(page, judged, turns[1]!).getByRole("button", { name: "Watch" }).click();
+  // There is nothing to see of it, so it has no button. From your line it can be reached.
+  await expect(costly(page, judged, turns[1]!).getByRole("button", { name: /^Watch/ })).toHaveAttribute("aria-label", YOURS);
+  await costly(page, judged, turns[1]!).getByRole("button", { name: YOURS }).click();
+  await page.getByRole("radio", { name: "The bot" }).click();
   await expect(page.locator(".script li")).toHaveText(["End the turn"]);
   await expect(dial(page)).toBeDisabled();
   await expect(dial(page)).toHaveText(/^End turn\s*Turn 2$/);
@@ -494,7 +564,7 @@ test("on every screen a turn that is watched has its moves in sight and nothing 
   const { match, turn } = oneCostly(record(played(5)));
   await putAway(page, [match]);
   await openCostly(page);
-  await costly(page, match, turn).getByRole("button", { name: "Watch" }).click();
+  await costly(page, match, turn).getByRole("button", { name: BOTS }).click();
   await toStart(page);
   const faults = () =>
     page.evaluate(() => {
@@ -546,4 +616,52 @@ test("a turn move by move: its targets go with a move, and new luck with the one
   expect(read(12)).toEqual([[10, 12]]);
   const spans = movesOf(moves, steps, { from: 10, to: 18 });
   expect([10, 11, 13, 14, 17, 18].map((at) => moveAt(spans, at))).toEqual([-1, 0, 0, 1, 2, 2]);
+});
+
+test("on every screen the review has its buttons at the lines they play", async ({ page }) => {
+  await openTable(page);
+  await putAway(page, [eachKind(record(played(5))).match]);
+  await openHistory(page);
+  await page.locator(".past").click();
+  await button(page, "Review my turns").click();
+  await expect(page.locator(".review td[colspan]")).toHaveCount(1);
+  for (const [width, height] of SCREENS) {
+    await page.setViewportSize({ width, height });
+    const faults = await page.evaluate(() => {
+      const out: string[] = [];
+      const box = (el: Element) => el.getBoundingClientRect();
+      const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+      const words = (node: Node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range;
+      };
+      const list = document.querySelector(".review-rows")!;
+      if (list.scrollWidth > list.clientWidth) out.push("the list is too wide");
+      for (const row of document.querySelectorAll(".review tbody tr")) {
+        const cells = [...row.children];
+        const turn = cells[0]!.textContent!;
+        for (const el of row.querySelectorAll("button")) {
+          const [b, cell] = [box(el), box(el.closest("td")!)];
+          if (b.height < 30) out.push(`${turn}: ${el.textContent} is too low for a finger`);
+          if (b.left < cell.left || b.right > cell.right + 1 || b.top < cell.top - 1 || b.bottom > cell.bottom + 1) out.push(`${turn}: ${el.textContent} sticks out`);
+          const line = el.nextElementSibling;
+          if (line && (box(line).top < b.bottom || Math.abs(box(line).left - b.left) > 1)) out.push(`${turn}: a line is not below its button`);
+        }
+        // The turn stands beside the way into it, and that is at the edge.
+        const open = box(cells.at(-1)!.querySelector("button")!);
+        if (Math.abs(middle(words(cells[0]!.lastChild!).getBoundingClientRect()) - middle(open)) > 4) out.push(`${turn} is not beside its button`);
+        if (box(list).right - open.right > 40) out.push(`${turn}: the way into it is not at the edge`);
+        const both = row.querySelector("td[colspan]");
+        if (both) {
+          const said = words(both.lastChild!);
+          const [text, b] = [said.getBoundingClientRect(), box(both.querySelector("button")!)];
+          if (said.getClientRects().length > 1) out.push(`${turn}: the words for both take two lines`);
+          if (text.left < b.right || Math.abs(middle(text) - middle(b)) > 4) out.push(`${turn}: the words for both are not beside the button`);
+        } else if (Math.abs(box(cells[2]!).width - box(cells[3]!).width) > 2) out.push(`${turn}: one line has more room than the other`);
+      }
+      return out;
+    });
+    expect(faults, `${width} × ${height}`).toEqual([]);
+  }
 });

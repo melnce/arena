@@ -104,11 +104,14 @@
   .review th:not(:nth-child(3), :nth-child(4)) {
     display: none;
   }
-  .review :is(th, td):is(:nth-child(3), :nth-child(4)) {
+  .review :is(th, td):is(:nth-child(3), :nth-child(4)):not(:last-child) {
     order: 2;
     flex: 0 0 50%;
     align-self: start;
     padding-top: 0;
+  }
+  .review td[colspan]:nth-child(3) {
+    flex-basis: 100%; /* words for both */
   }
   .review td:first-child {
     min-width: 5.5em;
@@ -383,10 +386,8 @@
   .table[data-hands="closed"] .tools-back {
     display: grid;
   }
-  .table--setup .menu .button {
-    position: fixed;
-    right: var(--edge-gap);
-    bottom: var(--edge-gap);
+  .matchups-groups {
+    grid-template-columns: minmax(0, 1fr);
   }
   /* Beside the settings button. */
   .setup > .segmented {
@@ -418,6 +419,19 @@
   }
   .tools {
     grid-template-columns: auto auto;
+  }
+}
+
+/* The start screen where the top has no room beside the three ways to play: the other ways go to the corners below. */
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  .table--setup .menu .button {
+    position: fixed;
+    right: calc(1.5 * var(--u));
+    bottom: calc(1.5 * var(--u));
+  }
+  .table--setup .menu .menu-matchups {
+    right: auto;
+    left: calc(1.5 * var(--u));
   }
 }
 
