@@ -17,6 +17,7 @@ mod mullcards;
 mod mulligan;
 mod needs;
 mod net;
+mod pnet;
 #[cfg(feature = "h0-prof")]
 #[path = "prof.rs"]
 mod prof;
@@ -30,18 +31,29 @@ use std::sync::OnceLock;
 
 use crate::determinize::{HREAD_DELTA, HREAD_EPS_FA, HREAD_EPS_S};
 
-pub use crate::hand::{builtin_hand, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME};
+pub use crate::hand::{
+    builtin_hand, builtin_hand_v2, load_hand, HandOpts, HandTable, BUILTIN_HAND_NAME,
+    BUILTIN_HAND_V2_NAME,
+};
 pub use endpts::{
-    builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v2, builtin_endpts_v2,
-    builtin_endpts_v3, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
+    builtin_endpts, builtin_endpts_quick, builtin_endpts_quick_v6, builtin_endpts_v2,
+    builtin_endpts_v7, endpts_phase, fingerprint_starting, load_endpts, mix_combine, numbers,
     own_turn, phase_from_t, report as endpts_report, EndptsOpts, EndptsReport, EndptsTable,
-    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V2_NAME,
-    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V3_NAME, NUMBER_NAMES,
+    BUILTIN_ENDPTS_NAME, BUILTIN_ENDPTS_QUICK_NAME, BUILTIN_ENDPTS_QUICK_V6_NAME,
+    BUILTIN_ENDPTS_V2_NAME, BUILTIN_ENDPTS_V7_NAME, NUMBER_NAMES,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use endpts::{
+    builtin_endpts_quick_v2, builtin_endpts_quick_v3, builtin_endpts_quick_v4,
+    builtin_endpts_quick_v5, builtin_endpts_v3, builtin_endpts_v4, builtin_endpts_v5,
+    builtin_endpts_v6, BUILTIN_ENDPTS_QUICK_V2_NAME, BUILTIN_ENDPTS_QUICK_V3_NAME,
+    BUILTIN_ENDPTS_QUICK_V4_NAME, BUILTIN_ENDPTS_QUICK_V5_NAME, BUILTIN_ENDPTS_V3_NAME,
+    BUILTIN_ENDPTS_V4_NAME, BUILTIN_ENDPTS_V5_NAME, BUILTIN_ENDPTS_V6_NAME,
 };
 pub use explain::{
-    choose_path_code, CandidateRecord, ChoosePath, ExplainRecord, LostRerankRecord,
-    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, RoundsExplain, WorldRecord,
-    XSoftExplain, CHOOSE_PATH_NONE,
+    choose_path_code, CandidateRecord, ChoosePath, DrawnExplain, ExplainRecord, LostRerankRecord,
+    MullExplainRecord, PlanCandExplain, PlansExplain, PvEnd, PvLeaf, RoundsEndExplain,
+    RoundsExplain, WorldRecord, XSoftExplain, CHOOSE_PATH_NONE,
 };
 pub use fuse_guard::fuse_is_noop;
 pub use h0::bot_turn_still_active;
@@ -54,11 +66,15 @@ pub use h0::job::bestof::{
     BestofCounters, BestofHost, BestofOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
 };
 pub use h0::job::plans::{
-    apply_plan, cached_h0, deal_plan_world, own_part, plan_end_value, plans_look_world, PlanPair,
-    PlansHost, PlansHostOutcome,
+    apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, own_word, plan_end_value,
+    planadapt_seed, planadapt_split, plans_look_world, take_count_look_adapted_calls, PlanPair,
+    PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
 };
+pub use h0::job::planvar::{local_plan_lines, plan_legal_in_world0};
+pub use h0::job::roundend::{pack_end, unpack_end, END_DEEP, END_WORLD, KILL_WORLD};
 pub use h0::job::rounds::{
-    continuation_value, deal_round_world, play_quick_turn, rounds_look_world,
+    continuation_end_game, continuation_value, continuation_value_end, deal_round_world,
+    play_quick_turn, rounds_look_world, score_continuation, score_half_turn, ROUND_CLIP,
 };
 pub use h0::job::{
     kill_det, kill_det_skip, kill_roll, kill_roll_skip, world, world_skip, H0Job, JobStep,
@@ -66,29 +82,48 @@ pub use h0::job::{
 };
 pub use h0::{
     builtin_mulligan, builtin_net, builtin_net_by_name, builtin_order, builtin_order_by_name,
-    builtin_order_v59, builtin_own_v1, builtin_own_v2, builtin_value_v106, builtin_value_v107,
-    fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats, ValueVersion, Weights,
-    Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME, BUILTIN_ORDER_V59_NAME,
-    BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V2_NAME, BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V107_NAME, H0,
+    builtin_order_v59, builtin_order_v60, builtin_own_v1, builtin_own_v6, builtin_value_v106,
+    builtin_value_v112, fuse_completion_partner_sets, Alloc, Deal, Info, MullMode, SearchStats,
+    ValueVersion, Weights, Wseed, BUILTIN_MULLIGAN_NAME, BUILTIN_NET_NAME, BUILTIN_ORDER_NAME,
+    BUILTIN_ORDER_V59_NAME, BUILTIN_ORDER_V60_NAME, BUILTIN_OWN_V1_NAME, BUILTIN_OWN_V6_NAME,
+    BUILTIN_VALUE_V106_NAME, BUILTIN_VALUE_V112_NAME, H0,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use h0::{
-    builtin_value_v64, builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73,
-    builtin_value_v75, builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89,
-    builtin_value_v92, builtin_value_v97, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
+    builtin_own_v2, builtin_own_v3, builtin_own_v4, builtin_own_v5, builtin_value_v107,
+    builtin_value_v108, builtin_value_v110, builtin_value_v111, builtin_value_v64,
+    builtin_value_v65, builtin_value_v66, builtin_value_v69, builtin_value_v73, builtin_value_v75,
+    builtin_value_v77, builtin_value_v83, builtin_value_v87, builtin_value_v89, builtin_value_v92,
+    builtin_value_v97, BUILTIN_OWN_V2_NAME, BUILTIN_OWN_V3_NAME, BUILTIN_OWN_V4_NAME,
+    BUILTIN_OWN_V5_NAME, BUILTIN_VALUE_V107_NAME, BUILTIN_VALUE_V108_NAME, BUILTIN_VALUE_V110_NAME,
+    BUILTIN_VALUE_V111_NAME, BUILTIN_VALUE_V64_NAME, BUILTIN_VALUE_V65_NAME,
     BUILTIN_VALUE_V66_NAME, BUILTIN_VALUE_V69_NAME, BUILTIN_VALUE_V73_NAME, BUILTIN_VALUE_V75_NAME,
     BUILTIN_VALUE_V77_NAME, BUILTIN_VALUE_V83_NAME, BUILTIN_VALUE_V87_NAME, BUILTIN_VALUE_V89_NAME,
     BUILTIN_VALUE_V92_NAME, BUILTIN_VALUE_V97_NAME,
 };
 pub use mullcards::{
-    builtin_mullcards, builtin_mullcards_v2, load_mullcards, score_hand, MullCardsDeck,
-    MullCardsTable, MullCardsTerms, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V2_NAME,
+    builtin_mullcards, builtin_mullcards_v4, load_mullcards, score_hand, MullCardsDeck,
+    MullCardsTable, MullCardsTerms, BUILTIN_MULLCARDS_NAME, BUILTIN_MULLCARDS_V4_NAME,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use mullcards::{
+    builtin_mullcards_v2, builtin_mullcards_v3, BUILTIN_MULLCARDS_V2_NAME,
+    BUILTIN_MULLCARDS_V3_NAME,
 };
 pub use mulligan::{
     deck_fingerprint_counts, deck_fingerprint_player, mulligan_seat, DeckMulligan, MulliganTable,
 };
 pub use needs::{CardNeeds, NeedsTable, SkippedAmount};
-pub use net::{NetArch, ValueNet};
+pub use net::{random_residual_json, NetArch, ValueNet};
+#[cfg(not(target_arch = "wasm32"))]
+pub use pnet::{builtin_policy, builtin_policy_v2, BUILTIN_POLICY_NAME, BUILTIN_POLICY_V2_NAME};
+pub use pnet::{builtin_policy_v3, PolicyNet, BUILTIN_POLICY_V3_NAME};
+#[doc(hidden)]
+pub use pnet::{
+    encode_f16_array, encoding3_zones, encoding3_zones_with_board_strides,
+    encoding3_zones_with_hand_boosts, random_policy_json, random_policy_json_with_hand_boosts,
+    random_policy_json_with_vocab, random_policy_json_with_zones, ActionRow,
+};
 
 /// Sparse first-layer sum. AVX / simd128 / scalar; same bits.
 #[doc(hidden)]
@@ -242,6 +277,9 @@ impl AnyPolicy {
     /// the pair cap; default `0` = off), `tkill=<u32>` (on each own-turn
     /// decision — Main, Combat, or Choice — run [`forced_lethal_det`] on the
     /// first determinization before search; default `0` = off),
+    /// `tknear=<0..40>` (with `pnet=` only: `0` = `tkill` before the draws;
+    /// `n>0` = draw first, then `tkill` only if a drawn turn left the opposing
+    /// leader at `n` life or less; default `0`),
     /// `tkroll=<u32>` (after a deterministic miss, run [`forced_lethal`] on the
     /// first determinization and confirm under rerolled dice on every root;
     /// only when `tkill>0`; default `0` = off), `fuseguard=0|1` (drop no-op
@@ -297,7 +335,7 @@ impl AnyPolicy {
     /// bot's own turn, default off, only with a network value; built-in name
     /// `h0-endpts-v1`; optional table `mix.cut` / `mix.own` / `mix.own_net`),
     /// `hand=<name|path>` (weighted opponent-hand deal; default off = uniform
-    /// as today; built-in name `h0-hand-v1`; refused with `hread=on`; no
+    /// as today; built-in names `h0-hand-v1`, `h0-hand-v2`; refused with `hread=on`; no
     /// effect under `info=all`).
     ///
     /// `Err` names the offending token: unknown policy, unknown key, or bad
@@ -600,8 +638,149 @@ fn h0_spec(h: &H0) -> String {
     if h.roundn0 != def.roundn0 {
         parts.push(format!("roundn0={}", h.roundn0));
     }
+    if h.roundk != def.roundk {
+        parts.push(format!("roundk={}", h.roundk));
+    }
+    if h.rounddrop != def.rounddrop {
+        parts.push(format!("rounddrop={}", h.rounddrop));
+    }
+    if h.roundeps != def.roundeps {
+        parts.push(format!("roundeps={}", h.roundeps));
+    }
+    if h.roundsd != def.roundsd {
+        parts.push(format!("roundsd={}", h.roundsd));
+    }
+    if h.roundgrow {
+        parts.push("roundgrow=1".to_string());
+    }
+    if h.roundown != def.roundown {
+        parts.push(format!("roundown={}", h.roundown));
+    }
+    if h.roundavg_from != 0 {
+        parts.push(format!("roundavg={}-{}", h.roundavg_from, h.roundavg_to));
+    }
+    if h.okcheck != def.okcheck {
+        parts.push(format!("okcheck={}", h.okcheck));
+    }
+    if h.oknodes != def.oknodes {
+        parts.push(format!("oknodes={}", h.oknodes));
+    }
+    if h.oknear != def.oknear {
+        parts.push(format!("oknear={}", h.oknear));
+    }
+    if h.endw != def.endw {
+        parts.push(format!("endw={}", h.endw));
+    }
+    if h.endp != def.endp {
+        parts.push(format!("endp={}", h.endp));
+    }
+    if h.endcost != def.endcost {
+        parts.push(format!("endcost={}", h.endcost));
+    }
+    if h.endsys != def.endsys {
+        parts.push(format!("endsys={}", h.endsys));
+    }
+    if h.endabs != def.endabs {
+        parts.push(format!("endabs={}", h.endabs));
+    }
+    if h.endscreen != def.endscreen {
+        parts.push(format!("endscreen={}", h.endscreen));
+    }
+    if h.endscreenn != def.endscreenn {
+        parts.push(format!("endscreenn={}", h.endscreenn));
+    }
+    if h.endearly != def.endearly {
+        parts.push(format!("endearly={}", h.endearly));
+    }
+    if h.endsd != def.endsd {
+        parts.push(format!("endsd={}", h.endsd));
+    }
+    if h.endnodes != def.endnodes {
+        parts.push(format!("endnodes={}", h.endnodes));
+    }
+    if h.endpk != def.endpk {
+        parts.push(format!("endpk={}", h.endpk));
+    }
+    if h.endcap != def.endcap {
+        parts.push(format!("endcap={}", h.endcap));
+    }
+    if h.planadapt {
+        parts.push(format!(
+            "planadapt={}",
+            if h.planadapt_chance { 2 } else { 1 }
+        ));
+    }
+    if h.planfirst {
+        parts.push("planfirst=1".to_string());
+    }
+    if h.planbonus {
+        parts.push("planbonus=1".to_string());
+    }
+    if h.planpol != def.planpol {
+        parts.push(format!("planpol={}", h.planpol));
+    }
+    if h.planpoln != def.planpoln {
+        parts.push(format!("planpoln={}", h.planpoln));
+    }
+    if h.planpolk != def.planpolk {
+        parts.push(format!("planpolk={}", h.planpolk));
+    }
+    if h.lostrace {
+        parts.push("lostrace=1".to_string());
+    }
+    if h.trim {
+        parts.push("trim=1".to_string());
+    }
+    if h.rsync {
+        parts.push("rsync=1".to_string());
+    }
+    if h.planvar != def.planvar {
+        parts.push(format!("planvar={}", h.planvar));
+    }
+    if h.planvarof != def.planvarof {
+        parts.push(format!("planvarof={}", h.planvarof));
+    }
+    if h.planvarp != def.planvarp {
+        parts.push(format!("planvarp={}", h.planvarp));
+    }
+    if h.planvarin != def.planvarin {
+        parts.push(format!("planvarin={}", h.planvarin));
+    }
+    if h.planrace {
+        parts.push("planrace=1".to_string());
+    }
+    if h.vardraw {
+        parts.push("vardraw=1".to_string());
+    }
+    if h.drawfirst {
+        parts.push("drawfirst=1".to_string());
+    }
+    if h.roundline {
+        parts.push("roundline=1".to_string());
+    }
+    if let Some(path) = &h.pnet_path {
+        parts.push(format!("pnet={path}"));
+        if h.pk != 24 {
+            parts.push(format!("pk={}", h.pk));
+        }
+        if h.ptemp != 1.0 {
+            parts.push(format!("ptemp={}", h.ptemp));
+        }
+        if h.psync != 0 {
+            parts.push(format!("psync={}", h.psync));
+        }
+        if h.tknear != 0 {
+            parts.push(format!("tknear={}", h.tknear));
+        }
+    }
     if let Some(path) = &h.roundbot_path {
         parts.push(format!("roundbot={path}"));
+    }
+    if let Some(path) = &h.finbot_path {
+        parts.push(format!("finbot={path}"));
+    }
+    if let Some(path) = &h.planbot_path {
+        parts.push(format!("planbot={path}"));
     }
     match h.mull {
         MullMode::Rule => parts.push("mull=rule".to_string()),
@@ -616,6 +795,9 @@ fn h0_spec(h: &H0) -> String {
             }
             if let Some(path) = &h.mullcards_path {
                 parts.push(format!("mullcards={path}"));
+            }
+            if h.mulldeals != 0 {
+                parts.push(format!("mulldeals={}", h.mulldeals));
             }
         }
         MullMode::Table => {
@@ -649,6 +831,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.omacro == b.omacro
         && a.olsolve == b.olsolve
         && a.tkill == b.tkill
+        && a.tknear == b.tknear
         && a.tkroll == b.tkroll
         && a.hbcheck == b.hbcheck
         && a.hbk == b.hbk
@@ -685,6 +868,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.mull_path == b.mull_path
         && a.mulls == b.mulls
         && a.mullm == b.mullm
+        && a.mulldeals == b.mulldeals
         && a.mullcards_path == b.mullcards_path
         && a.endpts_path == b.endpts_path
         && a.bpp1 == b.bpp1
@@ -713,7 +897,54 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.roundin == b.roundin
         && a.roundshare == b.roundshare
         && a.roundn0 == b.roundn0
+        && a.roundk == b.roundk
+        && a.rounddrop == b.rounddrop
+        && a.roundeps == b.roundeps
+        && a.roundsd == b.roundsd
+        && a.roundgrow == b.roundgrow
+        && a.roundown == b.roundown
+        && a.roundavg_from == b.roundavg_from
+        && a.roundavg_to == b.roundavg_to
+        && a.okcheck == b.okcheck
+        && a.oknodes == b.oknodes
+        && a.oknear == b.oknear
+        && a.endw == b.endw
+        && a.endp == b.endp
+        && a.endcost == b.endcost
+        && a.endsys == b.endsys
+        && a.endabs == b.endabs
+        && a.endscreen == b.endscreen
+        && a.endscreenn == b.endscreenn
+        && a.endearly == b.endearly
+        && a.endsd == b.endsd
+        && a.endnodes == b.endnodes
+        && a.endpk == b.endpk
+        && a.endcap == b.endcap
+        && a.planadapt == b.planadapt
+        && a.planadapt_chance == b.planadapt_chance
+        && a.planfirst == b.planfirst
+        && a.planbonus == b.planbonus
+        && a.planpol == b.planpol
+        && a.planpoln == b.planpoln
+        && a.planpolk == b.planpolk
+        && a.lostrace == b.lostrace
+        && a.trim == b.trim
+        && a.rsync == b.rsync
+        && a.psync == b.psync
+        && a.planvar == b.planvar
+        && a.planvarof == b.planvarof
+        && a.planvarp == b.planvarp
+        && a.planvarin == b.planvarin
+        && a.planrace == b.planrace
+        && a.vardraw == b.vardraw
+        && a.drawfirst == b.drawfirst
+        && a.roundline == b.roundline
         && a.roundbot_path == b.roundbot_path
+        && a.finbot_path == b.finbot_path
+        && a.planbot_path == b.planbot_path
+        && a.pnet_path == b.pnet_path
+        && a.pk == b.pk
+        && a.ptemp == b.ptemp
         && weights_eq(&a.weights, &b.weights)
 }
 
@@ -736,6 +967,10 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     let mut mullcards_val: Option<String> = None;
     let mut endpts_val: Option<String> = None;
     let mut hand_val: Option<String> = None;
+    let mut pnet_val: Option<String> = None;
+    let mut pk_set = false;
+    let mut ptemp_set = false;
+    let mut tknear_set = false;
     if body.is_empty() {
         return Ok(h);
     }
@@ -846,6 +1081,14 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             "tkill" => {
                 let v: u32 = parse_num(val)?;
                 h.tkill = v;
+            }
+            "tknear" => {
+                let v: u32 = parse_num(val)?;
+                if v > 40 {
+                    return Err(format!("tknear out of range '{val}'"));
+                }
+                h.tknear = v;
+                tknear_set = true;
             }
             "tkroll" => {
                 let v: u32 = parse_num(val)?;
@@ -1124,6 +1367,251 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.roundn0 = v;
             }
+            "roundk" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.5..=6.0).contains(&v) {
+                    return Err(format!("roundk out of range '{val}'"));
+                }
+                h.roundk = v;
+            }
+            "rounddrop" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=10.0).contains(&v) {
+                    return Err(format!("rounddrop out of range '{val}'"));
+                }
+                h.rounddrop = v;
+            }
+            "roundeps" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=10.0).contains(&v) {
+                    return Err(format!("roundeps out of range '{val}'"));
+                }
+                h.roundeps = v;
+            }
+            "roundsd" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(1.0..=60.0).contains(&v) {
+                    return Err(format!("roundsd out of range '{val}'"));
+                }
+                h.roundsd = v;
+            }
+            "roundgrow" => {
+                h.roundgrow = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("roundgrow out of range '{other}'")),
+                };
+            }
+            "roundown" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                    return Err(format!("roundown out of range '{val}'"));
+                }
+                h.roundown = v;
+            }
+            "roundavg" => {
+                let (a, b) = parse_roundavg(val)?;
+                h.roundavg_from = a;
+                h.roundavg_to = b;
+            }
+            "endw" => {
+                let v: u32 = parse_num(val)?;
+                if v > 4096 {
+                    return Err(format!("endw out of range '{val}'"));
+                }
+                h.endw = v;
+            }
+            "okcheck" => {
+                let v: u32 = parse_num(val)?;
+                if !(0..=4096).contains(&v) {
+                    return Err(format!("okcheck out of range '{val}'"));
+                }
+                h.okcheck = v;
+            }
+            "oknodes" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=1000000).contains(&v) {
+                    return Err(format!("oknodes out of range '{val}'"));
+                }
+                h.oknodes = v;
+            }
+            "oknear" => {
+                let v: u32 = parse_num(val)?;
+                if !(0..=40).contains(&v) {
+                    return Err(format!("oknear out of range '{val}'"));
+                }
+                h.oknear = v;
+            }
+            "endp" => {
+                let v: u32 = parse_num(val)?;
+                if !(2..=32).contains(&v) {
+                    return Err(format!("endp out of range '{val}'"));
+                }
+                h.endp = v;
+            }
+            "endcost" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                    return Err(format!("endcost out of range '{val}'"));
+                }
+                h.endcost = v;
+            }
+            "endsys" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=2.0).contains(&v) {
+                    return Err(format!("endsys out of range '{val}'"));
+                }
+                h.endsys = v;
+            }
+            "endabs" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(0.0..=60.0).contains(&v) {
+                    return Err(format!("endabs out of range '{val}'"));
+                }
+                h.endabs = v;
+            }
+            "endscreen" => {
+                let v: u32 = parse_num(val)?;
+                if v > 1024 {
+                    return Err(format!("endscreen out of range '{val}'"));
+                }
+                h.endscreen = v;
+            }
+            "endscreenn" => {
+                let v: u32 = parse_num(val)?;
+                if !(2..=400).contains(&v) {
+                    return Err(format!("endscreenn out of range '{val}'"));
+                }
+                h.endscreenn = v;
+            }
+            "endearly" => {
+                let v: u32 = parse_num(val)?;
+                if v > 40 {
+                    return Err(format!("endearly out of range '{val}'"));
+                }
+                h.endearly = v;
+            }
+            "endsd" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || !(1.0..=120.0).contains(&v) {
+                    return Err(format!("endsd out of range '{val}'"));
+                }
+                h.endsd = v;
+            }
+            "endnodes" => {
+                let v: u32 = parse_num(val)?;
+                if v > 100_000 {
+                    return Err(format!("endnodes out of range '{val}'"));
+                }
+                h.endnodes = v;
+            }
+            "endpk" => {
+                let v: u32 = parse_num(val)?;
+                if v > 256 {
+                    return Err(format!("endpk out of range '{val}'"));
+                }
+                h.endpk = v;
+            }
+            "endcap" => {
+                let v: u32 = parse_num(val)?;
+                if !(3..=60).contains(&v) {
+                    return Err(format!("endcap out of range '{val}'"));
+                }
+                h.endcap = v;
+            }
+            "planadapt" => {
+                (h.planadapt, h.planadapt_chance) = match val {
+                    "0" => (false, false),
+                    "1" => (true, false),
+                    "2" => (true, true),
+                    other => return Err(format!("planadapt out of range '{other}'")),
+                };
+            }
+            "planfirst" => {
+                h.planfirst = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planfirst out of range '{other}'")),
+                };
+            }
+            "planbonus" => {
+                h.planbonus = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planbonus out of range '{other}'")),
+                };
+            }
+            "planpol" => {
+                let v: u32 = parse_num(val)?;
+                if v > 32 {
+                    return Err(format!("planpol out of range '{val}'"));
+                }
+                h.planpol = v;
+            }
+            "planpoln" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=32).contains(&v) {
+                    return Err(format!("planpoln out of range '{val}'"));
+                }
+                h.planpoln = v;
+            }
+            "planpolk" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=256).contains(&v) {
+                    return Err(format!("planpolk out of range '{val}'"));
+                }
+                h.planpolk = v;
+            }
+            "planvar" => {
+                let v: u32 = parse_num(val)?;
+                if v > 4 {
+                    return Err(format!("planvar out of range '{val}'"));
+                }
+                h.planvar = v;
+            }
+            "planvarof" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planvarof out of range '{val}'"));
+                }
+                h.planvarof = v;
+            }
+            "planvarp" => {
+                let v: u32 = parse_num(val)?;
+                if v == 0 {
+                    return Err(format!("planvarp out of range '{val}'"));
+                }
+                h.planvarp = v;
+            }
+            "planvarin" => {
+                let v: f32 = parse_num(val)?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!("planvarin out of range '{val}'"));
+                }
+                h.planvarin = v;
+            }
+            "planrace" => {
+                h.planrace = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planrace out of range '{other}'")),
+                };
+            }
+            "planbot" => {
+                if val.is_empty() {
+                    return Err("missing key 'planbot'".to_string());
+                }
+                let (path, bot) = load_roundbot(val)?;
+                h.planbot_path = Some(path);
+                h.planbot = Some(bot);
+            }
+            "roundline" => {
+                h.roundline = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("roundline out of range '{other}'")),
+                };
+            }
             "roundbot" => {
                 if val.is_empty() {
                     return Err("missing key 'roundbot'".to_string());
@@ -1131,6 +1619,14 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 let (path, bot) = load_roundbot(val)?;
                 h.roundbot_path = Some(path);
                 h.roundbot = Some(bot);
+            }
+            "finbot" => {
+                if val.is_empty() {
+                    return Err("missing key 'finbot'".to_string());
+                }
+                let (path, bot) = load_roundbot(val)?;
+                h.finbot_path = Some(path);
+                h.finbot = Some(bot);
             }
             "mull" => match val {
                 "builtin" => {
@@ -1176,6 +1672,16 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.mullm = v;
             }
+            "mulldeals" => {
+                if h.mull != MullMode::Leaf {
+                    return Err("mulldeals requires mull=leaf".to_string());
+                }
+                let v: u32 = parse_num(val)?;
+                if v > 4096 {
+                    return Err(format!("mulldeals out of range '{val}'"));
+                }
+                h.mulldeals = v;
+            }
             "mullcards" => {
                 if h.mull != MullMode::Leaf {
                     return Err("mullcards requires mull=leaf".to_string());
@@ -1190,6 +1696,71 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                     return Err("missing key 'endpts'".to_string());
                 }
                 endpts_val = Some(val.to_string());
+            }
+            "pnet" => {
+                if val.is_empty() {
+                    return Err("missing key 'pnet'".to_string());
+                }
+                pnet_val = Some(val.to_string());
+            }
+            "pk" => {
+                let v: u32 = parse_num(val)?;
+                if !(1..=256).contains(&v) {
+                    return Err(format!("pk out of range '{val}'"));
+                }
+                h.pk = v;
+                pk_set = true;
+            }
+            "lostrace" => {
+                h.lostrace = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("lostrace out of range '{other}'")),
+                };
+            }
+            "vardraw" => {
+                h.vardraw = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("vardraw out of range '{other}'")),
+                };
+            }
+            "drawfirst" => {
+                h.drawfirst = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("drawfirst out of range '{other}'")),
+                };
+            }
+            "trim" => {
+                h.trim = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("trim out of range '{other}'")),
+                };
+            }
+            "rsync" => {
+                h.rsync = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("rsync out of range '{other}'")),
+                };
+            }
+            "psync" => {
+                h.psync = match val {
+                    "0" => 0,
+                    "1" => 1,
+                    "2" => 2,
+                    other => return Err(format!("psync out of range '{other}'")),
+                };
+            }
+            "ptemp" => {
+                let v: f32 = val.parse().map_err(|_| format!("bad ptemp '{val}'"))?;
+                if !v.is_finite() || !(0.1..=5.0).contains(&v) {
+                    return Err(format!("ptemp out of range '{val}'"));
+                }
+                h.ptemp = v;
+                ptemp_set = true;
             }
             other => return Err(format!("unknown key '{other}'")),
         }
@@ -1298,6 +1869,217 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
             h.rounds
         ));
     }
+    if h.mulldeals > 0 && h.roundbot.is_none() {
+        return Err(format!(
+            "mulldeals needs roundbot= (got mulldeals={})",
+            h.mulldeals
+        ));
+    }
+    if h.finbot.is_some() && h.rounds == 0 {
+        return Err("finbot needs rounds>0 (got rounds=0)".to_string());
+    }
+    if h.planadapt {
+        if h.plans == 0 {
+            return Err("planadapt needs plans>0 (got planadapt=1, plans=0)".to_string());
+        }
+        if h.roundbot.is_none() {
+            return Err("planadapt needs roundbot= (got planadapt=1)".to_string());
+        }
+    }
+    fn need_rounds_bot(h: &H0, key: &str, val: String) -> Result<(), String> {
+        if h.plans == 0 {
+            return Err(format!("{key} needs plans>0 (got {key}={val}, plans=0)"));
+        }
+        if h.rounds == 0 {
+            return Err(format!("{key} needs rounds>0 (got {key}={val}, rounds=0)"));
+        }
+        if h.roundbot.is_none() {
+            return Err(format!("{key} needs roundbot= (got {key}={val})"));
+        }
+        Ok(())
+    }
+    if h.planfirst {
+        need_rounds_bot(&h, "planfirst", "1".into())?;
+    }
+    if h.planbonus {
+        need_rounds_bot(&h, "planbonus", "1".into())?;
+    }
+    if h.planpol > 0 {
+        need_rounds_bot(&h, "planpol", h.planpol.to_string())?;
+        let bot = h.planbot.as_deref().or(h.roundbot.as_deref());
+        if bot.is_none_or(|b| b.pnet.is_none()) {
+            return Err(format!(
+                "planpol needs planbot= or roundbot= with pnet= (got planpol={})",
+                h.planpol
+            ));
+        }
+    }
+    if h.planpoln != 6 {
+        if h.planpol == 0 {
+            return Err(format!(
+                "planpoln needs planpol>0 (got planpoln={}, planpol=0)",
+                h.planpoln
+            ));
+        }
+        need_rounds_bot(&h, "planpoln", h.planpoln.to_string())?;
+    }
+    if h.planpolk != 32 {
+        if h.planpol == 0 {
+            return Err(format!(
+                "planpolk needs planpol>0 (got planpolk={}, planpol=0)",
+                h.planpolk
+            ));
+        }
+        need_rounds_bot(&h, "planpolk", h.planpolk.to_string())?;
+    }
+    if h.rsync {
+        need_rounds_bot(&h, "rsync", "1".to_string())?;
+    }
+    if h.planvar > 0 {
+        need_rounds_bot(&h, "planvar", h.planvar.to_string())?;
+    }
+    if h.planvarof != 1 {
+        need_rounds_bot(&h, "planvarof", h.planvarof.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarof needs planvar>0 (got planvarof={}, planvar=0)",
+                h.planvarof
+            ));
+        }
+    }
+    if h.planvarp != 24 {
+        need_rounds_bot(&h, "planvarp", h.planvarp.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarp needs planvar>0 (got planvarp={}, planvar=0)",
+                h.planvarp
+            ));
+        }
+    }
+    if h.planvarin != 12.0 {
+        need_rounds_bot(&h, "planvarin", h.planvarin.to_string())?;
+        if h.planvar == 0 {
+            return Err(format!(
+                "planvarin needs planvar>0 (got planvarin={}, planvar=0)",
+                h.planvarin
+            ));
+        }
+    }
+    if h.planrace {
+        need_rounds_bot(&h, "planrace", "1".into())?;
+        if h.planvar == 0 {
+            return Err("planrace needs planvar>0 (got planrace=1, planvar=0)".to_string());
+        }
+    }
+    if h.vardraw && h.planvar == 0 {
+        return Err("vardraw needs planvar>0 (got vardraw=1, planvar=0)".to_string());
+    }
+    if h.drawfirst && h.plans == 0 {
+        return Err("drawfirst needs plans>0 (got drawfirst=1, plans=0)".to_string());
+    }
+    if h.planbot.is_some() {
+        need_rounds_bot(&h, "planbot", h.planbot_path.clone().unwrap_or_default())?;
+        if !h.planfirst {
+            return Err("planbot needs planfirst=1 (got planfirst=0)".to_string());
+        }
+    }
+    if h.roundline {
+        match h.roundbot.as_mut() {
+            Some(q) => q.keep_line = true,
+            None => return Err("roundline needs roundbot= (got roundline=1)".to_string()),
+        }
+    }
+    if h.roundk != h0::job::rounds::DEFAULT_ROUNDK && h.rounds == 0 {
+        return Err(format!(
+            "roundk needs rounds>0 (got roundk={}, rounds=0)",
+            h.roundk
+        ));
+    }
+    if h.rounddrop != h0::job::rounds::DEFAULT_ROUNDDROP {
+        need_rounds_bot(&h, "rounddrop", h.rounddrop.to_string())?;
+    }
+    if h.roundeps != h0::job::rounds::DEFAULT_ROUNDEPS {
+        need_rounds_bot(&h, "roundeps", h.roundeps.to_string())?;
+    }
+    if h.roundsd != h0::job::rounds::DEFAULT_ROUNDSD {
+        need_rounds_bot(&h, "roundsd", h.roundsd.to_string())?;
+    }
+    if h.roundgrow {
+        need_rounds_bot(&h, "roundgrow", "1".into())?;
+    }
+    if h.roundavg_from != 0 {
+        need_rounds_bot(
+            &h,
+            "roundavg",
+            format!("{}-{}", h.roundavg_from, h.roundavg_to),
+        )?;
+    }
+    if h.okcheck != 0 {
+        need_rounds_bot(&h, "okcheck", h.okcheck.to_string())?;
+        if h.roundbot.as_deref().is_some_and(|q| q.pnet.is_none()) {
+            return Err("okcheck needs a roundbot with pnet=".to_string());
+        }
+    }
+    if h.endw != h0::job::roundend::DEFAULT_ENDW {
+        need_rounds_bot(&h, "endw", h.endw.to_string())?;
+    }
+    if h.endp != h0::job::roundend::DEFAULT_ENDP {
+        need_rounds_bot(&h, "endp", h.endp.to_string())?;
+    }
+    if h.endcost != h0::job::roundend::DEFAULT_ENDCOST {
+        need_rounds_bot(&h, "endcost", h.endcost.to_string())?;
+    }
+    if h.endsys != h0::job::roundend::DEFAULT_ENDSYS {
+        need_rounds_bot(&h, "endsys", h.endsys.to_string())?;
+    }
+    if h.endabs != 0.0 {
+        need_rounds_bot(&h, "endabs", h.endabs.to_string())?;
+    }
+    if h.endscreen != 0 {
+        need_rounds_bot(&h, "endscreen", h.endscreen.to_string())?;
+    }
+    if h.endscreenn != h0::job::roundend::DEFAULT_ENDSCREENN {
+        need_rounds_bot(&h, "endscreenn", h.endscreenn.to_string())?;
+    }
+    if h.endearly != 0 {
+        need_rounds_bot(&h, "endearly", h.endearly.to_string())?;
+    }
+    if h.endsd != h0::job::roundend::DEFAULT_ENDSD {
+        need_rounds_bot(&h, "endsd", h.endsd.to_string())?;
+    }
+    if h.endnodes != h0::job::roundend::DEFAULT_ENDNODES {
+        need_rounds_bot(&h, "endnodes", h.endnodes.to_string())?;
+    }
+    if h.endpk != 0 {
+        need_rounds_bot(&h, "endpk", h.endpk.to_string())?;
+        if h.roundbot.as_deref().is_some_and(|q| q.pnet.is_none()) {
+            return Err("endpk needs a roundbot with pnet=".to_string());
+        }
+    }
+    if h.endcap != h0::job::roundend::DEFAULT_ENDCAP {
+        need_rounds_bot(&h, "endcap", h.endcap.to_string())?;
+    }
+    if h.roundown != 0.0 {
+        if h.rounds == 0 {
+            return Err(format!(
+                "roundown needs rounds>0 (got roundown={}, rounds=0)",
+                h.roundown
+            ));
+        }
+        let Some(table) = h.endpts.as_ref() else {
+            return Err(format!(
+                "roundown needs endpts= with mix.own_net (got roundown={})",
+                h.roundown
+            ));
+        };
+        if table.mix_own_net().is_none() {
+            return Err(format!(
+                "roundown needs mix.own_net (got roundown={}, endpts={})",
+                h.roundown,
+                h.endpts_path.as_deref().unwrap_or("")
+            ));
+        }
+    }
     if let Some(path) = hand_val {
         if h.hread.is_some() {
             return Err("hand= cannot be combined with hread".to_string());
@@ -1305,11 +2087,54 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         h.hand = Some(crate::hand::load_hand(&path)?);
         h.hand_path = Some(path);
     }
+    if let Some(path) = pnet_val {
+        h.pnet = Some(pnet::PolicyNet::load_named(&path)?);
+        h.pnet_path = Some(path);
+        if h.plans == 0 && h.determinizations.max(1) != 1 {
+            return Err(format!("pnet requires k=1 (got k={})", h.determinizations));
+        }
+        let Some(table) = h.endpts.as_ref() else {
+            return Err("pnet needs endpts= whose mix.value is all 0".to_string());
+        };
+        if !table.mix_value_all_zero() {
+            return Err(format!(
+                "pnet needs mix.value all 0 (endpts={})",
+                h.endpts_path.as_deref().unwrap_or("")
+            ));
+        }
+    } else if pk_set {
+        return Err("pk needs pnet=".to_string());
+    } else if ptemp_set {
+        return Err("ptemp needs pnet=".to_string());
+    } else if tknear_set {
+        return Err("tknear needs pnet=".to_string());
+    } else if h.psync != 0 {
+        return Err("psync needs pnet=".to_string());
+    }
     Ok(h)
 }
 
 fn parse_num<T: std::str::FromStr>(val: &str) -> Result<T, String> {
     val.parse().map_err(|_| format!("bad number '{val}'"))
+}
+
+fn parse_roundavg(val: &str) -> Result<(u8, u8), String> {
+    let mut parts = val.split('-');
+    let a_s = parts
+        .next()
+        .ok_or_else(|| format!("roundavg expects A-B (got '{val}')"))?;
+    let b_s = parts
+        .next()
+        .ok_or_else(|| format!("roundavg expects A-B (got '{val}')"))?;
+    if parts.next().is_some() {
+        return Err(format!("roundavg expects A-B (got '{val}')"));
+    }
+    let a: u32 = parse_num(a_s.trim())?;
+    let b: u32 = parse_num(b_s.trim())?;
+    if a < 1 || b < a || b > 12 {
+        return Err(format!("roundavg out of range '{val}'"));
+    }
+    Ok((a as u8, b as u8))
 }
 
 fn parse_roundshare(val: &str) -> Result<[f32; 5], String> {
@@ -1342,6 +2167,55 @@ pub const BUILTIN_QUICK_V2_NAME: &str = "h0-quick-v2";
 pub const BUILTIN_QUICK_V2_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v107,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v2";
 static BUILTIN_QUICK_V2: OnceLock<H0> = OnceLock::new();
 
+/// Committed name of the v3 quick bot (`roundbot=h0-quick-v3`).
+pub const BUILTIN_QUICK_V3_NAME: &str = "h0-quick-v3";
+/// Spec body stored under [`BUILTIN_QUICK_V3_NAME`].
+pub const BUILTIN_QUICK_V3_SPEC: &str = "h0:nodes=100,horizon=3,k=1,beam=1,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
+static BUILTIN_QUICK_V3: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v4 quick bot (`roundbot=h0-quick-v4`).
+pub const BUILTIN_QUICK_V4_NAME: &str = "h0-quick-v4";
+/// Spec body stored under [`BUILTIN_QUICK_V4_NAME`]: [`BUILTIN_QUICK_V3_SPEC`] with `nodes=300`, `beam=2`.
+pub const BUILTIN_QUICK_V4_SPEC: &str = "h0:nodes=300,horizon=3,k=1,beam=2,tkill=50,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3";
+static BUILTIN_QUICK_V4: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v5 quick bot (`roundbot=h0-quick-v5`).
+pub const BUILTIN_QUICK_V5_NAME: &str = "h0-quick-v5";
+/// Spec body stored under [`BUILTIN_QUICK_V5_NAME`]: policy-network search, `nodes=1`.
+pub const BUILTIN_QUICK_V5_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v59,oorder=h0-order-v59,oopen=1,onext=0,deal=block,net=h0-value-v108,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v3,hand=h0-hand-v2,pnet=h0-policy-v1,pk=8,tknear=4";
+static BUILTIN_QUICK_V5: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v6 quick bot (`roundbot=h0-quick-v6`).
+pub const BUILTIN_QUICK_V6_NAME: &str = "h0-quick-v6";
+/// Spec body stored under [`BUILTIN_QUICK_V6_NAME`]: [`BUILTIN_QUICK_V5_SPEC`] with set-11 nets.
+pub const BUILTIN_QUICK_V6_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v110,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v4,hand=h0-hand-v2,pnet=h0-policy-v2,pk=8,tknear=4";
+static BUILTIN_QUICK_V6: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v7 quick bot (`roundbot=h0-quick-v7`).
+pub const BUILTIN_QUICK_V7_NAME: &str = "h0-quick-v7";
+/// Spec body stored under [`BUILTIN_QUICK_V7_NAME`]: [`BUILTIN_QUICK_V6_SPEC`] with the extra-zone nets.
+pub const BUILTIN_QUICK_V7_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v111,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v5,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4";
+static BUILTIN_QUICK_V7: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v8 quick bot (`roundbot=h0-quick-v8`).
+pub const BUILTIN_QUICK_V8_NAME: &str = "h0-quick-v8";
+/// Spec body stored under [`BUILTIN_QUICK_V8_NAME`]: [`BUILTIN_QUICK_V7_SPEC`] with the million-game nets.
+pub const BUILTIN_QUICK_V8_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v112,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v6,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4";
+static BUILTIN_QUICK_V8: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the v9 quick bot (`roundbot=h0-quick-v9`).
+pub const BUILTIN_QUICK_V9_NAME: &str = "h0-quick-v9";
+/// Spec body stored under [`BUILTIN_QUICK_V9_NAME`]: [`BUILTIN_QUICK_V8_SPEC`] with `psync=2`.
+pub const BUILTIN_QUICK_V9_SPEC: &str = "h0:nodes=1,horizon=3,k=1,beam=2,tkill=300,okill=0,fuseguard=1,alloc=world,threads=1,order=h0-order-v60,oorder=h0-order-v60,oopen=1,onext=0,deal=block,net=h0-value-v112,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-quick-v6,hand=h0-hand-v2,pnet=h0-policy-v3,pk=8,tknear=4,psync=2";
+static BUILTIN_QUICK_V9: OnceLock<H0> = OnceLock::new();
+
+/// Committed name of the thinking bot that finishes a turn in the review (`finbot=h0-finish-v1`).
+pub const BUILTIN_FINISH_V1_NAME: &str = "h0-finish-v1";
+/// Spec body stored under [`BUILTIN_FINISH_V1_NAME`]: Full strength of 30 December 2026 with 12 lines, 16
+/// worlds in the race and no games to the end. 4 seconds a turn on one core.
+pub const BUILTIN_FINISH_V1_SPEC: &str = "h0:nodes=1000,horizon=3,k=2,tkill=2000,tkroll=2,hbcheck=0,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=32,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=12,planw=2,planin=30,planoopen=3,planhres=400,rounds=3,roundavg=4-4,roundw=16,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=1,planvarof=1,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=0,planrace=1,planpol=8,okcheck=0,endw=0,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1";
+static BUILTIN_FINISH_V1: OnceLock<H0> = OnceLock::new();
+
 /// The built-in `h0-quick-v1` bot, parsed once. A parse failure is a build defect.
 pub fn builtin_quick() -> H0 {
     BUILTIN_QUICK
@@ -1366,12 +2240,132 @@ pub fn builtin_quick_v2() -> H0 {
         .clone()
 }
 
+/// The built-in `h0-quick-v3` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v3() -> H0 {
+    BUILTIN_QUICK_V3
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V3_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v3 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v3 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-quick-v4` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v4() -> H0 {
+    BUILTIN_QUICK_V4
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V4_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v4 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v4 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-quick-v5` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v5() -> H0 {
+    BUILTIN_QUICK_V5
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V5_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v5 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v5 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-quick-v6` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v6() -> H0 {
+    BUILTIN_QUICK_V6
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V6_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v6 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v6 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-quick-v7` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v7() -> H0 {
+    BUILTIN_QUICK_V7
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V7_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v7 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v7 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-quick-v8` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v8() -> H0 {
+    BUILTIN_QUICK_V8
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V8_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v8 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v8 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-quick-v9` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_quick_v9() -> H0 {
+    BUILTIN_QUICK_V9
+        .get_or_init(|| {
+            let body = BUILTIN_QUICK_V9_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-quick-v9 spec");
+            parse_h0_params(body).expect("built-in h0-quick-v9 parses")
+        })
+        .clone()
+}
+
+/// The built-in `h0-finish-v1` bot, parsed once. A parse failure is a build defect.
+pub fn builtin_finish_v1() -> H0 {
+    BUILTIN_FINISH_V1
+        .get_or_init(|| {
+            let body = BUILTIN_FINISH_V1_SPEC
+                .strip_prefix("h0:")
+                .expect("h0-finish-v1 spec");
+            parse_h0_params(body).expect("built-in h0-finish-v1 parses")
+        })
+        .clone()
+}
+
 fn load_roundbot(val: &str) -> Result<(String, Box<H0>), String> {
     if val == BUILTIN_QUICK_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick())));
     }
     if val == BUILTIN_QUICK_V2_NAME {
         return Ok((val.to_string(), Box::new(builtin_quick_v2())));
+    }
+    if val == BUILTIN_QUICK_V3_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v3())));
+    }
+    if val == BUILTIN_QUICK_V4_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v4())));
+    }
+    if val == BUILTIN_QUICK_V5_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v5())));
+    }
+    if val == BUILTIN_QUICK_V6_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v6())));
+    }
+    if val == BUILTIN_QUICK_V7_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v7())));
+    }
+    if val == BUILTIN_QUICK_V8_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v8())));
+    }
+    if val == BUILTIN_QUICK_V9_NAME {
+        return Ok((val.to_string(), Box::new(builtin_quick_v9())));
+    }
+    if val == BUILTIN_FINISH_V1_NAME {
+        return Ok((val.to_string(), Box::new(builtin_finish_v1())));
     }
     let spec = if val.starts_with("h0:") {
         val.to_string()

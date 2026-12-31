@@ -31,10 +31,12 @@ pub enum ChoosePath {
     /// Search entered but no `(root, candidate)` pair scored (e.g. the
     /// consensus-lethal check spent the entire node cap).
     Unscored,
+    /// Policy-network turn search (`pnet=`).
+    Drawn,
 }
 
 impl ChoosePath {
-    /// Stable code for replay archives: declaration order `0` … `9`.
+    /// Stable code for replay archives: declaration order `0` … `10`.
     pub fn code(self) -> u8 {
         match self {
             Self::SingleLegal => 0,
@@ -47,6 +49,7 @@ impl ChoosePath {
             Self::HoldbackResample => 7,
             Self::Search => 8,
             Self::Unscored => 9,
+            Self::Drawn => 10,
         }
     }
 }
@@ -215,6 +218,9 @@ pub struct MullExplainRecord {
     /// leaf means without these scores.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cards: Option<Vec<f32>>,
+    /// `mulldeals=`: the swaps that were played on (legal index) and what the network then said, points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played: Option<Vec<(usize, f32)>>,
 }
 
 /// Full explain record for one `choose` call.
@@ -262,6 +268,18 @@ pub struct ExplainRecord {
     /// `plans>`0: follow / look summary for this decision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plans: Option<PlansExplain>,
+    /// `pnet=` drawn-turn search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn: Option<DrawnExplain>,
+}
+
+/// `pnet=` explain payload.
+#[derive(Debug, Clone, Serialize)]
+pub struct DrawnExplain {
+    pub n: u32,
+    pub positions: u32,
+    pub value: f32,
+    pub line: Vec<NeutralAction>,
 }
 
 /// Soft-rule decision recorded when `xsoft` is on and candidates were scored.
@@ -292,12 +310,38 @@ pub struct PlanCandExplain {
     /// Continuation mean when `rounds>`0 valued this plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub round_mean: Option<f32>,
+    /// Sample standard deviation of continuation values (`round_count≥2`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_sd: Option<f32>,
     /// Worlds scored by the rounds stage.
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub round_count: u32,
     /// Blended look/continuation score when `rounds>`0 valued this plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub score: Option<f32>,
+    /// Mean of end-stage results `z` when `endw>`0 valued this plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_mean: Option<f32>,
+    /// Worlds scored by the end-of-game stage.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub end_count: u32,
+    /// Plan actions through `EndTurn` in look world 0, same form as `worlds[].pv`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<NeutralAction>,
+    /// Look worlds in which the rest of the plan was replaced by the quick bot.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub adapted: u32,
+    /// How this plan entered the list (`search`, `bonus`, `first`, `pol`, `var1`–`var4`,
+    /// `carried`). Left out when `planfirst`, `planbonus`, `planpol`, and `planvar` are all off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub src: Option<String>,
+    /// Index of the plan a `var*` line was made from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<usize>,
+}
+
+fn is_none_u64(v: &Option<u64>) -> bool {
+    v.is_none()
 }
 
 /// `rounds>`0 stage summary.
@@ -308,6 +352,31 @@ pub struct RoundsExplain {
     pub look_changed: bool,
     pub continuations: u32,
     pub searches: u32,
+    /// Continuations played in every race of this decision (`rounds_continuations_run`).
+    /// Present when `rounddrop>0`, `roundeps>0`, `roundgrow=1`, or `planrace=1`.
+    #[serde(skip_serializing_if = "is_none_u64")]
+    pub run: Option<u64>,
+    /// Why the last deciding race stopped: `gain`, `one`, or `worlds`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<String>,
+    /// Kill check of the leaders (`okcheck>`0): lines, searches, lines with an unseen kill, kills.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kills: Option<(u32, u32, u32, u32)>,
+    /// End-of-game stage (`endw>`0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<RoundsEndExplain>,
+}
+
+/// End-of-game stage summary (`endw>`0).
+#[derive(Clone, Debug, Serialize)]
+pub struct RoundsEndExplain {
+    pub games: u32,
+    pub worlds: u32,
+    /// Why the stage stopped: `one`, `worlds`, or `guard`.
+    pub stopped: String,
+    /// The enemy's first answer in these games searched for kills (kill-aware games).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub deep: bool,
 }
 
 /// Per-decision `plans` explain payload.
@@ -369,6 +438,7 @@ impl ExplainRecord {
             xsoft: None,
             endpts: None,
             plans: None,
+            drawn: None,
         }
     }
 }
@@ -559,7 +629,11 @@ impl PvTracker {
     }
 }
 
-fn actions_to_neutral(db: &CardDb, root: &State, actions: &[Action]) -> Vec<NeutralAction> {
+pub(crate) fn actions_to_neutral(
+    db: &CardDb,
+    root: &State,
+    actions: &[Action],
+) -> Vec<NeutralAction> {
     let mut s = root.clone();
     let mut out = Vec::with_capacity(actions.len());
     for a in actions {

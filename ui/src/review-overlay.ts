@@ -1,6 +1,7 @@
 /** Game-over review panel: table of turns, progress, Open this turn. */
 
 import type { ReviewRowView, ReviewUiState } from "./review-session.ts";
+import { hasRow } from "./review-values.ts";
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -67,7 +68,7 @@ function renderRow(row: ReviewRowView): HTMLTableRowElement {
   cost.append(el("span", {}, row.costText));
   if (row.note) cost.append(el("span", { class: "review-note" }, row.note));
   tr.append(
-    el("td", { class: "review-turn" }, String(row.turn)),
+    el("td", { class: "review-turn" }, row.name),
     cost,
     el("td", { class: "review-you" }, row.you),
     el("td", { class: "review-better" }, row.better),
@@ -119,5 +120,5 @@ export function paintReviewState(state: ReviewUiState): void {
   }
   const body = p.querySelector("#reviewRows");
   if (!body) return;
-  body.replaceChildren(...state.rows.map(renderRow));
+  body.replaceChildren(...state.rows.filter(hasRow).map(renderRow));
 }

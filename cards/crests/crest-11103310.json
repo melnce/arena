@@ -1,0 +1,34 @@
+{
+  "id": "crest:11103310",
+  "name": "Crest: Stealthy Snack Break",
+  "grantedBy": [
+    "11103310"
+  ],
+  "faith": false,
+  "countdown": 4,
+  "text": "Countdown (4)\nOnce on each of your turns, when an allied follower attacks, restore 1 defense to your leader.",
+  "abilities": [
+    {
+      "on": "when",
+      "event": "ally_follower_attacks",
+      "oncePerTurn": true,
+      "when": {
+        "turnOwner": "self"
+      },
+      "printed": "Once on each of your turns, when an allied follower attacks, restore 1 defense to your leader.",
+      "effects": [
+        {
+          "printed": "restore 1 defense to your leader.",
+          "op": "restore",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "leader",
+            "kind": "leader"
+          },
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

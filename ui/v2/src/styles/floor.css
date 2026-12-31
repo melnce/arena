@@ -1,0 +1,75 @@
+.floor,
+.floor-half,
+.floor-light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Flagstones: a fine grain and wide, faint joints. */
+.floor {
+  background-color: #262c33;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .84 0 0 0 0 .9 0 0 0 .42 -.13'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23g)' opacity='.2'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'%3E%3Cg fill='none' stroke='%230e1216' stroke-opacity='.5' stroke-width='3'%3E%3Cpath id='j' d='M0 140H330V0M330 140H800M190 140V360H0M190 360H520V140M520 260H800M400 360V600M400 480H0M150 480V600M640 260V600M640 430H800'/%3E%3C/g%3E%3Cpath d='M0 143H333V0M333 143H800M193 143V363H0M193 363H523V143M523 263H800M403 363V600M403 483H0M153 483V600M643 263V600M643 433H800' fill='none' stroke='%23fff' stroke-opacity='.035' stroke-width='2'/%3E%3C/svg%3E");
+  background-size: 420px 420px, calc(80 * var(--u)) calc(60 * var(--u));
+  background-position: center;
+}
+.floor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 95% at 50% 50%, transparent 55%, rgb(10 13 16 / 0.62));
+}
+
+.floor-half {
+  inset: var(--split) 0 0;
+}
+.floor-half[data-side="top"] {
+  inset: 0 0 calc(100% - var(--split));
+  transform: rotate(180deg);
+}
+
+.floor-light {
+  width: 100%;
+  height: 100%;
+  opacity: 0.36;
+  mix-blend-mode: screen;
+  filter: blur(calc(0.22 * var(--u)));
+  -webkit-mask: linear-gradient(rgb(0 0 0 / 0.55), #000 70%);
+  mask: linear-gradient(rgb(0 0 0 / 0.55), #000 70%);
+}
+.glass-pane {
+  fill: var(--glass);
+}
+.glass-bright {
+  fill: var(--glass-light);
+  opacity: 0.6;
+}
+.glass-lead {
+  fill: none;
+  stroke: #1b2026;
+  stroke-width: 3.5;
+  opacity: 0.55;
+}
+
+.floor-emblem {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  height: 58%;
+  transform: translateX(-50%);
+  color: var(--glass-light);
+  opacity: 0.17;
+  stroke-width: 1.1;
+}
+
+.floor-seam {
+  position: absolute;
+  inset: var(--split) 0 auto;
+  height: 2px;
+  margin-top: -1px;
+  background: linear-gradient(90deg, transparent, var(--brass-deep) 18%, var(--brass) 50%, var(--brass-deep) 82%, transparent);
+  opacity: 0.6;
+}

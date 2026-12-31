@@ -1,5 +1,7 @@
 # UI parity audit — old Practice-Tool client vs arena `ui/`
 
+“New client” means the first arena client in this file: since 25 December 2026 it is the old one, at `/old/` (`docs/ui-v2.md`).
+
 Audit of every user-visible feature of the old practice tool’s **client** (`$HOME/practice-tool`, `origin/main` `bf8a9123`) against the new client (`ui/` at `8dfcb15`, plus this doc). Rules, card facts, and engine computation are out of scope.
 
 **Visible result, not a code copy** (owner, 2026-09-11): *“make sure you don't copy it blindly. you can improve the code but make sure the result is the same. same glows, counters, colors etc.”* A row is `ported` only when the player sees the same thing (what, where, colour/token, when, how long). Gap specs name the result to reproduce — old CSS tokens, timings, corners — never a function to paste. File:line cites are evidence of the old result, not an implementation.
@@ -26,18 +28,18 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 
 | feature | old tool (file:line) | new client (file:line or "—") | status | gap spec |
 |---|---|---|---|---|
-| Fixed `100dvh` `#gameShell`, no page scroll, `user-scalable=no` | `index.html:7`, `index.html:151`; `css/phase3-layout.css:71-83` | `ui/index.html:5-8,80`; `ui/css/phase3-layout.css:65-81,703-706` | ported | 
+| Fixed `100dvh` `#gameShell`, no page scroll, `user-scalable=no` | `index.html:7`, `index.html:151`; `css/phase3-layout.css:71-83` | `ui/old/index.html:5-8,80`; `ui/css/phase3-layout.css:65-81,703-706` | ported | 
 | Safe-area insets on the shell | `css/phase3-layout.css:81-82` | `ui/css/phase3-layout.css:79-81` | ported | 
 | Left gutter 68px (hamburger + log), right gutter 232px (`#turnControls`) | `css/phase3-layout.css:7-8` | `ui/css/phase3-layout.css:7-10` | ported | 
 | Play area max width 1920px, centered | `css/design-tokens.css:230`; `css/modern-theme.css:18-22` | `ui/css/design-tokens.css:230`; `ui/css/modern-theme.css:18-22` | ported | 
-| Red top (`order:1`) / blue bottom (`order:2`) by default | `index.html:617-680`; `css/phase3-layout.css:249-255` | `ui/index.html:237-264`; `ui/css/phase3-layout.css:226-232` | ported | 
-| Red stack: hand → leader strip → board; blue: board → leader strip → hand | `index.html:617-680`; `css/phase3-layout.css:136-178` | `ui/index.html:237-264`; `ui/css/phase3-layout.css:116-155` | ported | 
+| Red top (`order:1`) / blue bottom (`order:2`) by default | `index.html:617-680`; `css/phase3-layout.css:249-255` | `ui/old/index.html:237-264`; `ui/css/phase3-layout.css:226-232` | ported | 
+| Red stack: hand → leader strip → board; blue: board → leader strip → hand | `index.html:617-680`; `css/phase3-layout.css:136-178` | `ui/old/index.html:237-264`; `ui/css/phase3-layout.css:116-155` | ported | 
 | Board followers align toward the centre line; reverses with flip | `css/phase3-layout.css:196-210` | `ui/css/phase3-layout.css:173-187` | ported | 
 | Empty board label “Play zone” | `css/layout.css:234-247` | `ui/css/layout.css:236-249` | ported | 
 | Per-side board tint (red/blue dashed zone) | `css/layout.css:249-267`; `--color-board-*-tint` | `ui/css/layout.css:219-269`; same tokens | ported | 
 | Occupied slots only, engine order, row centred | (old rendered occupied cards in a flex row) | `ui/src/render.ts:226-232` (R1) | ported | 
 | Board rows face each other — each player's first-in card at their own left (bottom row slot 0 at screen-left, top row slot 0 at screen-right); follows Active-on-bottom | `css/layout.css:249-250` (red only, not flip-aware) | `ui/css/layout.css:251-278`; `ui/tests/board-orientation.spec.ts` | ported | Each player's row starts at that player's own left, as if seated across a table; top row `flex-direction: row-reverse`, bottom `row`, swapping under `body.active-on-bottom.active-second`. |
-| Active-on-bottom: `body.active-on-bottom` + `active-second` swaps side `order` (code-read) | `src/boot/perspectiveFlip.ts:4-14`; `src/ui/render.ts:31,44-66`; `css/phase3-layout.css:257-263` | `ui/index.html:80-88`; `ui/src/main.ts:712-723`; `ui/css/phase3-layout.css:234-240` | ported | Persisted as `svwb.activeOnBottom`; applied by an inline boot script before the first paint. |
+| Active-on-bottom: `body.active-on-bottom` + `active-second` swaps side `order` (code-read) | `src/boot/perspectiveFlip.ts:4-14`; `src/ui/render.ts:31,44-66`; `css/phase3-layout.css:257-263` | `ui/old/index.html:80-88`; `ui/src/main.ts:712-723`; `ui/css/phase3-layout.css:234-240` | ported | Persisted as `svwb.activeOnBottom`; applied by an inline boot script before the first paint. |
 | Bottom hand full size, top hand `--hand-scale-top` 0.72–0.82 | `css/phase3-layout.css:30-45,266-289` | `ui/css/phase3-layout.css:30,243-249` (both hands `--hand-local-scale: 1`) | dropped (by design) | Equal hand sizes were an explicit R1/R2 ask (`--card-height` clamp for both hands). |
 | Card footprint 108×162 (114×171 @1440, 118×177 @1900) | `css/design-tokens.css:233-234,284-298` | `ui/css/design-tokens.css:235-237` (`clamp(110px, (100vh-48px)/6.4, 260px)`, width = 2/3 height) | ported | Viewport-scaled cards were R2; same tokens, different formula. |
 | Board cards × `--board-card-scale` 1.12 (1.18 @2560) | `css/phase3-layout.css:501-504`; `css/design-tokens.css` | `ui/css/design-tokens.css:237`; `ui/css/phase3-layout.css:253-257,484-485` | ported | 
@@ -46,11 +48,11 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 | Active-side hand green inset ring `rgba(57,217,138,0.55)` | `css/modern-theme.css:955-960` | `ui/css/modern-theme.css:946-951` | ported | 
 | Active-side leader `--glow-success` ring | `css/modern-theme.css:962-968` | `ui/css/modern-theme.css:953-959` | ported | 
 | Active-side background gradient (`body.active-first` / `active-second`) (code-read) | `css/modern-theme.css:449-467` | `ui/css/modern-theme.css:449-467` | ported | 
-| Leader attack strip 32px, Evo / HP pill / Super, hit-pad `::before` | `index.html:629-668`; `css/phase3-layout.css:15-19,412-481` | `ui/index.html:242-258`; `ui/css/phase3-layout.css:15-19,365-464` | ported | 
-| Right rail: red stats+crests top, core (PP / End Turn / boost) centre, blue bottom | `index.html:685-908`; `css/phase3-layout.css` | `ui/index.html:266-330`; `ui/css/phase3-layout.css:555-592` | ported | 
-| Settings hamburger 42×42 top-left | `index.html:166-173`; `css/settings-drawer.css:6-48` | `ui/index.html:82-84`; `ui/css/settings-drawer.css:6-48` | ported | 
-| Battle-log button 46×46 left, above the bottom hand | `index.html:557-587`; `css/phase3-layout.css:522-570` | `ui/index.html:207-212`; `ui/css/phase3-layout.css:505-553` | ported | 
-| Live turn / ply readout on the rail | — (no live turn on the board; only on saved-position labels) | `ui/index.html:289-290`; `ui/src/render.ts:118-127` (`Turn N · A` / `Blue (A) wins`) | ported | New-only extra. Terminal label is `Blue (A) wins` / `Red (B) wins` / `Draw`. |
+| Leader attack strip 32px, Evo / HP pill / Super, hit-pad `::before` | `index.html:629-668`; `css/phase3-layout.css:15-19,412-481` | `ui/old/index.html:242-258`; `ui/css/phase3-layout.css:15-19,365-464` | ported | 
+| Right rail: red stats+crests top, core (PP / End Turn / boost) centre, blue bottom | `index.html:685-908`; `css/phase3-layout.css` | `ui/old/index.html:266-330`; `ui/css/phase3-layout.css:555-592` | ported | 
+| Settings hamburger 42×42 top-left | `index.html:166-173`; `css/settings-drawer.css:6-48` | `ui/old/index.html:82-84`; `ui/css/settings-drawer.css:6-48` | ported | 
+| Battle-log button 46×46 left, above the bottom hand | `index.html:557-587`; `css/phase3-layout.css:522-570` | `ui/old/index.html:207-212`; `ui/css/phase3-layout.css:505-553` | ported | 
+| Live turn / ply readout on the rail | — (no live turn on the board; only on saved-position labels) | `ui/old/index.html:289-290`; `ui/src/render.ts:118-127` (`Turn N · A` / `Blue (A) wins`) | ported | New-only extra. Terminal label is `Blue (A) wins` / `Red (B) wins` / `Draw`. |
 
 ---
 
@@ -108,7 +110,7 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 
 | feature | old tool (file:line) | new client (file:line or "—") | status | gap spec |
 |---|---|---|---|---|
-| HP number in the 32px pill on the attack strip (default “20”) | `index.html:642,666`; `src/ui/render.ts:76-77`; `css/phase3-layout.css:487-491` | `ui/index.html:244-257`; `ui/src/render.ts:73-74` | ported | 
+| HP number in the 32px pill on the attack strip (default “20”) | `index.html:642,666`; `src/ui/render.ts:76-77`; `css/phase3-layout.css:487-491` | `ui/old/index.html:244-257`; `ui/src/render.ts:73-74` | ported | 
 | No class portrait / leader art — HP pill only | (none) | (none; `bannerImageUrl` unused) | ported | 
 | EP / SEP as **button labels** `Evo (N)` / `Super (N)`, not orbs | `src/ui/evo.ts:18-21` | `ui/src/render.ts:414-415` | ported | Tokens `--color-ep-*` exist on both sides and are unused. |
 | Evo / Super disabled when off-turn, no charges, already evo’d this turn, or round-locked (red N≥4 / blue N≥5 / red SE≥6 / blue SE≥7) (code-read) | `src/ui/evo.ts:23-54` | `ui/src/render.ts:412-415` (`disabled` when `legal` has no evolve) | ported | Engine `legal` replaces the old round table; the player still sees a grey button until evolve is legal. |
@@ -116,11 +118,11 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 | Drag Evo/Super onto an unevolved allied follower (code-read) | `src/ui/drag.ts:146-206`; `src/ui/evo.ts:56-59` | `ui/src/input.ts:121-131`; `ui/src/render.ts:316-317,422-433` | ported | 
 | Click Evo/Super does not count as a leader attack (code-read) | `src/ui/evo.ts:61-66` | `ui/css/phase3-layout.css:377-403`; `ui/src/input.ts:56-61` (pending evolve) | ported | 
 | PP box `PP: current/max` (usable includes pending Bonus PP) | `index.html:729-745`; `src/ui/render.ts:78-79` | `ui/src/render.ts:71-76`; `ui/src/info.ts:12-14` | ported | 
-| Bonus PP `+1 PP Boost` on the **second** player; early `1–5` / late `6+` pips; `.used` strikethrough; `.active-tier` warn glow | `index.html:708-728`; `src/ui/render.ts:243-286`; `css/modern-theme.css:846-870,1106-1141` | `ui/index.html:301-307`; `ui/src/render.ts:502-526`; `ui/src/main.ts:680-688` | ported | 
-| Crests: red 3+2 slots, blue 2+3; empty dashed ring; filled green glow; circular art | `index.html:693-702,890-899`; `src/ui/render.ts:614-651`; `css/modern-theme.css:662-698` | `ui/index.html:275-321`; `ui/src/render/card.ts:261-281`; `ui/css/modern-theme.css:679-705` | ported | Slot box stays `var(--crest-slot-size)` square / `50%`. Filled cue is `drop-shadow` on `.crest-icon-frame` (ogee alpha), not a rectangular gradient. |
+| Bonus PP `+1 PP Boost` on the **second** player; early `1–5` / late `6+` pips; `.used` strikethrough; `.active-tier` warn glow | `index.html:708-728`; `src/ui/render.ts:243-286`; `css/modern-theme.css:846-870,1106-1141` | `ui/old/index.html:301-307`; `ui/src/render.ts:502-526`; `ui/src/main.ts:680-688` | ported | 
+| Crests: red 3+2 slots, blue 2+3; empty dashed ring; filled green glow; circular art | `index.html:693-702,890-899`; `src/ui/render.ts:614-651`; `css/modern-theme.css:662-698` | `ui/old/index.html:275-321`; `ui/src/render/card.ts:261-281`; `ui/css/modern-theme.css:679-705` | ported | Slot box stays `var(--crest-slot-size)` square / `50%`. Filled cue is `drop-shadow` on `.crest-icon-frame` (ogee alpha), not a rectangular gradient. |
 | Crest countdown badge bottom-right (code-read) | `src/ui/render.ts:654-660`; `css/layout.css:480-497` | `ui/src/render/card.ts:282-287`; `ui/css/layout.css:482-504` | ported | 
 | Faith value badge **top-left** on the Faith crest (same `.crest-countdown` class, repositioned) (code-read) | `src/ui/render.ts:663-673` | `ui/src/render/card.ts:428-432`; `ui/css/client.css:257-269` | ported | `.crest-faith` count at top-left; countdown stays bottom-right. | 
-| 🃏 hand / 📦 deck / 💀 cemetery / ☠️ shadows, both sides, always public | `index.html:688-691,902-905`; `src/ui/counts.ts:25-33` | `ui/index.html:270-327`; `ui/src/render.ts:77-84` | ported | 
+| 🃏 hand / 📦 deck / 💀 cemetery / ☠️ shadows, both sides, always public | `index.html:688-691,902-905`; `src/ui/counts.ts:25-33` | `ui/old/index.html:270-327`; `ui/src/render.ts:77-84` | ported | 
 | No combo / earth / rally / faith / banished on the rail (code-read) | (not shown) | (not shown) | ported | 
 | Leader Barrier cyan ring on the HP host (`.has-leader-barrier`) (code-read) | `src/ui/render.ts:704-721`; `css/modern-theme.css:911-929` | `ui/src/render.ts:456-462`; `engine/src/info.rs` `has_leader_barrier`; `ui/css/modern-theme.css:902-920` | ported | Cyan `--glow-barrier` ring on the HP pill while a damage cap is live. |
 | Enemy leader `.selectable` red pulse while it is a legal **pending** attack target (code-read) | `src/ui/render.ts:123-146`; `css/buttons.css:149-203` | `ui/src/render.ts:472-496` | ported | Outline only while a pending attack lists that leader as a legal target. | 
@@ -131,7 +133,7 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 
 | feature | old tool (file:line) | new client (file:line or "—") | status | gap spec |
 |---|---|---|---|---|
-| Single `#cardTooltip`, dark panel, `pointer-events: none`, z 9999, max ~360px | `index.html:940-957`; `css/tooltip.css:3-9` | `ui/index.html:333`; `ui/css/tooltip.css:3-8`; `ui/css/modern-theme.css:748-755` | ported | 
+| Single `#cardTooltip`, dark panel, `pointer-events: none`, z 9999, max ~360px | `index.html:940-957`; `css/tooltip.css:3-9` | `ui/old/index.html:333`; `ui/css/tooltip.css:3-8`; `ui/css/modern-theme.css:748-755` | ported | 
 | Order: **name** → class/tribes + set → **counter block** → description → crest panels → fused loot → Rally line → Skybound line → buff delta (code-read) | `src/ui/tooltips.ts:169-176` | `ui/src/tooltip.ts:39-61` | ported | Name → class/tribes + set → gates → description → crests / fused / Rally / Skybound / `+A/+D` / `Cannot play:`. Cost/stats line omitted (hotfix). |
 | Name `.tooltip-header-name` lg bold | `src/ui/tooltips.ts:170`; `css/tooltip.css` | `ui/src/tooltip.ts:43`; `ui/css/tooltip.css:11-15` | ported | 
 | Meta: `Class` or `Class/Tribe1, Tribe2`; set badge `#9aa3b2` in-rotation / `#7a8494` older (code-read) | `src/ui/tooltips.ts:98-99,34-47` | `ui/src/tooltip.ts:43-48,84-88` | ported | `Class` or `Class/Tribes` plus `Set N` in `#9aa3b2` (set ≥ 8) / `#7a8494`. |
@@ -171,7 +173,7 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 | Mulligan: dashed green selectable hand cards; click toggles mark | `src/ui/zones/viewModel.ts:260-261`; `src/ui/zones/handlers.ts:27-35` | `ui/src/render.ts:188-189`; `ui/src/input.ts:77-81` | ported | 
 | Mulligan selected: green ✓ + `.selected` (code-read) | `src/ui/zones/dom.ts:123-137` | `ui/src/render/card.ts:198-206`; `ui/src/render.ts:203` | ported | Same 24px `#2ecc71` ✓ plus the solid green selected ring. |
 | Mulligan marks + confirm on **both** hands (sequential acting player) (code-read) | per-side confirm `index.html:619-625,673-679`; each side’s cards marked independently | `ui/src/session.ts:59`; `ui/src/render.ts:213,601-608` | ported | Sequential acting: the current mulliganer’s four cards are selectable / marked; Confirm sits in that side’s hand row. | 
-| Confirm Mulligan (Red/Blue) in that side’s hand row | `index.html:619-625,673-679` | `ui/index.html:239-263`; `ui/src/render.ts:473-480` | ported | 
+| Confirm Mulligan (Red/Blue) in that side’s hand row | `index.html:619-625,673-679` | `ui/old/index.html:239-263`; `ui/src/render.ts:473-480` | ported | 
 | No hand drag / no End Turn during mulligan (code-read) | `src/ui/zones/handlers.ts:104-105`; `src/ui/render.ts:200` | `ui/src/render.ts:208,489-494` | ported | 
 | **Drag** a hand card onto the matching board zone to play (code-read) | `src/ui/drag.ts:115-143` | `ui/src/render.ts:201-208,271-285` | ported | 
 | **Right-click** an active-turn hand card to play (code-read) | `src/ui/zones/handlers.ts:52-56` | `ui/src/input.ts:192-210` | ported | Right-click a playable hand card plays it. No OS menu. |
@@ -196,7 +198,7 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 | Modal `.processing` then remove on click (code-read) | `src/ui/choiceModal.ts:29-33` | `ui/src/render.ts:752-759` | ported | Option click adds `.processing` and removes the dim overlay immediately. |
 | Choice-phase prompt + Undo chip (code-read) | — | `ui/src/render.ts:864-907,949-960` | ported | Mid-board prompt bar with the choice text and an **Undo** chip. |
 | Undo symmetry inside a choice (one undo = one pick, not the whole choice) (code-read) | engine history (not in UI files) | `ui/src/session.ts:262-272,297-302` | ported | Each applied action is one history step. Ctrl+Z after a completed choice reopens the prompt with the last pick removed; another press drops the previous pick or the play/fuse. Ctrl+Y replays the same pick. | 
-| Vs-bot hide opponent hand (face-down) (code-read) | sparring “Hide line hand” (`src/ui/scriptPanel.ts:74-86`) — dropped | `ui/index.html:143-146`; `ui/src/render.ts:101-102,186-189` | dropped (by design) | Hide-hand survives as vs-bot only; sparring-line hide is out of scope. |
+| Vs-bot hide opponent hand (face-down) (code-read) | sparring “Hide line hand” (`src/ui/scriptPanel.ts:74-86`) — dropped | `ui/old/index.html:143-146`; `ui/src/render.ts:101-102,186-189` | dropped (by design) | Hide-hand survives as vs-bot only; sparring-line hide is out of scope. |
 
 ---
 
@@ -204,9 +206,9 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 
 | feature | old tool (file:line) | new client (file:line or "—") | status | gap spec |
 |---|---|---|---|---|
-| FCT toggle in settings, default on, persist `svwb.floatingCombatText` (code-read) | `index.html:366-371`; `src/ui/floatingCombatText.ts:13-56`; `src/boot/floatingCombatText.ts` | `ui/index.html:228-231`; `ui/src/main.ts:712-719,778-781` | ported | Persisted as `svwb.floatingCombatText` (`"1"` / `"0"`). Default on. |
-| Vs-bot bot-play spotlight (card art + name, optional form chip, 1.5s overlay over bot hand) | — | `ui/src/spotlight.ts`; `ui/css/play-spotlight.css`; `ui/index.html` `#botPlaySpotlightToggle` | ported | Live bot steps only in vs-bot; toggle `svwb.botPlaySpotlight` (default on). Clears on undo/redo, checkpoint restore/reroll, and new game. |
-| Vs-bot turn ping (two-note chime when the bot ends its turn) | — | `ui/src/sound.ts`; `ui/index.html` `#turnPingToggle`; `ui/src/main.ts` `maybeBots` | ported | New-only extra. Web Audio sine chime (G5 784 Hz + D6 1175 Hz); one ping when the bot’s `turn_end` hands back to the human in vs-bot. Toggle `svwb.turnPing` (default on). No ping on mulligan, undo/redo, hotseat, watch, or terminal. |
+| FCT toggle in settings, default on, persist `svwb.floatingCombatText` (code-read) | `index.html:366-371`; `src/ui/floatingCombatText.ts:13-56`; `src/boot/floatingCombatText.ts` | `ui/old/index.html:228-231`; `ui/src/main.ts:712-719,778-781` | ported | Persisted as `svwb.floatingCombatText` (`"1"` / `"0"`). Default on. |
+| Vs-bot bot-play spotlight (card art + name, optional form chip, 1.5s overlay over bot hand) | — | `ui/src/spotlight.ts`; `ui/css/play-spotlight.css`; `ui/old/index.html` `#botPlaySpotlightToggle` | ported | Live bot steps only in vs-bot; toggle `svwb.botPlaySpotlight` (default on). Clears on undo/redo, checkpoint restore/reroll, and new game. |
+| Vs-bot turn ping (two-note chime when the bot ends its turn) | — | `ui/src/sound.ts`; `ui/old/index.html` `#turnPingToggle`; `ui/src/main.ts` `maybeBots` | ported | New-only extra. Web Audio sine chime (G5 784 Hz + D6 1175 Hz); one ping when the bot’s `turn_end` hands back to the human in vs-bot. Toggle `svwb.turnPing` (default on). No ping on mulligan, undo/redo, hotseat, watch, or terminal. |
 | FCT `−N` red `--color-danger`, `+N` green `--color-success`, 1.35s rise, 130ms stagger (code-read) | `css/floating-combat-text.css:5-61`; `src/ui/floatingCombatText.ts:16-17,136-139` | `ui/css/floating-combat-text.css:10-38`; `ui/src/fct.ts:4,13-35` | ported | 
 | Max 4 floaters per target; stack `--float-stack-index` (code-read) | `src/ui/floatingCombatText.ts:17,130` | `ui/src/fct.ts:5,75-85` | ported | Cap 4 per host; `--float-stack-index` × 18px. |
 | Leader FCT from the leader strip centre (code-read) | `src/ui/floatingCombatText.ts:62-66,203-245` | `ui/src/fct.ts:43-45` (`#blueLeader` / `#redLeader`) | ported | 
@@ -222,7 +224,7 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 | No “Turn N” banner; turn change is the hand/leader glow + End Turn swap (code-read) | (none) | (none) | ported | 
 | Terminal overlay: “First wins” / “Second wins” / “Draw”; reason “Deck-out” or “Lethal”; Rematch same seed / new seed (code-read) | `src/ui/render.ts:289-342` | `ui/src/render.ts:1054-1093`; `ui/src/main.ts:335-345` | ported | Reason `Deck-out` or `Lethal`. Buttons: Rematch (same seed), Rematch (new seed), New Game. First player of a rematch follows the drawer A/B/coin setting. |
 | Rail terminal readout label (code-read) | — | `ui/src/render.ts:118-127` | ported | Live: `Turn N · A` / `Turn N · B`. Terminal: `Blue (A) wins` / `Red (B) wins` / `Draw`. |
-| Action toast bottom-centre, 0.18s fade, default 1800ms (code-read) | `src/ui/toast.ts:19-27`; `css/modern-theme.css:976-998` | `ui/src/main.ts:318-335`; `ui/index.html:127`; `ui/css/modern-theme.css:986-1008` | ported | Bottom-centre `#actionToast` dark pill, 0.18s fade, holds 1800ms. |
+| Action toast bottom-centre, 0.18s fade, default 1800ms (code-read) | `src/ui/toast.ts:19-27`; `css/modern-theme.css:976-998` | `ui/src/main.ts:318-335`; `ui/old/index.html:127`; `ui/css/modern-theme.css:986-1008` | ported | Bottom-centre `#actionToast` dark pill, 0.18s fade, holds 1800ms. |
 | Board/leaders 72% opacity, no pointer events on game over (code-read) | `css/modern-theme.css:1050-1104` | `ui/css/modern-theme.css:961-965` | ported | 
 
 ---
@@ -231,12 +233,12 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 
 | feature | old tool (file:line) | new client (file:line or "—") | status | gap spec |
 |---|---|---|---|---|
-| Left battle-log button; drawer 360px, `transform 0.18s`; scrim click closes | `index.html:557-611,968-1002` | `ui/index.html:207-233`; `ui/src/main.ts:463-484` | ported | 
+| Left battle-log button; drawer 360px, `transform 0.18s`; scrim click closes | `index.html:557-611,968-1002` | `ui/old/index.html:207-233`; `ui/src/main.ts:463-484` | ported | 
 | Opening history closes settings (and vice versa) (code-read) | `index.html:969`; `src/boot/settingsDrawer.ts:41` | `ui/src/main.ts:443,471` | ported | 
-| Escape closes the history drawer (code-read) | `index.html:988-990` | `ui/src/main.ts:497-504,530-533`; `ui/index.html:24-32` | ported | Escape closes the open 360px drawer (0.18s slide + scrim). |
-| Sections: Red — Played, Red — Destroyed, Blue — Played, Blue — Destroyed | `index.html:590-611` | `ui/index.html:216-232` | ported | 
+| Escape closes the history drawer (code-read) | `index.html:988-990` | `ui/src/main.ts:497-504,530-533`; `ui/old/index.html:24-32` | ported | Escape closes the open 360px drawer (0.18s slide + scrim). |
+| Sections: Red — Played, Red — Destroyed, Blue — Played, Blue — Destroyed | `index.html:590-611` | `ui/old/index.html:216-232` | ported | 
 | Each row: cost badge + `Name ×count`, grouped by name+cost, sorted cost then name (code-read) | `src/ui/render.ts:451-507` | `ui/src/render.ts:616-668` | ported | Grouped by name+cost, sorted cost then name. 22px `#262c36`→`#1a1f27` cost square + `Name ×N`. |
-| Optional set badge on the row (muted `#7a8494` if out of rotation) (code-read) | `src/ui/render.ts:494-503` | `ui/src/render.ts:655-661`; `ui/index.html` `.hist-set` | ported | 11px `Set N` in `#9aa3b2` / `#7a8494` (older). |
+| Optional set badge on the row (muted `#7a8494` if out of rotation) (code-read) | `src/ui/render.ts:494-503` | `ui/src/render.ts:655-661`; `ui/old/index.html` `.hist-set` | ported | 11px `Set N` in `#9aa3b2` / `#7a8494` (older). |
 | Hover a row: 198px card-art preview follows the cursor (+18px, clamped) (code-read) | `src/ui/render.ts:534-580`; `index.html:144-147` | `ui/src/render.ts:671-705`; `#historyImgPreview` | ported | 198px art follows the cursor (+18px, clamped 12px). `#0c0e12`, 10px radius, `0 8px 18px`. |
 | Rows are not clickable (hover only) (code-read) | (hover only) | (not clickable) | ported | 
 | Destroyed list is **that side’s lost cards**, not “destroyed by” (code-read) | `src/ui/render.ts:205-211` (`players.*.destroyedHistory`) | `ui/src/render.ts:738-748` (`full().players.*.destroyed_history`) | ported | Source is the engine’s per-owner destroyed record (`destroyed_history`), not client-side destroy-event guessing. |
@@ -248,41 +250,41 @@ Dropped-by-design (owner 2026-09-11 + brief RZ / `ui/README.md:50`): blackbox, s
 
 | feature | old tool (file:line) | new client (file:line or "—") | status | gap spec |
 |---|---|---|---|---|
-| Hamburger; title “Settings (Ctrl+Shift+M)” | `index.html:166-173` | `ui/index.html:82` | ported | 
+| Hamburger; title “Settings (Ctrl+Shift+M)” | `index.html:166-173` | `ui/old/index.html:82` | ported | 
 | Drawer 360px left slide 0.18s; scrim click / Escape / Ctrl+Shift+M | `src/boot/settingsDrawer.ts:70-88`; `css/settings-drawer.css` | `ui/src/main.ts:438-460`; `ui/css/settings-drawer.css:50-68` | ported | 
-| Blue / Red deck `<select>` | `index.html:196-207` | `ui/index.html:99-107` | ported | 
-| Import Deck | `index.html:210-216` (paste community list) | `ui/index.html:109-110`; `ui/src/main.ts:611-624` (JSON `{id:count}` file) | dropped (by design) | JSON file import stays. Community-list paste is dropped (owner 2026-09-11). |
-| Export List (Blue deck as `Nx Name` + clipboard) (code-read) | `index.html:217-223`; `src/ui/deckImportPanel.ts:363-365` | `ui/index.html:155-158`; `ui/src/main.ts:813-833` | ported | Copies the started Blue deck as `Nx Name` (catalog names) and shows the text in `#exportListPanel`. |
-| Seed input, “random if empty” | `index.html:231-240` | `ui/index.html:157-164`; `ui/src/main.ts:244-245,320-323` | ported | Placeholder “random if empty”; empty field rolls a u64. |
-| Game seed panel + Copy; button flashes “Copied” 1200ms | `src/ui/seedDisplay.ts:13-61` | `ui/index.html:166-170`; `ui/src/main.ts:782-796` | ported | Button reads `Copied` for 1200ms, then `Copy`. |
-| First-player control | (implicit / start options, not a drawer select) | `ui/index.html:128-133` coin/A/B | ported | New-only extra. |
-| Mode: hotseat / vs-bot / watch | — | `ui/index.html:93-98` | ported | New-only extra. |
-| Vs-bot: human side, bot policy, hide bot hand (code-read) | — | `ui/index.html:134-146` | ported | New-only extra. |
+| Blue / Red deck `<select>` | `index.html:196-207` | `ui/old/index.html:99-107` | ported | 
+| Import Deck | `index.html:210-216` (paste community list) | `ui/old/index.html:109-110`; `ui/src/main.ts:611-624` (JSON `{id:count}` file) | dropped (by design) | JSON file import stays. Community-list paste is dropped (owner 2026-09-11). |
+| Export List (Blue deck as `Nx Name` + clipboard) (code-read) | `index.html:217-223`; `src/ui/deckImportPanel.ts:363-365` | `ui/old/index.html:155-158`; `ui/src/main.ts:813-833` | ported | Copies the started Blue deck as `Nx Name` (catalog names) and shows the text in `#exportListPanel`. |
+| Seed input, “random if empty” | `index.html:231-240` | `ui/old/index.html:157-164`; `ui/src/main.ts:244-245,320-323` | ported | Placeholder “random if empty”; empty field rolls a u64. |
+| Game seed panel + Copy; button flashes “Copied” 1200ms | `src/ui/seedDisplay.ts:13-61` | `ui/old/index.html:166-170`; `ui/src/main.ts:782-796` | ported | Button reads `Copied` for 1200ms, then `Copy`. |
+| First-player control | (implicit / start options, not a drawer select) | `ui/old/index.html:128-133` coin/A/B | ported | New-only extra. |
+| Mode: hotseat / vs-bot / watch | — | `ui/old/index.html:93-98` | ported | New-only extra. |
+| Vs-bot: human side, bot policy, hide bot hand (code-read) | — | `ui/old/index.html:134-146` | ported | New-only extra. |
 | Vs-bot: `h0` in a Web Worker; PC-strength policies from `py/serve.py`; bot speed test in settings | — | `ui/src/bot-worker.ts`; `ui/src/bot-client.ts`; `ui/src/bench.ts` | ported | `?botworker=0` disables the worker. |
-| Watch: Bot A/B policies, auto-play, Step/Play/Pause, speed 1–20 (code-read) | — | `ui/index.html:148-156,197-205`; `ui/src/main.ts:325-361,627-647` | ported | New-only extra. |
-| Start Game | `index.html:259` | `ui/index.html:158` | ported | 
-| Undo / Redo buttons; disabled from stack; titles Ctrl+Z / Ctrl+Y | `index.html:266-275` | `ui/index.html:159-160`; `ui/src/render.ts:747-751` | ported | 
+| Watch: Bot A/B policies, auto-play, Step/Play/Pause, speed 1–20 (code-read) | — | `ui/old/index.html:148-156,197-205`; `ui/src/main.ts:325-361,627-647` | ported | New-only extra. |
+| Start Game | `index.html:259` | `ui/old/index.html:158` | ported | 
+| Undo / Redo buttons; disabled from stack; titles Ctrl+Z / Ctrl+Y | `index.html:266-275` | `ui/old/index.html:159-160`; `ui/src/render.ts:747-751` | ported | 
 | Share URL write on start: `?seed=&a=&b=` (code-read) | `src/boot/shareUrl.ts:4-57` | `ui/src/share.ts:26-40` writes `deckA`/`deckB`/`mode` **and** `a`/`b` | ported | Both alias pairs are written; `a`/`b` still accepted on read so old bookmarks open the same match. |
 | Consistency Trainer link (code-read) | `index.html:260-265` | — | dropped (by design) | Separate tool, not the M4 client. |
 | God Mode checkbox + PP/EP/combo/shadows cheats (code-read) | `index.html:250-257,747-886`; `src/boot/godMode.ts` | CSS leftovers only | dropped (by design) | 
 | Save Pos (prompt name) | `src/ui/positionPanel.ts:106-134` | `ui/src/main.ts:536-541` | ported | Snapshot format differs (action log vs board); see save/load row. |
 | Position `<select>` `Name · T{n} · time` (code-read) | `src/ui/positionPanel.ts:49-51` | `ui/src/main.ts:786-809` | ported | Each option is `{name} · T{turn} · {locale time}`. Export JSON keeps `name`, `turn`, `savedAt`. |
 | Load / Export / Import JSON (code-read) | `src/ui/positionPanel.ts:137-245` | `ui/src/main.ts:543-576` | ported | 
-| Rename + Del (code-read) | `index.html:305-317` | `ui/src/main.ts:747-765`; `ui/index.html:223-224` | ported | Rename (prompt) and Del act on the selected in-memory position. |
-| Checkpoint button + F6 | `index.html:334`; `src/boot/hotkeysBoot.ts:7-9` | `ui/index.html:178`; `ui/src/main.ts:513-518,577-581` | ported | 
-| Restore CP | `index.html:338-343` | `ui/index.html:179`; `ui/src/main.ts:520-525,582-587` | ported | 
+| Rename + Del (code-read) | `index.html:305-317` | `ui/src/main.ts:747-765`; `ui/old/index.html:223-224` | ported | Rename (prompt) and Del act on the selected in-memory position. |
+| Checkpoint button + F6 | `index.html:334`; `src/boot/hotkeysBoot.ts:7-9` | `ui/old/index.html:178`; `ui/src/main.ts:513-518,577-581` | ported | 
+| Restore CP | `index.html:338-343` | `ui/old/index.html:179`; `ui/src/main.ts:520-525,582-587` | ported | 
 | Restore CP key **F7** | — (button only) | `ui/src/main.ts:520-525` | ported | New-only extra. |
 | Reroll + **F8** (new RNG branch from the checkpoint) (code-read) | `index.html:344-350`; `src/boot/hotkeysBoot.ts:7-9` | `ui/src/session.ts:395-410`; `ui/src/main.ts:669-675,777-781`; `engine/src/state.rs` `State::reseed` | ported | F8 / Reroll restores the checkpoint and `reseed(splitmix64(gameSeed XOR (n * GOLDEN)))`. Status `Checkpoint: T{n} · rerolls N`. Log step `{"reseed": <u64>}`. |
-| Checkpoint status `Checkpoint: none` or `T{n} · rerolls N` (code-read) | `index.html:351-356` | `ui/src/session.ts:412-415`; `ui/index.html:228` | ported | `Checkpoint: none` or `Checkpoint: T{n} · rerolls N`. |
+| Checkpoint status `Checkpoint: none` or `T{n} · rerolls N` (code-read) | `index.html:351-356` | `ui/src/session.ts:412-415`; `ui/old/index.html:228` | ported | `Checkpoint: none` or `Checkpoint: T{n} · rerolls N`. |
 | Save/load still correct after the 200-step undo ring drops old actions (code-read) | old position store is a full board snapshot | `ui/src/session.ts:15,123-147,412-422` | ported | `s.actions` is the untrimmed log; `toPositionLog` / replay use that full list, not the 200-step `past` ring. | 
-| Active on bottom checkbox | `index.html:357-364` | `ui/index.html:224-227`; `ui/src/main.ts:712-723,773-777` | ported | Persistence — see §1. |
-| Floating combat text checkbox (default on) | `index.html:366-371` | `ui/index.html:228-231`; `ui/src/main.ts:712-719,778-781` | ported | Persistence — see §6. |
+| Active on bottom checkbox | `index.html:357-364` | `ui/old/index.html:224-227`; `ui/src/main.ts:712-723,773-777` | ported | Persistence — see §1. |
+| Floating combat text checkbox (default on) | `index.html:366-371` | `ui/old/index.html:228-231`; `ui/src/main.ts:712-719,778-781` | ported | Persistence — see §6. |
 | Diagnostics / blackbox (Copy Trace, Export Trace, heap warning) (code-read) | `index.html:375-411`; `src/ui/blackbox.ts` | — | dropped (by design) | 
 | Line / sparring script (Rec, Export/Import, Hide line hand, diverge banner) (code-read) | `index.html:413-465`; `src/ui/scriptPanel.ts` | CSS `#scriptDivergeBanner` only | dropped (by design) | 
 | Puzzle section (save/play/retry, result overlay) (code-read) | `index.html:466-535`; `src/ui/puzzlePanel.ts` | CSS leftovers only | dropped (by design) | 
 | Coverage banner after Start Game (code-read) | `src/ui/coverageBanner.ts:45-104` | CSS `#coverageBanner` only | dropped (by design) | 
 | No theme / scale user toggle (fixed dark theme; layout scales) | (none) | (none) | ported | 
-| Bundle meta line (`arena {version} · {N} cards`) | — | `ui/index.html:191`; `ui/src/main.ts:718-724` | ported | New-only extra. |
+| Bundle meta line (`arena {version} · {N} cards`) | — | `ui/old/index.html:191`; `ui/src/main.ts:718-724` | ported | New-only extra. |
 
 ---
 
@@ -356,7 +358,7 @@ Every former gap is `ported` or owner-dropped. Owner-dropped form chrome stays l
 25. **Leader barrier ring** — **`ported` 2026-09-11** (`ui/src/render.ts:456-462`; `engine/src/info.rs` `has_leader_barrier`).
 26. **Escape closes history** — **`ported` 2026-09-11** (`ui/src/main.ts:497-533`).
 27. **Copy seed “Copied”** — **`ported` 2026-09-11** (`ui/src/main.ts:782-796`). Button reads `Copied` for 1200ms.
-28. **Active-on-bottom persist** — **`ported` 2026-09-11** (`ui/index.html` inline boot; `ui/src/main.ts:712-777`). `svwb.activeOnBottom` applied before first paint.
+28. **Active-on-bottom persist** — **`ported` 2026-09-11** (`ui/old/index.html` inline boot; `ui/src/main.ts:712-777`). `svwb.activeOnBottom` applied before first paint.
 
 ### Occasional
 

@@ -1,0 +1,45 @@
+{
+  "id": "11131310",
+  "name": "Mirage Strike",
+  "kind": "spell",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 7,
+  "text": "On Spellboost: Reduce the cost of this card by 1.\n\nSelect an enemy follower on the field and destroy it.",
+  "abilities": [
+    {
+      "on": "spellboost",
+      "zone": "hand",
+      "printed": "On Spellboost: Reduce the cost of this card by 1.",
+      "effects": [
+        {
+          "printed": "Reduce the cost of this card by 1.",
+          "op": "cost",
+          "select": {
+            "pick": "self"
+          },
+          "delta": -1
+        }
+      ]
+    },
+    {
+      "on": "fanfare",
+      "printed": "Select an enemy follower on the field and destroy it.",
+      "effects": [
+        {
+          "printed": "Select an enemy follower on the field and destroy it.",
+          "op": "destroy",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

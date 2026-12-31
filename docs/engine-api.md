@@ -78,7 +78,7 @@ struct State {
 
 No object identity is load-bearing. `clone()` is a deep copy of a few `Vec`s. Per-instance data lives on `CardInstance`.
 
-**Deck.** A draw is a uniform random pick from the multiset, never "the top card". Cards returned to deck keep modifiers (official Q&A, Way of the Maid `10021310`).
+**Deck.** A draw is a uniform random pick from the multiset, never "the top card". Every copy is as likely as any other (E55), including copies that differ (Daria putting back a Spellboosted Tetra & Ladica; Moelle putting back a printed follower while the deck copies carry Crest: Thestae +1/+1). Of copies that are equal in everything that matters for a card in the deck, a draw and `randomFrom` take the first one. A random search takes the rolled copy itself; the log names its place among the copies of that id when an older copy differs. Cards returned to deck keep modifiers (official Q&A, Way of the Maid `10021310`).
 
 ## RNG
 
@@ -114,7 +114,7 @@ next():
 
 `gen_range(n)` (n > 0) uses rejection sampling on the high 32 bits of `next()` so the distribution is uniform. A clone is a complete fork; a replay from a clone is bit-identical.
 
-`ScriptedRng` consumes the trace's `rng` array **by outcome**. Each game-level decision (`draw`, `random_target`, `random_card`, `random_unused`, `random_split`, `coin`, `reanimate`, `multiset_pick`) matches `chose` against the current candidate list; a miss is `OraclePickNotLegal`. For `random_target`, candidates are labeled by surviving-board index (E36); a raw field slot is accepted as an alias when that label is not already taken. The live generator is not advanced in scripted mode. Entries with `"what":"raw"` (old-engine shuffles) are ignored before the array is fed to `ScriptedRng`.
+`ScriptedRng` consumes the trace's `rng` array **by outcome**. Each game-level decision (`draw`, `random_target`, `random_card`, `random_unused`, `random_split`, `coin`, `reanimate`, `multiset_pick`) matches `chose` against the current candidate list; a miss is `OraclePickNotLegal`. For a `draw` or `multiset_pick` among the deck, optional `copy` is the 0-based index among candidates of that id (E55); without `copy` the first matching `chose` is taken, so every older log means what it meant. A `copy` that does not exist is `OraclePickNotLegal`. For `random_target`, candidates are labeled by surviving-board index (E36); a raw field slot is accepted as an alias when that label is not already taken. The live generator is not advanced in scripted mode. Entries with `"what":"raw"` (old-engine shuffles) are ignored before the array is fed to `ScriptedRng`.
 
 Opening-hand draws are **not** `rng` picks. When `GameConfig.opening_hands` is set (replay of a header that carries `opening_hands`), `new_game` removes those card ids from the deck multisets in the listed draw order and does not roll. Live `arena-trace` still rolls the opening four, then writes them onto the header.
 
@@ -199,10 +199,12 @@ Legal actions in `Choice` are exactly `Choose(i)` over that list, plus `Confirm`
 ```text
 enum Event {
     Draw { player: PlayerId, card: CardId },
+    Burn { player: PlayerId, card: CardId },
     Mulligan { player: PlayerId, swapped: Vec<CardId> },
     Play { player: PlayerId, card: CardId, form: PlayForm },
     Summon { player: PlayerId, card: CardId, slot: Slot },
     Enter { slot: Slot },
+    Combat { attacker: Fighter, defender: Option<Fighter> },
     Damage { target: Target, amount: i32, lethal: bool },
     Restore { target: Target, amount: i32 },
     Destroy { slot: Slot, card: CardId },
@@ -221,6 +223,16 @@ enum Event {
     Win { player: PlayerId },
 }
 ```
+
+`Combat` comes right before the damage of an attack, with the attack and defense both followers fight with
+(`Fighter { player, slot, attack, defense }`, no defender when the attack is on the leader). What a Strike, a Clash or
+a "whenever an allied follower attacks" has given is in these numbers; the positions before and after the attack need
+not show it. An attack that a Strike or a Clash has already ended raises none.
+
+`Burn` is a card that found the hand of `player` full and went to their cemetery instead: drawn (its own `Draw` comes
+right before), added by an effect, or returned from the field. The position after it does not tell it from anything
+else that has gone there. Only its owner sees which card it was; a client that hides a hand must not name it. The bot
+keeps to that already: a burned draw is in `hidden_removals`.
 
 ## Hash, snapshot, encode
 
@@ -309,8 +321,8 @@ opponent-hand id region is always `0`.
 | `own_hand_skybound` | 117 | 9 |
 | `own_hand_fused` | 126 | 9 |
 | `own_hand_cant_play` | 135 | 9 |
-| `own_hand_once_used` | 144 | 9 |
-| `own_board` | 153 | 100 (5 × 20: atk/def/max/evo/super/traits/cap/attacks/once/seq/bound/kind) |
+| `own_hand_once_used` | 144 | 9 (encodings 1–2; encoding 3 reuses these nine slots, see below) |
+| `own_board` | 153 | 100 (5 × 20: atk/def/max/evo/super/traits/cap/attacks/once/seq/bound/kind; encoding 3: place 18 is `granted_count` not `bound`) |
 | `opp_board` | 253 | 100 |
 | `own_deck_hist` | 353 | 96 |
 | `opp_known_pool_hist` | 449 | 96 |
@@ -393,7 +405,29 @@ the declared encoding. `h0-linear-v1.json` has no `encoding` field and is
 unchanged.
 
 Version **3** (961 features, 230 id slots) is opt-in. Features `0..566` and
-ids `0..219` are byte-identical to version 2. Six blocks are appended:
+ids `0..219` are byte-identical to version 2 except the nine slots 144..152
+and board place 18 of each field slot (encoding 2 still writes `own_hand_once_used`
+and `bound` there). Encoding 3 writes public match facts at those indices
+instead (`Observation::LAYOUT_V3_AT_144`; board place 18 is `granted_count`):
+
+| Name | Offset | Value |
+|---|---:|---|
+| `own_crest_abilities` | 144 | sum of `granted.len()` over the perspective player's crests |
+| `opp_crest_abilities` | 145 | same for the opponent |
+| `own_base_costs_played` | 146 | how many distinct base costs in 1..=8 that side has played this match |
+| `opp_base_costs_played` | 147 | opponent |
+| `own_crest_steps` | 148 | sum of `sequence_index` over own crests |
+| `opp_crest_steps` | 149 | opponent |
+| `own_leader_effects` | 150 | `leader_mods.len()` |
+| `opp_leader_effects` | 151 | opponent |
+| `free_152` | 152 | always 0 |
+| board place 18 `granted_count` | 153+18, 173, … / 253+18, … | `granted.len()` of that follower or amulet |
+
+These are public: crest grants, played costs, crest sequence, leader mods, and
+abilities given to cards on the board. The opponent's hidden cards stay hidden.
+Shipped value nets still count these inputs as 0 (`unseen_zero`); shipped
+policy nets list them in `dead_inputs`. Six blocks are appended after the
+version-2 prefix:
 
 | Name | Offset | Width | Value |
 |---|---:|---:|---|
@@ -417,10 +451,23 @@ slots.
 Export: `arena.matchup(..., encoding=3)`, `py/matchup.py --encoding 3`, or
 `py/iterate.py --encoding 3` (`mlp` is dropped from the default `--models` and
 refused when given explicitly). Encoding-3 models require `arch: linear` or
-`arch: residual` and exactly thirteen zones (the five standard zones plus `own_crests`,
+`arch: residual` and at least thirteen zones (the five standard zones plus `own_crests`,
 `opp_crests`, `own_amulet_soon`, `opp_amulet_soon`, `own_entered`,
-`opp_entered`, `own_cemetery`, `opp_cemetery`). Rows `5..12` of `zone_w` must
-have index-0 weight exactly `0`.
+`opp_entered`, `own_cemetery`, `opp_cemetery`). Further zones after those 13 are
+allowed on encoding 3 only: each extra entry needs `name`, `id_offset`, `count`,
+and a non-null `hist_offset`; it is read like a deck zone (slot `k` adds the
+zone row for the card at `ids[id_offset + k]`, times the raw feature
+`hist_offset + k * stride`). `stride` is an integer ≥ 1 (default 1). The first
+13 fixed zones may not set `stride` other than 1. A loader message names
+`stride` when the value is 0, negative, or not an integer, and names the hist
+range when `hist_offset + (count - 1) * stride` is not a valid feature index.
+Two extra zones may share one board block (for example own-board attack at
+`hist_offset` 153, `stride` 20, `id_offset` 110 owns features 153, 173, 193,
+213, 233); every feature is still a plain linear input as well.
+`h0-value-v111` / `h0-own-v5` add `own_hand_boosts`
+(`id_offset` 0, `count` 9, `hist_offset` 108) so Spellboosts of the own hand
+are tied to the card. The number of zones is the file's (`zone_w`, `emb`,
+width of `w1`). Rows `5..` of `zone_w` must have index-0 weight exactly `0`.
 
 ## search_key (M5)
 
@@ -669,7 +716,8 @@ the value leaf over determinized post-mulligan positions (`mulls=` sample
 count 1–256, default 32; `mullm=` margin in leaf points, default `0` —
 prefer the keep table when the best leaf mean beats the table by less than
 `mullm`; `mullcards=<name|path>` adds a fitted per-card score in leaf points to each
-mask, default off; built-in name `h0-mullcards-v1`; all three keys require `mull=leaf`); `<path>` loads a keep table at parse time
+mask, default off; built-in name `h0-mullcards-v1`; `mulldeals=` plays the best masks on before one is chosen, default
+`0`; all four keys require `mull=leaf`); `<path>` loads a keep table at parse time
 like `net=`). `Err` names the offending token. `AnyPolicy::spec` is the
 canonical form (`"h0:depth=…,beam=…,k=…,nodes=…"` plus `value=v0` /
 `value=v1` or `value=net,net=<name|path>` — the built-in net is not printed,
@@ -747,6 +795,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `omacro` | 0 | in the greedy opponent reply only, credit a `Play` with the best evolve on the just-played slot when that line scores higher; the play's own `Choose` / `Confirm` resolve inside the same greedy step, and the evolve is applied as part of that step (not counted against `osteps`). Default off |
 | `olsolve` | 0 | after a sweep miss on the opponent's turn, run [`forced_lethal`] with this node budget (charged to the pair cap). `0` = off (today). Only when `olethal=1` and `odepth=0` |
 | `tkill` | 0 | on each own-turn decision (Main, Combat, or Choice) with more than one useful candidate, run [`forced_lethal_det`] on the first determinization before `consensus_lethal` / search. A deterministic kill confirmed on every root is played; applies are outside `node_cap`. `0` = off (today) |
+| `tknear` | 0 | with `pnet=` only (`0..=40`). `0` = `tkill` runs before the draws (today). `n>0`: draw first; if no drawn turn wins and a drawn turn left the opposing leader at `n` life or less, run [`forced_lethal_det`] with budget `tkill` on the same dealt world. A kill whose first action is a candidate is played (`TakeKill`) and kept as `last_line`. `tkroll` is not used. Parse error without `pnet=` |
 | `tkroll` | 0 | after a deterministic miss, run [`forced_lethal_accepting`] on the first determinization (every-root × `tkroll` rerolled confirmation inside the search; transposition off). Only when `tkill>0`; uses `tkill`'s budget. `0` = off (today; no effect when `tkill=0`) |
 | `hbk` | 0 | after search chooses `EndTurn` with a kill attack available, search `EndTurn` and each kill on `hbk` fresh determinizations (same `info` / `deal` / `hread` as the root; seeds independent of the root worlds and not drawn from the decision rng), merge those values with the root aggregates via `root_agg` / `pess`, and play the best kill when its combined aggregate beats `EndTurn`'s (`holdback_resample`). Per-pair budget is `node_cap / (k × candidates)` with the `MIN_SHARE` floor; all applies are outside `node_cap`. Runs before `hbcheck`. `0` = off (today) |
 | `hbcheck` | 0 | after search chooses `EndTurn` with a kill attack available, symmetrically re-score `End′` and each kill attack `A′` as `v(s)=min(plain,removal)` per determinization (bounded opponent removal search up to 3 actions, 4 rerolls per sure line, `hbcheck` applies per root outside `node_cap`; attack paths finish the bot's turn greedily up to `osteps` before `EndTurn`). Play the best kill when its aggregate beats `End′` (`holdback_trade`). `0` = off (the default; the served specs use `2000`) |
@@ -766,6 +815,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `fusemacro` | 1 | on the bot's own turn only: at a Main node each `Fuse` contributes one child — its best completion by immediate value (single partners; pairs too for hosts with fuse recipes) — and inside the bot's own `FusePartners` choice every completion is a child with no leaf ever scored inside that choice. Sweep 10 pooled 0.499 [0.486, 0.511] / −1.0 Elo vs the pre-flip default. Default since 2026-09-24 (sweep 10's pre-registered rule) |
 | `mull` | `builtin` (`mulligan-v3`) | opening mulligan: built-in keep table from sweep 51 pooled 0.5060 [0.4944, 0.5176] / +4.2 Elo vs `mulligan-v2` on the 16-deck meta pool (7 168 final games). `engine/models/mulligan-v1.json` and `engine/models/mulligan-v2.json` remain available via `mull=<path>`. `rule` = cost ≥ 4 send back; `random` = uniform random mask; `leaf` = leaf-scored masks (default off; not served — see below); `<path>` = JSON keep table (see below) |
 | `mulls` | 32 | with `mull=leaf` only: independent determinized samples per decision (`1`–`256`) |
+| `mulldeals` | 0 | with `mull=leaf` and `roundbot=`: before a swap is chosen the quick bots play the eight best ones on, all in the same dealt worlds, up to the bot's own turn 8. `mulldeals` is the number of these worlds; from 32 on only the first choice and the best three others go on after a quarter of them. The mean of what the networks say at the starts of its turns 5 and 8 decides, the first score (leaf and card table) counts as a prior with a spread of 4.5 points. What the cards of a hand do together shows only then: beyond the first score the swaps of one hand differ by about 4 % win chance. On `threads`, or in the browser as tasks for the workers (`roundsLookWorld` with the swap as the plan). `0` = off, at most 4,096 |
 | `mullm` | 0 | with `mull=leaf` only: keep-table margin in leaf points (≥ 0); when the best leaf mean beats the table by less than `mullm`, the table mask is kept |
 | `mullcards` | off | with `mull=leaf` only: `h0-mullcards-v1` (embedded) or a path to a `mullcards` JSON table; add each mask's card-model score to its leaf mean, then choose as today. An unknown own list is plain `mull=leaf`. Default off — play is byte-identical to today |
 | `endpts` | off | with a network value only: `h0-endpts-v1` (served), `h0-endpts-v2` (big search), `h0-endpts-quick-v1` (quick bot), or a path to an `endpts` JSON table; add measured points of the position at the end of the bot's own turn to the opponent-reply value, minus the decision's own points. Optional table `mix` weights that value with a static opponent-side leaf and an optional bot-side `own_net` leaf (`value[p] * v + static[p] * s + own[p] * u + points − base`). `mix.own_net` may be the built-in `h0-own-v1` (replace `engine/models/h0-own-v1.json` to ship new weights under that name) or a path. Optional `cut` (`[c0..c4]`, ≥ 0; a `null` entry or a missing `cut` = no cut): below `s − cut[p]` the searched value counts fully via `(1 − value[p]) * min(v − s + cut[p], 0)`. `u` is `own_net` on the same reply state from the bot's side, not negated. Missing `own` is zeros; a non-zero `own` needs `own_net`. When `mix.value[p] == 0` at `odepth=0` and that phase has no cut, after winner and lethal checks the modelled reply is skipped and the line ends `static`. Default off — play is byte-identical to today |
@@ -784,16 +834,35 @@ streams and output as before). `H0` is a determinized search bot:
 | `planoopen` | — | override `oopen` on the look's judge (the modelled reply). Absent = the spec's `oopen` |
 | `planhres` | — | override `hres` on the look's judge. Absent = the spec's `hres` |
 | `rounds` | 0 | after the plan look, play surviving plans on for this many rounds with a quick bot. `0` = off (today, bit-identical). `>0` needs `plans>0` and `roundbot=` |
+| `roundavg` | off | word of the networks after half-turns `A`–`B` (`A-B`). Served Full strength uses `4-4` (after four half-turns). Needs `rounds>0`. Printed only when set |
 | `roundw` | 64 | worlds at most for the rounds stage |
 | `roundp` | 8 | plans played on at most (plus the carried plan when it is in the look window) |
 | `roundin` | 12 | look-mean window behind the best, and extra look-prune slack while `rounds>0` |
 | `roundbot` | — | `h0-quick-v1` (embedded, parsed once on first use), a file path (one line of text), or an `h0:…` spec of the quick bot used for both sides |
 | `roundshare` | `0.65/0.85/0.45/0.75/0.7` | blend share per `endpts_phase` (five numbers `a/b/c/d/e`) |
 | `roundn0` | 8 | blend prior count: `c = share[phase] × n / (n + roundn0)` |
+| `roundk` | 1.6 | drop-rule multiplier in the rounds: a plan drops when `score(top)−score(q) > roundk × c × (sd+5)/√n`. Allowed `0.5`–`6`. Needs `rounds>0`. The look still uses `1.5 × (sd+1)/√n`. |
+| `okcheck` | 0 | at most this many race worlds of a line searched for a certain kill of the enemy after the plan; four times as many if a kill was found (`0` = off). Allowed `0`–`4096`. Needs `rounds>0`, `roundbot=` with `pnet=` |
+| `oknodes` | 10000 | node budget of one such search (`okcheck>0`). Allowed `1`–`1000000` |
+| `oknear` | 9 | the search runs only if a drawn enemy turn leaves my leader at most this much life (as `tknear`). Allowed `0`–`40` |
+| `endpk` | 0 | turns that a policy quick bot draws after the race's half-turns, in games to the end (`0` = as many as before, its `pk`). Allowed `0`–`256`. Printed only when set. Needs `roundbot=` with `pnet=` |
+| `endcap` | 40 | half-turns after which a still-going last-stage game is judged by the networks. Served Full strength uses `5`. Needs `rounds>0` |
+| `endsd` | 50 | prior spread of a difference of two results in one world (`endw>0`). Served Full strength uses `27` |
+| `planadapt` | 0 | after a plan draws (`1`), or after any own action whose result is up to chance (`2`), finish the turn with the new cards when that is better. `0` = off. Needs `plans>0` and `roundbot=` |
+| `finbot` | — | for the review only: in the games to the end that `rounds_look_world` plays (`END_WORLD`), this bot thinks again after the first draw or random result of a line and finishes the turn, and a world is then the mean word and result of 16 games from there; the bot at the table never asks it. `h0-finish-v1` (embedded: Full strength of 30 December 2026 with 12 lines, 16 worlds and no games to the end, about 4 seconds a turn on one core), a file path, or an `h0:…` spec. Needs `rounds>0` |
+| `planfirst` | 0 | extra plans: each legal first action (or each second action after `BonusPp`), then the quick bot finishes the turn in look world 0. At most 48, behind the search plans, not counted against `plans=`. Needs `plans>0`, `rounds>0`, `roundbot=` |
+| `planbot` | the `roundbot` | quick bot that finishes `planfirst` lines (`h0-quick-v5`, a path, or an `h0:` spec) |
+| `planbonus` | 0 | if `BonusPp` is legal, a second search from the position after it (same worlds and node budget); those plans get `BonusPp` in front. Needs `plans>0`, `rounds>0`, `roundbot=` |
+| `planvar` | 0 | after rounds, this many generations (1–4) of one-step-away lines from the best plans. `0` = off. Needs `plans>0`, `rounds>0`, `roundbot=` |
+| `planvarof` | 1 | how many top plans seed each `planvar` generation |
+| `planvarp` | 24 | how many new lines go on to rounds each generation |
+| `planvarin` | 12 | look-mean window behind the parent for a `planvar` line |
 
 `plans>0`: one search on the live turn (`keep_plans` keeps each world's own-turn PV). Distinct lines whose first action is within `planin` of the search pick are compared in `planw` freshly dealt worlds (root seed `mix_seed(plan_seed, world+1)`, deal seed `mix_seed(plan_seed, 0x2000)`). After every 4 worlds a plan drops when its paired mean lag exceeds `1.5 × (sd+1)/√n`. The look picks the best mean; the carried plan stays if it is within 1 of the best. While `rounds>0` the look instead drops only when the lag exceeds `roundin + 1.5 × (sd+1)/√n`, so the rounds stage can still put a trailing plan in front.
 
-`rounds>0`: the plans still in after the look take part if `L ≥ best L − roundin`, the best `roundp` of them (and the carried plan when it was valued and in that window). Fewer than two plans, or a best mean at or beyond ±70: the look decides as today. Each continuation deals world `w` with root `mix_seed(plan_seed, 0x3000+w)` and deal `mix_seed(plan_seed, 0x3fff)`, applies the plan, then `rounds` times plays the opponent's turn with the quick bot and, except after the last time, the bot's own turn (`rounds=2` is three quick turns). A finished game scores `±wv` or 0; otherwise the deciding bot's `H0::evaluate` at the start of its own turn, clipped to [−80, 80]. Score `(1−c)×L + c×mean(continuations)` with `c` as above. After 8 worlds and then every 4th (not after the last), a plan drops when `score(top)−score(q) > 1.6 × c × (sd+5)/√n` of the paired continuation differences. The best score wins; the carried plan stays if its score is at least `best − 2`. Within a batch, `(plan, world)` tasks run in parallel over `threads`; dropping is only between batches. Seeds for a quick turn are `mix_seed(mix_seed(plan_seed, 0x4000+w), turn, action)` and do not contain the plan index, so every plan of a world meets the same dice as far as they go. The quick bot is one object per worker, built once per decision; its caches are cleared between continuations.
+`rounds>0`: the plans still in after the look take part if `L ≥ best L − roundin`, the best `roundp` of them (and the carried plan when it was valued and in that window). Fewer than two plans, or a best mean at or beyond ±70: the look decides as today. Each continuation deals world `w` with root `mix_seed(plan_seed, 0x3000+w)` and deal `mix_seed(plan_seed, 0x3fff)`, applies the plan, then `rounds` times plays the opponent's turn with the quick bot and, except after the last time, the bot's own turn (`rounds=2` is three quick turns; served Full strength uses `rounds=3,roundavg=4-4` so the word of the networks is after four half-turns, and last-stage games stop after five with `endcap=5`). A finished game scores `±wv` or 0; otherwise the deciding bot's `H0::evaluate` at the start of its own turn, clipped to [−80, 80]. Score `(1−c)×L + c×mean(continuations)` with `c` as above. After 8 worlds and then every 4th (not after the last), a plan drops when `score(top)−score(q) > roundk × c × (sd+5)/√n` of the paired continuation differences (`roundk` default 1.6). The best score wins; the carried plan stays if its score is at least `best − 2`. Within a batch, `(plan, world)` tasks run in parallel over `threads`; dropping is only between batches. Seeds for a quick turn are `mix_seed(mix_seed(plan_seed, 0x4000+w), turn, action)` and do not contain the plan index, so every plan of a world meets the same dice as far as they go. The quick bot is one object per worker, built once per decision; its caches are cleared between continuations.
+
+`okcheck>0`: after every race batch, before drop/stop, the leader is searched for a certain enemy kill the quick bot overlooked (`tkill=oknodes`, `tknear=oknear` at the enemy's first decision). Worlds 8, then 32, then 128, …, at most `okcheck` of a line, four times as many if a kill was found. A found kill scores that world `-wv` and the mean correction of searched worlds is added to the rest. Explain `plans.rounds.kills` is `[lines searched, searches, lines with an unseen kill, unseen kills]`. Job tasks use the same `(stage, plan, world)` tuple; `world & (1<<21)` (`KILL_WORLD`) is that search (checked before `END_WORLD`). If the line the race chose still has an unseen kill, the end stage does not skip: every line plays, the enemy's first answer in those games searches for a kill (`END_DEEP = 1<<22` in the world number), and `endcost` is counted three times. Explain `plans.rounds.end.deep` is true only then.
 
 H0 builds `K = max(1, determinizations)` search roots via
 `determinize_with(state, me, seed, info)` (which reseeds the game RNG)
@@ -1168,7 +1237,7 @@ The WASM binary `include_str!`s every authored `cards/**/*.json` except `cards/o
 
 | Method | Returns | Notes |
 |---|---|---|
-| `new Game(seed, deckA, deckB, first, boundaryDeaths?)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"`; optional `boundaryDeaths` is `"rulebook"` (default) or `"as_recorded"` (recording switch: E47 and every rule from before the review of 2026-12-24). `clone()` keeps it. |
+| `new Game(seed, deckA, deckB, first, boundaryDeaths?)` | `Game` | `seed` is a bigint or number; `deckA` / `deckB` are JSON multisets `{id: n}`; `first` is `"coin"` \| `"a"` \| `"b"`; optional `boundaryDeaths` is `"rulebook"` (default) or `"as_recorded"` (recording switch: E47, every rule from before the review of 2026-12-24, the pre-E55 oldest-copy draw, and the rules from before E56). `clone()` keeps it. |
 | `boundaryDeaths()` | string | `"rulebook"` \| `"as_recorded"` |
 | `legal()` | string | JSON array of `NeutralAction`, same order as `legal_actions` |
 | `apply(action)` | string | JSON array of `Event`; throws a string naming the action and `legal` length on `Illegal` |
@@ -1194,7 +1263,7 @@ The WASM binary `include_str!`s every authored `cards/**/*.json` except `cards/o
 | `version()` | string | git SHA baked at build, or `"dev"` |
 | `botPolicies()` | string | JSON array from `engine::policy::names()` — `["random","first-legal","h0"]`. The client lists those with distinct labels (e.g. **Quick — 2 000 nodes** = `h0`, **Medium — 6 000 nodes** = `h0:nodes=6000`, plus build-time **Full strength** from `py/serve.py`, custom specs, and **Custom spec…**; desktop default Medium, phone default Quick, stored as `svwb.botPolicy`; the two Full strength entries are stored as `served:strong` / `served:cheat` so the choice survives a new served spec). Engine `H0::default()` stays 2 000 nodes: sweep2 measured `h0:nodes=6000` at 0.562 [0.547, 0.577] over 4 096 games (reverse seating 0.553 [0.531, 0.574]; +6.2 pt, both seats) vs current `h0`. |
 | `modeChoiceInfo()` | string | `{source, options}` JSON while a `ChoiceNode::Modes` is open (`options[m]` is the printed label for mode index `m`); `null` otherwise. Not folded into `full()` — the client calls this when painting the mode modal. |
-| `handInfo(player)` | string | Per-card hand presentation for `"a"` / `"b"`: `[{pos, id, base_cost, cost, form, playable, gates, blocked_reason}]`. Each `gates[]` entry is `{kind, label, need, have, met, glow}`. Artifact thresholds use `kind: "artifacts"`; X-damage cards use `need: 0`. **Followers** whose abilities summon a self-counting card (e.g. Sephie / Ecstatic Scholar / Enamored Researcher summoning Obsessed Test Subject) emit `kind: "enterCount"` with `label: "Obsessed Test Subjects entered"`, `need` from the summoned card's `enterCountAtLeast.n` (5), `have` from the summoning player's `enter_counts` (no look-ahead), `met: have >= need`, `glow: false`. Spells that summon Test Subject (Humane Love, Obsidian Raven) and Test Subject itself show no `enterCount` line. Hand Combo gates use `label: "combo after playing"` and `have` includes the card being played on the owner's turn. `glow` is whether a met gate may yellow-highlight the hand card (info-only artifact and enterCount lines set `glow: false`). |
+| `handInfo(player)` | string | Per-card hand presentation for `"a"` / `"b"`: `[{pos, id, base_cost, cost, form, playable, gates, blocked_reason}]`. Each `gates[]` entry is `{kind, label, need, have, met, glow}`. Artifact thresholds use `kind: "artifacts"`; X-damage cards use `need: 0`. **Followers** whose abilities summon a self-counting card (e.g. Sephie / Ecstatic Scholar / Enamored Researcher summoning Obsessed Test Subject) emit `kind: "enterCount"` with `label: "Obsessed Test Subjects entered"`, `need` from the summoned card's `enterCountAtLeast.n` (5), `have` from the summoning player's `enter_counts` (no look-ahead), `met: have >= need`, `glow: false`. Spells that summon Test Subject (Humane Love, Obsidian Raven) and Test Subject itself show no `enterCount` line. Hand Combo gates use `label: "combo after playing"` and `have` includes the card being played on the owner's turn. `glow` is whether a met gate may yellow-highlight the hand card (info-only artifact and enterCount lines set `glow: false`). A yes-or-no condition ("your leader has taken damage this turn") has `need: 0, have: 0`; the client writes a tick or a cross. Every condition read as the card is played gives a gate, except what is known only while it resolves (`did`, `boundHas`), the `not` half of a choice, and `costEq` (Severed Ties); `engine/tests/info_conditions.rs` checks the whole pool. |
 | `boardInfo(player)` | string | Occupied field slots in engine order: `[{slot, id, can_attack, can_attack_leader, rush_only, followers_only_this_turn, evolved, super_evolved, gates, cannot_attack_reason, named_counter}]`. `gates` use the same `GateInfo` shape as `handInfo`. Field Combo gates use `label: "combo"` and raw turn combo; the three Test Subject summoners retain `enterCount` lines (owner's current count, `need: 5`). Every field gate has `glow: false`. |
 | `playerInfo(player)` | string | `{evolve_unlocked, super_evolve_unlocked, evolve_unlock_in, super_evolve_unlock_in, has_leader_barrier}` — evolve countdown presentation. |
 
@@ -1205,7 +1274,7 @@ The WASM binary `include_str!`s every authored `cards/**/*.json` except `cards/o
 | `crests` | `[{ id, name, text, faith, grantedBy }]` | Crests this card grants or is bound to. Authored `{op:"crest", gain}` walk first, then any further crest whose `granted_by` lists this card id (id order). `grantedBy` is that card's 8-digit id (exactly one per crest). Empty `[]` when none. An id that does not resolve in `card_db().crest` is skipped (client hover must not panic); the wasm sweep asserts resolved entries equal walked+granted_by ids. Crest / faith `cardText(id)` also returns `grantedBy` (no nested `crests`). |
 | `forms` | `[{ kind: "enhance"\|"accelerate"\|"crystallize", cost, printed }]` | Straight passthrough of `card.modes()` in authored order. The client hides a `printed` line that already appears in `text` (Enhance); Accelerate / Crystallize lines are shown from here. |
 
-Card image hashes are **not** a WASM binding. The M4 client reads `ui/public/catalog-images.json` (generated by `tools/gen-ui-catalog.mjs` from `cards/official/catalog.json`) so a catalog refresh does not require a wasm rebuild. Each entry is `id → {name, cost, class, kind, attack, defense, card, banner, evoCard, evoBanner}`. Image URLs follow `docs/design.md`: `https://shadowverse-wb.com/uploads/card_image/eng/card/<card>.png` (evolved art from `evoCard`), `referrerPolicy="no-referrer"`.
+Card image hashes are **not** a WASM binding. The M4 client reads `ui/public/catalog-images.json` (generated by `tools/gen-ui-catalog.mjs` from `cards/official/catalog.json`) so a catalog refresh does not require a wasm rebuild. Each entry is `id → {name, cost, class, kind, attack, defense, card, banner, evoCard, evoBanner, related}`. Image URLs follow `docs/design.md`: `https://shadowverse-wb.com/uploads/card_image/eng/card/<card>.png` (evolved art from `evoCard`), `referrerPolicy="no-referrer"`.
 
 ## Local bot server (`py/serve.py`)
 
@@ -1353,8 +1422,10 @@ replay as a wasm move). On any failure (network, timeout 90 s, non-200,
 JSON, or `applyAction` throwing illegal) the client falls back to wasm
 **with that same seed** (`botStepWithSeed`) so rng consumption stays
 one-seed-per-decision, logs one `console.warn`, and pins the badge to
-`bot: browser (server error: …)` for the rest of the game. Watch mode,
-the watch step button, hotseat, undo/redo/reroll are untouched.
+`bot: browser (server error: …)` for the rest of the game. Hotseat,
+undo/redo/reroll are untouched. Watch mode on the old page still uses a
+plain wasm `botAction`; the new page plays each watched side at its
+chosen strength, the same way as Play the bot.
 
 When a vs-bot session reaches `phase() === "terminal"` and the local
 server is in use (toggle on, not `?localbot=0`, health probe succeeded),
@@ -1391,7 +1462,7 @@ disables the cache. `arena.matchup` is unchanged.
 |---|---|
 | `arena.load_cards(root: str = "cards") -> CardDb` | Filesystem load, serde-validated. |
 | `arena.deck_fingerprint(deck: dict[str, int]) -> str` | Canonical deck fingerprint: distinct ids sorted ascending as `<id>x<count>`, joined with `,`. Same as the engine's `deck_fingerprint_counts`. |
-| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook", boundary_deaths="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). `boundary_deaths` is `"rulebook"` (default: 0-defense followers at a turn boundary die before the turn passes) or `"as_recorded"` (pre-fix turn-passes-then-settle, and every other rule from before the review of 2026-12-24, E48 to E54). `crest_order="as_recorded"` implies `boundary_deaths="as_recorded"`. Any other value raises `ValueError`. Inherited by `clone()` / `determinize()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flags). Invisible to `hash()`, `full()`, encodings, and explain records. |
+| `Game(db, seed, deck_a, deck_b, first="coin", opening_hands=None, crest_order="rulebook", boundary_deaths="rulebook")` | `deck_*` are `{id: count}`; `opening_hands` is the trace header shape. `crest_order` is `"rulebook"` (default: crest start-of-turn before Countdown) or `"as_recorded"` (pre-fix Countdown-before-SoT for bots-thread replay). `boundary_deaths` is `"rulebook"` (default: 0-defense followers at a turn boundary die before the turn passes) or `"as_recorded"` (pre-fix turn-passes-then-settle, every other rule from before the review of 2026-12-24, E48 to E54, the pre-E55 oldest-copy draw, and the rules from before E56). `crest_order="as_recorded"` implies `boundary_deaths="as_recorded"`. Any other value raises `ValueError`. Inherited by `clone()` / `determinize()` and every `bot_action_*` / search path (the game holds an `Arc<CardDb>` with the matching `as_recorded` flags). Invisible to `hash()`, `full()`, encodings, and explain records. |
 | `Game.crest_order` | Read-only `"rulebook"` \| `"as_recorded"`. |
 | `Game.boundary_deaths` | Read-only `"rulebook"` \| `"as_recorded"`. |
 | `Game.legal() -> list[dict]` | `NeutralAction` dicts, engine order. Identical `NeutralAction`s appear once (two equal copies of one card in a `choose {card}` choice are one action; a copy that differs has its own entry with `hand_pos`, E54), so positions in this list can differ from the engine's legal indices, the `legal_index` / `chosen_index` of explain records. |
@@ -1703,9 +1774,9 @@ Model file (one JSON object, f32 values as JSON numbers):
   "feature_len": 545 | 567 | 961,
   "feat_mean": [feature_len], "feat_std": [feature_len],
   "vocab": [ids ascending, index 0 = 0],
-  "zones": [{"name", "id_offset", "count", "hist_offset" | null} × 5 or × 13],
+  "zones": [{"name", "id_offset", "count", "hist_offset" | null, "stride"?} × 5 or × 13+],
   "scale": 60.0,
-  "linear": {"w": [feature_len], "zone_w": [5 or 13][vocab], "b": f}
+  "linear": {"w": [feature_len], "zone_w": [5 or n_zones][vocab], "b": f}
     | "mlp": {"emb": [vocab][emb], "w1": [hidden][545 + 5·emb],
               "b1": [hidden], "w2": [hidden], "b2": f},
   "trained_on": {"dirs", "rows", "games", "holdout": {…metrics}}

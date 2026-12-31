@@ -1,0 +1,76 @@
+{
+  "id": "11114110",
+  "name": "Rayne, Illuminated Smith",
+  "kind": "follower",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 4,
+  "text": "Fanfare: Summon a Frosty Snowman and evolve it.\n\nEvolve: Gain Crest: Rayne, Illuminated Smith.\nSuper-Evolve: Advance the count of your Crest: Rayne, Illuminated Smith by 2.",
+  "attack": 2,
+  "defense": 2,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon a Frosty Snowman and evolve it.",
+      "effects": [
+        {
+          "printed": "Summon a Frosty Snowman and evolve it.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001120"
+              },
+              "count": 1,
+              "as": "s"
+            },
+            {
+              "op": "evolve",
+              "select": {
+                "pick": "bound",
+                "ref": "s"
+              },
+              "super": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Gain Crest: Rayne, Illuminated Smith.",
+      "effects": [
+        {
+          "printed": "Gain Crest: Rayne, Illuminated Smith.",
+          "op": "crest",
+          "gain": "crest:11114110",
+          "player": "self"
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Advance the count of your Crest: Rayne, Illuminated Smith by 2.",
+      "effects": [
+        {
+          "printed": "Advance the count of your Crest: Rayne, Illuminated Smith by 2.",
+          "op": "countdown",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "crests",
+            "kind": "card",
+            "filter": {
+              "card": "11114110"
+            }
+          },
+          "delta": -2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

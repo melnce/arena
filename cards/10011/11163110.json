@@ -1,0 +1,71 @@
+{
+  "id": "11163110",
+  "name": "Unica, Festival Dancer",
+  "kind": "follower",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 2,
+  "text": "Enhance (6): Super-evolve this follower.\n\nAt the end of your turn, restore 1 defense to your leader. If this follower is evolved, restore 2 defense instead.",
+  "attack": 2,
+  "defense": 2,
+  "abilities": [
+    {
+      "on": "endOfTurn",
+      "whose": "own",
+      "printed": "At the end of your turn, restore 1 defense to your leader. If this follower is evolved, restore 2 defense instead.",
+      "effects": [
+        {
+          "printed": "restore 1 defense to your leader. If this follower is evolved, restore 2 defense instead.",
+          "op": "if",
+          "cond": {
+            "evolved": true
+          },
+          "then": [
+            {
+              "op": "restore",
+              "select": {
+                "pick": "all",
+                "side": "ally",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 2
+            }
+          ],
+          "else": [
+            {
+              "op": "restore",
+              "select": {
+                "pick": "all",
+                "side": "ally",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 6,
+      "printed": "Enhance (6): Super-evolve this follower.",
+      "effects": [
+        {
+          "printed": "Super-evolve this follower.",
+          "op": "evolve",
+          "select": {
+            "pick": "self"
+          },
+          "super": true
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

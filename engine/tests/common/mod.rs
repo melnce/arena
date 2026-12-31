@@ -1,6 +1,9 @@
 //! Shared test harness. Not a `#[cfg(test)]` unit; integration tests `mod common`.
 #![allow(dead_code)]
 
+pub mod decide;
+pub mod identity;
+
 use std::path::{Path, PathBuf};
 
 use arena_engine::{
@@ -236,12 +239,21 @@ pub fn with_boundary_deaths_as_recorded(db: CardDb) -> CardDb {
     db
 }
 
+/// Recordings before E55 (26 December 2026): a draw of an id always took the
+/// oldest copy. Goldens frozen between the 24 December review and E55 load
+/// this switch alone — not [`with_rules_before_2026_12_24`].
+pub fn with_oldest_copy_drawn(mut db: CardDb) -> CardDb {
+    db.as_recorded.oldest_copy_drawn = true;
+    db
+}
+
 /// Recordings before the rules review of 2026-12-24 (E48 to E54), with Mari's old filter. Every
 /// recording older than E47 is older than the review, so [`with_boundary_deaths_as_recorded`]
 /// includes it. Never new games.
 pub fn with_rules_before_2026_12_24(db: CardDb) -> CardDb {
     let mut db = db;
     db.as_recorded.rules_before_2026_12_24 = true;
+    db.as_recorded.oldest_copy_drawn = true;
     db.load_replace_dir(fixtures_dir().join("as-recorded/mari-evolved-filter"))
         .expect("mari as-recorded");
     db

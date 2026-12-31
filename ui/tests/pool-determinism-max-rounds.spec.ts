@@ -46,9 +46,15 @@ function cheapServedMax(spec: string): string {
     lostrank: "0",
     plans: "8",
     planw: "4",
+    planin: "4",
     roundw: "8",
+    roundp: "8",
+    roundin: "4",
     beam: "1",
     depth: "1",
+    planpol: "2",
+    endw: "16",
+    endscreen: "4",
   });
 }
 
@@ -97,10 +103,34 @@ test("served Max parses in the browser (built-ins, plans, rounds)", async ({ pag
   const served = await page.evaluate(() => window.__arena!.servedMax());
   expect(served).toBe(SERVED_MAX);
   expect(served).toContain("plans=24");
-  expect(served).toContain("rounds=2");
-  expect(served).toContain("endpts=h0-endpts-v3");
-  expect(served).toContain("hand=h0-hand-v1");
-  expect(served).toContain("roundbot=h0-quick-v2");
+  expect(served).toContain("rounds=3");
+  expect(served).toContain("roundavg=4-4");
+  expect(served).toContain("roundw=96");
+  expect(served).toContain("roundp=24");
+  expect(served).toContain("roundown=0.4");
+  expect(served).toContain("endw=4096");
+  expect(served).toContain("endp=20");
+  expect(served).toContain("endcost=0.00005");
+  expect(served).toContain("endpk=8");
+  expect(served).toContain("endcap=5");
+  expect(served).toContain("endsd=27");
+  expect(served).toContain("endscreen=32");
+  expect(served).toContain("endpts=h0-endpts-v7");
+  expect(served).toContain("hand=h0-hand-v2");
+  expect(served).toContain("roundbot=h0-quick-v9");
+  expect(served).toContain("beam=12");
+  expect(served).toContain("k=4");
+  expect(served).toContain("nodes=8000");
+  expect(served).toContain("roundline=1");
+  expect(served).toContain("planfirst=1");
+  expect(served).toContain("planvar=3");
+  expect(served).toContain("planvarof=2");
+  expect(served).toContain("planbot=h0-quick-v8");
+  expect(served).toContain("planpol=8");
+  expect(served).toContain("okcheck=32");
+  expect(served).toContain("planrace=1");
+  expect(served.includes("roundk=")).toBe(false);
+  expect(served.includes("planadapt=")).toBe(false);
   expect(served.includes(".json")).toBe(false);
 });
 
@@ -109,16 +139,16 @@ test("one own turn: cheapened served Max, native vs plan driver 1w/8w", async ({
   const pos = positions[0];
   expect(pos).toBeTruthy();
   const spec = cheapServedMax(SERVED_MAX);
-  expect(spec).toContain("endpts=h0-endpts-v3");
-  expect(spec).toContain("hand=h0-hand-v1");
-  expect(spec).toContain("roundbot=h0-quick-v2");
-  expect(spec).toContain("rounds=2");
+  expect(spec).toContain("endpts=h0-endpts-v7");
+  expect(spec).toContain("hand=h0-hand-v2");
+  expect(spec).toContain("roundbot=h0-quick-v9");
+  expect(spec).toContain("rounds=3");
   const side = pos.humanSide === "a" ? "b" : "a";
   const native = await nativePlayBotTurn(page, pos, spec, side);
   expect(native.length, "need a complete own turn").toBeGreaterThan(0);
 
   const byCores: unknown[][] = [];
-  for (const cores of [1, 8]) {
+  for (const cores of [1, 3, 8]) {
     await boot(page, `localbot=0&botcores=${cores}`);
     const body = await bodyFromLog(page, pos);
     const out = await page.evaluate(
@@ -136,5 +166,90 @@ test("one own turn: cheapened served Max, native vs plan driver 1w/8w", async ({
     byCores.push(out.decisions.map((d) => d.action));
   }
   expect(byCores[0], "1 worker vs native").toEqual(native);
-  expect(byCores[1], "8 workers vs native").toEqual(native);
+  expect(byCores[1], "3 workers vs native").toEqual(native);
+  expect(byCores[2], "8 workers vs native").toEqual(native);
 });
+
+test("one own turn: cheapened Max + planrace=1, native vs plan driver 1w/8w", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const pos = positions[0];
+  expect(pos).toBeTruthy();
+  const spec = `${cheapServedMax(SERVED_MAX)},planrace=1`;
+  expect(spec).toContain("planrace=1");
+  expect(spec).toContain("planvar=3");
+  expect(spec).toContain("planvarof=2");
+  const side = pos.humanSide === "a" ? "b" : "a";
+  const native = await nativePlayBotTurn(page, pos, spec, side);
+  expect(native.length, "need a complete own turn").toBeGreaterThan(0);
+
+  const byCores: unknown[][] = [];
+  for (const cores of [1, 3, 8]) {
+    await boot(page, `localbot=0&botcores=${cores}`);
+    const body = await bodyFromLog(page, pos);
+    const out = await page.evaluate(
+      async ({ body: b, policy, seed, cores: n, botSide }) => {
+        return window.__arena!.benchPlayBotTurn(b, policy, seed, n, botSide);
+      },
+      {
+        body,
+        policy: spec,
+        seed: pos.botSeed,
+        cores,
+        botSide: side,
+      },
+    );
+    byCores.push(out.decisions.map((d) => d.action));
+  }
+  expect(byCores[0], "1 worker vs native").toEqual(native);
+  expect(byCores[1], "3 workers vs native").toEqual(native);
+  expect(byCores[2], "8 workers vs native").toEqual(native);
+});
+
+test("one own turn: cheapened Max + rounddrop/roundeps/roundgrow/planrace, native vs 1w/3w/8w", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const pos = positions[0];
+  expect(pos).toBeTruthy();
+  const spec = patchSpec(cheapServedMax(SERVED_MAX), {
+    roundw: "64",
+    roundshare: "0.9/0.9/0.9/0.9/0.9",
+    rounddrop: "0.1",
+    roundeps: "0.2",
+    roundgrow: "1",
+    planrace: "1",
+  });
+  expect(spec).toContain("rounddrop=0.1");
+  expect(spec).toContain("roundeps=0.2");
+  expect(spec).toContain("roundgrow=1");
+  expect(spec).toContain("roundshare=0.9/0.9/0.9/0.9/0.9");
+  expect(spec).toContain("planrace=1");
+  const side = pos.humanSide === "a" ? "b" : "a";
+  const native = await nativePlayBotTurn(page, pos, spec, side);
+  expect(native.length, "need a complete own turn").toBeGreaterThan(0);
+
+  const byCores: unknown[][] = [];
+  for (const cores of [1, 3, 8]) {
+    await boot(page, `localbot=0&botcores=${cores}`);
+    const body = await bodyFromLog(page, pos);
+    const out = await page.evaluate(
+      async ({ body: b, policy, seed, cores: n, botSide }) => {
+        return window.__arena!.benchPlayBotTurn(b, policy, seed, n, botSide);
+      },
+      {
+        body,
+        policy: spec,
+        seed: pos.botSeed,
+        cores,
+        botSide: side,
+      },
+    );
+    byCores.push(out.decisions.map((d) => d.action));
+  }
+  expect(byCores[0], "1 worker vs native").toEqual(native);
+  expect(byCores[1], "3 workers vs native").toEqual(native);
+  expect(byCores[2], "8 workers vs native").toEqual(native);
+});
+

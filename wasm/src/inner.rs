@@ -6,12 +6,12 @@ use std::sync::OnceLock;
 
 use arena_engine::{
     acting_player, apply, apply_neutral, board_info, bot_plan_view_key, bot_turn_still_active,
-    by_name, decode_engine_action, encode_engine_action, endpts_phase, follow_index, hand_info,
-    hash, judge_plan_end, judge_plan_terminal, judge_plan_world, legal_actions,
-    legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision,
+    by_name, decode_engine_action, encode_engine_action, encode_with_vocab, endpts_phase,
+    follow_index, hand_info, hash, judge_plan_end, judge_plan_terminal, judge_plan_world,
+    legal_actions, legal_actions_neutral, mode_choice_info, names, new_game, own_turn_bot_decision,
     parse_h0_policy, plan_base_from_spec, player_info, policy_rng, refuse_bestof,
-    rollout_continues, snapshot_json, to_neutral, CardDb, CardId, First, GameConfig, H0Job,
-    NeutralAction, PlayerId, Policy, State,
+    rollout_continues, snapshot_json, to_neutral, vocab, CardDb, CardId, First, GameConfig, H0Job,
+    NeutralAction, PlayerId, Policy, PolicyNet, State, ValueNet,
 };
 
 use crate::bundle::card_db;
@@ -387,6 +387,91 @@ impl GameInner {
         serde_json::to_string(&chosen).map_err(|e| e.to_string())
     }
 
+    /// Residual / linear value of the current position from a JSON model.
+    pub fn value_from_json(&self, model_json: &str) -> Result<f32, String> {
+        let net = ValueNet::from_json(model_json)?;
+        let who = acting_player(&self.state);
+        let v = vocab(&self.state);
+        let obs = encode_with_vocab(&self.state, who, &v, net.encoding, Some(self.db));
+        Ok(net.value(&obs))
+    }
+
+    /// Policy-network logits for the acting player (one per engine legal action).
+    pub fn policy_logits(&self, model_json: &str, last: u32) -> Result<Vec<f32>, String> {
+        let net = PolicyNet::from_json(model_json)?;
+        let who = acting_player(&self.state);
+        let legal = legal_actions(self.db, &self.state);
+        let mut out = Vec::new();
+        net.logits(self.db, &self.state, who, last, &legal, &mut out);
+        Ok(out)
+    }
+
+    /// `pnet=` choose with a JSON model (no filesystem). Same RNG as native `choose`.
+    pub fn pnet_choose(&self, model_json: &str, pk: u32, seed: u64) -> Result<String, String> {
+        let net = PolicyNet::from_json(model_json)?;
+        let mut h = parse_h0_policy("h0:k=1,endpts=h0-endpts-quick-v6,tkill=0")?;
+        h.inject_pnet(net, false);
+        h.pk = pk.clamp(1, 256);
+        let legal = legal_actions(self.db, &self.state);
+        if legal.is_empty() {
+            return Err("no legal actions".into());
+        }
+        let mut rng = policy_rng(seed);
+        let idx = Policy::choose(&mut h, self.db, &self.state, &legal, &mut rng);
+        if idx >= legal.len() {
+            return Err(format!("pnet chose {idx} past legal_len={}", legal.len()));
+        }
+        serde_json::to_string(&to_neutral(&self.state, &legal[idx])).map_err(|e| e.to_string())
+    }
+
+    /// Inject a JSON policy model into an h0 spec (no filesystem). Used for
+    /// `planpol` / `pnet`+`plans` wasm identity; the job protocol cannot carry a file.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pnet_inject_choose(
+        &self,
+        model_json: &str,
+        spec: &str,
+        seed: u64,
+        pk: u32,
+        planpol: u32,
+        planpoln: u32,
+        planpolk: u32,
+    ) -> Result<String, String> {
+        let net = PolicyNet::from_json(model_json)?;
+        let mut h = parse_h0_policy(spec)?;
+        if pk > 0 {
+            h.pk = pk;
+        }
+        if planpol > 0 {
+            h.planpol = planpol;
+            if planpoln > 0 {
+                h.planpoln = planpoln;
+            }
+            if planpolk > 0 {
+                h.planpolk = planpolk;
+            }
+        }
+        h.inject_pnet(net, planpol > 0);
+        let legal = legal_actions(self.db, &self.state);
+        if legal.is_empty() {
+            return Err("no legal actions".into());
+        }
+        let mut rng = policy_rng(seed);
+        let idx = Policy::choose(&mut h, self.db, &self.state, &legal, &mut rng);
+        if idx >= legal.len() {
+            return Err(format!("pnet chose {idx} past legal_len={}", legal.len()));
+        }
+        let action = serde_json::to_value(to_neutral(&self.state, &legal[idx]))
+            .map_err(|e| e.to_string())?;
+        let value = h
+            .last_value
+            .filter(|v| v.is_finite())
+            .map(serde_json::Value::from)
+            .unwrap_or(serde_json::Value::Null);
+        serde_json::to_string(&serde_json::json!({ "action": action, "value": value }))
+            .map_err(|e| e.to_string())
+    }
+
     pub fn hand_info(&self, player: &str) -> Result<String, String> {
         let who = parse_player(player)?;
         serde_json::to_string(&hand_info(self.db, &self.state, who)).map_err(|e| e.to_string())
@@ -504,6 +589,7 @@ fn db_for_boundary_deaths(as_recorded: bool) -> &'static CardDb {
         let mut db = card_db().clone();
         db.as_recorded.turn_passes_before_boundary_deaths = true;
         db.as_recorded.rules_before_2026_12_24 = true;
+        db.as_recorded.oldest_copy_drawn = true;
         db
     })
 }

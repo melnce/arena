@@ -1,0 +1,33 @@
+{
+  "id": "11161110",
+  "name": "Snowbound Sprinter",
+  "kind": "follower",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 8,
+  "text": "Fanfare: Summon 2 copies of Snow Knight.\n\nStorm",
+  "attack": 5,
+  "defense": 5,
+  "traits": {
+    "storm": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon 2 copies of Snow Knight.",
+      "effects": [
+        {
+          "printed": "Summon 2 copies of Snow Knight.",
+          "op": "summon",
+          "card": {
+            "named": "90001130"
+          },
+          "count": 2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

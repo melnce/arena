@@ -73,6 +73,25 @@ def new_game(db, decks, pairs, gi, k, crest_order=None, boundary_deaths=None):
     return arena.Game(db, seed, decks[a], decks[b], **kw), seed, (a, b)
 
 
+def encoding3_digest_obs(g, seat):
+    """Encoding 3 with 144..152 and board place 18 restored to encoding-2
+    (`own_hand_once_used` / `bound`) so `crest_order_reference.json` stays put."""
+    vocab = g.vocab()
+    v3 = g.encode(seat, 3, vocab=vocab)
+    v2 = g.encode(seat, 2, vocab=vocab)
+    feats = list(v3["features"])
+    f2 = v2["features"]
+    for i in range(144, 153):
+        feats[i] = f2[i]
+    for base in (153, 253):
+        for slot in range(5):
+            i = base + slot * 20 + 18
+            feats[i] = f2[i]
+    out = dict(v3)
+    out["features"] = feats
+    return out
+
+
 def replay_digest(db, decks, pairs, gi, k, crest_order=None, boundary_deaths=None):
     g, seed, ab = new_game(
         db, decks, pairs, gi, k, crest_order=crest_order, boundary_deaths=boundary_deaths
@@ -82,8 +101,8 @@ def replay_digest(db, decks, pairs, gi, k, crest_order=None, boundary_deaths=Non
     steps = 0
     while not g.terminal and steps < 600:
         legal = g.legal()
-        enc0 = rnd(g.encode("a", 3, vocab=g.vocab()), 6)
-        enc1 = rnd(g.encode("b", 3, vocab=g.vocab()), 6)
+        enc0 = rnd(encoding3_digest_obs(g, "a"), 6)
+        enc1 = rnd(encoding3_digest_obs(g, "b"), 6)
         dig.update(f"{g.hash():016x}|{h(legal)}|{h(enc0)}|{h(enc1)}|{h(g.full())}".encode())
         if not legal:
             break

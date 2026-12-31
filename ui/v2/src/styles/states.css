@@ -1,0 +1,127 @@
+/* Ward, Barrier, Ambush and the rest: a shape around the piece, one colour each. */
+.state {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  --line: #dfeaf2;
+  --fill: rgb(214 230 240 / 0.2);
+  --glow: rgb(190 220 240 / 0.7);
+  fill: var(--fill);
+  stroke: var(--line);
+  stroke-width: 4.35;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 calc(0.6 * var(--u)) var(--glow));
+  pointer-events: none;
+}
+.state-detail {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.state[data-state="aura"] {
+  --line: #e2b8ff;
+  --fill: rgb(176 96 240 / 0.34);
+  --glow: rgb(190 120 255 / 0.85);
+}
+.state[data-state="intimidate"] {
+  --line: #ff8f4a;
+  --fill: rgb(110 22 10 / 0.72);
+  --glow: rgb(255 96 40 / 0.75);
+  stroke-width: 3.6;
+}
+.state[data-state="indestructible"] {
+  --line: #ffdf97;
+  --fill: rgb(196 146 58 / 0.42);
+  --glow: rgb(255 205 110 / 0.55);
+}
+.state[data-state="indestructible"] .state-detail {
+  stroke-width: 6;
+}
+.state[data-state="ambush"] {
+  --line: #97a5cf;
+  --fill: rgb(17 20 38 / 0.9);
+  --glow: rgb(60 74 130 / 0.7);
+  stroke-width: 3.2;
+}
+.state-cloth {
+  fill: rgb(17 20 38 / 0.8);
+  stroke: none;
+}
+.state-slit {
+  fill: none;
+  stroke-width: 2.6;
+}
+.state[data-state="ambush"] .state-detail {
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+.state[data-state="barrier"] {
+  --line: #b5f1ff;
+  --fill: none;
+  --glow: rgb(96 220 255 / 0.85);
+  stroke-width: 3.6;
+}
+.state[data-state="barrier"] .state-detail {
+  stroke: #fff;
+  stroke-width: 3;
+}
+.state[data-state="locked"] {
+  --line: #c9d2da;
+  --fill: #2a323a;
+  --glow: rgb(0 0 0 / 0.8);
+  stroke-width: 3.4;
+}
+.state-rim {
+  stroke: rgb(110 222 255 / 0.28);
+  stroke-width: 12;
+}
+.state-chain,
+.state-links {
+  fill: none;
+  stroke-linecap: round;
+}
+.state-chain {
+  stroke-width: 7.6;
+  stroke-dasharray: 5 9;
+}
+.state-links {
+  stroke: #2a323a;
+  stroke-width: 2.6;
+  stroke-dasharray: 5 9;
+}
+
+.piece[data-locked] .piece-pane {
+  filter: grayscale(0.75) brightness(0.75);
+}
+
+/* Sits behind the defense and shows above it: no single hit takes more than this. */
+.damage-cap {
+  --size: calc(var(--piece-h) * 0.265);
+  position: absolute;
+  right: calc(var(--size) * -0.3);
+  bottom: calc(var(--size) * 0.3);
+  width: calc(var(--size) * 1.2);
+  height: calc(var(--size) * 1.44);
+}
+.damage-cap svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #27313a;
+  stroke: #dfeaf2;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 calc(0.4 * var(--u)) rgb(190 220 240 / 0.7));
+}
+.damage-cap b {
+  position: absolute;
+  inset: 13% 0 auto;
+  text-align: center;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: max(10px, calc(var(--size) * 0.54));
+  line-height: 1;
+}

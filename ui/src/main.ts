@@ -1,4 +1,4 @@
-import init, { Game, botPolicies, bundleInfo, version } from "../pkg/arena_wasm.js";
+import { Game, botPolicies, bundleInfo, version } from "../pkg/arena_wasm.js";
 import { publicUrl } from "./base.ts";
 import { catalogIds, decks, loadCatalog, lookupText, parseDeckJson } from "./catalog.ts";
 import { clearFloaters, reflashDamage, spawnFloaters } from "./fct.ts";
@@ -14,6 +14,7 @@ import {
 } from "./render.ts";
 import { byId } from "./render/ids.ts";
 import { benchResult, initBenchUi } from "./bench.ts";
+import { loadEngine } from "./engine.ts";
 import {
   captureBotMetaForTests,
   storeCaptureNowForTest,
@@ -60,13 +61,10 @@ import {
   clearReviewCache,
   describeLogActions,
   isReviewRunning,
+  quickReviewsForTest,
   reviewPositionLog,
-  reviewSpec,
   reviewUiSnapshot,
-  setReviewCoresForTest,
-  setReviewSpecForTest,
   startReview,
-  TEST_REVIEW_SPEC,
 } from "./review-session.ts";
 import { deckJson } from "./review-driver.ts";
 import {
@@ -115,6 +113,7 @@ import {
   POLICY_CHEAT_H0,
   POLICY_STRONG_H0,
   FULL_STRENGTH_TIME_HINT,
+  MAX_TIME_HINT,
   policyOptionLabel,
   resolveStoredBotPolicy,
   servedFullStrengthTitle,
@@ -367,10 +366,7 @@ function exposeArena(): void {
       paint();
       void maybeBots();
     },
-    setReviewSpec: (spec: string | null) => setReviewSpecForTest(spec),
-    setReviewCores: (n: number | null) => setReviewCoresForTest(n),
-    reviewSpec: () => reviewSpec(),
-    testReviewSpec: () => TEST_REVIEW_SPEC,
+    quickReviews: (cores: number) => quickReviewsForTest(cores),
     startReview: () => void openTurnsReview(),
     closeReview: () => stopReviewWork(),
     reviewOpen: () => isReviewPanelOpen(),
@@ -1470,7 +1466,7 @@ function populatePolicies(): void {
           sel,
           __SERVED_MAX__,
           label(__SERVED_MAX__),
-          `Slower than Full strength; may use up to about two minutes of wall time per turn. ${servedFullStrengthTitle(__SERVED_MAX__)}`,
+          `${MAX_TIME_HINT} ${servedFullStrengthTitle(__SERVED_MAX__)}`,
         );
         appendPolicyOption(
           sel,
@@ -2069,7 +2065,7 @@ async function boot(): Promise<void> {
   initCaptures();
   installAudioUnlock();
   restorePersistedToggles();
-  await init();
+  await loadEngine();
   await loadCatalog();
   populatePolicies();
   populateDecks();

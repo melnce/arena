@@ -1,0 +1,67 @@
+{
+  "id": "11133310",
+  "name": "Flurrying Guidance",
+  "kind": "spell",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 2,
+  "text": "X starts at 0.\nOn Spellboost: Increase X by 1.\n\nSummon a Snow Knight. If X is at least 5, summon a Wild Snowman instead.",
+  "vars": {
+    "X": 0
+  },
+  "abilities": [
+    {
+      "on": "spellboost",
+      "zone": "hand",
+      "printed": "On Spellboost: Increase X by 1.",
+      "effects": [
+        {
+          "printed": "Increase X by 1.",
+          "op": "counter",
+          "key": {
+            "var": "X"
+          },
+          "how": "add",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "on": "fanfare",
+      "printed": "Summon a Snow Knight. If X is at least 5, summon a Wild Snowman instead.",
+      "effects": [
+        {
+          "printed": "Summon a Snow Knight. If X is at least 5, summon a Wild Snowman instead.",
+          "op": "if",
+          "cond": {
+            "varAtLeast": {
+              "key": "X",
+              "n": 5
+            }
+          },
+          "then": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001140"
+              },
+              "count": 1
+            }
+          ],
+          "else": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

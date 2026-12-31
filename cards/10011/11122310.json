@@ -1,0 +1,38 @@
+{
+  "id": "11122310",
+  "name": "Sneaky, Sneaky",
+  "kind": "spell",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 7,
+  "text": "Select an enemy follower on the field and destroy it. Summon a Nightshadow Ninja Master.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select an enemy follower on the field and destroy it. Summon a Nightshadow Ninja Master.",
+      "effects": [
+        {
+          "printed": "Select an enemy follower on the field and destroy it.",
+          "op": "destroy",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          }
+        },
+        {
+          "printed": "Summon a Nightshadow Ninja Master.",
+          "op": "summon",
+          "card": {
+            "named": "10221120"
+          },
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

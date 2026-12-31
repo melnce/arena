@@ -1,7 +1,9 @@
 import { createWasmGame } from "./wasm-game.ts";
+import BotWorker from "./bot-worker.ts?worker&inline";
 import type {
   DecideReply,
   DecideRequest,
+  EngineMessage,
   JobTarget,
   PoolJobReply,
   PrepareReply,
@@ -27,12 +29,16 @@ import {
 import {
   decidePlans,
   decidePlansOnGame,
+  isEndLookStage,
+  isRoundsLookStage,
   lastPlansTrace,
   resetPlansDriver,
   specPlans,
 } from "./plans-driver.ts";
+import { loadedEngine } from "./engine.ts";
 import { maxTurnGuardFired } from "./max-turn-guard.ts";
 import { stripPlanFollowKeys } from "./policy-labels.ts";
+import { Room } from "./room.ts";
 
 export {
   bestofThinkingProgress,
@@ -58,7 +64,7 @@ import {
   nextBotSeed,
   type Session,
 } from "./session.ts";
-import type { EngineEvent, PlayerId } from "./types.ts";
+import type { EngineEvent, NeutralAction, PlayerId } from "./types.ts";
 
 export type BotWorkerStepMeta = {
   stale?: boolean;
@@ -81,9 +87,13 @@ export type BenchDecideBody = {
 let lastMeta: BotWorkerStepMeta = {};
 let workers: Worker[] = [];
 let benchWorkers: Worker[] = [];
+/** A review may go on while a match is played, and through everything that ends the work of the others. */
+let reviewWorkers: Worker[] = [];
 let benchNextRequestId = 1;
 let workerGeneration = 0;
 let pendingId: number | null = null;
+/** Which `botStepWorker` call is in flight. `terminateBotWorker` does not clear this. */
+let runningId: number | null = null;
 let nextRequestId = 1;
 let permanentError: string | null = null;
 let consecutiveWorkerDecisionFailures = 0;
@@ -132,10 +142,39 @@ async function withWorkerSlot<T>(
   ready[workerIndex] = prev.then(() => held);
   await prev;
   try {
-    return await fn();
+    return await (pool === reviewWorkers ? reviewRoom.use(fn) : fn());
   } finally {
     release();
   }
+}
+
+/**
+ * What a review may take of the processor. `half`: somebody plays meanwhile, and the table has to move smoothly.
+ * `none`: a bot is to move. The jobs are short, so the review is out of its way at once, and goes on where it was.
+ */
+export type ReviewShare = "all" | "half" | "none";
+
+const reviewRoom = new Room();
+let reviewShare: ReviewShare = "all";
+/** So many speed tests are running. They measure the device, not what a review leaves of it. */
+let measuring = 0;
+
+const coresFor = (share: ReviewShare): number =>
+  share === "all" ? configuredBotCores() : Math.min(configuredBotCores(), Math.floor((navigator.hardwareConcurrency ?? 1) / 2));
+
+export function giveReview(share: ReviewShare): void {
+  reviewShare = share;
+  reviewRoom.resize(share === "none" || measuring > 0 ? 0 : coresFor(share));
+}
+
+/** Nothing for a review until the returned function is called. */
+export function holdReview(): () => void {
+  measuring += 1;
+  giveReview(reviewShare);
+  return () => {
+    measuring -= 1;
+    giveReview(reviewShare);
+  };
 }
 
 const BOT_CORES_STORAGE = "svwb.botCores";
@@ -286,37 +325,38 @@ export function botPoolState(): {
   };
 }
 
-function spawnWorkerAt(index: number): Worker {
-  const w = new Worker(new URL("./bot-worker.ts", import.meta.url), { type: "module" });
-  workers[index] = w;
+/** Workers that did not start or have crashed. They answer nothing, and say so only once. */
+const lost = new WeakSet<Worker>();
+
+/**
+ * A worker needs nothing from the site: its code is part of the page, and it runs on the engine of the page.
+ * When the site is updated, the files of the version that is still open are gone.
+ */
+function newWorker(): Worker {
+  const w = new BotWorker();
+  w.addEventListener("error", () => lost.add(w));
+  w.postMessage({ type: "engine", engine: loadedEngine() } satisfies EngineMessage);
   return w;
 }
 
-function spawnBenchWorkerAt(index: number): Worker {
-  const w = new Worker(new URL("./bot-worker.ts", import.meta.url), { type: "module" });
-  benchWorkers[index] = w;
-  return w;
+/** So many workers, each of them alive. */
+function fillPool(pool: Worker[], want: number): void {
+  for (let i = 0; i < want; i++) {
+    const w = pool[i];
+    if (w && !lost.has(w)) continue;
+    w?.terminate();
+    pool[i] = newWorker();
+  }
 }
 
 function ensureBenchWorkerPool(coreCount: number): void {
-  const want = coreCount;
-  while (benchWorkers.length < want) {
-    spawnBenchWorkerAt(benchWorkers.length);
-  }
-  for (let i = 0; i < want; i++) {
-    if (!benchWorkers[i]) spawnBenchWorkerAt(i);
-  }
+  fillPool(benchWorkers, coreCount);
 }
 
 function ensureWorkerPool(coreCount?: number): void {
   const want = coreCount ?? configuredBotCores();
   const hadWorkers = workers.some((w) => w != null);
-  while (workers.length < want) {
-    spawnWorkerAt(workers.length);
-  }
-  for (let i = 0; i < want; i++) {
-    if (!workers[i]) spawnWorkerAt(i);
-  }
+  fillPool(workers, want);
   if (!hadWorkers && want > 0) workerGeneration += 1;
 }
 
@@ -331,11 +371,10 @@ export function terminateBotWorker(): void {
     w?.terminate();
   }
   resetPoolSlotReadies(gamePool);
-  for (const w of benchWorkers) {
-    w?.terminate();
-  }
-  resetPoolSlotReadies(benchWorkers);
+  // A speed test must not wait for them for ever: until it is over it holds up the reviews.
+  const measured = benchWorkers;
   benchWorkers = [];
+  measured.forEach(dismiss);
   workers = [];
   workerGeneration += 1;
   pendingId = null;
@@ -345,35 +384,44 @@ export function terminateBotWorker(): void {
   notifyThinkingChange();
 }
 
-/** Kill only the bench pool so a rematch's game workers stay put. */
-export function terminateBenchWorkers(): void {
-  for (const w of benchWorkers) {
-    w?.terminate();
-  }
-  resetPoolSlotReadies(benchWorkers);
-  benchWorkers = [];
+/** Whoever still waits for its answer hears that none will come. */
+function dismiss(w: Worker): void {
+  w.terminate();
+  w.dispatchEvent(new Event("error"));
 }
 
-/** Prepare bench workers at a replayed position for post-game review. */
-export async function makeReviewBenchPool(
+export function terminateReviewWorkers(): void {
+  const gone = reviewWorkers;
+  reviewWorkers = [];
+  gone.forEach(dismiss);
+}
+
+/** The workers of a review, each holding this position. `cores`: as many as it may take now. */
+export async function makeReviewPool(
   body: BenchDecideBody,
   spec: string,
-  cores: number,
+  cores = coresFor(reviewShare),
 ): Promise<BestofPool> {
   const W = Math.max(1, cores);
-  ensureBenchWorkerPool(W);
-  await preparePoolForDecide(benchWorkers, W, body, spec, "0", false);
-  return makeBestofPool(benchWorkers, W, false);
+  // Those that are too many beside a match go, and with them 100 MB each.
+  reviewWorkers.splice(W).forEach(dismiss);
+  fillPool(reviewWorkers, W);
+  const pool = reviewWorkers;
+  await preparePool(pool, W, () => benchNextRequestId++, body, spec, "0");
+  return makeBestofPool(pool, W, false);
 }
 
 export function policyUsesWorker(policy: string): boolean {
   return policy === "h0" || policy.startsWith("h0:");
 }
 
+/** The network scores the sixteen swaps in no time. Played on as well, they are work for all cores. */
+const playsSwapsOn = (policy: string): boolean => /[:,]mulldeals=[1-9]/.test(policy);
+
 export function shouldUseBotWorker(s: Session): boolean {
   if (!botWorkerEnabled()) return false;
-  if (s.game.phase() === "mulligan") return false;
   const policy = botPolicyFor(s, s.game.acting() as PlayerId);
+  if (s.game.phase() === "mulligan" && !playsSwapsOn(policy)) return false;
   return policyUsesWorker(policy);
 }
 
@@ -383,6 +431,7 @@ function postAndWait<T extends WorkerOutbound>(
   expectId: number,
   match: (data: WorkerOutbound) => T | null,
 ): Promise<T> {
+  if (lost.has(worker)) return Promise.reject(new Error("worker crashed"));
   return new Promise((resolve, reject) => {
     const onMessage = (ev: MessageEvent<WorkerOutbound>) => {
       const data = ev.data;
@@ -565,9 +614,12 @@ async function jobUntilWorlds(
         const rollMsgId = allocId();
         rollP = poolJob(pool, rollWorker, rollMsgId, { type: "h0KillRoll", id: rollMsgId, ...fields }, outcomeMatch);
         pendingKillRoll = rollP;
-        rollP.then((roll) => {
-          if (roll.type === "outcome") rollOutcome = roll.outcomeJson;
-        });
+        rollP.then(
+          (roll) => {
+            if (roll.type === "outcome") rollOutcome = roll.outcomeJson;
+          },
+          () => {}, // Whoever needs it waits for it below, and hears of it there.
+        );
       }
       const det = await detP;
       if (det.type !== "outcome") throw new Error("kill det failed");
@@ -643,7 +695,14 @@ async function jobUntilWorlds(
         startT0,
       };
     }
-    throw new Error(`unexpected job step ${start.stepJson}`);
+    if (step.step === "tasks") {
+      // An opening hand whose best swaps are played on (`mulldeals`): there is no search before that.
+      const first = JSON.parse(start.stepJson) as LookStep;
+      const serialMs = performance.now() - startT0;
+      const result = await drainLookTasks(pool, home, W, allocId, fields, first, startT0, serialMs, 0, [], 0);
+      return { kind: "done", result, pendingKillRoll };
+    }
+    throw new Error(`unexpected job step ${step.step}`);
   }
 
   if (start.type !== "decided") throw new Error("pool decide failed");
@@ -751,13 +810,18 @@ async function drainLookTasks(
   const menu = fields.policy ?? "";
   let lookMs = 0;
   let roundsMs = 0;
+  let endMs = 0;
   while (step.step === "tasks" && step.tasks && step.plans) {
     const plans = step.plans;
     const planSeed = String(step.plan_seed ?? "0");
     const tasks = step.tasks;
     const values: number[] = new Array(tasks.length);
     let next = 0;
-    const stage2 = tasks.some((t) => t.stage === 2) || step.stage === 2;
+    const endStage =
+      tasks.some((t) => isEndLookStage(t.stage)) || isEndLookStage(step.stage);
+    const roundsStage =
+      !endStage &&
+      (tasks.some((t) => isRoundsLookStage(t.stage)) || isRoundsLookStage(step.stage));
     const tBatch = performance.now();
     await Promise.all(
       Array.from({ length: Math.max(1, W) }, async (_, k) => {
@@ -767,7 +831,9 @@ async function drainLookTasks(
           const t = tasks[i]!;
           const planJson = JSON.stringify(plans[t.plan] ?? []);
           const msgId = allocId();
-          const lookType = t.stage === 2 || step.stage === 2 ? "roundsLookWorld" : "plansLookWorld";
+          const lookType = isRoundsLookStage(t.stage ?? step.stage)
+            ? "roundsLookWorld"
+            : "plansLookWorld";
           const reply = await poolJob(
             pool,
             k,
@@ -788,7 +854,8 @@ async function drainLookTasks(
       }),
     );
     const batchMs = performance.now() - tBatch;
-    if (stage2) roundsMs += batchMs;
+    if (endStage) endMs += batchMs;
+    else if (roundsStage) roundsMs += batchMs;
     else lookMs += batchMs;
     const abort = maxTurnGuardFired(menu);
     const provideId = allocId();
@@ -817,6 +884,7 @@ async function drainLookTasks(
         busyMs,
         lookMs,
         roundsMs,
+        endMs,
         workers: W,
       };
     }
@@ -1196,30 +1264,30 @@ function makeBestofPool(pool: Worker[], W: number, gamePool: boolean): BestofPoo
       if (reply.type !== "planHash") throw new Error("planHash failed");
       return reply.hash;
     },
-    async lookWorld(kind, spec, planJson, planSeed, world, planSlot) {
-      const home = Math.max(0, world) % Math.max(1, W);
-      const id = allocId();
-      const fields = {
-        which: planSlot != null ? ("plan" as const) : undefined,
-        planSlot,
-        policy: spec,
-      };
-      const reply = await poolJob(
-        pool,
-        home,
-        id,
-        {
-          type: kind === "rounds" ? "roundsLookWorld" : "plansLookWorld",
-          id,
-          planJson,
-          planSeed,
-          world,
-          ...fields,
-        },
-        (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
+    async lookWorlds(spec, plans, planSeed, worlds) {
+      const values: number[][] = worlds.map(() => []);
+      let next = 0;
+      // On a tablet the workers are not equally fast: each takes the next world when it is done.
+      await Promise.all(
+        Array.from({ length: W }, async (_, i) => {
+          while (next < worlds.length) {
+            const n = next++;
+            for (const planJson of plans) {
+              const id = allocId();
+              const reply = await poolJob(
+                pool,
+                i,
+                id,
+                { type: "roundsLookWorld", id, planJson, planSeed, world: worlds[n], policy: spec },
+                (data) => (data.type === "planJudgeWorld" || data.type === "error" ? data : null),
+              );
+              if (reply.type !== "planJudgeWorld") throw new Error("look world failed");
+              values[n]!.push(reply.value);
+            }
+          }
+        }),
       );
-      if (reply.type !== "planJudgeWorld") throw new Error("look world failed");
-      return reply.value;
+      return values;
     },
   };
 }
@@ -1235,6 +1303,17 @@ async function preparePoolForDecide(
   const allocId = () => (gamePool ? nextRequestId++ : benchNextRequestId++);
   if (gamePool) ensureWorkerPool(W);
   else ensureBenchWorkerPool(W);
+  await preparePool(pool, W, allocId, body, policy, botSeed);
+}
+
+async function preparePool(
+  pool: Worker[],
+  W: number,
+  allocId: () => number,
+  body: BenchDecideBody,
+  policy: string,
+  botSeed: string,
+): Promise<void> {
   const sabotage = poolSabotageWorldSeed();
   await Promise.all(
     Array.from({ length: W }, (_, i) =>
@@ -1528,7 +1607,7 @@ function stripBestofKeysHeld(spec: string): string {
 }
 
 async function decidePlansWithRetry(
-  s: Session,
+  s: Pick<Session, "game">,
   body: BenchDecideBody,
   menu: string,
   seed: string,
@@ -1538,6 +1617,10 @@ async function decidePlansWithRetry(
     ensureWorkerPool(cores);
     poolBusy = cores;
     try {
+      if (!retry && failOnceArmed && cores > 1) {
+        failOnceArmed = false;
+        throw forcedWorkerFailure();
+      }
       await preparePoolForDecide(workers, cores, body, menu, seed, true);
       const api = makeBestofPool(workers, cores, true);
       const t0 = performance.now();
@@ -1579,6 +1662,46 @@ async function decidePlansWithRetry(
   }
 }
 
+/** The bot's swap of a match in which you still choose yours. */
+let swapAhead: { s: Session; seed: string; decided: Promise<WorkerDecideResult | null> } | null = null;
+
+/**
+ * You go first, so you choose your opening hand first. The bot need not wait for that: it does not see what you do, so
+ * its swap is the one it finds if you keep all four.
+ */
+export function thinkSwapAhead(s: Session): void {
+  const you = s.cfg.humanSide;
+  const menu = botPolicyFor(s, you === "a" ? "b" : "a");
+  const yoursComesFirst = s.game.phase() === "mulligan" && s.actions.length === 0 && s.game.acting() === you;
+  if (s.cfg.mode !== "vs-bot" || !yoursComesFirst) return;
+  if (!botWorkerEnabled() || !policyUsesWorker(menu) || !playsSwapsOn(menu) || specPlans(menu) === 0) return;
+
+  const keep: NeutralAction = { mulligan: { player: you, swap: [false, false, false, false] } };
+  const game = s.game.clone();
+  game.apply(JSON.stringify(keep));
+  const seed = (s.cfg.seed + BigInt(s.botSeq)).toString();
+  const body = toBenchBody(localBotRequestBody({ ...s, game, actions: [keep] }, menu, seed));
+
+  if (runningId != null) terminateBotWorker();
+  ensureWorkerPool();
+  const id = nextRequestId++;
+  runningId = id;
+  thinking = true;
+  notifyThinkingChange();
+  const reviewGoesOn = holdReview();
+  const decided = decidePlansWithRetry({ game }, body, menu, seed)
+    .catch(() => null)
+    .finally(() => {
+      reviewGoesOn();
+      game.free();
+      if (runningId !== id) return;
+      runningId = null;
+      thinking = false;
+      notifyThinkingChange();
+    });
+  swapAhead = { s, seed, decided };
+}
+
 export async function botStepWorker(
   s: Session,
   opts?: { isCurrent?: () => boolean },
@@ -1590,18 +1713,26 @@ export async function botStepWorker(
     specBestof(menu) > 1 ? menu : runtimeBotPolicyFor(s);
   lastMeta = {};
 
+  const ahead = swapAhead;
+  swapAhead = null;
+  const known = ahead?.s === s && ahead.seed === seed.toString() && s.game.phase() === "mulligan" ? ahead.decided : null;
+  // Workers hold one position at a time. A new decision never shares the old pool.
+  if (runningId != null && !known) terminateBotWorker();
   ensureWorkerPool();
-  pendingId = nextRequestId++;
+  const id = nextRequestId++;
+  runningId = id;
+  pendingId = id;
   thinking = true;
   notifyThinkingChange();
 
   const sentHash = s.game.hash();
   const sentActions = s.actions.length;
   const sentBotSeq = s.botSeq;
+  const mine = () => runningId === id;
 
   const dropStale = (): boolean => {
     if (opts?.isCurrent && !opts.isCurrent()) {
-      lastMeta = { stale: true };
+      if (mine()) lastMeta = { stale: true };
       return true;
     }
     try {
@@ -1610,11 +1741,11 @@ export async function botStepWorker(
         s.actions.length !== sentActions ||
         s.botSeq !== sentBotSeq
       ) {
-        lastMeta = { stale: true };
+        if (mine()) lastMeta = { stale: true };
         return true;
       }
     } catch {
-      lastMeta = { stale: true };
+      if (mine()) lastMeta = { stale: true };
       return true;
     }
     return false;
@@ -1630,15 +1761,18 @@ export async function botStepWorker(
     const finish = (events: EngineEvent[]) => {
       if (settled) return;
       settled = true;
-      pendingId = null;
-      thinking = false;
-      notifyThinkingChange();
       if (pollTimer != null) window.clearInterval(pollTimer);
+      if (mine()) {
+        pendingId = null;
+        thinking = false;
+        runningId = null;
+        notifyThinkingChange();
+      }
       resolve(events);
     };
 
     const onStale = () => {
-      if (!poolSkipStaleTerminate()) terminateBotWorker();
+      if (mine() && !poolSkipStaleTerminate()) terminateBotWorker();
       finish([]);
     };
 
@@ -1649,11 +1783,12 @@ export async function botStepWorker(
     void (async () => {
       try {
         const decided =
-          specBestof(menu) > 1
+          (await known) ??
+          (specBestof(menu) > 1
             ? await decideBestofWithRetry(s, body, menu, seed.toString())
             : specPlans(menu) > 0
               ? await decidePlansWithRetry(s, body, menu, seed.toString())
-              : await decideInWorker(body, policy, seed.toString(), spinMs);
+              : await decideInWorker(body, policy, seed.toString(), spinMs));
         if (dropStale()) {
           onStale();
           return;
@@ -1667,6 +1802,10 @@ export async function botStepWorker(
         const events = applyAction(s, decided.action, { human: false });
         finish(events);
       } catch (err) {
+        if (!mine()) {
+          finish([]);
+          return;
+        }
         const message = err instanceof Error ? err.message : String(err);
         if (dropStale()) {
           onStale();
@@ -1826,8 +1965,11 @@ export type BenchTurnDecision = {
   counters: ReturnType<typeof lastBestofCounters>;
   planValues: Array<{ plan: number; value: number; complete: boolean }>;
   searchMs: number;
+  serialMs: number;
+  worldsMs: number;
   lookMs: number;
   roundsMs: number;
+  endMs: number;
 };
 
 /** Play every bot decision of the current turn through `decideBestof` (host kept). */
@@ -1887,8 +2029,11 @@ export async function benchPlayBotTurn(
           counters: null,
           planValues: [],
           searchMs,
+          serialMs: trace?.serialMs ?? 0,
+          worldsMs: trace?.worldsMs ?? 0,
           lookMs: trace?.lookMs ?? 0,
           roundsMs: trace?.roundsMs ?? 0,
+          endMs: trace?.endMs ?? 0,
         });
         game.apply(JSON.stringify(action));
         actions.push(action);
@@ -1965,8 +2110,11 @@ export async function benchPlayBotTurn(
         })),
         // Max has no look/rounds; the whole decision is search.
         searchMs: ms,
+        serialMs: ms,
+        worldsMs: 0,
         lookMs: 0,
         roundsMs: 0,
+        endMs: 0,
       });
       game.apply(JSON.stringify(action));
       actions.push(action);

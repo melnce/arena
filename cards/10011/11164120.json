@@ -1,0 +1,51 @@
+{
+  "id": "11164120",
+  "name": "Aether, Wings of Snow White",
+  "kind": "follower",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 3,
+  "text": "Fanfare: Draw a follower that costs 5 or more.\n\nWard\n\nEvolve: Select an enemy follower on the field and deal it 2 damage.",
+  "attack": 2,
+  "defense": 3,
+  "traits": {
+    "ward": true
+  },
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Draw a follower that costs 5 or more.",
+      "effects": [
+        {
+          "printed": "Draw a follower that costs 5 or more.",
+          "op": "draw",
+          "count": 1,
+          "filter": {
+            "kind": "follower",
+            "costGte": 5
+          }
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Select an enemy follower on the field and deal it 2 damage.",
+      "effects": [
+        {
+          "printed": "Select an enemy follower on the field and deal it 2 damage.",
+          "op": "damage",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": 2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

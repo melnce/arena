@@ -1,9 +1,9 @@
 //! Stepped H0 bot decisions for multi-worker wasm clients.
 
 use arena_engine::{
-    by_name, encode_engine_action, kill_det_skip, kill_roll_skip, legal_actions, policy_rng,
-    refuse_bestof, to_neutral, world_skip, H0Job, JobStep, KillDetOutcome, KillRollOutcome, State,
-    WorldOutcome,
+    by_name, encode_engine_action, kill_det_skip, kill_roll_skip, legal_actions, parse_h0_policy,
+    policy_rng, refuse_bestof, to_neutral, world_skip, H0Job, JobStep, KillDetOutcome,
+    KillRollOutcome, Policy, State, WorldOutcome,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -34,6 +34,10 @@ struct StepJson {
     tasks: Option<Vec<serde_json::Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rest: Option<Vec<serde_json::Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    candidates: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kills: Option<(u32, u32, u32, u32)>,
 }
 
 fn which_plan(which: &Option<String>) -> bool {
@@ -61,11 +65,32 @@ fn step_to_json(db: &arena_engine::CardDb, state: &State, step: JobStep) -> Resu
     step_to_json_rest(db, state, step, &[])
 }
 
+type CandsKills = (Option<serde_json::Value>, Option<(u32, u32, u32, u32)>);
+
+fn explain_cands_kills(rec: Option<&arena_engine::ExplainRecord>) -> CandsKills {
+    let Some(pe) = rec.and_then(|r| r.plans.as_ref()) else {
+        return (None, None);
+    };
+    let cands = serde_json::to_value(&pe.candidates).ok();
+    let kills = pe.rounds.as_ref().and_then(|r| r.kills);
+    (cands, kills)
+}
+
 fn step_to_json_rest(
     db: &arena_engine::CardDb,
     state: &State,
     step: JobStep,
     rest: &[(u64, arena_engine::Action)],
+) -> Result<String, String> {
+    step_to_json_rest_explain(db, state, step, rest, None)
+}
+
+fn step_to_json_rest_explain(
+    db: &arena_engine::CardDb,
+    state: &State,
+    step: JobStep,
+    rest: &[(u64, arena_engine::Action)],
+    rec: Option<&arena_engine::ExplainRecord>,
 ) -> Result<String, String> {
     let legal = legal_actions(db, state);
     match step {
@@ -79,6 +104,7 @@ fn step_to_json_rest(
             let engine_action = serde_json::from_str(&encode_engine_action(&legal[idx])?)
                 .map_err(|e: serde_json::Error| e.to_string())?;
             let value = value.map(serde_json::Value::from);
+            let (candidates, kills) = explain_cands_kills(rec);
             serde_json::to_string(&StepJson {
                 step: "done",
                 roll: None,
@@ -106,6 +132,8 @@ fn step_to_json_rest(
                             .collect(),
                     )
                 },
+                candidates,
+                kills,
             })
             .map_err(|e| e.to_string())
         }
@@ -121,6 +149,8 @@ fn step_to_json_rest(
             plans: None,
             tasks: None,
             rest: None,
+            candidates: None,
+            kills: None,
         })
         .map_err(|e| e.to_string()),
         JobStep::AwaitRoll => serde_json::to_string(&StepJson {
@@ -135,6 +165,8 @@ fn step_to_json_rest(
             plans: None,
             tasks: None,
             rest: None,
+            candidates: None,
+            kills: None,
         })
         .map_err(|e| e.to_string()),
         JobStep::Worlds { budgets } => serde_json::to_string(&StepJson {
@@ -149,6 +181,8 @@ fn step_to_json_rest(
             plans: None,
             tasks: None,
             rest: None,
+            candidates: None,
+            kills: None,
         })
         .map_err(|e| e.to_string()),
         JobStep::Tasks {
@@ -181,6 +215,8 @@ fn step_to_json_rest(
                 plans: Some(plans_json),
                 tasks: Some(tasks_json),
                 rest: None,
+                candidates: None,
+                kills: None,
             })
             .map_err(|e| e.to_string())
         }
@@ -230,10 +266,11 @@ impl Game {
                 Some(acts.map_err(JsValue::from)?)
             }
         };
-        let (job, step) = with_target_state(&self.inner, plan, slot, |st| {
+        let (mut job, step) = with_target_state(&self.inner, plan, slot, |st| {
             H0Job::start_skip_carried(db, st, &policy, seed, skip, carried.clone())
         })
         .map_err(JsValue::from)?;
+        job.arm_explain();
         *self.inner.job_slot(plan, slot) = Some(job);
         with_target_state(&self.inner, plan, slot, |st| {
             step_to_json(self.inner.db(), st, step)
@@ -359,7 +396,7 @@ impl Game {
         let worlds: Vec<WorldOutcome> =
             serde_json::from_str(&outcomes_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let db = self.inner.db();
-        let (step, rest) = {
+        let (step, rest, rec) = {
             let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
                 .as_mut()
@@ -370,14 +407,17 @@ impl Game {
             } else {
                 Vec::new()
             };
-            (step, rest)
+            let rec = matches!(step, JobStep::Done { .. })
+                .then(|| job.take_explain())
+                .flatten();
+            (step, rest, rec)
         };
         let keep = matches!(step, JobStep::Tasks { .. });
         if !keep {
             *self.inner.job_slot(plan, slot) = None;
         }
         with_target_state(&self.inner, plan, slot, |st| {
-            step_to_json_rest(self.inner.db(), st, step, &rest)
+            step_to_json_rest_explain(self.inner.db(), st, step, &rest, rec.as_ref())
         })
         .map_err(JsValue::from)
     }
@@ -394,7 +434,7 @@ impl Game {
         let values: Vec<f32> =
             serde_json::from_str(&values_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let db = self.inner.db();
-        let (step, rest) = {
+        let (step, rest, rec) = {
             let mut guard = self.inner.job_slot(plan, slot);
             let job = guard
                 .as_mut()
@@ -407,14 +447,17 @@ impl Game {
             } else {
                 Vec::new()
             };
-            (step, rest)
+            let rec = matches!(step, JobStep::Done { .. })
+                .then(|| job.take_explain())
+                .flatten();
+            (step, rest, rec)
         };
         let keep = matches!(step, JobStep::Tasks { .. });
         if !keep {
             *self.inner.job_slot(plan, slot) = None;
         }
         with_target_state(&self.inner, plan, slot, |st| {
-            step_to_json_rest(self.inner.db(), st, step, &rest)
+            step_to_json_rest_explain(self.inner.db(), st, step, &rest, rec.as_ref())
         })
         .map_err(JsValue::from)
     }
@@ -480,10 +523,19 @@ impl Game {
         if legal.is_empty() {
             return Err(JsValue::from_str("no legal actions"));
         }
-        let mut boxed = by_name(&policy, seed)
-            .ok_or_else(|| JsValue::from_str(&format!("unknown policy {policy}")))?;
         let mut rng = policy_rng(seed);
-        let idx = boxed.choose(db, self.inner.state(), &legal, &mut rng);
+        let (idx, value, rec) = if let Ok(mut h) = parse_h0_policy(&policy) {
+            h.arm_explain();
+            let idx = Policy::choose(&mut h, db, self.inner.state(), &legal, &mut rng);
+            let value = h.last_value();
+            let rec = h.take_explain();
+            (idx, value, rec)
+        } else {
+            let mut boxed = by_name(&policy, seed)
+                .ok_or_else(|| JsValue::from_str(&format!("unknown policy {policy}")))?;
+            let idx = boxed.choose(db, self.inner.state(), &legal, &mut rng);
+            (idx, boxed.last_value(), None)
+        };
         if idx >= legal.len() {
             return Err(JsValue::from_str(&format!(
                 "policy {policy} chose {idx} past legal_len={}",
@@ -492,11 +544,16 @@ impl Game {
         }
         let action = serde_json::to_value(to_neutral(self.inner.state(), &legal[idx]))
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let value = boxed
-            .last_value()
+        let value = value
             .map(serde_json::Value::from)
             .unwrap_or(serde_json::Value::Null);
-        serde_json::to_string(&serde_json::json!({ "action": action, "value": value }))
-            .map_err(|e| JsValue::from_str(&e.to_string()))
+        let (candidates, kills) = explain_cands_kills(rec.as_ref());
+        serde_json::to_string(&serde_json::json!({
+            "action": action,
+            "value": value,
+            "candidates": candidates,
+            "kills": kills,
+        }))
+        .map_err(|e| JsValue::from_str(&e.to_string()))
     }
 }

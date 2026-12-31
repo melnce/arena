@@ -38,6 +38,8 @@ export type CatalogEntry = {
   banner: string;
   evoCard: string;
   evoBanner: string;
+  /** Other cards it brings or names, as on its official page. */
+  related: string[];
 };
 
 export type CrestText = {
@@ -291,11 +293,14 @@ export type SessionConfig = {
   deckAId: string;
   deckBId: string;
   first: First;
-  mode: Mode;
+  /** `replay`: a match against the bot that is over. Its steps are only looked at. */
+  mode: Mode | "replay";
   humanSide: PlayerId;
   hideBotHand: boolean;
   policyA: string;
   policyB: string;
   /** E47 recording switch; see `PositionLog.boundaryDeaths`. */
   boundaryDeaths?: "rulebook" | "as_recorded";
+  /** Another line tried out from a match that is over. It is no game of its own for the game record. */
+  unrecorded?: boolean;
 };

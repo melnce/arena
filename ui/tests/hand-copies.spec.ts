@@ -18,7 +18,7 @@ type Full = {
 };
 
 async function start(page: Page, cards: Record<string, number>) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   await page.evaluate((deck) => {
     window.__arena!.loadLog({

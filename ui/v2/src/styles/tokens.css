@@ -1,0 +1,101 @@
+/* Sizes: the table is laid out on a 160 × 90 grid that scales with the window. */
+:root {
+  --w: 0.625vw;
+  --v: 1.1111dvh;
+  --u: min(var(--w), var(--v));
+
+  --side: calc(25 * var(--u));
+  --piece-h: min(calc(19.6 * var(--v)), calc(23.5 * var(--w)));
+  --piece-w: calc(var(--piece-h) / 1.22);
+  --card-h: min(calc(20.5 * var(--v)), calc(23 * var(--w)));
+  --card-w: calc(var(--card-h) * 0.7715);
+
+  --text-s: max(12px, calc(1.35 * var(--u)));
+  --text-m: max(13.5px, calc(1.6 * var(--u)));
+  --text-l: max(16px, calc(2.2 * var(--u)));
+  --text-xl: max(22px, calc(3.6 * var(--u)));
+
+  /* Stone, bone, brass. */
+  --stone-0: #191d22;
+  --stone-1: #22272e;
+  --stone-2: #2d343d;
+  --stone-3: #3c4550;
+  --stone-4: #5b6673;
+  --bone: #f4eddd;
+  --bone-2: #cfc8b8;
+  --bone-3: #9d9a90;
+  --brass: #c7a25a;
+  --brass-bright: #f3d391;
+  --brass-deep: #75592b;
+
+  /* What the numbers are. */
+  --cost: #26834a;
+  --attack: #2b62bd;
+  --defense: #b32f3b;
+  --evolve: #e9ae33;
+  --super: #9a6bf5;
+  --bonus: #ef8a32;
+
+  /* What you can do. */
+  --go: #4df09b;
+  --special: #ffd53d;
+  --up: #9dff9f;
+  --down: #ffb35f;
+
+  --title: "Grenze", Georgia, serif;
+  --text: "Alegreya Sans", "Segoe UI", sans-serif;
+
+  --panel: rgb(28 33 39 / 0.94);
+  --edge: rgb(243 211 145 / 0.28);
+  --shadow: 0 calc(0.5 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 0.45);
+}
+
+/* Open hands need room for a second row of cards. */
+[data-hands="open"] {
+  --piece-h: min(calc(16.6 * var(--v)), calc(22 * var(--w)));
+  --piece-w: calc(var(--piece-h) / 1.22);
+  --card-h: min(calc(16.4 * var(--v)), calc(21 * var(--w)));
+  --card-w: calc(var(--card-h) * 0.7715);
+}
+
+/* Glass colours per craft: main, light, deep. */
+[data-craft] {
+  --glass: #a7b2bf;
+  --glass-light: #dfe5ea;
+  --glass-deep: #4c5662;
+}
+[data-craft="forestcraft"] {
+  --glass: #3fb573;
+  --glass-light: #c3de6d;
+  --glass-deep: #17624a;
+}
+[data-craft="swordcraft"] {
+  --glass: #e0a031;
+  --glass-light: #f6dc92;
+  --glass-deep: #84431f;
+}
+[data-craft="runecraft"] {
+  --glass: #567ff2;
+  --glass-light: #ab93f8;
+  --glass-deep: #25378a;
+}
+[data-craft="dragoncraft"] {
+  --glass: #e9683a;
+  --glass-light: #f8bd63;
+  --glass-deep: #862a20;
+}
+[data-craft="abysscraft"] {
+  --glass: #cb3b72;
+  --glass-light: #a45ce8;
+  --glass-deep: #531344;
+}
+[data-craft="havencraft"] {
+  --glass: #cdb56f;
+  --glass-light: #9fd4ef;
+  --glass-deep: #857a50;
+}
+[data-craft="portalcraft"] {
+  --glass: #35c3cb;
+  --glass-light: #92e6c4;
+  --glass-deep: #175b6b;
+}

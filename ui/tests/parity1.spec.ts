@@ -12,7 +12,7 @@ import {
 } from "./helpers.ts";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -512,7 +512,7 @@ test("#23 keyword swap-2 on Bane+Drain; Ongoing asset present", async ({ page })
   const icons = stack.locator(".keyword-icon");
   await expect(icons).toHaveCount(2);
   const ongoingOk = await page.evaluate(async () => {
-    const r = await fetch(new URL("images/icon_ongoing.png", document.baseURI).href);
+    const r = await fetch(new URL("/images/icon_ongoing.png", document.baseURI).href);
     return r.ok;
   });
   expect(ongoingOk).toBeTruthy();

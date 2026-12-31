@@ -27,7 +27,7 @@ function readPcPolicies(): { strong: string; max: string; cheat: string } {
 const PC = readPcPolicies();
 
 async function boot(page: Page, query = "") {
-  await page.goto(`/${query ? `?${query}` : ""}`);
+  await page.goto(`/old/${query ? `?${query}` : ""}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -261,6 +261,7 @@ test("full strength label follows nodes= in the spec string", () => {
   const spec = "h0:nodes=48000,horizon=2";
   expect(fullStrengthPolicyLabel(spec, false)).toBe("Full strength — 48 000 nodes");
   expect(fullStrengthPolicyLabel("h0:horizon=2", false)).toBe("Full strength");
+  expect(policyOptionLabel(PC.strong, PC.strong, PC.max, PC.cheat)).toBe("Full strength");
 });
 
 test("local server override hint when mocked server is up", async ({ page }) => {

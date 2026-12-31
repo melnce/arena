@@ -47,6 +47,10 @@ jobs:
   # h0_hbcheck ~3m30s release tests (cloud-agent 2026-10-02); timeout 15 like h0_tkroll
   # h0_threads ~7m58s release --include-ignored (cloud-agent 2026-10-11, PR #133)
   # h0_job release identity ~19.4m wall (1165s, 2026-10-15 cloud-agent, with the served oopen/onext specs); ×1.7 + build ≈ 38m on a slow runner → timeout 45
+  # h0_screen ~208s release one core (brief X51 screening Full); timeout 20
+  # h0_draw_first ~50s release one core (brief X52 drawfirst); timeout 20 like h0_screen
+  # h0_finish ~105s release one core (brief X54 finbot); timeout 20 like h0_screen
+  # h0_mull_deals ~60s release one core (brief X57 mulldeals); timeout 20 like h0_screen
   # h0_block_deal ~0.2s release tests (cloud-agent 2026-10-13); timeout 15 like h0_tkill
   # h0_hbk ~29–32m release tests (GitHub slow runs 38458242737, 38520393021); ×1.7 + build ≈ 46m on a slow runner → timeout 60
   # h0_okill ~11m release tests (GitHub slow runs 38458242737, 38520393021); timeout 25 like h0_pess
@@ -234,6 +238,61 @@ jobs:
             filter: ""
             ignored: true
             timeout: 25
+          - suite: h0_serve_v108
+            test: h0_serve_v108
+            filter: ""
+            ignored: true
+            timeout: 90
+          - suite: h0_serve_v110
+            test: h0_serve_v110
+            filter: ""
+            ignored: true
+            timeout: 90
+          - suite: h0_serve_v112
+            test: h0_serve_v112
+            filter: ""
+            ignored: true
+            timeout: 90
+          - suite: h0_serve_v113
+            test: h0_serve_v113
+            filter: ""
+            ignored: true
+            timeout: 90
+          - suite: h0_screen
+            test: h0_screen
+            filter: ""
+            ignored: true
+            timeout: 20
+          - suite: h0_draw_first
+            test: h0_draw_first
+            filter: the_draw_comes_as_early_as_it_goes
+            ignored: true
+            timeout: 20
+          - suite: h0_finish
+            test: h0_finish
+            filter: ""
+            ignored: true
+            timeout: 20
+          - suite: h0_mull_deals
+            test: h0_mull_deals
+            filter: ""
+            ignored: true
+            timeout: 20
+          - suite: h0_serve_strong
+            test: h0_rounds
+            filter: served_strong_threads_job_agree
+            ignored: true
+            timeout: 90
+          - suite: h0_plan_lines
+            test: h0_plan_lines
+            filter: ""
+            ignored: true
+            timeout: 90
+          - suite: h0_serve_roundline
+            test: h0_rounds
+            filter: served_strong_roundline_threads_job_pool_agree
+            ignored: true
+            timeout: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -257,7 +316,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ matrix.ignored }}" = "true" ]; then
-            cargo test --release --test ${{ matrix.test }} -- --include-ignored --nocapture
+            if [ -n "${{ matrix.filter }}" ]; then
+              cargo test --release --test ${{ matrix.test }} ${{ matrix.filter }} -- --include-ignored --nocapture
+            else
+              cargo test --release --test ${{ matrix.test }} -- --include-ignored --nocapture
+            fi
           elif [ -n "${{ matrix.filter }}" ]; then
             cargo test --release --test ${{ matrix.test }} ${{ matrix.filter }} -- --nocapture
           else
@@ -324,7 +387,15 @@ jobs:
             "h0_turn_worlds": 15,
             "lethal": 15,
             "h0_exact_games": 45,
-            "h0_zb_equiv": 25
+            "h0_zb_equiv": 25,
+            "h0_plan_lines": 90,
+            "h0_serve_roundline": 90,
+            "h0_serve_v112": 90,
+            "h0_serve_v113": 90,
+            "h0_screen": 20,
+            "h0_draw_first": 20,
+            "h0_finish": 20,
+            "h0_mull_deals": 20
           }'
 
           failed_jobs=""
@@ -437,7 +508,15 @@ jobs:
             "h0_turn_worlds": 15,
             "lethal": 15,
             "h0_exact_games": 45,
-            "h0_zb_equiv": 25
+            "h0_zb_equiv": 25,
+            "h0_plan_lines": 90,
+            "h0_serve_roundline": 90,
+            "h0_serve_v112": 90,
+            "h0_serve_v113": 90,
+            "h0_screen": 20,
+            "h0_draw_first": 20,
+            "h0_finish": 20,
+            "h0_mull_deals": 20
           }'
 
           failed_jobs=""

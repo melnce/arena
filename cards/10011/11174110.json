@@ -1,0 +1,96 @@
+{
+  "id": "11174110",
+  "name": "Orchis & Zwei, Wintry Hearts",
+  "kind": "follower",
+  "class": "portalcraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 9,
+  "attack": 5,
+  "defense": 5,
+  "text": "Fanfare: Gain Crest: Orchis & Zwei, Wintry Hearts. Summon a Lloyd and Victoria.\n\nSuper-Evolve: Add an Enhanced Puppet and Puppet to your hand and give them Bane.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Gain Crest: Orchis & Zwei, Wintry Hearts. Summon a Lloyd and Victoria.",
+      "effects": [
+        {
+          "printed": "Gain Crest: Orchis & Zwei, Wintry Hearts.",
+          "op": "crest",
+          "gain": "crest:11174110",
+          "player": "self"
+        },
+        {
+          "printed": "Summon a Lloyd and Victoria.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90074120"
+              },
+              "count": 1
+            },
+            {
+              "op": "summon",
+              "card": {
+                "named": "90074130"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Add an Enhanced Puppet and Puppet to your hand and give them Bane.",
+      "effects": [
+        {
+          "printed": "Add an Enhanced Puppet and Puppet to your hand and give them Bane.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "addToHand",
+              "card": {
+                "named": "90071120"
+              },
+              "count": 1,
+              "as": "e"
+            },
+            {
+              "op": "addToHand",
+              "card": {
+                "named": "90071110"
+              },
+              "count": 1,
+              "as": "p"
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "bound",
+                "ref": "e"
+              },
+              "traits": {
+                "bane": true
+              }
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "bound",
+                "ref": "p"
+              },
+              "traits": {
+                "bane": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

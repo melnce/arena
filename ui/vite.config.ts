@@ -77,12 +77,22 @@ export default defineConfig({
   base,
   plugins: [catalogPlugin(), servePolicyPlugin()],
   assetsInclude: ["**/*.wasm"],
+  esbuild: { jsx: "automatic", jsxImportSource: "preact" },
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(here, "index.html"),
+        old: path.resolve(here, "old/index.html"),
+      },
+    },
+  },
   worker: {
     format: "es",
   },
   server: {
     port: 5173,
     host: "127.0.0.1",
+    fs: { allow: [here, path.resolve(here, "../cards/official")] },
   },
   preview: {
     port: 4173,

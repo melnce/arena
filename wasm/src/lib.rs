@@ -5,6 +5,15 @@
 
 use wasm_bindgen::prelude::*;
 
+#[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
+compile_error!("fastalloc requires a single-threaded WASM build (no target_feature = \"atomics\")");
+
+#[cfg(any(target_arch = "wasm32", test))]
+mod fastalloc;
+#[cfg(target_arch = "wasm32")]
+#[global_allocator]
+static ALLOC: fastalloc::FastAlloc = fastalloc::FastAlloc::new();
+
 mod bestof;
 mod bundle;
 mod inner;
@@ -118,6 +127,60 @@ impl Game {
         self.inner.bot_action(&policy, seed).map_err(JsValue::from)
     }
 
+    /// Value-net evaluation from a JSON model (current position, acting seat).
+    #[wasm_bindgen(js_name = valueFromJson)]
+    pub fn value_from_json(&self, model_json: String) -> Result<f32, JsValue> {
+        self.inner
+            .value_from_json(&model_json)
+            .map_err(JsValue::from)
+    }
+
+    /// Policy-network logits from a JSON model (one number per engine legal).
+    #[wasm_bindgen(js_name = policyLogitsFromJson)]
+    pub fn policy_logits_from_json(
+        &self,
+        model_json: String,
+        last: u32,
+    ) -> Result<Vec<f32>, JsValue> {
+        self.inner
+            .policy_logits(&model_json, last)
+            .map_err(JsValue::from)
+    }
+
+    /// `pnet=` choose with a JSON model. Same seed as native `H0::choose`.
+    #[wasm_bindgen(js_name = pnetChoose)]
+    pub fn pnet_choose(
+        &self,
+        model_json: String,
+        pk: u32,
+        seed: JsValue,
+    ) -> Result<String, JsValue> {
+        let seed = seed_from_js(&seed)?;
+        self.inner
+            .pnet_choose(&model_json, pk, seed)
+            .map_err(JsValue::from)
+    }
+
+    /// Inject a JSON model into an h0 spec (no `pnet=` file). Returns `{action, value}`.
+    /// Extra keys stay off the spec so parse does not demand a nested `pnet=` path.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = pnetInjectChoose)]
+    pub fn pnet_inject_choose(
+        &self,
+        model_json: String,
+        spec: String,
+        seed: JsValue,
+        pk: u32,
+        planpol: u32,
+        planpoln: u32,
+        planpolk: u32,
+    ) -> Result<String, JsValue> {
+        let seed = seed_from_js(&seed)?;
+        self.inner
+            .pnet_inject_choose(&model_json, &spec, seed, pk, planpol, planpoln, planpolk)
+            .map_err(JsValue::from)
+    }
+
     /// `HandCardInfo[]` JSON for `player` (`"a"` / `"b"`).
     #[wasm_bindgen(js_name = handInfo)]
     pub fn hand_info(&self, player: String) -> Result<String, JsValue> {
@@ -188,6 +251,23 @@ pub fn bundle_info() -> String {
 #[wasm_bindgen]
 pub fn version() -> String {
     crate::bundle::version().to_string()
+}
+
+/// Seeded tiny policy model (`h=16,e=8,m=12,a=10,o=6`) for tests.
+#[wasm_bindgen(js_name = randomPolicyJson)]
+pub fn random_policy_json_tiny(seed: u32) -> String {
+    arena_engine::random_policy_json(u64::from(seed), 16, 8, 12, 10, 6, 32, 4)
+}
+
+/// Seeded residual encoding-3 model (`hidden`, `n_zones`, `emb_dim`) for stack tests.
+#[wasm_bindgen(js_name = randomResidualJson)]
+pub fn random_residual_json_wasm(seed: u32, hidden: u32, n_zones: u32, emb_dim: u32) -> String {
+    arena_engine::random_residual_json(
+        u64::from(seed),
+        hidden as usize,
+        n_zones as usize,
+        emb_dim as usize,
+    )
 }
 
 /// simd128 vs scalar of `accumulate` (hidden 7/8/32/64/65, lists of 0/1/300).

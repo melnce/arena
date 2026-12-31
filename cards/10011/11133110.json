@@ -1,0 +1,57 @@
+{
+  "id": "11133110",
+  "name": "Melvie, Starry Princess",
+  "kind": "follower",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 1,
+  "text": "Last Words: Gain an earth sigil.\n\nSuper-Evolve: Earth Rite (2) - Draw 2 cards. Restore 2 defense to your leader.",
+  "attack": 1,
+  "defense": 1,
+  "abilities": [
+    {
+      "on": "lastWords",
+      "printed": "Last Words: Gain an earth sigil.",
+      "effects": [
+        {
+          "printed": "Gain an earth sigil.",
+          "op": "counter",
+          "key": "earth",
+          "how": "add",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Earth Rite (2) - Draw 2 cards. Restore 2 defense to your leader.",
+      "effects": [
+        {
+          "printed": "Earth Rite (2) - Draw 2 cards. Restore 2 defense to your leader.",
+          "op": "pay",
+          "resource": "earth",
+          "amount": 2,
+          "effects": [
+            {
+              "op": "draw",
+              "count": 2
+            },
+            {
+              "op": "restore",
+              "select": {
+                "pick": "all",
+                "side": "ally",
+                "zone": "leader",
+                "kind": "leader"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

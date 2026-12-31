@@ -8,7 +8,7 @@ const FANFARE_LAST_WORDS = "10641110";
 const FILLER = "10622310";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -116,7 +116,7 @@ test("sweep: every Super-Evolve catalog card stays one keyword line", async ({ p
   expect(
     cards.length,
     "Super-Evolve: Reduce their costs by 1. Super-Evolve: Select an allied Golem follower on the field and give it Storm.",
-  ).toBe(72);
+  ).toBe(79);
 
   const tip = page.locator("#cardTooltip");
   for (const row of cards) {

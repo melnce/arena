@@ -3,8 +3,8 @@
 
 use arena_engine::card::TriggerTag;
 use arena_engine::{
-    builtin_order_v59, builtin_own_v2, builtin_value_v107, encode_version, vocab, EncodingVersion,
-    PlayerId, ValueNet,
+    builtin_order_v59, builtin_own_v2, builtin_own_v3, builtin_value_v107, builtin_value_v108,
+    encode_version, vocab, EncodingVersion, PlayerId, ValueNet,
 };
 
 mod common;
@@ -45,6 +45,8 @@ fn babelon_sequence_index_is_ignored_by_shipped_nets() {
     let nets = [
         ("h0-value-v107", builtin_value_v107()),
         ("h0-own-v2", builtin_own_v2()),
+        ("h0-value-v108", builtin_value_v108()),
+        ("h0-own-v3", builtin_own_v3()),
         ("h0-order-v59", builtin_order_v59()),
     ];
     for (name, net) in nets {
@@ -69,6 +71,8 @@ fn tia_once_used_is_ignored_by_shipped_nets() {
     let nets = [
         ("h0-value-v107", builtin_value_v107()),
         ("h0-own-v2", builtin_own_v2()),
+        ("h0-value-v108", builtin_value_v108()),
+        ("h0-own-v3", builtin_own_v3()),
         ("h0-order-v59", builtin_order_v59()),
     ];
     for (name, net) in nets {

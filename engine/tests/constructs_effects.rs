@@ -377,12 +377,15 @@ fn construct_op_counter() {
 
 #[test]
 fn construct_op_pay() {
-    // no-op engine: 5 damage lands; the play-corpse's 1 shadow is enough
+    // no-op engine: 5 damage lands without the 2 shadows
     let (db, mut st) = db_st();
     st.player_mut(PlayerId::A).shadows = 1;
     cast(&db, &mut st, "89200270");
+    assert_eq!(b_hp(&st), 20, "a spell does not count its own shadow (E56)");
+    st.player_mut(PlayerId::A).shadows = 2;
+    cast(&db, &mut st, "89200270");
     assert_eq!(b_hp(&st), 15);
-    assert_eq!(st.player(PlayerId::A).shadows, 0);
+    assert_eq!(st.player(PlayerId::A).shadows, 1, "2 and its own, less 2");
 }
 
 #[test]
@@ -627,6 +630,22 @@ fn construct_op_draw_player_opponent() {
 }
 
 #[test]
+fn construct_op_draw_orderBy() {
+    // no-op engine: draws the first follower, ignoring current cost
+    let (db, mut st) = db_st();
+    st.player_mut(PlayerId::A).deck.clear();
+    put_deck(&db, &mut st, PlayerId::A, "88001110");
+    put_deck(&db, &mut st, PlayerId::A, "89500011");
+    st.player_mut(PlayerId::A).hand.clear();
+    cast(&db, &mut st, "89201470");
+    assert!(
+        hand_has(&st, PlayerId::A, "89500011"),
+        "draw the highest current cost"
+    );
+    assert!(!hand_has(&st, PlayerId::A, "88001110"));
+}
+
+#[test]
 fn construct_op_ep_action_gain() {
     // no-op engine: ep unchanged. Gain 3 from 0 stops at the maximum of 2.
     let (db, mut st) = db_st();
@@ -688,15 +707,19 @@ fn pay_unaffordable(id: &str, prep: fn(&mut arena_engine::State)) {
 
 #[test]
 fn construct_op_pay_resource_shadows() {
-    // no-op engine: 5 damage lands with 0 shadows
+    // no-op engine: 5 damage lands with 1 shadow
     let (db, mut st) = db_st();
-    st.player_mut(PlayerId::A).shadows = 0;
-    cast(&db, &mut st, "89200530");
-    assert_eq!(b_hp(&st), 20, "corpse shadow 1 < pay 2");
     st.player_mut(PlayerId::A).shadows = 1;
     cast(&db, &mut st, "89200530");
+    assert_eq!(
+        b_hp(&st),
+        20,
+        "1 < pay 2: a spell does not count its own shadow (E56)"
+    );
+    st.player_mut(PlayerId::A).shadows = 2;
+    cast(&db, &mut st, "89200530");
     assert_eq!(b_hp(&st), 15);
-    assert_eq!(st.player(PlayerId::A).shadows, 0);
+    assert_eq!(st.player(PlayerId::A).shadows, 1, "2 and its own, less 2");
 }
 
 #[test]
@@ -858,6 +881,18 @@ fn construct_op_summon_controller_opponent() {
     cast(&db, &mut st, "89200640");
     assert!(field_has(&st, PlayerId::B, "88001110"));
     assert!(!field_has(&st, PlayerId::A, "88001110"));
+}
+
+#[test]
+fn construct_op_summon_crystallize() {
+    // no-op engine: the follower enters as a follower (4/5), not the Crystallize amulet
+    let (db, mut st) = db_st();
+    cast(&db, &mut st, "89201480");
+    let f = first_field(&st, PlayerId::A);
+    assert_eq!(f.card.as_str(), "10661110");
+    assert_eq!(f.kind, CardKind::Amulet, "summon the Crystallize form");
+    assert_eq!(f.cost, 2);
+    assert_ne!(f.attack, 4, "negative: not the follower body");
 }
 
 #[test]
@@ -1232,6 +1267,29 @@ fn construct_op_if_else() {
 fn construct_op_sequence_steps() {
     // no-op engine: both turns deal the same (or 0)
     construct_op_sequence();
+}
+
+#[test]
+fn construct_op_sequence_wrap() {
+    // wrap omitted (Babelon / 89200380) repeats step 0 after the last step.
+    // wrap: false (Gabriel / 89201490) does nothing after the last step.
+    // 89201460 is already `op_pay_resource_clues`.
+    let (db, mut st) = db_st();
+    st.player_mut(PlayerId::A).hand.clear();
+    give_pp(&mut st, PlayerId::A, 10, 10);
+    play_id(&db, &mut st, PlayerId::A, "89201490");
+    end_turn(&db, &mut st);
+    assert_eq!(b_hp(&st), 19, "step 0 deals 1");
+    end_turn(&db, &mut st);
+    end_turn(&db, &mut st);
+    assert_eq!(b_hp(&st), 16, "step 1 deals 3");
+    end_turn(&db, &mut st);
+    end_turn(&db, &mut st);
+    assert_eq!(
+        b_hp(&st),
+        16,
+        "wrap:false does not repeat after the last step"
+    );
 }
 
 #[test]

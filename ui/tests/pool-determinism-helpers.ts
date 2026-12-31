@@ -8,6 +8,17 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
 export { stripPlanFollowKeys };
 
+/** Served string plus `planadapt=2` immediately before `planfirst=1`. */
+export function withPlanadapt2(spec: string): string {
+  if (!spec.includes("planfirst=1")) {
+    throw new Error(`withPlanadapt2 needs planfirst=1: ${spec}`);
+  }
+  if (spec.includes("planadapt=")) {
+    throw new Error(`withPlanadapt2 on a spec that already has planadapt: ${spec}`);
+  }
+  return spec.replace("planfirst=1", "planadapt=2,planfirst=1");
+}
+
 export function readServeSpecs(): {
   max: string;
   maxNoBestof: string;
@@ -39,7 +50,7 @@ export type ReplayLog = {
 };
 
 export async function boot(page: Page, query: string) {
-  await page.goto(`/${query ? `?${query}` : ""}`);
+  await page.goto(`/old/${query ? `?${query}` : ""}`);
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   // Freeze the Max wall-clock guard so a 1-worker search is not cut over to Full.
   await page.evaluate(() => {

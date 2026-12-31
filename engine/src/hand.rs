@@ -16,6 +16,11 @@ const BUILTIN_JSON: &str = include_str!("../models/h0-hand-v1.json");
 pub const BUILTIN_HAND_NAME: &str = "h0-hand-v1";
 static BUILTIN: OnceLock<Arc<HandTable>> = OnceLock::new();
 
+const BUILTIN_V2_JSON: &str = include_str!("../models/h0-hand-v2.json");
+/// Committed name of the v2 hand table (`engine/models/h0-hand-v2.json`).
+pub const BUILTIN_HAND_V2_NAME: &str = "h0-hand-v2";
+static BUILTIN_V2: OnceLock<Arc<HandTable>> = OnceLock::new();
+
 /// Test-only knobs that make a correct table fail the statistical gates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct HandOpts {
@@ -96,6 +101,11 @@ impl HandTable {
         self.cards.len()
     }
 
+    /// True when `card` has its own log-weight row (not the cost fallback).
+    pub fn has_card(&self, card: CardId) -> bool {
+        self.cards.contains_key(&card)
+    }
+
     /// Log weight of `card` at play-point column `col` (0..9).
     pub fn log_weight(&self, card: CardId, base_cost: i32, col: usize) -> f64 {
         let col = col.min(9);
@@ -126,12 +136,25 @@ pub fn builtin_hand() -> Arc<HandTable> {
         .clone()
 }
 
-/// Resolve `hand=` : the built-in name is matched before a path.
+/// The built-in `h0-hand-v2` table, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_hand_v2() -> Arc<HandTable> {
+    BUILTIN_V2
+        .get_or_init(|| {
+            Arc::new(
+                HandTable::from_json_named(BUILTIN_HAND_V2_NAME, BUILTIN_V2_JSON)
+                    .expect("built-in h0-hand-v2 parses"),
+            )
+        })
+        .clone()
+}
+
+/// Resolve `hand=` : a built-in name is matched before a path.
 pub fn load_hand(name_or_path: &str) -> Result<Arc<HandTable>, String> {
-    if name_or_path == BUILTIN_HAND_NAME {
-        Ok(builtin_hand())
-    } else {
-        HandTable::load(name_or_path)
+    match name_or_path {
+        BUILTIN_HAND_NAME => Ok(builtin_hand()),
+        BUILTIN_HAND_V2_NAME => Ok(builtin_hand_v2()),
+        _ => HandTable::load(name_or_path),
     }
 }
 

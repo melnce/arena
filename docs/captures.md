@@ -24,7 +24,7 @@ git fetch origin captures
 git checkout captures -- captures/
 ```
 
-Captures made before the 2026-12-24 turn-boundary death fix (E47) and the rules review of the same day (E48 to E54) replay with `Game(..., boundary_deaths="as_recorded")`, or with `crest_order="as_recorded"` which implies that order. The wasm constructor takes the same optional fifth argument (`boundaryDeaths`); a replay-log may set `boundaryDeaths: "as_recorded"` so the browser session and bot workers stay on the recorded order.
+Captures made before the 2026-12-24 turn-boundary death fix (E47) and the rules review of the same day (E48 to E54) replay with `Game(..., boundary_deaths="as_recorded")`, or with `crest_order="as_recorded"` which implies that order. That switch also keeps the pre-E55 "oldest copy drawn" rule and the two rules from before E56 (27 December 2026). Captures from 24 to 27 December replay under today's rules; one in which Hark to the Night Song was played with exactly five shadows, or in which Ruflet or Tia evolved, comes out differently from there on. The wasm constructor takes the same optional fifth argument (`boundaryDeaths`); a replay-log may set `boundaryDeaths: "as_recorded"` so the browser session and bot workers stay on the recorded order.
 
 ## Capture JSON (v1)
 
@@ -33,7 +33,42 @@ Browser captures add `source: "browser"`, `session_id`, `bot_meta` (per bot ply:
 `device`. Bot steps may carry `bot_value` on the action object when the server
 returned a root value. Other fields align with the local server: `policy`,
 `strong` (the UI build’s `__SERVED_STRONG__`), `engine`, `humanSide`, `winner`,
-`final`, timestamps, and the action log.
+`final`, timestamps, and the action log. Since 28 December 2026 there are also `deckAId` and `deckBId`, the ids of
+the lists in the deck menu, and `patch`, the day of the balance patch whose cards it was played with
+(`cards/official/patches.json`). Matches from before that go by `created` and by `here` in that file, when the arena
+got the patch.
+
+The device keeps the latest 3,000 matches. They are also the match history of the client (`docs/ui-v2.md`). A line
+that is tried out or watched from a match of the history is not a match and is not recorded.
+
+## The review of a match
+
+In the new client (`/`) every match is reviewed by itself when it is over (`docs/ui-v2.md`, "The review"). Until the end
+of December 2026 only those had a review for which "Review my turns" was pressed. When a review ends or is stopped, what
+it found goes up with the match again, in the same file, as `review`:
+
+| Field | Holds |
+|---|---|
+| `policy` | the bot the human is compared with; how both are judged: `docs/ui-v2.md`, "The review" |
+| `created` | when |
+| `total` | how many turns the human had |
+| `better` | the turns in which the human did better than the bot, as the review says on the screen (2 % or more); 0 is the opening hand |
+| `mulligan` | `at`, `cost`, and both swaps (`human`, `bot`; true = sent back), or null |
+| `turns[]` | the decisions, one or more of each turn: `turn`, `at` (where in `actions` it begins), `after` (the action of the same turn whose luck it follows, or null), `cost` (win chance lost to the bot's line however luck fell, negative when the human's was better, 0 when it is under 2 % or under two standard errors; since 31 December 2026 one `error` nearer to zero than the deals say), `error` (its standard error) from `deals` deals played to the end with each line, `missed_lethal` (true when the bot's line wins in this very turn whatever luck does and the human's turn did not; missing in reviews from before 30 December 2026), both lines to the end of the turn as actions (`human`, `bot`) and in words (`human_text`, `bot_text`), and the step of each whose luck ends this decision (`human_luck`, `bot_luck`, or null). In reviews from before 31 December 2026 the page shows the costs of `ui/public/rejudged.json` instead of these |
+
+The title of the commit says it too ("8 of 8 turns reviewed, better than the bot: turn 5 (+2 %), turn 7 (+18 %)"),
+so the turns that beat the bot are one command away:
+
+```bash
+git fetch origin captures && git log FETCH_HEAD --grep "better than the bot" --format="%cI %s"
+```
+
+The client reads `human_text` and `bot_text` as well: its list of costly turns is made of them (`lineInWords` in
+`ui/v2/src/model/log.ts`). Whoever changes how a move is said there has to keep the old words readable.
+
+A match that has not been reviewed has no `review`. In reviews from before 26 December 2026 (no `after` in `turns[]`) the
+cost of a turn still holds the luck it met. The review is only as good as its bot: play both lines on with a stronger
+one before drawing conclusions from one turn.
 
 ## Vercel function
 
@@ -46,7 +81,8 @@ would trigger a full Vercel deployment (wasm rebuild). GitHub Actions already
 deploy only from `main` and pull requests.
 
 Existing files are kept when the stored capture is `final` and the upload is
-partial, or when the same `final` flag applies and the stored log is longer.
+partial, or when the same `final` flag applies and the stored log is longer. With
+logs of the same length, the one whose review has looked at more decisions stays.
 
 Environment variables (Vercel project settings):
 
@@ -58,6 +94,12 @@ Environment variables (Vercel project settings):
 | `ARENA_CAPTURE_BRANCH` | Default `captures` |
 
 Missing key or token → `503`. Wrong key → `401`.
+
+`GET /api/capture` is the way back, with the same key. Alone it answers `{"names": ["2026-12/<game_id>-<session_id>", …]}`
+with every match on the branch (GitHub lists up to 1,000 files of a month). With `?name=…`, up to 25 times, it
+answers `{"matches": […]}`. When the match history is opened, the client asks for the names and then for the matches
+this device does not have, 20 at a time (`fetchOtherMatches` in `ui/src/captures.ts`). A match that is already there is
+not asked for again, so a review made on another device later does not come over.
 
 ## Putting the upload key on a device
 

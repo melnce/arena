@@ -1,0 +1,119 @@
+/* A match looked through again: the line between the fields is the match, with a piece for each turn, or one turn of it. */
+[data-replay] {
+  --bar: calc(0.55 * var(--u));
+  --digits: calc(0.7 * var(--text-m));
+  --below: calc(var(--bar) / 2 + 0.8 * var(--u) + var(--digits));
+  /* Attack and defense of the pieces above it hang into the line. A finger wants 30 px. */
+  --above: max(calc(var(--below) + 0.09 * var(--most, 0px)), calc(30px - var(--below)));
+  --line: calc(var(--above) + var(--below));
+  --lower: calc((var(--above) - var(--below)) / 2);
+}
+/* Where the rows fill the height, the pieces make room for it. */
+@media (min-aspect-ratio: 101/100) {
+  [data-replay] {
+    --most: min(calc(19.6 * var(--v)), calc(23.5 * var(--w)));
+    --rows: calc(var(--card-h) / 2 + 12.75 * var(--u));
+    --piece-h: min(var(--most), calc(45 * var(--v) - var(--rows) - var(--line) / 2));
+    --piece-w: calc(var(--piece-h) / 1.22);
+  }
+  [data-replay][data-hands="open"] {
+    --most: min(calc(16.6 * var(--v)), calc(22 * var(--w)));
+    --rows: calc(var(--card-h) + 10.65 * var(--u));
+  }
+}
+[data-replay] .seam {
+  width: 100%;
+  height: calc(var(--between, 0px) + var(--line));
+  display: grid;
+  align-items: end;
+}
+
+.turns {
+  height: var(--line);
+  display: flex;
+}
+.turn {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-m);
+  line-height: 0.7;
+  color: var(--bone-3);
+}
+.turn::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--above) - var(--bar) / 2) 1.5px auto;
+  height: var(--bar);
+  border-radius: var(--bar);
+  background: linear-gradient(90deg, var(--brass) var(--done), var(--stone-4) var(--done));
+}
+/* The box of a number is as high as its digits, which sit low in it. */
+.turn > * {
+  --off: calc(var(--bar) / 2 + 0.5 * var(--u));
+  position: absolute;
+  left: 50%;
+  translate: -50% -0.12em;
+}
+.turn[data-side="top"] > * {
+  bottom: calc(var(--below) + var(--off));
+}
+.turn[data-side="bottom"] > * {
+  top: calc(var(--above) + var(--off));
+}
+/* For one turn alone it is a sign for each move, all of them yours. Above it nothing needs room but the pieces. */
+[data-replay="turn"] {
+  --digits: calc(1.2 * var(--text-m));
+  --above: max(calc(var(--bar) / 2 + 0.09 * var(--most, 0px)), calc(30px - var(--below)));
+}
+[data-replay="turn"] .turn > * {
+  width: var(--digits);
+  height: var(--digits);
+  translate: -50% 0;
+}
+.sign {
+  overflow: visible;
+  fill: var(--evolve);
+  stroke: #fff2c9;
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.sign[data-kind="super"] {
+  fill: #7443dd;
+  stroke: #e4d6ff;
+}
+.extra-point {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  color: var(--bonus);
+}
+/* Marks that stick far out of their frame would lie on the numbers. */
+[data-replay] .field[data-side="bottom"] .piece-evolved {
+  top: 0;
+}
+[data-replay] .field[data-side="top"] .piece-counter {
+  bottom: 0;
+}
+.turn[aria-current] {
+  color: var(--brass-bright);
+}
+/* A review has found that it cost you much. */
+.turn[data-costly] {
+  --brass: var(--down);
+  color: var(--down);
+}
+
+/* Back and on belong together, and all four have to fit beside a hand. */
+[data-replay] .tools-row:first-child {
+  gap: 2px;
+}
+[data-replay] .tools-row:first-child .icon-button {
+  min-width: max(36px, calc(5 * var(--u)));
+}
+.icon-button[aria-pressed="true"] {
+  background: var(--stone-3);
+  color: var(--brass-bright);
+}

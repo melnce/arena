@@ -581,6 +581,7 @@ fn path_name(p: ChoosePath) -> &'static str {
         ChoosePath::HoldbackResample => "holdback_resample",
         ChoosePath::Search => "search",
         ChoosePath::Unscored => "unscored",
+        ChoosePath::Drawn => "drawn",
     }
 }
 
