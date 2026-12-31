@@ -8,7 +8,7 @@
 - [Dynames](11002110), [Gabriel](11104120), [Blade Puppeteer](10972120) and [Blink Step](10772310) go back.
 
 ## Plan
-- **Turns 1 to 4.** [Eudie](10874120), Theater, Puppets that trade. [Frozen Puppeteer](11172110) on turn 4.
+- **Turns 1 to 4.** [Eudie](10874120), [Theater](10072210), Puppets that trade. [Frozen Puppeteer](11172110) on turn 4.
 - **Turn 5** (4 going second). Alice with the evolution: the best enemy follower becomes a 1/1 snowman, and you get the crest.
 - **Turns 6 and 7.** Now evolve a Neutral follower every turn, it pays itself back and gives +1/+1 to all: [Rosso](11102110), [Feena](11103110), [Gabriel](11104120). Or [Aizeden](10974120) super-evolved.
 - **Turns 8 and 9.** Orchis & Zwei super-evolved, then [Enhanced Puppets](90071120) for 3 damage each and [Victoria](90074130) for 6.

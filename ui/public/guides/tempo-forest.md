@@ -8,7 +8,7 @@ A fast deck. It fills the field with small followers, makes them bigger and wins
 - [Setus & Maisha](10814110), [Nosche](11014110) and [Piercye](11114120) go back. So does [Magachiyo](10914110), unless the enemy fills the field early.
 
 ## Plan
-- **Turns 1 to 3.** Two bodies a turn. Mischief is 3/2 with Rush if two other 1-cost cards lie on your field. A [Divine Evidence](90001210) from Testimony counts.
+- **Turns 1 to 3.** Two bodies a turn. [Mischief](11012110) is 3/2 with Rush if two other 1-cost cards lie on your field. A [Divine Evidence](90001210) from [Testimony](11012310) counts.
 - **Turn 4.** Going first, [Tia](10814120) for 4: +1/+1 for everyone, and an [Eve](90014110) (3/3, Storm, Ward) comes to your hand. Going second, [Rayne](11114110) with the evolution.
 - **Turns 5 and 6.** [Lily](11113110) or Rayne with the evolution, then [Nosche](11014110). She brings [Sleuth's Best Friend](11013110) with Storm and a Mischief.
 - **Super-evolution.** Nosche gives all others +2/+0. That is often the turn that wins.
@@ -17,7 +17,7 @@ A fast deck. It fills the field with small followers, makes them bigger and wins
 ## Watch out
 - [Tia](10814120) needs something to buff. For 2 on an empty field she is just a 2/2 with Rush.
 - Every +1 on Tia gives an [Eve](90014110), once a turn. [Setus & Maisha](10814110) do it too. Keep her alive if you can.
-- Trapper puts a card back into the deck. Give it the expensive one.
+- [Trapper](10711120) puts a card back into the deck. Give it the expensive one.
 - After turn 9 you are behind. When you can hit the leader or trade evenly, hit the leader.
 
 ## Against it

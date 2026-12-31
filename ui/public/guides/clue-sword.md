@@ -5,7 +5,7 @@ Followers that grow in the hand. Each Clue you engage, mostly a [Divine Evidence
 ## Opening hand
 - [Guileless Newsie](11021110) and [Cheeky Architect](11022110) stay in every hand, they grow from turn 2 on.
 - [No Life's Cross-Examination](11023310) stays, above all going first, for the first Clue.
-- [Yidmetra](10624120) and [Flashstep Quickblader](10021110) stay in the list that has them.
+- [Yidmetra](10624120), [High-Strung Liaison](10721120) and [Flashstep Quickblader](10021110) stay in the list that has them.
 - [Gildaria](10724110) stays only going second, for turn 4.
 - [Bunny & Baron](10824110), [Placid Dilettante](11023110), [Nacreheim](11003210) and [Noel IV](10624110) go back.
 
@@ -18,7 +18,7 @@ Followers that grow in the hand. Each Clue you engage, mostly a [Divine Evidence
 
 ## Watch out
 - [No Life](11024110) has Storm only when his attack is higher than his defense. That is after an odd number of Clues engaged while he is in your hand. After an even number he has Drain and his copy Bane.
-- Architect deals damage equal to his attack: 1 when fresh, 5 after one Clue, 2 after two, 6 after three.
+- [Architect](11022110) deals damage equal to his attack: 1 when fresh, 5 after one Clue, 2 after two, 6 after three.
 - [Alice](11104110)'s crest needs 12 Neutral cards in hand and deck. The list has 14 and Alice herself counts as played, so only one other may be gone. Clues in your hand count.
 
 ## Against it

@@ -9,7 +9,7 @@ Every spell you cast makes the cards in your hand better: [Daria](11134120) and 
 - [Tetra & Ladica](10834110), [Ginger](10834120) and [Bergent](11134110) go back.
 
 ## Plan
-- **Turns 1 to 3.** Owl, [Meowskers](10831110), [Tico](10833110). Tico's two [Missiles](90031310) are your answer to turns 3 and 4.
+- **Turns 1 to 3.** [Owl](11132120), [Meowskers](10831110), [Tico](10833110). Tico's two [Missiles](90031310) are your answer to turns 3 and 4.
 - **Turns 4 and 5.** Evolve Owl or Tico. [Sammy & Marie](10832110) and Phylene come down for 0 or 1 and hold the field.
 - **Turn 6.** [Bergent](11134110) with the evolution, or [Ginger](10834120) super-evolved: bodies that also boost the hand.
 - **Daria.** As soon as she is cheap: six new cards, each boosted six times. Empty your hand first, whatever is left goes back into the deck.

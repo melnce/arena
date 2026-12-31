@@ -11,7 +11,7 @@ Many small followers. After 20 of them have entered the field, [Gildaria](107241
 ## Plan
 - **Turns 1 to 3.** Fill the field. Every follower counts for Rally, tokens too.
 - **Turn 4 going second.** Gildaria with the evolution: two [Steelclad Knights](90021120) that attack at once.
-- **Turn 5.** [Alice](11104110) with the evolution. After it a Neutral follower evolves every turn for free: [Rosso](11102110), [Feena](11103110), Newshound.
+- **Turn 5.** [Alice](11104110) with the evolution. After it a Neutral follower evolves every turn for free: [Rosso](11102110), [Feena](11103110), [Newshound](10702110).
 - **Turns 6 to 8.** Bunny & Baron come as two, Newshound super-evolved as three. You reach 20 around here.
 - **The end.** [Albert](11124110) for 9 deals a quarter of the last damage, [Wild Snowmen](90001140) and Bunny & Baron the rest.
 

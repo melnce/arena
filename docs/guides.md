@@ -36,8 +36,9 @@ What kind of deck it is.
 - "Against it" is for whoever plays against the deck. The page also shows it in the other guide, when this deck is chosen
   there as the enemy. So it says "it" of the deck and "you" of the reader. All other parts say "you" to who plays the deck.
 - A paragraph or a point is one line. `**bold**` and `[name](card id)` are all there is besides.
-- The first mention of a card in each part leads to its text, in the plural too, and only that one. The card has to be in a
-  list of the archetype or be brought by one of its cards. In the last kind of part it may also be one of the other deck.
+- The first mention of a card in each part leads to its text, and only that one. In the plural and by a short name too:
+  `[Lieutenant](10913110)`. The card has to be in a list of the archetype or be brought by one of its cards. In the last kind
+  of part it may also be one of the other deck.
 
 **`numbers.json`** is not written by hand. An archetype is its place in the row `decks`, everywhere:
 
@@ -67,6 +68,11 @@ by 1 % or more.
 
 The bot's own judgement of a hand can be wrong, so results have a word too: how much more often a deck won when it saw the
 card by turn 4, in the recorded games. The number moves towards that, the further the more games there are.
+
+**Strong players are the check.** Over 1,000 cards were read from opening hands in recordings of the ladder and of a
+professional league. Of the cards that stand at +2.5 or more here they kept 78 %, of those at -1.5 or less 13 %. Where
+they clearly do something else with a card (Combo Forest, Fennie Dragon, Elana Haven, Aggro Dragon), the guide says so and
+gives the count. The number stays what the bots' games say.
 
 **Everything else** is counted in some 18,000 recorded games between strong bots, the same that make the matchup table
 (`docs/matchups.md`). A matchup with few games leans on what is usual for its deck. In `clocks` it leans on the curves of

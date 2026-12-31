@@ -8,7 +8,7 @@ A wide field that grows. [Alice](11104110)'s crest gives all followers +1/+1 and
 - [Gabriel](11104120), [Piercye](11114120) and [Dynames](11002110) go back. Gabriel is a card for turn 7 or 8, not for turn 3.
 
 ## Plan
-- **Turns 1 to 3.** Two bodies for one card: Candlebearer for 2, [Stealthy Snack Break](11103310), [Fairies](90011110).
+- **Turns 1 to 3.** Two bodies for one card: [Candlebearer](11112120) for 2, [Stealthy Snack Break](11103310), [Fairies](90011110).
 - **Turn 4 going second.** [Rayne](11114110) with the evolution: an evolved snowman now and one with Storm two turns later.
 - **Turn 5.** Alice with the evolution. It turns the best enemy follower into a 1/1 snowman and gives the crest.
 - **Turns 6 and 7.** Evolve a Neutral follower every turn, the crest pays the point back: [Rosso](11102110), [Feena](11103110), [Gabriel](11104120). Super-evolve Rosso or [Nosche](11014110).

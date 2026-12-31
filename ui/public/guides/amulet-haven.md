@@ -10,9 +10,9 @@ Amulets, healing and patience until [Lyanthoth](10664120). After ten destroyed a
 
 ## Plan
 - **Turns 1 to 4.** Amulets that work for you later. You take damage in these turns, that is part of the plan.
-- **Turns 5 to 8.** Stay alive. [Sublime Eld Tome](10663210) on your own [Scripture](10662210) gives its cards at once and 2 play points back. [Kandima](10664110) brings two destroyed amulets back, a Statue and a Scripture.
+- **Turns 5 to 8.** Stay alive. [Sublime Eld Tome](10663210) on your own [Scripture](10662210) gives its cards at once and 2 play points back. [Kandima](10664110) brings two destroyed amulets back, a [Statue](10062210) and a Scripture.
 - **Turn 9.** Lyanthoth. He destroys three cards of your choice, yours or the enemy's, and your own amulets count for the ten.
-- **The end.** Fill the field with cheap amulets. Four of them and 4 play points are 8 damage in one turn. A [Winged Statue](10062210) is worth the most: it leaves a Falcon with Storm when Depths destroys it.
+- **The end.** Fill the field with cheap amulets. Four of them and 4 play points are 8 damage in one turn. A Winged Statue is worth the most: it leaves a Falcon with Storm when Depths destroys it.
 
 ## Watch out
 - In games in which [Lyanthoth](10664120) never lands the deck wins 5 in 100, with him 65. Keep him when you draw him later.

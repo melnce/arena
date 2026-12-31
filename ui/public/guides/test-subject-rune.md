@@ -10,16 +10,16 @@
 
 ## Plan
 - **From turn 2 on.** Fuse a card you do not need to Sephie: for 2 play points a Test Subject enters the field. The strong bot does it in half of its turn 2s. Every turn with spare points is a turn for that.
-- **Turns 3 and 4.** [Humane Love](10932310), then Researcher: three bodies on one card. Going second, evolve him on turn 4.
+- **Turns 3 and 4.** [Humane Love](10932310), then [Researcher](10932110): three bodies on one card. Going second, evolve him on turn 4.
 - **Turn 7** (6 going second). Sephie super-evolved: two Test Subjects at once, and from now on one of them has Storm every turn. That is 5 damage a turn.
 - **The end.** Test Subjects deal two thirds of the last damage. [Tetra & Ladica](10834110) with Storm do the rest.
 
 ## Watch out
 - Count them. The sixth one is the first big one, so do not waste the first five, but do not wait for them either.
-- One Test Subject a turn from your hand after [Sephie](10934110) is enough for the Storm. Keep one back.
+- One [Test Subject](10931110) a turn from your hand after [Sephie](10934110) is enough for the Storm. Keep one back.
 - Fuse removal that has no target anymore, and second copies of expensive cards.
 
 ## Against it
 - Clear the first small ones, they are only 2/2. It does not stop the count, but it saves your life.
-- After [Sephie](10934110)'s super-evolution 5 to 8 damage a turn come from the hand. Followers with Ward help, the Test Subjects do not ignore it.
+- After [Sephie](10934110)'s super-evolution 5 to 8 damage a turn come from the hand. Followers with Ward help, the [Test Subjects](10931110) do not ignore it.
 - Finish before turn 9. It has a lot of cards and does not run out.

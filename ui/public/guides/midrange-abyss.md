@@ -9,7 +9,7 @@ Followers that leave something behind when they die, and the shadows they turn i
 - [Nocturne](11054110), [Ceres](10854120), [Istyndet vs. Mitilykket](10954110) and everything from 8 up go back.
 
 ## Plan
-- **Turns 1 to 3.** Lieutenant or the crystallized [Void Colonel](10952110) on turn 2, [Dynames](11002110) on turn 3.
+- **Turns 1 to 3.** [Lieutenant](10951120) or the crystallized [Void Colonel](10952110) on turn 2, [Dynames](11002110) on turn 3.
 - **Turn 5** (4 going second). [Highwire Feline](10752110) with the evolution: 3 damage twice and two [Skeletons](90051110). It is the best normal evolution in the deck. Going second on turn 4, [Gremory](11054120) is worth it too: her crest gives 2 shadows a turn for the rest of the match.
 - **Super-evolution.** [Adahime](10754110) first: two followers from the deck, everything else that enters can attack at once, and all of them get +2/+2. [Istyndet](10954110) is the other one. Her crest destroys an enemy follower at the end of each turn as long as you have a card with Last Words to give.
 - **Turns 8 and 9.** Garodeth, with Ward and 8 damage to all followers when you are behind, with Storm when it ends the match. Macmillan needs 10 shadows for his three [Zombies](90051140).

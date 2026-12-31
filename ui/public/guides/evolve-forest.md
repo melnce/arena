@@ -9,7 +9,7 @@ Followers that evolve by themselves, and an [Althenia](10614110) who brings thre
 - [Illamrita](10704110), [Floral Offering](10612310), [Motherly Forestdweller](10611110), [Nurturing Eld Lance](10613310) and [Alabaster Bahamut](10804110) go back.
 
 ## Plan
-- **Turns 1 to 3.** Executor, then [Lily](11113110) or [Dynames](11002110). A [Springbloom Fairy](90011120) has Ward and evolves at the end of your turn for free.
+- **Turns 1 to 3.** [Executor](10612110), then [Lily](11113110) or [Dynames](11002110). A [Springbloom Fairy](90011120) has Ward and evolves at the end of your turn for free.
 - **Turn 4 going second.** [Rayne](11114110) with the evolution, in half of all games.
 - **Turn 5 going first.** [Alice](11104110) with the evolution.
 - **Turns 6 and 7.** Every evolution makes [Floral Offering](10612310) 1 cheaper, the free ones too. Play it when it costs 0 or 1.

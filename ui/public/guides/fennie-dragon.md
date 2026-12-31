@@ -7,6 +7,7 @@ Play points first, then expensive cards for 5 each. After [Fennie](11144110), ev
 - [Filene](11144120), [Dragonewt Promoter](10741110), [Exias](11001110) and [Vorlalai](10644120) stay, they keep you alive. [Kimika](10842120) too: she turns a card for later into a new one.
 - [Normagdala](10944120) stays too: Ward and 4 less defense for the whole enemy field, or a card and 3 life.
 - [Leizaut](11044110), [Frost Dragon](11141110), [Burnite](10744110) and [Fierce Landing](11142310) go back. [Fennie](11144110) herself makes no difference here.
+- Strong players see three cards otherwise: they kept Fennie 8 times out of 10 and [Gifts of Fellowship](11143310) 7 out of 8, and sent Normagdala back all 7 times.
 
 ## Plan
 - **Turns 2 to 4.** A play point on turn 3 is the best start. [Kimika](10842120) changes an expensive card into a new one and brings [Vorlalai](10644120) onto the field when you discard it.

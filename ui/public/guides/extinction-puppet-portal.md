@@ -18,7 +18,7 @@ A list found by the bots: the [Puppets](90071110) of the Puppet decks and the Cl
 ## Watch out
 - Keep [Enhanced Puppets](90071120) from turn 7 on if the field allows it. After [Orchis & Zwei](11174110) they are the finish.
 - A [Hand of Extinction](11072310) without anything fused deals only 4.
-- With Socialite on the field every amulet you fuse deals 1 damage to all enemy followers.
+- With [Socialite](11072110) on the field every amulet you fuse deals 1 damage to all enemy followers.
 
 ## Against it
 - It deals next to nothing to your leader before turn 8. Race it.
