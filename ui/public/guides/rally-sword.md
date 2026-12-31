@@ -3,10 +3,10 @@
 Many small followers. After 20 of them have entered the field, [Gildaria](10724110) evolves herself and [Bunny & Baron](10824110) deal 4 to the leader. In the bots' games it is below average, about 4 wins in 10.
 
 ## Opening hand
-- [Orchestrated Silence](10722310) and [Floating Scout](11122110) stay: two bodies for one card. So does [High-Strung Liaison](10721120).
-- [Monika's Taste Test](11123310), [Teena](11123110) and [Feena](11103110) are cards for going first.
-- [Gildaria](10724110) is the best card going second, for turn 4.
-- [Alice](11104110) stays. [Intrepid Newshound](10702110), [Metronomic Medic](10722120), [Rosso](11102110) and [Stealthy Snack Break](11103310) go back.
+- [Orchestrated Silence](10722310) and [Floating Scout](11122110) stay: two bodies for one card. So does [Sharp-Eared Operative](10722110).
+- [High-Strung Liaison](10721120), [Monika's Taste Test](11123310), [Teena](11123110) and [Feena](11103110) are cards for going first.
+- [Gildaria](10724110) is the best card going second, for turn 4. Going first she goes back.
+- [Alice](11104110) mostly stays. [Intrepid Newshound](10702110), [Metronomic Medic](10722120) and [Rosso](11102110) go back.
 
 ## Plan
 - **Turns 1 to 3.** Fill the field. Every follower counts for Rally, tokens too.

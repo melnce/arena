@@ -4,9 +4,8 @@ Amulets, healing and patience until [Lyanthoth](10664120). After ten destroyed a
 
 ## Opening hand
 - [Scripture of Salvation](10662210) stays in every hand: 2 cards, 2 life and 2 damage to all enemy followers for 2 play points. With one early the deck wins 13 games in 100 more.
-- [Trident of Eroding Tides](10763210) and [Academy Hijinks](10863210) stay.
-- [Prostrating Coward](10661110) stays as a card for 2: crystallized he is a 4/5 with Ward and Bane three turns later.
-- [Lyanthoth](10664120), [Juratio](10963210), [Vow of Devotion](10962310) and [Earrings of Sunlight](10761210) go back.
+- [Prostrating Coward](10661110) counts as a card for 2: crystallized he is a 4/5 with Ward and Bane three turns later.
+- [Lyanthoth](10664120) and [Earrings of Sunlight](10761210) go back.
 
 ## Plan
 - **Turns 1 to 4.** Amulets that work for you later. You take damage in these turns, that is part of the plan.
@@ -16,7 +15,7 @@ Amulets, healing and patience until [Lyanthoth](10664120). After ten destroyed a
 
 ## Watch out
 - In games in which [Lyanthoth](10664120) never lands the deck wins 5 in 100, with him 65. Keep him when you draw him later.
-- Count the destroyed amulets. [Earrings](10761210), [Timepiece of Perfection](10762210) and [Trident](10763210) count when you use them up.
+- Count the destroyed amulets. [Earrings](10761210), [Timepiece of Perfection](10762210) and Trident count when you use them up.
 - Depths gives a new copy only if you destroy one of your own amulets with it.
 
 ## Against it

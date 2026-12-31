@@ -4,8 +4,8 @@
 
 ## Opening hand
 - [Roughwater First Mate](10923110) stays in every hand, although he costs 5. He is the best card of the deck on turns 5 to 7.
-- [Open-Sea Scout](10921110) stays, above all going second. [Whirlpool Gunner](10922110) is the best card going first.
-- [Almaelys](11024120) stays, above all for turn 4 going second. [L'Age d'Or](10923310) and [Yidmetra](10624120) are fine to keep.
+- [Open-Sea Scout](10921110) and [Whirlpool Gunner](10922110) stay.
+- [Almaelys](11024120) stays going second, for turn 4. [Yidmetra](10624120) mostly stays, [L'Age d'Or](10923310) is better going first.
 - [Barbaros](10924110), [Mars](10824120), [Cupid Strike](11102310) and [Bejeweled Lady](11021120) go back.
 
 ## Plan

@@ -3,9 +3,9 @@
 Cards that do more when you pay more. With [Majestic Conquest](10622310) every enhanced card also brings a [Fearless Soldier](10621110), with [Yidmetra](10624120) evolved it gives the whole field +1/+1. One of the best decks going first, only average going second.
 
 ## Opening hand
-- [Majestic Conquest](10622310) stays in every hand. With it early the deck wins 11 games in 100 more.
-- [Yidmetra](10624120) is the best card going first and stays going second.
-- [Flashstep Quickblader](10021110), [Lecia & Nano](11124120), [Monika's Taste Test](11123310) and [Ruthless Eld Sword](10623310) stay going first, a cheap start is all you need.
+- [Yidmetra](10624120) is the best card, first or second.
+- [Flashstep Quickblader](10021110) and [Lecia & Nano](11124120) stay too: a cheap start is all you need.
+- [Majestic Conquest](10622310) is best going second. With it early the deck wins 11 games in 100 more.
 - [Heartless Strategist](10623110), [Lucius](11122120) and [Albert](11124110) go back.
 
 ## Plan

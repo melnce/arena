@@ -3,10 +3,10 @@
 Healing that turns into stats. While [Elana's Prayer](90064220) lies on your field, every time you restore life in your own turn all your followers get +1/+1. Slow, and below average in the bots' games: about one match in three.
 
 ## Opening hand
-- [Zoe](10864120), [Vow of Devotion](10962310) and [Elana](11164110) stay, all three above all going second. [Lilium](10861110) stays too.
-- [Erralde](10964110), [Unica](11163110) and [Academy Hijinks](10863210) go back.
+- [Lilium](10861110) is best going first, [Zoe](10864120) and [Elana](11164110) going second. [Vow of Devotion](10962310) mostly stays.
+- Hardly any card of this deck stays or goes back in every hand. Look at how the four go together.
 - [Refined Baking](11163310) and [Blessing of the Fount](11161310) do nothing without the [Prayer](90064220).
-- One of the strong players on the ladder sees it otherwise: he kept Erralde 5 times out of 5 and [Aether](11164120) 6 out of 6, and sent Vow back 6 times out of 7.
+- One of the strong players on the ladder sees it otherwise: he kept [Erralde](10964110) 5 times out of 5 and [Aether](11164120) 6 out of 6, and sent Vow back 6 times out of 7.
 
 ## Plan
 - **Turns 1 to 4.** You are slow. [Aether](11164120), [Lilium](10861110) and [Agent of the Testaments](10962110) are there to live until turn 5.

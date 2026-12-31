@@ -5,7 +5,7 @@ Followers that leave something behind when they die, and the shadows they turn i
 ## Opening hand
 - [Lilith](10851120), [Dynames](11002110), [Hark to the Night Song](10753310) and [Netherworld Lieutenant](10951120) stay, and [Cerberus](11154120) in the list that has her.
 - [Void Colonel](10952110) is a 2-cost card in the opening hand: crystallized on turn 2 he is a 4/6 with Ward on turn 6 for no more play points. Better going second.
-- [Highwire Feline](10752110) is good on turn 5, but only one of them.
+- [Highwire Feline](10752110) is good on turn 5, best going first.
 - [Nocturne](11054110), [Ceres](10854120), [Istyndet vs. Mitilykket](10954110) and everything from 8 up go back.
 
 ## Plan

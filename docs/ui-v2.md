@@ -40,8 +40,8 @@ Each layer knows only the ones above it in this list.
 | Folder (`ui/v2/src`) | Holds | Rule |
 |---|---|---|
 | `lib/` | a small store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
-| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to, `matchups.ts` how the matchup table is read, `guide.ts` how a guide is | pure functions, no page access |
-| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), the PC bot server, `matchups.ts` and `guides.ts` (where the matchup table and the guides come from), `update.ts` (how the page becomes a new version) | no drawing |
+| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to, `matchups.ts` how the matchup table is read, `guide.ts` how a guide is, `opening.ts` what the bot says to an opening hand | pure functions, no page access |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), `opening-hand.ts` (an opening hand in the workers of a review) and `adviser.ts` ("Ask the bot"), `practice.ts` (hands to practise with), the PC bot server, `matchups.ts` and `guides.ts` (where the matchup table and the guides come from), `update.ts` (how the page becomes a new version) | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
@@ -147,10 +147,12 @@ takes them over (`related`). A tap leads to one of them, further on to its own, 
 
 A text read here or in a list has no "Rally: 7 / 20" below it: only the table knows how far a match has come.
 
-**"Guide"** (`view/Guide.tsx`, `docs/guides.md`) stands beside "Cards" where there is one: the opening hand with what each
-card is worth, who wins the short games and who the long ones, the plan, and how the deck is beaten. "Going first against
-Tempo Forest" in the head says which match it is about. From a corner of the table that is the match on it, from the start
-screen the one that waits there. The next deck opens with the view that was chosen last.
+**"Guide"** (`view/Guide.tsx`, `docs/guides.md`) stands beside "Cards" where there is one: how often the bot keeps each card
+of an opening hand, who wins the short games and who the long ones, the plan, and how the deck is beaten. "Going first
+against Tempo Forest" in the head says which match it is about. From a corner of the table that is the match on it, from
+the start screen the one that waits there. The next deck opens with the view that was chosen last.
+
+**"Mulligan"** has every deck: opening hands to practise with (below).
 
 ## The opening hands
 
@@ -165,6 +167,18 @@ play their best swaps on before they choose (`mulldeals` in `docs/engine-api.md`
 
 "Guide" below the four cards opens the guide to that deck, for this turn order and against the deck on the other side. The
 cards that were marked stay marked.
+
+**"Ask the bot"** marks what it would send back and says what your choice costs against that, for every choice you try
+(`app/adviser.ts`, `model/opening.ts`). It is the calculation of the review, with the same deals (`app/opening-hand.ts`),
+so the review of the match says the same. What the bot in the match sends back plays no part in it. It takes a few
+seconds on all cores and uses the workers of the reviews, which wait until the hand is chosen (`Backlog.next`). While
+the bot in the match is still at its own hand, yours waits for that.
+
+**"Mulligan" in the deck viewer** (`view/Practice.tsx`, `app/practice.ts`) deals one hand of the deck after the other, for
+the turn order and the enemy in the head; "any deck" is another archetype each time. You choose, then the bot says what
+it would do, and below it stands how you do on the whole. It is at work as soon as the hand is there, so its answer is
+mostly known by the time you have chosen. Other choices can be tried afterwards and count for nothing. A deck never
+opens with this view, or the bot would start to think for somebody who wants to see the cards.
 
 ## The matchups
 
@@ -239,7 +253,7 @@ it, and the cost says "even". But the match could have been over, and nobody kno
 - Reviews from before do not say it. Their lines can still tell, so it is looked up when such a match is opened, and for
   all of them, one by one, when the match history is (`History.amend`). The record of the device keeps what is found.
 
-The opening hand is valued by `app/mulligan-review.ts`: up to 600 deals, each played on to your eighth turn with
+The opening hand is valued by `app/opening-hand.ts`: up to 600 deals, each played on to your eighth turn with
 your swap and with the bot's, and valued by the networks at your turns 5 and 8. The bot does the same before it swaps
 (`mulldeals` in `docs/engine-api.md`), in other deals. What the networks say of the hand alone is no measure of the
 cost. Checked on 25 December 2026, then still with the fourth turn, with 48 swaps of 16 opening hands, 120 games each
@@ -265,7 +279,7 @@ within seconds, so it goes on beside that one:
   open on the screen.
 - **There is one review at a time** (`nextReview` in `model/backlog.ts`): first what somebody has opened, then the
   match on the table once it is over, then what has been begun, then the latest. Whatever is interrupted goes on later
-  with what had been found by then.
+  with what had been found by then. While somebody asks the bot about an opening hand there is none.
 - **What is not finished when the page is closed goes on the next time.** The matches that wait are in `localStorage`
   (`arena2.toReview`). One that was begun three times without anybody closing the page is given up: it may be what
   brings the page down.
@@ -362,8 +376,8 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
 replays against the engine alone, `v2-line` one turn that is watched, also against the engine alone, and every way
 into it and out, `v2-deck` the cards of a deck and every way to them, `v2-guide` the files of the guides and how they are read,
-`v2-matchups` the matchup table, `v2-costly` the
-list of the costly turns and how it is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and
+`v2-mulligan` that the bot says of an opening hand what the review says later, and the practice, `v2-matchups` the
+matchup table, `v2-costly` the list of the costly turns and how it is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and
 that the bot of a match does not notice, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when
 the site is updated behind it, and when it becomes the new version.
 `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
