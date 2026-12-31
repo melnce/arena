@@ -788,6 +788,9 @@ fn h0_spec(h: &H0) -> String {
             if let Some(path) = &h.mullcards_path {
                 parts.push(format!("mullcards={path}"));
             }
+            if h.mulldeals != 0 {
+                parts.push(format!("mulldeals={}", h.mulldeals));
+            }
         }
         MullMode::Table => {
             if let Some(path) = &h.mull_path {
@@ -856,6 +859,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.mull_path == b.mull_path
         && a.mulls == b.mulls
         && a.mullm == b.mullm
+        && a.mulldeals == b.mulldeals
         && a.mullcards_path == b.mullcards_path
         && a.endpts_path == b.endpts_path
         && a.bpp1 == b.bpp1
@@ -1652,6 +1656,16 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.mullm = v;
             }
+            "mulldeals" => {
+                if h.mull != MullMode::Leaf {
+                    return Err("mulldeals requires mull=leaf".to_string());
+                }
+                let v: u32 = parse_num(val)?;
+                if v > 4096 {
+                    return Err(format!("mulldeals out of range '{val}'"));
+                }
+                h.mulldeals = v;
+            }
             "mullcards" => {
                 if h.mull != MullMode::Leaf {
                     return Err("mullcards requires mull=leaf".to_string());
@@ -1837,6 +1851,12 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         return Err(format!(
             "rounds>0 needs roundbot= (got rounds={})",
             h.rounds
+        ));
+    }
+    if h.mulldeals > 0 && h.roundbot.is_none() {
+        return Err(format!(
+            "mulldeals needs roundbot= (got mulldeals={})",
+            h.mulldeals
         ));
     }
     if h.finbot.is_some() && h.rounds == 0 {

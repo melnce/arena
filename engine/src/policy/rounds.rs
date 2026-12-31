@@ -665,7 +665,7 @@ impl KillCheck<'_> {
 }
 
 /// `one(bot, 0..n)` on all bots (threads), results in order.
-fn on_bots<T: Send>(
+pub(crate) fn on_bots<T: Send>(
     bots: &mut [H0],
     n: usize,
     one: &(impl Fn(&mut H0, usize) -> T + Sync),
@@ -1906,6 +1906,12 @@ pub fn rounds_look_world(
             unreachable!();
         };
         let me = acting_player(origin);
+        if h.mulldeals > 0 && matches!(origin.phase, Phase::Mulligan { .. }) {
+            let swap = plan.first().ok_or("an opening hand needs its swap")?;
+            return Ok(super::mulldeals::play_on(
+                h, q, db, origin, swap, plan_seed, world,
+            ));
+        }
         if world & super::roundend::KILL_WORLD != 0 {
             let w = world & !super::roundend::KILL_WORLD;
             let hit = enemy_kill(h, q, db, origin, me, plan, plan_seed, w, None);

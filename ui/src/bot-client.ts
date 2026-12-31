@@ -64,7 +64,7 @@ import {
   nextBotSeed,
   type Session,
 } from "./session.ts";
-import type { EngineEvent, NeutralAction, PlayerId } from "./types.ts";
+import type { EngineEvent, PlayerId } from "./types.ts";
 
 export type BotWorkerStepMeta = {
   stale?: boolean;
@@ -396,32 +396,19 @@ export function terminateReviewWorkers(): void {
   gone.forEach(dismiss);
 }
 
-export type ReviewWorkers = BestofPool & {
-  /** What the bot does in this position. */
-  decide(policy: string, seed: string): Promise<NeutralAction>;
-};
-
 /** The workers of a review, each holding this position. `cores`: as many as it may take now. */
 export async function makeReviewPool(
   body: BenchDecideBody,
   spec: string,
   cores = coresFor(reviewShare),
-): Promise<ReviewWorkers> {
+): Promise<BestofPool> {
   const W = Math.max(1, cores);
   // Those that are too many beside a match go, and with them 100 MB each.
   reviewWorkers.splice(W).forEach(dismiss);
   fillPool(reviewWorkers, W);
   const pool = reviewWorkers;
   await preparePool(pool, W, () => benchNextRequestId++, body, spec, "0");
-  return {
-    ...makeBestofPool(pool, W, false),
-    async decide(policy, botSeed) {
-      const id = benchNextRequestId++;
-      const reply = await poolJob(pool, 0, id, { type: "decideHere", id, policy, botSeed }, stepMatch);
-      if (reply.type !== "decided") throw new Error("review: no decision");
-      return reply.action;
-    },
-  };
+  return makeBestofPool(pool, W, false);
 }
 
 export function policyUsesWorker(policy: string): boolean {
@@ -430,8 +417,9 @@ export function policyUsesWorker(policy: string): boolean {
 
 export function shouldUseBotWorker(s: Session): boolean {
   if (!botWorkerEnabled()) return false;
-  if (s.game.phase() === "mulligan") return false;
   const policy = botPolicyFor(s, s.game.acting() as PlayerId);
+  // The network scores the sixteen swaps in no time. Played on as well, they are work for all cores.
+  if (s.game.phase() === "mulligan" && !/[:,]mulldeals=[1-9]/.test(policy)) return false;
   return policyUsesWorker(policy);
 }
 
@@ -705,7 +693,14 @@ async function jobUntilWorlds(
         startT0,
       };
     }
-    throw new Error(`unexpected job step ${start.stepJson}`);
+    if (step.step === "tasks") {
+      // An opening hand whose best swaps are played on (`mulldeals`): there is no search before that.
+      const first = JSON.parse(start.stepJson) as LookStep;
+      const serialMs = performance.now() - startT0;
+      const result = await drainLookTasks(pool, home, W, allocId, fields, first, startT0, serialMs, 0, [], 0);
+      return { kind: "done", result, pendingKillRoll };
+    }
+    throw new Error(`unexpected job step ${step.step}`);
   }
 
   if (start.type !== "decided") throw new Error("pool decide failed");

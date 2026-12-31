@@ -1,6 +1,7 @@
 /** `window.__arena2`: what the browser tests drive. Not used by the client itself. */
 import { lastBotWorkerStepMeta } from "../../../src/bot-client.ts";
 import { quickReviewsForTest } from "../../../src/review-session.ts";
+import { QUICK_OPENING_SPEC } from "../../../src/review-spec.ts";
 import { toPositionLog } from "../../../src/session.ts";
 import type { NeutralAction, PlayerId, PositionLog, SessionConfig } from "../../../src/types.ts";
 import type { App } from "../view/context.ts";
@@ -46,7 +47,7 @@ function hooks({ match, settings, screen, review, backlog, history, playback }: 
     /** Reviews with a quick look at each decision instead of the bot's full strength. `cores`: null for as many as it may take. */
     quickReviews: (cores: number | null = 1) => {
       quickReviewsForTest(cores);
-      review.effort = { cores: cores ?? undefined, deals: 32 };
+      review.effort = { cores: cores ?? undefined, deals: 32, spec: QUICK_OPENING_SPEC };
     },
     lastBotWorkerStep: () => lastBotWorkerStepMeta(),
   };

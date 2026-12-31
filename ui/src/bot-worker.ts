@@ -111,7 +111,6 @@ export type PoolJobRequest =
     }
   | { type: "planJudgeReduce"; id: number; values: number[] }
   | { type: "planViewKey"; id: number; planSlot?: number }
-  | { type: "decideHere"; id: number; policy: string; botSeed: string }
   | { type: "release"; id: number };
 
 export type PrepareReply =
@@ -448,11 +447,6 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
       const which = req.planSlot && req.planSlot > 0 ? `plan:${req.planSlot}` : "plan";
       return { type: "planViewKey", id: req.id, viewKey: game.viewKey(which) };
     }
-    if (req.type === "decideHere") {
-      const t0 = performance.now();
-      const action = JSON.parse(game.botAction(req.policy, req.botSeed)) as NeutralAction;
-      return { type: "decided", id: req.id, action, ms: performance.now() - t0 };
-    }
     if (req.type === "h0JobStart") {
       const t0 = performance.now();
       const stepJson = game.h0JobStart(
@@ -609,7 +603,6 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "planJudgeWorld" ||
         msg.type === "planJudgeReduce" ||
         msg.type === "planViewKey" ||
-        msg.type === "decideHere" ||
         msg.type === "release"
       ) {
         self.postMessage(handlePoolJob(msg));

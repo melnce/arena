@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { GameCapture } from "../src/captures.ts";
 import { Room } from "../src/room.ts";
 import { makeGameFromLog, reviewBotSeed } from "../src/review-driver.ts";
-import { REVIEW_SPEC } from "../src/review-spec.ts";
+import { QUICK_OPENING_SPEC } from "../src/review-spec.ts";
 import type { NeutralAction } from "../src/types.ts";
 import type { Hooks } from "../v2/src/app/debug.ts";
 import { nextReview } from "../v2/src/model/backlog.ts";
@@ -231,7 +231,7 @@ test("when a match is over its review comes by itself, and the result says what 
   loadEngine();
   const { at, human, bot } = review!.mulligan!;
   const game = makeGameFromLog(seed, JSON.stringify(deckA), JSON.stringify(deckB), first, actions, at);
-  const { mulligan } = JSON.parse(game.botAction(REVIEW_SPEC, reviewBotSeed(seed, MULLIGAN))) as Extract<NeutralAction, { mulligan: unknown }>;
+  const { mulligan } = JSON.parse(game.botAction(QUICK_OPENING_SPEC, reviewBotSeed(seed, MULLIGAN))) as Extract<NeutralAction, { mulligan: unknown }>;
   const cards = (JSON.parse(game.full()) as { players: { a: { hand: { card: string }[] } } }).players.a.hand.map(({ card }) => card);
   game.free();
   expect(bot).toEqual(alignSwap(cards, mulligan.swap, human as Swap));

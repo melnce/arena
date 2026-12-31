@@ -109,6 +109,7 @@ use super::mulligan::{deck_fingerprint_player, mulligan_seat, MulliganTable};
 use super::needs::NeedsTable;
 use super::net::ValueNet;
 use super::Policy;
+use job::mulldeals::MullDeals;
 
 /// Opening mulligan mode for [`H0`]. Default [`MullMode::Table`] uses the
 /// built-in `mulligan-v3` keep table; [`MullMode::Rule`] is cost ≥ 4 send back.
@@ -1625,6 +1626,9 @@ pub struct H0 {
     pub mull_path: Option<String>,
     /// Leaf mulligan sample count (`mulls=`; default 32).
     pub mulls: u32,
+    /// `mull=leaf`: in so many deals quick bots play the best swaps on, and the network speaks again
+    /// (`0` = off, `mulldeals.rs`).
+    pub mulldeals: u32,
     /// Prefer the keep table when the best leaf mean beats the table by less than
     /// this margin in leaf points (`mullm=`; default `0`).
     pub mullm: f32,
@@ -1971,6 +1975,7 @@ impl Default for H0 {
             mull_table: Some(builtin_mulligan()),
             mull_path: None,
             mulls: 32,
+            mulldeals: 0,
             mullm: 0.0,
             mullcards: None,
             mullcards_path: None,
@@ -2721,13 +2726,42 @@ impl H0 {
         legal: &[Action],
         rng: &mut Xoshiro256ss,
     ) -> usize {
+        let (chosen, deals) = self.begin_mulligan(db, state, legal, rng);
+        let Some(mut deals) = deals else {
+            return chosen;
+        };
+        deals.play(self, db, state, legal);
+        self.end_mulligan(&deals)
+    }
+
+    /// The swap by the first score, and with `mulldeals=` what is still to be played on.
+    pub(crate) fn begin_mulligan(
+        &mut self,
+        db: &CardDb,
+        state: &State,
+        legal: &[Action],
+        rng: &mut Xoshiro256ss,
+    ) -> (usize, Option<MullDeals>) {
         self.pending_mull_explain = None;
         match self.mull {
-            MullMode::Rule => mulligan_index(state, legal),
-            MullMode::Random => mulligan_random(state, legal, rng),
-            MullMode::Table => mulligan_table(self, db, state, legal),
-            MullMode::Leaf => mulligan_leaf(self, db, state, legal, rng),
+            MullMode::Rule => (mulligan_index(state, legal), None),
+            MullMode::Random => (mulligan_random(state, legal, rng), None),
+            MullMode::Table => (mulligan_table(self, db, state, legal), None),
+            MullMode::Leaf => {
+                let (chosen, scores) = mulligan_leaf(self, db, state, legal, rng);
+                let deals = MullDeals::new(self, state, legal, chosen, &scores, || rng.next_u64());
+                (chosen, deals)
+            }
         }
+    }
+
+    /// The swap when they have been played on.
+    pub(crate) fn end_mulligan(&mut self, deals: &MullDeals) -> usize {
+        let (chosen, said) = deals.choose();
+        if let Some(rec) = self.pending_mull_explain.as_mut() {
+            rec.played = Some(said);
+        }
+        chosen
     }
 
     /// For tests: state at which `mull=leaf` scores mask `mask_index` on one sample.
@@ -2866,13 +2900,14 @@ fn mull_leaf_position_after_mask(
     Some(s)
 }
 
+/// The choice, and the score of every swap: the network, and the card table if it knows the list.
 fn mulligan_leaf(
     h0: &mut H0,
     db: &CardDb,
     state: &State,
     legal: &[Action],
     rng: &mut Xoshiro256ss,
-) -> usize {
+) -> (usize, Vec<f32>) {
     let me = acting_player(state);
     let table_idx = mulligan_table(h0, db, state, legal);
     let n = legal.len();
@@ -2934,12 +2969,15 @@ fn mulligan_leaf(
     } else {
         None
     };
-    let chosen = if let Some(ref scores) = card_scores {
-        let combined: Vec<f32> = means
+    let combined: Vec<f32> = match &card_scores {
+        Some(scores) => means
             .iter()
-            .zip(scores.iter())
+            .zip(scores)
             .map(|(&m, &s)| if m.is_nan() { f32::NAN } else { m + s as f32 })
-            .collect();
+            .collect(),
+        None => means.clone(),
+    };
+    let chosen = if card_scores.is_some() {
         let table_comb = combined.get(table_idx).copied().unwrap_or(f32::NAN);
         let mut best_idx = table_idx;
         let mut best = f32::NEG_INFINITY;
@@ -2989,9 +3027,10 @@ fn mulligan_leaf(
             values: means,
             table_index: table_idx,
             cards: card_scores.map(|s| s.iter().map(|&x| x as f32).collect()),
+            played: None,
         });
     }
-    chosen
+    (chosen, combined)
 }
 
 pub(crate) fn useful_action(state: &State, me: PlayerId, a: &Action, bpp1: u32, bpp2: u32) -> bool {

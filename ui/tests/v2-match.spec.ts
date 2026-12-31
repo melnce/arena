@@ -37,6 +37,7 @@ function cheapServedStrong(spec: string): string {
   return patchSpec(spec, {
     nodes: "2000",
     threads: "1",
+    mulldeals: "2",
     roundw: "16",
     plans: "8",
     planw: "4",
@@ -291,19 +292,17 @@ test.describe("against the bot", () => {
     });
     const spec = cheapServedStrong(readServeSpecs().strong);
     await startMatch(page, { ...SWORD_FOREST, mode: "vs-bot", first: "b", policy: spec });
+    const lastStep = () =>
+      page.evaluate(() => ({
+        botSeq: window.__arena2!.match.session!.botSeq,
+        backend: window.__arena2!.lastBotWorkerStep().backend,
+      }));
+    // The bot goes first, so its opening hand is the first thing the workers were asked for. Asked twice, it has
+    // used one seed, not two.
     await expect(page.getByRole("dialog", { name: "Opening hand" })).toBeVisible();
+    expect(await lastStep()).toEqual({ botSeq: 1, backend: "worker-retry" });
     await button(page, "Keep this hand").click();
-    const before = await page.waitForFunction(
-      () => {
-        const actions = window.__arena2!.actions() as Array<Record<string, unknown>>;
-        if (actions.filter((a) => "mulligan" in a).length < 2) return null;
-        if (actions.some((a) => !("mulligan" in a))) return null;
-        return { botSeq: window.__arena2!.match.session!.botSeq };
-      },
-      null,
-      { timeout: 30_000 },
-    );
-    const after = await page.waitForFunction(
+    const moved = await page.waitForFunction(
       () => {
         const actions = window.__arena2!.actions() as Array<Record<string, unknown>>;
         if (actions.filter((a) => !("mulligan" in a)).length !== 1) return null;
@@ -315,12 +314,7 @@ test.describe("against the bot", () => {
       null,
       { timeout: 90_000 },
     );
-    const seq0 = (await before.jsonValue()).botSeq;
-    const got = await after.jsonValue();
-    expect(got.backend, `backend after the first bot action: ${got.backend}`).toBe("worker-retry");
-    // Bot mulligan used one seed. The retried search must use exactly one more, not two.
-    expect(got.botSeq, `botSeq ${seq0} → ${got.botSeq}`).toBe(2);
-    expect(got.botSeq - seq0).toBeLessThanOrEqual(1);
+    expect(await moved.jsonValue()).toEqual({ botSeq: 2, backend: "worker" });
   });
 });
 

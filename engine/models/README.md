@@ -995,7 +995,7 @@ minus the word of `h0-value-v110` on the hand (weight 1).
 sha256 `255e43a24fed2f08f427d13ca4d94f2a5cc285ac77157f5c888d19ef4359430f`
 
 Reach it with `mull=leaf,mullcards=h0-mullcards-v4`. Served on `DEFAULT_STRONG` and `DEFAULT_MAX`
-since brief X41.
+since brief X41; since `mulldeals=` it is the first word on a hand, not the last.
 
 # `h0-endpts-v5`
 
