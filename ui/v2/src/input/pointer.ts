@@ -235,7 +235,7 @@ export function bindPointer(root: HTMLElement, app: App): void {
   /** True when the tap was dealt with here; a tap on a button is left to the button. */
   function tap(p: Press, target: EventTarget | null): boolean {
     const { aiming, touch: map } = shown.get();
-    if (!map) return false;
+    if (!map) return explain(p);
     const ref = playback.mayAct && p.ref ? p.ref : "";
     const action = aiming
       ? map.aim.get(aiming)?.get(ref)
@@ -252,7 +252,11 @@ export function bindPointer(root: HTMLElement, app: App): void {
       if (!p.closing) match.aim(null);
       return true;
     }
-    // Nothing to do with it: on a touch screen a tap then explains it, and the next one puts that away.
+    return explain(p);
+  }
+
+  /** Nothing to do with it: on a touch screen a tap then explains it, and the next one puts that away. */
+  function explain(p: Press): boolean {
     if (!p.touch || !p.el || p.el.closest("button")) return false;
     // On a list that still glided it did no more than stop it.
     if (p.gliding?.contains(p.el)) return true;

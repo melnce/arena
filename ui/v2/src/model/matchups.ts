@@ -60,6 +60,12 @@ export function matchupsOf(table: MatchupTable, name: string): { deck: Archetype
   };
 }
 
+/** How often the one wins against the other, in %. `null` for a deck against itself, and for one that is not in the table. */
+export function winRate({ decks, win }: MatchupTable, name: string, other: string): number | null {
+  const [row, column] = [name, other].map((one) => decks.findIndex((deck) => deck.name === one));
+  return win[row!]?.[column!] ?? null;
+}
+
 /** How strongly a number is coloured, from 0 for an even match to 1 for one of 75 or 25 % and beyond. */
 export const depth = (win: number): number => Math.min(1, Math.abs(Math.round(win) - 50) / 25);
 

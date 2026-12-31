@@ -37,6 +37,8 @@ export type Settings = {
   replayBotHand: boolean;
   flipToActive: boolean;
   animations: Animations;
+  /** What a deck is opened with. */
+  deckView: "cards" | "guide";
   damageNumbers: boolean;
   spotlight: boolean;
   turnPing: boolean;
@@ -112,6 +114,7 @@ const PERSIST: { [K in keyof Settings]: [key: string, write: (value: Settings[K]
   replayBotHand: ["arena2.replayBotHand", flag],
   flipToActive: ["svwb.activeOnBottom", flag],
   animations: ["arena2.animations", String],
+  deckView: ["arena2.deckView", String],
   damageNumbers: ["svwb.floatingCombatText", flag],
   spotlight: ["svwb.botPlaySpotlight", flag],
   turnPing: ["svwb.turnPing", flag],
@@ -141,6 +144,7 @@ export function createSettings(): Store<Settings> & { change(patch: Partial<Sett
       ["off", "fast", "normal", "slow"],
       matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "normal",
     ),
+    deckView: oneOf(readKey("arena2.deckView"), ["cards", "guide"], "cards"),
     damageNumbers: bool("svwb.floatingCombatText", true),
     spotlight: bool("svwb.botPlaySpotlight", true),
     turnPing: bool("svwb.turnPing", true),

@@ -6,6 +6,7 @@ const catalog = new Map<string, CatalogEntry>();
 const byName = new Map<string, string>();
 const textCache = new Map<string, CardText>();
 let deckEntries: DeckManifestEntry[] = [];
+let guideFiles: string[] = [];
 
 export async function loadCatalog(): Promise<void> {
   const [images, manifest] = await Promise.all([
@@ -14,12 +15,14 @@ export async function loadCatalog(): Promise<void> {
     >,
     fetch(publicUrl("decks/manifest.json")).then((r) => r.json()) as Promise<{
       entries: DeckManifestEntry[];
+      guides?: string[];
     }>,
   ]);
   catalog.clear();
   byName.clear();
   for (const [id, rec] of Object.entries(images)) catalog.set(id, rec);
   deckEntries = manifest.entries ?? [];
+  guideFiles = manifest.guides ?? [];
 }
 
 export function getCatalog(id: string): CatalogEntry | undefined {
@@ -59,6 +62,11 @@ export function lookupText(id: string): CardText {
 
 export function decks(): DeckManifestEntry[] {
   return deckEntries;
+}
+
+/** The archetypes that have a guide, as their files are called: "vania-abyss". */
+export function guides(): string[] {
+  return guideFiles;
 }
 
 export function parseDeckJson(raw: string): Record<string, number> {
