@@ -189,6 +189,12 @@ one of the two lines has at that place (`compareLines`).
 Until then the ends of both turns were compared as they had come out. In ten matches luck had a part in 37 of 89
 turns, and those held 393 of the 539 percent that were counted against the player.
 
+**Reviews from before 31 December 2026 say what the present judge found.** They had been made by the quick one alone,
+and what they said was too large. Their 85 decisions with luck in the line that looked worse have been judged again by
+the bot that thinks, the others are said with one standard error less. `ui/public/rejudged.json` has the new numbers, by
+match and by where the decision begins, each beside the cost it takes the place of, and `History.load` puts them in
+(`judgedAgain` in `model/rejudged.ts`). What was sent up to the branch `captures` stays as it was.
+
 **A missed lethal is marked whatever it cost** (since 30 December 2026). Whoever wins two turns later has lost nothing by
 it, and the cost says "even". But the match could have been over, and nobody knows what the other side still holds.
 
