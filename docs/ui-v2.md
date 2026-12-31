@@ -154,8 +154,8 @@ A text read here or in a list has no "Rally: 7 / 20" below it: only the table kn
 "Take over" from there, in a match that is just over as in one from the match history. Redo shows how it went in the
 match. The match waits behind it (`Match.backToMatch`), so "Back to review" returns to the same list, from the menu
 at any time or from the result if this line is played to the end. When your opening hand is played again, the bot
-swaps what it swapped in the match. "Watch" has the bot play its line on the table ("One turn, watched" below). It is
-there for every turn in which it has another one than you.
+swaps what it swapped in the match. "Watch" stands at each of the two lines and has it played on the table ("One turn,
+watched" below), yours also where the bot has the same. A line without a move has nothing to show, and no button.
 
 Each turn is told move by move with the strips of the log, yours beside the bot's. A gold bar marks what only
 one of the two lines has at that place (`compareLines`).

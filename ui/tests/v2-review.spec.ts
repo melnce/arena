@@ -136,7 +136,11 @@ test.describe("on a tablet", () => {
     for (const [i, { same, you, better }] of decisions.entries()) {
       const cells = page.locator(".review tbody tr").nth(i + 1).locator("td");
       expect([await told(cells.nth(2)), await told(cells.nth(3))]).toEqual(same ? [[], []] : [inWords(you), inWords(better)]);
-      if (same) await expect(cells.nth(2)).toHaveText("The same as the bot");
+      if (same) await expect(cells.nth(2)).toContainText("The same as the bot");
+      // Every line with a move in it can be watched, yours also when the bot has the same.
+      const watch = [...(you.length ? ["you played"] : []), ...(!same && better.length ? ["the bot would play"] : [])];
+      const buttons = page.locator(".review tbody tr").nth(i + 1).getByRole("button", { name: /^Watch/ });
+      expect(await buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")))).toEqual(watch.map((what) => `Watch what ${what}`));
     }
     expect(decisions.some(({ you }) => you.some((m) => m.luck) && you.some((m) => m.later))).toBe(true);
     expect(await tellsWhatTheLogTells(page, logged)).toBeGreaterThan(2);
@@ -344,7 +348,7 @@ async function tellsWhatTheLogTells(page: Page, logged: Record<string, string[]>
       text: r.children[2]!.textContent!,
     })),
   );
-  const told = rows.filter((r) => r.text !== "The same as the bot");
+  const told = rows.filter((r) => !r.text.endsWith("The same as the bot"));
   for (const { turn, whole, you } of told) {
     const turnInTheLog = logged[turn]!;
     if (!whole) expect(you.length, `turn ${turn}`).toBeLessThan(turnInTheLog.length);
