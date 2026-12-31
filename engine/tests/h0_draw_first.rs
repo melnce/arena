@@ -2,8 +2,8 @@
 //! lines keep what the line does after a draw (`vardraw`).
 
 use arena_engine::{
-    apply, legal_actions, local_plan_lines, to_neutral, Action, AnyPolicy, AttackTarget, CardDb,
-    State,
+    apply, earlier_draw, legal_actions, local_plan_lines, to_neutral, Action, AnyPolicy,
+    AttackTarget, CardDb, State,
 };
 
 mod common;
@@ -174,5 +174,20 @@ fn the_keys_parse() {
             "{key} needs whole-turn plans"
         );
         assert!(AnyPolicy::parse_spec(&format!("{BASE},{key}=2")).is_err());
+    }
+}
+
+/// Turn 11 of a match on the site, 7 life left. Frozen Fae Owl draws and boosts the hand: before Flurrying Guidance it costs the Snow Knight, the only
+/// Ward. The own side's word is the same in both orders, but the enemy wins at once (the race of
+/// Full: 38 points against -38). The look sees his answer, so the Owl stays where it is.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "release: looks at dealt worlds")]
+fn the_draw_stays_where_the_other_order_costs_a_ward() {
+    let db = load_db();
+    let (st, lines) = replay_match(&db, "draw-ward.json");
+    let line = &lines["late"];
+    for seed in 0..6 {
+        let got = earlier_draw(BASE, &db, &st, line, seed).expect("spec");
+        assert!(got.is_none(), "seed {seed}: {got:?}");
     }
 }

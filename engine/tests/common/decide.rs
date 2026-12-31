@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use arena_engine::{
-    apply_neutral, decode_engine_action, kill_det, kill_roll, legal_actions, new_game,
-    plans_look_world, policy_rng, rounds_look_world, world, Action, AnyPolicy, CardDb, CardId,
-    First, GameConfig, GameRng, H0Job, JobStep, NeutralAction, OpeningHands, Pick, Policy, State,
-    H0,
+    apply, apply_neutral, decode_engine_action, from_neutral, kill_det, kill_roll, legal_actions,
+    new_game, plans_look_world, policy_rng, rounds_look_world, world, Action, AnyPolicy, CardDb,
+    CardId, First, GameConfig, GameRng, H0Job, JobStep, NeutralAction, OpeningHands, Pick, Policy,
+    State, H0,
 };
 
 use super::{cid, fixtures_dir};
@@ -67,6 +67,43 @@ pub fn replay(db: &CardDb, file: &str) -> State {
         apply_neutral(db, &mut st, &neu).unwrap_or_else(|e| panic!("step {i} {neu:?}: {e:?}"));
     }
     st
+}
+
+/// A match on the site up to a turn, from its seed and moves, and the lines that the fixture keeps for
+/// that place.
+pub fn replay_match(db: &CardDb, file: &str) -> (State, BTreeMap<String, Vec<Action>>) {
+    let raw = std::fs::read_to_string(fixtures_dir().join(file)).expect(file);
+    let v: serde_json::Value = serde_json::from_str(&raw).expect("json");
+    let deck = |k: &str| expand_deck(&serde_json::from_value(v[k].clone()).expect("deck"));
+    let mut st = new_game(
+        db,
+        GameConfig {
+            seed: v["seed"].as_str().expect("seed").parse().expect("u64"),
+            deck_a: deck("deck_a"),
+            deck_b: deck("deck_b"),
+            first: First::Coin,
+            opening_hands: None,
+        },
+    )
+    .expect("new_game");
+    let moves: Vec<NeutralAction> = serde_json::from_value(v["actions"].clone()).expect("actions");
+    for a in &moves {
+        apply_neutral(db, &mut st, a).expect("legal");
+    }
+    let lines: BTreeMap<String, Vec<NeutralAction>> =
+        serde_json::from_value(v["lines"].clone()).expect("lines");
+    let read = |line: &[NeutralAction]| -> Vec<Action> {
+        let mut s = st.clone();
+        line.iter()
+            .map(|a| {
+                let x = from_neutral(&s, a).expect("move");
+                apply(db, &mut s, x.clone()).expect("legal");
+                x
+            })
+            .collect()
+    };
+    let lines = lines.iter().map(|(k, l)| (k.clone(), read(l))).collect();
+    (st, lines)
 }
 
 /// Native decision: index, value, the chosen line as JSON, games to the end.

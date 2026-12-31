@@ -46,6 +46,7 @@ pub(crate) enum PlanSrc {
     Pol,
     Var(u8),
     Carried,
+    Open,
 }
 
 impl PlanSrc {
@@ -61,6 +62,7 @@ impl PlanSrc {
             Self::Var(4) => "var4",
             Self::Var(_) => "var1",
             Self::Carried => "carried",
+            Self::Open => "open",
         })
     }
 }
@@ -175,6 +177,8 @@ pub(crate) struct Cand {
     pub(crate) carried: bool,
     src: PlanSrc,
     pub(crate) parent: Option<usize>,
+    /// The whole line that an open line was cut from (`planopen`).
+    whole: Option<Vec<Action>>,
 }
 
 #[derive(Clone, Debug)]
@@ -501,6 +505,89 @@ pub(crate) fn up_to_chance(db: &CardDb, before: &State, a: &Action, after: &Stat
     })
 }
 
+/// `planopen`: a line that does not end the turn is open: the quick bot plays on from there in
+/// every world with the cards that it then holds.
+pub(crate) fn is_open_line(h: &H0, plan: &[Action]) -> bool {
+    h.planopen && h.roundbot.is_some() && !matches!(plan.last(), Some(Action::EndTurn))
+}
+
+/// Of the lines in `order`, best first, `most` fixed ones and as many open ones (`planopen`): an
+/// open line takes no place from the line that it was cut from.
+pub(crate) fn keep_of_each_kind<'a>(
+    h: &H0,
+    order: &mut Vec<usize>,
+    most: usize,
+    line: impl Fn(usize) -> Option<&'a [Action]>,
+) {
+    let mut taken = [0usize; 2];
+    order.retain(|&q| {
+        let open = line(q).is_some_and(|l| is_open_line(h, l));
+        let n = &mut taken[usize::from(open)];
+        *n += 1;
+        *n <= most
+    });
+}
+
+/// The listed actions, without the end of the turn: how many of them were played.
+fn apply_list(db: &CardDb, pos: &mut State, plan: &[Action], me: PlayerId) -> usize {
+    let (turn, mut n) = (pos.turn, 0);
+    for m in plan {
+        if !on_turn(pos, me, turn) {
+            break;
+        }
+        let legal = legal_actions(db, pos);
+        let a = match legal.iter().find(|a| *a == m) {
+            Some(a) => a.clone(),
+            None if !is_mainish(&pos.phase) && !legal.contains(&Action::EndTurn) => {
+                match legal.first() {
+                    Some(a) => a.clone(),
+                    None => break,
+                }
+            }
+            None => continue,
+        };
+        if apply(db, pos, a).is_err() {
+            break;
+        }
+        n += 1;
+    }
+    n
+}
+
+fn on_turn(pos: &State, me: PlayerId, turn: u32) -> bool {
+    pos.winner.is_none()
+        && !matches!(pos.phase, Phase::Terminal)
+        && acting_player(pos) == me
+        && pos.turn == turn
+}
+
+/// `planopen`: beside every line with a draw or a random result and something left to decide after
+/// it, the same line cut right after that step. Lines with the same cut are one.
+fn open_copies(h: &H0, db: &CardDb, world0: &State, me: PlayerId, of: &[Cand]) -> Vec<Cand> {
+    if !h.planopen || h.roundbot.is_none() {
+        return Vec::new();
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for c in of {
+        let mut pos = world0.clone();
+        let Some(rest) = planadapt_split(db, &mut pos, &c.actions, me, false, true) else {
+            continue;
+        };
+        let n = c.actions.len() - rest.len();
+        if n > 0 && seen.insert(crate::snapshot::hash(&pos)) {
+            out.push(Cand {
+                actions: c.actions[..n].to_vec(),
+                carried: false,
+                src: PlanSrc::Open,
+                whole: Some(c.actions.clone()),
+                ..c.clone()
+            });
+        }
+    }
+    out
+}
+
 /// `planadapt`: apply a plan to a dealt world. After the first own action that
 /// takes a card from the own deck while the turn goes on, the rest is tried two
 /// ways: the plan's list, and the quick bot from the cards it now holds. The own
@@ -514,6 +601,11 @@ pub fn apply_plan_adapt(
     me: PlayerId,
     seed: u64,
 ) -> bool {
+    if is_open_line(h, plan) {
+        let turn = pos.turn;
+        apply_list(db, pos, plan, me);
+        return on_turn(pos, me, turn) && play_adapt_b(h, db, pos, seed);
+    }
     if !h.planadapt || h.roundbot.is_none() {
         apply_plan(db, pos, plan, me, h.plans_sabotage_illegal_ends);
         return false;
@@ -779,6 +871,7 @@ fn build_candidates(
                 carried: false,
                 src: PlanSrc::Search,
                 parent: None,
+                whole: None,
             });
         }
     }
@@ -802,6 +895,7 @@ fn build_candidates(
                     carried: true,
                     src: PlanSrc::Carried,
                     parent: None,
+                    whole: None,
                 });
             }
         }
@@ -973,6 +1067,7 @@ fn planfirst_cands(
                     carried: false,
                     src: PlanSrc::First,
                     parent: None,
+                    whole: None,
                 });
             }
             continue;
@@ -993,6 +1088,7 @@ fn planfirst_cands(
             carried: false,
             src: PlanSrc::First,
             parent: None,
+            whole: None,
         });
         let _ = &mut world0;
     }
@@ -1028,6 +1124,7 @@ fn planpol_cands(h: &H0, db: &CardDb, origin: &State, me: PlayerId, plan_seed: u
                 carried: false,
                 src: PlanSrc::Pol,
                 parent: None,
+                whole: None,
             });
         }
     }
@@ -1206,6 +1303,11 @@ fn cand_end_key(
     let mut hs = [0u64; MERGE_WORLDS as usize];
     for (w, src) in worlds.iter().enumerate() {
         let mut pos = src.clone();
+        if is_open_line(h, actions) {
+            apply_list(db, &mut pos, actions, me);
+            hs[w] = crate::snapshot::hash(&pos) ^ SPLIT_MARK;
+            continue;
+        }
         // `planadapt=2`: lines that are the same up to their first chance are one decision;
         // after it the bot thinks again.
         let open = h.planadapt_chance
@@ -1226,12 +1328,26 @@ fn cand_end_key(
     hs
 }
 
+/// An extra play point that is switched on and off again right away changes nothing.
+fn drop_double_press(actions: &mut Vec<Action>) {
+    let mut i = 1;
+    while i < actions.len() {
+        if matches!(actions[i - 1..=i], [Action::BonusPp, Action::BonusPp]) {
+            actions.drain(i - 1..=i);
+            i = i.saturating_sub(1).max(1);
+        } else {
+            i += 1;
+        }
+    }
+}
+
 /// `trim`: a line loses an extra play point that it does not spend (the position after the turn is
-/// the same without it in every look world).
+/// the same without it in every look world), and one that it switches on and off again.
 fn trim_plan(h: &H0, db: &CardDb, worlds: &[State], me: PlayerId, actions: &mut Vec<Action>) {
     if !h.trim || !actions.contains(&Action::BonusPp) {
         return;
     }
+    drop_double_press(actions);
     let bare: Vec<Action> = actions
         .iter()
         .filter(|a| !matches!(a, Action::BonusPp))
@@ -1493,12 +1609,27 @@ fn install_from_world0(
     search_root0: Option<u64>,
     search_deal: Option<u64>,
 ) -> Vec<PlanStep> {
+    let mut w0 = install_world0(h, state, me, plan_seed, search_root0, search_deal);
+    let applied = apply_plan(db, &mut w0, plan, me, h.plans_sabotage_illegal_ends);
+    let _ = judged;
+    steps_from_apply(&applied)
+}
+
+/// The dealt world in which the chosen line becomes the steps that are played.
+fn install_world0(
+    h: &H0,
+    state: &State,
+    me: PlayerId,
+    plan_seed: u64,
+    search_root0: Option<u64>,
+    search_deal: Option<u64>,
+) -> State {
     let mix = if h.plans_sabotage_mix_plan {
         Some(0)
     } else {
         None
     };
-    let mut w0 = deal_plan_world(
+    deal_plan_world(
         h,
         state,
         me,
@@ -1516,10 +1647,43 @@ fn install_from_world0(
         } else {
             None
         },
+    )
+}
+
+/// The steps of the line that is played. An open line is played up to its last step; after that the
+/// bot thinks again, and the rest of the line that it was cut from is carried into that decision.
+#[allow(clippy::too_many_arguments)]
+fn install_line(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    line: &Cand,
+    plan_seed: u64,
+    judged: f32,
+    search_root: Option<u64>,
+    search_deal: Option<u64>,
+) -> Vec<PlanStep> {
+    let whole = line.whole.as_deref().unwrap_or(&line.actions);
+    let mut steps = install_from_world0(
+        h,
+        db,
+        state,
+        me,
+        whole,
+        plan_seed,
+        judged,
+        search_root,
+        search_deal,
     );
-    let applied = apply_plan(db, &mut w0, plan, me, h.plans_sabotage_illegal_ends);
-    let _ = judged;
-    steps_from_apply(&applied)
+    if is_open_line(h, &line.actions) {
+        let mut w0 = install_world0(h, state, me, plan_seed, search_root, search_deal);
+        let n = apply_list(db, &mut w0, &line.actions, me);
+        for step in steps.iter_mut().skip(n) {
+            step.view_key = !step.view_key;
+        }
+    }
+    steps
 }
 
 /// Worlds in which a line with an earlier draw is compared with the plan.
@@ -1527,6 +1691,9 @@ const DRAW_FIRST_WORLDS: u32 = 8;
 /// The mean word (own side) may fall by this much: scale of [`own_word`], points of 60.
 const DRAW_FIRST_SLACK_T: f64 = 0.05;
 const DRAW_FIRST_SLACK_P: f64 = 0.4;
+/// So much may the look fall (points of 60). It also sees the enemy's answer: another order can
+/// cost a Ward, and with it the match, while the own side's word stays the same.
+const DRAW_FIRST_SLACK_LOOK: f32 = 1.0;
 
 /// `drawfirst`: the chosen plan with its first own draw as early as it goes without a loss by the
 /// own side's word. What is drawn is known before the rest is decided: the bot thinks again after
@@ -1539,7 +1706,34 @@ pub(crate) fn draw_first(
     plan: &[Action],
     plan_seed: u64,
 ) -> Option<Vec<Action>> {
-    if !h.drawfirst || plan.len() < 3 {
+    if !h.drawfirst {
+        return None;
+    }
+    draw_earlier(h, db, state, me, plan, plan_seed)
+}
+
+/// The line that `drawfirst` plays instead of `plan`, if any.
+pub fn earlier_draw(
+    spec: &str,
+    db: &CardDb,
+    state: &State,
+    plan: &[Action],
+    plan_seed: u64,
+) -> Result<Option<Vec<Action>>, String> {
+    let h = cached_h0(spec)?;
+    let me = acting_player(state);
+    Ok(draw_earlier(&h, db, state, me, plan, plan_seed))
+}
+
+fn draw_earlier(
+    h: &H0,
+    db: &CardDb,
+    state: &State,
+    me: PlayerId,
+    plan: &[Action],
+    plan_seed: u64,
+) -> Option<Vec<Action>> {
+    if plan.len() < 3 {
         return None;
     }
     let deal = |w: u32| deal_plan_world(h, state, me, plan_seed, w, None, false, None, None);
@@ -1560,10 +1754,18 @@ pub(crate) fn draw_first(
         let n = f64::from(DRAW_FIRST_WORLDS);
         (t / n, p / n)
     };
+    let look = |line: &[Action]| -> f32 {
+        let one =
+            |w| value_one_world(h, db, state, me, line, plan_seed, w, None, None, None, None).0;
+        (0..DRAW_FIRST_WORLDS).map(one).sum::<f32>() / DRAW_FIRST_WORLDS as f32
+    };
     let (t0, p0) = word(plan);
+    let mut l0 = None;
     lines.into_iter().find(|l| {
         let (t, p) = word(l);
-        t >= t0 - DRAW_FIRST_SLACK_T && p >= p0 - DRAW_FIRST_SLACK_P
+        t >= t0 - DRAW_FIRST_SLACK_T
+            && p >= p0 - DRAW_FIRST_SLACK_P
+            && look(l) >= *l0.get_or_insert_with(|| look(plan)) - DRAW_FIRST_SLACK_LOOK
     })
 }
 
@@ -1839,6 +2041,8 @@ pub(super) fn planvar_news(
             .unwrap_or(std::cmp::Ordering::Equal)
             .then(a.cmp(&b))
     });
+    // An open line has the variations of the line that it was cut from.
+    order.retain(|&q| !is_open_line(h, &cands[q].actions));
     let k = (h.planvarof.max(1) as usize).min(order.len());
     let mut incoming = Vec::new();
     for &pi in &order[..k] {
@@ -1856,9 +2060,11 @@ pub(super) fn planvar_news(
                 carried: false,
                 src: PlanSrc::Var(gen),
                 parent: Some(pi),
+                whole: None,
             });
         }
     }
+    incoming.extend(open_copies(h, db, &world0, me, &incoming));
     drop_known_ends(h, db, state, me, plan_seed, cands, incoming)
 }
 
@@ -1906,7 +2112,9 @@ fn run_planvar(
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then(a.cmp(&b))
         });
-        ranked.truncate(h.planvarp.max(1) as usize);
+        keep_of_each_kind(h, &mut ranked, h.planvarp.max(1) as usize, |i| {
+            incoming.get(i).map(|c| c.actions.as_slice())
+        });
         if ranked.is_empty() {
             break;
         }
@@ -2053,6 +2261,10 @@ pub(super) fn after_search(
         built.extend(planpol_cands(h, db, state, me, plan_seed));
     }
     let (mut cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
+    if h.planopen {
+        let world0 = deal_plan_world(h, state, me, plan_seed, 0, None, false, None, None);
+        cands.extend(open_copies(h, db, &world0, me, &cands));
+    }
     if cands.is_empty() {
         h.plans_runtime.plan = None;
         h.plans_runtime.last_explain = Some(PlansExplain {
@@ -2172,8 +2384,10 @@ pub(super) fn after_search(
     } else {
         judged = look.means.get(chosen).copied().unwrap_or(judged);
     }
-    if let Some(l) = draw_first(h, db, state, me, &cands[chosen].actions, plan_seed) {
-        cands[chosen].actions = l;
+    if !is_open_line(h, &cands[chosen].actions) {
+        if let Some(l) = draw_first(h, db, state, me, &cands[chosen].actions, plan_seed) {
+            cands[chosen].actions = l;
+        }
     }
     let mean_opts: Vec<Option<(f32, u32)>> = look
         .means
@@ -2218,12 +2432,12 @@ pub(super) fn after_search(
     rounds::stamp_rounds_explain(h, &mut pe);
     let first = &cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(search_pick);
-    let steps = install_from_world0(
+    let steps = install_line(
         h,
         db,
         state,
         me,
-        &cands[chosen].actions,
+        &cands[chosen],
         plan_seed,
         judged,
         search_roots.first().copied(),
@@ -2748,7 +2962,11 @@ pub(super) fn begin_job_look(
         built.extend(planfirst_cands(h, db, state, me, legal, plan_seed));
         built.extend(planpol_cands(h, db, state, me, plan_seed));
     }
-    let (cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
+    let (mut cands, merged) = merge_equivalent_plans(h, db, state, me, plan_seed, built);
+    if h.planopen {
+        let world0 = deal_plan_world(h, state, me, plan_seed, 0, None, false, None, None);
+        cands.extend(open_copies(h, db, &world0, me, &cands));
+    }
     if cands.is_empty() {
         h.plans_runtime.plan = None;
         h.plans_runtime.last_explain = Some(PlansExplain {
@@ -2838,8 +3056,10 @@ pub(super) fn finish_job_look(
     // The line that is played, with its first draw early (`drawfirst`).
     let played = rounds.as_ref().map_or(chosen, |r| r.chosen);
     let mut cands = std::borrow::Cow::Borrowed(look.cands.as_slice());
-    if let Some(l) = draw_first(h, db, state, me, &cands[played].actions, look.plan_seed) {
-        cands.to_mut()[played].actions = l;
+    if !is_open_line(h, &cands[played].actions) {
+        if let Some(l) = draw_first(h, db, state, me, &cands[played].actions, look.plan_seed) {
+            cands.to_mut()[played].actions = l;
+        }
     }
     let (means, counts) = look.means_counts();
     let mut judged = means.get(chosen).copied().unwrap_or(look.search_v);
@@ -2892,12 +3112,12 @@ pub(super) fn finish_job_look(
     rounds::stamp_rounds_explain(h, &mut pe);
     let first = &cands[chosen].actions[0];
     let ix = legal_index(legal, first).unwrap_or(look.search_pick);
-    let steps = install_from_world0(
+    let steps = install_line(
         h,
         db,
         state,
         me,
-        &cands[chosen].actions,
+        &cands[chosen],
         look.plan_seed,
         judged,
         search_roots.first().copied(),
@@ -2920,6 +3140,38 @@ pub(super) fn finish_job_look(
 }
 
 #[cfg(test)]
+mod double_press {
+    use super::*;
+
+    #[test]
+    fn pressed_on_and_off_again_leaves_the_line() {
+        let line = |s: &str| -> Vec<Action> {
+            s.chars()
+                .map(|c| {
+                    if c == 'x' {
+                        Action::BonusPp
+                    } else {
+                        Action::EndTurn
+                    }
+                })
+                .collect()
+        };
+        for (before, after) in [
+            ("x.", "x."),
+            ("xx.", "."),
+            ("xxx.", "x."),
+            ("xxxx.", "."),
+            (".xx.x.", "..x."),
+            (".x.x", ".x.x"),
+        ] {
+            let mut got = line(before);
+            drop_double_press(&mut got);
+            assert_eq!(got, line(after), "{before}");
+        }
+    }
+}
+
+#[cfg(test)]
 mod last_world_prune {
     use super::*;
 
@@ -2933,6 +3185,7 @@ mod last_world_prune {
             carried: false,
             src: PlanSrc::Var(1),
             parent: Some(0),
+            whole: None,
         }
     }
 

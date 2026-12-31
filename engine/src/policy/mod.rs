@@ -66,9 +66,10 @@ pub use h0::job::bestof::{
     BestofCounters, BestofHost, BestofOutcome, JUDGE_DEAL_SEED_SALT, ROLLOUT_SEED_BUMP,
 };
 pub use h0::job::plans::{
-    apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, own_part, own_word, plan_end_value,
-    planadapt_seed, planadapt_split, plans_look_world, take_count_look_adapted_calls, PlanPair,
-    PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT, PLANADAPT_ROUND_SALT,
+    apply_plan, apply_plan_adapt, cached_h0, deal_plan_world, earlier_draw, own_part, own_word,
+    plan_end_value, planadapt_seed, planadapt_split, plans_look_world,
+    take_count_look_adapted_calls, PlanPair, PlansHost, PlansHostOutcome, PLANADAPT_LOOK_SALT,
+    PLANADAPT_ROUND_SALT,
 };
 pub use h0::job::planvar::{local_plan_lines, plan_legal_in_world0};
 pub use h0::job::roundend::{pack_end, unpack_end, END_DEEP, END_WORLD, KILL_WORLD};
@@ -696,6 +697,9 @@ fn h0_spec(h: &H0) -> String {
     if h.endcap != def.endcap {
         parts.push(format!("endcap={}", h.endcap));
     }
+    if h.planopen {
+        parts.push("planopen=1".to_string());
+    }
     if h.planadapt {
         parts.push(format!(
             "planadapt={}",
@@ -911,6 +915,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.endnodes == b.endnodes
         && a.endpk == b.endpk
         && a.endcap == b.endcap
+        && a.planopen == b.planopen
         && a.planadapt == b.planadapt
         && a.planadapt_chance == b.planadapt_chance
         && a.planfirst == b.planfirst
@@ -1503,6 +1508,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.endcap = v;
             }
+            "planopen" => {
+                h.planopen = match val {
+                    "0" => false,
+                    "1" => true,
+                    other => return Err(format!("planopen out of range '{other}'")),
+                };
+            }
             "planadapt" => {
                 (h.planadapt, h.planadapt_chance) = match val {
                     "0" => (false, false),
@@ -1954,6 +1966,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
         if h.planvar == 0 {
             return Err("planrace needs planvar>0 (got planrace=1, planvar=0)".to_string());
         }
+    }
+    if h.planopen && (h.plans == 0 || h.roundbot.is_none()) {
+        return Err("planopen needs plans>0 and roundbot=".to_string());
     }
     if h.vardraw && h.planvar == 0 {
         return Err("vardraw needs planvar>0 (got vardraw=1, planvar=0)".to_string());

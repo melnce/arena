@@ -130,17 +130,19 @@ test("luck that fell alike is no difference: only what follows it is judged", as
 
 test("the judge thinks again after luck, whatever the served bot does", () => {
   const notJudge = (key: string) =>
-    !key.startsWith("planadapt=") && !key.startsWith("endcap=") && !key.startsWith("endsd=");
+    !["planadapt=", "endcap=", "endsd=", "planopen="].some((own) => key.startsWith(own));
   for (const bot of [
     FULL_REVIEW.spec,
     "h0:nodes=1,planadapt=1,depth=3",
     "h0:nodes=1,planadapt=2",
     "h0:nodes=1,endcap=5,endsd=27",
+    "h0:nodes=1,planopen=1",
   ]) {
     const keys = judgeSpec(bot).split(",");
     expect(keys.filter((key) => key.startsWith("planadapt="))).toEqual(["planadapt=2"]);
     expect(keys.filter((key) => key.startsWith("endcap="))).toEqual([]);
     expect(keys.filter((key) => key.startsWith("endsd="))).toEqual([]);
+    expect(keys.filter((key) => key.startsWith("planopen="))).toEqual([]);
     expect(keys.filter(notJudge)).toEqual(bot.split(",").filter(notJudge));
   }
   expect(judgeSpec(QUICK_REVIEW.spec)).toBe(JUDGE);
