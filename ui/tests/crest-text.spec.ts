@@ -19,7 +19,7 @@ function normWs(text: string): string {
 }
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -97,9 +97,9 @@ test("sweep: every crest-granting catalog card paints name + text panels", async
       .filter((row) => row.crests.length > 0);
   });
 
-  expect(cards.length, "cards with ≥1 crest").toBe(51);
+  expect(cards.length, "cards with ≥1 crest").toBe(60);
   const crestIds = new Set(cards.flatMap((row) => row.crests.map((c) => c.id)));
-  expect(crestIds.size, "distinct crests across those cards").toBe(51);
+  expect(crestIds.size, "distinct crests across those cards").toBe(60);
 
   const tip = page.locator("#cardTooltip");
   for (const row of cards) {
@@ -165,7 +165,7 @@ test("Accelerate / Crystallize form lines; Enhance stays once", async ({ page })
 
 async function catalogCardUrl(page: Page, grantId: string): Promise<string> {
   const hash = await page.evaluate(async (id) => {
-    const rec = (await fetch("catalog-images.json").then((r) => r.json())) as Record<
+    const rec = (await fetch("/catalog-images.json").then((r) => r.json())) as Record<
       string,
       { card?: string }
     >;
@@ -260,7 +260,7 @@ test("crest icon: granting-card crop geometry, frame on top, abort fallback", as
   await expect(tip.locator("div.tooltip-crest-icon")).toHaveCount(0);
 });
 
-test("crest icon contact sheet of all 51", async ({ page }) => {
+test("crest icon contact sheet of all 56", async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page);
   const id = await importDeck(page, "sheet.json", { [MAJESTIC]: 40 });
@@ -280,7 +280,7 @@ test("crest icon contact sheet of all 51", async ({ page }) => {
       "crest:10713310",
       "crest:11063310",
     ]);
-    const catalog = (await fetch("catalog-images.json").then((r) => r.json())) as Record<
+    const catalog = (await fetch("/catalog-images.json").then((r) => r.json())) as Record<
       string,
       { card?: string }
     >;
@@ -325,7 +325,7 @@ test("crest icon contact sheet of all 51", async ({ page }) => {
       }
       const frame = document.createElement("img");
       frame.className = "crest-icon-frame";
-      frame.src = "crests/crest_frame.png";
+      frame.src = "/crests/crest_frame.png";
       icon.append(aperture, frame);
       fig.appendChild(icon);
       const cap = document.createElement("figcaption");
@@ -353,7 +353,7 @@ test("crest icon contact sheet of all 51", async ({ page }) => {
     return { count: crests.length, art: loaded > 0, loaded };
   });
 
-  expect(loaded.count).toBe(51);
+  expect(loaded.count).toBe(60);
   if (!loaded.art) {
     test.info().annotations.push({
       type: "note",

@@ -338,11 +338,13 @@ fn e36_destroy_two_ward_second_pick_uses_survivor_index() {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: arena_engine::PickChose::Slot { slot: 1 },
+                copy: None,
             },
             arena_engine::Pick {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: arena_engine::PickChose::Slot { slot: 1 },
+                copy: None,
             },
         ],
         48,
@@ -381,11 +383,13 @@ fn asher_enhance_granted_ward_is_a_destroy_candidate() {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: arena_engine::PickChose::Slot { slot: 2 },
+                copy: None,
             },
             arena_engine::Pick {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: arena_engine::PickChose::Slot { slot: 2 },
+                copy: None,
             },
         ],
         49,
@@ -429,11 +433,13 @@ fn e36_non_distinct_second_pick_still_counts_survivor() {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: arena_engine::PickChose::Slot { slot: 0 },
+                copy: None,
             },
             arena_engine::Pick {
                 what: PickWhat::RandomTarget,
                 among: None,
                 chose: arena_engine::PickChose::Slot { slot: 0 },
+                copy: None,
             },
         ],
         50,
@@ -669,9 +675,9 @@ fn analyzing_artifact_enter_draws_transform_does_not() {
     );
 }
 
-/// Game 2 i=55 shape: older Aizeden, play Analyzing Artifact. E38.
+/// Older Aizeden, play Analyzing Artifact: its own "enters the field" comes first. E38.
 #[test]
-fn e38_aizeden_destroy_before_analyzing_draw() {
+fn e38_analyzing_draw_before_aizeden_destroy() {
     let db = load_db();
     let mut st = started(&db, 56);
     let me = PlayerId::A;
@@ -689,8 +695,8 @@ fn e38_aizeden_destroy_before_analyzing_draw() {
         .collect();
     assert_eq!(
         kinds,
-        vec![PickWhat::RandomTarget, PickWhat::Draw],
-        "oldest board trigger first, then the entrant's own enter"
+        vec![PickWhat::Draw, PickWhat::RandomTarget],
+        "the entrant's own enter first, then the reactions to it"
     );
     assert!(!field_has(&st, opp, "10771110"));
 }

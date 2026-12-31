@@ -4,6 +4,16 @@ import { PlansHost, type Game } from "../pkg/arena_wasm.js";
 import type { NeutralAction } from "./types.ts";
 import type { BestofJobResult, BestofPool } from "./bestof-driver.ts";
 
+/** Even stages ≥ 2 are continuation rounds (2, 4, 6, …). Look is 0, 3, 5, … */
+export function isRoundsLookStage(stage: number | undefined): boolean {
+  return stage != null && stage >= 2 && stage % 2 === 0;
+}
+
+/** End-of-game stage after the last race (`END_STAGE = 100`). */
+export function isEndLookStage(stage: number | undefined): boolean {
+  return stage === 100;
+}
+
 export function specPlans(spec: string): number {
   if (spec !== "h0" && !spec.startsWith("h0:")) return 0;
   const m = /(?:^|,)plans=(\d+)/.exec(spec.startsWith("h0:") ? spec.slice(3) : "");
@@ -24,6 +34,7 @@ export type PlansDecisionTrace = {
   worldsMs?: number;
   lookMs?: number;
   roundsMs?: number;
+  endMs?: number;
 };
 
 let lastTrace: PlansDecisionTrace | null = null;
@@ -64,15 +75,24 @@ function hostFor(side: string, spec: string): PlansHost {
   return h;
 }
 
+/**
+ * What follows a plan from one decision to the next, for whoever does not want to share it with the bots of a match.
+ * To follow one it takes nothing but the plan: with its whole spec the bot's networks would be loaded, on this thread.
+ */
+export const planFollower = (spec: string): PlansHost =>
+  PlansHost.fromSpec(specPlans(spec) > 0 ? "h0:alloc=world,plans=1" : "h0");
+
+/** Whose plan it is: that of a side in the match, or of a `host` of the caller's own. */
+type Planner = { side: string } | { host: PlansHost };
+
 export type DecidePlansOpts = {
   policy: string;
   seed: string;
   game: Game;
-  side: string;
   pool: Pick<BestofPool, "job">;
   /** Search the worker plan slot (review clone) instead of live heldGame. */
   planSlot?: number;
-};
+} & Planner;
 
 function installRest(host: PlansHost, result: BestofJobResult): void {
   const restJson = JSON.stringify(result.rest ?? []);
@@ -90,7 +110,7 @@ export function drivePlansJobOnGame(
   abort = false,
 ): BestofJobResult {
   let stepJson = game.h0JobStart(spec, seed, undefined, undefined, carriedPlan);
-  for (let guard = 0; guard < 64; guard++) {
+  for (let guard = 0; guard < 4096; guard++) {
     const step = JSON.parse(stepJson) as {
       step: string;
       roll?: boolean;
@@ -140,7 +160,7 @@ export function drivePlansJobOnGame(
       const values = step.tasks.map((t) => {
         const planJson = JSON.stringify(step.plans![t.plan] ?? []);
         const seed = String(step.plan_seed ?? "0");
-        if ((t.stage ?? step.stage) === 2) {
+        if (isRoundsLookStage(t.stage ?? step.stage)) {
           return game.roundsLookWorld(spec, planJson, seed, t.world);
         }
         return game.plansLookWorld(spec, planJson, seed, t.world);
@@ -154,7 +174,7 @@ export function drivePlansJobOnGame(
 }
 
 export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction> {
-  const host = hostFor(opts.side, opts.policy);
+  const host = "host" in opts ? opts.host : hostFor(opts.side, opts.policy);
   const outcome = JSON.parse(host.beginDecision(opts.game)) as HostOutcome;
   if (outcome.kind === "follow") {
     lastTrace = { via: "follow", action: outcome.action };
@@ -173,6 +193,7 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
       worldsMs: r.worldsMs,
       lookMs: r.lookMs,
       roundsMs: r.roundsMs,
+      endMs: r.endMs,
     };
     return r.action;
   }
@@ -192,6 +213,7 @@ export async function decidePlans(opts: DecidePlansOpts): Promise<NeutralAction>
     worldsMs: r.worldsMs,
     lookMs: r.lookMs,
     roundsMs: r.roundsMs,
+    endMs: r.endMs,
   };
   return r.action;
 }

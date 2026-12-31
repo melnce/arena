@@ -1,6 +1,7 @@
 //! NeutralAction, Pick, and the JSONL header — `docs/trace-format.md`.
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
@@ -55,12 +56,35 @@ impl PickChose {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+fn skip_copy(c: &Option<u8>) -> bool {
+    matches!(c, None | Some(0))
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pick {
     pub what: PickWhat,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub among: Option<String>,
     pub chose: PickChose,
+    /// 0-based index among copies of `chose` in the candidate list, deck order (E55).
+    /// Omitted when 0 (the first copy).
+    #[serde(default, skip_serializing_if = "skip_copy")]
+    pub copy: Option<u8>,
+}
+
+/// `search_key` hashes picks with `Debug`. A pick without a copy must print
+/// exactly as it did before the field existed, or every turn-start key moves.
+impl fmt::Debug for Pick {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut s = f.debug_struct("Pick");
+        s.field("what", &self.what)
+            .field("among", &self.among)
+            .field("chose", &self.chose);
+        if let Some(n) = self.copy.filter(|&n| n > 0) {
+            s.field("copy", &n);
+        }
+        s.finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,6 +193,13 @@ pub enum LeaderWord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ChooseOptionJson {
+    /// A copy in hand that differs from the leftmost copy of the same card (E54): two copies
+    /// with another cost, for example. Must stand before `Card`, which would read it too.
+    HandCard {
+        card: String,
+        hand_pos: u8,
+    },
+    /// By content; with several copies in the zone the one at the lowest position (E30).
     Card {
         card: String,
     },

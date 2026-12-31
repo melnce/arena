@@ -1,0 +1,46 @@
+{
+  "id": "crest:11154110",
+  "name": "Crest: Vania, Moonlit Princess",
+  "grantedBy": [
+    "11154110"
+  ],
+  "faith": false,
+  "text": "Countdown (3)\nDuring your turn, whenever your leader takes damage, summon a Bat and give it Rush.",
+  "countdown": 3,
+  "abilities": [
+    {
+      "on": "when",
+      "event": "leader_damaged",
+      "printed": "During your turn, whenever your leader takes damage, summon a Bat and give it Rush.",
+      "when": {
+        "turnOwner": "self"
+      },
+      "effects": [
+        {
+          "printed": "summon a Bat and give it Rush.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90051120"
+              },
+              "count": 1,
+              "as": "b"
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "bound",
+                "ref": "b"
+              },
+              "traits": {
+                "rush": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

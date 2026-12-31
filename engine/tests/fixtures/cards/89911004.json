@@ -1,0 +1,33 @@
+{
+  "id": "89911004",
+  "name": "Choose Destroy Super-Evolved Enemy Follower",
+  "kind": "spell",
+  "class": "neutral",
+  "set": 89000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 0,
+  "text": "Select a super-evolved enemy follower on the field and destroy it.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select a super-evolved enemy follower on the field and destroy it.",
+      "effects": [
+        {
+          "printed": "Select a super-evolved enemy follower on the field and destroy it.",
+          "op": "destroy",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower",
+            "filter": {
+              "superEvolved": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

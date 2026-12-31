@@ -6,7 +6,7 @@ const MOELLE = "10811130";
 const WORLD = "10503210";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

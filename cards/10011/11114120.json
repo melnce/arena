@@ -1,0 +1,52 @@
+{
+  "id": "11114120",
+  "name": "Piercye, Queen of Beauty",
+  "kind": "follower",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 5,
+  "text": "Fanfare: Draw 2 cards. Recover 2 play points.\n\nWhenever you play another card, deal 2 damage to a random enemy follower.",
+  "attack": 2,
+  "defense": 2,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Draw 2 cards. Recover 2 play points.",
+      "effects": [
+        {
+          "printed": "Draw 2 cards.",
+          "op": "draw",
+          "count": 2
+        },
+        {
+          "printed": "Recover 2 play points.",
+          "op": "pp",
+          "action": "recover",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "on": "when",
+      "event": "ally_card_played",
+      "other": true,
+      "printed": "Whenever you play another card, deal 2 damage to a random enemy follower.",
+      "effects": [
+        {
+          "printed": "deal 2 damage to a random enemy follower.",
+          "op": "damage",
+          "select": {
+            "pick": "random",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "amount": 2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

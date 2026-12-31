@@ -10,7 +10,6 @@ use arena_engine::{
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-use crate::bundle::card_db;
 use crate::Game;
 
 fn u64_dec(v: u64) -> String {
@@ -146,7 +145,7 @@ impl BestofHostJs {
     #[wasm_bindgen(js_name = beginDecision)]
     pub fn begin_decision(&self, game: &Game, seed: JsValue) -> Result<String, JsValue> {
         let seed = crate::seed_from_js(&seed)?;
-        let db = card_db();
+        let db = game.inner.db();
         let state = game.inner.state();
         let legal = legal_actions(db, state);
         let mut rng = policy_rng(seed);
@@ -159,7 +158,7 @@ impl BestofHostJs {
     }
 
     pub fn resume(&self, game: &Game) -> Result<String, JsValue> {
-        let db = card_db();
+        let db = game.inner.db();
         let state = game.inner.state();
         let legal = legal_actions(db, state);
         let mut slot = self.rng.borrow_mut();

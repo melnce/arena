@@ -1,0 +1,29 @@
+{
+  "id": "89201470",
+  "name": "C Draw orderBy cost",
+  "kind": "spell",
+  "class": "neutral",
+  "set": 89000,
+  "rarity": "bronze",
+  "token": true,
+  "cost": 0,
+  "text": "Draw a follower with the highest cost.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Draw a follower with the highest cost.",
+      "effects": [
+        {
+          "op": "draw",
+          "count": 1,
+          "filter": {
+            "kind": "follower"
+          },
+          "orderBy": "cost",
+          "printed": "Draw a follower with the highest cost."
+        }
+      ]
+    }
+  ]
+}

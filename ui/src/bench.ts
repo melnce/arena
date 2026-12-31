@@ -4,6 +4,7 @@ import {
   autoBotCores,
   benchDecideAtPosition,
   configuredBotCores,
+  holdReview,
 } from "./bot-client.ts";
 import { decks, parseDeckJson } from "./catalog.ts";
 import { publicUrl } from "./base.ts";
@@ -51,8 +52,10 @@ async function deckJsonFor(id: string): Promise<string> {
   const cached = deckJsonCache.get(id);
   if (cached) return cached;
   const entry = decks().find((d) => d.id === id);
-  if (!entry) throw new Error(`unknown deck ${id}`);
-  const raw = await fetch(publicUrl(`decks/${entry.file}`)).then((r) => r.text());
+  const file = entry?.file ?? `${id}.json`;
+  const res = await fetch(publicUrl(`decks/${file}`));
+  if (!res.ok) throw new Error(`unknown deck ${id}`);
+  const raw = await res.text();
   const json = JSON.stringify(parseDeckJson(raw));
   deckJsonCache.set(id, json);
   return json;
@@ -254,6 +257,7 @@ export function initBenchUi(): void {
         );
       }
 
+      const resumeReview = holdReview();
       try {
         setOut("1 core: position 0 / 10…");
         const lines1 = await runBenchLines(
@@ -282,6 +286,7 @@ export function initBenchUi(): void {
       }
       running = false;
       benchAbort = null;
+      resumeReview();
     })();
   });
 }

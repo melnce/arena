@@ -259,11 +259,13 @@ fn kitty_cunning_two_distinct_earth_rite_abilities() {
                 what: PickWhat::RandomUnused,
                 among: None,
                 chose: PickChose::Id("0".into()),
+                copy: None,
             },
             Pick {
                 what: PickWhat::RandomUnused,
                 among: None,
                 chose: PickChose::Id("1".into()),
+                copy: None,
             },
         ],
         205,
@@ -314,11 +316,13 @@ fn grandeur_independent_per_follower_picks() {
                 what: PickWhat::MultisetPick,
                 among: Some("deck".into()),
                 chose: PickChose::Id("90031110".into()),
+                copy: None,
             },
             Pick {
                 what: PickWhat::MultisetPick,
                 among: Some("deck".into()),
                 chose: PickChose::Id("90031120".into()),
+                copy: None,
             },
         ],
         207,
@@ -656,7 +660,10 @@ fn giada_second_attack_on_follower_strike() {
     }
     attack_follower(&db, &mut st, slot, 0);
     let g = st.field_inst(me, slot).unwrap();
-    assert_eq!(g.traits.barrier, Some(true));
+    assert_eq!(
+        g.traits.barrier, None,
+        "the 0 damage from the defender uses up the Barrier"
+    );
     assert!(
         g.flags.attacks_left >= 1,
         "second attack available after follower Strike"

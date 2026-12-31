@@ -1,0 +1,48 @@
+{
+  "id": "11122110",
+  "name": "Floating Scout",
+  "kind": "follower",
+  "class": "swordcraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 2,
+  "text": "Fanfare: Summon a Frosty Snowman.\nEnhance (3): Summon 2 instead.",
+  "attack": 1,
+  "defense": 2,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon a Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Summon a Frosty Snowman.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 3,
+      "printed": "Enhance (3): Summon 2 instead.",
+      "replacesBase": true,
+      "effects": [
+        {
+          "printed": "Summon 2 instead.",
+          "op": "summon",
+          "card": {
+            "named": "90001120"
+          },
+          "count": 2
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

@@ -117,6 +117,44 @@ export async function openSettings(page: Page): Promise<void> {
   await waitTransitionEnd(drawer, "transform");
 }
 
+/**
+ * Menu value for a served deck id. Rotation-illegal lists stay on disk and at
+ * `/decks/<id>.json` but are not offered; tests import them so recorded-style
+ * fixtures still start.
+ */
+export async function offeredOrImportedDeck(page: Page, id: string): Promise<string> {
+  if (await page.locator(`#blueDeckSelect option[value="${id}"]`).count()) return id;
+  const importId = `import-${id}`;
+  if (await page.locator(`#blueDeckSelect option[value="${importId}"]`).count()) {
+    return importId;
+  }
+  const res = await page.request.get(`/decks/${id}.json`);
+  if (!res.ok()) {
+    throw new Error(`served deck ${id}: HTTP ${res.status()}`);
+  }
+  const cards = (await res.json()) as Record<string, number>;
+  await openSettings(page);
+  await page.locator("#deckImportFileInput").setInputFiles({
+    name: `${id}.json`,
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(cards)),
+  });
+  await expect(page.locator("#blueDeckSelect")).toHaveValue(importId, { timeout: 10_000 });
+  return importId;
+}
+
+/** Import served lists that left the menu, then assign both sides. */
+export async function assignDecks(
+  page: Page,
+  deckA?: string,
+  deckB?: string,
+): Promise<void> {
+  const a = deckA ? await offeredOrImportedDeck(page, deckA) : undefined;
+  const b = deckB ? await offeredOrImportedDeck(page, deckB) : undefined;
+  if (a) await page.locator("#blueDeckSelect").selectOption(a);
+  if (b) await page.locator("#redDeckSelect").selectOption(b);
+}
+
 /** Hover a history row and wait for the preview `<img>` to load or error. */
 export async function waitHistoryPreview(
   row: Locator,

@@ -76,7 +76,8 @@
                 },
                 {
                   "op": "replicate",
-                  "ability": "fanfare"
+                  "ability": "fanfare",
+                  "activate": true
                 }
               ]
             }

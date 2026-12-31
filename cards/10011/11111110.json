@@ -1,0 +1,61 @@
+{
+  "id": "11111110",
+  "name": "Fledgling Fashionista",
+  "kind": "follower",
+  "class": "forestcraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 2,
+  "text": "Fanfare: Add 2 copies of Fairy to your hand.\n\nEvolve: Give this follower +X/+X. X is the number of other allied cards on the field.",
+  "attack": 1,
+  "defense": 1,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Add 2 copies of Fairy to your hand.",
+      "effects": [
+        {
+          "printed": "Add 2 copies of Fairy to your hand.",
+          "op": "addToHand",
+          "card": {
+            "named": "90011110"
+          },
+          "count": 2
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: Give this follower +X/+X. X is the number of other allied cards on the field.",
+      "effects": [
+        {
+          "printed": "Give this follower +X/+X. X is the number of other allied cards on the field.",
+          "op": "buff",
+          "select": {
+            "pick": "self"
+          },
+          "attack": {
+            "count": {
+              "pick": "all",
+              "side": "ally",
+              "zone": "field",
+              "kind": "card",
+              "other": true
+            }
+          },
+          "defense": {
+            "count": {
+              "pick": "all",
+              "side": "ally",
+              "zone": "field",
+              "kind": "card",
+              "other": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

@@ -1,0 +1,32 @@
+{
+  "id": "11102310",
+  "name": "Cupid Strike",
+  "kind": "spell",
+  "class": "neutral",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 1,
+  "text": "Select an enemy follower on the field or the enemy leader and deal it 1 damage.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select an enemy follower on the field or the enemy leader and deal it 1 damage.",
+      "effects": [
+        {
+          "printed": "Select an enemy follower on the field or the enemy leader and deal it 1 damage.",
+          "op": "damage",
+          "select": {
+            "side": "enemy",
+            "zone": "field",
+            "kind": "character",
+            "pick": "choose",
+            "includeLeader": true
+          },
+          "amount": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

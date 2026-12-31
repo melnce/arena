@@ -189,6 +189,7 @@ fn depths_scripted_split_counts() {
             what: arena_engine::PickWhat::RandomSplit,
             among: None,
             chose: arena_engine::PickChose::Counts(vec![1, 1, 1]),
+            copy: None,
         }],
         42,
     );

@@ -133,5 +133,6 @@ declare module "../pkg/arena_wasm.js" {
   export function stripBestofKeys(spec: string): string;
   export function specBestof(spec: string): number;
   export function specPlans(spec: string): number;
+  export function h0PrintedSpec(spec: string): string;
   export function planJudgeReduce(values: number[] | Float32Array): number;
 }

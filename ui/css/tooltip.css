@@ -200,3 +200,19 @@
   color: #ff8888;
   font-weight: 700;
 }
+
+#cardTooltip .tooltip-granted {
+  margin-top: 0.5em;
+  color: #8fd3ff;
+}
+
+#cardTooltip .tooltip-granted-label,
+#cardTooltip .tooltip-lost {
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+#cardTooltip .tooltip-lost {
+  margin-top: 0.5em;
+  color: #ff8888;
+}

@@ -1,0 +1,40 @@
+{
+  "id": "11142310",
+  "name": "Fierce Landing",
+  "kind": "spell",
+  "class": "dragoncraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 10,
+  "text": "Summon a Vastwing Dragon. Deal 5 damage to all enemies.",
+  "tribes": [],
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Summon a Vastwing Dragon. Deal 5 damage to all enemies.",
+      "effects": [
+        {
+          "op": "summon",
+          "card": {
+            "named": "90041120"
+          },
+          "count": 1,
+          "printed": "Summon a Vastwing Dragon."
+        },
+        {
+          "op": "damage",
+          "select": {
+            "pick": "all",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "character",
+            "includeLeader": true
+          },
+          "amount": 5,
+          "printed": "Deal 5 damage to all enemies."
+        }
+      ]
+    }
+  ]
+}

@@ -32,6 +32,7 @@
     {
       "on": "when",
       "event": "ally_follower_enter",
+      "other": true,
       "filter": {
         "class": "abysscraft"
       },

@@ -213,10 +213,10 @@ test("max-speed gate: complete cheap turns serial vs concurrent", async ({ page 
   const specs = readServeSpecs();
   const cheap = cheapMax(specs.max);
   expect(cheap).toContain("nodes=8000");
-  expect(cheap).toContain("k=16");
+  expect(cheap).toContain("k=4");
   expect(cheap).toContain("oopen=1");
   expect(cheap).toContain("plans=24");
-  expect(cheap).toContain("rounds=2");
+  expect(cheap).toContain("rounds=3");
   expect(cheap).toContain("xrules=thestae1+pp4+keep1+combo3+cevo+shymmevo+corder+depths+depthsgo");
   const { forest, other } = loadTurns();
   expect(forest.length).toBeGreaterThanOrEqual(20);

@@ -3,6 +3,7 @@
   "installCommand": "cd ui && npm ci --no-audit --no-fund",
   "buildCommand": "bash scripts/vercel-build.sh",
   "outputDirectory": "ui/dist",
+  "redirects": [{ "source": "/v2(/?)", "destination": "/", "permanent": false }],
   "git": {
     "deploymentEnabled": {
       "captures": false

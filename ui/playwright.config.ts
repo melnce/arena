@@ -11,6 +11,9 @@ export default defineConfig({
     {
       name: "chromium",
       testIgnore: /bot-pool(-kill-done)?\.spec\.ts$|pool-determinism.*\.spec\.ts$/,
+      // The flake lives here. Pool projects must not record traces: both ui jobs
+      // of this PR hung ~25m after pool-determinism-max-rounds and hit 70m.
+      use: { trace: { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: false } },
     },
     {
       name: "chromium-bot-pool",
@@ -32,6 +35,8 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     browserName: "chromium",
     headless: true,
+    screenshot: "only-on-failure",
+    trace: "off",
   },
   webServer: {
     command: "npm run preview -- --host 127.0.0.1 --port 4173",

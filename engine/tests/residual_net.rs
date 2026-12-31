@@ -49,8 +49,8 @@ fn residual_parser_round_trip_and_rejects() {
     bad = j.clone();
     let feat_len = bad["feature_len"].as_u64().unwrap() as usize;
     let n_zones = bad["mlp"]["emb"].as_array().unwrap().len();
-    let emb_dim_new = 11usize;
-    assert!(n_zones * emb_dim_new > 128);
+    let emb_dim_new = 80usize;
+    assert!(n_zones * emb_dim_new > 1024);
     for zone in bad["mlp"]["emb"].as_array_mut().unwrap() {
         for row in zone.as_array_mut().unwrap() {
             let old = row.as_array().unwrap();
@@ -72,7 +72,7 @@ fn residual_parser_round_trip_and_rejects() {
     }
     let err = ValueNet::from_json(&serde_json::to_string(&bad).unwrap()).unwrap_err();
     assert!(
-        err.contains("emb") && err.contains("128"),
+        err.contains("emb") && err.contains("1024"),
         "unexpected err: {err}"
     );
 

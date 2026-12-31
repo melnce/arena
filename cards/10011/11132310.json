@@ -1,0 +1,48 @@
+{
+  "id": "11132310",
+  "name": "Walking on Water",
+  "kind": "spell",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 3,
+  "text": "On Spellboost: Reduce the cost of this card by 1.\n\nSelect an allied follower on the field and give it \"Ignores Ward.\"",
+  "abilities": [
+    {
+      "on": "spellboost",
+      "zone": "hand",
+      "printed": "On Spellboost: Reduce the cost of this card by 1.",
+      "effects": [
+        {
+          "printed": "Reduce the cost of this card by 1.",
+          "op": "cost",
+          "select": {
+            "pick": "self"
+          },
+          "delta": -1
+        }
+      ]
+    },
+    {
+      "on": "fanfare",
+      "printed": "Select an allied follower on the field and give it \"Ignores Ward.\"",
+      "effects": [
+        {
+          "printed": "Select an allied follower on the field and give it \"Ignores Ward.\"",
+          "op": "grantTraits",
+          "select": {
+            "pick": "choose",
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "traits": {
+            "ignoresWard": true
+          }
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

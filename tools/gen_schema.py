@@ -37,6 +37,8 @@ TRIBES = [
     "officer",
     "pixie",
     "puppetry",
+    "snowman",
+    "levin",
 ]
 
 TRAIT_BOOLS = [
@@ -54,6 +56,8 @@ TRAIT_BOOLS = [
     "cantAttackLeader",
     "cantBeDestroyedByAbilities",
     "cantBePlayed",
+    "onlySelectable",
+    "cantAttackUnlessOverflow",
 ]
 
 EVENTS = [
@@ -78,6 +82,7 @@ EVENTS = [
     "self_banished",
     "ally_card_banished",
     "enemy_follower_banished",
+    "leader_damaged",
 ]
 
 REF_PICKS = ["self", "entering", "attacker", "defender", "opposing", "selected"]
@@ -243,6 +248,7 @@ def amount_schema():
                                     "cost",
                                     "baseCost",
                                     "maxDefense",
+                                    "countdown",
                                 ]
                             },
                         },
@@ -355,6 +361,11 @@ def condition_schema():
             closed({"rally": closed({"n": {"$ref": "#/$defs/Amount"}}, required=["n"])}, required=["rally"]),
             closed({"overflow": {"type": "boolean"}}, required=["overflow"]),
             closed({"costEq": {"$ref": "#/$defs/Amount"}}, required=["costEq"]),
+            closed({"costLte": {"$ref": "#/$defs/Amount"}}, required=["costLte"]),
+            closed(
+                {"leaderTakenDamageThisTurn": {"type": "boolean"}},
+                required=["leaderTakenDamageThisTurn"],
+            ),
             closed(
                 {"maxPpAtLeast": closed({"n": {"$ref": "#/$defs/Amount"}}, required=["n"])},
                 required=["maxPpAtLeast"],
@@ -546,17 +557,20 @@ def effect_schema():
             "card": {"$ref": "#/$defs/CardSource"},
             "count": {"$ref": "#/$defs/Amount"},
             "controller": {"enum": ["self", "opponent"]},
+            "crystallize": {"type": "boolean"},
         }, ["card", "count"]),
         leaf("reanimate", {"maxCost": {"$ref": "#/$defs/Amount"}}, ["maxCost"]),
         leaf("addToHand", {
             "card": {"$ref": "#/$defs/CardSource"},
             "count": {"$ref": "#/$defs/Amount"},
+            "player": {"enum": ["self", "opponent"]},
         }, ["card", "count"]),
         leaf("draw", {
             "count": {"$ref": "#/$defs/Amount"},
             "filter": {"$ref": "#/$defs/Filter"},
             "distinctNames": {"type": "boolean"},
             "player": {"enum": ["self", "opponent"]},
+            "orderBy": {"enum": ["attack", "defense", "cost", "baseCost"]},
         }, ["count"]),
         leaf("discard", {"select": {"$ref": "#/$defs/Selector"}}, ["select"]),
         leaf("addToDeck", {
@@ -573,6 +587,10 @@ def effect_schema():
             "traits": {"$ref": "#/$defs/Traits"},
             "until": {"enum": ["endOfTurn", "endOfOpponentTurn"]},
         }, ["select", "traits"]),
+        leaf("grantTribes", {
+            "select": {"$ref": "#/$defs/Selector"},
+            "tribes": {"type": "array", "items": {"$ref": "#/$defs/Tribe"}, "minItems": 1},
+        }, ["select", "tribes"]),
         leaf("removeTraits", {
             "select": {"$ref": "#/$defs/Selector"},
             "traits": {"$ref": "#/$defs/Traits"},
@@ -643,6 +661,7 @@ def effect_schema():
         }, ["select"]),
         leaf("replicate", {
             "ability": {"enum": REPLICATE_KEYS},
+            "activate": {"type": "boolean"},
         }, ["ability"]),
         leaf("invoke", {}, []),
         leaf("spellboostHand", {
@@ -699,6 +718,7 @@ def effect_schema():
                     required=["printed", "effects"],
                 ),
             },
+            "wrap": {"type": "boolean"},
         }, ["steps"]),
     ]
     return {"oneOf": effects}
@@ -750,6 +770,7 @@ def trigger_extras():
             "on": {"const": "when"},
             "event": {"enum": EVENTS},
             "filter": {"$ref": "#/$defs/Filter"},
+            "other": {"type": "boolean"},
             **base,
         },
         required=["on", "event", "printed", "effects"],

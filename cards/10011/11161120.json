@@ -1,0 +1,49 @@
+{
+  "id": "11161120",
+  "name": "Lightfooted Reindeer",
+  "kind": "follower",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "bronze",
+  "token": false,
+  "cost": 3,
+  "text": "Enhance (6): Give this follower +2/+2 and Storm.\n\nRush",
+  "attack": 2,
+  "defense": 4,
+  "traits": {
+    "rush": true
+  },
+  "modes": [
+    {
+      "kind": "enhance",
+      "cost": 6,
+      "printed": "Enhance (6): Give this follower +2/+2 and Storm.",
+      "effects": [
+        {
+          "printed": "Give this follower +2/+2 and Storm.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "buff",
+              "select": {
+                "pick": "self"
+              },
+              "attack": 2,
+              "defense": 2
+            },
+            {
+              "op": "grantTraits",
+              "select": {
+                "pick": "self"
+              },
+              "traits": {
+                "storm": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

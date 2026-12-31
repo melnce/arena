@@ -1,0 +1,37 @@
+{
+  "id": "11163310",
+  "name": "Refined Baking",
+  "kind": "spell",
+  "class": "havencraft",
+  "set": 10011,
+  "rarity": "gold",
+  "token": false,
+  "cost": 3,
+  "text": "Select a card in your hand and return it to deck. Gain Crest: Refined Baking.",
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Select a card in your hand and return it to deck. Gain Crest: Refined Baking.",
+      "effects": [
+        {
+          "printed": "Select a card in your hand and return it to deck.",
+          "op": "returnToDeck",
+          "select": {
+            "side": "ally",
+            "zone": "hand",
+            "kind": "card",
+            "pick": "choose"
+          },
+          "position": "random"
+        },
+        {
+          "printed": "Gain Crest: Refined Baking.",
+          "op": "crest",
+          "gain": "crest:11163310",
+          "player": "self"
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

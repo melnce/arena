@@ -5,7 +5,7 @@ const TIKOH = "10463110";
 const FIGHTER = "10001110";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { patchErrors } from "./patches.mjs";
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,8 @@ const ROOT = path.resolve(__dirname, "..");
 const CARDS = path.join(ROOT, "cards");
 const SCHEMA = path.join(ROOT, "schema", "cards.schema.json");
 const CATALOG_PATH = path.join(CARDS, "official", "catalog.json");
+const PATCHES_PATH = path.join(CARDS, "official", "patches.json");
+const PATCH_LOG_PATH = path.join(ROOT, "docs", "patches.md");
 const CATALOG_FACTS = [
   "id",
   "name",
@@ -489,6 +492,9 @@ function main() {
   const catalog = fs.existsSync(CATALOG_PATH)
     ? JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"))
     : {};
+
+  const patchLog = fs.existsSync(PATCH_LOG_PATH) ? fs.readFileSync(PATCH_LOG_PATH, "utf8") : null;
+  for (const e of patchErrors(JSON.parse(fs.readFileSync(PATCHES_PATH, "utf8")), catalog, patchLog)) fail(PATCHES_PATH, e);
 
   const files = walkJson(CARDS);
   if (files.length === 0) {

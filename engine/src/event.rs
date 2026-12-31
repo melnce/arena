@@ -11,6 +11,12 @@ pub enum Event {
         player: PlayerId,
         card: CardId,
     },
+    /// A card on its way to a hand that is full. It goes to the cemetery instead: drawn (then its `Draw`
+    /// comes right before), added or returned. Only that player sees which card it was.
+    Burn {
+        player: PlayerId,
+        card: CardId,
+    },
     Mulligan {
         player: PlayerId,
         swapped: Vec<CardId>,
@@ -27,6 +33,13 @@ pub enum Event {
     },
     Enter {
         slot: Slot,
+    },
+    /// An attack lands now: the combat damage follows. Not raised for an attack that a Strike or a
+    /// Clash has ended.
+    Combat {
+        attacker: Fighter,
+        /// `None`: the attack is on the leader.
+        defender: Option<Fighter>,
     },
     Damage {
         target: EventTarget,
@@ -103,6 +116,16 @@ pub enum Event {
 pub enum EventTarget {
     Leader(PlayerId),
     Slot(PlayerId, Slot),
+}
+
+/// A follower with the numbers it fights with: after every "whenever ... attacks", Strike and Clash, before the
+/// damage. The positions before and after the attack need not show them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fighter {
+    pub player: PlayerId,
+    pub slot: Slot,
+    pub attack: i32,
+    pub defense: i32,
 }
 
 #[derive(Debug, Clone, Copy)]

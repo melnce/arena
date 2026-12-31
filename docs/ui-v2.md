@@ -1,0 +1,348 @@
+# The client (`ui/v2`)
+
+The browser client at `/` since 25 December 2026. The one before it stays at `/old/` as a fallback: same
+engine, same bots, same settings and game record. Both are entries of one Vite build (`ui/index.html`,
+`ui/old/index.html`), and `ui/v2` takes nothing from the old client's view. Links to `/v2/`, the first
+address of this client, lead to `/` (`vercel.json`).
+
+"Add to home screen" works on both (`ui/public/manifest.webmanifest`, `ui/public/old.webmanifest`).
+
+The screen stays on for as long as the arena is in front (`lib/screen-on.ts`); otherwise a tablet goes dark while
+the bot thinks or a review runs. A browser may refuse, for example when the battery is low. Then the next touch
+asks again.
+
+**An open page outlives an update of the site.** Every build gives its scripts and the engine new names, and an update
+takes the old ones off the site. So a page has all it needs once it has started: the code of the bot workers is part
+of it, and they run on the engine it has loaded (`ui/src/engine.ts`, `newWorker` in `ui/src/bot-client.ts`). Nothing
+may be fetched from `assets/` later on.
+
+**Between two matches it becomes the new version** (`app/update.ts`), so nobody has to close and open it for that:
+
+- On the start screen it looks for another version when it gets there, when somebody or the network comes back, and
+  every ten minutes. If there is one the page opens itself anew and says so. It does not while something is open or
+  typed, when it is touched meanwhile, or with an imported deck, which only this page has.
+- Most matches are rematches and never come by the start screen. The result of a match looks out in the same way. If
+  there is a new version, "Rematch" goes there first and the match begins in it, the way a link opens one. Whoever has
+  no network, or presses again, plays on in the old one. "Same seed again" always does.
+- The page goes only when the match and its review are in the record (`matchesStored` in `ui/src/captures.ts`). If the
+  new version does not come, it is not tried a second time. A review that was not finished goes on in the new version.
+
+## Why it was written from scratch
+
+The old client cannot be restyled without breaking it: its two main files read 76 element ids across
+modules, and 62 of its 560 selectors are defined in two or more stylesheets, held together by 98
+`!important`. This one is built so that the look can change without touching the logic.
+
+## Layers
+
+Each layer knows only the ones above it in this list.
+
+| Folder (`ui/v2/src`) | Holds | Rule |
+|---|---|---|
+| `lib/` | a small store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
+| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to | pure functions, no page access |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), the PC bot server, `update.ts` (how the page becomes a new version) | no drawing |
+| `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
+| `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
+| `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
+
+Shared with the old client: `ui/src` modules that draw nothing of it (session, legal, info, catalog,
+tooltip texts, bot workers, captures, review, sound). `ui/tests/v2-structure.spec.ts` holds the list and
+the rules in this section; it fails when one is broken.
+
+## How the table works
+
+- Everything you can touch has a name in `data-ref`: `hand:a:3`, `field:b:1`, `leader:a`, `evolve:a`,
+  `super:a`, `crest:a:0` (`model/refs.ts`). `actions.ts` maps those names to the engine's legal actions,
+  so nothing in the view decides what is legal.
+- A choice is never interpreted. Option `i` of the open choice is named by the engine itself
+  (`engineActionToNeutral({t: "Choose", i})`) and offered only if it is in `legal()`. An option that sits
+  on the table is marked there; anything else is listed in a dialog.
+- Sizes hang on `--u`, one hundred-and-sixtieth of the window's width or one ninetieth of its height,
+  whichever is smaller. Change `--piece-h`, `--card-h` and `--dial` to change proportions.
+- The floor takes its colours from the two decks' crafts (`data-craft`), its middle line from `--split`.
+- **Watch two bots** plays each side at the strength chosen for it, the same way as Play the bot: one action at a time, on the workers.
+
+## How a move is shown
+
+The match never waits for the screen. `match.state` is where the match is; `playback.shown` is what the table
+shows of it, and everything on screen reads that. A bot may have ended its turn while its second move is still
+being shown.
+
+1. `Match` announces each change together with the moves that led there (`via`), or without any when it jumps:
+   a new match, a step back, a loaded position.
+2. `Playback` lines the bot's moves up and shows one at a time. Your own moves are cut short by your next press.
+   Anything without a move behind it (Undo, another tab) ends what is being shown and jumps.
+3. `readMove` and `readScene` turn the engine's action and events into cards: who acts, who is hit and when, who
+   dies. The events name places, and a field closes up as soon as a card leaves it, so `scene.ts` follows who
+   stands where. Going back to the hand and an amulet that runs out have no event of their own.
+4. `Stage` makes the move on the table as it was, lets the table change, and then moves everything from where it
+   was to where it is now. The table itself is always the real one: an animation only bends it for a moment, and
+   a `Take` undoes whatever is left of it when it ends, however it ends.
+
+A Strike, or a crest with "whenever an allied Snowman follower attacks", changes numbers before the attack lands. As in
+the game the attacker draws back, its number changes while light streams up through it (it sinks if something is
+taken away), and then it hits. Without that a follower that dies in the fight would never be seen with what it was
+given. The numbers are the engine's: its `combat` event holds what both sides fight with, `scene.given` is what has
+come to them since the attack began, and `Step.blow` is the table with it.
+
+Moves of others are told: the card is held up in the left column (over the dial on an upright screen), an arrow
+goes to the target, red for an attack and blue for an effect. Your own moves are only done. "Animations" in the
+settings: slow, normal, fast, or off; off is where a device that asks for less motion starts. When the bot has
+finished its turn before you have seen all of it, the dial says "Skip". For 0.4 s after that End turn takes no
+press, so a late one does not end your turn.
+
+**A card that finds the hand full** is held up over the right end of that hand and then breaks, as in the game, only for
+long enough to be read (`view/burning.tsx`). Nothing waits for it but the bot's next move, and Skip does not take it
+away. The log names it as well, and so does the battle log, the only record on a phone held sideways. A hidden hand
+gives nothing away: there it is a card back, "A card" in the log and a number in the battle log. Which card it was is
+in the engine's `burn` event; no position tells.
+
+`readMove` is also what the log and the review are written from, so all three name the same cards.
+
+## The log
+
+Every move of the match, one strip each, in the left column. A burned card has one of its own, below the move or the
+turn that burned it. The log stays at the latest move until it is scrolled back, by wheel or finger; then it keeps its
+place and an arrow button leads to the latest move. What the bot picks, fuses or burns in its hand is told without
+names. A card named in a list (here, in the review, in the battle log) has `data-read`; inside `data-reads-aside` its
+text opens beside the name.
+
+## What a card shows
+
+**What protects, hides or holds a follower** is a shape around it (`view/states.tsx`, `styles/states.css`),
+one per state and all drawn in the units of the piece: shield (Ward), bubble (Barrier), cloak (Ambush),
+halo (Aura), horns (Intimidate), riveted plate ("Can't be destroyed by abilities"), chains (can't attack).
+"Can't take more than N damage at a time" is a small shield with `≤N` on the defense, of a follower or a
+leader.
+
+**What it does** is a mark at its foot (`view/abilities.tsx`, `styles/abilities.css`), as in the game. Several
+take turns in one place, a second each; without motion they stand side by side. The pictures are in
+`ui/public/images`: four are the old client's, the three `.svg` ones follow their style.
+
+| Mark | Shown for |
+|---|---|
+| Scythe, swirl, skull | Bane, Drain, Last Words (also when another card gave it) |
+| Flag | an ability that waits on the field: "when", the start or end of a turn, Strike, Follower Strike, Clash. "Activates in hand" and "Activates in deck" do not count. |
+| Star | Engage |
+| Stone | Earth Sigil. The count beside it is brown. |
+| Crossed swords, ×N | N attacks per turn |
+
+N and the damage limit come from the engine (`attacks_per_turn` and `damage_cap` in `wasm/src/ser.rs`, sent
+only for a card that has them).
+
+## The cards of a deck
+
+One view for every deck (`view/DeckViewer.tsx`, `model/deck.ts`): each card once, the cheapest first, with its number of
+copies, and beside them what the card does that is pointed at, tapped or held. Three ways lead to it:
+
+- **"Cards"** beside the name of a deck on the start screen.
+- **The stack** at the end of each deck while one is being chosen. "Choose" takes the deck that is looked at.
+- **The deck count** in the corner of each player, in a match and in a replay. It has the list the match is played with
+  (`cfg.deckA`, `cfg.deckB`), whatever the menu holds under that name by now, and says nothing of what has been drawn. The
+  corners stay in reach of the opening hand.
+
+**Related cards** are those on the official page of a card: what it adds, summons or names. `tools/gen-ui-catalog.mjs`
+takes them over (`related`). A tap leads to one of them, further on to its own, and back.
+
+A text read here or in a list has no "Rally: 7 / 20" below it: only the table knows how far a match has come.
+
+## The review
+
+"Review my turns" compares every decision of yours with the bot's: the opening hand first, then the turns.
+"Open" puts one of them on the table to be played again, against the bot of the settings (`Match.playAgain`): it is
+"Take over" from there, in a match that is just over as in one from the match history. Redo shows how it went in the
+match. The match waits behind it (`Match.backToMatch`), so "Back to review" returns to the same list, from the menu
+at any time or from the result if this line is played to the end. When your opening hand is played again, the bot
+swaps what it swapped in the match. "Watch" has the bot play its line on the table ("One turn, watched" below). It is
+there for every turn in which it has another one than you.
+
+Each turn is told move by move with the strips of the log, yours beside the bot's. A gold bar marks what only
+one of the two lines has at that place (`compareLines`).
+
+**What a turn cost, however luck fell** (`ui/src/review-driver.ts`, for both clients):
+
+- A turn is one decision until luck speaks in it: a card is drawn, a random follower is hit. A step is luck when
+  it ends differently with another seed. What follows is decided knowing how it went, so it is a decision of its
+  own, against what the bot would do from there. In the list a die marks the step, what comes after it is faded,
+  and the later decision has a row of its own ("Turn 7 after Mysterian Missile") if there was something in it.
+- Both lines are played on from where they part to the end of the match, in the same new deals (64 to 2,048 of
+  them). Each deal has its own luck, also for what the lines themselves draw and hit. So the luck of the match
+  itself counts for nobody, and the same play costs nothing even if it hit something else.
+- The judge is the served bot with `planadapt=2` (`judgeSpec` in `ui/src/review-spec.ts`): after luck the better of
+  the line's own rest and what the quick bot would do is played. Without it a line that shoots first and then
+  decides is played on as a fixed list: of eleven decisions with luck, four came out 11 to 19 % off.
+- If the line that looks worse has luck in it, a bot that thinks has the last word (`thinkingJudgeSpec`, since 31
+  December 2026). The quick finish makes such a line look up to 25 % worse than it is: "better than the bot, +23 %"
+  was even in a turn that the bot began with two random followers. The other one thinks again after every drawn card
+  and random hit, some seconds each time, and plays 16 games to the end after the turn, because nearly all of the
+  noise comes from there. It is asked in about two of three matches, for 8 to 128 deals of its own, and does not
+  begin with more after a minute.
+- The cost puts together what the networks say after four half-turns and who won in the end, each for as much as
+  it is sure (`lead` in `ui/src/review-values.ts`), as the bot does when it chooses between two lines. Under 2 %, or
+  under two standard errors, it is "even", and what is left is said with one standard error less (`careful`): the
+  deals go on until the cost is clear, which comes sooner when they happen to make it look large. In 643 decisions
+  judged again with fresh deals, 4.0, 7.1 and 24.1 % had been shown for 2.5, 4.8 and 20.6. Checked on 26 December
+  2026 with 47 decisions: the estimate from 64, 128 and 256 deals differs from the results of the others by 0.8, 0.9
+  and 1.1 of its own error.
+
+Until then the ends of both turns were compared as they had come out. In ten matches luck had a part in 37 of 89
+turns, and those held 393 of the 539 percent that were counted against the player.
+
+**A missed lethal is marked whatever it cost** (since 30 December 2026). Whoever wins two turns later has lost nothing by
+it, and the cost says "even". But the match could have been over, and nobody knows what the other side still holds.
+
+- It is one when the bot's line wins before the bot of the match is to move, the end of the turn included, and yours did
+  not (`missesLethal`). The win has to be certain: it is played with 32 other kinds of luck as well. A line that needed a
+  good draw is none.
+- The row has a red mark beside its cost, also when it is the second or third decision of a turn, the heading and the
+  line under the result begin with it, and the turn is marked in the match history, on the line of a replay and in
+  "Costly turns".
+- No search of its own is made for it. In 101 stored reviews the bot's line won at once in 48 decisions. A solver with
+  100,000 nodes, which tries every move, found 45 of these wins and no other one.
+- Reviews from before do not say it. Their lines can still tell, so it is looked up when such a match is opened, and for
+  all of them, one by one, when the match history is (`History.amend`). The record of the device keeps what is found.
+
+The opening hand is valued by `app/mulligan-review.ts`: up to 400 deals, each played on to your fourth turn with
+your swap and with the bot's. The points the bot itself chooses its swap by are no measure of the cost. Checked
+on 25 December 2026 with 48 swaps of 16 opening hands, 120 games each to the end: the value at the fourth turn
+agrees with the results (chi-square 40 for 48 swaps), those points do not (344, about seven times too large).
+
+What the review found goes into the game record beside its match (`Review.record`, `storeReview` in
+`ui/src/captures.ts`; `docs/captures.md`), so that whoever improves the bot sees the turns that beat it.
+
+**Every match is reviewed by itself** when it is over, or when the table was left before that (`app/backlog.ts`; "Review
+every match when it is over" in the settings). Nobody has to wait for it: under the result a line says how far it has
+come and what it has found, and the review can be opened and closed as ever. Many matches are followed by the next one
+within seconds, so it goes on beside that one:
+
+- **The bot of the match goes first.** While it is its turn no job of a review is begun (`giveReview` and `Room` in
+  `ui/src`). They take some 15 ms each, so its workers are free at once, and nothing is lost by waiting. Only a deal
+  of the judge that thinks takes seconds, and the bot may have to begin its turn beside one of them in each worker.
+  While you play the review takes half of the cores, and as many workers; each needs about 100 MB. With nobody at the
+  table it takes as many as the bot.
+- **It never holds up the page.** The review has workers of its own, which neither a new match nor a bot that is
+  interrupted takes away. The opening hand is judged in one of them too (`decideHere`), and what follows the bot's plan
+  on the page's own thread does without the networks (`planFollower`). If there are no workers, a review thinks on this
+  thread only while it is open on the screen.
+- **There is one review at a time** (`nextReview` in `model/backlog.ts`): first what somebody has opened, then the
+  match on the table once it is over, then what has been begun, then the latest. Whatever is interrupted goes on later
+  with what had been found by then.
+- **What is not finished when the page is closed goes on the next time.** The matches that wait are in `localStorage`
+  (`arena2.toReview`). One that was begun three times without anybody closing the page is given up: it may be what
+  brings the page down.
+- Matches of other devices, and older ones, are only reviewed when somebody asks for it in "Costly turns".
+
+## The match history
+
+"Match history" on the start screen lists every match against the bot in the game record of the device, the latest
+first, with a score for the decks you choose. With the upload key it also brings the matches of your other devices
+(`docs/captures.md`). A tap puts a match on the table, from the opening hands on. "Watch replay" in the result does
+that with the match just over.
+
+The list, the decks to choose from and the score are those of the latest balance patch. The choice beside the heading
+has the earlier ones and all of them together. A new patch in `cards/official/patches.json` is all it takes to begin
+again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it that none is left out.
+
+- **A replay is a session** (mode `replay`, `replaySession` in `ui/src/session.ts`). Each step is played once when
+  the match is opened and then waits on Redo, so the way through it is Undo and Redo, however long it was. Its log
+  is read in small bits right after that (`readAhead` in `model/log.ts`), so that the first leap is as quick as the
+  next ones. Nobody can act in it, and nothing of it is recorded.
+- **It is played by the rules of its time.** `History.open` tries today's and `as_recorded` and takes those under
+  which the match ends as it did. If neither does, it is shown as far as it goes, and says so.
+- **The line between the fields is the match** (`view/Replay.tsx`, `model/turns.ts`): a piece for each turn, the
+  bot's numbers above it and yours below. A tap goes to a turn, a finger drawn along it takes the match with it,
+  move by move. The dial plays it back, a move once the one before has been seen.
+- **Take over** (`Match.takeOver`) plays on from there against the bot of the settings, on a copy that is not
+  recorded (`unrecorded`). The match waits behind it. Until you play otherwise, Redo shows how it went on.
+- **"Review my turns" works on any match.** `Review` takes a match as it was played (`Played`), not the table. A
+  whole review from the record is there at once, whichever bot made it, and half a one if today's bot made it. The
+  turns that cost most are marked on the line and in the list. "Open" goes to the turn and takes over at once. From a
+  replay the review opens at the turn that is on the table.
+- **Names.** A match knows the cards of its decks. `tools/gen-ui-catalog.mjs` writes what every list in
+  `oracle/decks` is called into `decks/lists.json`, also those that have left the menu. Since 28 December 2026 the
+  record holds the lists' ids too, for one that is changed or removed.
+- **The address** names the match that is on the table (`?match=<game_id>-<session_id>`), so a reload comes back to
+  it. A link may add `&at=<steps>` for one position. Once the table is left the address names no match any more.
+
+**"Costly turns"**, the other tab, has your turns that cost you 2 % or more, the most expensive first, out of all the
+matches that are looked for (`view/Costly.tsx`). "Watch" and "Open" do what they do in the review. A missed lethal is in it
+too, at the end if it cost nothing; "Missed lethal" above the list leaves only those.
+
+- **In short:** each line says what only one of the two did (`gistOf` in `model/gist.ts`): cards that were played,
+  evolved, fused or engaged, the extra play point, and how many attacks if the numbers differ. If none of this is
+  different, the order or the targets are, and it says so.
+- **It is written from the words of the record alone** (`costlyRows`, and `lineInWords`, which reads what `moveText` has
+  written). No position is played for it, so it is there at once, however many matches there are. The opening hands are
+  left out.
+- **Only what has been reviewed is in it.** New matches come by themselves ("Every match is reviewed by itself" above).
+  "Review them" has the others reviewed that have no review, or only a part of one: the latest first, and also after
+  the list has been closed. What has been found stays when it is stopped.
+
+## One turn, watched
+
+"Watch" puts one of your turns on the table and has it played move by move, as the bot would have played it or as you
+did (`Match.showLine`).
+
+- **It is a replay of its own**, of the match up to there and then of that line. Nobody can act in it, and nothing of it
+  is recorded. The match itself waits behind it (`Match.real`), also while you play on from it in your own way with
+  "Take over", and the way back leads to where you came from: the review, the list or the match (`Behind`).
+- **It goes by itself** after a look at the table, each move once the one before has been seen, and stops when you read a
+  card. The dial pauses it, and has it played once more when it is over.
+- **Its moves stand beside it** in the strips of the review (`Script` in `view/Line.tsx`), also those to come. The one on
+  the table is framed. "You" and "The bot" above them lead from one line to the other, from the same position.
+- **The line between the fields is the turn**, with a piece for each move and a sign for what it is. A tap shows that
+  move. The steps that pick its targets belong to a move, and so does new luck right before it (`movesOf` in
+  `model/turns.ts`).
+- Neither line has the end of the turn in it. What comes after luck is played as well, and faded as in the review.
+- A link to a match with `&at=<steps>&watch` has the bot play the costly turn that begins there.
+
+## Mouse and touch
+
+| | Mouse | Finger |
+|---|---|---|
+| Play a card | click, right click, or drag to the table | tap, or drag to the table |
+| Play a card that can also fuse | right click, or drag to the table | drag to the table |
+| Fuse | click, or drop it back in the hand | tap, or drop it back in the hand |
+| Attack, evolve | drag to the target, or click both | drag, or tap both |
+| Engage | click or right click | tap |
+| Read | point at it | hold it, or tap something that has no action |
+| Read a card named in the log, the review or the costly turns | point at its name | tap or hold its name |
+| Read a card of a deck | point at it; click it to keep it | tap or hold it |
+| Go through a replay | click a turn or drag along the line; arrow keys, with Shift for a turn; space bar | tap a turn, or draw along the line |
+| Go through one turn | click a move or drag along the line; arrow keys, with Shift to its beginning or end; space bar | tap a move, or draw along the line |
+
+Three browser habits are handled in `pointer.ts` and covered by tests: Chrome swallows the tap that follows a quick
+drag unless `touchmove` is cancelled; the click that follows a tap would land on whatever the tap has just opened;
+and a finger that comes down while a list still glides stops it, but gets no click. On that list this is all it
+does. A button beside the list, such as End turn, is then pressed by `pointer.ts` itself.
+
+## Tests
+
+`ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to one
+of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
+replays against the engine alone, `v2-line` one turn that is watched, also against the engine alone, and every way
+into it and out, `v2-deck` the cards of a deck and every way to them, `v2-costly` the list of the costly turns and how it
+is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and that the bot of a match does not
+notice, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when the site is updated behind it, and
+when it becomes the new version.
+`v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
+its scrolling and reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then
+what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot.
+`v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations on, and compares the
+position with the engine after every move. The others run without animations and without reviews that begin by
+themselves (`openTable`). `v2-match`, `v2-history`, `v2-line` and `v2-costly` also lay out the fullest table the rules
+allow, a replay, a turn and the lists on nine screens, from a small upright phone to a wide desktop, and name anything
+that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
+`v2-records.ts` makes matches for the game record, with a review if one is wanted (`reviewed`).
+
+## Not carried over
+
+- The seat choice. You are always at the bottom, and "First turn" decides who starts.
+- The switch that starts a watched match paused. The dial pauses it.
+- Costs and spellboost counts on cards that already lie on the field.
+- Shadows for every craft. The fourth count is the one the craft's own cards ask about: Combo for
+  Forestcraft, Rally for Swordcraft, Shadows for Abysscraft.
+
+Every other function of the old client is here, some under a plainer name: Checkpoint is Mark, Restore
+is Return, Import Position is Open a file.

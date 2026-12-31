@@ -1,0 +1,83 @@
+{
+  "id": "11104110",
+  "name": "Alice, Wonderland Festival",
+  "kind": "follower",
+  "class": "neutral",
+  "set": 10011,
+  "rarity": "legendary",
+  "token": false,
+  "cost": 5,
+  "text": "Fanfare: Select an enemy follower on the field and transform it into a Frosty Snowman.\n\nEvolve: If there are at least 12 total Neutral cards in your hand and deck, gain Crest: Alice, Wonderland Festival.",
+  "attack": 3,
+  "defense": 4,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Select an enemy follower on the field and transform it into a Frosty Snowman.",
+      "effects": [
+        {
+          "printed": "Select an enemy follower on the field and transform it into a Frosty Snowman.",
+          "op": "transform",
+          "select": {
+            "pick": "choose",
+            "side": "enemy",
+            "zone": "field",
+            "kind": "follower"
+          },
+          "into": {
+            "named": "90001120"
+          }
+        }
+      ]
+    },
+    {
+      "on": "evolve",
+      "printed": "Evolve: If there are at least 12 total Neutral cards in your hand and deck, gain Crest: Alice, Wonderland Festival.",
+      "effects": [
+        {
+          "printed": "If there are at least 12 total Neutral cards in your hand and deck, gain Crest: Alice, Wonderland Festival.",
+          "op": "if",
+          "cond": {
+            "amountAtLeast": {
+              "of": {
+                "add": [
+                  {
+                    "count": {
+                      "pick": "all",
+                      "side": "ally",
+                      "zone": "hand",
+                      "kind": "card",
+                      "filter": {
+                        "class": "neutral"
+                      }
+                    }
+                  },
+                  {
+                    "count": {
+                      "pick": "all",
+                      "side": "ally",
+                      "zone": "deck",
+                      "kind": "card",
+                      "filter": {
+                        "class": "neutral"
+                      }
+                    }
+                  }
+                ]
+              },
+              "n": 12
+            }
+          },
+          "then": [
+            {
+              "op": "crest",
+              "gain": "crest:11104110",
+              "player": "self"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

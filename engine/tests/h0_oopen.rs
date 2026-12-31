@@ -158,7 +158,7 @@ fn collect_opp_reply_states(
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn oopen_default_play_unchanged_gate() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let stems = meta_deck_stems();
     for (i, seed) in GATE_SEEDS.iter().enumerate() {
         let deck = load_meta_deck(&stems[i]);
@@ -197,7 +197,7 @@ fn oopen_default_play_unchanged_gate() {
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn oopen_never_above_greedy_line() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let seeds: Vec<u64> = (1u64..40).collect();
     let states = collect_opp_reply_states(&db, &seeds);
     assert!(
@@ -248,7 +248,7 @@ fn oopen_never_above_greedy_line() {
 
 #[test]
 fn oopen_counters() {
-    let db = load_db();
+    let db = load_pinned_rules_db();
     let seeds: Vec<u64> = (100u64..110).collect();
     let states = collect_opp_reply_states(&db, &seeds);
     assert!(!states.is_empty());

@@ -39,15 +39,79 @@ const BUILTIN_QUICK_JSON: &str = include_str!("../../models/h0-endpts-quick-v1.j
 pub const BUILTIN_ENDPTS_QUICK_NAME: &str = "h0-endpts-quick-v1";
 static BUILTIN_QUICK: OnceLock<Arc<EndptsTable>> = OnceLock::new();
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_V3_JSON: &str = include_str!("../../models/h0-endpts-v3.json");
 /// Committed name of the big-search endpts table (`engine/models/h0-endpts-v3.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_ENDPTS_V3_NAME: &str = "h0-endpts-v3";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_V3: OnceLock<Arc<EndptsTable>> = OnceLock::new();
 
+#[cfg(not(target_arch = "wasm32"))]
 const BUILTIN_QUICK_V2_JSON: &str = include_str!("../../models/h0-endpts-quick-v2.json");
 /// Committed name of the quick-bot endpts table (`engine/models/h0-endpts-quick-v2.json`).
+#[cfg(not(target_arch = "wasm32"))]
 pub const BUILTIN_ENDPTS_QUICK_V2_NAME: &str = "h0-endpts-quick-v2";
+#[cfg(not(target_arch = "wasm32"))]
 static BUILTIN_QUICK_V2: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_V4_JSON: &str = include_str!("../../models/h0-endpts-v4.json");
+/// Committed name of the big-search endpts table (`engine/models/h0-endpts-v4.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_ENDPTS_V4_NAME: &str = "h0-endpts-v4";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_V4: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_QUICK_V3_JSON: &str = include_str!("../../models/h0-endpts-quick-v3.json");
+/// Committed name of the quick-bot endpts table (`engine/models/h0-endpts-quick-v3.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_ENDPTS_QUICK_V3_NAME: &str = "h0-endpts-quick-v3";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_QUICK_V3: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_V5_JSON: &str = include_str!("../../models/h0-endpts-v5.json");
+/// Committed name of the big-search endpts table (`engine/models/h0-endpts-v5.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_ENDPTS_V5_NAME: &str = "h0-endpts-v5";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_V5: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_QUICK_V4_JSON: &str = include_str!("../../models/h0-endpts-quick-v4.json");
+/// Committed name of the quick-bot endpts table (`engine/models/h0-endpts-quick-v4.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_ENDPTS_QUICK_V4_NAME: &str = "h0-endpts-quick-v4";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_QUICK_V4: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_V6_JSON: &str = include_str!("../../models/h0-endpts-v6.json");
+/// Committed name of the big-search endpts table (`engine/models/h0-endpts-v6.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_ENDPTS_V6_NAME: &str = "h0-endpts-v6";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_V6: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+#[cfg(not(target_arch = "wasm32"))]
+const BUILTIN_QUICK_V5_JSON: &str = include_str!("../../models/h0-endpts-quick-v5.json");
+/// Committed name of the quick-bot endpts table (`engine/models/h0-endpts-quick-v5.json`).
+#[cfg(not(target_arch = "wasm32"))]
+pub const BUILTIN_ENDPTS_QUICK_V5_NAME: &str = "h0-endpts-quick-v5";
+#[cfg(not(target_arch = "wasm32"))]
+static BUILTIN_QUICK_V5: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+const BUILTIN_V7_JSON: &str = include_str!("../../models/h0-endpts-v7.json");
+/// Committed name of the big-search endpts table (`engine/models/h0-endpts-v7.json`).
+pub const BUILTIN_ENDPTS_V7_NAME: &str = "h0-endpts-v7";
+static BUILTIN_V7: OnceLock<Arc<EndptsTable>> = OnceLock::new();
+
+const BUILTIN_QUICK_V6_JSON: &str = include_str!("../../models/h0-endpts-quick-v6.json");
+/// Committed name of the quick-bot endpts table (`engine/models/h0-endpts-quick-v6.json`).
+pub const BUILTIN_ENDPTS_QUICK_V6_NAME: &str = "h0-endpts-quick-v6";
+static BUILTIN_QUICK_V6: OnceLock<Arc<EndptsTable>> = OnceLock::new();
 
 /// The 49 number names, in the order of [`endpts_reference.NUMBERS`].
 pub const NUMBER_NAMES: [&str; 49] = [
@@ -435,6 +499,14 @@ impl EndptsTable {
         self.mix.is_some()
     }
 
+    /// Every `mix.value[p]` is 0. Missing mix is not.
+    pub fn mix_value_all_zero(&self) -> bool {
+        match &self.mix {
+            Some(m) => m.value.iter().all(|&v| v == 0.0),
+            None => false,
+        }
+    }
+
     /// Override leaf for the static mix term, if `mix.net` was set.
     pub(crate) fn mix_net(&self) -> Option<&ValueNet> {
         self.mix.as_ref().and_then(|m| m.net.as_deref())
@@ -526,6 +598,7 @@ pub fn builtin_endpts_quick() -> Arc<EndptsTable> {
 
 /// The built-in `h0-endpts-v3` table, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_endpts_v3() -> Arc<EndptsTable> {
     BUILTIN_V3
         .get_or_init(|| {
@@ -539,6 +612,7 @@ pub fn builtin_endpts_v3() -> Arc<EndptsTable> {
 
 /// The built-in `h0-endpts-quick-v2` table, parsed once. A parse failure is a
 /// build defect.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn builtin_endpts_quick_v2() -> Arc<EndptsTable> {
     BUILTIN_QUICK_V2
         .get_or_init(|| {
@@ -550,14 +624,140 @@ pub fn builtin_endpts_quick_v2() -> Arc<EndptsTable> {
         .clone()
 }
 
+/// The built-in `h0-endpts-v4` table, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_endpts_v4() -> Arc<EndptsTable> {
+    BUILTIN_V4
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_V4_NAME, BUILTIN_V4_JSON)
+                    .expect("built-in endpts v4 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-quick-v3` table, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_endpts_quick_v3() -> Arc<EndptsTable> {
+    BUILTIN_QUICK_V3
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_QUICK_V3_NAME, BUILTIN_QUICK_V3_JSON)
+                    .expect("built-in quick endpts v3 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-v5` table, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_endpts_v5() -> Arc<EndptsTable> {
+    BUILTIN_V5
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_V5_NAME, BUILTIN_V5_JSON)
+                    .expect("built-in endpts v5 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-quick-v4` table, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_endpts_quick_v4() -> Arc<EndptsTable> {
+    BUILTIN_QUICK_V4
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_QUICK_V4_NAME, BUILTIN_QUICK_V4_JSON)
+                    .expect("built-in quick endpts v4 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-v6` table, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_endpts_v6() -> Arc<EndptsTable> {
+    BUILTIN_V6
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_V6_NAME, BUILTIN_V6_JSON)
+                    .expect("built-in endpts v6 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-quick-v5` table, parsed once. A parse failure is a
+/// build defect.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn builtin_endpts_quick_v5() -> Arc<EndptsTable> {
+    BUILTIN_QUICK_V5
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_QUICK_V5_NAME, BUILTIN_QUICK_V5_JSON)
+                    .expect("built-in quick endpts v5 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-v7` table, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_endpts_v7() -> Arc<EndptsTable> {
+    BUILTIN_V7
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_V7_NAME, BUILTIN_V7_JSON)
+                    .expect("built-in endpts v7 table parses"),
+            )
+        })
+        .clone()
+}
+
+/// The built-in `h0-endpts-quick-v6` table, parsed once. A parse failure is a
+/// build defect.
+pub fn builtin_endpts_quick_v6() -> Arc<EndptsTable> {
+    BUILTIN_QUICK_V6
+        .get_or_init(|| {
+            Arc::new(
+                EndptsTable::from_json_named(BUILTIN_ENDPTS_QUICK_V6_NAME, BUILTIN_QUICK_V6_JSON)
+                    .expect("built-in quick endpts v6 table parses"),
+            )
+        })
+        .clone()
+}
+
 /// Resolve `endpts=` : a built-in name is matched before a path.
 pub fn load_endpts(name_or_path: &str) -> Result<Arc<EndptsTable>, String> {
     match name_or_path {
         BUILTIN_ENDPTS_NAME => Ok(builtin_endpts()),
         BUILTIN_ENDPTS_V2_NAME => Ok(builtin_endpts_v2()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_ENDPTS_V3_NAME => Ok(builtin_endpts_v3()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_ENDPTS_V4_NAME => Ok(builtin_endpts_v4()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_ENDPTS_V5_NAME => Ok(builtin_endpts_v5()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_ENDPTS_V6_NAME => Ok(builtin_endpts_v6()),
+        BUILTIN_ENDPTS_V7_NAME => Ok(builtin_endpts_v7()),
         BUILTIN_ENDPTS_QUICK_NAME => Ok(builtin_endpts_quick()),
+        #[cfg(not(target_arch = "wasm32"))]
         BUILTIN_ENDPTS_QUICK_V2_NAME => Ok(builtin_endpts_quick_v2()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_ENDPTS_QUICK_V3_NAME => Ok(builtin_endpts_quick_v3()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_ENDPTS_QUICK_V4_NAME => Ok(builtin_endpts_quick_v4()),
+        #[cfg(not(target_arch = "wasm32"))]
+        BUILTIN_ENDPTS_QUICK_V5_NAME => Ok(builtin_endpts_quick_v5()),
+        BUILTIN_ENDPTS_QUICK_V6_NAME => Ok(builtin_endpts_quick_v6()),
         _ => EndptsTable::load(name_or_path),
     }
 }

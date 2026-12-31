@@ -1,0 +1,63 @@
+{
+  "id": "11132110",
+  "name": "Glorious Witch",
+  "kind": "follower",
+  "class": "runecraft",
+  "set": 10011,
+  "rarity": "silver",
+  "token": false,
+  "cost": 8,
+  "text": "Fanfare: Summon 2 copies of Wild Snowman and 2 copies of Snow Knight.\n\nSuper-Evolve: Give all allied Snowman followers on the field +1/+1.",
+  "attack": 4,
+  "defense": 4,
+  "abilities": [
+    {
+      "on": "fanfare",
+      "printed": "Fanfare: Summon 2 copies of Wild Snowman and 2 copies of Snow Knight.",
+      "effects": [
+        {
+          "printed": "Summon 2 copies of Wild Snowman and 2 copies of Snow Knight.",
+          "op": "seq",
+          "effects": [
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001140"
+              },
+              "count": 2
+            },
+            {
+              "op": "summon",
+              "card": {
+                "named": "90001130"
+              },
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "on": "superEvolve",
+      "printed": "Super-Evolve: Give all allied Snowman followers on the field +1/+1.",
+      "effects": [
+        {
+          "printed": "Give all allied Snowman followers on the field +1/+1.",
+          "op": "buff",
+          "select": {
+            "pick": "all",
+            "side": "ally",
+            "zone": "field",
+            "kind": "follower",
+            "filter": {
+              "tribe": "snowman"
+            }
+          },
+          "attack": 1,
+          "defense": 1
+        }
+      ]
+    }
+  ],
+  "tribes": []
+}

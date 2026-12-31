@@ -1,0 +1,194 @@
+/* What a card does. Text classes come from the shared tooltip module. */
+.reader,
+.feed {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1 * var(--u));
+}
+/* Over dialogs too: an opening hand or a choice is when you want to read. */
+.column > .reader {
+  z-index: 65;
+}
+.reader {
+  position: relative;
+  flex: 0 1 auto;
+  width: max(100%, 236px);
+  padding: calc(1.2 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.reader > .card-image {
+  position: relative;
+  inset: auto;
+  flex: none;
+  align-self: center;
+  width: calc(15 * var(--u));
+  aspect-ratio: 530 / 687;
+}
+.reader-text {
+  overflow-y: auto;
+  min-height: 0;
+  touch-action: pan-y;
+  font-size: max(14px, calc(1.62 * var(--u)));
+  line-height: 1.32;
+}
+.reader-close {
+  position: absolute;
+  inset: calc(0.8 * var(--u)) calc(0.8 * var(--u)) auto auto;
+  padding: 6px;
+  color: var(--bone-2);
+}
+
+.card-text .tooltip-header-name {
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-l);
+  line-height: 1.1;
+  color: var(--bone);
+}
+.card-text .tooltip-header-meta {
+  margin: 0.1em 0 0.5em;
+  color: var(--bone-3);
+  font-size: var(--text-s);
+}
+/* Craft and set share a line. */
+.card-text .tooltip-header-meta br {
+  display: none;
+}
+.card-text .card-set-line {
+  margin-left: 0.6em;
+}
+.card-text .tooltip-counter-block {
+  margin-bottom: 0.5em;
+  padding: 0.3em 0.6em;
+  border-radius: 0.4em;
+  background: var(--stone-2);
+  font-weight: 700;
+}
+.card-text .gate-met {
+  color: var(--special);
+}
+.card-text .tooltip-desc-line + .tooltip-desc-line {
+  margin-top: 0.4em;
+}
+.card-text .tooltip-keyword {
+  color: var(--brass-bright);
+  font-weight: 700;
+}
+.card-text .tooltip-card-name {
+  color: #a9cdf5;
+}
+.card-text .tooltip-crest-block,
+.card-text .tooltip-granted,
+.card-text .tooltip-lost,
+.card-text .tooltip-play-blocked,
+.card-text .tooltip-leader-blocked,
+.card-text .tooltip-earth-sigils {
+  margin-top: 0.6em;
+}
+.card-text .tooltip-crest-panel {
+  display: grid;
+  gap: 0.2em;
+  padding: 0.5em 0.7em;
+  border-radius: 0.5em;
+  background: var(--stone-2);
+}
+.card-text .tooltip-crest-panel + .tooltip-crest-panel {
+  margin-top: 0.4em;
+}
+.card-text .crest-icon {
+  display: none;
+}
+.card-text .tooltip-crest-name,
+.card-text .tooltip-granted-label {
+  font-weight: 700;
+  color: var(--brass-bright);
+}
+.card-text .tooltip-lost {
+  color: var(--bone-3);
+}
+.card-text .tooltip-play-blocked,
+.card-text .tooltip-leader-blocked {
+  color: #ff9c94;
+  font-weight: 700;
+}
+
+/* Read from a list: beside the name, over whatever is open. */
+.reader[data-beside] {
+  position: fixed;
+  z-index: 95;
+  background: var(--stone-1);
+  box-shadow: 0 0 0 1px var(--edge), var(--shadow);
+  width: 268px;
+  max-height: min(76dvh, 520px);
+}
+
+/* The match so far. */
+.feed {
+  position: relative;
+  justify-content: flex-end;
+}
+.feed ol {
+  --fade: calc(2.6 * var(--u));
+  flex: 0 1 auto;
+  max-height: calc(45 * var(--u));
+  padding: var(--fade) 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.45 * var(--u));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: rgb(91 102 115 / 0.7) transparent;
+  /* The line at the upper edge leaves softly instead of being cut. */
+  -webkit-mask: linear-gradient(transparent, #000 var(--fade));
+  mask: linear-gradient(transparent, #000 var(--fade));
+}
+.feed-latest {
+  position: absolute;
+  left: 50%;
+  bottom: calc(0.8 * var(--u));
+  translate: -50% 0;
+  width: max(36px, calc(4.4 * var(--u)));
+  height: max(36px, calc(4.4 * var(--u)));
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brass);
+  color: #21190a;
+  box-shadow: var(--shadow);
+}
+.feed li {
+  flex: none;
+}
+/* One turn that is watched: all of its moves, also those to come. The switch above them stays where it is, however many
+   there are, and clear of a card that is held up. */
+.script ol {
+  --fade: calc(1.2 * var(--u));
+  flex: 0 1 calc(33 * var(--u));
+  padding: var(--fade) 2px 2px;
+}
+.script .segmented {
+  flex: none;
+}
+.script .segmented button {
+  flex: 1 1 auto;
+  padding: 0 calc(0.6 * var(--u));
+  white-space: nowrap;
+}
+.feed-turn {
+  padding: calc(0.4 * var(--u)) 0 0;
+  font-size: var(--text-s);
+  font-weight: 700;
+  color: var(--brass-bright);
+  text-shadow: 0 1px 2px #000;
+}
+.feed :is(.strip b, .move-what) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

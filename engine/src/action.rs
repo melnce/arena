@@ -2,6 +2,7 @@
 //! `docs/trace-format.md`).
 
 use crate::ids::{AttackTarget, PlayerId, Slot};
+use crate::search_key::same_content;
 use crate::state::{ChoiceNode, Phase, PlayForm, State, TargetOpt};
 use crate::trace::{AttackTargetJson, ChooseOptionJson, LeaderWord, NeutralAction};
 
@@ -124,12 +125,12 @@ fn choose_option_json(state: &State, i: u8) -> ChooseOptionJson {
                     Some(TargetOpt::Card(id)) => ChooseOptionJson::Card { card: id.as_str() },
                     Some(TargetOpt::Mode(m)) => ChooseOptionJson::Mode { mode: *m },
                     Some(TargetOpt::Hand { player, pos }) => {
-                        match state.player(*player).hand.get(*pos as usize) {
-                            Some(c) => ChooseOptionJson::Card {
-                                card: c.card.as_str(),
-                            },
-                            None => ChooseOptionJson::Mode { mode: i },
-                        }
+                        let offered = options.iter().filter_map(|t| match t {
+                            TargetOpt::Hand { player: p, pos } if p == player => Some(*pos),
+                            _ => None,
+                        });
+                        hand_card_json(state, *player, offered, *pos)
+                            .unwrap_or(ChooseOptionJson::Mode { mode: i })
                     }
                     Some(TargetOpt::Deck { player, id }) => {
                         match state.player(*player).deck.iter().find(|c| c.id == *id) {
@@ -151,23 +152,45 @@ fn choose_option_json(state: &State, i: u8) -> ChooseOptionJson {
                     return ChooseOptionJson::Card { card: c.as_str() };
                 }
             }
-            ChoiceNode::FusePartners { options, .. } => {
-                // A partner is a card in hand — `{card}`, lowest-copy (E30).
+            ChoiceNode::FusePartners {
+                options, picked, ..
+            } => {
+                // A partner is a card in hand: `{card}`, or with its position (E30, E54).
                 let who = match &state.phase {
                     Phase::Choice { player, .. } => *player,
                     _ => acting_player(state),
                 };
                 if let Some(&pos) = options.get(i as usize) {
-                    if let Some(c) = state.player(who).hand.get(pos as usize) {
-                        return ChooseOptionJson::Card {
-                            card: c.card.as_str(),
-                        };
+                    let offered = options.iter().copied().filter(|p| !picked.contains(p));
+                    if let Some(json) = hand_card_json(state, who, offered, pos) {
+                        return json;
                     }
                 }
             }
         }
     }
     ChooseOptionJson::Mode { mode: i }
+}
+
+/// The name of an offered card in hand. `{card}` is the leftmost copy (E30). A copy that differs
+/// from it carries its position as well, and equal copies share the name of the first of them (E54).
+fn hand_card_json(
+    state: &State,
+    player: PlayerId,
+    offered: impl Iterator<Item = u8>,
+    pos: u8,
+) -> Option<ChooseOptionJson> {
+    let hand = &state.player(player).hand;
+    let this = hand.get(pos as usize)?;
+    let card = this.card.as_str();
+    let mut copies = offered
+        .filter_map(|p| hand.get(p as usize).map(|c| (p, c)))
+        .filter(|(_, c)| c.card == this.card)
+        .enumerate();
+    Some(match copies.find(|(_, (_, c))| same_content(c, this)) {
+        Some((n, (hand_pos, _))) if n > 0 => ChooseOptionJson::HandCard { card, hand_pos },
+        _ => ChooseOptionJson::Card { card },
+    })
 }
 
 /// Map a NeutralAction onto the current state. `None` if `play.card` is not
@@ -241,6 +264,15 @@ fn option_index(state: &State, opt: &ChooseOptionJson) -> Option<u8> {
                     })
                     .map(|i| i as u8);
             }
+            if let ChooseOptionJson::HandCard { card, hand_pos } = opt {
+                return options
+                    .iter()
+                    .position(|t| {
+                        matches!(t, TargetOpt::Hand { player, pos } if pos == hand_pos
+                            && is_hand_card(state, *player, *pos, card))
+                    })
+                    .map(|i| i as u8);
+            }
         }
         let opts: Vec<ChooseOptionJson> = match node {
             ChoiceNode::Targets { options, .. } | ChoiceNode::MultiPick { options, .. } => options
@@ -270,11 +302,11 @@ fn option_index(state: &State, opt: &ChooseOptionJson) -> Option<u8> {
                         if picked.contains(pos) {
                             return false;
                         }
-                        let Some(c) = state.player(who).hand.get(*pos as usize) else {
-                            return false;
-                        };
                         match opt {
-                            ChooseOptionJson::Card { card } => c.card.as_str() == *card,
+                            ChooseOptionJson::Card { card } => is_hand_card(state, who, *pos, card),
+                            ChooseOptionJson::HandCard { card, hand_pos } => {
+                                pos == hand_pos && is_hand_card(state, who, *pos, card)
+                            }
                             _ => choose_option_json(state, i as u8) == *opt,
                         }
                     })
@@ -284,6 +316,11 @@ fn option_index(state: &State, opt: &ChooseOptionJson) -> Option<u8> {
         return opts.iter().position(|o| o == opt).map(|i| i as u8);
     }
     None
+}
+
+fn is_hand_card(state: &State, player: PlayerId, pos: u8, card: &str) -> bool {
+    let inst = state.player(player).hand.get(pos as usize);
+    inst.is_some_and(|c| c.card.as_str() == card)
 }
 
 pub fn play_form_label(form: PlayForm) -> &'static str {

@@ -1,8 +1,10 @@
 name: catalog-drift
 
 on:
-  schedule:
-    - cron: "23 5 * * *"
+  # Paused while the arena stays on set 10; put the schedule back when it
+  # follows the live game again.
+  # schedule:
+  #   - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:

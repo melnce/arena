@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function boot(page: Page) {
-  await page.goto("/");
+  await page.goto("/old/");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
@@ -64,12 +64,14 @@ test.describe("Android tablet standalone shell", () => {
   });
 });
 
-test("manifest, icons, and iOS standalone meta", async ({ page, request }) => {
-  await boot(page);
-  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
-    "href",
-    "/manifest.webmanifest",
-  );
+for (const { address, file, title, color } of [
+  { address: "/", file: "/manifest.webmanifest", title: "Arena", color: "#22262c" },
+  { address: "/old/", file: "/old.webmanifest", title: "Arena (old)", color: "#0b0c0f" },
+])
+test(`manifest, icons, and iOS standalone meta of ${address}`, async ({ page, request }) => {
+  await page.goto(address);
+  await expect(page).toHaveTitle(title);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", file);
   await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute(
     "content",
     "yes",
@@ -79,15 +81,15 @@ test("manifest, icons, and iOS standalone meta", async ({ page, request }) => {
   ).toHaveAttribute("content", "black-translucent");
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
     "content",
-    "Arena",
+    title,
   );
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0b0c0f");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", color);
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
     "href",
     "/icons/apple-touch-icon-180.png",
   );
 
-  const res = await request.get("/manifest.webmanifest");
+  const res = await request.get(file);
   expect(res.status()).toBe(200);
   const ctype = res.headers()["content-type"] ?? "";
   expect(ctype).toMatch(/json|manifest/);
@@ -101,13 +103,13 @@ test("manifest, icons, and iOS standalone meta", async ({ page, request }) => {
     theme_color: string;
     icons: Array<{ src: string; sizes: string; purpose?: string }>;
   };
-  expect(manifest.name).toBe("Arena");
-  expect(manifest.short_name).toBe("Arena");
-  expect(manifest.start_url).toBe("/");
-  expect(manifest.scope).toBe("/");
+  expect(manifest.name).toBe(title);
+  expect(manifest.short_name).toBe(title);
+  expect(manifest.start_url).toBe(address);
+  expect(manifest.scope).toBe(address);
   expect(manifest.display).toBe("standalone");
-  expect(manifest.background_color).toBe("#0b0c0f");
-  expect(manifest.theme_color).toBe("#0b0c0f");
+  expect(manifest.background_color).toBe(color);
+  expect(manifest.theme_color).toBe(color);
   expect(manifest).not.toHaveProperty("orientation");
   const sizes = manifest.icons.map((i) => i.sizes);
   expect(sizes).toContain("192x192");
