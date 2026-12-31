@@ -147,6 +147,17 @@ takes them over (`related`). A tap leads to one of them, further on to its own, 
 
 A text read here or in a list has no "Rally: 7 / 20" below it: only the table knows how far a match has come.
 
+## The opening hands
+
+Both sides choose at the same time, although the engine takes the two swaps one after the other. Full strength and Max
+play their best swaps on before they choose (`mulldeals` in `docs/engine-api.md`), and that takes some seconds:
+
+- **You go first:** the bot begins with the match, on a copy in which you keep all four (`thinkSwapAhead` in
+  `bot-client.ts`). It does not see what you send back, so its swap is the one it would find afterwards
+  (`engine/tests/h0_mull_deals.rs`). It is played after yours.
+- **The bot goes first:** your dialog is there from the start. If you are quicker, your swap waits for the bot's
+  (`handChosen` in `app/match.ts`).
+
 ## The matchups
 
 "Matchups" on the start screen (`view/Matchups.tsx`): every archetype against every other, the best one on top. The

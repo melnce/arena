@@ -132,6 +132,8 @@ export type TableInput = {
   touch: Touch;
   /** What is being aimed right now: an attacker or an evolve orb. */
   aiming: Ref | null;
+  /** Your opening hand is chosen, and waits for the bot to choose its own. */
+  handChosen: boolean;
   decks: Record<PlayerId, Deck>;
   flipToActive: boolean;
 };
@@ -142,6 +144,14 @@ const againstBot = ({ mode }: SessionConfig): boolean => mode === "vs-bot" || mo
 /** The seat whose hand is not to be seen. */
 export function hiddenSeat(cfg: SessionConfig): PlayerId | null {
   return againstBot(cfg) && cfg.hideBotHand ? otherSeat(cfg.humanSide) : null;
+}
+
+/** Whose opening hand is chosen at this screen now. If the bot goes first, you need not wait until it has chosen its own. */
+function handToChoose({ session: { cfg }, snap, handChosen }: TableInput): PlayerId | null {
+  if (snap.phase !== "mulligan") return null;
+  if (cfg.mode === "hotseat") return snap.acting;
+  if (cfg.mode !== "vs-bot" || handChosen) return null;
+  return snap.acting === cfg.humanSide || snap.full.first !== cfg.humanSide ? cfg.humanSide : null;
 }
 
 export function buildTable(input: TableInput): TableView {
@@ -155,7 +165,8 @@ export function buildTable(input: TableInput): TableView {
   );
   const bottom = seatView(input, bottomSeat, targets, yourMove);
   const top = seatView(input, otherSeat(bottomSeat), targets, yourMove);
-  const acting = bottom.seat === snap.acting ? bottom : top;
+  const chooser = handToChoose(input);
+  const choosing = chooser && (bottom.seat === chooser ? bottom : top);
   return {
     phase: snap.phase,
     turn: snap.full.turn,
@@ -168,16 +179,13 @@ export function buildTable(input: TableInput): TableView {
         ? choicePrompt(snap, touch.confirm != null)
         : null,
     dialog: snap.choice && yourMove ? choiceDialog(snap, touch.confirm != null) : null,
-    mulligan:
-      snap.phase === "mulligan" && yourMove
-        ? {
-            seat: acting.seat,
-            name: acting.name,
-            goesFirst: snap.full.first === acting.seat,
-            hand: acting.hand,
-            swaps: session.mulliganSwap.filter(Boolean).length,
-          }
-        : null,
+    mulligan: choosing && {
+      seat: choosing.seat,
+      name: choosing.name,
+      goesFirst: snap.full.first === choosing.seat,
+      hand: choosing.hand,
+      swaps: session.mulliganSwap.filter(Boolean).length,
+    },
     outcome: outcome(input),
   };
 }
@@ -210,11 +218,12 @@ function outcome({ session, snap }: TableInput): Outcome | null {
 }
 
 function seatView(
-  { session, snap, touch, aiming, decks }: TableInput,
+  input: TableInput,
   seat: PlayerId,
   targets: Set<Ref>,
   yourMove: boolean,
 ): SeatView {
+  const { session, snap, touch, aiming, decks } = input;
   const p = snap.full.players[seat];
   const info = snap.info[seat];
   const handHidden = seat === hiddenSeat(session.cfg);
@@ -266,7 +275,7 @@ function seatView(
             : null,
         glow: !playable ? "none" : special ? "special" : "ready",
         canFuse: touch.fuse.has(ref),
-        marked: snap.phase === "mulligan" && snap.acting === seat && !!session.mulliganSwap[pos],
+        marked: handToChoose(input) === seat && !!session.mulliganSwap[pos],
         target: targets.has(ref),
         picked: picked.has(ref),
       };

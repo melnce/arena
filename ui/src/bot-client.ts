@@ -64,7 +64,7 @@ import {
   nextBotSeed,
   type Session,
 } from "./session.ts";
-import type { EngineEvent, PlayerId } from "./types.ts";
+import type { EngineEvent, NeutralAction, PlayerId } from "./types.ts";
 
 export type BotWorkerStepMeta = {
   stale?: boolean;
@@ -415,11 +415,13 @@ export function policyUsesWorker(policy: string): boolean {
   return policy === "h0" || policy.startsWith("h0:");
 }
 
+/** The network scores the sixteen swaps in no time. Played on as well, they are work for all cores. */
+const playsSwapsOn = (policy: string): boolean => /[:,]mulldeals=[1-9]/.test(policy);
+
 export function shouldUseBotWorker(s: Session): boolean {
   if (!botWorkerEnabled()) return false;
   const policy = botPolicyFor(s, s.game.acting() as PlayerId);
-  // The network scores the sixteen swaps in no time. Played on as well, they are work for all cores.
-  if (s.game.phase() === "mulligan" && !/[:,]mulldeals=[1-9]/.test(policy)) return false;
+  if (s.game.phase() === "mulligan" && !playsSwapsOn(policy)) return false;
   return policyUsesWorker(policy);
 }
 
@@ -1605,7 +1607,7 @@ function stripBestofKeysHeld(spec: string): string {
 }
 
 async function decidePlansWithRetry(
-  s: Session,
+  s: Pick<Session, "game">,
   body: BenchDecideBody,
   menu: string,
   seed: string,
@@ -1660,6 +1662,46 @@ async function decidePlansWithRetry(
   }
 }
 
+/** The bot's swap of a match in which you still choose yours. */
+let swapAhead: { s: Session; seed: string; decided: Promise<WorkerDecideResult | null> } | null = null;
+
+/**
+ * You go first, so you choose your opening hand first. The bot need not wait for that: it does not see what you do, so
+ * its swap is the one it finds if you keep all four.
+ */
+export function thinkSwapAhead(s: Session): void {
+  const you = s.cfg.humanSide;
+  const menu = botPolicyFor(s, you === "a" ? "b" : "a");
+  const yoursComesFirst = s.game.phase() === "mulligan" && s.actions.length === 0 && s.game.acting() === you;
+  if (s.cfg.mode !== "vs-bot" || !yoursComesFirst) return;
+  if (!botWorkerEnabled() || !policyUsesWorker(menu) || !playsSwapsOn(menu) || specPlans(menu) === 0) return;
+
+  const keep: NeutralAction = { mulligan: { player: you, swap: [false, false, false, false] } };
+  const game = s.game.clone();
+  game.apply(JSON.stringify(keep));
+  const seed = (s.cfg.seed + BigInt(s.botSeq)).toString();
+  const body = toBenchBody(localBotRequestBody({ ...s, game, actions: [keep] }, menu, seed));
+
+  if (runningId != null) terminateBotWorker();
+  ensureWorkerPool();
+  const id = nextRequestId++;
+  runningId = id;
+  thinking = true;
+  notifyThinkingChange();
+  const reviewGoesOn = holdReview();
+  const decided = decidePlansWithRetry({ game }, body, menu, seed)
+    .catch(() => null)
+    .finally(() => {
+      reviewGoesOn();
+      game.free();
+      if (runningId !== id) return;
+      runningId = null;
+      thinking = false;
+      notifyThinkingChange();
+    });
+  swapAhead = { s, seed, decided };
+}
+
 export async function botStepWorker(
   s: Session,
   opts?: { isCurrent?: () => boolean },
@@ -1671,8 +1713,11 @@ export async function botStepWorker(
     specBestof(menu) > 1 ? menu : runtimeBotPolicyFor(s);
   lastMeta = {};
 
+  const ahead = swapAhead;
+  swapAhead = null;
+  const known = ahead?.s === s && ahead.seed === seed.toString() && s.game.phase() === "mulligan" ? ahead.decided : null;
   // Workers hold one position at a time. A new decision never shares the old pool.
-  if (runningId != null) terminateBotWorker();
+  if (runningId != null && !known) terminateBotWorker();
   ensureWorkerPool();
   const id = nextRequestId++;
   runningId = id;
@@ -1738,11 +1783,12 @@ export async function botStepWorker(
     void (async () => {
       try {
         const decided =
-          specBestof(menu) > 1
+          (await known) ??
+          (specBestof(menu) > 1
             ? await decideBestofWithRetry(s, body, menu, seed.toString())
             : specPlans(menu) > 0
               ? await decidePlansWithRetry(s, body, menu, seed.toString())
-              : await decideInWorker(body, policy, seed.toString(), spinMs);
+              : await decideInWorker(body, policy, seed.toString(), spinMs));
         if (dropStale()) {
           onStale();
           return;
