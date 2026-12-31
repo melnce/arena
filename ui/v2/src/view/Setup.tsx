@@ -1,6 +1,6 @@
 /** Before a match: the same table, with both seats waiting for a deck. */
 import { useLayoutEffect, useState } from "preact/hooks";
-import { allDecks, deckById } from "../app/decks.ts";
+import { allDecks, deckById, type Deck } from "../app/decks.ts";
 import { botLevels } from "../app/settings.ts";
 import { updateWhileIdle } from "../app/update.ts";
 import { useStore } from "../lib/store.ts";
@@ -24,7 +24,8 @@ const SEATS: Record<Mode, Record<PlayerId, string>> = {
 };
 
 export function Setup() {
-  const { match, screen, settings, toast } = useApp();
+  const app = useApp();
+  const { match, screen, settings, toast } = app;
   const s = useStore(settings, (v) => v);
   const panel = useStore(screen, (v) => v.panel);
   const [picking, setPicking] = useState<PlayerId | null>(null);
@@ -45,8 +46,12 @@ export function Setup() {
     <SetupSeat
       player={player}
       name={names[player]}
-      deck={player === "a" ? s.deckA : s.deckB}
+      deck={deckById(player === "a" ? s.deckA : s.deckB)}
       onPick={() => setPicking(player)}
+      onLook={(deck) => {
+        const other = player === "a" ? "b" : "a";
+        lookAtDeck(app, deck, deckById(other === "a" ? s.deckA : s.deckB), s.first !== other);
+      }}
       bot={s.mode === "watch" ? (player === "a" ? s.watchA : s.watchB) : s.mode === "vs-bot" && player === "b" ? s.bot : null}
       onBot={(value) =>
         settings.change(s.mode === "watch" ? (player === "a" ? { watchA: value } : { watchB: value }) : { bot: value })
@@ -107,16 +112,15 @@ export function Setup() {
 type SeatProps = {
   player: PlayerId;
   name: string;
-  deck: string;
+  deck: Deck | undefined;
   onPick(): void;
+  onLook(deck: Deck): void;
   bot: string | null;
   onBot(value: string): void;
 };
 
-function SetupSeat({ player, name, deck: id, onPick, bot, onBot }: SeatProps) {
-  const app = useApp();
-  const custom = useStore(app.settings, (v) => v.customSpec);
-  const deck = deckById(id);
+function SetupSeat({ player, name, deck, onPick, onLook, bot, onBot }: SeatProps) {
+  const custom = useStore(useApp().settings, (v) => v.customSpec);
   const levels = botLevels(custom);
   return (
     <section class="setup-seat" data-craft={deck?.craft ?? "neutral"} data-seat={player}>
@@ -131,7 +135,7 @@ function SetupSeat({ player, name, deck: id, onPick, bot, onBot }: SeatProps) {
             {deck?.name ?? "Choose a deck"}
           </button>
           {deck && (
-            <button type="button" class="button setup-cards" aria-label={`${name}: see the cards`} onClick={() => lookAtDeck(app, deck)}>
+            <button type="button" class="button setup-cards" aria-label={`${name}: see the cards`} onClick={() => onLook(deck)}>
               <Icon name="deck" /> Cards
             </button>
           )}

@@ -58,6 +58,34 @@
   }
 }
 
+/* The guide to a deck on an upright screen: one thing below the other, and what it is about below the name. */
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  .guide,
+  .guide-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-column {
+    display: contents;
+  }
+  .guide-against {
+    order: 1;
+  }
+  .deck-head {
+    flex-wrap: wrap;
+  }
+  .versus {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* On a phone on its side the match it is about stands beside the name, and the text needs every line. */
+@media (max-height: 520px) {
+  [data-view="guide"] .deck-title p {
+    display: none;
+  }
+}
+
 /* The match history on an upright phone: how a match went above its two decks. */
 @media (max-width: 600px) {
   .history-patch {

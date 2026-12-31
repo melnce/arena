@@ -40,8 +40,8 @@ Each layer knows only the ones above it in this list.
 | Folder (`ui/v2/src`) | Holds | Rule |
 |---|---|---|
 | `lib/` | a small store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
-| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to, `matchups.ts` how the matchup table is read | pure functions, no page access |
-| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), the PC bot server, `matchups.ts` (where the matchup table comes from), `update.ts` (how the page becomes a new version) | no drawing |
+| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to, `matchups.ts` how the matchup table is read, `guide.ts` how a guide is | pure functions, no page access |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), the PC bot server, `matchups.ts` and `guides.ts` (where the matchup table and the guides come from), `update.ts` (how the page becomes a new version) | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
@@ -147,6 +147,11 @@ takes them over (`related`). A tap leads to one of them, further on to its own, 
 
 A text read here or in a list has no "Rally: 7 / 20" below it: only the table knows how far a match has come.
 
+**"Guide"** (`view/Guide.tsx`, `docs/guides.md`) stands beside "Cards" where there is one: the opening hand with what each
+card is worth, who wins the short games and who the long ones, the plan, and how the deck is beaten. "Going first against
+Tempo Forest" in the head says which match it is about. From a corner of the table that is the match on it, from the start
+screen the one that waits there. The next deck opens with the view that was chosen last.
+
 ## The opening hands
 
 Both sides choose at the same time, although the engine takes the two swaps one after the other. Full strength and Max
@@ -157,6 +162,9 @@ play their best swaps on before they choose (`mulldeals` in `docs/engine-api.md`
   (`engine/tests/h0_mull_deals.rs`). It is played after yours.
 - **The bot goes first:** your dialog is there from the start. If you are quicker, your swap waits for the bot's
   (`handChosen` in `app/match.ts`).
+
+"Guide" below the four cards opens the guide to that deck, for this turn order and against the deck on the other side. The
+cards that were marked stay marked.
 
 ## The matchups
 
@@ -339,6 +347,7 @@ did (`Match.showLine`).
 | Read | point at it | hold it, or tap something that has no action |
 | Read a card named in the log, the review or the costly turns | point at its name | tap or hold its name |
 | Read a card of a deck | point at it; click it to keep it | tap or hold it |
+| Read a card in a guide | point at its name or picture | tap or hold it |
 | Go through a replay | click a turn or drag along the line; arrow keys, with Shift for a turn; space bar | tap a turn, or draw along the line |
 | Go through one turn | click a move or drag along the line; arrow keys, with Shift to its beginning or end; space bar | tap a move, or draw along the line |
 
@@ -352,7 +361,8 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 `ui/tests/v2-*.spec.ts`. `v2-marks` checks the shapes and marks of a card, `v2-review` the review and the way to one
 of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
 replays against the engine alone, `v2-line` one turn that is watched, also against the engine alone, and every way
-into it and out, `v2-deck` the cards of a deck and every way to them, `v2-matchups` the matchup table, `v2-costly` the
+into it and out, `v2-deck` the cards of a deck and every way to them, `v2-guide` the files of the guides and how they are read,
+`v2-matchups` the matchup table, `v2-costly` the
 list of the costly turns and how it is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and
 that the bot of a match does not notice, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when
 the site is updated behind it, and when it becomes the new version.

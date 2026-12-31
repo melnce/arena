@@ -3,6 +3,7 @@ import { createContext } from "preact";
 import { useContext } from "preact/hooks";
 import type { Backlog } from "../app/backlog.ts";
 import type { Deck } from "../app/decks.ts";
+import type { Guides } from "../app/guides.ts";
 import type { History } from "../app/history.ts";
 import type { Match, MatchState } from "../app/match.ts";
 import type { Matchups } from "../app/matchups.ts";
@@ -11,14 +12,15 @@ import type { Review } from "../app/review.ts";
 import type { SettingsStore } from "../app/settings.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import type { Focus } from "../model/reader.ts";
+import type { Versus } from "./Guide.tsx";
 import type { Stage } from "./stage.tsx";
 
 export type Panel = "log" | "settings" | "history" | "matchups" | "deck" | null;
 
 export type ScreenState = {
   panel: Panel;
-  /** The one whose cards are looked at, in the panel of that name. */
-  deck: Deck | null;
+  /** The one that is looked at in the panel of that name, and against which it is played. */
+  deck: { deck: Deck; versus?: Versus } | null;
   focus: Focus;
   /** Opened by a long press or a tap; stays until the next tap elsewhere. */
   focusPinned: boolean;
@@ -40,6 +42,7 @@ export type App = {
   backlog: Backlog;
   history: History;
   matchups: Matchups;
+  guides: Guides;
   screen: Store<ScreenState>;
   toast(message: string): void;
 };

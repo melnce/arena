@@ -8,6 +8,7 @@ import { installAudioUnlock } from "../../src/sound.ts";
 import { Backlog } from "./app/backlog.ts";
 import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
+import { Guides } from "./app/guides.ts";
 import { History } from "./app/history.ts";
 import { Match } from "./app/match.ts";
 import { Matchups } from "./app/matchups.ts";
@@ -51,6 +52,7 @@ async function boot(root: HTMLElement): Promise<void> {
     review,
     history: new History(),
     matchups: new Matchups(),
+    guides: new Guides(),
     screen,
     toast: (message: string) => screen.set({ toast: message }),
   };
