@@ -32,6 +32,16 @@ A fast deck that hurts itself on purpose. Damage to your own leader makes [Bats]
 - [Hark to the Night Song](10753310) is at its best. It clears two or three small followers at once.
 - Kill [Piercye](11114120) and [Nosche](11014110) the turn they come. From turn 7 on expect [Setus & Maisha](10814110): they destroy a follower, have Ward and hit at once.
 
+## Against Elana Haven
+- It deals no damage before turn 6 and has little that stops you. Hit the leader with everything: [Lilith, Devilish Cutie](10851120), [Cerberus](11154120) and the [Bats](90051120) deal two to four times as much as elsewhere.
+- Half of the wins are in by turn 6. After turn 8 it heals more than you deal, so do not hold anything back for that time.
+- [Elana](11164110) is the one to kill, the turn she comes. Followers that stay beside [Elana's Prayer](90064220) get bigger with every healing.
+
+## Against Fennie Dragon
+- It spends turns 2 to 4 on play points and has one follower on the field where others have two. Go for the leader.
+- Kill [Normagdala](10944120) and [Lumiore & Argente](10844120). Leave the small ones, above all [Vorlalai](10644120): it has Bane.
+- From turn 8 on it hits back for 5 a turn, above all with [Sagatsumatsu](10644110). Be done by then.
+
 ## Against Puppet Artifact Portal
 - Kill [Myuu](10774120) at once. While he lives, every Artifact deals 3 damage to one of your followers.
 - On turn 7 [Aizeden](10974120) comes super-evolved in six of ten games and destroys random followers. Have [Bats](90051120) around the good ones.

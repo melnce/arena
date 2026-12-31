@@ -24,3 +24,9 @@ Every spell you cast makes the cards in your hand better: [Daria](11134120) and 
 - Win early or keep pressure on until turn 7. It has few followers before turn 5.
 - From turn 8 on, one turn in four deals 6 or more, one in ten 11, and 16 is possible. A Ward follower alone does not stop it: [Delta Cannon](90034340) deals 5 to all.
 - A quiet turn 7 with ten cards in its hand is the most dangerous sign.
+
+## Against Vania Abyss
+- By turn 5 you are at 11 life on average, five less than elsewhere. The first spells are for its followers, not for boosting.
+- Do not save the first evolution for [Bergent](11134110). [Frozen Fae Owl](11132120) or [Tico](10833110) gets it on turn 4 or 5, more often than elsewhere.
+- [Vania](11154110) and [Adahime](10754110) have to die the turn they come.
+- It is all about living until turn 8. The games in which [Tetra & Ladica](10834110) were played were won 15 times in 21, the others 3 times in 44.
