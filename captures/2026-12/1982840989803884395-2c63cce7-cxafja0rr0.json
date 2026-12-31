@@ -952,7 +952,7 @@
  },
  "review": {
   "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
-  "created": "2026-12-31T00:19:23.332Z",
+  "created": "2026-12-31T00:19:54.421Z",
   "total": 7,
   "better": [],
   "mulligan": {
@@ -1017,6 +1017,321 @@
     "bot_text": [
      "Extra play point",
      "Cerberus, Festive Hellfire: Play"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 11,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11153310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hellhound's Snow Day: Play",
+     "Cerberus, Festive Hellfire: Attack → Elven Trapper"
+    ],
+    "bot_text": [
+     "Hellhound's Snow Day: Play",
+     "Cerberus, Festive Hellfire: Attack → Elven Trapper"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 18,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11002110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Dynames, Angel of Piety: Play → Magachiyo, Aromatic Convict"
+    ],
+    "bot_text": [
+     "Dynames, Angel of Piety: Play → Magachiyo, Aromatic Convict"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 24,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10753310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "90001210"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10753310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hark to the Night Song: Play",
+     "Divine Evidence: Play"
+    ],
+    "bot_text": [
+     "Hark to the Night Song: Play",
+     "Divine Evidence: Play"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 33,
+    "after": null,
+    "cost": 0.03231525613644477,
+    "error": 0.01637514867898387,
+    "deals": 1024,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11154120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90054110"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90054120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "90054120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 4,
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 0,
+    "human_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Mimi, Right Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Attack → Moelle, Gloomy Maiden",
+     "Coco, Left Paw Hellhound: Play",
+     "Cerberus, Festive Hellfire: Attack → Snow Knight",
+     "Coco, Left Paw Hellhound: Attack → Frosty Snowman"
+    ],
+    "bot_text": [
+     "Divine Evidence: Engage",
+     "Coco, Left Paw Hellhound: Play",
+     "Cerberus, Festive Hellfire: Play",
+     "Coco, Left Paw Hellhound: Attack → Moelle, Gloomy Maiden",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Coco, Left Paw Hellhound: Play",
+     "Cerberus, Festive Hellfire: Attack → Snow Knight",
+     "Coco, Left Paw Hellhound: Attack → Frosty Snowman"
     ]
    }
   ]
