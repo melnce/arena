@@ -1,7 +1,7 @@
 /** The guides in the deck viewer (docs/guides.md): what their files hold, and how they are read. */
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { clockOf, openingHand, pace, readGuide, readNumbers, type Numbers } from "../v2/src/model/guide.ts";
+import { clockOf, movedTo, openingHand, pace, readGuide, readNumbers, type Numbers } from "../v2/src/model/guide.ts";
 import { finger, openTable, SCREENS, startMatch } from "./v2-helpers.ts";
 
 const FILES = new URL("../public/guides/", import.meta.url);
@@ -111,6 +111,15 @@ test("the short games and the long ones: about as many of each", () => {
   expect([clockOf(NUMBERS, { name: foe, foe: me }), clockOf(NUMBERS, { name: me, foe })].map((clock) => clock!.wins[0])).toEqual([10, 90]);
   // All but one in a hundred end on turn 11 or later: there is still a rest.
   expect(pace({ ends: [0, 0, 0, 0, 1, 99], wins: [0, 0, 0, 0, 100, 40] })).toEqual({ turn: 10, soon: 100, later: 40 });
+});
+
+test("who wins when is moved until all games together give what the matchup table says", () => {
+  for (const win of [20, 62, 90]) {
+    const { ends, wins } = movedTo({ ends: [10, 20, 20, 20, 27, 3], wins: [100, 80, 60, 40, 20, 0] }, win);
+    expect(wins.reduce((sum, n, i) => sum + (n * ends[i]!) / 100, 0)).toBeCloseTo(win, 1);
+    expect(wins).toEqual([...wins].sort((a, b) => b - a));
+    expect([wins[0], wins[5]]).toEqual([100, 0]);
+  }
 });
 
 /** Two decks of the menu that have a guide, of different archetypes, whatever is in Rotation by now. */
@@ -256,12 +265,12 @@ test("against one deck: other cards, who wins, whom time helps, and how that dec
   const match = section(page, new RegExp(`^Against ${foe}`));
   await expect(match.getByRole("heading", { level: 3 })).toHaveText(`Against ${foe}62 %`);
   await expect(match.locator("p")).toHaveText([
-    "Be quick. You win 74 % of the games that end by turn 8, and 27 % of the longer ones.",
+    "Be quick. You win 84 % of the games that end by turn 8, and 40 % of the longer ones.",
     "Trade. Where there is a choice, the bot attacks the leader 24 times in 100, usually 40.",
   ]);
-  await expect(match.locator("tr").last().locator("td")).toHaveText(["90", "80", "60", "40", "20", "10"]);
+  await expect(match.locator("tr").last().locator("td")).toHaveText(["94", "88", "74", "55", "32", "17"]);
   // Of such games there are hardly any.
-  await expect(match.locator("td[data-rare]")).toHaveText(["10"]);
+  await expect(match.locator("td[data-rare]")).toHaveText(["17"]);
   await expect(match.locator(".guide-points li")).toHaveText(["What is different in this match.", "How to beat theirs."]);
   // What theirs do to mine, and mine to theirs.
   await expect(match.getByRole("group", { name: HURTS }).locator("li")).toHaveText([/3\.0$/, /1\.2$/, /0\.4$/]);

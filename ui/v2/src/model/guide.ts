@@ -156,6 +156,20 @@ export function clockOf({ decks, clocks }: Numbers, { name, foe }: Match): Clock
   return { ends, wins: a > b ? wins.map((win) => 100 - win) : wins };
 }
 
+/** Moved as a whole, so that all games together give `win`: the matchup table goes on while the numbers of the guides stay. */
+export function movedTo({ ends, wins }: Clock, win: number): Clock {
+  const moved = (by: number) => wins.map((n) => 100 / (1 + ((100 - n) / n) * Math.exp(-by)));
+  const all = ends.reduce((sum, n) => sum + n, 0);
+  const mean = (some: number[]) => some.reduce((sum, n, i) => sum + (n * ends[i]!) / all, 0);
+  let [low, high] = [-9, 9];
+  while (high - low > 0.001) {
+    const by = (low + high) / 2;
+    if (mean(moved(by)) < win) low = by;
+    else high = by;
+  }
+  return { ends, wins: moved(high) };
+}
+
 /** What it wins of the games that end by `turn`, about half of all, and of the longer ones. */
 export function pace({ ends, wins }: Clock): { turn: number; soon: number; later: number } {
   const games = (from: number, to: number) => ends.slice(from, to).reduce((sum, n) => sum + n, 0);

@@ -10,6 +10,7 @@ import {
   END_TURNS,
   evolvedMost,
   hurtsMost,
+  movedTo,
   openingHand,
   pace,
   type Numbers,
@@ -115,7 +116,7 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
               {foe === name ? "Against the same deck" : `Against ${foe}`}
               {win != null && <WinRate win={win} unit=" %" />}
             </h3>
-            {numbers && foe !== name && <Pace numbers={numbers} name={name} foe={foe} />}
+            {numbers && foe !== name && <Pace numbers={numbers} name={name} foe={foe} win={win} />}
             <Words of={parts[`Against ${foe}`]} />
             <HowToBeat name={foe} by={name} />
           </section>
@@ -125,7 +126,7 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
         <section>
           <h3>Plan</h3>
           <Words of={about} />
-          {numbers && !foe && <Pace numbers={numbers} name={name} foe={null} />}
+          {numbers && !foe && <Pace numbers={numbers} name={name} foe={null} win={null} />}
           <Words of={parts["Plan"]} />
           {numbers && <Cards title="Evolved, in % of the games" cards={evolvedMost(numbers, { name, foe }, deck.cards, MOST)} show={String} />}
         </section>
@@ -186,10 +187,13 @@ function Cards({ title, cards, show }: { title: string; cards: Rated[]; show(val
   );
 }
 
-/** Whom a long game helps, and whether this is a match to trade in. */
-function Pace({ numbers, ...match }: { numbers: Numbers; name: string; foe: string | null }) {
-  const clock = clockOf(numbers, match);
-  if (!clock) return null;
+type PaceProps = { numbers: Numbers; name: string; foe: string | null; win: number | null };
+
+/** Whom a long game helps, and whether this is a match to trade in. `win`: what the matchup table says by now. */
+function Pace({ numbers, win, ...match }: PaceProps) {
+  const counted = clockOf(numbers, match);
+  if (!counted) return null;
+  const clock = win == null ? counted : movedTo(counted, win);
   const { turn, soon, later } = pace(clock);
   const leader = atLeader(numbers, match);
   const last = END_TURNS.length - 1;
