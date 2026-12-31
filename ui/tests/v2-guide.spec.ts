@@ -56,12 +56,19 @@ test.describe("the files", () => {
   }
 
   test("the numbers are about these decks and their cards", () => {
-    const { decks, hands, evolved, damage } = readNumbers(JSON.parse(file("numbers.json")))!;
+    const { decks, hands, pairs, evolved, damage } = readNumbers(JSON.parse(file("numbers.json")))!;
     expect(decks.map(slugOf).sort()).toEqual([...slugs].sort());
-    const place = (against: Record<string, number>) => Object.keys(against).every((k) => decks[Number(k)]);
+    const place = (against: object) => Object.keys(against).every((k) => decks[Number(k)]);
     for (const [id, cards] of Object.entries(hands)) {
       expect(Object.keys(cards).filter((card) => !OFFICIAL[card]), id).toEqual([]);
-      expect(Object.values(cards).every(([, , more]) => place(more)), id).toBe(true);
+      expect(Object.values(cards).every(([, , against]) => place(against)), id).toBe(true);
+      // Never always, and never never.
+      const counts = Object.values(cards).flatMap(([first, second, against]) => [first, second, ...Object.values(against).flat()]);
+      expect(counts.filter((n) => n < 1 || n > 99), id).toEqual([]);
+    }
+    expect(Object.keys(pairs).sort()).toEqual(Object.keys(hands).sort());
+    for (const [id, both] of Object.entries(pairs)) {
+      for (const [one, other] of both.flat()) expect([one, other].filter((card) => !(card in hands[id]!) || one === other), id).toEqual([]);
     }
     for (const cards of [...evolved, ...damage]) {
       expect(Object.keys(cards).filter((card) => !OFFICIAL[card])).toEqual([]);
@@ -83,6 +90,10 @@ test.describe("the files", () => {
     expect(spoiled((n) => n.decks.pop())).toBeNull();
     expect(spoiled((n) => n.hands[id][card!].pop())).toBeNull();
     expect(spoiled((n) => (n.hands[id][card!][0] = "4"))).toBeNull();
+    expect(spoiled((n) => (n.hands[id][card!][2] = { 0: 40 }))).toBeNull();
+    expect(spoiled((n) => delete n.pairs)).toBeNull();
+    expect(spoiled((n) => n.pairs[id].pop())).toBeNull();
+    expect(spoiled((n) => n.pairs[id][0].push([card]))).toBeNull();
     expect(spoiled((n) => n.clocks[0].pop())).toBeNull();
     expect(spoiled((n) => n.clocks[0][1][1].pop())).toBeNull();
     expect(spoiled((n) => delete n.leader)).toBeNull();
@@ -136,10 +147,17 @@ const nameOf = (card: string) => OFFICIAL[card]!.name;
 const flat: [number[], number[]] = [[10, 20, 20, 20, 20, 10], Array.from({ length: 6 }, () => 50)];
 /** What their cards do to mine. */
 const THEIR_CARDS = Object.keys(listOf(THEIRS.id)).sort();
-/** The first cards are the ones to keep, and going second everything is the other way round. The enemy is 0, I am 1. */
+/** How often each card is kept: the first ones are to be kept, and going second everything is the other way round. */
+const KEPT = CARDS.map((_, i) => [95, 90, 85, 80, 70, 55, 35, 20, 10, 5][i] ?? 1);
+/** The enemy is 0, I am 1. */
 const NUMBERS: Numbers = {
   decks: [foe, me],
-  hands: { [MINE.id]: Object.fromEntries(CARDS.map((card, i) => [card, [5.2 - 1.01 * i, 1.01 * i - 5.2, i === 0 ? { 0: -7 } : i === 6 ? { 0: 4 } : {}]])) },
+  hands: {
+    [MINE.id]: Object.fromEntries(
+      CARDS.map((card, i) => [card, [KEPT[i]!, KEPT.at(-1 - i)!, i === 0 ? { 0: [25, 1] } : i === 6 ? { 0: [80, 99] } : {}]]),
+    ),
+  },
+  pairs: { [MINE.id]: [[[CARDS[0]!, CARDS[4]!], [CARDS[1]!, CARDS[5]!]], [[CARDS[2]!, CARDS[3]!]]] },
   clocks: [[flat, [[10, 20, 20, 20, 27, 3], [10, 20, 40, 60, 80, 90]]], [flat]],
   leader: [[40, {}], [40, { 0: 24 }]],
   evolved: [{}, { [CARDS[0]!]: [50, {}], [CARDS[1]!]: [30, { 0: 61 }], [BROUGHT]: [20, {}], [STRANGER]: [90, {}] }],
@@ -227,26 +245,29 @@ async function openGuide(page: Page): Promise<string[]> {
   return errors;
 }
 
-test("what to keep: what each card is worth, the best one first, by turn order", async ({ page }) => {
+test("what to keep: how often the bot does, the best card first, by turn order", async ({ page }) => {
   await publish(page);
   const errors = await openGuide(page);
   await against(page).selectOption({ label: "any deck" });
-  const worth = (signs: string[], from = 0) => signs.map((sign, i) => `${nameOf(CARDS[from + i]!)}: ${sign}`);
-  expect(await labels(page, "Keep")).toEqual(worth(["+5", "+4", "+3", "+2"]));
-  // One small number says nothing about a single hand, and where to look instead is said below.
-  expect(await labels(page, "Depends on your hand")).toEqual(worth(["+1", "0", "−1"], 4));
-  await expect(section(page, "Opening hand")).toContainText("trust it more than these numbers");
-  const back = CARDS.length - 7;
-  expect(await labels(page, "Send back")).toEqual(worth(Array.from({ length: back }, (_, i) => `−${i + 2}`), 7));
+  const kept = (from: number, to: number) => CARDS.slice(from, to).map((card, i) => `${nameOf(card)}: ${KEPT[from + i]}`);
+  expect(await labels(page, "Keep")).toEqual(kept(0, 4));
+  expect(await labels(page, "Depends on the other three")).toEqual(kept(4, 7));
+  expect((await labels(page, "Send back")).slice(0, 3)).toEqual(kept(7, 10));
+  // Which cards go together, and which do the same.
+  const names = (...cards: number[]) => cards.map((i) => nameOf(CARDS[i]!));
+  expect(await labels(page, "Better together")).toEqual([names(0, 4).join(" + "), names(1, 5).join(" + ")]);
+  expect(await labels(page, "One of the two is enough")).toEqual([names(2, 3).join(" or ")]);
   await expect(page.locator(".guide-hand small")).toHaveCount(0);
+  await expect(section(page, "Opening hand").getByRole("button", { name: "Practise with the bot" })).toBeVisible();
+  await expect(page.locator(".guide-usual")).toHaveCount(0);
   // Who is evolved, and what this deck deals.
   expect(await labels(page, EVOLVED)).toEqual([`${nameOf(CARDS[0]!)}: 50`, `${nameOf(CARDS[1]!)}: 30`, `${nameOf(BROUGHT)}: 20`]);
   expect(await labels(page, HURTS)).toEqual([`${nameOf(CARDS[3]!)}: 4.0`, `${nameOf(CARDS[4]!)}: 2.5`]);
   await expect(section(page, "Playing against it").getByRole("group")).toHaveCount(1);
 
   await radio(page, "second").click();
-  await expect(group(page, "Keep")).toHaveCount(back);
-  expect((await labels(page, "Send back")).at(-1)).toBe(`${nameOf(CARDS[0]!)}: −5`);
+  await expect(group(page, "Keep")).toHaveCount(4);
+  expect((await labels(page, "Keep"))[0]).toBe(`${nameOf(CARDS.at(-1)!)}: 95`);
   expect(errors).toEqual([]);
 });
 
@@ -256,13 +277,16 @@ test("against one deck: other cards, who wins, whom time helps, and how that dec
   // The deck on the other side of the start screen.
   await expect(against(page)).toHaveValue(foe);
   expect(await labels(page, "Keep")).toEqual([
-    `${nameOf(CARDS[1]!)}: +4`,
-    `${nameOf(CARDS[2]!)}: +3`,
-    `${nameOf(CARDS[6]!)}: +3, usually −1`,
-    `${nameOf(CARDS[3]!)}: +2`,
+    `${nameOf(CARDS[1]!)}: 90`,
+    `${nameOf(CARDS[2]!)}: 85`,
+    `${nameOf(CARDS[3]!)}: 80`,
+    `${nameOf(CARDS[6]!)}: 80, usually 35`,
   ]);
-  await expect(page.locator(`.guide-hand li[data-read="${CARDS[0]}"]`)).toHaveText(new RegExp("−2usually \\+5$"));
+  await expect(page.locator(`.guide-hand li[data-read="${CARDS[0]}"]`)).toHaveText(/25usually 95$/);
   await expect(page.locator(".guide-hand small")).toHaveCount(2);
+  // The words about the cards are the same for every enemy, and say so.
+  await expect(section(page, "Opening hand").locator("h4.guide-usual + ul")).toHaveText("Keep the first card.");
+  await expect(page.locator(".guide-usual")).toHaveText("Against most decks");
   const match = section(page, new RegExp(`^Against ${foe}`));
   await expect(match.getByRole("heading", { level: 3 })).toHaveText(`Against ${foe}62 %`);
   await expect(match.locator("p")).toHaveText([
@@ -316,14 +340,14 @@ test("in a match it is about that match, from either side", async ({ page }) => 
   await expect(page.locator(".opening-card")).toHaveCount(4);
 });
 
-test("a deck without a guide has its cards and no more", async ({ page }) => {
+test("a deck without a guide has none", async ({ page }) => {
   const without = MENU.find((entry) => !slugs.includes(slugOf(archetypeOf(entry))))!;
   await openGuide(page);
   await page.keyboard.press("Escape");
   await page.evaluate(([deckA, deckB]) => window.__arena2!.settings.change({ deckA, deckB }), [without.id, MINE.id] as const);
   await page.getByRole("button", { name: "You: see the cards" }).click();
   await expect(page.locator(".deck-card").first()).toBeVisible();
-  await expect(page.locator(".deck-views")).toHaveCount(0);
+  await expect(radio(page, "Guide")).toHaveCount(0);
   await page.keyboard.press("Escape");
   // Nor is it one that another is played against.
   await page.getByRole("button", { name: "Bot: see the cards" }).click();
@@ -349,7 +373,8 @@ test("what cannot be loaded says so, and is tried again", async ({ page }) => {
   await page.unroute(words);
   await page.route(words, send(WORDS));
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(section(page, "Opening hand")).toHaveText("Opening handKeep the first card.");
+  await expect(section(page, "Opening hand").locator("li")).toHaveText(["Keep the first card."]);
+  await expect(section(page, "Opening hand").getByRole("heading", { level: 3 })).toHaveText("Opening hand");
   await expect(page.locator(".guide").getByRole("group")).toHaveCount(0);
   await expect(section(page, new RegExp(`^Against ${foe}`)).locator("li")).toHaveText(["What is different in this match.", "How to beat theirs."]);
   // They are tried again with the next guide.
@@ -367,6 +392,9 @@ test("a list of the archetype that has no numbers of its own takes those of the 
   const fewer = hand({ ...without(2), "90001210": 3 })!;
   const shown = [...fewer.keep, ...fewer.depends, ...fewer.back].map(({ card }) => card).sort();
   expect(shown).toEqual(Object.keys(without(2)).sort());
+  const { pairs } = NUMBERS;
+  const left = pairs[MINE.id]!.map((some) => some.filter((pair) => pair.every((card) => card in without(2))));
+  expect([fewer.together, fewer.apart]).toEqual(left);
   expect(hand(Object.fromEntries(CARDS.slice(0, 3).concat(Object.keys(OFFICIAL).slice(0, 9)).map((card) => [card, 3])))).toBeNull();
 });
 

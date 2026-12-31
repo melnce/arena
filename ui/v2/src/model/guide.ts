@@ -41,19 +41,23 @@ function passage(line: string): Passage {
   };
 }
 
-/** Against single decks, by their place in `decks`. The others are as usual. */
-type Against = Record<string, number>;
-type Usual = [usual: number, against: Against];
+/** `against`: single decks, by their place in `decks`. The others are as usual. */
+type Usual = [usual: number, against: Record<string, number>];
+
+/** Two cards in one opening hand. */
+export type Pair = [card: string, card: string];
 
 /** What the games of the bots say, all decks in one file. */
 export type Numbers = {
   /** The archetypes. Below, each of them is its place in this row. */
   decks: string[];
   /**
-   * By the id of a list and by card: what it is worth to keep it in the opening hand and not to send it back, in % win
-   * chance, for going first and for going second. Then how much more that is against single decks.
+   * By the id of a list and by card: in how many of 100 opening hands the bot keeps it, going first and going second. Then
+   * the same against single decks, where that makes a clear difference.
    */
-  hands: Record<string, Record<string, [first: number, second: number, more: Against]>>;
+  hands: Record<string, Record<string, [first: number, second: number, against: Record<string, [first: number, second: number]>]>>;
+  /** By the id of a list: two cards that are kept more often beside each other, and two of which one is enough. */
+  pairs: Record<string, [together: Pair[], apart: Pair[]]>;
   /** `clocks[a][b - a]`: deck a against b, the ones after it in the row. `clocks[a][0]`: against all others together. */
   clocks: Array<Array<[ends: number[], wins: number[]]>>;
   /** While the enemy has followers: how many of 100 attacks go at its leader. */
@@ -72,17 +76,20 @@ const isNumber: Check = (some) => typeof some === "number" && Number.isFinite(so
 const isRow = (...each: Check[]): Check => (some) => Array.isArray(some) && some.length === each.length && each.every((is, i) => is(some[i]));
 const isRowOf = (n: number, is: Check): Check => isRow(...Array.from({ length: n }, () => is));
 const isByKey = (is: Check): Check => (some) => !!some && Object.values(some).every(is);
+const isCard: Check = (some) => typeof some === "string";
+const arePairs: Check = (some) => Array.isArray(some) && some.every(isRow(isCard, isCard));
 const isUsual = isRow(isNumber, isByKey(isNumber));
 const isTurns = isRowOf(END_TURNS.length, isNumber);
 
 /** `null` for anything that is not whole. */
 export function readNumbers(raw: unknown): Numbers | null {
   const numbers = (raw ?? {}) as Numbers;
-  const { decks, hands, clocks, leader, evolved, damage } = numbers;
+  const { decks, hands, pairs, clocks, leader, evolved, damage } = numbers;
   if (!Array.isArray(decks)) return null;
   const n = decks.length;
   const whole =
-    isByKey(isByKey(isRow(isNumber, isNumber, isByKey(isNumber))))(hands) &&
+    isByKey(isByKey(isRow(isNumber, isNumber, isByKey(isRow(isNumber, isNumber)))))(hands) &&
+    isByKey(isRow(arePairs, arePairs))(pairs) &&
     isRow(...decks.map((_, a) => isRowOf(n - a, isRow(isTurns, isTurns))))(clocks) &&
     isRowOf(n, isUsual)(leader) &&
     isRowOf(n, isByKey(isUsual))(evolved) &&
@@ -95,34 +102,39 @@ type Match = { name: string; foe: string | null };
 
 /** `usual`: the number against most decks, where the one on the other side makes it another one. */
 export type Rated = { card: string; value: number; usual?: number };
-/** What it is worth to keep each card, in whole %. The best one comes first. */
-export type OpeningHand = { keep: Rated[]; depends: Rated[]; back: Rated[] };
+/** In how many of 100 opening hands the bot keeps each card, the most frequent ones first, and which cards change that for each other. */
+export type OpeningHand = Record<"keep" | "depends" | "back", Rated[]> & Record<"together" | "apart", Pair[]>;
 
-/**
- * From this number on, the best choice keeps a card (or sends it back) in about three of four hands. A smaller one decides
- * nothing: in a single hand a card is easily worth 4 % more or less than on average.
- */
-const CLEAR = 2;
+/** From here on it is no question of the other three any more. */
+const KEEPS = 80;
+const SENDS_BACK = 20;
 
 /** `null` if there are no numbers about this list, nor about one that is nearly the same. */
 export function openingHand(
-  { decks, hands }: Numbers,
+  { decks, hands, pairs }: Numbers,
   { id, cards }: { id: string; cards: DeckList },
   first: boolean,
   foe: string | null,
 ): OpeningHand | null {
-  const shared = (list: object) => Object.keys(list).filter((card) => card in cards).length;
-  const [best] = [hands[id] ?? {}, ...Object.values(hands)].sort((a, b) => shared(b) - shared(a));
-  if (shared(best!) < 0.75 * Object.keys(cards).length) return null;
-  const all = Object.entries(best!)
+  const shared = (list: string) => Object.keys(hands[list] ?? {}).filter((card) => card in cards).length;
+  const [best] = [id, ...Object.keys(hands)].sort((a, b) => shared(b) - shared(a)) as [string];
+  if (shared(best) < 0.75 * Object.keys(cards).length) return null;
+  const seat = first ? 0 : 1;
+  const all = Object.entries(hands[best]!)
     .filter(([card]) => card in cards)
-    .map(([card, [one, two, against]]) => ({ card, usual: first ? one : two, more: against[decks.indexOf(foe ?? "")] ?? 0 }))
-    .sort((a, b) => b.usual + b.more - a.usual - a.more)
-    .map(({ card, usual, more }): Rated => ({ card, value: Math.round(usual + more), ...(more && { usual: Math.round(usual) }) }));
+    .map(([card, kept]): Rated => {
+      const [usual, value] = [kept[seat], (kept[2][decks.indexOf(foe ?? "")] ?? kept)[seat]];
+      return value === usual ? { card, value } : { card, value, usual };
+    })
+    .sort((a, b) => b.value - a.value || (b.usual ?? b.value) - (a.usual ?? a.value));
+  const [together, apart] = pairs[best] ?? [[], []];
+  const here = (pair: Pair) => pair.every((card) => card in cards);
   return {
-    keep: all.filter(({ value }) => value >= CLEAR),
-    depends: all.filter(({ value }) => Math.abs(value) < CLEAR),
-    back: all.filter(({ value }) => value <= -CLEAR),
+    keep: all.filter(({ value }) => value >= KEEPS),
+    depends: all.filter(({ value }) => value < KEEPS && value > SENDS_BACK),
+    back: all.filter(({ value }) => value <= SENDS_BACK),
+    together: together.filter(here),
+    apart: apart.filter(here),
   };
 }
 

@@ -25,7 +25,8 @@ import {
   type TwoLines,
 } from "../model/review.ts";
 import type { Played } from "./match.ts";
-import { reviewMulligan, type Effort } from "./mulligan-review.ts";
+import { reviewMulligan } from "./mulligan-review.ts";
+import type { Effort } from "./opening-hand.ts";
 
 const NOTHING_YET = { of: null, mulligan: null, turns: null, opened: null };
 

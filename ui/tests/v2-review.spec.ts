@@ -195,7 +195,7 @@ for (const { first, swap, name } of [
     await expect(page.locator('.opening-card[aria-pressed="false"]')).toHaveCount(4);
     expect(await names()).toEqual(hand);
     const buttons = page.locator(".dialog--hand .dialog-actions button");
-    await expect(buttons).toHaveText(["Keep this hand"]);
+    await expect(buttons).toHaveText(["Keep this hand", "Ask the bot"]);
     const before = await tableHash(page);
     await page.keyboard.press("Control+z");
     expect(await tableHash(page)).toBe(before);

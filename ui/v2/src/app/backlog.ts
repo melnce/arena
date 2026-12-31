@@ -41,7 +41,7 @@ export class Backlog {
 
   /** From now on, for as long as the page is open. */
   start(): void {
-    const { match, playback, review, settings } = this.app;
+    const { match, playback, review, adviser, settings } = this.app;
     whenRecorded(({ session_id: id }) => {
       // It has gone on since it was read: once more, as it is now.
       if (this.now?.id === id && review.state.get().of === id) review.stop();
@@ -53,7 +53,7 @@ export class Backlog {
       if (on && !autoReview) this.drop(...this.state.get().waiting);
       on = autoReview;
     });
-    for (const store of [match.state, playback.state, review.state]) store.subscribe(() => this.look());
+    for (const store of [match.state, playback.state, review.state, adviser.state]) store.subscribe(() => this.look());
     // Whoever closes the page has not brought it down.
     document.addEventListener("visibilitychange", () => {
       if (this.now) this.tried(this.now.id, this.now.tries + (document.hidden ? 0 : 1));
@@ -92,7 +92,9 @@ export class Backlog {
   }
 
   private next(): string | null {
-    const { match, review } = this.app;
+    const { match, review, adviser } = this.app;
+    // Somebody has an opening hand looked at, by the same workers.
+    if (adviser.state.get().of !== null) return null;
     return nextReview(this.state.get().waiting, match.onTable, review.state.get());
   }
 
@@ -107,13 +109,15 @@ export class Backlog {
 
   /** The bot of a match goes first, and the table has to move smoothly. */
   private share(): ReviewShare {
-    const { match, playback, review } = this.app;
+    const { match, playback, review, adviser } = this.app;
     const { session, watchPlaying } = match.state.get();
     if (!session || review.state.get().open) return "all";
     if (session.game.phase() === "terminal") return playback.state.get().busy ? "half" : "all";
     const { mode } = session.cfg;
     const thinking = mode === "watch" ? watchPlaying : mode === "vs-bot" && !match.humanMayAct;
-    return thinking ? "none" : "half";
+    if (thinking) return "none";
+    // Whoever has asked about an opening hand waits for the answer, and nothing moves meanwhile.
+    return adviser.state.get().working ? "all" : "half";
   }
 
   private async work(): Promise<never> {

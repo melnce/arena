@@ -14,7 +14,7 @@ import {
   openingHand,
   pace,
   type Numbers,
-  type OpeningHand,
+  type Pair,
   type Passage,
   type Rated,
 } from "../model/guide.ts";
@@ -59,7 +59,7 @@ export function VersusChoice({ foe, first, onChange }: Versus & { onChange(versu
   );
 }
 
-export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
+export function GuideView({ deck, foe, first, onPractise }: Versus & { deck: Deck; onPractise(): void }) {
   const { guides, matchups } = useApp();
   const name = archetypeOf(deck.name);
   const { pages, numbers } = useStore(guides.state, (s) => s);
@@ -98,21 +98,24 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
         <section>
           <h3>
             Opening hand
-            {hand && <small>What keeping a card is worth on average, in % win chance</small>}
+            {hand && <small>In how many of 100 hands the bot keeps a card</small>}
           </h3>
           {hand && (
-            <>
-              <div class="guide-hand">
-                {KEPT.map(([group, title]) => (
-                  <Cards key={group} title={title} cards={hand[group]} show={signed} />
-                ))}
-              </div>
-              <p class="guide-note">
-                In a single hand a card can easily be worth 4 % more or less. After the match, the review plays on the four
-                cards you had: trust it more than these numbers.
-              </p>
-            </>
+            <div class="guide-hand">
+              {GROUPS.map(([group, title]) => (
+                <Cards key={group} title={title} cards={hand[group]} show={String} />
+              ))}
+              <Pairs title="Better together" pairs={hand.together} between="+" />
+              <Pairs title="One of the two is enough" pairs={hand.apart} between="or" />
+            </div>
           )}
+          <p class="guide-practice">
+            What counts is how the four go together.
+            <button type="button" class="button" onClick={onPractise}>
+              Practise with the bot
+            </button>
+          </p>
+          {foe && <h4 class="guide-usual">Against most decks</h4>}
           <Words of={parts["Opening hand"]} />
         </section>
         {!foe && beatIt}
@@ -149,13 +152,11 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
 /** So many cards fit beside each other. */
 const MOST = 6;
 
-const KEPT: Array<[keyof OpeningHand, string]> = [
+const GROUPS: Array<["keep" | "depends" | "back", string]> = [
   ["keep", "Keep"],
-  ["depends", "Depends on your hand"],
+  ["depends", "Depends on the other three"],
   ["back", "Send back"],
 ];
-
-const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 /** `by`: the deck that wants to know, if it is about one. */
 function HowToBeat({ name, by }: { name: string; by: string | null }) {
@@ -188,6 +189,29 @@ function Cards({ title, cards, show }: { title: string; cards: Rated[]; show(val
             </li>
           );
         })}
+      </ul>
+    </div>
+  );
+}
+
+/** Two small cards side by side. */
+function Pairs({ title, pairs, between }: { title: string; pairs: Pair[]; between: string }) {
+  if (pairs.length === 0) return null;
+  return (
+    <div class="guide-cards" role="group" aria-label={title}>
+      <h4>{title}</h4>
+      <ul>
+        {pairs.map(([one, other]) => (
+          <li key={one + other} class="guide-pair" aria-label={`${lookupText(one).name} ${between} ${lookupText(other).name}`}>
+            <span class="guide-card" data-read={one}>
+              <CardImage card={one} />
+            </span>
+            {between}
+            <span class="guide-card" data-read={other}>
+              <CardImage card={other} />
+            </span>
+          </li>
+        ))}
       </ul>
     </div>
   );

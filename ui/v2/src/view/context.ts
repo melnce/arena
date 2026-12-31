@@ -1,6 +1,7 @@
 /** What every component can reach: the match, the settings, and what is open on screen. */
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
+import type { Adviser } from "../app/adviser.ts";
 import type { Backlog } from "../app/backlog.ts";
 import type { Deck } from "../app/decks.ts";
 import type { Guides } from "../app/guides.ts";
@@ -39,6 +40,7 @@ export type App = {
   stage: Stage;
   settings: SettingsStore;
   review: Review;
+  adviser: Adviser;
   backlog: Backlog;
   history: History;
   matchups: Matchups;

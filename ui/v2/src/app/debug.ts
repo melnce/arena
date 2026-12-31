@@ -12,7 +12,7 @@ export function exposeDebug(app: App): void {
   window.__arena2 = hooks(app);
 }
 
-function hooks({ match, settings, screen, review, backlog, history, playback }: App) {
+function hooks({ match, settings, screen, review, adviser, backlog, history, playback }: App) {
   const need = () => {
     if (!match.session) throw new Error("no match");
     return match.session;
@@ -23,6 +23,7 @@ function hooks({ match, settings, screen, review, backlog, history, playback }: 
     settings,
     screen,
     review,
+    adviser,
     backlog,
     history,
     start: (cfg: Omit<SessionConfig, "seed"> & { seed: string }) => match.start({ ...cfg, seed: BigInt(cfg.seed) }),

@@ -79,9 +79,33 @@
   }
 }
 
+/* On an upright phone the name has a line of its own, and so have the ways to look at a deck. */
+@media (max-width: 600px) {
+  .deck-views {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .deck-views button {
+    flex: 1;
+  }
+  .versus {
+    order: 2;
+  }
+}
+
 /* On a phone on its side the match it is about stands beside the name, and the text needs every line. */
 @media (max-height: 520px) {
-  [data-view="guide"] .deck-title p {
+  .deck-title {
+    min-width: 8em;
+  }
+}
+@media (max-height: 520px) and (min-width: 721px) and (max-width: 800px) {
+  .versus > span {
+    display: none;
+  }
+}
+@media (max-height: 520px), (max-width: 600px) {
+  :is([data-view="guide"], [data-view="practice"]) .deck-title p {
     display: none;
   }
 }
@@ -354,8 +378,13 @@
   .setup-seed {
     order: 2;
   }
-  .dialog--hand {
+  .dialog--hand,
+  .practice {
     --card-w: min(calc(42 * var(--u)), 40vw);
+    --word-lines: 2;
+  }
+  .practice {
+    --card-w: min(calc(42 * var(--u)), 40vw, 0.38 * (100dvh - 290px - 12 * var(--u)));
   }
   .opening-cards {
     display: grid;

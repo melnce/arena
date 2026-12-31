@@ -5,6 +5,7 @@ import { loadCatalog } from "../../src/catalog.ts";
 import { loadEngine } from "../../src/engine.ts";
 import { readShareParams } from "../../src/share.ts";
 import { installAudioUnlock } from "../../src/sound.ts";
+import { Adviser } from "./app/adviser.ts";
 import { Backlog } from "./app/backlog.ts";
 import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
@@ -50,6 +51,7 @@ async function boot(root: HTMLElement): Promise<void> {
     stage,
     settings,
     review,
+    adviser: new Adviser(review),
     history: new History(),
     matchups: new Matchups(),
     guides: new Guides(),
