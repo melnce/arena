@@ -284,7 +284,7 @@ export async function layoutFaults(): Promise<string[]> {
   const name = (el: Element) => el.closest("[data-ref]")?.getAttribute("data-ref") ?? (el.className || el.textContent!);
 
   const parts = [
-    ".menu button", ".tools .icon-button", ".crest, .counts", ".orb, .leader", ".seat-name:not(:empty)",
+    ".menu button", ".menu-matchups", ".tools .icon-button", ".crest, .counts", ".orb, .leader", ".seat-name:not(:empty)",
     ".piece", ".turn", ".hand .card, .card-back", ".dial-button, .pp-value, .bonus", ".feed",
     ".segmented button", ".setup-portrait", ".setup-deck, .setup-bot select", ".setup-cards", ".setup-start", ".setup-seed input",
   ].flatMap((selector) =>

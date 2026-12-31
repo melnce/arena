@@ -217,6 +217,11 @@ for (const [what, begin, end] of [
     (page) => page.locator(".setup-cards").first().click(),
     (page) => page.getByRole("button", { name: "Close" }).click(),
   ],
+  [
+    "the matchups are looked at",
+    (page) => page.getByRole("button", { name: "Matchups" }).click(),
+    (page) => page.getByRole("button", { name: "Close" }).click(),
+  ],
   ["a seed is typed", (page) => page.getByLabel("Seed").fill("7"), (page) => page.getByLabel("Seed").fill("")],
   [
     "a deck is here that came out of a file",
