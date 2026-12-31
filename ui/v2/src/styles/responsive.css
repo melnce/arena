@@ -104,11 +104,14 @@
   .review th:not(:nth-child(3), :nth-child(4)) {
     display: none;
   }
-  .review :is(th, td):is(:nth-child(3), :nth-child(4)) {
+  .review :is(th, td):is(:nth-child(3), :nth-child(4)):not(:last-child) {
     order: 2;
     flex: 0 0 50%;
     align-self: start;
     padding-top: 0;
+  }
+  .review td[colspan]:nth-child(3) {
+    flex-basis: 100%; /* words for both */
   }
   .review td:first-child {
     min-width: 5.5em;

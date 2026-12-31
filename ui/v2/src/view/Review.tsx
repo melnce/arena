@@ -3,7 +3,7 @@ import { lookupText } from "../../../src/catalog.ts";
 import type { Behind } from "../app/match.ts";
 import { backToMatch, closeReview, openTurn, watchTurn } from "../app/replay.ts";
 import { useStore } from "../lib/store.ts";
-import { MULLIGAN, nowAt, reviewTable, swapText, type Compared, type ReviewRow, type Swap } from "../model/review.ts";
+import { MULLIGAN, nowAt, reviewTable, swapText, type Compared, type ReviewRow, type Swap, type TwoLines, type Whose } from "../model/review.ts";
 import { CardImage } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { Icon } from "./glyphs.tsx";
@@ -82,30 +82,30 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
       </td>
       {"hand" in row ? (
         <>
-          <td>
+          <td class="review-hand">
             <OpeningCards cards={row.hand.cards} swap={row.hand.yours} />
           </td>
-          <td>
+          <td class="review-hand">
             <OpeningCards cards={row.hand.cards} swap={row.hand.bots} />
           </td>
         </>
+      ) : row.same ? (
+        <td colSpan={2}>
+          <WatchLine row={row} whose="you" onWatch={() => watchTurn(app, row, "you")} />
+          The same as the bot
+        </td>
       ) : (
-        <>
-          <td>{row.same ? "The same as the bot" : <Line moves={row.you} />}</td>
-          <td>{!row.same && <Line moves={row.better} planned />}</td>
-        </>
+        (["you", "better"] as const).map((whose) => (
+          <td key={whose}>
+            <WatchLine row={row} whose={whose} onWatch={() => watchTurn(app, row, whose)} />
+            <Line moves={row[whose]} planned={whose === "better"} />
+          </td>
+        ))
       )}
       <td>
-        <span class="review-do">
-          {"steps" in row && !row.same && row.better.length > 0 && (
-            <button type="button" class="button" title="See on the table what the bot would play" onClick={() => watchTurn(app, row)}>
-              Watch
-            </button>
-          )}
-          <button type="button" class="button" title="Play it again, against the bot" onClick={() => openTurn(app, row)}>
-            Open
-          </button>
-        </span>
+        <button type="button" class="button" title="Play it again, against the bot" onClick={() => openTurn(app, row)}>
+          Open
+        </button>
       </td>
     </tr>
   );
@@ -113,6 +113,18 @@ function Decision({ row, opened }: { row: ReviewRow; opened: boolean }) {
 
 /** Said of a turn in which the match could have been won, whatever else it cost. */
 export const MissedLethal = () => <small class="missed-lethal">Missed lethal</small>;
+
+const WATCH: Record<Whose, string> = { you: "what you played", better: "what the bot would play" };
+
+/** Has one of the two lines played on the table. One without a move has nothing to show. */
+export function WatchLine({ row, whose, onWatch }: { row: TwoLines; whose: Whose; onWatch: () => void }) {
+  if (row[whose].length === 0) return null;
+  return (
+    <button type="button" class="button watch-line" aria-label={`Watch ${WATCH[whose]}`} title={`See on the table ${WATCH[whose]}`} onClick={onWatch}>
+      Watch
+    </button>
+  );
+}
 
 /** One turn, one move below the other. */
 function Line({ moves, planned }: { moves: Compared[]; planned?: boolean }) {
