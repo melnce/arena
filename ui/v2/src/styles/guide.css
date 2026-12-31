@@ -93,6 +93,10 @@
   flex-wrap: wrap;
   gap: calc(0.8 * var(--u)) max(16px, calc(2.6 * var(--u)));
 }
+.guide-note {
+  font-size: var(--text-s);
+  color: var(--bone-2);
+}
 .guide-cards h4 {
   font-size: var(--text-s);
   color: var(--bone-2);

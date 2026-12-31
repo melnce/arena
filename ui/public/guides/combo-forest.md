@@ -4,8 +4,8 @@ Many cheap cards in one turn. The third card of a turn switches on Combo 3: draw
 
 ## Opening hand
 - Look for [Thestae](10714110) and for cards that find her. When she is among the first cards you see, the deck wins 12 games in 100 more.
-- [Dynames](11002110), [Leafshadow Assassin](10912110) and [Elven Trapper](10711120) stay.
-- The bots also keep [Sprouting Initiate](10911110) and [Piercye](11114120), who refills the hand. One of the strong players on the ladder never does: in 60 opening hands he sent all 42 of them back, to look for Thestae.
+- The simple rule: keep Thestae, [Dynames](11002110), [Leafshadow Assassin](10912110) and [Elven Trapper](10711120), and send everything else back to look for her. One of the strong players on the ladder plays nearly that, and in test games it did about as well as the bots' own choice.
+- The bots also keep [Sprouting Initiate](10911110) and [Piercye](11114120), who refills the hand. He sent all 42 of them back, in 60 opening hands.
 - [Setus & Maisha](10814110), [Sathanid](10614120) and [Virewind Fencer](10712110) go back, they come in time.
 
 ## Plan

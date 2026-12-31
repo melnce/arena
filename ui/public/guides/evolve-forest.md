@@ -4,7 +4,7 @@ Followers that evolve by themselves, and an [Althenia](10614110) who brings thre
 
 ## Opening hand
 - [Rayne](11114110) and [Kindly Executor](10612110) are the cards to look for, above all going second.
-- [Lily](11113110) and [Feena](11103110) stay. [Alice](11104110) is a card for going first.
+- [Lily](11113110) stays, and [Feena](11103110) may. [Alice](11104110) is a card for going first.
 - [Setus & Maisha](10814110) may stay, the only expensive card that may.
 - [Illamrita](10704110), [Floral Offering](10612310), [Motherly Forestdweller](10611110), [Nurturing Eld Lance](10613310) and [Alabaster Bahamut](10804110) go back.
 

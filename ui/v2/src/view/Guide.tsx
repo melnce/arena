@@ -98,14 +98,20 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
         <section>
           <h3>
             Opening hand
-            {hand && <small>What keeping a card is worth, in % win chance</small>}
+            {hand && <small>What keeping a card is worth on average, in % win chance</small>}
           </h3>
           {hand && (
-            <div class="guide-hand">
-              {KEPT.map(([group, title]) => (
-                <Cards key={group} title={title} cards={hand[group]} show={signed} />
-              ))}
-            </div>
+            <>
+              <div class="guide-hand">
+                {KEPT.map(([group, title]) => (
+                  <Cards key={group} title={title} cards={hand[group]} show={signed} />
+                ))}
+              </div>
+              <p class="guide-note">
+                In a single hand a card can easily be worth 4 % more or less. After the match, the review plays on the four
+                cards you had: trust it more than these numbers.
+              </p>
+            </>
           )}
           <Words of={parts["Opening hand"]} />
         </section>
@@ -145,7 +151,7 @@ const MOST = 6;
 
 const KEPT: Array<[keyof OpeningHand, string]> = [
   ["keep", "Keep"],
-  ["either", "Either way"],
+  ["depends", "Depends on your hand"],
   ["back", "Send back"],
 ];
 

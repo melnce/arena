@@ -6,7 +6,7 @@ Cards that do more when you pay more. With [Majestic Conquest](10622310) every e
 - [Majestic Conquest](10622310) stays in every hand. With it early the deck wins 11 games in 100 more.
 - [Yidmetra](10624120) is the best card going first and stays going second.
 - [Flashstep Quickblader](10021110), [Lecia & Nano](11124120), [Monika's Taste Test](11123310) and [Ruthless Eld Sword](10623310) stay going first, a cheap start is all you need.
-- [Heartless Strategist](10623110), [Lucius](11122120), [Albert](11124110) and [Loyal Guard](10622110) go back.
+- [Heartless Strategist](10623110), [Lucius](11122120) and [Albert](11124110) go back.
 
 ## Plan
 - **Turns 1 to 3.** Yidmetra on 2. Majestic Conquest for 3, so that its crest lasts four turns instead of two.

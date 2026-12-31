@@ -54,6 +54,17 @@ What kind of deck it is.
 such an entry. "Trade" and "Go for the leader" also come from there. "Be quick" and "Take your time" are said where the
 short games and the long ones are 10 % apart (`Pace` in `ui/v2/src/view/Guide.tsx`).
 
+"Keep" starts at +2 and "Send back" at -2 (`openingHand` in `ui/v2/src/model/guide.ts`). There the bot's best choice keeps
+or sends back the card in about three of four hands:
+
+| Number on the page | -5 | -4 | -3 | -2 | -1 | 0 | +1 | +2 | +3 | +4 | +5 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Kept in so many of 100 hands | 7 | 11 | 17 | 26 | 35 | 49 | 60 | 71 | 79 | 85 | 92 |
+
+All in between stands under "Depends on your hand". **The numbers are means over all hands, and a single hand is easily 4 %
+away from them:** what a card is worth depends on the three beside it. The review plays on the four cards that were there, so
+where the two do not agree, the review is right.
+
 A list without numbers of its own takes the opening hand of the list that is most like it, if they share three cards of
 four.
 
@@ -63,14 +74,14 @@ four.
 (`mulldeals` in `docs/engine-api.md`). For the guides it did so with random hands of every list against every archetype.
 Over all these hands a regression says what each card adds if it is kept: by list and turn order, by enemy, for a second
 copy, and for cards that go together. The number is the mean over the hands that hold the card, with the rest of the hand
-chosen right both times. An enemy is named only where it is nine to one more likely than not that it changes the number, and
-by 1 % or more.
+chosen right both times. An enemy is named only where it changes the number by 1 % or more, and by two standard errors of the
+regression. Tried on hands that the numbers did not come from, 86 of 100 such changes had the right sign.
 
 The bot's own judgement of a hand can be wrong, so results have a word too: how much more often a deck won when it saw the
 card by turn 4, in the recorded games. The number moves towards that, the further the more games there are.
 
 **Strong players are the check.** Over 1,000 cards were read from opening hands in recordings of the ladder and of a
-professional league. Of the cards that stand at +2.5 or more here they kept 78 %, of those at -1.5 or less 13 %. Where
+professional league. Of the cards that stand at +2.5 or more here they kept 78 %, of those at -1.5 or less 14 %. Where
 they clearly do something else with a card (Combo Forest, Fennie Dragon, Elana Haven, Aggro Dragon), the guide says so and
 gives the count. The number stays what the bots' games say.
 

@@ -96,7 +96,13 @@ type Match = { name: string; foe: string | null };
 /** `usual`: the number against most decks, where the one on the other side makes it another one. */
 export type Rated = { card: string; value: number; usual?: number };
 /** What it is worth to keep each card, in whole %. The best one comes first. */
-export type OpeningHand = { keep: Rated[]; either: Rated[]; back: Rated[] };
+export type OpeningHand = { keep: Rated[]; depends: Rated[]; back: Rated[] };
+
+/**
+ * From this number on, the best choice keeps a card (or sends it back) in about three of four hands. A smaller one decides
+ * nothing: in a single hand a card is easily worth 4 % more or less than on average.
+ */
+const CLEAR = 2;
 
 /** `null` if there are no numbers about this list, nor about one that is nearly the same. */
 export function openingHand(
@@ -114,9 +120,9 @@ export function openingHand(
     .sort((a, b) => b.usual + b.more - a.usual - a.more)
     .map(({ card, usual, more }): Rated => ({ card, value: Math.round(usual + more), ...(more && { usual: Math.round(usual) }) }));
   return {
-    keep: all.filter(({ value }) => value > 0),
-    either: all.filter(({ value }) => value === 0),
-    back: all.filter(({ value }) => value < 0),
+    keep: all.filter(({ value }) => value >= CLEAR),
+    depends: all.filter(({ value }) => Math.abs(value) < CLEAR),
+    back: all.filter(({ value }) => value <= -CLEAR),
   };
 }
 

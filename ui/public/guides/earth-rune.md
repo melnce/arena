@@ -3,9 +3,9 @@
 Amulets that you engage for 1 play point each: they draw, collect earth sigils and set off [Noeinhowell](11034110). Solid in the middle turns, and [Infernal Chimera](11034120) can end a match from an empty field. Better going first.
 
 ## Opening hand
-- [Little Beastie](10731120), [Melvie](11133110) and [Wily Witch](11031120) stay.
+- [Little Beastie](10731120) stays, [Melvie](11133110) and [Wily Witch](11031120) may.
 - [Noeinhowell](11034110) stays, above all going second, for turn 4.
-- [Infernal Chimera](11034120), [Beloved Masterpiece](10734120) and [Leisurely Attendant](11032110) go back.
+- [Infernal Chimera](11034120) and [Beloved Masterpiece](10734120) go back.
 - No card of this deck is worth more than 3 % here. Take a hand that can do something every turn.
 
 ## Plan

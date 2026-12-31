@@ -232,10 +232,12 @@ test("what to keep: what each card is worth, the best one first, by turn order",
   const errors = await openGuide(page);
   await against(page).selectOption({ label: "any deck" });
   const worth = (signs: string[], from = 0) => signs.map((sign, i) => `${nameOf(CARDS[from + i]!)}: ${sign}`);
-  expect(await labels(page, "Keep")).toEqual(worth(["+5", "+4", "+3", "+2", "+1"]));
-  expect(await labels(page, "Either way")).toEqual(worth(["0"], 5));
-  const back = CARDS.length - 6;
-  expect(await labels(page, "Send back")).toEqual(worth(Array.from({ length: back }, (_, i) => `−${i + 1}`), 6));
+  expect(await labels(page, "Keep")).toEqual(worth(["+5", "+4", "+3", "+2"]));
+  // One small number says nothing about a single hand, and where to look instead is said below.
+  expect(await labels(page, "Depends on your hand")).toEqual(worth(["+1", "0", "−1"], 4));
+  await expect(section(page, "Opening hand")).toContainText("trust it more than these numbers");
+  const back = CARDS.length - 7;
+  expect(await labels(page, "Send back")).toEqual(worth(Array.from({ length: back }, (_, i) => `−${i + 2}`), 7));
   await expect(page.locator(".guide-hand small")).toHaveCount(0);
   // Who is evolved, and what this deck deals.
   expect(await labels(page, EVOLVED)).toEqual([`${nameOf(CARDS[0]!)}: 50`, `${nameOf(CARDS[1]!)}: 30`, `${nameOf(BROUGHT)}: 20`]);
@@ -258,7 +260,6 @@ test("against one deck: other cards, who wins, whom time helps, and how that dec
     `${nameOf(CARDS[2]!)}: +3`,
     `${nameOf(CARDS[6]!)}: +3, usually −1`,
     `${nameOf(CARDS[3]!)}: +2`,
-    `${nameOf(CARDS[4]!)}: +1`,
   ]);
   await expect(page.locator(`.guide-hand li[data-read="${CARDS[0]}"]`)).toHaveText(new RegExp("−2usually \\+5$"));
   await expect(page.locator(".guide-hand small")).toHaveCount(2);
@@ -355,7 +356,7 @@ test("what cannot be loaded says so, and is tried again", async ({ page }) => {
   await page.unroute(numbers);
   await page.route(numbers, send(JSON.stringify(NUMBERS)));
   await against(page).selectOption({ label: guided.map(archetypeOf).find((name) => name !== me && name !== foe)! });
-  await expect(group(page, "Keep")).toHaveCount(5);
+  await expect(group(page, "Keep")).toHaveCount(4);
 });
 
 test("a list of the archetype that has no numbers of its own takes those of the next one, if it is nearly the same", () => {
@@ -364,7 +365,7 @@ test("a list of the archetype that has no numbers of its own takes those of the 
   const hand = (list: Record<string, number>) => openingHand(NUMBERS, { id: "import-mine", cards: list }, true, null);
   expect(hand(cards)).toEqual(openingHand(NUMBERS, { id: MINE.id, cards }, true, null));
   const fewer = hand({ ...without(2), "90001210": 3 })!;
-  const shown = [...fewer.keep, ...fewer.either, ...fewer.back].map(({ card }) => card).sort();
+  const shown = [...fewer.keep, ...fewer.depends, ...fewer.back].map(({ card }) => card).sort();
   expect(shown).toEqual(Object.keys(without(2)).sort());
   expect(hand(Object.fromEntries(CARDS.slice(0, 3).concat(Object.keys(OFFICIAL).slice(0, 9)).map((card) => [card, 3])))).toBeNull();
 });

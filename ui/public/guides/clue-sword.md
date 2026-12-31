@@ -5,9 +5,9 @@ Followers that grow in the hand. Each Clue you engage, mostly a [Divine Evidence
 ## Opening hand
 - [Guileless Newsie](11021110) and [Cheeky Architect](11022110) stay in every hand, they grow from turn 2 on.
 - [No Life's Cross-Examination](11023310) stays, above all going first, for the first Clue.
-- [Yidmetra](10624120), [High-Strung Liaison](10721120) and [Flashstep Quickblader](10021110) stay in the list that has them.
-- [Gildaria](10724110) stays only going second, for turn 4.
-- [Bunny & Baron](10824110), [Placid Dilettante](11023110), [Nacreheim](11003210) and [Noel IV](10624110) go back.
+- [Yidmetra](10624120) and [High-Strung Liaison](10721120) stay in the list that has them.
+- [Gildaria](10724110) goes back going first. Going second she may stay, for turn 4.
+- [Bunny & Baron](10824110), [Nacreheim](11003210) and [Noel IV](10624110) go back.
 
 ## Plan
 - **Turns 1 to 3.** Get a Clue onto the field and engage it. It draws a card and makes everything in your hand bigger for 1 play point.
