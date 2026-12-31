@@ -212,7 +212,7 @@ test.describe("on a tablet", () => {
     await page.getByRole("tab", { name: "Costly turns" }).click();
 
     // Seen on the table, the bot's line wins.
-    await page.locator(`.costly[data-turn^="${keyOf(won.match)}"]`).getByRole("button", { name: "Watch" }).click();
+    await page.locator(`.costly[data-turn^="${keyOf(won.match)}"]`).getByRole("button", { name: "Watch what the bot would play" }).click();
     await page.getByRole("button", { name: "To the end" }).click();
     expect(await page.evaluate(() => window.__arena2!.full()!.winner)).toBe("a");
     expect(requests.filter((request) => request.method() === "POST")).toEqual([]);

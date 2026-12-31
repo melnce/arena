@@ -10,6 +10,7 @@ import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
 import { History } from "./app/history.ts";
 import { Match } from "./app/match.ts";
+import { Matchups } from "./app/matchups.ts";
 import { Playback } from "./app/playback.ts";
 import { openPastMatch, showLine } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
@@ -49,6 +50,7 @@ async function boot(root: HTMLElement): Promise<void> {
     settings,
     review,
     history: new History(),
+    matchups: new Matchups(),
     screen,
     toast: (message: string) => screen.set({ toast: message }),
   };

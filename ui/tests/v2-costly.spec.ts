@@ -240,7 +240,7 @@ test("on every screen the list keeps to its lines, and grows as you go down", as
   // A turn from far down is where the list opens again.
   const far = rows(page).nth(40);
   const key = await far.getAttribute("data-turn");
-  await far.getByRole("button", { name: "Watch" }).click();
+  await far.getByRole("button", { name: "Watch what the bot would play" }).click();
   await button(page, "Back to the list").click();
   const back = page.locator('.costly[aria-current="true"]');
   await expect(back).toHaveAttribute("data-turn", key!);

@@ -64,10 +64,10 @@ export function openTurn(app: App, { startAt }: { startAt: number }): void {
   app.match.playAgain(startAt);
 }
 
-/** The same decision, to see what the bot would do. */
-export function watchTurn(app: App, row: TurnRow): void {
+/** The same decision, to see what you did or what the bot would do. */
+export function watchTurn(app: App, row: TurnRow, whose: Whose): void {
   leaveReview(app, row.startAt);
-  showLine(app, { row, whose: "better" }, "review");
+  showLine(app, { row, whose }, "review");
 }
 
 /** Coming back, the list opens at that turn. */
@@ -77,10 +77,10 @@ function leaveReview(app: App, opened: number): void {
 }
 
 /** A turn out of the list, to be watched or to be played again. The match it is from waits behind it. */
-export function openCostly(app: App, { key, match, row }: CostlyTurn, how: "watch" | "play"): void {
+export function openCostly(app: App, { key, match, row }: CostlyTurn, how: Whose | "play"): void {
   const lay = () => openPastMatch(app, match.key);
   app.history.state.set({ turn: key });
-  if (how === "watch") return showLine(app, { row, whose: "better" }, "turns", lay);
+  if (how !== "play") return showLine(app, { row, whose: how }, "turns", lay);
   app.match.state.atOnce(() => {
     lay();
     app.match.playAgain(row.startAt, "turns");

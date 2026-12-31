@@ -5,12 +5,12 @@ import { useStore } from "../lib/store.ts";
 import type { Deed, Gist } from "../model/gist.ts";
 import { clock, dayName, ENDINGS, type CostlyTurn, type DeckFace, type PastMatch } from "../model/history.ts";
 import { moveWords } from "../model/log.ts";
-import { nowAt } from "../model/review.ts";
+import { nowAt, type Whose } from "../model/review.ts";
 import { Banner } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { CraftGlyph } from "./glyphs.tsx";
 import { Sign } from "./Line.tsx";
-import { MissedLethal } from "./Review.tsx";
+import { MissedLethal, WatchLine } from "./Review.tsx";
 
 export function CostlyTurns({ turns, opened }: { turns: CostlyTurn[]; opened: string | null }) {
   return (
@@ -48,26 +48,19 @@ function Turn({ turn, opened }: { turn: CostlyTurn; opened: boolean }) {
         </span>
       </div>
       <dl class="costly-gist">
-        {gist ? (
-          <>
-            <InShort who="You" gist={gist.you} />
-            <InShort who="Bot" gist={gist.better} />
-          </>
-        ) : (
-          <div>
-            <dt>Bot</dt>
-            <dd>The same cards, in another order or at other targets</dd>
+        {(["you", "better"] as const).map((whose) => (
+          <div key={whose}>
+            <dt>{whose === "you" ? "You" : "Bot"}</dt>
+            <dd>
+              <span class="costly-deeds">{gist ? <InShort gist={gist[whose]} /> : SAME_CARDS[whose]}</span>
+              <WatchLine row={row} whose={whose} onWatch={() => openCostly(app, turn, whose)} />
+            </dd>
           </div>
-        )}
+        ))}
       </dl>
-      <div class="costly-do">
-        <button type="button" class="button" title="See on the table what the bot would play" onClick={() => openCostly(app, turn, "watch")}>
-          Watch
-        </button>
-        <button type="button" class="button" title="Play it again, against the bot" onClick={() => openCostly(app, turn, "play")}>
-          Open
-        </button>
-      </div>
+      <button type="button" class="button" title="Play it again, against the bot" onClick={() => openCostly(app, turn, "play")}>
+        Open
+      </button>
     </li>
   );
 }
@@ -81,27 +74,27 @@ function Deck({ deck: { name, craft } }: { deck: DeckFace }) {
   );
 }
 
-function InShort({ who, gist: { deeds, attacks, extra } }: { who: string; gist: Gist }) {
+/** When what was done is the same, and how it was done is not. */
+const SAME_CARDS: Record<Whose, string> = { you: "The same cards", better: "In another order or at other targets" };
+
+function InShort({ gist: { deeds, attacks, extra } }: { gist: Gist }) {
   return (
-    <div>
-      <dt>{who}</dt>
-      <dd>
-        {deeds.map((deed) => (
-          <DeedChip key={deed.who.name} deed={deed} />
-        ))}
-        {extra && (
-          <span class="deed" data-plain title="The extra play point">
-            <Sign act="bonus" />
-          </span>
-        )}
-        {attacks != null && (
-          <span class="deed" data-plain title={attacks === 1 ? "1 attack" : `${attacks} attacks`}>
-            <Sign act="attack" /> {attacks}
-          </span>
-        )}
-        {deeds.length === 0 && !extra && attacks == null && "Nothing else"}
-      </dd>
-    </div>
+    <>
+      {deeds.map((deed) => (
+        <DeedChip key={deed.who.name} deed={deed} />
+      ))}
+      {extra && (
+        <span class="deed" data-plain title="The extra play point">
+          <Sign act="bonus" />
+        </span>
+      )}
+      {attacks != null && (
+        <span class="deed" data-plain title={attacks === 1 ? "1 attack" : `${attacks} attacks`}>
+          <Sign act="attack" /> {attacks}
+        </span>
+      )}
+      {deeds.length === 0 && !extra && attacks == null && "Nothing else"}
+    </>
   );
 }
 

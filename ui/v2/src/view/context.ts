@@ -5,6 +5,7 @@ import type { Backlog } from "../app/backlog.ts";
 import type { Deck } from "../app/decks.ts";
 import type { History } from "../app/history.ts";
 import type { Match, MatchState } from "../app/match.ts";
+import type { Matchups } from "../app/matchups.ts";
 import type { Playback } from "../app/playback.ts";
 import type { Review } from "../app/review.ts";
 import type { SettingsStore } from "../app/settings.ts";
@@ -12,7 +13,7 @@ import { createStore, type Store } from "../lib/store.ts";
 import type { Focus } from "../model/reader.ts";
 import type { Stage } from "./stage.tsx";
 
-export type Panel = "log" | "settings" | "history" | "deck" | null;
+export type Panel = "log" | "settings" | "history" | "matchups" | "deck" | null;
 
 export type ScreenState = {
   panel: Panel;
@@ -38,6 +39,7 @@ export type App = {
   review: Review;
   backlog: Backlog;
   history: History;
+  matchups: Matchups;
   screen: Store<ScreenState>;
   toast(message: string): void;
 };

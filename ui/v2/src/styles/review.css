@@ -34,19 +34,25 @@
   padding: 0.55em 0.7em;
   vertical-align: top;
 }
-.review :is(th, td):is(:nth-child(3), :nth-child(4)) {
+.review :is(th, td):is(:nth-child(3), :nth-child(4)):not(:last-child) {
   width: 50%; /* as much room for you as for the bot */
 }
 .review td {
   border-top: 1px solid var(--stone-3);
 }
+.review td:not(.review-hand) {
+  vertical-align: baseline; /* the turn and its cost beside the words of the buttons */
+}
 .review td small {
   display: block;
   color: var(--bone-3);
 }
-.review-do {
-  display: grid;
-  gap: calc(0.6 * var(--u));
+/* At the head of each line, or beside the words that stand for both. */
+.review .watch-line {
+  margin-right: 0.8em;
+}
+.watch-line + .review-line {
+  margin-top: calc(0.5 * var(--u));
 }
 .review-turn {
   display: none; /* the column says it */

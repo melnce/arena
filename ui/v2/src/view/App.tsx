@@ -15,6 +15,7 @@ import { Hand } from "./Hand.tsx";
 import { HistoryPanel } from "./History.tsx";
 import { IconButton } from "./IconButton.tsx";
 import { LogPanel } from "./LogPanel.tsx";
+import { MatchupsPanel, openMatchups } from "./Matchups.tsx";
 import { Defs, Piece } from "./Piece.tsx";
 import { Choice, OpeningHand, PromptRibbon } from "./Prompts.tsx";
 import { Aside, Log, Reader } from "./Reader.tsx";
@@ -50,6 +51,7 @@ function Screen() {
       {panel === "log" && session && table && <LogPanel session={session} table={table} />}
       {panel === "settings" && <SettingsPanel />}
       {panel === "history" && <HistoryPanel />}
+      {panel === "matchups" && <MatchupsPanel />}
       {panel === "deck" && <DeckPanel />}
       <ReviewPanel />
       <Aside />
@@ -147,6 +149,11 @@ function Menu({ log }: { log?: boolean }) {
       {(replay || !log) && (
         <button type="button" class={`button ${replay ? "button--go" : ""}`} onClick={() => openHistory(app)}>
           Match history
+        </button>
+      )}
+      {!log && (
+        <button type="button" class="button menu-matchups" onClick={() => openMatchups(app)}>
+          Matchups
         </button>
       )}
     </nav>
