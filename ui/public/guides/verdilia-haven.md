@@ -4,8 +4,8 @@ A list found by the bots. Amulets that turn into followers, removal on turns 5 t
 
 ## Opening hand
 - [Roaring Basilica](10961210) is the best card going first: a 4/4 with Rush and 4 damage on turn 3 if you pay 3 for it.
-- [Avian Statue](10061210), [Desolationist Tamer](11062110) and [Trident of Eroding Tides](10763210) stay.
-- [Academy Hijinks](10863210) and [Miraculous Al-mi'raj](10962120) stay above all going second.
+- [Trident of Eroding Tides](10763210) is best going first, [Desolationist Tamer](11062110) going second.
+- [Miraculous Al-mi'raj](10962120) stays, [Academy Hijinks](10863210) going second.
 - Everything that costs 5 or more goes back. Only [Zoe](10864120) may stay.
 
 ## Plan

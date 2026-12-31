@@ -4,9 +4,9 @@ Collect Clue amulets and extra play points, throw cards away for profit and end 
 
 ## Opening hand
 - [Obliviationist Marauder](11041110) stays in every hand: a body on turn 1 and a Clue for later.
-- [Obliviationist Mugger](11043110), [Filene](11144120) and [Dynames](11002110) stay, [Exias](11001110) too when you go first.
+- [Filene](11144120) and [Dynames](11002110) stay. Going first so does [Exias](11001110), going second [Obliviationist Mugger](11043110).
+- [Dragonsign](10042310) is a card for going second.
 - [Leizaut](11044110), [Burnite](10744110), [Blackflame Deluge](10743310) and [Let Sleeping Dragons Lie](11141310) go back. [Vorlalai](10644120) too, he is for discarding.
-- [Dragonsign](10042310) is fine, but no must.
 
 ## Plan
 - **Turns 1 to 4.** Make Clues with [Marauder](11041110), [Exias](11001110) and [Dynames](11002110) and keep one in hand. [Lumiore & Argente](10844120) for 3 and [Dragonsign](10042310) give play points when nothing on the field needs an answer.

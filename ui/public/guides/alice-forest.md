@@ -3,9 +3,9 @@
 A wide field that grows. [Alice](11104110)'s crest gives all followers +1/+1 and the evolution point back once a turn when a Neutral follower evolves. Better going first than second.
 
 ## Opening hand
-- [Tia](10814120), [Lily](11113110) and [Rayne](11114110) stay. Rayne is the best card of all going second, for turn 4.
-- [Alice](11104110) stays too. [Elven Trapper](10711120) is a card for going first.
-- [Gabriel](11104120) and [Dynames](11002110) go back. Gabriel is a card for turn 7 or 8, not for turn 3.
+- [Tia](10814120) stays. Going second so do [Lily](11113110) and [Rayne](11114110), who is the best card of all there, for turn 4.
+- [Elven Trapper](10711120) is a card for going first.
+- [Gabriel](11104120) goes back: he is a card for turn 7 or 8, not for turn 3. So does [Dynames](11002110) going second.
 
 ## Plan
 - **Turns 1 to 3.** Two bodies for one card: [Candlebearer](11112120) for 2, [Stealthy Snack Break](11103310), [Fairies](90011110).

@@ -3,9 +3,9 @@
 Every spell you cast makes the cards in your hand better: [Daria](11134120) and [Phylene](10934120) get cheaper, [Tetra & Ladica](10834110) get their two spells. Quiet at first, then one turn that wins: Tetra & Ladica deal half of the last damage.
 
 ## Opening hand
-- Keep [Daria](11134120). She only gets cheaper while she is in your hand, so turn 1 is the best time to have her. The other big cards go back.
-- [Tico](10833110), [Frozen Fae Owl](11132120) and [Meowskers](10831110) stay in every hand.
-- [Foresight](10031310) and [Advent of the Eld Crystals](10631310) stay, [Amethyst's Naptime](10833310) too.
+- [Daria](11134120) is the one big card that mostly stays. She only gets cheaper while she is in your hand, so turn 1 is the best time to have her. The others go back.
+- [Tico](10833110), [Frozen Fae Owl](11132120) and [Meowskers](10831110) stay.
+- So do [Foresight](10031310) and [Advent of the Eld Crystals](10631310).
 - [Tetra & Ladica](10834110), [Ginger](10834120) and [Bergent](11134110) go back.
 
 ## Plan

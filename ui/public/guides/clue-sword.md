@@ -3,10 +3,10 @@
 Followers that grow in the hand. Each Clue you engage, mostly a [Divine Evidence](90001210), swaps the attack and defense of [Guileless Newsie](11021110), [Cheeky Architect](11022110), [Placid Dilettante](11023110) and [No Life](11024110) and adds 1 attack. A nice idea, but slow: it wins about one match in three in the bots' games.
 
 ## Opening hand
-- [Guileless Newsie](11021110) and [Cheeky Architect](11022110) stay in every hand, they grow from turn 2 on.
-- [No Life's Cross-Examination](11023310) stays, above all going first, for the first Clue.
+- [Guileless Newsie](11021110) and [Cheeky Architect](11022110) stay, they grow from turn 2 on.
+- [No Life's Cross-Examination](11023310) is best going first, for the first Clue.
 - [Yidmetra](10624120) and [High-Strung Liaison](10721120) stay in the list that has them.
-- [Gildaria](10724110) goes back going first. Going second she may stay, for turn 4.
+- [Gildaria](10724110) goes back going first. Going second she mostly stays, for turn 4.
 - [Bunny & Baron](10824110), [Nacreheim](11003210) and [Noel IV](10624110) go back.
 
 ## Plan
