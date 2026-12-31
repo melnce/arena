@@ -40,8 +40,14 @@ DEFAULT_STRONG = "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,
 
 
 def _max_from_strong(strong: str) -> str:
-    """Max is Full with roundw=96, endp=20, endcost=0.00005, endscreen=32."""
-    repl = {"roundw": "96", "endp": "20", "endcost": "0.00005", "endscreen": "32"}
+    """Max is Full with mulldeals=512, roundw=96, endp=20, endcost=0.00005, endscreen=32."""
+    repl = {
+        "mulldeals": "512",
+        "roundw": "96",
+        "endp": "20",
+        "endcost": "0.00005",
+        "endscreen": "32",
+    }
     parts = []
     for part in strong[3:].split(","):
         key, _, _val = part.partition("=")
