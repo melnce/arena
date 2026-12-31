@@ -1,5 +1,5 @@
 /** `window.__arena2`: what the browser tests drive. Not used by the client itself. */
-import { lastBotWorkerStepMeta } from "../../../src/bot-client.ts";
+import { isBotWorkerThinking, lastBotWorkerStepMeta } from "../../../src/bot-client.ts";
 import { quickReviewsForTest } from "../../../src/review-session.ts";
 import { QUICK_OPENING_SPEC } from "../../../src/review-spec.ts";
 import { toPositionLog } from "../../../src/session.ts";
@@ -50,6 +50,7 @@ function hooks({ match, settings, screen, review, backlog, history, playback }: 
       review.effort = { cores: cores ?? undefined, deals: 32, spec: QUICK_OPENING_SPEC };
     },
     lastBotWorkerStep: () => lastBotWorkerStepMeta(),
+    botThinking: () => isBotWorkerThinking(),
   };
 }
 

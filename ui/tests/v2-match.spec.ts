@@ -299,7 +299,7 @@ test.describe("against the bot", () => {
       }));
     // The bot goes first, so its opening hand is the first thing the workers were asked for. Asked twice, it has
     // used one seed, not two.
-    await expect(page.getByRole("dialog", { name: "Opening hand" })).toBeVisible();
+    await page.waitForFunction(() => window.__arena2!.actions().length === 1, null, { timeout: 60_000 });
     expect(await lastStep()).toEqual({ botSeq: 1, backend: "worker-retry" });
     await button(page, "Keep this hand").click();
     const moved = await page.waitForFunction(

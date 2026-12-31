@@ -8,6 +8,7 @@ import {
   resetBestofDriver,
   resetBotWorkerGameState,
   resetPlansDriver,
+  thinkSwapAhead,
 } from "../../../src/bot-client.ts";
 import {
   captureSessionId,
@@ -111,6 +112,8 @@ export type MatchState = {
   decks: Record<PlayerId, Deck> | null;
   /** When the current bot decision started, or null. */
   thinkingSince: number | null;
+  /** The bot goes first and still chooses its opening hand. Yours is chosen and waits for it. */
+  handChosen: boolean;
   watchPlaying: boolean;
   canUndo: boolean;
   canRedo: boolean;
@@ -168,6 +171,7 @@ export class Match {
       aiming: null,
       decks: null,
       thinkingSince: null,
+      handChosen: false,
       watchPlaying: false,
       canUndo: false,
       canRedo: false,
@@ -262,6 +266,7 @@ export class Match {
     });
     if (cfg.mode === "watch") this.playWatch();
     void this.runBots();
+    if (!this.server.serves(cfg.humanSide === "a" ? cfg.policyB : cfg.policyA)) thinkSwapAhead(this.session!);
   }
 
   private callBot({ mode, policyA, policyB }: SessionConfig): void {
@@ -390,6 +395,7 @@ export class Match {
       session,
       aiming: null,
       thinkingSince: null,
+      handChosen: false,
       watchPlaying: false,
       replay: session?.cfg.mode === "replay" ? this.wayThrough(session, line) : null,
       behind,
@@ -459,6 +465,12 @@ export class Match {
     return !!s && s.game.phase() !== "terminal" && isHumanActing(s);
   }
 
+  /** The bot goes first and still chooses its opening hand. You may choose yours meanwhile. */
+  get mayChooseHand(): boolean {
+    const s = this.session;
+    return !!s && this.botToAct(s) && s.actions.length === 0 && !this.state.get().handChosen;
+  }
+
   /** Play an action for the person at this screen. */
   act(action: NeutralAction | null | undefined): void {
     const s = this.session;
@@ -480,7 +492,7 @@ export class Match {
 
   toggleSwap(position: number): void {
     const s = this.session;
-    if (!s || !this.humanMayAct) return;
+    if (!s || !(this.humanMayAct || this.mayChooseHand)) return;
     s.mulliganSwap[position] = !s.mulliganSwap[position];
     this.refresh();
   }
@@ -489,6 +501,7 @@ export class Match {
     const s = this.session;
     const snap = this.state.get().snap;
     if (!s || !snap) return;
+    if (this.mayChooseHand) return this.state.set({ handChosen: true });
     const action = legal.mulligan(snap.legal, snap.acting, s.mulliganSwap);
     if (!action) return;
     s.mulliganSwap = [false, false, false, false];
@@ -611,6 +624,10 @@ export class Match {
           this.applied("bot");
         }
         await this.audience.beat();
+        if (isCurrent() && this.state.get().handChosen) {
+          this.state.set({ handChosen: false });
+          this.confirmMulligan();
+        }
       }
     } catch (err) {
       this.onError(`The bot stopped: ${err instanceof Error ? err.message : String(err)}`);

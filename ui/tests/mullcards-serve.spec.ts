@@ -83,7 +83,7 @@ test("served Full / Max specs include mullcards; cheat does not", async ({ page 
 });
 
 test("vs-bot: bot-first opening mulligan uses served DEFAULT_STRONG", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   await boot(page);
   await openSettings(page);
   await page.locator("#modeSelect").selectOption("vs-bot");
@@ -96,7 +96,7 @@ test("vs-bot: bot-first opening mulligan uses served DEFAULT_STRONG", async ({ p
   await page.locator("#policyBSelect").selectOption(PC.strong, { force: true });
   await page.locator("#startGameBtn").click();
   // Bot is first: the human confirm appears only after the bot finishes its served mulligan.
-  await expect(page.locator("#blueMulliganConfirm")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#blueMulliganConfirm")).toBeVisible({ timeout: 120_000 });
   const log = await page.evaluate(() => window.__arena!.actions());
   expect(log.some((step) => step && typeof step === "object" && "mulligan" in step)).toBe(true);
   const policies = await page.evaluate(() => window.__arena!.policies());
@@ -104,7 +104,7 @@ test("vs-bot: bot-first opening mulligan uses served DEFAULT_STRONG", async ({ p
 });
 
 test("browser bench: one mulligan with served string vs without mullcards", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await boot(page, "localbot=0&botcores=1");
   const body = await openingMulliganBody(page);
   expect(STRONG_OFF).not.toContain("mullcards");

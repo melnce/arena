@@ -1,8 +1,8 @@
 //! `mulldeals`: quick bots play the best swaps of the opening hand on before one is chosen.
 
 use arena_engine::{
-    apply, legal_actions, new_game, policy_rng, Action, AnyPolicy, CardDb, First, GameConfig,
-    OpeningHands, Policy, State,
+    apply, legal_actions, new_game, policy_rng, rounds_look_world, Action, AnyPolicy, CardDb,
+    First, GameConfig, OpeningHands, Policy, State,
 };
 
 mod common;
@@ -22,6 +22,10 @@ fn with(deals: u32) -> String {
 /// Elana Haven goes second against Tempo Forest and holds Zoe (5), Agent of the Testaments (3), Stealthy Snack
 /// Break (2) and Blessing of the Fount (1).
 fn four_to_choose_from(db: &CardDb) -> State {
+    after_their_swap(db, [false; 4])
+}
+
+fn after_their_swap(db: &CardDb, theirs: [bool; 4]) -> State {
     let list = |stem: &str| load_deck_file(repo_root().join(format!("oracle/decks/{stem}.json")));
     let forest = list("s11-forest-tempo");
     let mut st = new_game(
@@ -40,7 +44,7 @@ fn four_to_choose_from(db: &CardDb) -> State {
         },
     )
     .expect("new_game");
-    apply(db, &mut st, swap([false; 4])).expect("the other side keeps all");
+    apply(db, &mut st, swap(theirs)).expect("the other side goes first");
     st
 }
 
@@ -110,5 +114,26 @@ fn the_browser_and_every_number_of_threads_agree() {
         let three = spec.replace("threads=1", "threads=3");
         assert_eq!(one, choice(&db, &st, &three, seed), "threads");
         assert_eq!((one, None), job(&db, &st, &spec, seed), "job");
+    }
+}
+
+/// The page lets the bot think while the other side still chooses (`thinkSwapAhead` in `bot-client.ts`). The bot does
+/// not see what is sent back, so it has to find the same swap.
+#[test]
+#[cfg_attr(debug_assertions, ignore = "release: some hundred short games")]
+fn what_the_other_side_sends_back_changes_nothing() {
+    let db = load_db();
+    let spec = with(2);
+    let mine = [swap([false, true, false, true])];
+    let look = |st: &State| {
+        let said = [0, 1]
+            .map(|deal| rounds_look_world(&spec, &db, st, &mine, 9, deal).expect("played on"));
+        (said, choice(&db, st, &spec, 5))
+    };
+    let kept = look(&four_to_choose_from(&db));
+    assert_ne!(kept.0[0], kept.0[1], "two deals");
+    for mask in 1..16 {
+        let theirs = [0, 1, 2, 3].map(|card| mask >> card & 1 == 1);
+        assert_eq!(look(&after_their_swap(&db, theirs)), kept, "{theirs:?}");
     }
 }

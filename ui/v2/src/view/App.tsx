@@ -37,12 +37,12 @@ export function App({ app }: { app: AppHandles }) {
 
 function Screen() {
   const { shown, settings, screen } = useApp();
-  const { session, snap, touch, aiming, decks } = useStore(shown, (s) => s);
+  const { session, snap, touch, aiming, handChosen, decks } = useStore(shown, (s) => s);
   const flipToActive = useStore(settings, (s) => s.flipToActive);
   const panel = useStore(screen, (s) => s.panel);
   const table =
     session && snap && touch && decks
-      ? buildTable({ session, snap, touch, aiming, decks, flipToActive })
+      ? buildTable({ session, snap, touch, aiming, handChosen, decks, flipToActive })
       : null;
   return (
     <>

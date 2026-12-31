@@ -208,8 +208,8 @@ export class Playback implements Audience {
 const TEMPO: Record<Animations, number> = { off: 0, slow: 0.6, normal: 1, fast: 1.8 };
 
 /** What is not about a move but about this moment: it shows at once. */
-function nowOf({ aiming, thinkingSince, watchPlaying, revision }: MatchState) {
-  return { aiming, thinkingSince, watchPlaying, revision };
+function nowOf({ aiming, thinkingSince, handChosen, watchPlaying, revision }: MatchState) {
+  return { aiming, thinkingSince, handChosen, watchPlaying, revision };
 }
 
 function samePlace(a: MatchState, b: MatchState): boolean {
