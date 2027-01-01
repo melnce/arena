@@ -1,0 +1,1456 @@
+{
+ "v": 1,
+ "game_id": "6249729910-aa91cde2",
+ "seed": "6249729910",
+ "deckA": {
+  "10652310": 1,
+  "10752110": 1,
+  "10753310": 3,
+  "10754110": 3,
+  "10754120": 3,
+  "10851120": 3,
+  "10854110": 2,
+  "10953110": 1,
+  "10954120": 3,
+  "11002110": 3,
+  "11054120": 3,
+  "11151110": 1,
+  "11151310": 2,
+  "11153110": 3,
+  "11153310": 2,
+  "11154110": 3,
+  "11154120": 3
+ },
+ "deckB": {
+  "10031310": 3,
+  "10631310": 2,
+  "10831110": 3,
+  "10831310": 3,
+  "10832110": 3,
+  "10832310": 2,
+  "10833110": 3,
+  "10833310": 3,
+  "10834110": 3,
+  "10834120": 2,
+  "10934120": 3,
+  "11131310": 2,
+  "11132120": 3,
+  "11133310": 2,
+  "11134110": 1,
+  "11134120": 2
+ },
+ "deckAId": "s11bot-abyss-vania",
+ "deckBId": "s11-rune-spell",
+ "patch": "2026-12-24",
+ "first": "a",
+ "actions": [
+  {
+   "reseed": "1597"
+  },
+  {
+   "mulligan": {
+    "player": "a",
+    "swap": [
+     true,
+     true,
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "reseed": "27"
+  },
+  {
+   "mulligan": {
+    "player": "b",
+    "swap": [
+     false,
+     false,
+     false,
+     false
+    ]
+   }
+  },
+  {
+   "reseed": "18"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "reseed": "25"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11054120",
+    "hand_pos": 2,
+    "player": "a"
+   }
+  },
+  {
+   "reseed": "3"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10831110",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 0
+    },
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "3"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11002110",
+    "hand_pos": 1,
+    "player": "a"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 0
+    },
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "24"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10833110",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "15"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11151310",
+    "hand_pos": 3,
+    "player": "a"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 0
+    },
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11153310",
+    "hand_pos": 0,
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "play": {
+    "card": "90001210",
+    "hand_pos": 3,
+    "player": "a"
+   }
+  },
+  {
+   "reseed": "32"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10833110",
+    "hand_pos": 4,
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 0,
+    "super": false
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "bonus_pp": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10831110",
+    "hand_pos": 6,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 1
+    },
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "90031310",
+    "hand_pos": 4,
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "38"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11154110",
+    "hand_pos": 4,
+    "player": "a"
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 1,
+    "super": false
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "a",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "a",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "reseed": "13558"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10631310",
+    "hand_pos": 7,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "90031310",
+    "hand_pos": 4,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10832110",
+    "hand_pos": 1,
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "1590"
+  },
+  {
+   "play": {
+    "card": "10833310",
+    "hand_pos": 1,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11132120",
+    "hand_pos": 5,
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "12"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11153110",
+    "hand_pos": 5,
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": {
+     "slot": 2
+    }
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 1,
+    "super": false
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "a",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "a",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "play": {
+    "card": "11153310",
+    "hand_pos": 1,
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "154"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10031310",
+    "hand_pos": 6,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10832310",
+    "hand_pos": 7,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10832310",
+    "hand_pos": 7,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10934120",
+    "hand_pos": 1,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10831310",
+    "hand_pos": 4,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 1
+    },
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "90031310",
+    "hand_pos": 1,
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 0,
+    "super": true
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11153110",
+    "hand_pos": 1,
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11154120",
+    "hand_pos": 1,
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 3,
+    "player": "a",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 1,
+    "super": true
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "engage": {
+    "player": "a",
+    "slot": 0
+   }
+  },
+  {
+   "reseed": "113"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10031310",
+    "hand_pos": 4,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10831310",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 0
+    },
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10631310",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "play": {
+    "card": "90031310",
+    "hand_pos": 1,
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "11"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10954120",
+    "hand_pos": 2,
+    "player": "a"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "mode": 0
+    },
+    "player": "a"
+   }
+  }
+ ],
+ "policy": "ranked",
+ "strong": "",
+ "engine": "3b22b3e57f5b8cb73499d1091ae7badd06ff3a83",
+ "humanSide": "a",
+ "winner": "a",
+ "final": true,
+ "conceded": "b",
+ "created": "2026-12-30T19:28:00.000Z",
+ "updated": "2027-01-01T16:53:55.000Z",
+ "source": "ranked",
+ "session_id": "rk12302028",
+ "bot_meta": [],
+ "device": {
+  "cores": 0,
+  "standalone": false,
+  "ua": "ranked match, read from a recording of the game"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,mulldeals=256,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
+  "created": "2027-01-01T16:53:55.000Z",
+  "total": 7,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": 0,
+   "human": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "bot": [
+    false,
+    false,
+    true,
+    false
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 5,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 2,
+    "at": 8,
+    "after": null,
+    "cost": 0,
+    "error": 0.03691638251022073,
+    "deals": 256,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Gremory, Doom Dispeller: Play"
+    ],
+    "bot_text": [
+     "Hellhound's Snow Day: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 15,
+    "after": null,
+    "cost": 0,
+    "error": 0.04026934724847955,
+    "deals": 256,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Dynames, Angel of Piety: Play → Meowskers, Roly-Poly Mk II & Djeana",
+     "Gremory, Doom Dispeller: Attack → the leader"
+    ],
+    "bot_text": [
+     "Bladebound: Play → Meowskers, Roly-Poly Mk II & Djeana",
+     "Hellhound's Snow Day: Play",
+     "Gremory, Doom Dispeller: Attack → the leader",
+     "Wild Snowman: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 23,
+    "after": null,
+    "cost": 0,
+    "error": 0.013549323815520948,
+    "deals": 256,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bladebound: Play → Tico, Mysterian Spellcrafter",
+     "Hellhound's Snow Day: Play",
+     "Gremory, Doom Dispeller: Attack → the leader",
+     "Dynames, Angel of Piety: Attack → the leader",
+     "Wild Snowman: Attack → the leader",
+     "Divine Evidence: Play"
+    ],
+    "bot_text": [
+     "Bladebound: Play → Tico, Mysterian Spellcrafter",
+     "Hellhound's Snow Day: Play",
+     "Gremory, Doom Dispeller: Attack → the leader",
+     "Dynames, Angel of Piety: Attack → the leader",
+     "Wild Snowman: Attack → the leader",
+     "Divine Evidence: Play"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 41,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Vania, Moonlit Princess: Attack → Tico, Mysterian Spellcrafter",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana"
+    ],
+    "bot_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Vania, Moonlit Princess: Attack → Tico, Mysterian Spellcrafter",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana",
+     "Bat: Attack → Meowskers, Roly-Poly Mk II & Djeana"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 56,
+    "after": null,
+    "cost": 0.0748393913208374,
+    "error": 0.012664983679162604,
+    "deals": 160,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 3
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90054110",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 0,
+    "human_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Attack → Sammy & Marie, Flowers of Joy",
+     "Nhilm & Hejve, Wishful Twins: Evolve",
+     "Bat: Attack → Crystalspawn",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Bat: Attack → Frozen Fae Owl",
+     "Hellhound's Snow Day: Play",
+     "Wild Snowman: Attack → the leader"
+    ],
+    "bot_text": [
+     "Divine Evidence: Engage",
+     "Cerberus, Festive Hellfire: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Bat: Attack → Frozen Fae Owl",
+     "Cerberus, Festive Hellfire: Attack → Crystalspawn",
+     "Hellhound's Snow Day: Play",
+     "Mimi, Right Paw Hellhound: Play",
+     "Wild Snowman: Attack → the leader",
+     "Bat: Attack → Crystalspawn"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 76,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 48,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 4,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": 6,
+    "bot_luck": null,
+    "human_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Cerberus, Festive Hellfire: Play",
+     "Bat: Attack → Phylene, Cleansing Revenant",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → Phylene, Cleansing Revenant",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Divine Evidence: Engage"
+    ],
+    "bot_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Cerberus, Festive Hellfire: Play",
+     "Bat: Attack → Phylene, Cleansing Revenant",
+     "Cerberus, Festive Hellfire: Super-evolve",
+     "Cerberus, Festive Hellfire: Attack → Phylene, Cleansing Revenant",
+     "Coco, Left Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Attack → Crystalspawn",
+     "Bat: Attack → Crystalspawn",
+     "Nhilm & Hejve, Wishful Twins: Attack → Crystalspawn",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 84,
+    "after": 82,
+    "cost": 0,
+    "error": 0.0078125,
+    "deals": 128,
+    "missed_lethal": false,
+    "human": [],
+    "bot": [
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": [
+     "Bat: Attack → Crystalspawn",
+     "Bat: Attack → Crystalspawn"
+    ]
+   }
+  ]
+ }
+}

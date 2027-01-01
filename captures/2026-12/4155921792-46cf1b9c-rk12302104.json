@@ -1,0 +1,1219 @@
+{
+ "v": 1,
+ "game_id": "4155921792-46cf1b9c",
+ "seed": "4155921792",
+ "deckA": {
+  "10652310": 1,
+  "10752110": 1,
+  "10753310": 3,
+  "10754110": 3,
+  "10754120": 3,
+  "10851120": 3,
+  "10854110": 2,
+  "10953110": 1,
+  "10954120": 3,
+  "11002110": 3,
+  "11054120": 3,
+  "11151110": 1,
+  "11151310": 2,
+  "11153110": 3,
+  "11153310": 2,
+  "11154110": 3,
+  "11154120": 3
+ },
+ "deckB": {
+  "10061210": 2,
+  "10062210": 3,
+  "10861110": 3,
+  "10863110": 3,
+  "10864120": 3,
+  "10962120": 3,
+  "11001110": 2,
+  "11002110": 3,
+  "11061110": 1,
+  "11062110": 2,
+  "11062310": 3,
+  "11063110": 2,
+  "11063310": 3,
+  "11064110": 3,
+  "11164110": 1,
+  "11164120": 3
+ },
+ "deckAId": "s11bot-abyss-vania",
+ "deckBId": "s11-haven-bunny",
+ "patch": "2026-12-24",
+ "first": "b",
+ "actions": [
+  {
+   "mulligan": {
+    "player": "b",
+    "swap": [
+     false,
+     false,
+     false,
+     false
+    ]
+   }
+  },
+  {
+   "reseed": "600785"
+  },
+  {
+   "mulligan": {
+    "player": "a",
+    "swap": [
+     true,
+     true,
+     true,
+     true
+    ]
+   }
+  },
+  {
+   "play": {
+    "card": "10062210",
+    "hand_pos": 2,
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "7"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10851120",
+    "hand_pos": 0,
+    "player": "a"
+   }
+  },
+  {
+   "reseed": "21"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10962120",
+    "hand_pos": 2,
+    "player": "b"
+   }
+  },
+  {
+   "engage": {
+    "player": "b",
+    "slot": 0
+   }
+  },
+  {
+   "reseed": "25"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11054120",
+    "hand_pos": 2,
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "13"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11063310",
+    "hand_pos": 2,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "mode": 1
+    },
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "b",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "reseed": "3"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11151310",
+    "hand_pos": 3,
+    "player": "a"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 2
+    },
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "1"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10061210",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "reseed": "14"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "bonus_pp": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10752110",
+    "hand_pos": 1,
+    "player": "a"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "slot": 1
+    },
+    "player": "a"
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 0,
+    "super": false
+   }
+  },
+  {
+   "reseed": "32"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11164110",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 2,
+    "super": false
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "14"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "90051120",
+    "hand_pos": 3,
+    "player": "a"
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 2,
+    "super": false
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "a",
+    "target": {
+     "slot": 2
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "play": {
+    "card": "11153110",
+    "hand_pos": 2,
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "902"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "evolve": {
+    "player": "b",
+    "slot": 1,
+    "super": false
+   }
+  },
+  {
+   "play": {
+    "card": "10863110",
+    "hand_pos": 3,
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "11063310",
+    "hand_pos": 2,
+    "player": "b"
+   }
+  },
+  {
+   "choose": {
+    "option": {
+     "mode": 0
+    },
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 2,
+    "player": "b",
+    "target": {
+     "slot": 0
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "38"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10754110",
+    "hand_pos": 0,
+    "player": "a"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 3,
+    "player": "a",
+    "target": {
+     "slot": 2
+    }
+   }
+  },
+  {
+   "bonus_pp": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "90051120",
+    "hand_pos": 4,
+    "player": "a"
+   }
+  },
+  {
+   "evolve": {
+    "player": "a",
+    "slot": 1,
+    "super": true
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 3,
+    "player": "a",
+    "target": {
+     "slot": 2
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 1,
+    "player": "a",
+    "target": {
+     "slot": 1
+    }
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
+    "player": "a",
+    "target": "leader"
+   }
+  },
+  {
+   "reseed": "71"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  }
+ ],
+ "policy": "ranked",
+ "strong": "",
+ "engine": "3b22b3e57f5b8cb73499d1091ae7badd06ff3a83",
+ "humanSide": "a",
+ "winner": "a",
+ "final": true,
+ "conceded": "b",
+ "created": "2026-12-30T20:04:00.000Z",
+ "updated": "2027-01-01T16:53:55.000Z",
+ "source": "ranked",
+ "session_id": "rk12302104",
+ "bot_meta": [],
+ "device": {
+  "cores": 0,
+  "standalone": false,
+  "ua": "ranked match, read from a recording of the game"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,mulldeals=256,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
+  "created": "2027-01-01T16:53:55.000Z",
+  "total": 6,
+  "better": [],
+  "mulligan": {
+   "at": 2,
+   "cost": 0,
+   "human": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "bot": [
+    true,
+    true,
+    false,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 6,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "10851120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10851120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Lilith, Devilish Cutie: Play"
+    ],
+    "bot_text": [
+     "Lilith, Devilish Cutie: Play"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 13,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Lilith, Devilish Cutie: Attack → the leader"
+    ],
+    "bot_text": [
+     "Gremory, Doom Dispeller: Play",
+     "Lilith, Devilish Cutie: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 22,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 2
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11151310",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 2
+       },
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bladebound: Play → Bunnies of Desolation",
+     "Lilith, Devilish Cutie: Attack → the leader"
+    ],
+    "bot_text": [
+     "Bladebound: Play → Bunnies of Desolation",
+     "Lilith, Devilish Cutie: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 31,
+    "after": null,
+    "cost": 0,
+    "error": 0.026803724152936314,
+    "deals": 512,
+    "missed_lethal": false,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10752110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Highwire Feline: Play → Holy Falcon",
+     "Highwire Feline: Evolve"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Bat: Play",
+     "Bat: Evolve",
+     "Bat: Attack → Holy Falcon",
+     "Nhilm & Hejve, Wishful Twins: Play"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 43,
+    "after": null,
+    "cost": 0.13207349595281412,
+    "error": 0.012457754047185889,
+    "deals": 1536,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 2,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Bat: Play",
+     "Bat: Evolve",
+     "Skeleton: Attack → Elana, Winter Prayer",
+     "Bat: Attack → Miraculous Al-mi'raj",
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Skeleton: Attack → the leader"
+    ],
+    "bot_text": [
+     "Skeleton: Evolve",
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Skeleton: Attack → Elana, Winter Prayer",
+     "Skeleton: Attack → the leader",
+     "Nhilm & Hejve, Wishful Twins: Attack → Miraculous Al-mi'raj",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 60,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "card": "10754110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": 0,
+    "bot_luck": 0,
+    "human_text": [
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Attack → Colette, Holy Exorcist",
+     "Extra play point",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Colette, Holy Exorcist",
+     "Adahime, Anathema of Death: Attack → Regal Falcon",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ],
+    "bot_text": [
+     "Adahime, Anathema of Death: Play",
+     "Extra play point",
+     "Extra play point",
+     "Extra play point",
+     "Lilith, Devilish Cutie: Attack → Colette, Holy Exorcist",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Colette, Holy Exorcist",
+     "Adahime, Anathema of Death: Attack → Regal Falcon",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 61,
+    "after": 60,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 3,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Lilith, Devilish Cutie: Attack → Colette, Holy Exorcist",
+     "Extra play point",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Colette, Holy Exorcist",
+     "Adahime, Anathema of Death: Attack → Regal Falcon",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ],
+    "bot_text": [
+     "Extra play point",
+     "Extra play point",
+     "Extra play point",
+     "Lilith, Devilish Cutie: Attack → Colette, Holy Exorcist",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Colette, Holy Exorcist",
+     "Adahime, Anathema of Death: Attack → Regal Falcon",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   }
+  ]
+ }
+}
