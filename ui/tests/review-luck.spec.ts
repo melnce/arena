@@ -147,12 +147,17 @@ test("the judge thinks again after luck, whatever the served bot does", () => {
   }
   expect(judgeSpec(QUICK_REVIEW.spec)).toBe(JUDGE);
   expect(judgeSpec(FULL_REVIEW.spec).includes("endcap=")).toBe(false);
+  // The longer games of the first three turns are as good for the judge as for the bot.
+  expect(judgeSpec(FULL_REVIEW.spec)).toContain(",earlycap=7");
 });
 
 test("the judge for lines with luck is the same one with a bot that thinks, and more games in each deal", () => {
   const spec = thinkingJudgeSpec(FULL_REVIEW.spec);
   expect(spec).toBe(`${judgeSpec(FULL_REVIEW.spec)},finbot=h0-finish-v1`);
-  const start = turnStarts().next().value!;
+  // After the first three turns `earlycap` no longer applies; capped deals there need not pack as whole-game counts.
+  const starts = turnStarts();
+  for (let n = 0; n < 3; n++) starts.next();
+  const start = starts.next().value!;
   const game = positionAfter(start, start.actions);
   try {
     // A turn that is ended at once leaves nothing to think about.
@@ -222,30 +227,35 @@ test("the bot that thinks is asked only where there are workers for it", async (
   throw new Error("no line with luck looked worse");
 });
 
-test("the judge of FULL_REVIEW plays a game longer than five half-turns to a winner", () => {
-  loadEngine();
+/** What the judge says of ending the `nth` of your turns at once, in the deals that five half-turns do not decide. */
+function longDeals(nth: number): number[] {
   const judge = judgeSpec(FULL_REVIEW.spec);
-  expect(judge.includes("endcap=")).toBe(false);
-  const capped = `${judge},endcap=5`;
-  const start = turnStarts().next().value;
-  expect(start).toBeDefined();
-  const game = positionAfter(start!, start!.actions);
-  const plan = planOf(game, []);
-  const seed = reviewValueSeed(start!.seed, 1);
+  const short = `${judge.replace(",earlycap=7", "")},endcap=5`;
+  const starts = turnStarts();
+  for (let n = 1; n < nth; n++) starts.next();
+  const start = starts.next().value!;
+  const game = positionAfter(start, start.actions);
   try {
-    for (let n = 0; n < 48; n++) {
-      const world = (1 << 20) + n;
-      const packedCap = game.roundsLookWorld(capped, plan, seed, world);
-      const tagCap = Math.round(packedCap / 400);
-      if (tagCap < 2) continue;
-      const deal = unpackPlayedOn(game.roundsLookWorld(judge, plan, seed, world));
-      expect(deal.result === 0 || deal.result === 1).toBe(true);
-      return;
-    }
-    throw new Error("no deal lasted longer than five half-turns under endcap=5");
+    const plan = planOf(game, []);
+    const seed = reviewValueSeed(start.seed, nth);
+    return Array.from({ length: 24 }, (_, n) => (1 << 20) + n)
+      .filter((world) => Math.round(game.roundsLookWorld(short, plan, seed, world) / 400) >= 2)
+      .map((world) => unpackPlayedOn(game.roundsLookWorld(judge, plan, seed, world)).result);
   } finally {
     game.free();
   }
+}
+
+test("the judge of FULL_REVIEW plays a long game to a winner, but not in the first three turns", () => {
+  test.setTimeout(120_000);
+  loadEngine();
+  expect(judgeSpec(FULL_REVIEW.spec).includes("endcap=")).toBe(false);
+  const decided = (result: number) => result === 0 || result === 1;
+  const fourth = longDeals(4);
+  expect(fourth.length).toBeGreaterThan(0);
+  expect(fourth.every(decided)).toBe(true);
+  // There the networks are asked after seven half-turns.
+  expect(longDeals(1).some((result) => !decided(result))).toBe(true);
 });
 
 test("deals are played until the cost is clear", async () => {

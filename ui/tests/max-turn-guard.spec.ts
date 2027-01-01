@@ -54,6 +54,7 @@ test("stripPlanFollowKeys drops plan keys so a fallback never plans", () => {
   expect(strongNoPlans.includes("vardraw=")).toBe(false);
   expect(strongNoPlans.includes("drawfirst=")).toBe(false);
   expect(strongNoPlans.includes("planopen=")).toBe(false);
+  expect(strongNoPlans.includes("earlycap=")).toBe(false);
   expect(strongNoPlans).toContain("nodes=8000");
   expect(strongNoPlans).toContain("hand=h0-hand-v2");
   expect(strongNoPlans).toContain("endpts=h0-endpts-v7");
@@ -127,6 +128,7 @@ test("stripped served Full strength parses as a plain search in the browser", as
   expect(strongNoPlans.includes("vardraw=")).toBe(false);
   expect(strongNoPlans.includes("drawfirst=")).toBe(false);
   expect(strongNoPlans.includes("planopen=")).toBe(false);
+  expect(strongNoPlans.includes("earlycap=")).toBe(false);
   const cheap = strongNoPlans.replace(/nodes=\d+/, "nodes=1");
   const action = await page.evaluate((spec) => window.__arena2!.botAction(spec, "0"), cheap);
   expect(action).toBeTruthy();
