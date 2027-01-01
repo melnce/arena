@@ -668,6 +668,13 @@ test("a turn that the rules of today do not reach any more is not dealt", async 
   expect(errors).toEqual([]);
 });
 
+test("who has not played yet reads that, and cannot be dealt a turn", async ({ page }) => {
+  const errors = await openTrainer(page, []);
+  await expect(count(page)).toHaveText("You have not played against the bot on this device yet.");
+  await expect(button(page, "Deal a turn")).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
 test("nothing to practise: it says why, and waits for what the other devices have", async ({ page }) => {
   const match = costing(record(played(5)), { 5: { cost: 0.2 } });
   await server(page, [match]);
@@ -706,6 +713,9 @@ function faults(selector: string): string[] {
     }
   }
   for (const el of document.querySelectorAll(".practice button:not(.trainer-past button)")) if (box(el).height < 30) out.push(`${name(el)} is too low for a finger`);
+  for (const line of document.querySelectorAll(".practice-line")) {
+    if (box(line.lastElementChild!).top < box(line.querySelector("h4")!).bottom - 1) out.push(`${name(line)}: the moves are not below the heading`);
+  }
   const list = document.querySelector(".practice-lines");
   if (!list) return out;
   if (list.scrollWidth > list.clientWidth + 1 || list.clientHeight < innerHeight * 0.35) out.push("the lines have no room");
@@ -742,8 +752,12 @@ test("everything has its place on every screen", async ({ page }) => {
     const [one] = state.get().tries;
     state.set({ tries: Array.from({ length: 14 }, () => one!), at: 13 });
   });
-  const parts = ".trainer-head > *, .practice-verdict > p, .practice-line, .practice-line h4, .practice-line > button, .trainer-sitting p, .trainer-past, .practice-go > button";
+  const parts = ".trainer-head > *, .practice-verdict > p, .practice-line, .practice-line > *, .trainer-sitting p, .trainer-past, .practice-go > button";
   await onAll("the verdict", within(parts));
+  await button(page, "Play it again").click();
+  await playTurn(page, []);
+  await expect(lines(page).first()).toContainText("Ended the turn");
+  await onAll("a turn without a move", within(parts));
   await button(page, "Choose other turns").click();
   await button(page, "Leave the trainer").click();
   await onAll("the start screen", within(".setup > .segmented, .setup-start, .setup-train > button, .setup-first, .setup-seed, .setup-deck, .setup-cards, .menu button"));

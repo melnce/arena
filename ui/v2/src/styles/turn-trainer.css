@@ -99,6 +99,6 @@
 .practice-line h4 > b[data-paid] {
   color: var(--down);
 }
-.practice-line .review-line {
+.practice-moves {
   grid-column: 1 / -1;
 }

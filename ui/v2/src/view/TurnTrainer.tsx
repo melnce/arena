@@ -93,6 +93,8 @@ function Choice() {
             </>
           ) : searched.length > 0 ? (
             "As far as these matches have been reviewed, there is no such turn in them."
+          ) : matches?.length === 0 ? (
+            "You have not played against the bot on this device yet."
           ) : (
             emptyNote(matches, filter)
           )}
@@ -159,7 +161,9 @@ function OneLine({ of, row, whose, cost, onWatch }: OneLineProps) {
         {whose === "you" && row.missedLethal && <MissedLethal />}
       </h4>
       <WatchLine row={row} whose={whose} onWatch={onWatch} />
-      <Line moves={row[whose]} planned={whose === "better"} />
+      <div class="practice-moves">
+        <Line moves={row[whose]} planned={whose === "better"} />
+      </div>
     </section>
   );
 }
