@@ -154,7 +154,10 @@ test("the judge thinks again after luck, whatever the served bot does", () => {
 test("the judge for lines with luck is the same one with a bot that thinks, and more games in each deal", () => {
   const spec = thinkingJudgeSpec(FULL_REVIEW.spec);
   expect(spec).toBe(`${judgeSpec(FULL_REVIEW.spec)},finbot=h0-finish-v1`);
-  const start = turnStarts().next().value!;
+  // After the first three turns `earlycap` no longer applies; capped deals there need not pack as whole-game counts.
+  const starts = turnStarts();
+  for (let n = 0; n < 3; n++) starts.next();
+  const start = starts.next().value!;
   const game = positionAfter(start, start.actions);
   try {
     // A turn that is ended at once leaves nothing to think about.
