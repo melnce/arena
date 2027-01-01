@@ -3,7 +3,7 @@
 [Obsessed Test Subjects](10931110) again and again. After five have entered the field, every new one is a 5/5 with Rush. [Sephie](10934110) makes them out of any card in your hand, and later gives them Storm.
 
 ## Opening hand
-- Keep [Sephie](10934110), always. Keeping her instead of sending her back wins about 10 games in 100 more. Hardly any other card of any deck is worth that much in the opening hand.
+- Keep [Sephie](10934110), always. Keeping her instead of sending her back wins about 13 games in 100 more. No card of any other deck is worth that much in the opening hand.
 - [Enamored Researcher](10932110) and [Humane Love](10932310) stay, they count for the five.
 - [Obsessed Test Subject](10931110) makes little difference. You see enough of them later.
 - [Obsidian Raven](10933310), [Ecstatic Scholar](10933110), [Mirage Strike](11131310) and [Tetra & Ladica](10834110) go back.

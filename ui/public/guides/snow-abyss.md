@@ -4,7 +4,7 @@ The [Vania](11154110) engine with snowmen and Neutral cards in place of the big 
 
 ## Opening hand
 - [Lilith](10851120) is by far the best card of the opening hand.
-- [Vania](11154110) mostly stays, first or second. [Nhilm & Hejve](11153110) and [Hellhound's Snow Day](11153310) are best going second, [Stealthy Snack Break](11103310) and [Dynames](11002110) going first.
+- [Vania](11154110) mostly stays, first or second. [Nhilm & Hejve](11153110) and [Hellhound's Snow Day](11153310) are best going second, [Dynames](11002110) going first. [Stealthy Snack Break](11103310) stays either way.
 - One [Garodeth vs. Zeth](10954120) is worth keeping, above all going second. This list has nobody else who finishes a game.
 - [Alice](11104110) goes back. So do [Cupid Strike](11102310) and [Wills United](10803310): they need a target, and in the first turns there is none.
 

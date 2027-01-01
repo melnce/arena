@@ -4,7 +4,7 @@ A fast deck that hurts itself on purpose. Damage to your own leader makes [Bats]
 
 ## Opening hand
 - [Cerberus](11154120) and [Lilith, Devilish Cutie](10851120) stay in every hand.
-- Keep [Vania](11154110), first or second. She costs 5, but in 860 hands that were played both ways, keeping her won 4 games in 100 more than sending her back. Only against Elana Haven and Amulet Haven she often goes back.
+- Keep [Vania](11154110), first or second. She costs 5, but in 1,800 hands that were played both ways, keeping her won 4 games in 100 more than sending her back. Going second she often goes back against Elana Haven, Amulet Haven, Spell Rune and Fennie Dragon.
 - [Gremory](11054120) mostly stays, above all beside Lilith.
 - [Nhilm & Hejve](11153110) are best going second, because you can evolve on turn 4. [Highwire Feline](10752110) is one for going first.
 - [Hark to the Night Song](10753310) depends on the enemy: a card to keep against decks with many small followers, one to send back against slow ones.
