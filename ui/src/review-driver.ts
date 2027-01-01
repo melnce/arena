@@ -415,6 +415,9 @@ export function lookWith(pool: ReviewPool | null, game: WasmGame, spec: string, 
   };
 }
 
+/** The deals in which two lines are played on to the end of the match, from the `from`th on. */
+export const dealsToTheEnd = (from: number, to: number): number[] => Array.from({ length: to - from }, (_, i) => TO_THE_END + from + i);
+
 type Judged = Pick<Decision, "cost" | "error" | "deals">;
 
 /** What `his` loses against `bot`, played on in as many deals as it takes to know it well enough. */
@@ -427,8 +430,7 @@ export async function costOf(
   const played: Record<"his" | "bot", PlayedOn[]> = { his: [], bot: [] };
   const end = performance.now() + ms;
   for (let deals = first; ; deals = Math.min(2 * deals, most)) {
-    const fresh = Array.from({ length: deals - played.his.length }, (_, i) => TO_THE_END + played.his.length + i);
-    for (const [hisDeal, botDeal] of await look([his, bot], fresh)) {
+    for (const [hisDeal, botDeal] of await look([his, bot], dealsToTheEnd(played.his.length, deals))) {
       played.his.push(unpackPlayedOn(hisDeal!));
       played.bot.push(unpackPlayedOn(botDeal!));
     }
@@ -458,17 +460,20 @@ export async function judge(
 /** The decisions of one turn, one after the other, from the first that is not yet `known`. */
 export async function* reviewTurn(
   { seed, deckA, deckB, first, actions, human, boundaryDeaths }: ReviewLog,
-  { turn, startAt: turnStart, hisEndAt }: HumanTurnSpan,
+  { turn, startAt: turnStart, hisEndAt }: Omit<HumanTurnSpan, "actions">,
   {
     poolAt,
     abort,
+    bots,
     ...effort
   }: ReviewEffort & {
     /** Workers that hold the position after so many steps of the log, or null to do without. */
     poolAt: (at: number) => Promise<ReviewPool | null>;
     abort: () => boolean;
+    /** The bot's line from the beginning of the turn, if it is known. Otherwise the bot thinks. */
+    bots?: NeutralAction[];
   },
-  known: Decision[] = [],
+  known: Array<Pick<Decision, "startAt" | "hisLuck">> = [],
 ): AsyncGenerator<Decision> {
   const last = known.at(-1);
   if (last?.hisLuck === null) return;
@@ -483,7 +488,8 @@ export async function* reviewTurn(
       if (!start.botTurnStillActive(human)) return;
       const hisSteps = actions.slice(startAt, hisEndAt).map(cleanAction);
       const pool = await poolAt(startAt);
-      const botActions = await playBotTurn(game, effort.spec, reviewBotSeed(seed, number), human, pool, abort);
+      const botActions =
+        (nth === 0 ? bots : undefined) ?? (await playBotTurn(game, effort.spec, reviewBotSeed(seed, number), human, pool, abort));
       await breathe();
       const { from, hisLuck, botLuck, same, alike } = parting(start, hisSteps, botActions);
       await breathe();

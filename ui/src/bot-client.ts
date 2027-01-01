@@ -1264,7 +1264,7 @@ function makeBestofPool(pool: Worker[], W: number, gamePool: boolean): BestofPoo
       if (reply.type !== "planHash") throw new Error("planHash failed");
       return reply.hash;
     },
-    async lookWorlds(spec, plans, planSeed, worlds) {
+    async lookWorlds(spec, plans, planSeed, worlds, said) {
       const values: number[][] = worlds.map(() => []);
       let next = 0;
       // On a tablet the workers are not equally fast: each takes the next world when it is done.
@@ -1283,6 +1283,7 @@ function makeBestofPool(pool: Worker[], W: number, gamePool: boolean): BestofPoo
               );
               if (reply.type !== "planJudgeWorld") throw new Error("look world failed");
               values[n]!.push(reply.value);
+              said?.(planJson, worlds[n]!, reply.value);
             }
           }
         }),

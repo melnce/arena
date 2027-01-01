@@ -105,6 +105,10 @@ export class History {
 
   open(key: string): ReturnType<typeof asPlayed> {
     this.state.set({ opened: key });
+    return this.asPlayed(key);
+  }
+
+  asPlayed(key: string): ReturnType<typeof asPlayed> {
     return asPlayed(this.record.get(key)!);
   }
 }

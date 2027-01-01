@@ -303,4 +303,6 @@ export type SessionConfig = {
   boundaryDeaths?: "rulebook" | "as_recorded";
   /** Another line tried out from a match that is over. It is no game of its own for the game record. */
   unrecorded?: boolean;
+  /** Only the turn that begins after so many steps is played, and nobody answers it. Nothing before it can be taken back. */
+  oneTurnFrom?: number;
 };

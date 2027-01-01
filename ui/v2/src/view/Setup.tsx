@@ -3,6 +3,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { allDecks, deckById, type Deck } from "../app/decks.ts";
 import { botLevels } from "../app/settings.ts";
 import { practise } from "../app/trainer.ts";
+import { practiseTurns } from "../app/turn-trainer.ts";
 import { updateWhileIdle } from "../app/update.ts";
 import { useStore } from "../lib/store.ts";
 import type { First, Mode, PlayerId } from "../../../src/types.ts";
@@ -84,9 +85,14 @@ export function Setup() {
           <button type="button" class="setup-start" onClick={start}>
             Start match
           </button>
-          <button type="button" class="button setup-train" onClick={() => practise(app)}>
-            Practise mulligans
-          </button>
+          <div class="setup-train">
+            <button type="button" class="button" onClick={() => practise(app)}>
+              Practise mulligans
+            </button>
+            <button type="button" class="button" onClick={() => practiseTurns(app)}>
+              Practise turns
+            </button>
+          </div>
         </div>
         <label class="setup-seed">
           <span>Seed</span>

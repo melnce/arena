@@ -40,8 +40,8 @@ Each layer knows only the ones above it in this list.
 | Folder (`ui/v2/src`) | Holds | Rule |
 |---|---|---|
 | `lib/` | a small store, safe `localStorage`, memo, `take.ts` (a stretch of animation that can be ended at any moment), `screen-on.ts` | no game words |
-| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to, `matchups.ts` how the matchup table is read, `guide.ts` how a guide is, `opening.ts`, `ways.ts`, `deal.ts` and `habits.ts` what there is to say of opening hands | pure functions, no page access |
-| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), `opening-hand.ts` (an opening hand in the workers of a review) and `trainer.ts` (the mulligan trainer), the PC bot server, `matchups.ts` and `guides.ts` (where the matchup table and the guides come from), `update.ts` (how the page becomes a new version) | no drawing |
+| `model/` | `snapshot.ts` reads the engine once per action, `table.ts` turns that into what is on the table, `actions.ts` indexes the legal actions by the thing you touch, `moves.ts`, `scene.ts` and `log.ts` say what a move was, `review.ts`, `history.ts`, `turns.ts` and `gist.ts` what there is to say of matches that are over, `deck.ts` what a list of cards adds up to, `matchups.ts` how the matchup table is read, `guide.ts` how a guide is, `opening.ts`, `ways.ts`, `deal.ts` and `habits.ts` what there is to say of opening hands, `practice.ts` of your costly turns when they are played again | pure functions, no page access |
+| `app/` | `match.ts` (session, history, bot loop, watching), `playback.ts` (what the table shows of it, and when), `replay.ts` (the ways into a match that is over, and back), settings, decks, positions, review, `backlog.ts` (every match is reviewed by itself), `opening-hand.ts` (an opening hand in the workers of a review), `trainer.ts` (the mulligan trainer), `turn-trainer.ts` and `turn-judge.ts` (the turn trainer), the PC bot server, `matchups.ts` and `guides.ts` (where the matchup table and the guides come from), `update.ts` (how the page becomes a new version) | no drawing |
 | `view/` | Preact components, one per part of the table, and `stage.tsx`, which moves them | gets a view model, shows it, puts state on `data-*` attributes |
 | `input/` | `pointer.ts`: one recogniser for mouse and touch; `hotkeys.ts` | turns gestures into `match.act`, `match.aim` or reading |
 | `styles/` | one file per component, sizes and colours in `tokens.css`, small and upright screens in `responsive.css` | styles only `class` and `data-*` |
@@ -299,7 +299,7 @@ within seconds, so it goes on beside that one:
   open on the screen.
 - **There is one review at a time** (`nextReview` in `model/backlog.ts`): first what somebody has opened, then the
   match on the table once it is over, then what has been begun, then the latest. Whatever is interrupted goes on later
-  with what had been found by then. There is none while somebody is in the mulligan trainer.
+  with what had been found by then. There is none while somebody is in one of the trainers.
 - **What is not finished when the page is closed goes on the next time.** The matches that wait are in `localStorage`
   (`arena2.toReview`). One that was begun three times without anybody closing the page is given up: it may be what
   brings the page down.
@@ -350,6 +350,7 @@ too, at the end if it cost nothing; "Missed lethal" above the list leaves only t
 - **Only what has been reviewed is in it.** New matches come by themselves ("Every match is reviewed by itself" above).
   "Review them" has the others reviewed that have no review, or only a part of one: the latest first, and also after
   the list has been closed. What has been found stays when it is stopped.
+- **"Practise these turns"** below the list deals one of them to be played again ("The turn trainer" below).
 
 ## One turn, watched
 
@@ -368,6 +369,34 @@ did (`Match.showLine`).
   `model/turns.ts`).
 - Neither line has the end of the turn in it. What comes after luck is played as well, and faded as in the review.
 - A link to a match with `&at=<steps>&watch` has the bot play the costly turn that begins there.
+
+## The turn trainer
+
+"Practise turns" on the start screen (`view/TurnTrainer.tsx`, `app/turn-trainer.ts`) deals one of your costly turns after
+the other, as it was in the match. You play it again and end it, and then three ways to play it stand side by side: yours
+this time, the bot's, and yours in the match, both of yours with what they cost. "Watch" has any of them played on the
+table. Which turns are dealt is chosen as above the list of the costly turns, and it is the same choice: "Practise these
+turns" below that list deals one of those in it. Enter goes on.
+
+- **Only this turn is played** (`Match.playTurn`, `oneTurnFrom` in the session). The bot does not answer, and its hand is
+  hidden as in a match. Undo goes back to the beginning of the turn, and Redo does not tell how it went. The luck is that
+  of the match, so the same play draws the same cards. The end of the turn can be taken back until it has been seen.
+  Nothing of this goes into the game record.
+- **It is judged as in a review** (`reviewTurn`), against the line of the bot that is in the record, so what it costs
+  can be held against what it cost in the match. What follows luck is another decision here too, with both lines of its
+  own below the others. What is said on top, and of the match, is the whole turn from there on, all its decisions together.
+- **The bot's line is played on while you think** (`TurnJudge.goAhead`), in the 512 deals that yours will be played on in
+  first. On two cores the verdict then takes up to eight seconds, and up to three minutes if the bot that thinks has to
+  judge, as in a review. Nobody has to wait for it: the turn on the screen goes first, what was interrupted goes on
+  afterwards, and no deal is played twice (`TurnTrainer.todo`). The reviews wait until you leave the trainer.
+- **Which turn is next** (`nextTurn` in `model/practice.ts`). First those that have not been practised, one that cost twice
+  as much twice as often. Every third one is one that went wrong the last time, the one that waits the longest, and at
+  least five others come between two times. What went right comes again when there is nothing else. Right is what costs
+  less than 2 %, unless a lethal was missed.
+- What came of each turn the last time is remembered on the device (`arena2.turns`). "Play it again" comes right after the
+  bot's line has been seen, which says nothing about you, so it does not count.
+- A match is played by the rules of its time, as in the match history. On 1 January 2027 every one of the 354 costly
+  turns in the record could be dealt. One that its match does not reach any more is passed over.
 
 ## Mouse and touch
 
@@ -396,18 +425,20 @@ does. A button beside the list, such as End turn, is then pressed by `pointer.ts
 of its decisions and back, `v2-record` what goes up into the game record, `v2-history` the match history and its
 replays against the engine alone, `v2-line` one turn that is watched, also against the engine alone, and every way
 into it and out, `v2-deck` the cards of a deck and every way to them, `v2-guide` the files of the guides and how they are read,
-`v2-trainer` how a hand is solved, also against the engine alone, and the whole mulligan trainer, `v2-matchups` the
-matchup table, `v2-costly` the list of the costly turns and how it is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and
-that the bot of a match does not notice, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when
+`v2-trainer` how a hand is solved, also against the engine alone, and the whole mulligan trainer, `v2-turn-trainer` the
+same for a turn and the turn trainer, `v2-matchups` the matchup table, `v2-costly` the list of the costly turns and how it
+is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and that the bot of a match does not
+notice, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when
 the site is updated behind it, and when it becomes the new version.
 `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
 its scrolling and reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then
 what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot.
 `v2-play` plays whole matches with real mouse and touch input at four screen sizes, animations on, and compares the
 position with the engine after every move. The others run without animations and without reviews that begin by
-themselves (`openTable`). `v2-match`, `v2-history`, `v2-line` and `v2-costly` also lay out the fullest table the rules
-allow, a replay, a turn and the lists on nine screens, from a small upright phone to a wide desktop, and name anything
-that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is the hook they use.
+themselves (`openTable`). `v2-match`, `v2-history`, `v2-line`, `v2-costly` and `v2-turn-trainer` also lay out the fullest
+table the rules allow, a replay, a turn, the lists and the turn trainer on nine screens, from a small upright phone to a
+wide desktop, and name anything that leaves the screen or covers something else. `window.__arena2` (`app/debug.ts`) is
+the hook they use.
 `v2-records.ts` makes matches for the game record, with a review if one is wanted (`reviewed`).
 
 ## Not carried over

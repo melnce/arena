@@ -219,6 +219,10 @@ div.opening-card {
   justify-items: center;
   gap: calc(1 * var(--u));
 }
+.setup-train {
+  display: flex;
+  gap: calc(0.8 * var(--u));
+}
 
 .hand-picker .picked {
   display: flex;

@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { PATCHES } from "../../../src/patches.ts";
 import { openPastMatch } from "../app/replay.ts";
+import { practiseTurns } from "../app/turn-trainer.ts";
 import { useIntoView } from "../lib/into-view.ts";
 import { useStore } from "../lib/store.ts";
 import {
@@ -17,6 +18,7 @@ import {
   score,
   toPatch,
   turnsByLoss,
+  type CostlyTurn,
   type DeckFace,
   type Filter,
   type PastMatch,
@@ -32,7 +34,8 @@ const VIEWS = { matches: "Match history", turns: "Costly turns" } as const;
 const PAGE = { matches: 60, turns: 25 };
 
 export function HistoryPanel() {
-  const { history, screen } = useApp();
+  const app = useApp();
+  const { history, screen } = app;
   const { matches, filter, view, lethals, opened, turn, coming } = useStore(history.state, (s) => s);
   const [lines, setLines] = useState(0);
   const close = () => screen.set({ panel: null, ...NOTHING_READ });
@@ -76,20 +79,8 @@ export function HistoryPanel() {
           </p>
         </header>
         {all.length > 0 && (
-          <Filters matches={onPatch(all, filter.patch)} filter={filter} onChange={change}>
-            {view === "turns" && (lethals || missed.length > 0) && (
-              <button
-                type="button"
-                class="history-lethals"
-                aria-pressed={lethals}
-                onClick={() => {
-                  setLines(0);
-                  history.state.set({ lethals: !lethals });
-                }}
-              >
-                Missed lethal ({missed.length})
-              </button>
-            )}
+          <Filters matches={all} filter={filter} onChange={change}>
+            {view === "turns" && <LethalsOnly turns={turns} onChange={() => setLines(0)} />}
           </Filters>
         )}
         <div
@@ -123,6 +114,11 @@ export function HistoryPanel() {
           {found.length === 0 && <p class="history-empty">{emptyNote(matches, filter)}</p>}
         </div>
         <div class="dialog-actions">
+          {view === "turns" && total > 0 && (
+            <button type="button" class="button button--go" onClick={() => practiseTurns(app, true)}>
+              Practise {total === 1 ? "this turn" : "these turns"}
+            </button>
+          )}
           <button type="button" class="button" onClick={close}>
             Close
           </button>
@@ -142,7 +138,7 @@ function Won({ matches }: { matches: PastMatch[] }) {
   );
 }
 
-function emptyNote(matches: PastMatch[] | null, { patch }: Filter): string {
+export function emptyNote(matches: PastMatch[] | null, { patch }: Filter): string {
   if (!matches) return "Reading the matches…";
   if (matches.length === 0) return "Every match you play against the bot will be here.";
   if (onPatch(matches, patch).length > 0) return "No such match.";
@@ -152,7 +148,7 @@ function emptyNote(matches: PastMatch[] | null, { patch }: Filter): string {
 type FilterProps = { matches: PastMatch[]; filter: Filter; onChange(some: Partial<Filter>): void };
 
 /** The score is that of one patch. The list begins with the latest, and has nothing to choose while there is no other. */
-function Patches({ matches, filter, onChange }: FilterProps) {
+export function Patches({ matches, filter, onChange }: FilterProps) {
   const patches = patchesOf(matches);
   if (patches.length < 2) return null;
   const today = new Date();
@@ -173,13 +169,15 @@ function Patches({ matches, filter, onChange }: FilterProps) {
   );
 }
 
-function Filters({ matches, filter, onChange, children }: FilterProps & { children: ComponentChildren }) {
+/** Decks of the patch that is chosen. */
+export function Filters({ matches, filter, onChange, children }: FilterProps & { children: ComponentChildren }) {
+  const there = onPatch(matches, filter.patch);
   const deck = (whose: "yours" | "bots", who: string, label: string) => (
     <label>
       <span>{who}</span>
       <select value={filter[whose] ?? ""} aria-label={label} onChange={(e) => onChange({ [whose]: e.currentTarget.value || null })}>
         <option value="">Any deck</option>
-        {deckNames(matches, whose).map(({ name, matches }) => (
+        {deckNames(there, whose).map(({ name, matches }) => (
           <option key={name} value={name}>
             {name} ({matches})
           </option>
@@ -200,6 +198,27 @@ function Filters({ matches, filter, onChange, children }: FilterProps & { childr
       </div>
       {children}
     </div>
+  );
+}
+
+/** Of the costly turns only those in which a lethal was missed. Nothing if there are none. */
+export function LethalsOnly({ turns, onChange }: { turns: CostlyTurn[]; onChange?(): void }) {
+  const { history } = useApp();
+  const lethals = useStore(history.state, (s) => s.lethals);
+  const missed = turns.filter(({ row }) => row.missedLethal).length;
+  if (!lethals && missed === 0) return null;
+  return (
+    <button
+      type="button"
+      class="history-lethals"
+      aria-pressed={lethals}
+      onClick={() => {
+        onChange?.();
+        history.state.set({ lethals: !lethals });
+      }}
+    >
+      Missed lethal ({missed})
+    </button>
   );
 }
 

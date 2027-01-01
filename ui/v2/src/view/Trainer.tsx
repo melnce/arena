@@ -16,6 +16,7 @@ import { HandPicker } from "./HandPicker.tsx";
 import { IconButton } from "./IconButton.tsx";
 import { chosenText, FourCards } from "./Opening.tsx";
 import { Reader } from "./Reader.tsx";
+import { Sitting } from "./Sitting.tsx";
 
 export function TrainerScreen() {
   const { trainer } = useApp();
@@ -35,7 +36,7 @@ export function TrainerScreen() {
           </button>
         </header>
         <Hand key={hand.dealt.seed.toString()} hand={hand} latest={at === hands.length - 1} />
-        <Sitting hands={hands} at={at} />
+        <Hands hands={hands} at={at} />
         <aside class="trainer-side" data-reads-aside>
           {hand.yours || hand.lookedUp ? <Ways hand={hand} /> : <Habits deck={drill!.deck.id} />}
         </aside>
@@ -206,28 +207,14 @@ const scoreText = ({ hands, best, loss }: Score): string =>
   `${hands} ${hands === 1 ? "hand" : "hands"}, ${best} best, ${perHand(loss)}`;
 
 /** The hands of this sitting, each of them a way back to it. */
-function Sitting({ hands, at }: { hands: DrillHand[]; at: number }) {
+function Hands({ hands, at }: { hands: DrillHand[]; at: number }) {
   const { trainer } = useApp();
   const judged = hands.flatMap(({ cards, yours, solution, solved }) => (yours && solution && solved ? [judge(cards, solution, yours)] : []));
-  return (
-    <footer class="trainer-sitting">
-      <p>{judged.length > 0 && scoreText(scoreOf(judged))}</p>
-      <div class="trainer-past">
-        {hands.map(({ cards, yours, lookedUp, solution, solved }, i) =>
-          yours || lookedUp ? (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Hand ${i + 1}`}
-              aria-current={i === at || undefined}
-              data-grade={yours && solution && solved ? gradeOf(ratedAs(cards, solution, yours)) : undefined}
-              onClick={() => trainer.show(i)}
-            />
-          ) : null,
-        )}
-      </div>
-    </footer>
-  );
+  const past = hands.map(({ cards, yours, lookedUp, solution, solved }, i) => {
+    if (!yours && !lookedUp) return null;
+    return { label: `Hand ${i + 1}`, grade: yours && solution && solved ? gradeOf(ratedAs(cards, solution, yours)) : undefined };
+  });
+  return <Sitting score={judged.length > 0 ? scoreText(scoreOf(judged)) : ""} past={past} at={at} onShow={(i) => trainer.show(i)} />;
 }
 
 function judge(cards: string[], solution: Solution, yours: Swap): { loss: number; best: boolean } {

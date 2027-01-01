@@ -548,6 +548,22 @@
     max-height: 60dvh;
   }
 }
+/* The turn trainer on an upright phone: this time and the bot side by side, and the match below. */
+@media (max-width: 600px) {
+  .practice h2 small {
+    display: block;
+    line-height: 1.1;
+  }
+  .practice-lines {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .practice .trainer-sitting {
+    flex-wrap: wrap;
+  }
+  .practice .trainer-sitting p {
+    flex: 0 1 auto;
+  }
+}
 @media (max-aspect-ratio: 1/1), (max-width: 720px) {
   .card-worth {
     min-height: 2lh;

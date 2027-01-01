@@ -6,9 +6,14 @@ import { NOTHING_READ, type App } from "../view/context.ts";
 import type { Behind, Line } from "./match.ts";
 
 /** Whatever is on the table is over, and goes. */
-export function openHistory({ match, history, screen, toast }: App): void {
-  match.leave();
-  screen.set({ panel: "history", ...NOTHING_READ });
+export function openHistory(app: App): void {
+  app.match.leave();
+  app.screen.set({ panel: "history", ...NOTHING_READ });
+  readHistory(app);
+}
+
+/** First what this device has, then what it can get from the others. */
+export function readHistory({ history, toast }: App): void {
   void history
     .load()
     .then(() => history.fetchOthers())
@@ -111,6 +116,7 @@ const TITLES: Record<Whose, string[]> = {
 export function backToMatch(app: App): void {
   const { behind } = app.match.state.get();
   if (behind === "turns") return openHistory(app);
+  if (behind === "trainer") return app.match.leave(); // It waits where the table was.
   app.match.backToMatch();
   if (behind === "review") reviewMatch(app);
 }
