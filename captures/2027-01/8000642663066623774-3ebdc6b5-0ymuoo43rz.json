@@ -1014,5 +1014,893 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,mulldeals=256,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1",
+  "created": "2027-01-01T16:52:55.700Z",
+  "total": 10,
+  "better": [],
+  "mulligan": {
+   "at": 0,
+   "cost": 0,
+   "human": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "bot": [
+    false,
+    true,
+    true,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 2,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 2,
+    "at": 5,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 3,
+    "at": 8,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11002110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11002110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Dynames, Angel of Piety: Play → Lecia & Nano, Twilight Gifts"
+    ],
+    "bot_text": [
+     "Dynames, Angel of Piety: Play → Lecia & Nano, Twilight Gifts"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 16,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "90001210"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11054120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "90001210",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "engage": {
+       "player": "a",
+       "slot": 0
+      }
+     },
+     {
+      "play": {
+       "card": "11054120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Divine Evidence: Play",
+     "Divine Evidence: Engage",
+     "Gremory, Doom Dispeller: Play"
+    ],
+    "bot_text": [
+     "Divine Evidence: Play",
+     "Divine Evidence: Engage",
+     "Gremory, Doom Dispeller: Play"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 25,
+    "after": null,
+    "cost": 0,
+    "error": 0.012560700666983074,
+    "deals": 2048,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11154110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90054110",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Vania, Moonlit Princess: Attack → Snow Knight",
+     "Bat: Attack → Teena, Hoarfrost Blaze"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Cerberus, Festive Hellfire: Attack → Snow Knight",
+     "Coco, Left Paw Hellhound: Attack → Teena, Hoarfrost Blaze",
+     "Mimi, Right Paw Hellhound: Play"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 34,
+    "after": null,
+    "cost": 0,
+    "error": 0.014850616537836956,
+    "deals": 1024,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "11154120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 8,
+       "card": "90054120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 8,
+       "card": "90054110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90054110",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Mimi, Right Paw Hellhound: Play",
+     "Bat: Attack → Fearless Soldier",
+     "Mimi, Right Paw Hellhound: Attack → Feena, Super Cute Santa",
+     "Cerberus, Festive Hellfire: Attack → Delivery Goblin Mage"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Cerberus, Festive Hellfire: Evolve",
+     "Bat: Attack → Fearless Soldier",
+     "Bat: Attack → Delivery Goblin Mage",
+     "Coco, Left Paw Hellhound: Attack → Delivery Goblin Mage",
+     "Mimi, Right Paw Hellhound: Play",
+     "Mimi, Right Paw Hellhound: Attack → Feena, Super Cute Santa"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 48,
+    "after": null,
+    "cost": 0,
+    "error": 0.01968211645738637,
+    "deals": 256,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10754110"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 8,
+       "card": "90051120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 3,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 8,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": 2,
+    "human_text": [
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Attack → Snow Knight",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Adahime, Anathema of Death: Attack → Snow Knight",
+     "Bat: Attack → Fearless Soldier",
+     "Bat: Attack → Lucius, Blizzard Blade"
+    ],
+    "bot_text": [
+     "Adahime, Anathema of Death: Play",
+     "Lilith, Devilish Cutie: Attack → Snow Knight",
+     "Gremory, Doom Dispeller: Attack → Snow Knight",
+     "Bat: Play",
+     "Adahime, Anathema of Death: Super-evolve",
+     "Bat: Attack → Snow Knight",
+     "Bat: Attack → Fearless Soldier",
+     "Adahime, Anathema of Death: Attack → Lucius, Blizzard Blade"
+    ]
+   },
+   {
+    "turn": 8,
+    "at": 62,
+    "after": null,
+    "cost": 0.03699504231470635,
+    "error": 0.01696130268912328,
+    "deals": 256,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10854110"
+      }
+     },
+     {
+      "choose": {
+       "player": "a",
+       "option": {
+        "mode": 1
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10854110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "mode": 1
+       },
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 7,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Itsurugi & Taketsumi, Brothers: Play → Deal 5 damage to all enemy followers. Recover 1 evolution point."
+    ],
+    "bot_text": [
+     "Itsurugi & Taketsumi, Brothers: Play → Deal 5 damage to all enemy followers. Recover 1 evolution point.",
+     "Itsurugi & Taketsumi, Brothers: Evolve → Recover 2 play points.",
+     "Cerberus, Festive Hellfire: Play"
+    ]
+   },
+   {
+    "turn": 9,
+    "at": 73,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168524737837686,
+    "deals": 64,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 3,
+       "card": "10754120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Delivery Goblin Mage",
+     "Rotting Zombie: Attack → Feena, Super Cute Santa",
+     "Rotting Zombie: Attack → Flashstep Quickblader"
+    ],
+    "bot_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Feena, Super Cute Santa",
+     "Rotting Zombie: Attack → Flashstep Quickblader",
+     "Rotting Zombie: Attack → Delivery Goblin Mage"
+    ]
+   },
+   {
+    "turn": 10,
+    "at": 82,
+    "after": null,
+    "cost": 0,
+    "error": 0.018275946107047032,
+    "deals": 128,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10754120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10754120",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Rotting Zombie: Attack → Snow Knight",
+     "Rotting Zombie: Attack → Snow Knight",
+     "Macmillan, Reaper of Ceremonies: Super-evolve",
+     "Macmillan, Reaper of Ceremonies: Attack → Albert, Frosted Lightning",
+     "Rotting Zombie: Attack → Wild Snowman"
+    ],
+    "bot_text": [
+     "Macmillan, Reaper of Ceremonies: Play",
+     "Macmillan, Reaper of Ceremonies: Evolve",
+     "Macmillan, Reaper of Ceremonies: Attack → Snow Knight",
+     "Rotting Zombie: Attack → Wild Snowman",
+     "Rotting Zombie: Attack → Albert, Frosted Lightning",
+     "Rotting Zombie: Attack → Albert, Frosted Lightning"
+    ]
+   }
+  ]
  }
 }
