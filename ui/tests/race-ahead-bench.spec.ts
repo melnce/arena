@@ -61,7 +61,7 @@ test("look-ahead forest[:8] Full/Max with and without ahead", async ({ page }) =
   test.skip(!gated, "set RACE_AHEAD_BENCH=1");
   test.setTimeout(14_400_000);
   const { strong, max } = readServeSpecs();
-  await page.goto("/?localbot=0&botcores=4");
+  await page.goto("/old/?localbot=0&botcores=4");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
   const hw = (await page.evaluate(() => navigator.hardwareConcurrency ?? 0)) || 0;
   const coresList = hw > 0 && hw < 8 ? [4, 8] : [8];
@@ -83,7 +83,7 @@ test("look-ahead forest[:8] Full/Max with and without ahead", async ({ page }) =
   for (const row of rows) {
     const cells: string[] = [];
     for (const cores of row.cores) {
-      await page.goto(`/?localbot=0&botcores=${cores}`);
+      await page.goto(`/old/?localbot=0&botcores=${cores}`);
       await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
       await page.evaluate((on) => window.__arena!.setLookAheadEnabled(on), row.ahead);
       const secs: number[] = [];

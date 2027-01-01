@@ -77,7 +77,7 @@ function roundsBatches(): Array<{
 }
 
 async function boot(page: Page) {
-  await page.goto("/?localbot=0&botcores=4");
+  await page.goto("/old/?localbot=0&botcores=4");
   await expect(page.locator("#bundleMeta")).toContainText("cards", { timeout: 30_000 });
 }
 
