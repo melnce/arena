@@ -94,8 +94,8 @@ export type Played = {
 /** One of your turns out of a review, as you played it or as the bot would have. */
 export type Line = { row: TurnRow; whose: Whose };
 
-/** Where the way back leads from another line of a match that is over: to it, to its review, or to the list the turn is from. */
-export type Behind = "replay" | "review" | "turns";
+/** Where the way back leads from another line of a match that is over: to it, to its review, to the list the turn is from, or to the turn trainer. */
+export type Behind = "replay" | "review" | "turns" | "trainer";
 
 export type MatchState = {
   session: Session | null;
@@ -143,6 +143,8 @@ export class Match {
   readonly state: Store<MatchState>;
   readonly server: LocalServer;
   onError: (message: string) => void = () => {};
+  /** A turn that was played alone is over and has been seen to its end. `steps`: what was played in it, without its end. */
+  onTurnPlayed: (steps: LogStep[]) => void = () => {};
   audience: Audience = { beat: () => wait(0), caughtUp: () => wait(0) };
 
   /** The match that is over, behind another line of it. */
@@ -339,6 +341,17 @@ export class Match {
     void this.runBots();
   }
 
+  /** `before`: a match that is over, up to one of your turns. That one is played once more, and nothing after it. */
+  playTurn(played: Played): void {
+    const from = played.actions.length;
+    const before = this.fromTheStart(played);
+    goTo(before, from);
+    const { bot, hideBotHand } = this.settings.get();
+    const turn = branchOff(before, { mode: "vs-bot", policyA: bot, policyB: bot, hideBotHand, unrecorded: true, oneTurnFrom: from });
+    disposeSession(before);
+    this.adopt(turn, null, "trainer");
+  }
+
   /** Puts one turn of the match that is over on the table. It goes by itself, and `takeOver` works at any point of it. */
   showLine(line: Line, behind: Behind): void {
     const { played } = this;
@@ -427,7 +440,7 @@ export class Match {
     const { session, revision, replay } = this.state.get();
     const snap = session && takeSnapshot(session);
     // What came before one turn alone is not part of it.
-    const begin = replay?.turns[0]!.from ?? 0;
+    const begin = replay?.turns[0]!.from ?? session?.cfg.oneTurnFrom ?? 0;
     this.state.set({
       snap,
       touch: snap && indexActions(snap),
@@ -483,7 +496,21 @@ export class Match {
       this.onError(err instanceof Error ? err.message : String(err));
       return;
     }
-    void this.runBots();
+    this.goOn(s);
+  }
+
+  /** After a move: the bot answers, unless only one turn is played. Until that has been seen to its end it can be taken back. */
+  private goOn(s: Session): void {
+    if (s.cfg.oneTurnFrom == null) void this.runBots();
+    else void this.endTurnPlayed(s, s.cfg.oneTurnFrom);
+  }
+
+  private async endTurnPlayed(s: Session, from: number): Promise<void> {
+    const over = () => this.session === s && !this.humanMayAct;
+    if (!over()) return;
+    await this.audience.caughtUp();
+    await wait(REPLAY_BEAT_MS);
+    if (over()) this.onTurnPlayed(s.actions.slice(from).filter((step) => !("end_turn" in step)));
   }
 
   aim(at: Ref | null): void {
@@ -594,7 +621,7 @@ export class Match {
     resetPlansDriver();
     this.state.set({ aiming: null });
     this.refresh(forward ? { steps: s.past.slice(known), pace: "again" } : null);
-    if (s.future.length === 0) void this.runBots();
+    if (s.future.length === 0) this.goOn(s);
   }
 
   // --- bots ---------------------------------------------------------------

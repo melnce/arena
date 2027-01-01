@@ -127,7 +127,7 @@ export function WatchLine({ row, whose, onWatch }: { row: TwoLines; whose: Whose
 }
 
 /** One turn, one move below the other. */
-function Line({ moves, planned }: { moves: Compared[]; planned?: boolean }) {
+export function Line({ moves, planned }: { moves: Compared[]; planned?: boolean }) {
   if (moves.length === 0) return <>{planned ? "End the turn" : "Ended the turn"}</>;
   return (
     <ol class="review-line">
@@ -152,7 +152,12 @@ function OpeningCards({ cards, swap }: { cards: string[]; swap: Swap }) {
   );
 }
 
-const WAYS_BACK: Record<Behind, string> = { review: "Back to review", replay: "Back to the match", turns: "Back to the list" };
+const WAYS_BACK: Record<Behind, string> = {
+  review: "Back to review",
+  replay: "Back to the match",
+  turns: "Back to the list",
+  trainer: "Back to the trainer",
+};
 
 export const backTo = (behind: Behind): string => WAYS_BACK[behind];
 

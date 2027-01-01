@@ -1,7 +1,7 @@
 /** `window.__arena2`: what the browser tests drive. Not used by the client itself. */
 import { isBotWorkerThinking, lastBotWorkerStepMeta } from "../../../src/bot-client.ts";
 import { quickReviewsForTest } from "../../../src/review-session.ts";
-import { QUICK_OPENING_SPEC } from "../../../src/review-spec.ts";
+import { QUICK_OPENING_SPEC, QUICK_REVIEW } from "../../../src/review-spec.ts";
 import { toPositionLog } from "../../../src/session.ts";
 import type { NeutralAction, PlayerId, PositionLog, SessionConfig } from "../../../src/types.ts";
 import type { App } from "../view/context.ts";
@@ -12,7 +12,7 @@ export function exposeDebug(app: App): void {
   window.__arena2 = hooks(app);
 }
 
-function hooks({ match, settings, screen, review, trainer, backlog, history, playback }: App) {
+function hooks({ match, settings, screen, review, trainer, turnTrainer, backlog, history, playback }: App) {
   const need = () => {
     if (!match.session) throw new Error("no match");
     return match.session;
@@ -24,6 +24,7 @@ function hooks({ match, settings, screen, review, trainer, backlog, history, pla
     screen,
     review,
     trainer,
+    turnTrainer,
     backlog,
     history,
     start: (cfg: Omit<SessionConfig, "seed"> & { seed: string }) => match.start({ ...cfg, seed: BigInt(cfg.seed) }),
@@ -49,6 +50,7 @@ function hooks({ match, settings, screen, review, trainer, backlog, history, pla
     quickReviews: (cores: number | null = 1) => {
       quickReviewsForTest(cores);
       review.effort = { cores: cores ?? undefined, deals: 32, spec: QUICK_OPENING_SPEC };
+      turnTrainer.effort = { ...QUICK_REVIEW, cores: cores ?? undefined, ahead: 16 };
     },
     lastBotWorkerStep: () => lastBotWorkerStepMeta(),
     botThinking: () => isBotWorkerThinking(),

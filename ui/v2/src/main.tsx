@@ -17,6 +17,7 @@ import { openPastMatch, showLine } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
 import { Trainer } from "./app/trainer.ts";
+import { TurnTrainer } from "./app/turn-trainer.ts";
 import { tellOfUpdate } from "./app/update.ts";
 import { bindHotkeys } from "./input/hotkeys.ts";
 import { bindPointer } from "./input/pointer.ts";
@@ -44,6 +45,7 @@ async function boot(root: HTMLElement): Promise<void> {
   const review = new Review();
   const stage = new Stage(root, settings);
   const playback = new Playback(match, settings, stage);
+  const history = new History();
   const parts = {
     match,
     shown: playback.shown,
@@ -52,7 +54,8 @@ async function boot(root: HTMLElement): Promise<void> {
     settings,
     review,
     trainer: new Trainer(),
-    history: new History(),
+    turnTrainer: new TurnTrainer(match, history),
+    history,
     matchups: new Matchups(),
     guides: new Guides(),
     screen,

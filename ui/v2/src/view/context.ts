@@ -11,6 +11,7 @@ import type { Playback } from "../app/playback.ts";
 import type { Review } from "../app/review.ts";
 import type { SettingsStore } from "../app/settings.ts";
 import type { Trainer } from "../app/trainer.ts";
+import type { TurnTrainer } from "../app/turn-trainer.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import type { Focus } from "../model/reader.ts";
 import type { Versus } from "./Guide.tsx";
@@ -41,6 +42,7 @@ export type App = {
   settings: SettingsStore;
   review: Review;
   trainer: Trainer;
+  turnTrainer: TurnTrainer;
   backlog: Backlog;
   history: History;
   matchups: Matchups;

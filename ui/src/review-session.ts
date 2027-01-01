@@ -252,7 +252,7 @@ export async function startReview(
 }
 
 /** Workers that hold the match as it was after its first `at` steps. */
-async function poolAfter(log: ReviewLog, at: number, spec: string, cores?: number) {
+export async function poolAfter(log: ReviewLog, at: number, spec: string, cores?: number) {
   const { human: _, ...match } = log;
   const game = gameAt(log, at);
   try {

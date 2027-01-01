@@ -135,18 +135,12 @@ export class Review {
     return { ...turns, rows: turns.rows.map((row) => ({ ...row, ...this.linesOf(match, row) })) };
   }
 
-  private linesOf(match: Played, { startAt, hisSteps, botActions, hisLuck, botLuck }: ReviewRowView): TwoLines {
-    const known = this.lines.get(startAt);
+  private linesOf(match: Played, row: ReviewRowView): TwoLines {
+    const known = this.lines.get(row.startAt);
     if (known) return known;
-    const game = gameAt(match, startAt);
-    try {
-      const [you, better] = [lineOfPlay(game, hisSteps), lineOfPlay(game, botActions)];
-      const lines = compareDecision(you, better, { you: hisLuck, better: botLuck });
-      this.lines.set(startAt, lines);
-      return lines;
-    } finally {
-      game.free();
-    }
+    const lines = linesOf(match, row);
+    this.lines.set(row.startAt, lines);
+    return lines;
   }
 
   /** Ends the work in progress; finished turns are kept for the next look. */
@@ -164,6 +158,19 @@ export class Review {
     this.lines.clear();
     this.subject = null;
     this.state.set({ open: false, ...NOTHING_YET });
+  }
+}
+
+/** Both lines of a decision move by move, compared. */
+export function linesOf(
+  match: Pick<Played, "cfg" | "actions">,
+  { startAt, hisSteps, botActions, hisLuck, botLuck }: Pick<Decision, "startAt" | "hisSteps" | "botActions" | "hisLuck" | "botLuck">,
+): TwoLines {
+  const game = gameAt(match, startAt);
+  try {
+    return compareDecision(lineOfPlay(game, hisSteps), lineOfPlay(game, botActions), { you: hisLuck, better: botLuck });
+  } finally {
+    game.free();
   }
 }
 

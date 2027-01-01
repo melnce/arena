@@ -55,8 +55,14 @@ export type BestofPool = {
   planViewKey(planSlot?: number): Promise<string>;
   copyPlanFromLive?(planSlot?: number): Promise<void>;
   planHash?(planSlot?: number): Promise<string>;
-  /** Each plan played on from the live position in each of these dealt worlds: `[world][plan]`. */
-  lookWorlds?(spec: string, plans: string[], planSeed: string, worlds: number[]): Promise<number[][]>;
+  /** Each plan played on from the live position in each of these dealt worlds: `[world][plan]`. `said` hears of each one at once. */
+  lookWorlds?(
+    spec: string,
+    plans: string[],
+    planSeed: string,
+    worlds: number[],
+    said?: (plan: string, world: number, value: number) => void,
+  ): Promise<number[][]>;
 };
 
 /** Test-only: swap plan 0/1 seeds. Must stay `false` in production (Part C sabotage). */

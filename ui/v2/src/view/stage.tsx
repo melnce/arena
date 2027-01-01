@@ -497,7 +497,8 @@ class Act {
     }
 
     for (const { seat, id } of scene.crests) this.shine(seat, id, hitsOver);
-    if (scene.turn && to.session) {
+    // After a turn that is played alone comes no other.
+    if (scene.turn && to.session && to.session.cfg.oneTurnFrom == null) {
       const name = seatName(to.session, scene.turn.seat);
       this.stage.banner(name === "You" ? "Your turn" : `${name}’s turn`);
     }

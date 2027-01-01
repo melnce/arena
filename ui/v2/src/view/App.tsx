@@ -27,6 +27,7 @@ import { Seat } from "./Seat.tsx";
 import { SettingsPanel } from "./SettingsPanel.tsx";
 import { Setup } from "./Setup.tsx";
 import { TrainerScreen } from "./Trainer.tsx";
+import { TurnTrainerScreen } from "./TurnTrainer.tsx";
 
 export function App({ app }: { app: AppHandles }) {
   return (
@@ -38,9 +39,10 @@ export function App({ app }: { app: AppHandles }) {
 }
 
 function Screen() {
-  const { shown, settings, screen, trainer } = useApp();
+  const { shown, settings, screen, trainer, turnTrainer } = useApp();
   const { session, snap, touch, aiming, handChosen, decks } = useStore(shown, (s) => s);
   const practising = useStore(trainer.state, (s) => s.drill !== null);
+  const again = useStore(turnTrainer.state, (s) => s.open);
   const flipToActive = useStore(settings, (s) => s.flipToActive);
   const panel = useStore(screen, (s) => s.panel);
   const table =
@@ -49,7 +51,7 @@ function Screen() {
       : null;
   return (
     <>
-      {table ? <Table table={table} /> : practising ? <TrainerScreen /> : <SetupScreen />}
+      {table ? <Table table={table} /> : again ? <TurnTrainerScreen /> : practising ? <TrainerScreen /> : <SetupScreen />}
       {panel === "log" && session && table && <LogPanel session={session} table={table} />}
       {panel === "settings" && <SettingsPanel />}
       {panel === "history" && <HistoryPanel />}
@@ -76,7 +78,7 @@ function SetupScreen() {
 
 function Table({ table }: { table: TableView }) {
   const { shown, playback, review } = useApp();
-  const { mode } = shown.get().session!.cfg;
+  const { mode, oneTurnFrom } = shown.get().session!.cfg;
   const { top, bottom, prompt, dialog, mulligan, outcome } = table;
   const reviewing = useStore(review.state, (s) => s.open);
   const line = useStore(shown, (s) => s.replay?.line != null);
@@ -123,7 +125,7 @@ function Table({ table }: { table: TableView }) {
       </div>
       {mulligan && <OpeningHand mulligan={mulligan} />}
       {dialog && <Choice dialog={dialog} />}
-      {outcome && mode !== "replay" && !reviewing && !busy && <Result outcome={outcome} />}
+      {outcome && mode !== "replay" && oneTurnFrom == null && !reviewing && !busy && <Result outcome={outcome} />}
       <div class="stage" aria-hidden="true" />
     </div>
   );

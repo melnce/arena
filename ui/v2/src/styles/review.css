@@ -69,8 +69,8 @@
   font-weight: 700;
 }
 
-/* A win that was there. Here and in the list of the costly turns it stands out more than what it cost. */
-:is(.review td, .costly-where) .missed-lethal {
+/* A win that was there. Here, in the list of the costly turns and in their trainer it stands out more than what it cost. */
+:is(.review td, .practice-line h4, .costly-where) .missed-lethal {
   display: inline-block;
   padding: 0.05em 0.55em 0.1em;
   border-radius: 0.5em;
