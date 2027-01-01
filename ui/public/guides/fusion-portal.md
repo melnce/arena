@@ -5,7 +5,7 @@ Clue amulets go into [Lineage](11074110), [Hand of Extinction](11072310) and [Ca
 ## Opening hand
 - [Extinctionist Socialite](11072110) and [Dimensional Wanderer](11074120) are the best cards to start with.
 - Keep a card to fuse to, [Hand of Extinction](11072310) before [Calamity in Custody](11073310), and [Extinctionist Majordomo](11071110), who brings amulets for it.
-- [Aizeden](10974120) mostly stays going first.
+- [Aizeden](10974120) may stay, above all going first.
 - [Extinctionist Dandy](11073110) goes back, and mostly [Nacreheim](11003210).
 
 ## Plan
