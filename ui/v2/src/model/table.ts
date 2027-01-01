@@ -198,7 +198,7 @@ function aimingText(aiming: Ref, snap: Snapshot): string {
 }
 
 export function seatName({ cfg }: Session, seat: PlayerId): string {
-  if (againstBot(cfg)) return seat === cfg.humanSide ? "You" : "Bot";
+  if (againstBot(cfg)) return seat === cfg.humanSide ? "You" : cfg.ranked ? "Opponent" : "Bot";
   if (cfg.mode === "watch") return seat === "a" ? "Bot A" : "Bot B";
   return seat === "a" ? "Blue" : "Red";
 }
@@ -211,7 +211,7 @@ function outcome({ session, snap }: TableInput): Outcome | null {
   const reason = loser.leader_defense > 0 && loser.deck.length === 0 ? "Deck-out" : "Lethal";
   if (againstBot(session.cfg)) {
     const won = winner === session.cfg.humanSide;
-    return { title: won ? "You win" : "The bot wins", reason, won };
+    return { title: won ? "You win" : session.cfg.ranked ? "You lose" : "The bot wins", reason, won };
   }
   return { title: `${seatName(session, winner)} wins`, reason, won: null };
 }

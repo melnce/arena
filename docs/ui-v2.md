@@ -316,6 +316,10 @@ The list, the decks to choose from and the score are those of the latest balance
 has the earlier ones and all of them together. A new patch in `cards/official/patches.json` is all it takes to begin
 again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it that none is left out.
 
+- **Ranked matches** that were read from recordings of the game are in the same list (`source: "ranked"`, "Ranked matches"
+  in `docs/captures.md`). They say so under their result and have a score of their own, and "Ranked" leaves only them.
+  When one is looked through the other side is the opponent, not the bot (`SessionConfig.ranked`), and where somebody gave
+  up (`conceded`) the dial says who. Everything else is as in a match against the bot, which plays on when you take over.
 - **A replay is a session** (mode `replay`, `replaySession` in `ui/src/session.ts`). Each step is played once when
   the match is opened and then waits on Redo, so the way through it is Undo and Redo, however long it was. Its log
   is read in small bits right after that (`readAhead` in `model/log.ts`), so that the first leap is as quick as the

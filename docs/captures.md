@@ -28,7 +28,7 @@ Captures made before the 2026-12-24 turn-boundary death fix (E47) and the rules 
 
 ## Capture JSON (v1)
 
-Browser captures add `source: "browser"`, `session_id`, `bot_meta` (per bot ply:
+Browser captures add `source: "browser"` (the other kind: "Ranked matches" below), `session_id`, `bot_meta` (per bot ply:
 `backend` = `worker` | `main` | `server`, optional `ms` and `value`), and
 `device`. Bot steps may carry `bot_value` on the action object when the server
 returned a root value. Other fields align with the local server: `policy`,
@@ -69,6 +69,22 @@ The client reads `human_text` and `bot_text` as well: its list of costly turns i
 A match that has not been reviewed has no `review`. In reviews from before 26 December 2026 (no `after` in `turns[]`) the
 cost of a turn still holds the luck it met. The review is only as good as its bot: play both lines on with a stronger
 one before drawing conclusions from one turn.
+
+## Ranked matches
+
+Since 1 January 2027 the branch also holds ranked matches that were played in the game itself, against other players.
+They have `source: "ranked"`. **They are no matches against the bot**: whoever counts those, or learns from them, leaves
+these out. They were read from recordings of the screen. The engine has played each of them through, and its fields,
+hands and life totals were compared with the pictures.
+
+| Field | In a ranked match |
+|---|---|
+| `policy`, `strong`, `bot_meta` | `"ranked"`, `""` and `[]`: there was no bot |
+| `seed`, and `{"reseed": …}` among the `actions` | not the game's own, which nobody knows. They were searched for until the engine dealt the same hands, drew the same cards and hit the same targets. A reseed stands before each move with luck in it. In the matches of 30 and 31 December one serves for a whole turn: it stands before the `end_turn` of the turn before, and only turns with many draws needed a second one |
+| `conceded` | the side that gave up, if nobody's leader fell. `final` is true and `winner` is the other side, although the position after the last action is not the end of the game |
+| `deckB` | the cards that were seen, filled up with a known list of the same kind. What the opponent never showed is a guess, also in their hand |
+| `created`, `session_id` | the minute in which the game's list has the match, and the same in Swiss time after `rk` (`rk12311804`: 31 December, 18:04) |
+| `review` | went up with the match. Those of 1 January are the client's own. Those of 30 and 31 December were made outside it, by the bot in `policy` and with more deals: 512 to 1,536, or 160 with twelve games each where luck has a part. A turn in the middle of which somebody gave up is not in it |
 
 ## Vercel function
 

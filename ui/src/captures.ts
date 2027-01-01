@@ -78,10 +78,13 @@ export type GameCapture = {
   humanSide: "a" | "b";
   winner: "a" | "b" | null;
   final: boolean;
+  /** Who gave up. Then the last action is not the end of the game. Only ranked matches say so. */
+  conceded?: "a" | "b";
   created: string;
   updated: string;
   finished?: string;
-  source: "browser";
+  /** `ranked`: played in the game itself, and written down from a recording of its replay (docs/captures.md). */
+  source: "browser" | "ranked";
   session_id: string;
   bot_meta: BotMetaEntry[];
   device: { cores: number; standalone: boolean; ua: string };

@@ -269,8 +269,8 @@ jobs:
 
   ui:
     runs-on: ubuntu-24.04
-    # 47 min measured on 2026-12-29 (PR #305), about 4 more for the reviews that begin by themselves; two-thirds rule
-    timeout-minutes: 80
+    # 71 min measured on 2027-01-01 (PR #324, with the turn trainer); two-thirds rule
+    timeout-minutes: 105
     steps:
       - uses: actions/checkout@v4
 

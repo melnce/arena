@@ -11,16 +11,16 @@ import { useLine } from "./Line.tsx";
 import { Pieces } from "./Pieces.tsx";
 import { backTo } from "./Review.tsx";
 
-/** The line between the fields is the match: a piece for each turn, the bot's number above it and yours below. */
+/** The line between the fields is the match: a piece for each turn, the other side's number above it and yours below. */
 export function Timeline() {
   const { match, shown } = useApp();
   const { turns } = useStore(shown, (s) => s.replay)!;
   const at = useStore(shown, (s) => s.played.length);
   const costly = useCostly();
-  const you = match.session!.cfg.humanSide;
+  const { humanSide: you, ranked } = match.session!.cfg;
   const pieces = turns.map(({ seat, turn, from, to }) => {
     const cost = costly.get(turn);
-    const whose = turn === MULLIGAN ? "Opening hands" : `${seat === you ? "Your" : "The bot’s"} turn ${turn}`;
+    const whose = turn === MULLIGAN ? "Opening hands" : `${seat === you ? "Your" : ranked ? "The opponent’s" : "The bot’s"} turn ${turn}`;
     const yours = seat === you || turn === MULLIGAN;
     return {
       from,
@@ -50,6 +50,7 @@ export function ReplayTools() {
   const { canUndo, canRedo, replay, behind } = useStore(shown, (s) => s);
   const over = useStore(shown, (s) => s.snap?.phase === "terminal");
   const open = useStore(settings, (s) => s.replayBotHand);
+  const ranked = useStore(shown, (s) => s.session?.cfg.ranked);
   const [back, on] = replay?.line ? ["To the beginning", "To the end"] : ["One turn back", "One turn on"];
   const [first, last] = replay?.line ? ["Start", "End"] : ["Turn", "Turn"];
   return (
@@ -61,7 +62,14 @@ export function ReplayTools() {
         <IconButton class="tools-turn" icon="step" label={on} shown={last} onClick={() => toTurn(app, 1)} disabled={!canRedo} />
       </div>
       <div class="tools-row">
-        <IconButton icon="hand" label="Bot’s hand" shown pressed={open} onClick={() => match.showBotHand(!open)} />
+        <IconButton
+          icon="hand"
+          label={ranked ? "Their hand" : "Bot’s hand"}
+          title={ranked ? "Their hand. Cards they have never shown are a guess." : undefined}
+          shown
+          pressed={open}
+          onClick={() => match.showBotHand(!open)}
+        />
         <IconButton
           icon="branch"
           label="Take over"
@@ -89,9 +97,11 @@ export function ReplayButton({ table }: { table: TableView }) {
   const playing = useStore(shown, (s) => s.watchPlaying);
   const over = useStore(shown, (s) => !s.canRedo);
   const cutShort = useStore(shown, (s) => s.replay?.cutShort);
+  const conceded = useStore(shown, (s) => s.replay?.conceded);
   const line = useLine();
   const turn = table.phase === "mulligan" ? "Opening hands" : `Turn ${table.turn}`;
-  const outcome = table.outcome?.title ?? (cutShort ? "Cut short" : null);
+  const resigned = conceded ? (conceded === match.session!.cfg.humanSide ? "You gave up" : "They gave up") : null;
+  const outcome = table.outcome?.title ?? (cutShort ? "Cut short" : resigned);
   const of = line?.moves.length ?? 0;
   const move = line && line.now >= 0 && (
     <>

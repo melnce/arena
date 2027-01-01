@@ -198,7 +198,8 @@ test("on every screen the list keeps to its lines, and grows as you go down", as
   await openTable(page);
   const matches = [1, 2, 3, 4, 5, 6].map((seed) => {
     const match = record(played(seed, seed % 2 ? "s11-portal-puppet-artifact" : "wgp-sword-pirate", "s11bot-portal-extinction"), seed);
-    return reviewed(match, (turn) => ({ cost: 0.02 + 0.03 * turn, missed_lethal: turn % 3 === 0 }));
+    const review = (turn: number) => ({ cost: 0.02 + 0.03 * turn, missed_lethal: turn % 3 === 0 });
+    return reviewed(seed === 3 ? { ...match, source: "ranked" } : match, review);
   });
   await putAway(page, [...matches, record(played(7), 7)]);
   await openCostly(page);

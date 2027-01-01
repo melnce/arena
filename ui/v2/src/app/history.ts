@@ -1,4 +1,4 @@
-/** The match history: every match against the bot in the record of this device, and those it can get from the others. */
+/** The match history: every match in the record of this device, against the bot or ranked, and those it can get from the others. */
 import { Game } from "../../../pkg/arena_wasm.js";
 import { publicUrl } from "../../../src/base.ts";
 import {
@@ -115,7 +115,7 @@ export class History {
 
 /** Under the rules it was played by, as far as the engine knows them. `asItWas`: it still comes to the end it had. */
 export function asPlayed(capture: GameCapture): { match: Played; asItWas: boolean } {
-  const { session_id: id, seed, deckA, deckB, humanSide, policy, review, created } = capture;
+  const { session_id: id, seed, deckA, deckB, humanSide, policy, review, created, conceded } = capture;
   const all = playedSteps(capture);
   const cfg: SessionConfig = {
     seed: BigInt(seed),
@@ -129,6 +129,7 @@ export function asPlayed(capture: GameCapture): { match: Played; asItWas: boolea
     hideBotHand: true,
     policyA: policy,
     policyB: policy,
+    ranked: capture.source === "ranked",
   };
   const rules: Array<SessionConfig["boundaryDeaths"]> = [undefined, "as_recorded"];
   if (created < RULES_CHANGED) rules.reverse();
@@ -139,7 +140,7 @@ export function asPlayed(capture: GameCapture): { match: Played; asItWas: boolea
     if (found.asItWas) break;
   }
   const { boundaryDeaths, length, asItWas } = best;
-  const match = { id, cfg: { ...cfg, boundaryDeaths }, actions: all.slice(0, length), cutShort: length < all.length };
+  const match = { id, cfg: { ...cfg, boundaryDeaths }, actions: all.slice(0, length), cutShort: length < all.length, conceded };
   return { match: { ...match, review: review && withLethals(match, review) }, asItWas };
 }
 
@@ -154,7 +155,7 @@ function withLethals(match: Pick<Played, "cfg" | "actions">, review: CaptureRevi
 
 /** How much of a match the engine takes under these rules, and whether it comes out as it did. */
 function follow(
-  { seed, deckA, deckB, first, final, winner }: GameCapture,
+  { seed, deckA, deckB, first, final, winner, conceded }: GameCapture,
   actions: LogStep[],
   rules: SessionConfig["boundaryDeaths"],
 ): { length: number; asItWas: boolean } {
@@ -168,7 +169,7 @@ function follow(
         length = i + 1;
       }
     }
-    const same = game.phase() === "terminal" ? final && (game.winner() ?? null) === winner : !final;
+    const same = game.phase() === "terminal" ? final && (game.winner() ?? null) === winner : !final || conceded != null;
     return { length: actions.length, asItWas: same };
   } catch {
     return { length, asItWas: false }; // it takes no such step any more
