@@ -1795,6 +1795,9 @@ pub struct H0 {
     pub endpk: u32,
     /// Half-turns after which a still-going game is judged by the networks. Default 40.
     pub endcap: u32,
+    /// `endcap` in the first `endearly` turns of the bot (`0` = as in the others). What a line keeps or prepares
+    /// there pays back late, and the networks' word before that leans to what looks better at once.
+    pub earlycap: u32,
     /// Spec path / name printed by `spec()` (`roundbot=`).
     pub roundbot_path: Option<String>,
     /// Parsed quick bot (`rounds>`0). Not in `spec()`.
@@ -2051,6 +2054,7 @@ impl Default for H0 {
             endnodes: job::roundend::DEFAULT_ENDNODES,
             endpk: 0,
             endcap: job::roundend::DEFAULT_ENDCAP,
+            earlycap: 0,
             roundbot_path: None,
             roundbot: None,
             finbot_path: None,

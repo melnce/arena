@@ -327,6 +327,12 @@ pub(crate) fn avg_range(h: &H0) -> Option<(u32, u32)> {
     }
 }
 
+/// Half-turns of a game of the last stage that is played from `origin`: `earlycap` in the first `endearly` turns.
+fn end_cap(h: &H0, origin: &State, me: PlayerId) -> u32 {
+    let early = h.earlycap != 0 && super::roundend::end_early(h, origin, me);
+    if early { h.earlycap } else { h.endcap }.max(3)
+}
+
 /// Word after `half` half-turns (1-based). Odd: today's `score_continuation`.
 /// Even: its mirror (`−score_continuation` with the opponent as `me`).
 pub fn score_half_turn(
@@ -937,7 +943,7 @@ pub fn continuation_end_game(
         judge, db, origin, me, plan, plan_seed, world, mix_plan, adapt_ix,
     );
     let cont_seed = continuation_seed(plan_seed, world, mix_plan);
-    end_game_from(judge, quick, db, pos, me, cont_seed, deep)
+    end_game_from(judge, quick, db, origin, pos, me, cont_seed, deep)
 }
 
 /// [`continuation_end_game`] when `finbot` finishes the turn after the first draw or random result of
@@ -966,7 +972,7 @@ fn finished_end_games(
         let mut pos = pos.clone();
         pos.rng = GameRng::synced(mix_seed(seed, RSYNC_SALT));
         reset_quick(quick);
-        let (x, z, ..) = end_game_from(judge, quick, db, pos, me, seed, deep);
+        let (x, z, ..) = end_game_from(judge, quick, db, origin, pos, me, seed, deep);
         word += x.clamp(-END_Z, END_Z) / f32::from(GAMES);
         result += z / f32::from(GAMES);
     }
@@ -978,6 +984,7 @@ fn end_game_from(
     judge: &H0,
     quick: &mut H0,
     db: &CardDb,
+    origin: &State,
     mut pos: State,
     me: PlayerId,
     cont_seed: u64,
@@ -985,7 +992,7 @@ fn end_game_from(
 ) -> (f32, f32, bool, u32) {
     let race_ht = race_half_turns(judge);
     let (a, b) = avg_range(judge).unwrap_or((race_ht, race_ht));
-    let cap = judge.endcap.max(3);
+    let cap = end_cap(judge, origin, me);
     let play_to = b.max(cap);
     let (searches, scored) =
         play_half_turns(judge, quick, db, &mut pos, me, cont_seed, play_to, deep);

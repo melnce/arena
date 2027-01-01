@@ -45,7 +45,9 @@ import {
   FORMER_SERVED_STRONG_V116,
   FORMER_SERVED_MAX_V116,
   FORMER_SERVED_STRONG_V117,
+  FORMER_SERVED_STRONG_V118,
   FORMER_SERVED_MAX_V117,
+  FORMER_SERVED_MAX_V118,
   resolveStoredBotPolicy,
   STORED_SERVED_CHEAT,
   STORED_SERVED_MAX,
@@ -125,6 +127,7 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: FORMER_SERVED_STRONG_V115, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG_V116, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_STRONG_V117, fallback: fallbackTablet, want: servedStrong },
+    { stored: FORMER_SERVED_STRONG_V118, fallback: fallbackTablet, want: servedStrong },
     { stored: FORMER_SERVED_MAX, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_BESTOF, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_ROUNDS, fallback: fallbackTablet, want: servedMax },
@@ -143,6 +146,7 @@ test.describe("resolveStoredBotPolicy", () => {
     { stored: FORMER_SERVED_MAX_V115, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_V116, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_MAX_V117, fallback: fallbackTablet, want: servedMax },
+    { stored: FORMER_SERVED_MAX_V118, fallback: fallbackTablet, want: servedMax },
     { stored: FORMER_SERVED_CHEAT, fallback: fallbackDesktop, want: servedCheat },
     { stored: FORMER_SERVED_CHEAT_OCUT, fallback: fallbackDesktop, want: servedCheat },
     { stored: FORMER_SERVED_CHEAT_V107, fallback: fallbackDesktop, want: servedCheat },
@@ -583,6 +587,26 @@ test.describe("desktop: former served spec", () => {
     await page.addInitScript((spec) => {
       localStorage.setItem("svwb.botPolicy", spec);
     }, FORMER_SERVED_MAX_V117);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
+  });
+
+  test("former served Full strength (v118) → current DEFAULT_STRONG", async ({
+    page,
+  }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_STRONG_V118);
+    await boot(page);
+    await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.strong);
+    const label = await page.locator("#vsBotPolicy option:checked").textContent();
+    expect(label).toBe("Full strength");
+  });
+
+  test("former served Max (v118) → current DEFAULT_MAX", async ({ page }) => {
+    await page.addInitScript((spec) => {
+      localStorage.setItem("svwb.botPolicy", spec);
+    }, FORMER_SERVED_MAX_V118);
     await boot(page);
     await expect(page.locator("#vsBotPolicy")).toHaveValue(PC.max);
   });

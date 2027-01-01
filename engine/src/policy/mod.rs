@@ -697,6 +697,9 @@ fn h0_spec(h: &H0) -> String {
     if h.endcap != def.endcap {
         parts.push(format!("endcap={}", h.endcap));
     }
+    if h.earlycap != 0 {
+        parts.push(format!("earlycap={}", h.earlycap));
+    }
     if h.planopen {
         parts.push("planopen=1".to_string());
     }
@@ -915,6 +918,7 @@ fn h0_fields_eq(a: &H0, b: &H0) -> bool {
         && a.endnodes == b.endnodes
         && a.endpk == b.endpk
         && a.endcap == b.endcap
+        && a.earlycap == b.earlycap
         && a.planopen == b.planopen
         && a.planadapt == b.planadapt
         && a.planadapt_chance == b.planadapt_chance
@@ -1508,6 +1512,13 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
                 }
                 h.endcap = v;
             }
+            "earlycap" => {
+                let v: u32 = parse_num(val)?;
+                if !(3..=60).contains(&v) {
+                    return Err(format!("earlycap out of range '{val}'"));
+                }
+                h.earlycap = v;
+            }
             "planopen" => {
                 h.planopen = match val {
                     "0" => false,
@@ -2057,6 +2068,9 @@ fn parse_h0_params(body: &str) -> Result<H0, String> {
     }
     if h.endcap != h0::job::roundend::DEFAULT_ENDCAP {
         need_rounds_bot(&h, "endcap", h.endcap.to_string())?;
+    }
+    if h.earlycap != 0 {
+        need_rounds_bot(&h, "earlycap", h.earlycap.to_string())?;
     }
     if h.roundown != 0.0 {
         if h.rounds == 0 {
