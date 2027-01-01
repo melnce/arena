@@ -10,7 +10,7 @@ import { humanTurnsFromLog, reviewTurn, type Decision } from "../src/review-driv
 import { QUICK_REVIEW } from "../src/review-spec.ts";
 import type { LogStep, PositionLog } from "../src/types.ts";
 import { allShown, fillCorners, finger, layoutFaults, openTable, playOut, pointOn, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
-import { inRecord, openHistory, played, positions, putAway, record, server } from "./v2-records.ts";
+import { inRecord, openHistory, played, positions, putAway, record, reviewed, server } from "./v2-records.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const lines = (page: Page) => page.locator(".past");
@@ -150,6 +150,73 @@ test.describe("on a tablet", () => {
     await putAway(page, now.slice(0, 4));
     await openHistory(page, 4);
     await expect(patch).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("ranked matches are marked and counted for themselves, and one that somebody gave up says so", async ({ page }) => {
+    await page.clock.setFixedTime("2027-01-01T12:00:00.000Z");
+    const errors = await openTable(page);
+    const lost = [1, 2, 3, 4, 5].map((seed) => played(seed)).find(({ winner }) => winner === "b")!;
+    const fourth = positions(lost).turns.filter(({ seat }) => seat === "a")[3]!;
+    // In the middle of your turn.
+    const begun = { ...lost, actions: lost.actions.slice(0, fourth.from + 1) };
+    const ranked = { source: "ranked", policy: "ranked", strong: "" } as const;
+    const theyLeft = record({ ...begun, ...ranked, winner: "a", conceded: "b", created: "2026-12-31T17:04:00.000Z" }, 1);
+    const youLeft = record({ ...begun, ...ranked, conceded: "a", created: "2026-12-31T16:57:00.000Z" }, 2);
+    const toTheEnd = record({ ...lost, ...ranked, created: "2026-12-31T16:23:00.000Z" }, 3);
+    const earlier = record({ ...lost, patch: "2026-10-28", created: "2026-11-02T10:00:00.000Z" }, 4);
+    const score = page.locator(".history-head p");
+    const only = button(page, "Ranked (3)");
+
+    // There is nothing to choose between while there is only one kind.
+    await putAway(page, [reviewed(theyLeft, (turn) => ({ cost: turn === 2 ? 0.1 : 0 })), youLeft, toTheEnd, earlier]);
+    await openHistory(page, 3);
+    await expect(score).toHaveText("You won 1 of 3, 33 %");
+    await expect(only).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await putAway(page, [record({ ...lost, created: "2027-01-01T08:00:00.000Z" }, 5)]);
+    await openHistory(page, 4);
+    await expect(score).toHaveText("You won 0 % of 1, ranked 33 % of 3");
+    await expect(page.locator(".past-ending")).toHaveText(["Lost", "Wonranked", "Lostranked", "Lostranked"]);
+    await expect(lines(page).nth(0).locator(".past-facts")).toHaveText(/^09:00.*Quick$/);
+    await expect(lines(page).nth(1).locator(".past-facts")).toHaveText("18:044 turns, you firstTurn 2: -10 %");
+    await expect(lines(page).nth(2).locator(".past-facts")).toHaveText("17:574 turns, you firstNot reviewed yet");
+    await only.click();
+    await expect(lines(page)).toHaveCount(3);
+    await expect(score).toHaveText("You won 1 of 3, 33 %");
+    await page.getByRole("tab", { name: "Costly turns" }).click();
+    await expect(page.locator(".costly-when")).toHaveText(["Yesterday, 18:04, won ranked"]);
+    await page.getByRole("tab", { name: "Match history" }).click();
+    // Where there are none of them, they are not looked for.
+    await page.getByLabel("Patch").selectOption({ label: "Set 10: Deicide in Nacreheim (1)" });
+    await expect(lines(page)).toHaveCount(1);
+    await page.getByLabel("Patch").selectOption({ label: "All patches (5)" });
+    await expect(lines(page)).toHaveCount(5);
+
+    // The other side is no bot here, and that nobody's leader fell is no change of the rules.
+    for (const [n, said] of [
+      [1, "They gave up"],
+      [2, "You gave up"],
+      [3, "You lose"],
+    ] as const) {
+      await lines(page).nth(n).click();
+      await expect(button(page, "The opponent’s turn 1")).toBeVisible();
+      expect(await page.locator(".toast").textContent()).toBe(""); // at once: it would go by itself
+      await expect(button(page, "Their hand")).toBeVisible();
+      await turns(page).last().click();
+      while (await button(page, "One turn on").isEnabled()) await button(page, "One turn on").click();
+      await expect(page.locator(".dial-button")).toContainText(said);
+      await expect(page.locator(".feed")).toContainText("Opponent, turn");
+      if (n < 3) {
+        // From there on you play the bot.
+        await button(page, "Take over").click();
+        await expect(page.locator(".dial-button")).toContainText("End turn");
+        await expect(page.locator(".feed")).toContainText("Bot, turn 3");
+        await button(page, "Back to the match").click();
+      }
+      await button(page, "Match history").click();
+    }
     expect(errors).toEqual([]);
   });
 
@@ -651,7 +718,9 @@ for (const open of [true, false]) {
 test("on every screen the list keeps to its lines", async ({ page }) => {
   await openTable(page);
   const lost = { ...played(1, "s11-portal-puppet-artifact", "s11bot-portal-extinction"), winner: "b" as const, patch: "2026-10-28" };
-  await putAway(page, Array.from({ length: 70 }, (_, n) => record(n % 2 ? lost : { ...lost, final: false }, n)));
+  // With both kinds there is one more thing to choose, and a second score.
+  const some = [lost, { ...lost, final: false }, { ...lost, source: "ranked" as const }];
+  await putAway(page, Array.from({ length: 70 }, (_, n) => record(some[n % 3]!, n)));
   await openHistory(page, 0);
   await page.getByLabel("Patch").selectOption({ label: "Set 10: Deicide in Nacreheim (70)" });
   for (const [width, height] of SCREENS) {
@@ -659,6 +728,7 @@ test("on every screen the list keeps to its lines", async ({ page }) => {
     const faults = await page.evaluate(() => {
       const out: string[] = [];
       const inside = (el: Element, box: Element) => {
+        if (el.getClientRects().length === 0) return; // not on this screen
         const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
         if (a.left < b.left - 1 || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1) out.push(`${el.className || el.textContent} sticks out`);
       };

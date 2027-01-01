@@ -4,12 +4,14 @@ import { Portrait } from "./art.tsx";
 import { CraftGlyph, EvolveShape } from "./glyphs.tsx";
 import { capLabel, DamageCap } from "./states.tsx";
 
+/** Against the bot, and when a ranked match is looked through, it is always you below and the other side above. */
+const CLEAR = ["You", "Bot", "Opponent"];
+
 export function Seat({ seat, side }: { seat: SeatView; side: "top" | "bottom" }) {
   const share = Math.max(0, Math.min(1, seat.health / Math.max(1, seat.healthMax)));
   return (
     <div class="seat" data-side={side} data-craft={seat.craft} data-active={seat.active || undefined}>
-      {/* Against the bot it is always you below and the bot above. */}
-      <span class="seat-name">{seat.name !== "You" && seat.name !== "Bot" && seat.name}</span>
+      <span class="seat-name">{!CLEAR.includes(seat.name) && seat.name}</span>
       <Orb orb={seat.evolve} />
       <div
         class="leader"

@@ -3,7 +3,7 @@ import { openCostly } from "../app/replay.ts";
 import { useIntoView } from "../lib/into-view.ts";
 import { useStore } from "../lib/store.ts";
 import type { Deed, Gist } from "../model/gist.ts";
-import { clock, dayName, ENDINGS, type CostlyTurn, type DeckFace, type PastMatch } from "../model/history.ts";
+import { whenPlayed, type CostlyTurn, type DeckFace, type PastMatch } from "../model/history.ts";
 import { moveWords } from "../model/log.ts";
 import { nowAt, type Whose } from "../model/review.ts";
 import { Banner } from "./art.tsx";
@@ -25,7 +25,7 @@ export function CostlyTurns({ turns, opened }: { turns: CostlyTurn[]; opened: st
 function Turn({ turn, opened }: { turn: CostlyTurn; opened: boolean }) {
   const app = useApp();
   const { match, row, gist } = turn;
-  const { yours, bots, started, ending } = match;
+  const { yours, bots } = match;
   const intoView = useIntoView(opened);
   return (
     <li ref={intoView} class="costly" data-turn={turn.key} aria-current={opened || undefined}>
@@ -39,9 +39,7 @@ function Turn({ turn, opened }: { turn: CostlyTurn; opened: boolean }) {
             {row.after && <small> after {row.after}</small>}
           </span>
           {row.missedLethal && <MissedLethal />}
-          <small class="costly-when">
-            {dayName(started, new Date())}, {clock(started)}, {ENDINGS[ending].toLowerCase()}
-          </small>
+          <small class="costly-when">{whenPlayed(match, new Date())}</small>
         </span>
         <span>
           <Deck deck={yours} /> <small>against</small> <Deck deck={bots} />

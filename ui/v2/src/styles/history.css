@@ -70,8 +70,9 @@
   flex: 1;
   min-width: 0;
 }
-/* A switch of its own beside the three for the result. */
-.history-lethals {
+/* Switches of their own beside the three for the result. */
+.history-lethals,
+.history-ranked {
   min-height: calc(max(34px, 3.8 * var(--u)) + 6px);
   padding: 0 calc(1.9 * var(--u));
   border-radius: calc(3 * var(--u));
@@ -80,7 +81,8 @@
   white-space: nowrap;
   color: var(--bone-2);
 }
-.history-lethals[aria-pressed="true"] {
+.history-lethals[aria-pressed="true"],
+.history-ranked[aria-pressed="true"] {
   background: var(--bone);
   color: var(--stone-0);
 }
@@ -139,6 +141,14 @@
 }
 .past[data-ending="won"] .past-ending {
   color: var(--brass-bright);
+}
+.past-ending small {
+  display: block;
+  font-family: var(--text);
+  font-weight: 400;
+  font-size: var(--text-s);
+  line-height: 1;
+  color: var(--bone-2);
 }
 .past-deck {
   position: relative;

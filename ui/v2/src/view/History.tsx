@@ -1,4 +1,4 @@
-/** The match history: every match against the bot, the latest first, and beside it the turns that cost most in them. */
+/** The match history: every match, against the bot or ranked, the latest first, and beside it the turns that cost most in them. */
 import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { PATCHES } from "../../../src/patches.ts";
@@ -12,6 +12,7 @@ import {
   deckNames,
   ENDINGS,
   matching,
+  ofBothKinds,
   onPatch,
   patchesOf,
   patchName,
@@ -22,6 +23,7 @@ import {
   type DeckFace,
   type Filter,
   type PastMatch,
+  type Score,
 } from "../model/history.ts";
 import { MULLIGAN } from "../model/review.ts";
 import { Banner } from "./art.tsx";
@@ -129,11 +131,22 @@ export function HistoryPanel() {
 }
 
 function Won({ matches }: { matches: PastMatch[] }) {
-  const { won, of } = score(matches);
-  if (of === 0) return null;
+  const [bot, ranked] = [false, true].map((kind) => score(matches.filter((m) => m.ranked === kind)));
+  const percent = ({ won, of }: Score) => Math.round((100 * won) / of);
+  if (bot!.of > 0 && ranked!.of > 0) {
+    return (
+      <>
+        You won <b>{percent(bot!)} %</b>
+        <span class="history-of"> of {bot!.of}</span>, ranked <b>{percent(ranked!)} %</b>
+        <span class="history-of"> of {ranked!.of}</span>
+      </>
+    );
+  }
+  const all = score(matches);
+  if (all.of === 0) return null;
   return (
     <>
-      You won <b>{won}</b> of {of}, {Math.round((100 * won) / of)} %
+      You won <b>{all.won}</b> of {all.of}, {percent(all)} %
     </>
   );
 }
@@ -185,10 +198,11 @@ export function Filters({ matches, filter, onChange, children }: FilterProps & {
       </select>
     </label>
   );
+  const ranked = there.filter((match) => match.ranked).length;
   return (
     <div class="history-filters">
       {deck("yours", "You", "Your deck")}
-      {deck("bots", "Bot", "The bot’s deck")}
+      {ranked > 0 ? deck("bots", "Against", "Their deck") : deck("bots", "Bot", "The bot’s deck")}
       <div class="segmented segmented--small" role="radiogroup" aria-label="Result">
         {([null, "won", "lost"] as const).map((ending) => (
           <button key={ending} type="button" role="radio" aria-checked={filter.ending === ending} onClick={() => onChange({ ending })}>
@@ -196,6 +210,11 @@ export function Filters({ matches, filter, onChange, children }: FilterProps & {
           </button>
         ))}
       </div>
+      {ofBothKinds(there) && (
+        <button type="button" class="history-ranked" aria-pressed={filter.ranked} onClick={() => onChange({ ranked: !filter.ranked })}>
+          Ranked ({ranked})
+        </button>
+      )}
       {children}
     </div>
   );
@@ -224,7 +243,7 @@ export function LethalsOnly({ turns, onChange }: { turns: CostlyTurn[]; onChange
 
 function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
   const app = useApp();
-  const { key, ending, yours, bots, started, turns, youBegan, level, costly } = match;
+  const { key, ending, yours, bots, started, turns, youBegan, ranked, level, costly } = match;
   const intoView = useIntoView(opened);
   return (
     <li>
@@ -237,13 +256,16 @@ function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
         aria-current={opened || undefined}
         onClick={() => openPastMatch(app, key)}
       >
-        <b class="past-ending">{ENDINGS[ending]}</b>
+        <b class="past-ending">
+          {ENDINGS[ending]}
+          {ranked && <small>ranked</small>}
+        </b>
         <Side deck={yours} />
         <Side deck={bots} />
         <span class="past-facts">
           <b>{clock(started)}</b>
           <span>
-            {turns} {turns === 1 ? "turn" : "turns"}, {youBegan ? "you" : "the bot"} first
+            {turns} {turns === 1 ? "turn" : "turns"}, {youBegan ? "you" : ranked ? "they" : "the bot"} first
           </span>
           <span class={costly?.size ? "past-costly" : ""}>{costly ? costlyNote(costly) : level}</span>
         </span>

@@ -79,7 +79,7 @@ export type Via = { steps: HistStep[]; pace: "own" | "bot" | "watch" | "again" }
 /** Whoever looks on. The bot's moves come one at a time for them, and the chime waits until they have seen all. */
 export type Audience = { beat(): Promise<void>; caughtUp(): Promise<void> };
 
-/** A match against the bot as it was played. */
+/** A match as it was played, against the bot or ranked. */
 export type Played = {
   /** Its session in the game record. Null: it is not in there. */
   id: string | null;
@@ -87,6 +87,8 @@ export type Played = {
   actions: LogStep[];
   /** It went on, but under rules that the engine does not know any more. */
   cutShort?: boolean;
+  /** Who gave up after the last of them. */
+  conceded?: PlayerId;
   /** What is known of it from an earlier review. */
   review?: CaptureReview;
 };
@@ -119,7 +121,7 @@ export type MatchState = {
   canRedo: boolean;
   checkpoint: { turn: number; rerolls: number } | null;
   /** A match that is over and is looked through again: all of it, or one turn of it, with a move for each piece of `line`. */
-  replay: { turns: TurnSpan[]; cutShort: boolean; line: (Line & { moves: MoveSpan[] }) | null } | null;
+  replay: { turns: TurnSpan[]; cutShort: boolean; conceded?: PlayerId; line: (Line & { moves: MoveSpan[] }) | null } | null;
   /** Another line of a match that is over is on the table, to be played or to be looked at. The match waits for `backToMatch`. */
   behind: Behind | null;
   /** Bumped on every change, including ones inside the session object. */
@@ -334,7 +336,7 @@ export class Match {
   /** Against the bot of the settings, and not recorded. The match that is over waits behind it. */
   private playOn(from: Session, behind: Behind): void {
     const { bot } = this.settings.get();
-    const branch = branchOff(from, { mode: "vs-bot", policyA: bot, policyB: bot, unrecorded: true });
+    const branch = branchOff(from, { mode: "vs-bot", policyA: bot, policyB: bot, unrecorded: true, ranked: false });
     this.callBot(branch.cfg);
     this.adopt(branch, this.real, behind);
     this.swapAsPlayed(branch);
@@ -423,7 +425,7 @@ export class Match {
 
   private wayThrough(session: Session, line: Line | null): MatchState["replay"] {
     const turns = turnsOf(everyStep(session));
-    if (!line) return { turns, cutShort: !!this.replayed!.cutShort, line };
+    if (!line) return { turns, cutShort: !!this.replayed!.cutShort, conceded: this.replayed!.conceded, line };
     const { row, whose } = line;
     const turn = { seat: session.cfg.humanSide, turn: row.turn, from: row.startAt, to: turns.at(-1)!.to };
     const cutShort = session.future.length < row.steps[whose].filter((step) => !("reseed" in step)).length;

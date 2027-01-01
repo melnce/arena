@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "preact/hooks";
 import { deckById } from "../app/decks.ts";
 import { dealTurn, watchTry, type Try } from "../app/turn-trainer.ts";
 import { useStore } from "../lib/store.ts";
-import { clock, dayName, ENDINGS, matching, turnsByLoss, type Filter } from "../model/history.ts";
+import { matching, turnsByLoss, whenPlayed, type Filter } from "../model/history.ts";
 import { costText, gradeTurn, inTheMatch, scoreText, verdict } from "../model/practice.ts";
 import { reviewTable, type TurnRow, type Whose } from "../model/review.ts";
 import { useApp } from "./context.ts";
@@ -126,7 +126,7 @@ function PlayedAgain({ one }: { one: Try }) {
           Turn {before.turn} against {match.bots.name}{" "}
           <small>
             {before.after && `after ${before.after}, `}
-            {dayName(match.started, new Date())}, {clock(match.started)}, {ENDINGS[match.ending].toLowerCase()}
+            {whenPlayed(match, new Date())}
           </small>
         </h2>
       </header>

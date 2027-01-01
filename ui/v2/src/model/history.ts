@@ -1,4 +1,4 @@
-/** The match history as it is read: one line for each match against the bot, by day, how they came out, and what cost most in them. */
+/** The match history as it is read: one line for each match against the bot, or played ranked in the game itself, by day, how they came out, and what cost most in them. */
 import type { GameCapture } from "../../../src/captures.ts";
 import { actionPlayer } from "../../../src/legal.ts";
 import { LATEST, PATCHES, type Patch } from "../../../src/patches.ts";
@@ -26,6 +26,8 @@ export type PastMatch = {
   /** The number of its last turn. */
   turns: number;
   youBegan: boolean;
+  /** Played in the game itself, against another player. */
+  ranked: boolean;
   /** How strong the bot was. */
   level: string;
   /** What its review found, turn and cost. Null: it has not been reviewed. */
@@ -39,7 +41,7 @@ export type PastMatch = {
 export const keyOf = ({ game_id, session_id }: GameCapture): string => `${game_id}-${session_id}`;
 
 export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, number>, id?: string) => DeckFace): PastMatch {
-  const { humanSide: you, final, winner, review } = match;
+  const { humanSide: you, final, winner, review, source } = match;
   const yours = you === "a";
   const played = match.actions.filter((step) => !isReseedStep(step) && !("mulligan" in step)) as NeutralAction[];
   const ended = played.filter((action, i) => "end_turn" in action && i < played.length - 1).length;
@@ -53,7 +55,8 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
     bots: faceOf(yours ? match.deckB : match.deckA, yours ? match.deckBId : match.deckAId),
     turns: Math.floor(ended / 2) + 1,
     youBegan: (played[0] ? actionPlayer(played[0]) : match.first) === you,
-    level: levelOf(match),
+    ranked: source === "ranked",
+    level: source === "ranked" ? "Not reviewed yet" : levelOf(match),
     costly: review ? costlyTurns(review) : null,
     losses: review ? costlyRows(review) : [],
     unreviewed: needsReview(match),
@@ -82,17 +85,24 @@ function levelOf({ policy, strong }: GameCapture): string {
   return /,(hres|plans)=/.test(policy) ? "Max" : "Another bot";
 }
 
-/** Null: any. */
-export type Filter = { patch: Patch | null; yours: string | null; bots: string | null; ending: Ending | null };
+/** Null: any. `ranked`: only those. */
+export type Filter = { patch: Patch | null; yours: string | null; bots: string | null; ending: Ending | null; ranked: boolean };
 
 /** How the list opens. What was played with other cards is still there, but nobody has to look at it. */
-export const AT_FIRST: Filter = { patch: LATEST, yours: null, bots: null, ending: null };
+export const AT_FIRST: Filter = { patch: LATEST, yours: null, bots: null, ending: null, ranked: false };
 
-export function matching(matches: PastMatch[], { patch, yours, bots, ending }: Filter): PastMatch[] {
+export function matching(matches: PastMatch[], { patch, yours, bots, ending, ranked }: Filter): PastMatch[] {
   return onPatch(matches, patch).filter(
-    (m) => m.yours.name === (yours ?? m.yours.name) && m.bots.name === (bots ?? m.bots.name) && m.ending === (ending ?? m.ending),
+    (m) =>
+      m.yours.name === (yours ?? m.yours.name) &&
+      m.bots.name === (bots ?? m.bots.name) &&
+      m.ending === (ending ?? m.ending) &&
+      (m.ranked || !ranked),
   );
 }
+
+/** Only then is there anything to choose, and a score for each of the two. */
+export const ofBothKinds = (matches: PastMatch[]): boolean => matches.some((m) => m.ranked) && matches.some((m) => !m.ranked);
 
 export const onPatch = (matches: PastMatch[], patch: Patch | null): PastMatch[] => (patch ? matches.filter((m) => m.patch === patch) : matches);
 
@@ -105,11 +115,11 @@ export function patchName({ day, set, name }: Patch, today: Date): string {
   return set ? `Set ${set}: ${name}` : `Patch of ${date(new Date(`${day}T12:00`), today)}`;
 }
 
-/** Decks that were not played on the other patch are not looked for there. */
+/** What was not played on the other patch is not looked for there. */
 export function toPatch(matches: PastMatch[], filter: Filter, patch: Patch | null): Filter {
   const there = onPatch(matches, patch);
   const still = (whose: "yours" | "bots") => (there.some((m) => m[whose].name === filter[whose]) ? filter[whose] : null);
-  return { ...filter, patch, yours: still("yours"), bots: still("bots") };
+  return { ...filter, patch, yours: still("yours"), bots: still("bots"), ranked: filter.ranked && ofBothKinds(there) };
 }
 
 /** The decks to choose from, the most played first. */
@@ -159,6 +169,10 @@ export function dayName(day: Date, today: Date, weekday?: "long"): string {
   if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
   return date(day, today, { weekday });
 }
+
+/** "Yesterday, 18:04, won ranked" */
+export const whenPlayed = ({ started, ending, ranked }: PastMatch, today: Date): string =>
+  `${dayName(started, today)}, ${clock(started)}, ${ENDINGS[ending].toLowerCase()}${ranked ? " ranked" : ""}`;
 
 function date(day: Date, today: Date, more: Intl.DateTimeFormatOptions = {}): string {
   const year = day.getFullYear() === today.getFullYear() ? undefined : "numeric";

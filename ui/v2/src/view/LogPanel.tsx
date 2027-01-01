@@ -38,7 +38,7 @@ export function LogPanel({ session, table }: { session: Session; table: TableVie
         <h3>{seatName(session, seat)}</h3>
         <CardList title="Played" cards={session.played[seat]} />
         <CardList title="Destroyed" cards={snap!.full.players[seat].destroyed_history.map((d) => d.card)} />
-        {count > 0 && <CardList title="Burned" cards={known} count={count} none="Only the bot knows which" />}
+        {count > 0 && <CardList title="Burned" cards={known} count={count} none={`Only ${session.cfg.ranked ? "they know" : "the bot knows"} which`} />}
       </section>
     );
   };

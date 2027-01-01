@@ -100,6 +100,14 @@
   .past-facts {
     grid-row: 1;
   }
+  .past-ending small {
+    display: inline;
+    margin-left: 0.5em;
+  }
+  /* With two scores there is no room for how many matches they are of. */
+  .history-of {
+    display: none;
+  }
   .past-deck {
     min-height: 40px;
   }

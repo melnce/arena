@@ -295,6 +295,8 @@ export type SessionConfig = {
   first: First;
   /** `replay`: a match against the bot that is over. Its steps are only looked at. */
   mode: Mode | "replay";
+  /** In a replay: it was played in the game itself, and the other side was a player. */
+  ranked?: boolean;
   humanSide: PlayerId;
   hideBotHand: boolean;
   policyA: string;
