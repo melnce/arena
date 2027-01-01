@@ -645,14 +645,9 @@
    "attack": {
     "player": "a",
     "attacker_slot": 1,
-    "target": "leader"
-   }
-  },
-  {
-   "attack": {
-    "player": "a",
-    "attacker_slot": 0,
-    "target": "leader"
+    "target": {
+     "slot": 0
+    }
    }
   },
   {
@@ -671,15 +666,15 @@
    }
   },
   {
-   "end_turn": {
-    "player": "a"
+   "attack": {
+    "player": "a",
+    "attacker_slot": 0,
+    "target": "leader"
    }
   },
   {
-   "attack": {
-    "attacker_slot": 0,
-    "player": "b",
-    "target": "leader"
+   "end_turn": {
+    "player": "a"
    }
   },
   {
@@ -691,14 +686,67 @@
   },
   {
    "attack": {
-    "attacker_slot": 1,
+    "attacker_slot": 0,
     "player": "b",
     "target": "leader"
    }
   },
   {
    "attack": {
-    "attacker_slot": 2,
+    "attacker_slot": 1,
+    "player": "b",
+    "target": "leader"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 7,
+    "card": "10954120"
+   }
+  },
+  {
+   "choose": {
+    "player": "a",
+    "option": {
+     "mode": 1
+    }
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 5,
+    "card": "90051120"
+   }
+  },
+  {
+   "play": {
+    "player": "a",
+    "hand_pos": 1,
+    "card": "90051120"
+   }
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "11124110",
+    "hand_pos": 0,
+    "player": "b"
+   }
+  },
+  {
+   "attack": {
+    "attacker_slot": 0,
     "player": "b",
     "target": "leader"
    }
@@ -711,8 +759,8 @@
  "winner": "b",
  "final": true,
  "created": "2027-01-01T17:38:23.445Z",
- "updated": "2027-01-01T17:44:46.974Z",
- "finished": "2027-01-01T17:44:46.974Z",
+ "updated": "2027-01-01T17:45:33.468Z",
+ "finished": "2027-01-01T17:45:33.468Z",
  "source": "browser",
  "session_id": "1mrrhgi32a",
  "bot_meta": [
@@ -1014,6 +1062,42 @@
    "ply": 91,
    "backend": "worker",
    "ms": 1.0999999977648258,
+   "value": null
+  },
+  {
+   "ply": 88,
+   "backend": "worker",
+   "ms": 18183.199999999255,
+   "value": null
+  },
+  {
+   "ply": 89,
+   "backend": "worker",
+   "ms": 0.29999999701976776,
+   "value": null
+  },
+  {
+   "ply": 90,
+   "backend": "worker",
+   "ms": 0.6000000014901161,
+   "value": null
+  },
+  {
+   "ply": 91,
+   "backend": "worker",
+   "ms": 0.30000000074505806,
+   "value": null
+  },
+  {
+   "ply": 97,
+   "backend": "worker",
+   "ms": 1.4000000022351742,
+   "value": null
+  },
+  {
+   "ply": 98,
+   "backend": "worker",
+   "ms": 1.1000000014901161,
    "value": null
   }
  ],
