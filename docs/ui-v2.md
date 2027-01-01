@@ -192,7 +192,8 @@ until you leave the trainer (`Backlog.next`).
 
 **"Look up a hand"** takes any four cards of the deck and solves them at once, for the enemy and the turn order of the hand
 on the screen. The engine deals from a seed, so a seed is looked for that deals these four (`model/deal.ts` deals like the
-engine): a few thousand tries, half a million for four cards of which there is one each. That is a second at most.
+engine). That takes about 1,000 tries for cards with three copies and 90,000 for four of which there is one each, and
+100,000 tries take a quarter of a second.
 
 **Your habits** (`model/habits.ts`) stand beside the hand while you choose, from the eighth hand with a deck on: the cards
 that you keep too often or too rarely, and what each of them costs you per hand. What was as good as the best choice counts

@@ -1,12 +1,13 @@
 /* The mulligan trainer: the hand in the middle, all the ways to choose beside it. */
 .trainer {
-  /* As large as four beside each other and the words around them leave room for. */
-  --card-w: min(calc(26 * var(--u)), calc((100vw - 50 * var(--u)) / 4.4), 0.7715 * (100dvh - 270px));
+  --side: max(290px, calc(38 * var(--u)));
+  /* Four of them fit beside the list, with the gaps between them. */
+  --card-w: min(calc(26 * var(--u)), calc((100vw - var(--side) - 11 * var(--u)) / 4));
   --card-h: calc(var(--card-w) / 0.7715);
   position: relative;
   grid-column: 1 / -1;
   display: grid;
-  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) max(290px, calc(38 * var(--u)));
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) var(--side);
   gap: calc(1.2 * var(--u)) calc(2.4 * var(--u));
   min-height: 0;
   height: 100%;

@@ -35,7 +35,7 @@ test.describe("the solver", () => {
   const FEW: Deals = { few: 4, enough: 8, sure: 16, many: 32 };
 
   test("every way to choose is there once", () => {
-    for (const [hand, ways] of [["ant bat cat dog", 16], ["ant ant bat cat", 12], ["ant ant bat bat", 9], ["ant ant ant bat", 8]] as const) {
+    for (const [hand, ways] of [["ant bat cat dog", 16], ["ant bat ant cat", 12], ["ant bat bat ant", 9], ["ant ant bat ant", 8]] as const) {
       const all = waysOf(hand.split(" ")).map(({ swap }) => keptBy(hand.split(" "), swap));
       expect(all).toHaveLength(ways);
       expect(new Set(all).size).toBe(ways);
@@ -71,9 +71,11 @@ test.describe("the solver", () => {
     const twice = ["ant", "bat", "ant", "cat"];
     expect(round(solved(twice, null).worth)).toEqual([3, -2, -1, 1]);
     // Which of two copies goes back is as you have it.
-    const mine = solved(twice, [BACK, BACK, KEEP, KEEP]);
-    expect(round(mine.worth)).toEqual([-1, -2, 3, 1]);
-    expect(mine.ways[0]!.swap).toEqual([BACK, BACK, KEEP, KEEP]);
+    for (const [yours, worth] of [[[BACK, BACK, KEEP, KEEP], [-1, -2, 3, 1]], [[KEEP, BACK, BACK, KEEP], [3, -2, -1, 1]]] as Array<[Swap, number[]]>) {
+      const mine = solved(twice, yours);
+      expect(round(mine.worth)).toEqual(worth);
+      expect(mine.ways[0]!.swap).toEqual(yours);
+    }
     expect(solutionOf(cards, waysOf(cards), null)).toBeNull();
   });
 
@@ -88,11 +90,12 @@ test.describe("the solver", () => {
 
 test("a seed deals what the engine deals", () => {
   loadEngine();
-  for (const [mine, first] of [["wgp-sword-pirate", "a"], ["wgp-forest-combo", "b"], ["meta-rune-spell", "a"]] as const) {
-    const cards = laidOut(JSON.parse(deck(mine)) as Record<string, number>);
-    expect(cards).toHaveLength(40);
-    for (const seed of ["1", "4242", "13496289570566862765", "18446744073709551615"]) {
-      const game = makeGameFromLog(seed, deck(mine), deck("meta-abyss-aggro"), first, []);
+  for (const [mine, first, size] of [["wgp-sword-pirate", "a", 40], ["wgp-forest-combo", "b", 40], ["meta-rune-spell", "a", 35]] as const) {
+    const cards = laidOut(JSON.parse(deck(mine)) as Record<string, number>).slice(0, size);
+    const list = JSON.stringify(Object.fromEntries(cards.map((card) => [card, cards.filter((one) => one === card).length])));
+    // The second number of the third one is refused, and the engine draws once more.
+    for (const seed of ["1", "4242", "10309825", "13496289570566862765", "18446744073709551615"]) {
+      const game = makeGameFromLog(seed, list, deck("meta-abyss-aggro"), first, []);
       const hand = (JSON.parse(game.handInfo("a")) as Array<{ id: string }>).map(({ id }) => id);
       game.free();
       expect(firstFour(BigInt(seed), cards), `${mine}, ${seed}`).toEqual(hand);
@@ -132,27 +135,38 @@ const nameOf = (card: string) => OFFICIAL[card]!.name;
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const cards = (page: Page) => page.locator(".trainer .opening-card");
-/** Those of a chosen hand that go back. */
+/** Those of a chosen hand that go back, and the same for each of the four. */
 const back = (page: Page) => page.locator(".trainer div.opening-card[data-back]");
+const marked = (page: Page) => page.locator(".trainer div.opening-card").evaluateAll((all) => all.map((card) => card.matches("[data-back]")));
 const heading = (page: Page) => page.locator(".trainer-hand h3");
 const verdict = (page: Page) => page.locator(".trainer-verdict");
 const ways = (page: Page) => page.locator(".ways li");
 const go = (page: Page) => page.locator(".trainer-hand > .button--go");
+async function choose(page: Page, swap: Swap): Promise<void> {
+  for (const [i, goes] of swap.entries()) if (goes) await cards(page).nth(i).click();
+  await go(page).click();
+}
 const hands = (page: Page) => page.evaluate(() => window.__arena2!.trainer.state.get().hands.map(({ dealt, foe, ...hand }) => ({ ...hand, seed: dealt.seed.toString(), first: dealt.first, foe: foe.id })));
 const latest = async (page: Page) => (await hands(page)).at(-1)!;
 const solved = (page: Page) => page.waitForFunction(() => window.__arena2!.trainer.atRest, null, LONG);
 
-/** So many deals for each way: enough to see that the numbers are right, and no more. */
-const DEALS = 6;
+/** Enough to see that the numbers are right, and no more. */
+const DEALS: Deals = { few: 6, enough: 6, sure: 12, many: 12 };
 
-/** The start screen with these two decks, and a trainer that takes a quick look. */
+/** The start screen with these two decks, and a trainer that takes a quick look at the same hands in every run. */
 async function openStart(page: Page, first: "coin" | "a" | "b" = "b"): Promise<string[]> {
+  await page.addInitScript(() => {
+    let last = 20270101;
+    const next = () => (last = (last * 48271) % 2147483647);
+    Math.random = () => next() / 2147483647;
+    Object.assign(crypto, { getRandomValues: (all: Uint32Array) => all.map(next).forEach((n, i) => (all[i] = n)) ?? all });
+  });
   const errors = await openTable(page);
   await page.evaluate(
-    ([deckA, deckB, first, n]) => {
+    ([deckA, deckB, first, deals]) => {
       const { settings, trainer } = window.__arena2!;
       settings.change({ deckA, deckB, first });
-      trainer.effort = { deals: { few: n, enough: n, sure: n, many: n }, cores: 1 };
+      trainer.effort = { deals, cores: 1 };
     },
     [MINE.id, THEIRS.id, first, DEALS] as const,
   );
@@ -183,37 +197,39 @@ test("a hand is dealt, you choose, and then every way to choose stands there wit
   await expect(ways(page)).toHaveCount(0);
   await expect(page.locator(".card-worth")).toHaveText(["", "", "", ""]);
 
-  await cards(page).nth(0).click();
-  await cards(page).nth(2).click();
-  await button(page, "Send back 2 cards").click();
+  // The worst there is.
+  const yours = (await latest(page)).solution!.ways.at(-1)!.swap;
+  await choose(page, yours);
   await expect(verdict(page)).not.toHaveText(/…$/, LONG);
-  const yours: Swap = [BACK, KEEP, BACK, KEEP];
   const { solution } = await latest(page);
   // The engine alone says the same.
   loadEngine();
   const game = makeGameFromLog(hand.seed, deck(MINE.id), deck(hand.foe), "b", [{ mulligan: { player: "b", swap: [BACK, KEEP, KEEP, KEEP] } }]);
-  const said = (swap: Swap) =>
-    Array.from({ length: DEALS }, (_, deal) => game.roundsLookWorld(REVIEW_SPEC, JSON.stringify([{ t: "Mulligan", swap }]), reviewValueSeed(hand.seed, MULLIGAN), deal)).reduce((a, b) => a + b, 0) / DEALS;
-  const each = solution!.ways.map(({ swap }) => said(swap));
+  const all = waysOf(hand.cards);
+  for (const chosen of [null, yours]) {
+    for (let next = toPlay(hand.cards, all, chosen, DEALS); next; next = toPlay(hand.cards, all, chosen, DEALS)) {
+      for (const { swap, said } of next.ways) {
+        while (said.length < next.upTo) said.push(game.roundsLookWorld(REVIEW_SPEC, JSON.stringify([{ t: "Mulligan", swap }]), reviewValueSeed(hand.seed, MULLIGAN), said.length));
+      }
+    }
+  }
   game.free();
-  expect(Math.max(...each)).toBe(each[0]);
-  for (const [i, { loss }] of solution!.ways.entries()) expect(loss).toBeCloseTo((each[0]! - each[i]!) / 120, 6);
+  expect(solution).toEqual(solutionOf(hand.cards, all, yours));
+  expect(solution!.ways[0]!.loss).toBe(0);
 
   await expect(ways(page)).toHaveCount(waysOf(hand.cards).length);
   await expect(ways(page).locator("b")).toHaveText(solution!.ways.map(({ loss }, i) => (i === 0 ? "Best" : asLoss(loss))));
-  const mine = solution!.ways.findIndex(({ swap }) => keptBy(hand.cards, swap) === keptBy(hand.cards, yours));
+  const { loss } = ratedAs(hand.cards, solution!, yours);
   await expect(page.locator(".ways li[data-mine]")).toHaveCount(1);
-  await expect(ways(page).nth(mine)).toContainText("You");
-  if (mine > 0) await expect(verdict(page)).toHaveText(new RegExp(`^(As good as the best choice\\.|That costs ${asLoss(solution!.ways[mine]!.loss).slice(1)} win chance\\.)$`));
-  else await expect(verdict(page)).toHaveText("The best choice.");
+  await expect(page.locator(".ways li[data-mine]")).toHaveText(new RegExp(`You\\s*${asLoss(loss)}$`));
+  await expect(verdict(page)).toHaveText(`That costs ${asLoss(loss).slice(1)} win chance.`);
   await expect(page.locator(".card-worth")).toHaveText(
     solution!.worth.map((worth) => (Math.abs(worth) < 0.005 ? "Either way" : new RegExp(`^${worth > 0 ? "Keep" : "Send back"}\\s+\\+${(100 * Math.abs(worth)).toFixed(1)} %$`))),
   );
   // It is chosen now.
-  await expect(back(page)).toHaveCount(2);
   await cards(page).nth(1).click();
-  await expect(back(page)).toHaveCount(2);
-  await expect(page.locator(".trainer-sitting p")).toHaveText(/^1 hand, [01] best, \d+\.\d % lost per hand$/);
+  expect(await marked(page)).toEqual(yours);
+  await expect(page.locator(".trainer-sitting p")).toHaveText(`1 hand, 0 best, ${(100 * loss).toFixed(1)} % lost per hand`);
 
   // The next one was solved in the meantime.
   await solved(page);
@@ -221,17 +237,22 @@ test("a hand is dealt, you choose, and then every way to choose stands there wit
   const second = await latest(page);
   expect(second.seed).not.toBe(hand.seed);
   expect(second.solved).toBe(true);
-  await button(page, "Keep this hand").click();
-  await expect(page.locator(".trainer-sitting p")).toHaveText(/^2 hands, /, LONG);
+  const best = second.solution!.ways[0]!.swap;
+  await choose(page, best);
+  await expect(verdict(page)).toHaveText("The best choice.", LONG);
+  await expect(page.locator(".trainer-sitting p")).toHaveText(`2 hands, 1 best, ${(50 * loss).toFixed(1)} % lost per hand`);
   // Back to the first one, which is as it was.
   await button(page, "Hand 1").click();
-  await expect(back(page)).toHaveCount(2);
+  expect(await marked(page)).toEqual(yours);
   await expect(ways(page)).toHaveCount(waysOf(hand.cards).length);
   await button(page, "Back to the latest hand").click();
-  await expect(back(page)).toHaveCount(0);
+  expect(await marked(page)).toEqual(best);
 
+  // Nobody goes on working for it.
+  expect(page.workers()).not.toHaveLength(0);
   await button(page, "Leave the trainer").click();
   await expect(button(page, "Start match")).toBeVisible();
+  await expect.poll(() => page.workers().length).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -245,6 +266,8 @@ test("with the keyboard: a number for each card, and Enter", async ({ page }) =>
   await expect(go(page)).toHaveText("Send back 2 cards");
   // The card that was clicked has the focus, and is not marked once more.
   await page.keyboard.press("Enter");
+  await expect(back(page)).toHaveCount(2);
+  expect(await marked(page)).toEqual([BACK, KEEP, KEEP, BACK]);
   expect((await latest(page)).yours).toEqual([BACK, KEEP, KEEP, BACK]);
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await latest(page)).seed).not.toBe(seed);
@@ -284,8 +307,14 @@ test("another enemy and the other turn order, and the start screen says the same
 
   await button(page, "Practise mulligans").click();
   await against.selectOption("");
-  await expect.poll(async () => new Set((await hands(page)).map(({ foe }) => foe)).size).toBe(1);
-  await button(page, "Leave the trainer").click();
+  for (let n = 0; n < 4; n++) {
+    await button(page, "Keep this hand").click();
+    await button(page, "Next hand").click();
+  }
+  const foes = (await hands(page)).map(({ foe }) => archetypeOf(entries.find(({ id }) => id === foe)!));
+  expect(new Set(foes).size, `another one each time: ${foes.join(", ")}`).toBeGreaterThan(3);
+  await page.reload();
+  await page.waitForFunction(() => window.__arena2 != null);
   await button(page, "Practise mulligans").click();
   await expect(against).toHaveValue("");
   // An enemy that is chosen on the start screen is one again.
@@ -327,7 +356,7 @@ test("four cards of your own are solved at once, and count for nothing", async (
   expect(found).toMatchObject({ lookedUp: true, first: waiting.first, foe: waiting.foe });
   await expect(ways(page)).toHaveCount(12);
   await expect(verdict(page)).toHaveText("The best choice:");
-  expect(await cards(page).evaluateAll((all) => all.map((card) => card.matches("[data-back]")))).toEqual(found.solution!.ways[0]!.swap);
+  expect(await marked(page)).toEqual(found.solution!.ways[0]!.swap);
   await expect(page.locator(".trainer-sitting p")).toHaveText("");
   // The hand that was waiting comes again.
   await button(page, "Next hand").click();
@@ -407,7 +436,12 @@ test("from the guide to a deck, for the match it is about, but not away from one
   // Seen from the other side: that deck, going first against yours.
   await expect(page.locator(".trainer-head h2")).toHaveText(new RegExp(`^${archetypeOf(THEIRS)}`));
   await expect(heading(page)).toHaveText(new RegExp(`^You go first against ${archetypeOf(MINE)}`));
+  // So does the start screen from now on.
   await button(page, "Leave the trainer").click();
+  for (const [seat, entry] of [["a", THEIRS], ["b", MINE]] as const) {
+    await expect(page.locator(`.setup-seat[data-seat="${seat}"] .setup-deck`)).toHaveText(new RegExp(`^${archetypeOf(entry)}`));
+  }
+  await expect(page.getByRole("radio", { name: "You" })).toBeChecked();
   await startMatch(page, { deckA: MINE.id, deckB: THEIRS.id, seed: "4242", mode: "vs-bot", first: "a", policy: "first-legal" });
   await button(page, "Guide").click();
   await expect(page.locator(".guide-practice")).toBeVisible();
@@ -445,7 +479,8 @@ test("everything has its place on every screen", async ({ page }) => {
   const longest = entries.reduce((a, b) => (b.label.length > a.label.length ? b : a));
   await page.evaluate(([deckA, deckB]) => window.__arena2!.settings.change({ deckA, deckB }), [longest.id, longest.id] as const);
   const onAll = async (what: string, selector: string) => {
-    for (const [width, height] of SCREENS) {
+    // And a window that is not full size, and a phone with the bars of its browser.
+    for (const [width, height] of [...SCREENS, [960, 860], [915, 360]] as const) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(faults, selector), `${what}, ${width} × ${height}`).toEqual([]);
     }
