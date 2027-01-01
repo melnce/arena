@@ -79,33 +79,9 @@
   }
 }
 
-/* On an upright phone the name has a line of its own, and so have the ways to look at a deck. */
-@media (max-width: 600px) {
-  .deck-views {
-    order: 1;
-    flex: 1 0 100%;
-  }
-  .deck-views button {
-    flex: 1;
-  }
-  .versus {
-    order: 2;
-  }
-}
-
 /* On a phone on its side the match it is about stands beside the name, and the text needs every line. */
 @media (max-height: 520px) {
-  .deck-title {
-    min-width: 8em;
-  }
-}
-@media (max-height: 520px) and (min-width: 721px) and (max-width: 800px) {
-  .versus > span {
-    display: none;
-  }
-}
-@media (max-height: 520px), (max-width: 600px) {
-  :is([data-view="guide"], [data-view="practice"]) .deck-title p {
+  [data-view="guide"] .deck-title p {
     display: none;
   }
 }
@@ -378,13 +354,8 @@
   .setup-seed {
     order: 2;
   }
-  .dialog--hand,
-  .practice {
+  .dialog--hand {
     --card-w: min(calc(42 * var(--u)), 40vw);
-    --word-lines: 2;
-  }
-  .practice {
-    --card-w: min(calc(42 * var(--u)), 40vw, 0.38 * (100dvh - 290px - 12 * var(--u)));
   }
   .opening-cards {
     display: grid;
@@ -502,5 +473,108 @@
   }
   .table[data-opening] .crests {
     visibility: hidden;
+  }
+}
+
+/* The mulligan trainer. On a phone on its side every line counts, and the way there stands beside the start button. */
+@media (max-height: 520px) {
+  .setup-middle {
+    grid-template-columns: 1fr auto auto auto;
+    width: 96vw;
+  }
+  .setup-start {
+    white-space: nowrap;
+  }
+  .hand-picker .deck-cards {
+    max-height: calc(40 * var(--v));
+  }
+  .setup-go {
+    display: contents;
+  }
+  .trainer {
+    --card-w: min(calc((100vw - 340px) / 4), 0.7715 * (100dvh - 214px));
+    gap: 6px 10px;
+  }
+  .trainer-hand {
+    gap: 5px;
+  }
+  .card-worth {
+    margin-top: 1px;
+  }
+  .trainer-hand .button--large {
+    min-height: 38px;
+  }
+  .trainer-head .versus {
+    order: 0;
+    flex: none;
+  }
+  .trainer-head .versus select {
+    width: 24vw;
+  }
+  .trainer-head .versus > span,
+  .trainer-head .versus label > span {
+    display: none;
+  }
+}
+/* Upright the choices stand below the hand, and all of it scrolls. */
+@media (max-aspect-ratio: 1/1) {
+  .trainer {
+    --card-w: calc((100vw - 48px) / 4);
+    grid: auto-flow max-content / minmax(0, 1fr);
+    align-content: start;
+    gap: 14px;
+    padding: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .trainer-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .trainer .opening-cards {
+    display: flex;
+    gap: 8px;
+  }
+  .trainer-side {
+    grid-area: auto;
+    overflow: visible;
+    padding: 12px;
+  }
+  .trainer > .reader {
+    position: fixed;
+    inset: auto 10px 10px;
+    width: auto;
+    max-height: 60dvh;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  .card-worth {
+    min-height: 2lh;
+  }
+  .card-worth b {
+    display: block;
+  }
+}
+@media (max-width: 600px) {
+  .hand-picker .deck-cards {
+    --columns: 4;
+  }
+  .picked > * {
+    width: 18vw;
+  }
+  .trainer-head .versus {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .trainer-head .versus label {
+    flex: 1;
+  }
+  .trainer-head .versus select {
+    flex: 1;
+  }
+  .trainer-head .versus > span,
+  .trainer-head .versus label > span {
+    display: none;
   }
 }

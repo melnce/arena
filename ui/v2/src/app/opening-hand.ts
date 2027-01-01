@@ -12,7 +12,7 @@ import {
 import { REVIEW_SPEC } from "../../../src/review-spec.ts";
 import { mean, standardError, turnCost } from "../../../src/review-values.ts";
 import type { FullState, NeutralAction, PlayerId, SessionConfig } from "../../../src/types.ts";
-import { KEEP_ALL, keptBy } from "../model/opening.ts";
+import { KEEP_ALL } from "../model/opening.ts";
 import { MULLIGAN, type Swap } from "../model/review.ts";
 
 /** Deals are added until the cost is known this well (in the bot's points: 1.2 are 1 % win chance). */
@@ -66,8 +66,6 @@ export class DealtHand {
   private readonly seed: string;
   private readonly spec: string;
   private readonly deals: number;
-  /** By the cards that a choice keeps: what was said of it, deal by deal, in points. */
-  private readonly said = new Map<string, number[]>();
 
   /** `mayHoldUp`: if there are no workers, it may think on the thread of the page. */
   static async open(dealt: Dealt, { cores, deals = 600, spec = REVIEW_SPEC }: Effort, mayHoldUp: () => boolean): Promise<DealtHand> {
@@ -103,31 +101,29 @@ export class DealtHand {
     return swapOf(action);
   }
 
-  /**
-   * What `yours` costs against `bots`, in win chance; null as soon as nobody wants to know any more. Both are played on in
-   * the same deals to your eighth turn and valued on the way, as the bot does itself before it swaps (`mulldeals` in
-   * `docs/engine-api.md`): by then it shows what a card in the opening hand was worth.
-   */
-  async cost(yours: Swap, bots: Swap, wanted = () => true): Promise<number | null> {
-    const both = [yours, bots].map((swap) => ({ plan: JSON.stringify([{ t: "Mulligan", swap }]), said: this.saidOf(swap) }));
-    for (let n = BATCH; ; n += BATCH) {
-      // Of the bot's own choice many deals are known when it is not the first one that is held against it.
-      const behind = both.filter(({ said }) => said.length < n);
-      const batch = Array.from({ length: BATCH }, (_, i) => n - BATCH + i);
-      if (behind.length > 0) {
-        const plans = behind.map(({ plan }) => plan);
-        for (const deal of await this.look(plans, batch)) deal.forEach((value, i) => behind[i]!.said.push(value));
-      }
-      if (!wanted()) return null;
-      const [his, its] = both.map(({ said }) => said.slice(0, n)) as [number[], number[]];
-      if (n >= this.deals || standardError(his.map((v, i) => v - its[i]!)) <= ENOUGH) return turnCost(mean(its), mean(his));
-    }
+  /** What the networks say of each of these choices in each of these deals. All are played on in the same ones. */
+  async say(swaps: Swap[], deals: number[]): Promise<number[][]> {
+    return this.look(
+      swaps.map((swap) => JSON.stringify([{ t: "Mulligan", swap }])),
+      deals,
+    );
   }
 
-  private saidOf(swap: Swap): number[] {
-    const kept = keptBy(this.cards, swap);
-    if (!this.said.has(kept)) this.said.set(kept, []);
-    return this.said.get(kept)!;
+  /**
+   * What `yours` costs against `bots`, in win chance. Both are played on in the same deals to your eighth turn and valued
+   * on the way, as the bot does itself before it swaps (`mulldeals` in `docs/engine-api.md`): by then it shows what a card
+   * in the opening hand was worth.
+   */
+  async cost(yours: Swap, bots: Swap): Promise<number> {
+    const [his, its]: [number[], number[]] = [[], []];
+    do {
+      const batch = Array.from({ length: BATCH }, (_, i) => his.length + i);
+      for (const [a, b] of await this.say([yours, bots], batch)) {
+        his.push(a!);
+        its.push(b!);
+      }
+    } while (his.length < this.deals && standardError(his.map((v, i) => v - its[i]!)) > ENOUGH);
+    return turnCost(mean(its), mean(his));
   }
 
   free(): void {

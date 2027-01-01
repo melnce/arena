@@ -1,7 +1,6 @@
 /** What every component can reach: the match, the settings, and what is open on screen. */
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
-import type { Adviser } from "../app/adviser.ts";
 import type { Backlog } from "../app/backlog.ts";
 import type { Deck } from "../app/decks.ts";
 import type { Guides } from "../app/guides.ts";
@@ -11,6 +10,7 @@ import type { Matchups } from "../app/matchups.ts";
 import type { Playback } from "../app/playback.ts";
 import type { Review } from "../app/review.ts";
 import type { SettingsStore } from "../app/settings.ts";
+import type { Trainer } from "../app/trainer.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import type { Focus } from "../model/reader.ts";
 import type { Versus } from "./Guide.tsx";
@@ -40,7 +40,7 @@ export type App = {
   stage: Stage;
   settings: SettingsStore;
   review: Review;
-  adviser: Adviser;
+  trainer: Trainer;
   backlog: Backlog;
   history: History;
   matchups: Matchups;

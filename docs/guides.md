@@ -12,7 +12,7 @@ player wrote.
 
 In `ui/public/guides`: one with the words for each archetype, and `numbers.json` with the numbers of all. Which guides
 there are goes into `decks/manifest.json` when the site is built (`tools/gen-ui-catalog.mjs`). A deck without a guide shows
-its cards, and its opening hands to practise with.
+its cards and nothing more.
 
 **`vania-abyss.md`** has the words:
 
@@ -58,9 +58,8 @@ entry. "Trade" and "Go for the leader" also come from there. "Be quick" and "Tak
 short games and the long ones are 10 % apart (`Pace` in `ui/v2/src/view/Guide.tsx`).
 
 "Keep" starts at 80 of 100 hands and "Send back" at 20 (`openingHand` in `ui/v2/src/model/guide.ts`). All in between stands
-under "Depends on the other three". A count is no advice for a single hand: the bot looks at all four cards together, and in
-the match "Ask the bot" does that for the hand that is there. "Mulligan" in the deck viewer is the place to practise it
-(`docs/ui-v2.md`).
+under "Depends on the other three". A count is no advice for a single hand: the bot looks at all four cards together. "Practise
+these hands" leads to the mulligan trainer, which does the same hand by hand (`docs/ui-v2.md`).
 
 A list without numbers of its own takes the opening hand of the list that is most like it, if they share three cards of
 four.
@@ -87,7 +86,7 @@ of a card still stands in the words where it says something: "With her early the
 
 **What it is worth to follow it.** On 429 new hands of Vania Abyss, played on in deals of their own, keeping every card that
 stands at 50 or more costs 0.5 % win chance against what the bot does with the hand. The numbers until the end of 2026 cost
-0.9 %. With the pairs it is 0.3 %, but nobody adds that up in the time for a mulligan: that is what "Ask the bot" is for.
+0.9 %. With the pairs it is 0.3 %, but nobody adds that up in the time for a mulligan. It takes practice.
 
 **The pairs** come from the same regression. A pair counts for every list that has both cards. Only those are shown that are
 worth 1.2 % win chance or more and two standard errors, and that change what happens to the weaker card. Found in one half of

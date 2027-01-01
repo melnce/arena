@@ -2,7 +2,7 @@
 import { useEffect } from "preact/hooks";
 import { lookupText } from "../../../src/catalog.ts";
 import type { Deck } from "../app/decks.ts";
-import { guided } from "../app/guides.ts";
+import { practise } from "../app/trainer.ts";
 import { useStore } from "../lib/store.ts";
 import {
   atLeader,
@@ -21,6 +21,7 @@ import {
 import { archetypeOf, winRate } from "../model/matchups.ts";
 import { CardImage } from "./art.tsx";
 import { useApp } from "./context.ts";
+import { FoeChoice } from "./FoeChoice.tsx";
 import { WinRate } from "./Matchups.tsx";
 
 /** The match it is read for. `foe`: the archetype on the other side, if it is about one. */
@@ -28,8 +29,6 @@ export type Versus = { foe: string | null; first: boolean };
 
 /** "Going first against Tempo Forest" */
 export function VersusChoice({ foe, first, onChange }: Versus & { onChange(versus: Versus): void }) {
-  const all = guided();
-  const crafts = [...new Set(all.map(({ craft }) => craft))].sort();
   return (
     <div class="versus">
       <span>Going</span>
@@ -40,27 +39,16 @@ export function VersusChoice({ foe, first, onChange }: Versus & { onChange(versu
           </button>
         ))}
       </div>
-      <label>
-        <span>against</span>
-        <select value={foe ?? ""} onChange={(e) => onChange({ foe: e.currentTarget.value || null, first })}>
-          <option value="">any deck</option>
-          {crafts.map((craft) => (
-            <optgroup key={craft} label={craft.charAt(0).toUpperCase() + craft.slice(1)}>
-              {all
-                .filter((one) => one.craft === craft)
-                .map(({ name }) => (
-                  <option key={name}>{name}</option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
+      <FoeChoice foe={foe} onChange={(other) => onChange({ foe: other, first })} />
     </div>
   );
 }
 
-export function GuideView({ deck, foe, first, onPractise }: Versus & { deck: Deck; onPractise(): void }) {
-  const { guides, matchups } = useApp();
+export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
+  const app = useApp();
+  const { guides, matchups, shown } = app;
+  // A match on the table would be gone.
+  const free = useStore(shown, (s) => !s.session);
   const name = archetypeOf(deck.name);
   const { pages, numbers } = useStore(guides.state, (s) => s);
   const table = useStore(matchups.state, (s) => s.table);
@@ -111,9 +99,11 @@ export function GuideView({ deck, foe, first, onPractise }: Versus & { deck: Dec
           )}
           <p class="guide-practice">
             What counts is how the four go together.
-            <button type="button" class="button" onClick={onPractise}>
-              Practise with the bot
-            </button>
+            {free && (
+              <button type="button" class="button" onClick={() => practise(app, { deck, foe, first })}>
+                Practise these hands
+              </button>
+            )}
           </p>
           {foe && <h4 class="guide-usual">Against most decks</h4>}
           <Words of={parts["Opening hand"]} />

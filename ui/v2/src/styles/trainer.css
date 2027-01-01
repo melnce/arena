@@ -1,0 +1,242 @@
+/* The mulligan trainer: the hand in the middle, all the ways to choose beside it. */
+.trainer {
+  /* As large as four beside each other and the words around them leave room for. */
+  --card-w: min(calc(26 * var(--u)), calc((100vw - 50 * var(--u)) / 4.4), 0.7715 * (100dvh - 270px));
+  --card-h: calc(var(--card-w) / 0.7715);
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) max(290px, calc(38 * var(--u)));
+  gap: calc(1.2 * var(--u)) calc(2.4 * var(--u));
+  min-height: 0;
+  height: 100%;
+  padding: calc(1.4 * var(--u));
+}
+.trainer-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+}
+.trainer-head h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: var(--text-xl);
+  line-height: 1.3;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.6);
+}
+
+.trainer-hand {
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: calc(1.4 * var(--u));
+  min-height: 0;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.7);
+}
+.trainer-hand h3 {
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(1.25 * var(--text-l));
+  line-height: 1;
+}
+.trainer-verdict {
+  font-size: var(--text-l);
+  font-weight: 700;
+  color: var(--bone-2);
+}
+.trainer-verdict[data-waiting] {
+  animation: breathe 1.8s ease-in-out infinite;
+}
+div.opening-card {
+  cursor: help;
+}
+/* What a card does stands where the choices are, for as long as you point at it. */
+.trainer > .reader {
+  grid-area: 2 / 2 / span 2;
+  z-index: 1;
+  width: 100%;
+  max-height: 100%;
+  align-self: start;
+  background: var(--stone-1);
+}
+.card-worth {
+  display: block;
+  min-height: 1lh;
+  margin-top: 0.5em;
+  text-align: center;
+  font-weight: 700;
+  color: var(--bone-2);
+}
+.card-worth b {
+  white-space: nowrap;
+}
+.card-worth[data-keep="true"] {
+  color: var(--up);
+}
+.card-worth[data-keep="false"] {
+  color: var(--down);
+}
+
+/* What a choice is worth: as good as the best, nearly so, a mistake, a big one. */
+[data-grade] {
+  --grade: #57c98a;
+}
+[data-grade="fine"] {
+  --grade: #d6cf5f;
+}
+[data-grade="off"] {
+  --grade: #ef9a45;
+}
+[data-grade="bad"] {
+  --grade: #e2554c;
+}
+.trainer-verdict[data-grade] {
+  color: var(--grade);
+}
+
+.trainer-side {
+  grid-area: 2 / 2 / span 2;
+  display: grid;
+  align-content: start;
+  gap: calc(1 * var(--u));
+  min-height: 0;
+  padding: calc(1.6 * var(--u));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border-radius: calc(1.2 * var(--u));
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.trainer-side h3 {
+  font-size: var(--text-m);
+}
+.trainer-side h3 small,
+.trainer-hint {
+  display: block;
+  font-weight: 500;
+  font-size: var(--text-s);
+  color: var(--bone-3);
+}
+.ways,
+.habits {
+  display: grid;
+  gap: 3px;
+}
+.ways li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0.7em 3px 3px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent 30%, color-mix(in srgb, var(--grade) 24%, transparent));
+}
+.ways li[data-mine] {
+  box-shadow: 0 0 0 2px var(--bone);
+}
+.way-card {
+  position: relative;
+  flex: none;
+  width: max(26px, calc(3.6 * var(--u)));
+  aspect-ratio: 1;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.way-card[data-back] {
+  opacity: 0.22;
+  filter: saturate(0.2);
+}
+.way-mine {
+  flex: 1;
+  text-align: right;
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+.ways b {
+  min-width: 4.4em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.habits li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 3px 0;
+  cursor: help;
+}
+.habits li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.habits small {
+  display: block;
+  color: var(--bone-2);
+}
+.habits i {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--down);
+}
+
+/* The hands so far, the latest one last. */
+.trainer-sitting {
+  display: flex;
+  align-items: center;
+  gap: calc(1.6 * var(--u));
+  min-height: 30px;
+  color: var(--bone-2);
+}
+.trainer-sitting p {
+  flex: none;
+}
+.trainer-past {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 4px;
+  max-height: 30px;
+  overflow: hidden;
+}
+.trainer-past button {
+  width: 26px;
+  height: 26px;
+  border: 7px solid transparent;
+  border-radius: 10px;
+  background: var(--grade, var(--stone-4)) padding-box;
+}
+.trainer-past button[aria-current] {
+  border-color: rgb(244 237 221 / 0.35);
+}
+
+.setup-go {
+  display: grid;
+  justify-items: center;
+  gap: calc(1 * var(--u));
+}
+
+.hand-picker .picked {
+  display: flex;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+}
+.picked > * {
+  width: calc(11 * var(--u));
+  aspect-ratio: 530 / 687;
+}
+.picked-none {
+  border: 2px dashed var(--stone-4);
+  border-radius: calc(1 * var(--u));
+}
+.hand-picker .deck-card:disabled {
+  opacity: 0.35;
+}
+.hand-picker .deck-cards {
+  --columns: 8;
+  width: 100%;
+  max-height: calc(48 * var(--v));
+}

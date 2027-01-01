@@ -1,4 +1,4 @@
-/** A deck: all its cards, the cheapest first, and beside them what one of them does. Or the guide to it, or its opening hands to practise with. */
+/** A deck: all its cards, the cheapest first, and beside them what one of them does. Or the guide to it. */
 import { useMemo, useState } from "preact/hooks";
 import { getCatalog, lookupText } from "../../../src/catalog.ts";
 import { formatCardTooltip } from "../../../src/tooltip.ts";
@@ -12,7 +12,6 @@ import { Banner, CardImage } from "./art.tsx";
 import { NOTHING_READ, useApp, type App } from "./context.ts";
 import { CraftGlyph, Icon } from "./glyphs.tsx";
 import { GuideView, VersusChoice, type Versus } from "./Guide.tsx";
-import { Practice } from "./Practice.tsx";
 
 type Props = {
   deck: Deck;
@@ -42,23 +41,15 @@ export function DeckPanel() {
   return shown && <DeckViewer {...shown} onClose={() => screen.set({ panel: null, ...NOTHING_READ })} />;
 }
 
-const VIEWS = { cards: "Cards", guide: "Guide", practice: "Mulligan" } as const;
-type View = keyof typeof VIEWS;
+const VIEWS = { cards: "Cards", guide: "Guide" } as const;
 
 export function DeckViewer({ deck, versus: match, onClose, onChoose }: Props) {
   const { settings, screen } = useApp();
   const { cards, size, kinds, curve } = useMemo(() => deckFacts(deck.cards), [deck]);
-  const views: View[] = hasGuide(archetypeOf(deck.name)) ? ["cards", "guide", "practice"] : ["cards", "practice"];
+  const both = hasGuide(archetypeOf(deck.name));
   const wanted = useStore(settings, (s) => s.deckView);
-  // Not kept for the next deck: the bot begins to think as soon as there is a hand.
-  const [practising, practise] = useState(false);
-  const view = practising ? "practice" : views.includes(wanted) ? wanted : "cards";
+  const view = both ? wanted : "cards";
   const [versus, setVersus] = useState(match ?? { foe: null, first: true });
-  const show = (one: View) => {
-    screen.set(NOTHING_READ);
-    practise(one === "practice");
-    if (one !== "practice") settings.change({ deckView: one });
-  };
   return (
     <div class="dialog dialog--deck" role="dialog" aria-label={deck.name} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="dialog-body deck" data-craft={deck.craft} data-view={view}>
@@ -70,14 +61,25 @@ export function DeckViewer({ deck, versus: match, onClose, onChoose }: Props) {
               {size} cards: {kinds.join(", ")}
             </p>
           </div>
-          {view === "cards" ? <Curve curve={curve} /> : <VersusChoice {...versus} onChange={setVersus} />}
-          <div class="segmented segmented--small deck-views" role="radiogroup" aria-label="Show">
-            {views.map((one) => (
-              <button key={one} type="button" role="radio" aria-checked={one === view} onClick={() => show(one)}>
-                {VIEWS[one]}
-              </button>
-            ))}
-          </div>
+          {view === "guide" ? <VersusChoice {...versus} onChange={setVersus} /> : <Curve curve={curve} />}
+          {both && (
+            <div class="segmented segmented--small deck-views" role="radiogroup" aria-label="Show">
+              {(["cards", "guide"] as const).map((one) => (
+                <button
+                  key={one}
+                  type="button"
+                  role="radio"
+                  aria-checked={one === view}
+                  onClick={() => {
+                    screen.set(NOTHING_READ);
+                    settings.change({ deckView: one });
+                  }}
+                >
+                  {VIEWS[one]}
+                </button>
+              ))}
+            </div>
+          )}
           {onChoose && (
             <button type="button" class="button button--go" onClick={onChoose}>
               Choose
@@ -87,9 +89,7 @@ export function DeckViewer({ deck, versus: match, onClose, onChoose }: Props) {
             <Icon name="close" />
           </button>
         </header>
-        {view === "cards" && <Cards cards={cards} />}
-        {view === "guide" && <GuideView deck={deck} {...versus} onPractise={() => show("practice")} />}
-        {view === "practice" && <Practice deck={deck} {...versus} />}
+        {view === "guide" ? <GuideView deck={deck} {...versus} /> : <Cards cards={cards} />}
       </div>
     </div>
   );

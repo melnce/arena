@@ -114,7 +114,7 @@ test.describe("history", () => {
     await openTable(page);
     await startMatch(page, { ...SWORD_FOREST, mode: "vs-bot", first: "b" });
     // Before your opening hand there is only the bot's.
-    await expect(page.locator(".dialog--hand .dialog-actions button")).toHaveText(["Keep this hand", "Ask the bot"]);
+    await expect(page.locator(".dialog--hand .dialog-actions button")).toHaveText(["Keep this hand"]);
     await button(page, "Keep this hand").click();
     await page.waitForFunction(() => window.__arena2!.match.humanMayAct && window.__arena2!.full()!.turn === 1);
     await button(page, "Undo").click();

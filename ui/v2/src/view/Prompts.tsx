@@ -1,5 +1,4 @@
 /** Everything that asks the player for a decision: ribbon, choice dialog, opening hand. */
-import { useEffect, useMemo } from "preact/hooks";
 import { hasGuide } from "../app/guides.ts";
 import { useStore } from "../lib/store.ts";
 import { archetypeOf } from "../model/matchups.ts";
@@ -10,7 +9,7 @@ import { CardImage } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { lookAtSide } from "./DeckViewer.tsx";
 import { CardFace } from "./Hand.tsx";
-import { BotsWord, chosenText, FourCards, useWord } from "./Opening.tsx";
+import { chosenText, FourCards } from "./Opening.tsx";
 
 export function PromptRibbon({ prompt, side }: { prompt: Prompt; side: "top" | "bottom" }) {
   const { match, shown } = useApp();
@@ -73,42 +72,24 @@ export function Choice({ dialog }: { dialog: ChoiceDialog }) {
 
 export function OpeningHand({ mulligan }: { mulligan: NonNullable<TableView["mulligan"]> }) {
   const app = useApp();
-  const { match, shown, settings, adviser } = app;
-  const { session, decks } = useStore(shown, (s) => s);
+  const { match, shown, settings } = app;
   const canUndo = useStore(shown, (s) => s.canUndo && !s.behind);
+  const decks = useStore(shown, (s) => s.decks);
   const { seat, hand, goesFirst, name } = mulligan;
-  const dealt = useMemo(() => ({ ...session!.cfg, seat }), [session, seat]);
   const swap = hand.map((card) => card.marked) as Swap;
-  const word = useWord(
-    dealt,
-    hand.map(({ card }) => card),
-    swap,
-  );
-  // Another hand is on the table, or this one is chosen.
-  useEffect(() => () => adviser.close(), [dealt]);
   return (
     <div class="dialog dialog--hand" role="dialog" aria-label="Opening hand">
       <div class="dialog-body">
         <h2>{name === "You" ? `You go ${goesFirst ? "first" : "second"}` : `${name} goes ${goesFirst ? "first" : "second"}`}</h2>
-        <BotsWord word={word} />
+        <p>Tap the cards you want to send back.</p>
         <FourCards
           cards={hand.map((card) => ({ key: card.uid, picture: <CardFace card={card} />, read: { "data-ref": card.ref } }))}
           swap={swap}
-          marked={word && word.marked}
           onToggle={(i) => match.toggleSwap(i)}
         />
         <div class="dialog-actions">
           <button type="button" class="button button--go button--large" onClick={() => match.confirmMulligan()}>
             {chosenText(swap)}
-          </button>
-          <button
-            type="button"
-            class="button"
-            title="What it would send back, and what your choice costs"
-            disabled={word !== null && !word.failed}
-            onClick={() => void adviser.ask(dealt)}
-          >
-            Ask the bot
           </button>
           {decks && hasGuide(archetypeOf(decks[seat].name)) && (
             <button

@@ -258,7 +258,7 @@ test("what to keep: how often the bot does, the best card first, by turn order",
   expect(await labels(page, "Better together")).toEqual([names(0, 4).join(" + "), names(1, 5).join(" + ")]);
   expect(await labels(page, "One of the two is enough")).toEqual([names(2, 3).join(" or ")]);
   await expect(page.locator(".guide-hand small")).toHaveCount(0);
-  await expect(section(page, "Opening hand").getByRole("button", { name: "Practise with the bot" })).toBeVisible();
+  await expect(section(page, "Opening hand").getByRole("button", { name: "Practise these hands" })).toBeVisible();
   await expect(page.locator(".guide-usual")).toHaveCount(0);
   // Who is evolved, and what this deck deals.
   expect(await labels(page, EVOLVED)).toEqual([`${nameOf(CARDS[0]!)}: 50`, `${nameOf(CARDS[1]!)}: 30`, `${nameOf(BROUGHT)}: 20`]);
@@ -340,14 +340,14 @@ test("in a match it is about that match, from either side", async ({ page }) => 
   await expect(page.locator(".opening-card")).toHaveCount(4);
 });
 
-test("a deck without a guide has none", async ({ page }) => {
+test("a deck without a guide has its cards and no more", async ({ page }) => {
   const without = MENU.find((entry) => !slugs.includes(slugOf(archetypeOf(entry))))!;
   await openGuide(page);
   await page.keyboard.press("Escape");
   await page.evaluate(([deckA, deckB]) => window.__arena2!.settings.change({ deckA, deckB }), [without.id, MINE.id] as const);
   await page.getByRole("button", { name: "You: see the cards" }).click();
   await expect(page.locator(".deck-card").first()).toBeVisible();
-  await expect(radio(page, "Guide")).toHaveCount(0);
+  await expect(page.locator(".deck-views")).toHaveCount(0);
   await page.keyboard.press("Escape");
   // Nor is it one that another is played against.
   await page.getByRole("button", { name: "Bot: see the cards" }).click();

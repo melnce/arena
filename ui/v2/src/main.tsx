@@ -5,7 +5,6 @@ import { loadCatalog } from "../../src/catalog.ts";
 import { loadEngine } from "../../src/engine.ts";
 import { readShareParams } from "../../src/share.ts";
 import { installAudioUnlock } from "../../src/sound.ts";
-import { Adviser } from "./app/adviser.ts";
 import { Backlog } from "./app/backlog.ts";
 import { allDecks, deckById, ensureDeck, loadDecks } from "./app/decks.ts";
 import { exposeDebug } from "./app/debug.ts";
@@ -17,6 +16,7 @@ import { Playback } from "./app/playback.ts";
 import { openPastMatch, showLine } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
+import { Trainer } from "./app/trainer.ts";
 import { tellOfUpdate } from "./app/update.ts";
 import { bindHotkeys } from "./input/hotkeys.ts";
 import { bindPointer } from "./input/pointer.ts";
@@ -51,7 +51,7 @@ async function boot(root: HTMLElement): Promise<void> {
     stage,
     settings,
     review,
-    adviser: new Adviser(review),
+    trainer: new Trainer(),
     history: new History(),
     matchups: new Matchups(),
     guides: new Guides(),
