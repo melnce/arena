@@ -1,0 +1,207 @@
+{
+ "v": 1,
+ "game_id": "18129570056437433727-3bfaa67e",
+ "seed": "18129570056437433727",
+ "deckA": {
+  "10652310": 1,
+  "10752110": 1,
+  "10753310": 3,
+  "10754110": 3,
+  "10754120": 3,
+  "10851120": 3,
+  "10854110": 2,
+  "10953110": 1,
+  "10954120": 3,
+  "11002110": 3,
+  "11054120": 3,
+  "11151110": 1,
+  "11151310": 2,
+  "11153110": 3,
+  "11153310": 2,
+  "11154110": 3,
+  "11154120": 3
+ },
+ "deckB": {
+  "10031310": 3,
+  "10831310": 3,
+  "10832110": 3,
+  "10832310": 3,
+  "10833110": 3,
+  "10833310": 3,
+  "10834110": 3,
+  "10834120": 2,
+  "10934120": 3,
+  "11131310": 2,
+  "11132120": 3,
+  "11133310": 3,
+  "11134110": 3,
+  "11134120": 3
+ },
+ "deckAId": "s11bot-abyss-vania",
+ "deckBId": "s11-rune-spell",
+ "patch": "2026-12-24",
+ "first": "a",
+ "actions": [
+  {
+   "reseed": "6"
+  },
+  {
+   "mulligan": {
+    "player": "a",
+    "swap": [
+     true,
+     true,
+     false,
+     false
+    ]
+   }
+  },
+  {
+   "reseed": "13"
+  },
+  {
+   "mulligan": {
+    "player": "b",
+    "swap": [
+     false,
+     false,
+     false,
+     false
+    ]
+   }
+  },
+  {
+   "reseed": "120"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "play": {
+    "card": "10031310",
+    "hand_pos": 4,
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "91"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "11"
+  },
+  {
+   "end_turn": {
+    "player": "a"
+   }
+  },
+  {
+   "bonus_pp": {
+    "player": "b"
+   }
+  },
+  {
+   "play": {
+    "card": "10833110",
+    "hand_pos": 5,
+    "player": "b"
+   }
+  },
+  {
+   "reseed": "11"
+  },
+  {
+   "end_turn": {
+    "player": "b"
+   }
+  }
+ ],
+ "policy": "ranked",
+ "strong": "",
+ "engine": "3b22b3e57f5b8cb73499d1091ae7badd06ff3a83",
+ "humanSide": "a",
+ "winner": "b",
+ "final": true,
+ "conceded": "a",
+ "created": "2027-01-01T03:32:32.000Z",
+ "updated": "2027-01-01T16:07:38.000Z",
+ "finished": "2027-01-01T03:33:47.000Z",
+ "source": "ranked",
+ "session_id": "rk01010432",
+ "bot_meta": [],
+ "device": {
+  "cores": 0,
+  "standalone": false,
+  "ua": "ranked match, read from a recording of the game"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,mulldeals=256,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1,planopen=1,earlycap=7",
+  "created": "2027-01-01T16:14:43.576Z",
+  "total": 2,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": -0.0034872815556203918,
+   "human": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "bot": [
+    false,
+    true,
+    false,
+    false
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 5,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [],
+    "bot": [],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": []
+   },
+   {
+    "turn": 2,
+    "at": 10,
+    "after": null,
+    "cost": 0.04837280700964732,
+    "error": 0.013699170098644119,
+    "deals": 64,
+    "missed_lethal": false,
+    "human": [],
+    "bot": [
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": [
+     "Hellhound's Snow Day: Play"
+    ]
+   }
+  ]
+ }
+}
