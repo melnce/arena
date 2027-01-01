@@ -857,6 +857,7 @@ streams and output as before). `H0` is a determinized search bot:
 | `planvarof` | 1 | how many top plans seed each `planvar` generation |
 | `planvarp` | 24 | how many new lines go on to rounds each generation |
 | `planvarin` | 12 | look-mean window behind the parent for a `planvar` line |
+| `planopen` | 0 | `1` = beside every line with a draw or another result of chance, and something left to decide after it, the same line that stops right there. In the games of the race and of the last stage the quick bot finishes such a turn with the cards that it then holds; at the table the bot thinks again after the draw, with the rest of the line as one of its candidates. Without it a line is judged by a rest that was planned for other cards. These lines have places of their own, beside those of `planvarp` and `roundp`. Needs `plans>0` and `roundbot=` |
 
 `plans>0`: one search on the live turn (`keep_plans` keeps each world's own-turn PV). Distinct lines whose first action is within `planin` of the search pick are compared in `planw` freshly dealt worlds (root seed `mix_seed(plan_seed, world+1)`, deal seed `mix_seed(plan_seed, 0x2000)`). After every 4 worlds a plan drops when its paired mean lag exceeds `1.5 × (sd+1)/√n`. The look picks the best mean; the carried plan stays if it is within 1 of the best. While `rounds>0` the look instead drops only when the lag exceeds `roundin + 1.5 × (sd+1)/√n`, so the rounds stage can still put a trailing plan in front.
 

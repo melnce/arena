@@ -48,7 +48,8 @@ jobs:
   # h0_threads ~7m58s release --include-ignored (cloud-agent 2026-10-11, PR #133)
   # h0_job release identity ~19.4m wall (1165s, 2026-10-15 cloud-agent, with the served oopen/onext specs); ×1.7 + build ≈ 38m on a slow runner → timeout 45
   # h0_screen ~208s release one core (brief X51 screening Full); timeout 20
-  # h0_draw_first ~50s release one core (brief X52 drawfirst); timeout 20 like h0_screen
+  # h0_draw_first ~60s release one core (brief X52 drawfirst); timeout 20 like h0_screen
+  # h0_open_line ~40s release one core (brief X59 planopen); timeout 20 like h0_screen
   # h0_finish ~105s release one core (brief X54 finbot); timeout 20 like h0_screen
   # h0_mull_deals ~60s release one core (brief X57 mulldeals); timeout 20 like h0_screen
   # h0_block_deal ~0.2s release tests (cloud-agent 2026-10-13); timeout 15 like h0_tkill
@@ -263,9 +264,14 @@ jobs:
             filter: ""
             ignored: true
             timeout: 20
+          - suite: h0_open_line
+            test: h0_open_line
+            filter: ""
+            ignored: true
+            timeout: 20
           - suite: h0_draw_first
             test: h0_draw_first
-            filter: the_draw_comes_as_early_as_it_goes
+            filter: ""
             ignored: true
             timeout: 20
           - suite: h0_finish
@@ -394,6 +400,7 @@ jobs:
             "h0_serve_v113": 90,
             "h0_screen": 20,
             "h0_draw_first": 20,
+            "h0_open_line": 20,
             "h0_finish": 20,
             "h0_mull_deals": 20
           }'
@@ -515,6 +522,7 @@ jobs:
             "h0_serve_v113": 90,
             "h0_screen": 20,
             "h0_draw_first": 20,
+            "h0_open_line": 20,
             "h0_finish": 20,
             "h0_mull_deals": 20
           }'

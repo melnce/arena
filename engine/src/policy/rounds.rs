@@ -373,7 +373,9 @@ fn deal_and_apply(
     adapt_ix: Option<u32>,
 ) -> State {
     let mut pos = deal_round_world(judge, origin, me, plan_seed, world, mix_plan);
-    if judge.planadapt && !judge.planadapt_sabotage_skip_rounds {
+    if (judge.planadapt && !judge.planadapt_sabotage_skip_rounds)
+        || super::plans::is_open_line(judge, plan)
+    {
         let seed = planadapt_seed_of(judge, plan_seed, world, PLANADAPT_ROUND_SALT, adapt_ix);
         apply_plan_adapt(judge, db, &mut pos, plan, me, seed);
     } else {
@@ -1300,6 +1302,7 @@ fn best_by_score(scores: &[Option<f32>], live: &[usize]) -> usize {
 }
 
 fn select_round_plans(
+    h: &H0,
     cands: &[Cand],
     look: &LookResult,
     roundin: f32,
@@ -1330,7 +1333,9 @@ fn select_round_plans(
             .unwrap_or(std::cmp::Ordering::Equal)
             .then(a.cmp(&b))
     });
-    eligible.truncate(roundp.max(1));
+    super::plans::keep_of_each_kind(h, &mut eligible, roundp.max(1), |q| {
+        cands.get(q).map(|c| c.actions.as_slice())
+    });
     if let Some((own, _)) = cands.iter().enumerate().find(|(_, c)| c.carried) {
         if look.counts.get(own).copied().unwrap_or(0) > 0
             && look.means.get(own).copied().unwrap_or(f32::NEG_INFINITY) >= best_l - roundin
@@ -1488,6 +1493,7 @@ pub(crate) fn after_look_held(
     }
     let quick = h.roundbot.as_deref()?;
     let selected = select_round_plans(
+        h,
         cands,
         look,
         h.roundin,
@@ -1985,6 +1991,7 @@ impl JobRounds {
         }
         h.roundbot.as_deref()?;
         let selected = select_round_plans(
+            h,
             &cands,
             &look,
             h.roundin,

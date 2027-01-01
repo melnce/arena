@@ -2680,7 +2680,10 @@ impl H0Job {
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then(a.cmp(&b))
         });
-        ranked.truncate(planvarp);
+        let bot = self.owned.as_ref().ok_or("var look needs h0")?;
+        plans::keep_of_each_kind(bot, &mut ranked, planvarp, |i| {
+            news_cands.get(i).map(|c| c.actions.as_slice())
+        });
         if ranked.is_empty() {
             if abort {
                 return self.finish_look_choice(db, self.last_rounds.clone());

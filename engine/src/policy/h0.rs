@@ -1804,6 +1804,9 @@ pub struct H0 {
     /// Parsed bot that finishes the turn after the first draw or random result of a line, in the games
     /// of `rounds_look_world` that go on to the end. Nobody else asks it. Not in `spec()`.
     pub(crate) finbot: Option<Box<H0>>,
+    /// `planopen=1`: beside every line with a draw or a random result the same line cut right after
+    /// it: in every world the quick bot plays on from there with the cards it then holds.
+    pub planopen: bool,
     /// `planadapt=1`: after a plan draws, finish the turn with the new cards when that is better.
     pub planadapt: bool,
     /// `planadapt=2`: the same after any own action whose result is up to chance (random hits).
@@ -2052,6 +2055,7 @@ impl Default for H0 {
             roundbot: None,
             finbot_path: None,
             finbot: None,
+            planopen: false,
             planadapt: false,
             planadapt_chance: false,
             planfirst: false,
