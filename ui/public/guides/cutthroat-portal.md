@@ -5,8 +5,8 @@ One copy of every card, and three of [Cutthroat](10974110). Once your deck holds
 ## Opening hand
 - Look for [Cutthroat](10974110). When he is among the first cards you see, the deck wins 19 games in 100 more.
 - [Disgraceful Banishment](10972310) stays: Cutthroat is the only Portalcraft follower with Bane, so it always finds one.
-- [Eudie](10874120) stays, and [Aizeden](10974120) although he costs 7.
-- [Brazen Broadcaster](10773110) and [Freerunning](10771310) are better going first, [Puppet Mass Production](11172310) going second.
+- [Eudie](10874120) and [Cool Courier](10772110) stay. [Aizeden](10974120) mostly does going first, although he costs 7.
+- [Festival Pup](11171110) is a card for going first, [Puppet Mass Production](11172310) is better going second.
 - Everything else that costs 5 or more goes back, [Vesha](11174120) first.
 
 ## Plan

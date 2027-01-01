@@ -158,15 +158,16 @@
   gap: calc(1.8 * var(--u));
 }
 .opening-card {
+  display: block;
   position: relative;
   width: var(--card-w);
   height: var(--card-h);
   transition: translate 0.14s, filter 0.14s;
 }
-.opening-card[aria-pressed="true"] {
+.opening-card:is([aria-pressed="true"], [data-back]) {
   translate: 0 calc(-1.4 * var(--u));
 }
-.opening-card[aria-pressed="true"] .card-image img {
+.opening-card:is([aria-pressed="true"], [data-back]) .card-image img {
   filter: brightness(0.45) saturate(0.5);
 }
 .opening-swap {

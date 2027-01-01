@@ -16,6 +16,7 @@ import { Playback } from "./app/playback.ts";
 import { openPastMatch, showLine } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
 import { createSettings, type SettingsStore } from "./app/settings.ts";
+import { Trainer } from "./app/trainer.ts";
 import { tellOfUpdate } from "./app/update.ts";
 import { bindHotkeys } from "./input/hotkeys.ts";
 import { bindPointer } from "./input/pointer.ts";
@@ -50,6 +51,7 @@ async function boot(root: HTMLElement): Promise<void> {
     stage,
     settings,
     review,
+    trainer: new Trainer(),
     history: new History(),
     matchups: new Matchups(),
     guides: new Guides(),

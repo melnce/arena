@@ -26,6 +26,8 @@ export type Settings = {
   /** Seat A: the player's deck against the bot, Blue in hotseat, the lower bot when watching. */
   deckA: string;
   deckB: string;
+  /** The mulligan trainer takes another enemy for each hand. */
+  anyFoe: boolean;
   first: First;
   bot: string;
   customSpec: string;
@@ -104,6 +106,7 @@ const PERSIST: { [K in keyof Settings]: [key: string, write: (value: Settings[K]
   mode: ["arena2.mode", String],
   deckA: ["svwb.deckA", String],
   deckB: ["svwb.deckB", String],
+  anyFoe: ["arena2.anyFoe", flag],
   first: ["arena2.first", String],
   bot: ["svwb.botPolicy", storableBot],
   customSpec: ["svwb.customBotSpec", String],
@@ -130,6 +133,7 @@ export function createSettings(): Store<Settings> & { change(patch: Partial<Sett
     mode: oneOf(readKey("arena2.mode"), ["vs-bot", "hotseat", "watch"], "vs-bot"),
     deckA: readKey("svwb.deckA") ?? "",
     deckB: readKey("svwb.deckB") ?? "",
+    anyFoe: bool("arena2.anyFoe", false),
     first: oneOf(readKey("arena2.first"), ["coin", "a", "b"], "coin"),
     bot: storedBot("svwb.botPolicy", isDesktopClass() ? POLICY_STRONG_H0 : "h0", custom),
     customSpec: custom === CUSTOM_SPEC_MENU_VALUE ? "" : custom,

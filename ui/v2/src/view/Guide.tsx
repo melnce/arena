@@ -2,7 +2,7 @@
 import { useEffect } from "preact/hooks";
 import { lookupText } from "../../../src/catalog.ts";
 import type { Deck } from "../app/decks.ts";
-import { guided } from "../app/guides.ts";
+import { practise } from "../app/trainer.ts";
 import { useStore } from "../lib/store.ts";
 import {
   atLeader,
@@ -14,13 +14,14 @@ import {
   openingHand,
   pace,
   type Numbers,
-  type OpeningHand,
+  type Pair,
   type Passage,
   type Rated,
 } from "../model/guide.ts";
 import { archetypeOf, winRate } from "../model/matchups.ts";
 import { CardImage } from "./art.tsx";
 import { useApp } from "./context.ts";
+import { FoeChoice } from "./FoeChoice.tsx";
 import { WinRate } from "./Matchups.tsx";
 
 /** The match it is read for. `foe`: the archetype on the other side, if it is about one. */
@@ -28,8 +29,6 @@ export type Versus = { foe: string | null; first: boolean };
 
 /** "Going first against Tempo Forest" */
 export function VersusChoice({ foe, first, onChange }: Versus & { onChange(versus: Versus): void }) {
-  const all = guided();
-  const crafts = [...new Set(all.map(({ craft }) => craft))].sort();
   return (
     <div class="versus">
       <span>Going</span>
@@ -40,27 +39,16 @@ export function VersusChoice({ foe, first, onChange }: Versus & { onChange(versu
           </button>
         ))}
       </div>
-      <label>
-        <span>against</span>
-        <select value={foe ?? ""} onChange={(e) => onChange({ foe: e.currentTarget.value || null, first })}>
-          <option value="">any deck</option>
-          {crafts.map((craft) => (
-            <optgroup key={craft} label={craft.charAt(0).toUpperCase() + craft.slice(1)}>
-              {all
-                .filter((one) => one.craft === craft)
-                .map(({ name }) => (
-                  <option key={name}>{name}</option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
+      <FoeChoice foe={foe} onChange={(other) => onChange({ foe: other, first })} />
     </div>
   );
 }
 
 export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
-  const { guides, matchups } = useApp();
+  const app = useApp();
+  const { guides, matchups, shown } = app;
+  // A match on the table would be gone.
+  const free = useStore(shown, (s) => !s.session);
   const name = archetypeOf(deck.name);
   const { pages, numbers } = useStore(guides.state, (s) => s);
   const table = useStore(matchups.state, (s) => s.table);
@@ -98,15 +86,26 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
         <section>
           <h3>
             Opening hand
-            {hand && <small>What keeping a card is worth, in % win chance</small>}
+            {hand && <small>In how many of 100 hands the bot keeps a card</small>}
           </h3>
           {hand && (
             <div class="guide-hand">
-              {KEPT.map(([group, title]) => (
-                <Cards key={group} title={title} cards={hand[group]} show={signed} />
+              {GROUPS.map(([group, title]) => (
+                <Cards key={group} title={title} cards={hand[group]} show={String} />
               ))}
+              <Pairs title="Better together" pairs={hand.together} between="+" />
+              <Pairs title="One of the two is enough" pairs={hand.apart} between="or" />
             </div>
           )}
+          <p class="guide-practice">
+            What counts is how the four go together.
+            {free && (
+              <button type="button" class="button" onClick={() => practise(app, { deck, foe, first })}>
+                Practise these hands
+              </button>
+            )}
+          </p>
+          {foe && <h4 class="guide-usual">Against most decks</h4>}
           <Words of={parts["Opening hand"]} />
         </section>
         {!foe && beatIt}
@@ -143,13 +142,11 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
 /** So many cards fit beside each other. */
 const MOST = 6;
 
-const KEPT: Array<[keyof OpeningHand, string]> = [
+const GROUPS: Array<["keep" | "depends" | "back", string]> = [
   ["keep", "Keep"],
-  ["either", "Either way"],
+  ["depends", "Depends on the other three"],
   ["back", "Send back"],
 ];
-
-const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 /** `by`: the deck that wants to know, if it is about one. */
 function HowToBeat({ name, by }: { name: string; by: string | null }) {
@@ -182,6 +179,29 @@ function Cards({ title, cards, show }: { title: string; cards: Rated[]; show(val
             </li>
           );
         })}
+      </ul>
+    </div>
+  );
+}
+
+/** Two small cards side by side. */
+function Pairs({ title, pairs, between }: { title: string; pairs: Pair[]; between: string }) {
+  if (pairs.length === 0) return null;
+  return (
+    <div class="guide-cards" role="group" aria-label={title}>
+      <h4>{title}</h4>
+      <ul>
+        {pairs.map(([one, other]) => (
+          <li key={one + other} class="guide-pair" aria-label={`${lookupText(one).name} ${between} ${lookupText(other).name}`}>
+            <span class="guide-card" data-read={one}>
+              <CardImage card={one} />
+            </span>
+            {between}
+            <span class="guide-card" data-read={other}>
+              <CardImage card={other} />
+            </span>
+          </li>
+        ))}
       </ul>
     </div>
   );

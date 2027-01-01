@@ -41,7 +41,7 @@ export class Backlog {
 
   /** From now on, for as long as the page is open. */
   start(): void {
-    const { match, playback, review, settings } = this.app;
+    const { match, playback, review, trainer, settings } = this.app;
     whenRecorded(({ session_id: id }) => {
       // It has gone on since it was read: once more, as it is now.
       if (this.now?.id === id && review.state.get().of === id) review.stop();
@@ -53,7 +53,7 @@ export class Backlog {
       if (on && !autoReview) this.drop(...this.state.get().waiting);
       on = autoReview;
     });
-    for (const store of [match.state, playback.state, review.state]) store.subscribe(() => this.look());
+    for (const store of [match.state, playback.state, review.state, trainer.state]) store.subscribe(() => this.look());
     // Whoever closes the page has not brought it down.
     document.addEventListener("visibilitychange", () => {
       if (this.now) this.tried(this.now.id, this.now.tries + (document.hidden ? 0 : 1));
@@ -92,7 +92,9 @@ export class Backlog {
   }
 
   private next(): string | null {
-    const { match, review } = this.app;
+    const { match, review, trainer } = this.app;
+    // The mulligan trainer has the workers of the reviews.
+    if (trainer.state.get().drill) return null;
     return nextReview(this.state.get().waiting, match.onTable, review.state.get());
   }
 

@@ -12,12 +12,13 @@ import { NOTHING_READ, useApp } from "./context.ts";
 import { Icon } from "./glyphs.tsx";
 import { BurnStrip, MoveStrip } from "./MoveStrip.tsx";
 
-/** What lies on the table is read in the left column. */
-export function Reader({ table }: { table: TableView }) {
+/** What lies on the table is read in the left column. Without a table it is one card of a hand. */
+export function Reader({ table }: { table?: TableView }) {
   const { shown, screen } = useApp();
   const { focus, beside } = useStore(screen, (s) => s);
   const snap = useStore(shown, (s) => s.snap);
   const isHidden = (ref: string) => {
+    if (!table) return false;
     const { zone, player } = parseRef(ref);
     const seat = table.top.seat === player ? table.top : table.bottom;
     return zone === "hand" && seat.handHidden;

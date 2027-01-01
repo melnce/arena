@@ -5,7 +5,7 @@ A fast deck. It fills the field with small followers, makes them bigger and wins
 ## Opening hand
 - [Tia](10814120), [Reindeer Candlebearer](11112120), [Inquiring Mischief](11012110) and [Elven Trapper](10711120) stay going first, [Untamed Testimony](11012310) too. You want a play on turns 1, 2 and 3.
 - Going second [Rayne](11114110) is the best card of all, for turn 4, and [Lily](11113110) is good.
-- [Setus & Maisha](10814110), [Nosche](11014110) and [Piercye](11114120) go back. So does [Magachiyo](10914110), unless the enemy fills the field early.
+- [Setus & Maisha](10814110) and [Piercye](11114120) go back. So does [Magachiyo](10914110), unless the enemy fills the field early.
 
 ## Plan
 - **Turns 1 to 3.** Two bodies a turn. [Mischief](11012110) is 3/2 with Rush if two other 1-cost cards lie on your field. A [Divine Evidence](90001210) from [Testimony](11012310) counts.

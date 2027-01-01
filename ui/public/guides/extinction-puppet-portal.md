@@ -3,10 +3,10 @@
 A list found by the bots: the [Puppets](90071110) of the Puppet decks and the Clue amulets of Extinction together. It draws a lot, clears the field twice and wins on turns 9 to 11 with [Orchis & Zwei](11174110).
 
 ## Opening hand
-- [Aizeden](10974120) stays in every hand, although he costs 7. With him early the deck wins 9 games in 100 more, he is the best turn 7.
-- [Eudie](10874120), [Puppet Mass Production](11172310) and [Puppet Lancer](10071120) stay.
+- [Eudie](10874120) stays.
+- [Aizeden](10974120) mostly does, although he costs 7. With him early the deck wins 9 games in 100 more, he is the best turn 7.
 - [Myriad Designs](10672310) is a card for going first, [Extinctionist Majordomo](11071110) one for going second.
-- [Blade Puppeteer](10972120), [Alabaster Bahamut](10804110), [Asher & Lydia](10874110) and [Puppet Theater](10072210) go back.
+- [Blade Puppeteer](10972120) and [Alabaster Bahamut](10804110) go back.
 
 ## Plan
 - **Turns 1 to 3.** [Eudie](10874120), Puppets, cards. Going second, the extra play point goes to turn 1.

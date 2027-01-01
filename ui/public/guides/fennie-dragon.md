@@ -4,9 +4,9 @@ Play points first, then expensive cards for 5 each. After [Fennie](11144110), ev
 
 ## Opening hand
 - [Dragonsign](10042310) and [Lumiore & Argente](10844120) stay in every hand. Lumiore for 3 gives a play point.
-- [Filene](11144120), [Dragonewt Promoter](10741110), [Exias](11001110) and [Vorlalai](10644120) stay, they keep you alive. [Kimika](10842120) too: she turns a card for later into a new one.
+- [Filene](11144120), [Dragonewt Promoter](10741110), [Exias](11001110) and [Vorlalai](10644120) stay, they keep you alive. [Kimika](10842120) often does: she turns a card for later into a new one.
 - [Normagdala](10944120) stays too: Ward and 4 less defense for the whole enemy field, or a card and 3 life.
-- [Leizaut](11044110), [Frost Dragon](11141110), [Burnite](10744110) and [Fierce Landing](11142310) go back. [Fennie](11144110) herself makes no difference here.
+- [Leizaut](11044110), [Frost Dragon](11141110), [Burnite](10744110) and [Fierce Landing](11142310) go back, and mostly [Fennie](11144110) herself.
 - Strong players see three cards otherwise: they kept Fennie 8 times out of 10 and [Gifts of Fellowship](11143310) 7 out of 8, and sent Normagdala back all 7 times.
 
 ## Plan
