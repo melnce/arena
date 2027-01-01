@@ -2,6 +2,7 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import { allDecks, deckById, type Deck } from "../app/decks.ts";
 import { botLevels } from "../app/settings.ts";
+import { practise } from "../app/trainer.ts";
 import { updateWhileIdle } from "../app/update.ts";
 import { useStore } from "../lib/store.ts";
 import type { First, Mode, PlayerId } from "../../../src/types.ts";
@@ -79,9 +80,14 @@ export function Setup() {
             ))}
           </div>
         </div>
-        <button type="button" class="setup-start" onClick={start}>
-          Start match
-        </button>
+        <div class="setup-go">
+          <button type="button" class="setup-start" onClick={start}>
+            Start match
+          </button>
+          <button type="button" class="button setup-train" onClick={() => practise(app)}>
+            Practise mulligans
+          </button>
+        </div>
         <label class="setup-seed">
           <span>Seed</span>
           <input
@@ -99,7 +105,7 @@ export function Setup() {
           title={`${names[picking]}: choose a deck`}
           value={picking === "a" ? s.deckA : s.deckB}
           onPick={(id) => {
-            settings.change(picking === "a" ? { deckA: id } : { deckB: id });
+            settings.change(picking === "a" ? { deckA: id } : { deckB: id, anyFoe: false });
             setPicking(null);
           }}
           onClose={() => setPicking(null)}

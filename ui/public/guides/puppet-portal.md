@@ -4,8 +4,8 @@
 
 ## Opening hand
 - Keep [Alice](11104110), whatever else you have. With her early the deck wins 15 games in 100 more.
-- [Eudie](10874120) and [Puppet Mass Production](11172310) stay, and one [Aizeden](10974120) may.
-- [Dynames](11002110), [Gabriel](11104120), [Blade Puppeteer](10972120) and [Blink Step](10772310) go back.
+- [Eudie](10874120) stays too, and one [Aizeden](10974120) may.
+- [Dynames](11002110), [Blade Puppeteer](10972120) and [Blink Step](10772310) go back.
 
 ## Plan
 - **Turns 1 to 4.** [Eudie](10874120), [Theater](10072210), Puppets that trade. [Frozen Puppeteer](11172110) on turn 4.

@@ -26,6 +26,7 @@ import { backTo, BackToMatch, ReviewPanel } from "./Review.tsx";
 import { Seat } from "./Seat.tsx";
 import { SettingsPanel } from "./SettingsPanel.tsx";
 import { Setup } from "./Setup.tsx";
+import { TrainerScreen } from "./Trainer.tsx";
 
 export function App({ app }: { app: AppHandles }) {
   return (
@@ -37,8 +38,9 @@ export function App({ app }: { app: AppHandles }) {
 }
 
 function Screen() {
-  const { shown, settings, screen } = useApp();
+  const { shown, settings, screen, trainer } = useApp();
   const { session, snap, touch, aiming, handChosen, decks } = useStore(shown, (s) => s);
+  const practising = useStore(trainer.state, (s) => s.drill !== null);
   const flipToActive = useStore(settings, (s) => s.flipToActive);
   const panel = useStore(screen, (s) => s.panel);
   const table =
@@ -47,7 +49,7 @@ function Screen() {
       : null;
   return (
     <>
-      {table ? <Table table={table} /> : <SetupScreen />}
+      {table ? <Table table={table} /> : practising ? <TrainerScreen /> : <SetupScreen />}
       {panel === "log" && session && table && <LogPanel session={session} table={table} />}
       {panel === "settings" && <SettingsPanel />}
       {panel === "history" && <HistoryPanel />}

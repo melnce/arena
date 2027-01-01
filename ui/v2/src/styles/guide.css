@@ -93,7 +93,15 @@
   flex-wrap: wrap;
   gap: calc(0.8 * var(--u)) max(16px, calc(2.6 * var(--u)));
 }
-.guide-cards h4 {
+.guide-practice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em 1em;
+  color: var(--bone-2);
+}
+.guide-cards h4,
+.guide-usual {
   font-size: var(--text-s);
   color: var(--bone-2);
 }
@@ -112,6 +120,18 @@
   position: relative;
   display: block;
   aspect-ratio: 530 / 687;
+}
+.guide-cards .guide-pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  margin-right: 10px;
+  font-weight: 700;
+  color: var(--bone-2);
+}
+.guide-pair .guide-card {
+  width: max(46px, calc(6.4 * var(--u)));
 }
 .guide-cards b {
   font-size: 1.1em;

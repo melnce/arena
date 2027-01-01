@@ -122,7 +122,7 @@ export type TableView = {
   yourMove: boolean;
   prompt: Prompt | null;
   dialog: ChoiceDialog | null;
-  mulligan: { seat: PlayerId; name: string; goesFirst: boolean; hand: HandCard[]; swaps: number } | null;
+  mulligan: { seat: PlayerId; name: string; goesFirst: boolean; hand: HandCard[] } | null;
   outcome: Outcome | null;
 };
 
@@ -184,7 +184,6 @@ export function buildTable(input: TableInput): TableView {
       name: choosing.name,
       goesFirst: snap.full.first === choosing.seat,
       hand: choosing.hand,
-      swaps: session.mulliganSwap.filter(Boolean).length,
     },
     outcome: outcome(input),
   };

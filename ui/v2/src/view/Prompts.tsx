@@ -3,12 +3,13 @@ import { hasGuide } from "../app/guides.ts";
 import { useStore } from "../lib/store.ts";
 import { archetypeOf } from "../model/matchups.ts";
 import type { ChoiceDialog, Prompt } from "../model/prompts.ts";
+import type { Swap } from "../model/review.ts";
 import type { TableView } from "../model/table.ts";
 import { CardImage } from "./art.tsx";
 import { useApp } from "./context.ts";
 import { lookAtSide } from "./DeckViewer.tsx";
-import { Icon } from "./glyphs.tsx";
 import { CardFace } from "./Hand.tsx";
+import { chosenText, FourCards } from "./Opening.tsx";
 
 export function PromptRibbon({ prompt, side }: { prompt: Prompt; side: "top" | "bottom" }) {
   const { match, shown } = useApp();
@@ -74,34 +75,21 @@ export function OpeningHand({ mulligan }: { mulligan: NonNullable<TableView["mul
   const { match, shown, settings } = app;
   const canUndo = useStore(shown, (s) => s.canUndo && !s.behind);
   const decks = useStore(shown, (s) => s.decks);
-  const { seat, hand, swaps, goesFirst, name } = mulligan;
+  const { seat, hand, goesFirst, name } = mulligan;
+  const swap = hand.map((card) => card.marked) as Swap;
   return (
     <div class="dialog dialog--hand" role="dialog" aria-label="Opening hand">
       <div class="dialog-body">
         <h2>{name === "You" ? `You go ${goesFirst ? "first" : "second"}` : `${name} goes ${goesFirst ? "first" : "second"}`}</h2>
         <p>Tap the cards you want to send back.</p>
-        <div class="opening-cards">
-          {hand.map((card, i) => (
-            <button
-              key={card.uid}
-              type="button"
-              class="opening-card"
-              data-ref={card.ref}
-              aria-pressed={card.marked}
-              onClick={() => match.toggleSwap(i)}
-            >
-              <CardFace card={card} />
-              {card.marked && (
-                <span class="opening-swap">
-                  <Icon name="swap" /> Send back
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        <FourCards
+          cards={hand.map((card) => ({ key: card.uid, picture: <CardFace card={card} />, read: { "data-ref": card.ref } }))}
+          swap={swap}
+          onToggle={(i) => match.toggleSwap(i)}
+        />
         <div class="dialog-actions">
           <button type="button" class="button button--go button--large" onClick={() => match.confirmMulligan()}>
-            {swaps === 0 ? "Keep this hand" : `Send back ${swaps} ${swaps === 1 ? "card" : "cards"}`}
+            {chosenText(swap)}
           </button>
           {decks && hasGuide(archetypeOf(decks[seat].name)) && (
             <button

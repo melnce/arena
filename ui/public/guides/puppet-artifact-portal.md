@@ -3,10 +3,10 @@
 One of the best decks in the bots' games. It fills the hand with cheap [Puppets](90071110) and Artifacts, holds the field with them and wins late, mostly on turns 9 and 10, with [Scarlet](10774110), [Orchis & Zwei](11174110) and [Asher & Lydia](10874110).
 
 ## Opening hand
-- [Eudie](10874120) and [Puppet Mass Production](11172310) stay in every hand.
-- [Carnelia](11172120) stays in the list that has her, she brings an Artifact on turn 2.
+- [Eudie](10874120) and [Puppet Mass Production](11172310) stay.
 - [Festival Pup](11171110), [Cool Courier](10772110), [Freerunning](10771310) and [Brazen Broadcaster](10773110) are better going first, when the first turns are free.
-- [Aizeden](10974120) is the one expensive card that may stay. On turn 7, super-evolved, he destroys two or three followers alone.
+- [Aizeden](10974120) is the one expensive card that stays. On turn 7, super-evolved, he destroys two or three followers alone.
+- [Carnelia](11172120) brings an Artifact on turn 2, but the bot keeps her only every other time.
 - [Scarlet](10774110), [Asher & Lydia](10874110) and [Orchis & Zwei](11174110) go back. You see them in time.
 
 ## Plan
