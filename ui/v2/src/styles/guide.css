@@ -1,0 +1,167 @@
+/* The guide to a deck. Where there is room, what to keep and the other deck stand beside how it is played. */
+.guide {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: calc(2 * var(--u)) calc(3.4 * var(--u));
+  min-height: 0;
+  padding-right: calc(0.8 * var(--u));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  font-size: max(14.5px, calc(1.75 * var(--u)));
+  line-height: 1.38;
+}
+.guide--none {
+  grid-template-columns: auto;
+  place-content: center;
+  justify-items: center;
+  font-size: var(--text-l);
+}
+.guide-column {
+  display: grid;
+  align-content: start;
+  gap: inherit;
+}
+.guide section {
+  display: grid;
+  gap: 0.6em;
+}
+.guide h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2em 0.6em;
+  font-family: var(--title);
+  font-weight: 700;
+  font-size: calc(1.15 * var(--text-l));
+  line-height: 1;
+  color: var(--brass-bright);
+}
+.guide h3 small {
+  font-family: var(--text);
+  font-weight: 500;
+  font-size: var(--text-s);
+  color: var(--bone-3);
+}
+.guide h3 b {
+  padding: 0.1em 0.45em 0.2em;
+  border-radius: 0.3em;
+  font-size: 0.85em;
+  color: var(--bone);
+}
+.guide-points {
+  display: grid;
+  gap: 0.45em;
+  padding-left: 1.2em;
+}
+.guide-points li {
+  list-style: disc;
+}
+.guide-points li::marker {
+  color: var(--brass);
+}
+/* A name that can be read. */
+.guide .card-name {
+  color: #a9cdf5;
+}
+
+/* For which match it is read. */
+.versus {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--bone-2);
+}
+.versus label {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+}
+.versus select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* Small cards, and below each its number. */
+.guide-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.8 * var(--u)) max(16px, calc(2.6 * var(--u)));
+}
+.guide-cards h4 {
+  font-size: var(--text-s);
+  color: var(--bone-2);
+}
+.guide-cards ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.guide-cards li {
+  width: max(46px, calc(6.4 * var(--u)));
+  text-align: center;
+  line-height: 1.2;
+  cursor: help;
+}
+.guide-card {
+  position: relative;
+  display: block;
+  aspect-ratio: 530 / 687;
+}
+.guide-cards b {
+  font-size: 1.1em;
+}
+/* Another number against this deck than against the others. */
+.guide-cards [data-change="up"] {
+  color: var(--up);
+}
+.guide-cards [data-change="down"] {
+  color: var(--down);
+}
+.guide-cards small {
+  display: block;
+  margin-top: -0.1em;
+  font-size: max(10.5px, calc(1.15 * var(--u)));
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--bone-3);
+}
+
+/* Who wins the short games and who the long ones. */
+.guide-pace {
+  display: grid;
+  gap: 0.5em;
+}
+.guide-pace table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 3px 0;
+  text-align: center;
+  font-size: var(--text-s);
+}
+.guide-pace th {
+  width: 6.4em;
+  text-align: left;
+  font-weight: 500;
+  color: var(--bone-3);
+}
+.guide-pace tr:first-child td {
+  color: var(--bone-2);
+}
+.guide-pace td {
+  padding: 0;
+}
+.guide-pace td b {
+  display: block;
+  padding: 0.18em 0;
+  border-radius: 0.3em;
+  font-size: var(--text-m);
+}
+.guide-pace [data-rare] b {
+  opacity: 0.45;
+}

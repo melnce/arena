@@ -168,9 +168,7 @@ function Group({ title, matchups, onOpen }: { title: string; matchups: Matchup[]
             <button type="button" data-craft={craft} onClick={() => onOpen(name)}>
               <CraftGlyph craft={craft} />
               <span>{name}</span>
-              <b class="matchups-win" {...colour(win)}>
-                {Math.round(win)}
-              </b>
+              <WinRate win={win} />
             </button>
           </li>
         ))}
@@ -179,6 +177,14 @@ function Group({ title, matchups, onOpen }: { title: string; matchups: Matchup[]
     </section>
   );
 }
+
+/** Greener or redder, the further it is from even. */
+export const WinRate = ({ win, unit }: { win: number; unit?: string }) => (
+  <b class="matchups-win" {...colour(win)}>
+    {Math.round(win)}
+    {unit}
+  </b>
+);
 
 /** "Vania" for "Vania Abyss": the sign beside it says the class. */
 const withoutClass = ({ name }: Archetype) => name.replace(/ \S+$/, "");

@@ -61,11 +61,16 @@ const entries = buildMenuEntries({
   pools,
   sidecarStems: SIDECAR_STEMS,
 });
+// docs/guides.md: a file for each archetype that has a guide.
+const guides = fs
+  .readdirSync(path.join(outPublic, "guides"))
+  .filter((f) => f.endsWith(".md"))
+  .map((f) => f.replace(/\.md$/, ""));
 fs.writeFileSync(
   path.join(outDecks, "manifest.json"),
-  JSON.stringify({ entries }, null, 2) + "\n",
+  JSON.stringify({ entries, guides }, null, 2) + "\n",
 );
 
 console.log(
-  `catalog-images ${Object.keys(images).length} cards; decks ${files.length}; menu ${entries.length}`,
+  `catalog-images ${Object.keys(images).length} cards; decks ${files.length}; menu ${entries.length}; guides ${guides.length}`,
 );

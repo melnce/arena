@@ -1,40 +1,58 @@
-/** All the cards of a deck, the cheapest first, and beside them what one of them does. */
+/** A deck: all its cards, the cheapest first, and beside them what one of them does. Or the guide to it. */
 import { useMemo, useState } from "preact/hooks";
 import { getCatalog, lookupText } from "../../../src/catalog.ts";
 import { formatCardTooltip } from "../../../src/tooltip.ts";
-import type { Deck } from "../app/decks.ts";
+import type { PlayerId } from "../../../src/types.ts";
+import { deckAsPlayed, type Deck } from "../app/decks.ts";
+import { guided, hasGuide } from "../app/guides.ts";
 import { useStore } from "../lib/store.ts";
 import { deckFacts, type DeckFacts } from "../model/deck.ts";
+import { archetypeOf } from "../model/matchups.ts";
 import { Banner, CardImage } from "./art.tsx";
 import { NOTHING_READ, useApp, type App } from "./context.ts";
 import { CraftGlyph, Icon } from "./glyphs.tsx";
+import { GuideView, VersusChoice, type Versus } from "./Guide.tsx";
 
 type Props = {
   deck: Deck;
+  versus?: Versus;
   onClose(): void;
   /** Where a deck is being chosen: take this one. */
   onChoose?(): void;
 };
 
-/** From the start screen or from the table, which stays as it is behind it. */
-export const lookAtDeck = ({ screen }: App, deck: Deck) => screen.set({ panel: "deck", deck, ...NOTHING_READ });
+/** From the start screen or from the table, which stays as it is behind it. The guide is then about that match. */
+export function lookAtDeck({ screen }: App, deck: Deck, other: Deck | undefined, first: boolean): void {
+  const foe = guided().find(({ name }) => name === archetypeOf(other?.name ?? ""))?.name ?? null;
+  screen.set({ panel: "deck", deck: { deck, versus: { foe, first } }, ...NOTHING_READ });
+}
+
+/** The deck of one side of the match on the table, as it is played there. */
+export function lookAtSide(app: App, seat: PlayerId): void {
+  const { session, snap } = app.shown.get();
+  const { deckA, deckAId, deckB, deckBId } = session!.cfg;
+  const [a, b] = [deckAsPlayed(deckA, deckAId), deckAsPlayed(deckB, deckBId)];
+  lookAtDeck(app, seat === "a" ? a : b, seat === "a" ? b : a, snap!.full.first === seat);
+}
 
 export function DeckPanel() {
   const { screen } = useApp();
-  const deck = useStore(screen, (s) => s.deck);
-  return deck && <DeckViewer deck={deck} onClose={() => screen.set({ panel: null, ...NOTHING_READ })} />;
+  const shown = useStore(screen, (s) => s.deck);
+  return shown && <DeckViewer {...shown} onClose={() => screen.set({ panel: null, ...NOTHING_READ })} />;
 }
 
-export function DeckViewer({ deck, onClose, onChoose }: Props) {
+const VIEWS = { cards: "Cards", guide: "Guide" } as const;
+
+export function DeckViewer({ deck, versus: match, onClose, onChoose }: Props) {
+  const { settings, screen } = useApp();
   const { cards, size, kinds, curve } = useMemo(() => deckFacts(deck.cards), [deck]);
-  /** The card that was tapped, then those that were opened from its text. The last one is read. */
-  const [trail, setTrail] = useState(cards.slice(0, 1).map(({ card }) => card));
-  /** What the mouse points at is read for as long as it does. */
-  const [under, setUnder] = useState<string | null>(null);
-  const reading = under ?? trail.at(-1);
+  const both = hasGuide(archetypeOf(deck.name));
+  const wanted = useStore(settings, (s) => s.deckView);
+  const view = both ? wanted : "cards";
+  const [versus, setVersus] = useState(match ?? { foe: null, first: true });
   return (
     <div class="dialog dialog--deck" role="dialog" aria-label={deck.name} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="dialog-body deck" data-craft={deck.craft}>
+      <div class="dialog-body deck" data-craft={deck.craft} data-view={view}>
         <header class="deck-head">
           <CraftGlyph craft={deck.craft} />
           <div class="deck-title">
@@ -43,7 +61,25 @@ export function DeckViewer({ deck, onClose, onChoose }: Props) {
               {size} cards: {kinds.join(", ")}
             </p>
           </div>
-          <Curve curve={curve} />
+          {view === "guide" ? <VersusChoice {...versus} onChange={setVersus} /> : <Curve curve={curve} />}
+          {both && (
+            <div class="segmented segmented--small deck-views" role="radiogroup" aria-label="Show">
+              {(["cards", "guide"] as const).map((one) => (
+                <button
+                  key={one}
+                  type="button"
+                  role="radio"
+                  aria-checked={one === view}
+                  onClick={() => {
+                    screen.set(NOTHING_READ);
+                    settings.change({ deckView: one });
+                  }}
+                >
+                  {VIEWS[one]}
+                </button>
+              ))}
+            </div>
+          )}
           {onChoose && (
             <button type="button" class="button button--go" onClick={onChoose}>
               Choose
@@ -53,40 +89,53 @@ export function DeckViewer({ deck, onClose, onChoose }: Props) {
             <Icon name="close" />
           </button>
         </header>
-        <ul class="deck-cards" onPointerLeave={() => setUnder(null)}>
-          {cards.map(({ card, name, copies }) => (
-            <li key={card}>
-              <button
-                type="button"
-                class="deck-card"
-                data-card={card}
-                aria-label={`${copies} × ${name}`}
-                aria-pressed={card === trail[0]}
-                onClick={() => setTrail([card])}
-                onPointerEnter={(e) => e.pointerType === "mouse" && setUnder(card)}
-                onContextMenu={(e) => {
-                  // Holding a card reads it, as everywhere. The browser would offer to save the picture.
-                  e.preventDefault();
-                  setTrail([card]);
-                }}
-              >
-                <CardImage card={card} />
-                <b>×{copies}</b>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {reading && (
-          <Text
-            key={reading}
-            card={reading}
-            from={under ? undefined : trail.at(-2)}
-            onOpen={(other) => setTrail([...trail, other])}
-            onBack={() => setTrail(trail.slice(0, -1))}
-          />
-        )}
+        {view === "guide" ? <GuideView deck={deck} {...versus} /> : <Cards cards={cards} />}
       </div>
     </div>
+  );
+}
+
+function Cards({ cards }: Pick<DeckFacts, "cards">) {
+  /** The card that was tapped, then those that were opened from its text. The last one is read. */
+  const [trail, setTrail] = useState(cards.slice(0, 1).map(({ card }) => card));
+  /** What the mouse points at is read for as long as it does. */
+  const [under, setUnder] = useState<string | null>(null);
+  const reading = under ?? trail.at(-1);
+  return (
+    <>
+      <ul class="deck-cards" onPointerLeave={() => setUnder(null)}>
+        {cards.map(({ card, name, copies }) => (
+          <li key={card}>
+            <button
+              type="button"
+              class="deck-card"
+              data-card={card}
+              aria-label={`${copies} × ${name}`}
+              aria-pressed={card === trail[0]}
+              onClick={() => setTrail([card])}
+              onPointerEnter={(e) => e.pointerType === "mouse" && setUnder(card)}
+              onContextMenu={(e) => {
+                // Holding a card reads it, as everywhere. The browser would offer to save the picture.
+                e.preventDefault();
+                setTrail([card]);
+              }}
+            >
+              <CardImage card={card} />
+              <b>×{copies}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {reading && (
+        <Text
+          key={reading}
+          card={reading}
+          from={under ? undefined : trail.at(-2)}
+          onOpen={(other) => setTrail([...trail, other])}
+          onBack={() => setTrail(trail.slice(0, -1))}
+        />
+      )}
+    </>
   );
 }
 
