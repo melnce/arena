@@ -354,7 +354,7 @@ function GameRecord() {
       <Toggle
         name="autoReview"
         label="Review every match when it is over"
-        note="Runs in the background. During the next match it uses half of the processor and pauses while the bot thinks."
+        note="Also finds out how often a deal you lost can be won. Runs in the background: during the next match it uses half of the processor and pauses while the bot thinks."
       />
       <label class="toggle">
         <input

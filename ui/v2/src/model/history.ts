@@ -1,10 +1,11 @@
 /** The match history as it is read: one line for each match against the bot, or played ranked in the game itself, by day, how they came out, and what cost most in them. */
-import type { GameCapture } from "../../../src/captures.ts";
+import type { GameCapture, Odds } from "../../../src/captures.ts";
 import { actionPlayer } from "../../../src/legal.ts";
 import { LATEST, PATCHES, type Patch } from "../../../src/patches.ts";
 import { POLICY_STRONG_H0 } from "../../../src/policy-labels.ts";
 import { isReseedStep, type NeutralAction } from "../../../src/types.ts";
 import { gistOf, type Gist } from "./gist.ts";
+import { chanceOf, wantsOdds } from "./odds.ts";
 import { itsOwn } from "./retry.ts";
 import { costlyRows, costlyTurns, isWhole, type TurnRow, type Whose } from "./review.ts";
 import { turnOfStep } from "./turns.ts";
@@ -20,6 +21,8 @@ export type PastMatch = {
   key: string;
   /** Its session, which is what a match is known by while it is played. */
   id: string;
+  /** The same for every match with these cards and this seed. */
+  deal: string;
   started: Date;
   patch: Patch;
   ending: Ending;
@@ -34,6 +37,8 @@ export type PastMatch = {
   ranked: boolean;
   /** How strong the bot was. */
   level: string;
+  /** How often the bot wins this deal with your cards, if you have lost it. Undefined: nobody knows yet. */
+  chance: number | undefined | null;
   /** What its review found, turn and cost. Null: it has not been reviewed. */
   costly: Map<number, string> | null;
   /** Every turn that cost something, as far as it has been reviewed. */
@@ -44,7 +49,8 @@ export type PastMatch = {
 
 export const keyOf = ({ game_id, session_id }: GameCapture): string => `${game_id}-${session_id}`;
 
-export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, number>, id?: string) => DeckFace): PastMatch {
+/** `odds`: what is known of its deal, from whichever match. */
+export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, number>, id?: string) => DeckFace, odds?: Odds): PastMatch {
   const { humanSide: you, final, winner, review, source, retry } = match;
   const yours = you === "a";
   const played = match.actions.filter((step) => !isReseedStep(step) && !("mulligan" in step)) as NeutralAction[];
@@ -52,6 +58,7 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
   return {
     key: keyOf(match),
     id: match.session_id,
+    deal: match.game_id,
     started: new Date(match.created),
     patch: patchOf(match),
     ending: !final ? "left" : winner == null ? "draw" : winner === you ? "won" : "lost",
@@ -62,6 +69,7 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
     retry: retry ? turnOfStep(match.actions, retry.from) : null,
     ranked: source === "ranked",
     level: source === "ranked" ? "Not reviewed yet" : levelOf(match),
+    chance: wantsOdds(match) ? odds && chanceOf(odds) : null,
     costly: own ? costlyTurns(own) : null,
     losses: review ? costlyRows(review).filter(({ startAt }) => own!.turns.some(({ at }) => at === startAt)) : [],
     unreviewed: needsReview(match),

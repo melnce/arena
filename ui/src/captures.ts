@@ -60,6 +60,14 @@ export type ReviewedTurn = {
   bot_text: string[];
 };
 
+/** Bots have played the deal of a match among themselves, one of them with the human's cards: how often that one won. */
+export type Odds = {
+  won: number;
+  of: number;
+  /** Who played it, on both sides. */
+  policy: string;
+};
+
 export type GameCapture = {
   v: 1;
   game_id: string;
@@ -92,6 +100,8 @@ export type GameCapture = {
   bot_meta: BotMetaEntry[];
   device: { cores: number; standalone: boolean; ua: string };
   review?: CaptureReview;
+  /** Since 2 January 2027, of matches that were lost to the bot. */
+  odds?: Odds;
 };
 
 /** The match of the session `of` was taken back from its end, and played on in another way from this step of `actions` on. */
@@ -695,6 +705,17 @@ export async function recordedMatch(session: string): Promise<GameCapture | null
   return (key && (await idbGet(key))?.capture) || null;
 }
 
+/** What is known of a deal from any match with the same cards and the same seed. */
+export async function recordedOdds(gameId: string): Promise<Odds | null> {
+  await storing;
+  const tries = (await idbKeys()).filter((key) => key.startsWith(`${gameId}-`));
+  for (const key of tries) {
+    const odds = (await idbGet(key))?.capture.odds;
+    if (odds) return odds;
+  }
+  return null;
+}
+
 /** Every match in the record of this device, the one just over included. */
 export async function recordedMatches(): Promise<GameCapture[]> {
   await storing;
@@ -801,6 +822,11 @@ export async function amendReview(key: string, review: CaptureReview): Promise<v
   const amend = (record: StoredRecord): StoredRecord | null =>
     record.capture.review?.created === review.created ? { ...record, capture: { ...record.capture, review } } : null;
   await onItsWay(idbUpdate(key, amend));
+}
+
+/** They go up with the review of the match, which comes after them. */
+export async function storeOdds(key: string, odds: Odds): Promise<void> {
+  await onItsWay(idbUpdate(key, (record) => ({ ...record, capture: { ...record.capture, odds } })));
 }
 
 let cachedStats = { waiting: 0, uploaded: 0, lastError: null as string | null };

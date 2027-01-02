@@ -51,3 +51,16 @@ export function firstFour(seed: bigint, cards: string[]): string[] {
   const deck = [...cards];
   return Array.from({ length: 4 }, () => deck.splice(oneOf(deck.length, next), 1)[0]!);
 }
+
+const LAST_DIGITS = 0xffffffn;
+const ORDERED = 0xdea1edn;
+
+/**
+ * Such a seed shuffles both decks once, and the cards come in that order whatever is played (`is_ordered_seed` in
+ * `engine/src/rng.rs`). With any other seed, such as 7, two matches are the same only until one of them has rolled once
+ * more than the other. So it was in every match before 2 January 2027.
+ */
+export const keepsOrder = (seed: bigint): boolean => (seed & LAST_DIGITS) === ORDERED;
+
+/** The seed of that kind with the same first ten hex digits. */
+export const inOrder = (seed: bigint): bigint => (seed & ~LAST_DIGITS) | ORDERED;

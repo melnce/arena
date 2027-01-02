@@ -25,6 +25,7 @@ import {
   type PastMatch,
   type Score,
 } from "../model/history.ts";
+import { inPercent } from "../model/odds.ts";
 import { MULLIGAN } from "../model/review.ts";
 import { Banner } from "./art.tsx";
 import { NOTHING_READ, useApp } from "./context.ts";
@@ -37,8 +38,9 @@ const PAGE = { matches: 60, turns: 25 };
 
 export function HistoryPanel() {
   const app = useApp();
-  const { history, screen } = app;
+  const { history, odds, screen } = app;
   const { matches, filter, view, lethals, opened, turn, coming } = useStore(history.state, (s) => s);
+  const playedOut = useStore(odds.state, (s) => s.of);
   const [lines, setLines] = useState(0);
   const close = () => screen.set({ panel: null, ...NOTHING_READ });
   const change = (some: Partial<Filter>) => {
@@ -107,7 +109,7 @@ export function HistoryPanel() {
                 <h3>{name}</h3>
                 <ul>
                   {matches.map((match) => (
-                    <Line key={match.key} match={match} opened={match.key === opened} />
+                    <Line key={match.key} match={match} opened={match.key === opened} playedOut={match.id === playedOut} />
                   ))}
                 </ul>
               </section>
@@ -241,9 +243,10 @@ export function LethalsOnly({ turns, onChange }: { turns: CostlyTurn[]; onChange
   );
 }
 
-function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
+/** `playedOut`: bots are at its deal right now. */
+function Line({ match, opened, playedOut }: { match: PastMatch; opened: boolean; playedOut: boolean }) {
   const app = useApp();
-  const { key, ending, yours, bots, started, turns, youBegan, retry, ranked, level, costly } = match;
+  const { key, ending, yours, bots, started, turns, youBegan, retry, ranked, chance, level, costly } = match;
   const intoView = useIntoView(opened);
   return (
     <li>
@@ -260,6 +263,8 @@ function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
           {ENDINGS[ending]}
           {ranked && <small>ranked</small>}
           {retry && <small>retry</small>}
+          {chance != null && <Winnable chance={chance} />}
+          {chance === undefined && playedOut && <small>winnable…</small>}
         </b>
         <Side deck={yours} />
         <Side deck={bots} />
@@ -274,6 +279,16 @@ function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
         </span>
       </button>
     </li>
+  );
+}
+
+/** Whether a lost deal is worth another try. */
+function Winnable({ chance }: { chance: number }) {
+  const percent = inPercent(chance);
+  return (
+    <small data-worth={percent >= 50 || undefined} title={`With your cards the bot wins this deal about ${percent} % of the time.`}>
+      winnable {percent} %
+    </small>
   );
 }
 

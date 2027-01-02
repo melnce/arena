@@ -12,6 +12,7 @@ import { Guides } from "./app/guides.ts";
 import { History } from "./app/history.ts";
 import { Match } from "./app/match.ts";
 import { Matchups } from "./app/matchups.ts";
+import { DealOdds } from "./app/odds.ts";
 import { Playback } from "./app/playback.ts";
 import { openPastMatch, showLine } from "./app/replay.ts";
 import { Review } from "./app/review.ts";
@@ -56,6 +57,7 @@ async function boot(root: HTMLElement): Promise<void> {
     trainer: new Trainer(),
     turnTrainer: new TurnTrainer(match, history),
     history,
+    odds: new DealOdds(),
     matchups: new Matchups(),
     guides: new Guides(),
     screen,

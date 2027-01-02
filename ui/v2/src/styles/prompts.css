@@ -195,9 +195,17 @@
 .dialog--result[data-won="true"] h1 {
   color: var(--brass-bright);
 }
-/* It has its place before there is something to say, so that no button moves. */
+/* They have their places before there is something to say, so that no button moves. */
+.dialog--result .result-chance,
 .dialog--result .result-review {
   min-height: 1lh;
+  text-align: center;
+  text-wrap: balance;
+}
+.result-chance b {
+  color: var(--bone);
+}
+.dialog--result .result-review {
   margin-top: 0;
   font-size: var(--text-m);
   color: var(--bone-3);

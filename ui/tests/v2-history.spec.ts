@@ -9,6 +9,7 @@ import { LATEST } from "../src/patches.ts";
 import { humanTurnsFromLog, reviewTurn, type Decision } from "../src/review-driver.ts";
 import { QUICK_REVIEW } from "../src/review-spec.ts";
 import type { LogStep, PositionLog } from "../src/types.ts";
+import { inOrder } from "../v2/src/model/deal.ts";
 import { allShown, fillCorners, finger, layoutFaults, openTable, playOut, pointOn, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
 import { inRecord, openHistory, played, positions, putAway, record, reviewed, server } from "./v2-records.ts";
 
@@ -719,7 +720,8 @@ test("on every screen the list keeps to its lines", async ({ page }) => {
   await openTable(page);
   const lost = { ...played(1, "s11-portal-puppet-artifact", "s11bot-portal-extinction"), winner: "b" as const, patch: "2026-10-28" };
   // With both kinds there is one more thing to choose, and a second score.
-  const some = [lost, { ...lost, final: false }, { ...lost, source: "ranked" as const }];
+  const deal = { ...lost, seed: inOrder(1n).toString(), odds: { won: 24, of: 24, policy: "h0" } };
+  const some = [deal, { ...lost, final: false }, { ...lost, source: "ranked" as const }];
   await putAway(page, Array.from({ length: 70 }, (_, n) => record(some[n % 3]!, n)));
   await openHistory(page, 0);
   await page.getByLabel("Patch").selectOption({ label: "Set 10: Deicide in Nacreheim (70)" });
@@ -742,11 +744,13 @@ test("on every screen the list keeps to its lines", async ({ page }) => {
       for (const line of [...document.querySelectorAll(".past")].slice(0, 4)) {
         for (const el of line.querySelectorAll(".past-ending, .past-deck, .past-deck > span, .past-facts > *")) inside(el, line);
         for (const side of line.querySelectorAll(".past-deck")) inside(side.lastElementChild!, side);
+        for (const note of line.querySelectorAll(".past-ending small")) inside(note, note.parentElement!);
       }
       return out;
     });
     expect(faults, `${width} × ${height}`).toEqual([]);
   }
+  await expect(lines(page).filter({ hasText: "winnable" })).toHaveCount(20);
   // It grows as you go down, to the last match.
   await expect(lines(page)).toHaveCount(60);
   await page.locator(".history-days").evaluate((el) => (el.scrollTop = el.scrollHeight));

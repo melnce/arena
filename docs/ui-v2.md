@@ -297,6 +297,8 @@ within seconds, so it goes on beside that one:
   interrupted takes away. The opening hand is their work too, and what follows the bot's plan on the page's own thread
   does without the networks (`planFollower`). If there are no workers, a review thinks on this thread only while it is
   open on the screen.
+- **A match that was lost is played out by bots first** ("How often the bot wins a deal" below). Whoever has just lost
+  wants to know that before anything else.
 - **There is one review at a time** (`nextReview` in `model/backlog.ts`): first what somebody has opened, then the
   match on the table once it is over, then what has been begun, then the latest. Whatever is interrupted goes on later
   with what had been found by then. There is none while somebody is in one of the trainers.
@@ -306,6 +308,36 @@ within seconds, so it goes on beside that one:
   (`arena2.toReview`). One that was begun three times without anybody closing the page is given up: it may be what
   brings the page down.
 - Matches of other devices, and older ones, are only reviewed when somebody asks for it in "Costly turns".
+
+## How often the bot wins a deal
+
+**"Same seed again" deals the same cards in the same order.** Since 2 January 2027 the seed of a new match shuffles both decks
+once (`inOrder` in `model/deal.ts`; `docs/engine-api.md`, "A seed that keeps the order of the decks"). Before that two
+matches with one seed parted at the first roll that only one of them made: in 65 pairs of matches the player had drawn six
+or seven cards by then, and from there on it was another match. So it still is with a seed that somebody types, such as 7.
+
+A deal can be lost in the cards, then, or by how it was played, and whoever has lost one wonders whether to play it again.
+The result says how often the bot would win it with your cards, and so does the match history, beside every match of this
+deal that was lost ("winnable 60 %", green from 50 % on).
+
+- **Bots play the deal out** (`app/odds.ts`): the same cards, 24 matches to the end. A small bot plays both sides
+  (`DEAL_SPEC` in `ui/src/review-spec.ts`). It has the networks of Full strength and needs one or two seconds for a match
+  on one core, Full strength four minutes. With your cards it sends back of the opening hand what it would. The other
+  side sends back what it did in the match, as it does whenever this deal is played.
+- **What it wins is not quite what is said** (`chanceOf` in `model/odds.ts`). Checked on 126 deals with decks in a fixed
+  order that Full strength had played on both sides, 212 games: where the small bot wins under 10 % of its tries, Full
+  strength wins 9 %, then 37 (up to 30 %), 36 (up to 50), 65 (up to 70), 77 (up to 90) and 89 %. Of two games on one
+  deal the second is won less often when the first was lost, so a little is taken off: what is said goes from 10 to 90 %,
+  in steps of 10. For a single deal it can be 20 points off.
+- **It needs decks that keep their order.** With seeds of the old kind Full strength played 70 lost deals 240 times and won
+  46 % of the games, hardly fewer where the small bot had won next to nothing: those were other matches after a few draws.
+- **It comes before the review** (`Backlog.take`), in the same workers and by the same rules: the bot of the next match
+  goes first, and so does a review that somebody opens. The bots play one turn a message (`playMatches` in
+  `ui/src/bot-client.ts`), so they are out of the way at once, and go on later from where they were.
+- **It is kept with the match** (`odds` in `docs/captures.md`): what the small bot has won, not what is said, so another
+  curve needs no new matches. Lost once more, a deal is known.
+- Nobody asks after a match with a seed of the old kind, a ranked one or a retry, nor without "Review every match when it
+  is over".
 
 ## The match history
 
@@ -439,7 +471,8 @@ into it and out, `v2-deck` the cards of a deck and every way to them, `v2-guide`
 `v2-trainer` how a hand is solved, also against the engine alone, and the whole mulligan trainer, `v2-turn-trainer` the
 same for a turn and the turn trainer, `v2-matchups` the matchup table, `v2-costly` the list of the costly turns and how it
 is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and that the bot of a match does not
-notice, `v2-retry` what becomes of a match that is taken back after its end, `v2-screen-on` that the screen stays on,
+notice, `v2-odds` how often the bot wins a deal, also against the engine alone, when that is found out and where it
+stands, `v2-retry` what becomes of a match that is taken back after its end, `v2-screen-on` that the screen stays on,
 `v2-update` that a page goes on when the site is updated behind it, and when it becomes the new version.
 `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
 its scrolling and reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then

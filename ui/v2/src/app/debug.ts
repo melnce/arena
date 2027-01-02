@@ -12,7 +12,7 @@ export function exposeDebug(app: App): void {
   window.__arena2 = hooks(app);
 }
 
-function hooks({ match, settings, screen, review, trainer, turnTrainer, backlog, history, playback }: App) {
+function hooks({ match, settings, screen, review, trainer, turnTrainer, backlog, odds, history, playback }: App) {
   const need = () => {
     if (!match.session) throw new Error("no match");
     return match.session;
@@ -26,6 +26,7 @@ function hooks({ match, settings, screen, review, trainer, turnTrainer, backlog,
     trainer,
     turnTrainer,
     backlog,
+    odds,
     history,
     start: (cfg: Omit<SessionConfig, "seed"> & { seed: string }) => match.start({ ...cfg, seed: BigInt(cfg.seed) }),
     hash: () => match.session?.game.hash() ?? "",
@@ -51,6 +52,7 @@ function hooks({ match, settings, screen, review, trainer, turnTrainer, backlog,
       quickReviewsForTest(cores);
       review.effort = { cores: cores ?? undefined, deals: 32, spec: QUICK_OPENING_SPEC };
       turnTrainer.effort = { ...QUICK_REVIEW, cores: cores ?? undefined, ahead: 16 };
+      odds.effort = { policy: "random", tries: 4, cores: cores ?? undefined };
     },
     lastBotWorkerStep: () => lastBotWorkerStepMeta(),
     botThinking: () => isBotWorkerThinking(),

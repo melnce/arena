@@ -4,6 +4,7 @@ import { useStore } from "../lib/store.ts";
 import type { Outcome } from "../model/table.ts";
 import { reviewMatch, watchReplay } from "../app/replay.ts";
 import { lookAhead, rematch } from "../app/update.ts";
+import { chanceOf, inPercent } from "../model/odds.ts";
 import { nowAt, reviewTable } from "../model/review.ts";
 import { turnOfStep } from "../model/turns.ts";
 import { useApp } from "./context.ts";
@@ -32,6 +33,7 @@ export function Result({ outcome }: { outcome: Outcome }) {
           {outcome.reason}
           {retry && `, retry from turn ${turnOfStep(match.session!.actions, retry.from)}`}
         </p>
+        {vsBot && !behind && outcome.won === false && <Chance />}
         <div class="dialog-actions">
           {behind ? (
             <BackToMatch look="button--go button--large" />
@@ -70,6 +72,23 @@ export function Result({ outcome }: { outcome: Outcome }) {
         {vsBot && !behind && <Reviewed />}
       </div>
     </div>
+  );
+}
+
+/** Is this deal worth another try? It was in the cards, or it was not. */
+function Chance() {
+  const { match, odds: deals } = useApp();
+  const { of, played, odds } = useStore(deals.state, (s) => s);
+  const here = of !== null && of === match.onTable?.id;
+  return (
+    <p class="result-chance">
+      {here && odds && (
+        <>
+          With your cards the bot wins this deal about <b>{inPercent(chanceOf(odds))} %</b> of the time.
+        </>
+      )}
+      {here && !odds && `The bot tries this deal with your cards: ${played} of ${deals.effort.tries}`}
+    </p>
   );
 }
 

@@ -193,6 +193,11 @@ export function reviewBotSeed(gameSeed: string, decision: number): string {
   return mixSeed(gameSeed, 0xb07 + decision);
 }
 
+/** Of one of the matches in which bots play a deal out. */
+export function dealSeed(gameSeed: string, match: number): string {
+  return mixSeed(gameSeed, 0xdea1 + match);
+}
+
 function seedPlus(seed: string, n: number): string {
   return (BigInt(seed) + BigInt(n)).toString();
 }

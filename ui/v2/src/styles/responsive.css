@@ -86,6 +86,13 @@
   }
 }
 
+/* What the result says of the deal takes two lines on an upright phone. */
+@media (max-width: 600px) {
+  .dialog--result .result-chance {
+    min-height: 2lh;
+  }
+}
+
 /* The match history on an upright phone: how a match went above its two decks. */
 @media (max-width: 600px) {
   .history-patch {

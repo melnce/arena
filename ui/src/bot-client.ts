@@ -1,10 +1,12 @@
 import { createWasmGame } from "./wasm-game.ts";
 import BotWorker from "./bot-worker.ts?worker&inline";
 import type {
+  DealtMatch,
   DecideReply,
   DecideRequest,
   EngineMessage,
   JobTarget,
+  PlayTurnRequest,
   PoolJobReply,
   PrepareReply,
   PrepareRequest,
@@ -396,19 +398,71 @@ export function terminateReviewWorkers(): void {
   gone.forEach(dismiss);
 }
 
+/** So many workers for a review. Those that are too many beside a match go, and with them 100 MB each. */
+function staffReview(cores: number): { pool: Worker[]; W: number } {
+  const W = Math.max(1, cores);
+  reviewWorkers.splice(W).forEach(dismiss);
+  fillPool(reviewWorkers, W);
+  return { pool: reviewWorkers, W };
+}
+
 /** The workers of a review, each holding this position. `cores`: as many as it may take now. */
 export async function makeReviewPool(
   body: BenchDecideBody,
   spec: string,
   cores = coresFor(reviewShare),
 ): Promise<BestofPool> {
-  const W = Math.max(1, cores);
-  // Those that are too many beside a match go, and with them 100 MB each.
-  reviewWorkers.splice(W).forEach(dismiss);
-  fillPool(reviewWorkers, W);
-  const pool = reviewWorkers;
+  const { pool, W } = staffReview(cores);
   await preparePool(pool, W, () => benchNextRequestId++, body, spec, "0");
   return makeBestofPool(pool, W, false);
+}
+
+/**
+ * Bots play a match to its end, once for each seed, in the workers of a review. `onEnd` hears who has won which, in the
+ * order they end. Once `stop` says so it is over, whatever is still being played. `cores`: as many as it may take, or what
+ * a review may take at the time.
+ */
+export async function playMatches(
+  match: DealtMatch,
+  policy: string,
+  seeds: string[],
+  onEnd: (seed: string, winner: PlayerId | null) => void,
+  stop: () => boolean,
+  cores?: number,
+): Promise<void> {
+  const left = new Set(seeds);
+  const most = () => cores ?? coresFor(reviewShare);
+  const turnPlayed = (data: WorkerOutbound) => (data.type === "turnPlayed" || data.type === "error" ? data : null);
+  while (left.size > 0 && !stop()) {
+    const now = most();
+    const { pool, W } = staffReview(Math.min(now, left.size));
+    const waiting = [...left];
+    let failed: unknown;
+    // With another share of the processor what has been begun begins again, with as many workers as that allows.
+    const over = () => failed !== undefined || stop() || most() !== now;
+    const play = async (worker: number, botSeed: string) => {
+      for (let from: DealtMatch | undefined = match; !over(); from = undefined) {
+        const id = benchNextRequestId++;
+        const turn: PlayTurnRequest = { type: "playTurn", id, match: from, policy, botSeed };
+        const reply = await poolJob(pool, worker, id, turn, turnPlayed);
+        if (reply.type !== "turnPlayed") throw new Error("no turn was played");
+        if (!reply.over) continue;
+        left.delete(botSeed);
+        return onEnd(botSeed, reply.winner as PlayerId | null);
+      }
+    };
+    // All of them have to be done before others use these workers.
+    await Promise.all(
+      Array.from({ length: W }, async (_, worker) => {
+        try {
+          while (waiting.length > 0 && !over()) await play(worker, waiting.shift()!);
+        } catch (err) {
+          failed ??= err;
+        }
+      }),
+    );
+    if (failed !== undefined) throw failed;
+  }
 }
 
 export function policyUsesWorker(policy: string): boolean {
@@ -502,7 +556,7 @@ async function prepareWorker(
   });
 }
 
-async function poolJob<T extends PoolJobReply>(
+async function poolJob<T extends WorkerOutbound>(
   pool: Worker[],
   workerIndex: number,
   id: number,

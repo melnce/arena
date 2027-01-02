@@ -53,6 +53,7 @@ import type {
 } from "../../../src/types.ts";
 import { createStore, type Store } from "../lib/store.ts";
 import { indexActions, type Touch } from "../model/actions.ts";
+import { inOrder } from "../model/deal.ts";
 import { readAhead } from "../model/log.ts";
 import { askingCard, type Named } from "../model/moves.ts";
 import type { Ref } from "../model/refs.ts";
@@ -131,9 +132,10 @@ export type MatchState = {
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
+/** Of a deal: "Same seed again" brings the same cards in the same order. */
 export function randomSeed(): bigint {
   const [hi, lo] = crypto.getRandomValues(new Uint32Array(2));
-  return (BigInt(hi!) << 32n) | BigInt(lo!);
+  return inOrder((BigInt(hi!) << 32n) | BigInt(lo!));
 }
 
 /** Speed 1 = 3 s per action … 19 = 16 ms, 20 = as fast as the screen paints. */
