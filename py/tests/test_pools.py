@@ -632,7 +632,7 @@ def test_s11new_decks_load_ready_in_engine(db) -> None:
 
     decks_dir = _decks_dir()
     loaded = [load_deck(decks_dir / f"{stem}.json") for stem in S11NEW]
-    assert len(loaded) == 3
+    assert len(loaded) == 7
     for i, deck in enumerate(loaded):
         arena.deck_fingerprint(deck)
         opp = load_deck(decks_dir / "s11-sword-enhance.json")
