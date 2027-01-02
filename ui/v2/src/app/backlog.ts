@@ -3,11 +3,12 @@
  * then. What is not finished when the arena is closed goes on when it is opened again.
  */
 import { giveReview, type ReviewShare } from "../../../src/bot-client.ts";
-import { recordedMatch, whenRecorded } from "../../../src/captures.ts";
+import { recordedMatch, whenRecorded, type CaptureReview, type GameCapture } from "../../../src/captures.ts";
 import { readKey, writeKey } from "../lib/storage.ts";
 import { createStore } from "../lib/store.ts";
 import { nextReview } from "../model/backlog.ts";
 import { needsReview } from "../model/history.ts";
+import { ofBoth } from "../model/retry.ts";
 import type { App } from "../view/context.ts";
 import { asPlayed } from "./history.ts";
 
@@ -25,6 +26,12 @@ function stored(): Queue {
   } catch {
     return {};
   }
+}
+
+/** A retry begins as the match did that it was taken back from. What has been found there need not be looked at again. */
+async function foundBefore({ retry }: GameCapture): Promise<CaptureReview | undefined> {
+  const review = retry && (await recordedMatch(retry.of))?.review;
+  return review && ofBoth(review, retry);
 }
 
 export class Backlog {
@@ -138,6 +145,7 @@ export class Backlog {
       const { match } = asPlayed(capture);
       // The record does not take the review of half a match.
       if (match.cutShort) return this.giveUp(id);
+      match.review ??= await foundBefore(capture);
       if (this.next() === id) await review.open(match, false);
       if (review.whole && review.state.get().of === id) this.drop(id);
       else if (this.next() !== id) this.tried(id, tries); // another one goes first

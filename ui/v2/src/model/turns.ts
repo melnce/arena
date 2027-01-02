@@ -33,6 +33,11 @@ export function turnAt(turns: TurnSpan[], at: number): number {
   return turns.filter(({ from }) => from <= at).length - 1;
 }
 
+/** The number of the turn in which a step is made, by the log alone. */
+export function turnOfStep(actions: LogStep[], at: number): number {
+  return Math.floor(actions.slice(0, at).filter((step) => "end_turn" in step).length / 2) + 1;
+}
+
 /** One turn back or on. In the middle of a turn, back is to its beginning, and after the last there is only the end. */
 export function nextTurn(turns: TurnSpan[], at: number, by: 1 | -1): number {
   const i = turnAt(turns, at);

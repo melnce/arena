@@ -8,10 +8,11 @@ import type { NeutralAction } from "../src/types.ts";
 import type { Hooks } from "../v2/src/app/debug.ts";
 import { nextReview } from "../v2/src/model/backlog.ts";
 import { needsReview } from "../v2/src/model/history.ts";
+import { ofBoth } from "../v2/src/model/retry.ts";
 import { alignSwap, MULLIGAN, type Swap } from "../v2/src/model/review.ts";
 import { loadEngine } from "./v2-engine.ts";
-import { openTable, playOut, SCREENS, startMatch, tableHash } from "./v2-helpers.ts";
-import { inRecord, openHistory, played, positions, putAway, record, reviewed, server } from "./v2-records.ts";
+import { openTable, playOut, SCREENS, startMatch, tableHash, takeBack } from "./v2-helpers.ts";
+import { inRecord, lookAway, openHistory, played, positions, putAway, record, reviewed, server } from "./v2-records.ts";
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const result = (page: Page) => page.locator(".dialog--result");
@@ -153,6 +154,7 @@ test("which match goes next", () => {
   expect(nextReview(["old"], on!, { ...idle, of: "here" })).toBe("old");
   expect(nextReview(["old"], over!, { ...idle, of: "another" })).toBe("old");
   expect(nextReview(["old"], { id: null, over: true }, idle), "a match that is not in the record").toBe("old");
+  expect(nextReview(["old", "was over"], { id: null, over: false }, at("was over")), "one that is taken back").toBe("was over");
 });
 
 test("a room lets in as many as it holds, in the order they came", async () => {
@@ -199,20 +201,14 @@ test("when a match is over its review comes by itself, and the result says what 
   const errors = await openArena(page);
   await startMatch(page, { ...DECKS, seed: "7" });
   const id = await onTable(page);
-  // Somebody looks at something else in the middle of it. What there is of the match goes into the record then.
   await page.evaluate(async () => {
     const { match, act, botAction, full, actions } = window.__arena2!;
     while (full()!.turn < 4) {
       if (match.humanMayAct) act(botAction("h0", String(actions().length)));
       else await new Promise((go) => setTimeout(go, 5));
     }
-    const see = (state: string) => {
-      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
-      document.dispatchEvent(new Event("visibilitychange"));
-    };
-    see("hidden");
-    see("visible");
   });
+  await lookAway(page);
   await expect.poll(() => waiting(page)).toEqual([id]);
   await page.waitForTimeout(3500);
   expect(await looksAt(page), "not before it is over").toMatchObject({ of: null, working: false });
@@ -260,7 +256,8 @@ test("it goes on beside the next match, keeps out of the bot's way, and leaves t
   await playOut(page);
   const last = await onTable(page);
   await found(page, 1);
-  await button(page, "Rematch").click();
+  // With other luck the next one may be over before turn 5.
+  await button(page, "Same seed again").click();
   await expect(result(page)).toHaveCount(0);
   const now = await onTable(page);
   expect(now).not.toBe(last);
@@ -488,31 +485,35 @@ test("the match just played goes first, then the ones asked for in the list, wha
   expect(errors).toEqual([]);
 });
 
-test("taken back after its end, a match is reviewed when it has come to its new one", async ({ page }) => {
-  test.setTimeout(240_000);
+test("taken back after its end, a match is reviewed all the same, and a retry of it as far as it is new", async ({ page }) => {
+  test.setTimeout(300_000);
   const errors = await openArena(page);
-  await startMatch(page, { ...DECKS, seed: "7" });
+  await startMatch(page, { ...DECKS, seed: "15" });
   await upTo(page, 2);
-  await playOut(page);
-  const id = await onTable(page);
+  await playOut(page, "random");
+  const lost = await onTable(page);
   await found(page, 2);
-  const { actions } = (await kept(page, id))!;
   await result(page).getByRole("button", { name: "Undo" }).click();
-  await page.evaluate(() => {
-    const { match, legal } = window.__arena2!;
-    while (!legal().some((action) => "end_turn" in action)) match.undo();
-  });
-  await expect.poll(async () => (await looksAt(page)).working).toBe(false);
+  await takeBack(page, 4);
   await page.waitForTimeout(1000);
-  expect((await looksAt(page)).working, "not while it goes on").toBe(false);
+  expect(await looksAt(page), "it goes on").toEqual({ of: lost, working: true, open: false, decisions: 2 });
   await upTo(page, Infinity);
-  // Another way from here on.
-  await page.locator(".dial-button").click();
-  await playOut(page, "first-legal");
-  await expect.poll(async () => JSON.stringify((await kept(page, id))!.actions) === JSON.stringify(actions)).toBe(false);
-  await expect.poll(() => isDone(page, id), LONG).toBe(true);
-  const { actions: anew, review } = (await kept(page, id))!;
-  for (const { at, human } of review!.turns) expect(anew.slice(at, at + human.length)).toEqual(human);
+  await expect.poll(() => isDone(page, lost), LONG).toBe(true);
+
+  // A better way from here on.
+  const before = (await jobsGiven(page)).length;
+  await playOut(page);
+  const won = await onTable(page);
+  expect(won).not.toBe(lost);
+  await expect.poll(() => isDone(page, won), LONG).toBe(true);
+  await expect(page.locator(".result-review")).toHaveText(/^(Your most expensive decision.*|No costly decision)$/);
+  const [first, { retry, review }] = [(await kept(page, lost))!, (await kept(page, won))!];
+  const known = ofBoth(first.review!, retry!);
+  expect(known.turns.map(({ turn }) => turn)).toEqual(expect.arrayContaining([1, 2, 3]));
+  expect(review!.turns.slice(0, known.turns.length)).toEqual(known.turns);
+  expect(review!.mulligan).toEqual(known.mulligan);
+  const looked = (await jobsGiven(page)).slice(before).flatMap(({ review, at }) => (review && at !== undefined ? [at] : []));
+  expect(Math.min(...looked), "nothing that is known").toBe(retry!.from);
   await expect.poll(() => waiting(page)).toEqual([]);
   expect(errors).toEqual([]);
 });

@@ -40,7 +40,7 @@ export async function takeBotStep(
   const played = s.actions.length;
   const step = await decide(s, source, isCurrent);
   if (source === "server") server.gameError = lastLocalBotStepMeta().error ?? server.gameError;
-  if (!step.stale && isCurrent() && s.actions.length > played) note(s, source);
+  if (!step.stale && isCurrent() && s.actions.length > played) note(s, source, played);
   return step;
 }
 
@@ -60,8 +60,8 @@ async function decide(s: Session, source: Source, isCurrent: () => boolean): Pro
   return { events: botStep(s), stale: false };
 }
 
-/** Which backend decided, for the uploaded game record. */
-function note(s: Session, source: Source): void {
+/** Which backend decided the step at `ply`, for the uploaded game record. */
+function note(s: Session, source: Source, ply: number): void {
   const worker = lastBotWorkerStepMeta();
   const local = lastLocalBotStepMeta();
   let backend: BotBackend = "main";
@@ -79,5 +79,5 @@ function note(s: Session, source: Source): void {
   } else if (source === "main" && worker.backend === "main") {
     error = worker.error ?? null;
   }
-  recordBotStep(s, backend, ms, value, error);
+  recordBotStep(s, backend, ms, value, error, ply);
 }

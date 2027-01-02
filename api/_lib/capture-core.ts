@@ -241,7 +241,7 @@ async function putCapture(
   const gameId = String(capture.game_id);
   const sessionId = String(capture.session_id);
   const n = actionsLen(capture);
-  const tag = capture.final ? "final" : "partial";
+  const tag = `${capture.final ? "final" : "partial"}${capture.retry ? ", retry" : ""}`;
   const message = `capture ${gameId}-${sessionId} (${n} actions, ${tag}${reviewTag(capture)})`;
   const body = {
     message,

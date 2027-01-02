@@ -243,7 +243,7 @@ export function LethalsOnly({ turns, onChange }: { turns: CostlyTurn[]; onChange
 
 function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
   const app = useApp();
-  const { key, ending, yours, bots, started, turns, youBegan, ranked, level, costly } = match;
+  const { key, ending, yours, bots, started, turns, youBegan, retry, ranked, level, costly } = match;
   const intoView = useIntoView(opened);
   return (
     <li>
@@ -259,13 +259,16 @@ function Line({ match, opened }: { match: PastMatch; opened: boolean }) {
         <b class="past-ending">
           {ENDINGS[ending]}
           {ranked && <small>ranked</small>}
+          {retry && <small>retry</small>}
         </b>
         <Side deck={yours} />
         <Side deck={bots} />
         <span class="past-facts">
           <b>{clock(started)}</b>
           <span>
-            {turns} {turns === 1 ? "turn" : "turns"}, {youBegan ? "you" : ranked ? "they" : "the bot"} first
+            {retry
+              ? `Turn ${retry} ${turns > retry ? `to ${turns}` : "only"}`
+              : `${turns} ${turns === 1 ? "turn" : "turns"}, ${youBegan ? "you" : ranked ? "they" : "the bot"} first`}
           </span>
           <span class={costly?.size ? "past-costly" : ""}>{costly ? costlyNote(costly) : level}</span>
         </span>

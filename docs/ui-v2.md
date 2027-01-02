@@ -300,6 +300,8 @@ within seconds, so it goes on beside that one:
 - **There is one review at a time** (`nextReview` in `model/backlog.ts`): first what somebody has opened, then the
   match on the table once it is over, then what has been begun, then the latest. Whatever is interrupted goes on later
   with what had been found by then. There is none while somebody is in one of the trainers.
+- **Undo after the end does not stop it.** A retry of the match ("The match history" below) gets a review as well, which
+  takes over what has been found in the turns before the two part (`ofBoth` in `model/retry.ts`).
 - **What is not finished when the page is closed goes on the next time.** The matches that wait are in `localStorage`
   (`arena2.toReview`). One that was begun three times without anybody closing the page is given up: it may be what
   brings the page down.
@@ -320,6 +322,11 @@ again (`docs/patches.md`, "Procedure for the next patch"); a check sees to it th
   in `docs/captures.md`). They say so under their result and have a score of their own, and "Ranked" leaves only them.
   When one is looked through the other side is the opponent, not the bot (`SessionConfig.ranked`), and where somebody gave
   up (`conceded`) the dial says who. Everything else is as in a match against the bot, which plays on when you take over.
+- **A match stays as it ended**, also when it is taken back with Undo and played on. What comes then is a retry (`placeOf`
+  in `ui/src/captures.ts`, "Retries" in `docs/captures.md`). Once it has come to another turn of yours, or is won, it has a
+  line of its own, with "retry" under its result and the turns that are new in it. It is in no score, and only its new
+  turns are in "Costly turns" and in the turn trainer. The result says from which turn on it is a retry, and whether it
+  was too short to be kept.
 - **A replay is a session** (mode `replay`, `replaySession` in `ui/src/session.ts`). Each step is played once when
   the match is opened and then waits on Redo, so the way through it is Undo and Redo, however long it was. Its log
   is read in small bits right after that (`readAhead` in `model/log.ts`), so that the first leap is as quick as the
@@ -432,8 +439,8 @@ into it and out, `v2-deck` the cards of a deck and every way to them, `v2-guide`
 `v2-trainer` how a hand is solved, also against the engine alone, and the whole mulligan trainer, `v2-turn-trainer` the
 same for a turn and the turn trainer, `v2-matchups` the matchup table, `v2-costly` the list of the costly turns and how it
 is filled, `v2-backlog` that every match is reviewed by itself, what goes first, and that the bot of a match does not
-notice, `v2-screen-on` that the screen stays on, `v2-update` that a page goes on when
-the site is updated behind it, and when it becomes the new version.
+notice, `v2-retry` what becomes of a match that is taken back after its end, `v2-screen-on` that the screen stays on,
+`v2-update` that a page goes on when the site is updated behind it, and when it becomes the new version.
 `v2-scene` holds what is read from the events against the engine over whole matches, `v2-log` the names in the log,
 its scrolling and reading. `v2-playback` watches a whole match move by move and checks that nothing stays behind, then
 what you can do meanwhile. `v2-burned` holds that a burned card of yours can be read and one of the bot's cannot.

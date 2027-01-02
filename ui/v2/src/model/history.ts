@@ -5,7 +5,9 @@ import { LATEST, PATCHES, type Patch } from "../../../src/patches.ts";
 import { POLICY_STRONG_H0 } from "../../../src/policy-labels.ts";
 import { isReseedStep, type NeutralAction } from "../../../src/types.ts";
 import { gistOf, type Gist } from "./gist.ts";
+import { itsOwn } from "./retry.ts";
 import { costlyRows, costlyTurns, isWhole, type TurnRow, type Whose } from "./review.ts";
+import { turnOfStep } from "./turns.ts";
 
 /** A deck by its name and the card that stands for it. */
 export type DeckFace = { name: string; craft: string; ace: string | null };
@@ -26,6 +28,8 @@ export type PastMatch = {
   /** The number of its last turn. */
   turns: number;
   youBegan: boolean;
+  /** It is another try at a match that had ended, from this turn on. */
+  retry: number | null;
   /** Played in the game itself, against another player. */
   ranked: boolean;
   /** How strong the bot was. */
@@ -41,10 +45,10 @@ export type PastMatch = {
 export const keyOf = ({ game_id, session_id }: GameCapture): string => `${game_id}-${session_id}`;
 
 export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, number>, id?: string) => DeckFace): PastMatch {
-  const { humanSide: you, final, winner, review, source } = match;
+  const { humanSide: you, final, winner, review, source, retry } = match;
   const yours = you === "a";
   const played = match.actions.filter((step) => !isReseedStep(step) && !("mulligan" in step)) as NeutralAction[];
-  const ended = played.filter((action, i) => "end_turn" in action && i < played.length - 1).length;
+  const own = review && retry ? itsOwn(review, retry) : review;
   return {
     key: keyOf(match),
     id: match.session_id,
@@ -53,12 +57,13 @@ export function pastMatch(match: GameCapture, faceOf: (cards: Record<string, num
     ending: !final ? "left" : winner == null ? "draw" : winner === you ? "won" : "lost",
     yours: faceOf(yours ? match.deckA : match.deckB, yours ? match.deckAId : match.deckBId),
     bots: faceOf(yours ? match.deckB : match.deckA, yours ? match.deckBId : match.deckAId),
-    turns: Math.floor(ended / 2) + 1,
+    turns: turnOfStep(played, played.length - 1),
     youBegan: (played[0] ? actionPlayer(played[0]) : match.first) === you,
+    retry: retry ? turnOfStep(match.actions, retry.from) : null,
     ranked: source === "ranked",
     level: source === "ranked" ? "Not reviewed yet" : levelOf(match),
-    costly: review ? costlyTurns(review) : null,
-    losses: review ? costlyRows(review) : [],
+    costly: own ? costlyTurns(own) : null,
+    losses: review ? costlyRows(review).filter(({ startAt }) => own!.turns.some(({ at }) => at === startAt)) : [],
     unreviewed: needsReview(match),
   };
 }
@@ -131,9 +136,9 @@ export function deckNames(matches: PastMatch[], whose: "yours" | "bots"): Array<
 
 export type Score = { won: number; of: number };
 
-/** Matches that were left count for nobody. */
+/** Matches that were left count for nobody, and one that was taken back counts as it ended the first time. */
 export function score(matches: PastMatch[]): Score {
-  const over = matches.filter(({ ending }) => ending !== "left");
+  const over = matches.filter(({ ending, retry }) => ending !== "left" && retry === null);
   return { won: over.filter(({ ending }) => ending === "won").length, of: over.length };
 }
 
@@ -171,8 +176,8 @@ export function dayName(day: Date, today: Date, weekday?: "long"): string {
 }
 
 /** "Yesterday, 18:04, won ranked" */
-export const whenPlayed = ({ started, ending, ranked }: PastMatch, today: Date): string =>
-  `${dayName(started, today)}, ${clock(started)}, ${ENDINGS[ending].toLowerCase()}${ranked ? " ranked" : ""}`;
+export const whenPlayed = ({ started, ending, ranked, retry }: PastMatch, today: Date): string =>
+  `${dayName(started, today)}, ${clock(started)}, ${retry ? "retry " : ""}${ENDINGS[ending].toLowerCase()}${ranked ? " ranked" : ""}`;
 
 function date(day: Date, today: Date, more: Intl.DateTimeFormatOptions = {}): string {
   const year = day.getFullYear() === today.getFullYear() ? undefined : "numeric";

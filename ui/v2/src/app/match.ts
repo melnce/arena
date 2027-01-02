@@ -11,12 +11,13 @@ import {
   thinkSwapAhead,
 } from "../../../src/bot-client.ts";
 import {
-  captureSessionId,
   onGameEnd,
   onSessionStart,
+  placeOnTable,
   setCaptureSessionRef,
   storeCaptureFromSession,
   type CaptureReview,
+  type Retry,
 } from "../../../src/captures.ts";
 import * as legal from "../../../src/legal.ts";
 import { endMaxBotTurn, resetMaxTurnGuard } from "../../../src/max-turn-guard.ts";
@@ -200,15 +201,15 @@ export class Match {
     const { real } = this;
     if (real?.cfg.mode === "replay") return this.replayed;
     if (real?.cfg.mode !== "vs-bot") return null;
-    return { id: captureSessionId(), cfg: real.cfg, actions: real.actions.slice() };
+    return { id: placeOnTable(real).id, cfg: real.cfg, actions: real.actions.slice() };
   }
 
   /** The same by its session in the game record, and whether anything can still happen in it. */
-  get onTable(): { id: string | null; over: boolean } | null {
+  get onTable(): { id: string | null; retry?: Retry; over: boolean } | null {
     const { real } = this;
     if (real?.cfg.mode === "replay") return { id: this.replayed!.id, over: true };
     if (real?.cfg.mode !== "vs-bot") return null;
-    return { id: captureSessionId(), over: real.game.phase() === "terminal" };
+    return { ...placeOnTable(real), over: real.game.phase() === "terminal" };
   }
 
   /** A match is looked through, or it waits behind another line of it. */
