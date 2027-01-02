@@ -73,7 +73,7 @@ export function GuideView({ deck, foe, first }: Versus & { deck: Deck }) {
   }
   const { about, parts } = page;
   const hand = numbers && openingHand(numbers, deck, first, foe);
-  const win = foe && table ? winRate(table, name, foe) : null;
+  const win = foe && table ? winRate(table, deck, foe) : null;
   const beatIt = foe !== name && (
     <section class="guide-against">
       <h3>Playing against it</h3>

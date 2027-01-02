@@ -1,6 +1,6 @@
 /** The matchup table: a branch of the repository holds it, the PC with the bots' training writes it (docs/matchups.md). */
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { matchupsOf, readTable, type MatchupTable } from "../v2/src/model/matchups.ts";
+import { archetypeOf, matchupsOf, readTable, winRate, type MatchupTable } from "../v2/src/model/matchups.ts";
 import { finger, layoutFaults, openTable, SCREENS } from "./v2-helpers.ts";
 
 const NEWEST = "https://raw.githubusercontent.com/melnce/arena/matchups/table.json";
@@ -19,31 +19,33 @@ const send = (table: unknown) => (route: Route) =>
   route.fulfill({ json: table, headers: { "access-control-allow-origin": "*" } });
 const publish = (page: Page, table: unknown) => page.route(NEWEST, send(table));
 
-/** The archetypes of the first two decks that are offered, whatever leaves Rotation, and others beside them. */
-async function decksOf(page: Page): Promise<{ mine: string; theirs: string }> {
-  const [mine, theirs] = await page.evaluate(async () => {
+type Named = { id: string; name: string };
+
+/** Two decks that are offered, of different archetypes, whatever leaves Rotation. Mine is the bot's list of one, if there is such a list. */
+async function decksOf(page: Page): Promise<{ mine: Named; theirs: Named }> {
+  const entries = await page.evaluate(async () => {
     const { entries } = (await (await fetch("/decks/manifest.json")).json()) as { entries: Array<{ id: string; label: string }> };
-    const plain = (label: string) => label.replace(/ \([^)]*\)$/, "");
-    const first = entries[0]!;
-    const second = entries.find(({ label }) => plain(label) !== plain(first.label))!;
-    window.__arena2!.settings.change({ deckA: first.id, deckB: second.id });
-    return [plain(first.label), plain(second.label)];
+    return entries.map(({ id, label }) => ({ id, name: label }));
   });
-  return { mine: mine!, theirs: theirs! };
+  const mine = entries.find(({ name }) => name.endsWith(" (bot)")) ?? entries[0]!;
+  const theirs = entries.find(({ name }) => archetypeOf(name) !== archetypeOf(mine.name))!;
+  await page.evaluate(([deckA, deckB]) => window.__arena2!.settings.change({ deckA, deckB }), [mine.id, theirs.id] as const);
+  return { mine, theirs };
 }
 
 const OTHERS = ["Harbour Sword", "Lantern Rune", "Old Oak Forest", "Thunder Dragon", "Quiet Abyss", "Candle Haven", "Extraordinarily Long Portal"];
 const CRAFTS = ["swordcraft", "runecraft", "forestcraft", "dragoncraft", "abysscraft", "havencraft", "portalcraft"];
 
 /** `strong[i] - strong[j]` points over 50 for the deck of row i. */
-function made(names: string[], strong = names.map((_, i) => 12 - 3 * i), updated = new Date().toISOString()): MatchupTable {
+function made(decks: Array<string | Named>, strong = decks.map((_, i) => 12 - 3 * i), updated = new Date().toISOString()): MatchupTable {
+  const names = decks.map((deck) => (typeof deck === "string" ? { id: `s11-${deck}`, name: deck } : deck));
   const win = names.map((_, i) => names.map((_, j) => (i === j ? null : 50 + strong[i]! - strong[j]!)));
   const all = win.map((row) => row.reduce<number>((sum, n) => sum + (n ?? 0), 0) / (names.length - 1));
   return {
     updated,
     games: 11_681,
     off: 7.6,
-    decks: names.map((name, i) => ({ name, craft: CRAFTS[i % CRAFTS.length]!, all: all[i]! })),
+    decks: names.map((deck, i) => ({ ...deck, craft: CRAFTS[i % CRAFTS.length]!, all: all[i]! })),
     win,
   };
 }
@@ -51,25 +53,48 @@ function made(names: string[], strong = names.map((_, i) => 12 - 3 * i), updated
 test("every deck against every other, and the match that waits on the start screen among them", async ({ page }) => {
   const errors = await openTable(page);
   const { mine, theirs } = await decksOf(page);
-  const decks = ["Harbour Sword", theirs, "Lantern Rune", mine, "Thunder Dragon"];
+  // Another list of my deck is another deck.
+  const sister = { id: "s11-sister", name: `${archetypeOf(mine.name)} (sister)` };
+  const decks = ["Harbour Sword", theirs, sister, mine, "Thunder Dragon"];
   await publish(page, made(decks));
   await button(page, "Matchups").click();
   await expect(dialog(page).locator("p")).toHaveText(/^How often the deck on the left wins, in %\. From 11,681 games between strong bots, updated today, \d\d:\d\d\. A number can be off by 8 or so\.$/);
-  await expect(page.locator(".matchups-scroll tbody th")).toHaveText(decks);
+  await expect(page.locator(".matchups-scroll tbody th")).toHaveText(["Harbour Sword", theirs.name, sister.name, mine.name, "Thunder Dragon"]);
   await expect(page.locator(".matchups-scroll thead th")).toHaveCount(1 + decks.length);
   // 50 + 9 - 12, then what it has against all others, against itself, and on.
-  await expect(row(page, theirs).locator("td")).toHaveText(["54", "47", "", "53", "56", "59"]);
-  await expect(row(page, mine).locator("td")).toHaveText(["46", "41", "44", "47", "", "53"]);
-  const sides = await row(page, mine).locator("td").evaluateAll((cells) => cells.map((el) => (el as HTMLElement).dataset.side ?? null));
+  await expect(row(page, theirs.name).locator("td")).toHaveText(["54", "47", "", "53", "56", "59"]);
+  await expect(row(page, mine.name).locator("td")).toHaveText(["46", "41", "44", "47", "", "53"]);
+  const sides = await row(page, mine.name).locator("td").evaluateAll((cells) => cells.map((el) => (el as HTMLElement).dataset.side ?? null));
   expect(sides).toEqual([null, "bad", "bad", "bad", null, "good"]);
 
-  await expect(page.locator("tbody th[data-chosen]")).toHaveText(mine);
-  await expect(page.locator("thead th[data-chosen] button")).toHaveAccessibleName(`Against ${theirs}`);
+  await expect(page.locator("tbody th[data-chosen]")).toHaveText([mine.name]);
+  await expect(page.locator("thead th[data-chosen]")).toHaveCount(1);
+  await expect(page.locator("thead th[data-chosen] button")).toHaveAccessibleName(`Against ${theirs.name}`);
   await expect(page.locator("td[data-chosen]")).toHaveCount(1);
-  await expect(page.locator("td[data-chosen]")).toHaveAttribute("title", `${mine} against ${theirs}: 44 %`);
+  await expect(page.locator("td[data-chosen]")).toHaveAttribute("title", `${mine.name} against ${theirs.name}: 44 %`);
   await button(page, "Close").click();
   await expect(dialog(page)).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a table from before has a line for each archetype, and the two decks find theirs", async ({ page }) => {
+  await openTable(page);
+  const { mine, theirs } = await decksOf(page);
+  const table = made([archetypeOf(mine.name), "Harbour Sword", archetypeOf(theirs.name)]);
+  await publish(page, { ...table, decks: table.decks.map(({ id, ...line }) => line) });
+  await button(page, "Matchups").click();
+  await expect(page.locator("td[data-chosen]")).toHaveAttribute("title", `${archetypeOf(mine.name)} against ${archetypeOf(theirs.name)}: 56 %`);
+  await expect(page.locator("tbody th[data-chosen]")).toHaveText([archetypeOf(mine.name)]);
+  await expect(page.locator("thead th[data-chosen]")).toHaveCount(1);
+});
+
+test("on top a deck goes without its class, which the sign says, but not without what tells two lists apart", async ({ page }) => {
+  await openTable(page);
+  await publish(page, made(["Lantern Rune", "Lantern Rune (bot)", "Old Oak Forest (bot, new)", "Extraordinarily Long Portal"]));
+  await button(page, "Matchups").click();
+  await expect(page.locator(".matchups-scroll thead button")).toHaveText(["Lantern", "Lantern (bot)", "Old Oak (bot, new)", "Extraordinarily Long"]);
+  await button(page, "Against Lantern Rune (bot)").click();
+  await expect(dialog(page).locator("h2")).toHaveText("Lantern Rune (bot)");
 });
 
 test("one deck against all the others: what it beats, and what beats it", async ({ page }) => {
@@ -178,19 +203,39 @@ test("only a whole table is one", () => {
   expect(without((t) => void delete (t as { games?: number }).games)).toBeNull();
   expect(without((t) => ({ ...t, off: "8" }))).toBeNull();
   expect(without((t) => void delete (t.decks[1] as { all?: number }).all)).toBeNull();
+  expect(without((t) => void Object.assign(t.decks[1]!, { id: 7 }))).toBeNull();
+  expect(without((t) => void t.decks.splice(1, 1, null!))).toBeNull();
+  // Without ids it is one from before.
+  expect(without((t) => t.decks.forEach((line) => void delete line.id))!.decks.map(({ name }) => name)).toEqual(OTHERS);
   expect(matchupsOf(good, "Nobody Haven")).toBeNull();
+});
+
+test("what a guide says of a match: this list against all lists of the other deck", () => {
+  const table = made(["Harbour Sword", "Harbour Sword (bot)", "Lantern Rune", "Lantern Rune (bot)", "Quiet Abyss"], [0, 9, -10, 4, 1]);
+  const list = (id: string, name: string) => ({ id, name });
+  // 60 and 46, then 69 and 55.
+  expect(winRate(table, list("s11-Harbour Sword", "Harbour Sword"), "Lantern Rune")).toBe(53);
+  expect(winRate(table, list("s11-Harbour Sword (bot)", "Harbour Sword (bot)"), "Lantern Rune")).toBe(62);
+  expect(winRate(table, list("s11-Harbour Sword (bot)", "Harbour Sword (bot)"), "Quiet Abyss")).toBe(58);
+  // A list of an old match has no line of its own.
+  expect(winRate(table, list("s11-old", "Harbour Sword"), "Lantern Rune")).toBe(57.5);
+  expect(winRate(table, list("s11-Harbour Sword", "Harbour Sword"), "Harbour Sword")).toBeNull();
+  expect(winRate(table, list("s11-Harbour Sword", "Harbour Sword"), "Nobody Haven")).toBeNull();
+  expect(winRate(table, list("s11-nobody", "Nobody Haven"), "Quiet Abyss")).toBeNull();
+  const before = { ...table, decks: table.decks.map(({ id, ...line }) => line) };
+  expect(winRate(before, list("s11-Harbour Sword (bot)", "Harbour Sword (bot)"), "Quiet Abyss")).toBe(49);
 });
 
 test("as many decks as there may be on every screen, and the names stay in sight", async ({ page }) => {
   await openTable(page);
-  const many = Array.from({ length: 4 }, (_, i) => OTHERS.map((name) => `${["", "Late ", "Second ", "Wide "][i]}${name}`)).flat();
+  const many = ["", "Late ", "Second "].flatMap((prefix) => ["", " (bot)"].flatMap((suffix) => OTHERS.map((name) => `${prefix}${name}${suffix}`)));
   await publish(page, made(many));
   for (const [width, height] of SCREENS) {
     const where = `${width} × ${height}`;
     await page.setViewportSize({ width, height });
     expect(await page.evaluate(layoutFaults), where).toEqual([]);
     await button(page, "Matchups").click();
-    await expect(page.locator(".matchups-scroll tbody tr"), where).toHaveCount(28);
+    await expect(page.locator(".matchups-scroll tbody tr"), where).toHaveCount(42);
     expect(await page.evaluate(tableFaults), where).toEqual([]);
     await page.locator(".matchups-scroll").evaluate((el) => el.scrollTo(el.scrollWidth, el.scrollHeight));
     expect(await page.evaluate(tableFaults), `${where}, at its end`).toEqual([]);
@@ -198,6 +243,15 @@ test("as many decks as there may be on every screen, and the names stay in sight
     expect(await page.evaluate(tableFaults), `${where}, one deck`).toEqual([]);
     await page.keyboard.press("Escape");
   }
+});
+
+test("on a tablet all the decks of a menu stand side by side", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openTable(page);
+  await publish(page, made(Array.from({ length: 38 }, (_, i) => `Harbour${i} Sword${i % 2 ? " (bot)" : ""}`)));
+  await button(page, "Matchups").click();
+  await expect(page.locator(".matchups-scroll tbody tr")).toHaveCount(38);
+  expect(await page.locator(".matchups-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
 /** Runs in the page: what sticks out, is cut, or hides the names. */
@@ -215,10 +269,11 @@ function tableFaults(): string[] {
   }
   const scroller = document.querySelector(".matchups-scroll")?.getBoundingClientRect();
   if (scroller) {
-    /** What is on top there: the names, wherever the table has been moved to. */
+    /** What is on top there: the names, wherever the table has been moved to. One of two points, the other one may be between two cells. */
     const at = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("th, td");
-    if (!at(scroller.left + 40, scroller.bottom - 20)?.matches("tbody th")) faults.push("the decks on the left are out of sight");
-    if (!at(scroller.right - 40, all(".matchups-scroll thead th .craft-glyph")[0]!.getBoundingClientRect().top + 4)?.matches("thead th")) faults.push("the decks on top are out of sight");
+    const top = all(".matchups-scroll thead th .craft-glyph")[0]!.getBoundingClientRect().top + 4;
+    if (![20, 25].some((up) => at(scroller.left + 40, scroller.bottom - up)?.matches("tbody th"))) faults.push("the decks on the left are out of sight");
+    if (![40, 45].some((left) => at(scroller.right - left, top)?.matches("thead th"))) faults.push("the decks on top are out of sight");
     if (scroller.height < 120) faults.push("there is no room for the table");
   }
   return faults;

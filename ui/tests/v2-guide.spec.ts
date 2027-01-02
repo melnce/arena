@@ -201,15 +201,18 @@ Another one.
 ## Against it
 - How to beat theirs.
 `;
+/** My list wins 57 and 67 % against the two of the other deck. Another list of mine would do much worse. */
 const TABLE = {
   updated: new Date().toISOString(),
   games: 900,
   off: 7,
   decks: [
-    { name: me, craft: "swordcraft", all: 62 },
-    { name: foe, craft: "runecraft", all: 38 },
+    { id: MINE.id, name: MINE.label, craft: "swordcraft", all: 62 },
+    { id: "s11-sister", name: `${me} (sister)`, craft: "swordcraft", all: 20 },
+    { id: THEIRS.id, name: THEIRS.label, craft: "runecraft", all: 60 },
+    { id: "s11-brother", name: `${foe} (brother)`, craft: "runecraft", all: 50 },
   ],
-  win: [[null, 62], [38, null]],
+  win: [[null, 80, 57, 67], [20, null, 15, 25], [43, 85, null, 55], [33, 75, 45, null]],
 };
 
 const send = (body: string) => (route: Route) => route.fulfill({ body, contentType: "text/plain", headers: { "access-control-allow-origin": "*" } });

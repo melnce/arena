@@ -1,14 +1,14 @@
-/** The matchup table: every archetype against every other, and one of them against all. */
+/** The matchup table: every deck of the menu against every other, and one of them against all. */
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { deckById } from "../app/decks.ts";
 import { useStore } from "../lib/store.ts";
 import {
-  archetypeOf,
   depth,
+  lineOf,
   matchupsOf,
   updatedOn,
-  type Archetype,
+  type Line,
   type Matchup,
   type MatchupTable,
 } from "../model/matchups.ts";
@@ -23,7 +23,7 @@ export function openMatchups({ matchups, screen }: App): void {
 
 type ViewProps = {
   table: MatchupTable;
-  /** Another archetype against all the others. */
+  /** Another deck against all the others. */
   onOpen(name: string): void;
   /** The way out, for the end of the heading. */
   children: ComponentChildren;
@@ -70,7 +70,7 @@ export function MatchupsPanel() {
 
 function AllDecks({ table, onOpen, children }: ViewProps) {
   const { deckA, deckB } = useStore(useApp().settings, (s) => s);
-  const [mine, theirs] = [deckA, deckB].map((id) => archetypeOf(deckById(id)?.name ?? ""));
+  const [mine, theirs] = [deckA, deckB].map((id) => lineOf(table, deckById(id)));
   const chosen = (yes: boolean) => (yes ? "" : undefined);
   return (
     <>
@@ -93,7 +93,7 @@ function AllDecks({ table, onOpen, children }: ViewProps) {
                 All
               </th>
               {table.decks.map((deck) => (
-                <th key={deck.name} scope="col" data-craft={deck.craft} data-chosen={chosen(deck.name === theirs)}>
+                <th key={deck.name} scope="col" data-craft={deck.craft} data-chosen={chosen(deck === theirs)}>
                   <button type="button" aria-label={`Against ${deck.name}`} onClick={() => onOpen(deck.name)}>
                     <span>{withoutClass(deck)}</span>
                     <CraftGlyph craft={deck.craft} />
@@ -105,7 +105,7 @@ function AllDecks({ table, onOpen, children }: ViewProps) {
           <tbody>
             {table.decks.map((deck, row) => (
               <tr key={deck.name} onClick={() => onOpen(deck.name)}>
-                <th scope="row" data-craft={deck.craft} data-chosen={chosen(deck.name === mine)}>
+                <th scope="row" data-craft={deck.craft} data-chosen={chosen(deck === mine)}>
                   <button type="button">
                     <CraftGlyph craft={deck.craft} />
                     <span>{deck.name}</span>
@@ -113,14 +113,14 @@ function AllDecks({ table, onOpen, children }: ViewProps) {
                 </th>
                 <td class="matchups-all">{Math.round(deck.all)}</td>
                 {table.win[row]!.map((win, column) => {
-                  const other = table.decks[column]!.name;
-                  if (win == null) return <td key={other} />;
+                  const other = table.decks[column]!;
+                  if (win == null) return <td key={other.name} />;
                   return (
                     <td
-                      key={other}
+                      key={other.name}
                       class="matchups-win"
-                      title={`${deck.name} against ${other}: ${Math.round(win)} %`}
-                      data-chosen={chosen(deck.name === mine && other === theirs)}
+                      title={`${deck.name} against ${other.name}: ${Math.round(win)} %`}
+                      data-chosen={chosen(deck === mine && other === theirs)}
                       {...colour(win)}
                     >
                       {Math.round(win)}
@@ -186,8 +186,8 @@ export const WinRate = ({ win, unit }: { win: number; unit?: string }) => (
   </b>
 );
 
-/** "Vania" for "Vania Abyss": the sign beside it says the class. */
-const withoutClass = ({ name }: Archetype) => name.replace(/ \S+$/, "");
+/** "Vania (bot)" for "Vania Abyss (bot)": the sign beside it says the class. */
+const withoutClass = ({ name }: Line) => name.replace(/ \S+(?= \(|$)/, "");
 
 const colour = (win: number) => ({
   "data-side": Math.round(win) > 50 ? "good" : Math.round(win) < 50 ? "bad" : undefined,

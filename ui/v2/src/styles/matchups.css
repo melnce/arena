@@ -1,4 +1,4 @@
-/* The matchup table: every archetype against every other, the best one on top. */
+/* The matchup table: every deck of the menu against every other, the best one on top. */
 .matchups {
   grid-template-rows: auto minmax(0, 1fr);
   justify-items: stretch;
@@ -69,7 +69,7 @@
   line-height: 1.05;
 }
 .matchups-scroll td {
-  min-width: 29px;
+  min-width: 22px;
   height: max(32px, calc(3.3 * var(--u)));
   padding: 0;
   text-align: center;
@@ -136,7 +136,7 @@
 .matchups-scroll thead span {
   writing-mode: vertical-rl;
   rotate: 180deg;
-  max-height: 6.2em;
+  max-height: 7em;
 }
 /* The two decks that wait on the start screen. */
 .matchups-scroll [data-chosen] button {
@@ -150,7 +150,7 @@
   stroke-width: 3.2;
 }
 
-/* One archetype against all the others. */
+/* One deck against all the others. */
 .matchups-groups {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
