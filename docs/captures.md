@@ -41,6 +41,27 @@ got the patch.
 The device keeps the latest 3,000 matches. They are also the match history of the client (`docs/ui-v2.md`). A line
 that is tried out or watched from a match of the history is not a match and is not recorded.
 
+## Retries
+
+A match that is over can be taken back with Undo and played on in another way. **How it ended the first time stays in the
+record**, whatever comes after that; only its review is still added. What is played then is a retry (since 2 January
+2027): a match of its own, with its own `session_id` and one more field.
+
+```json
+"retry": {"of": "<session_id of the match that was taken back>", "from": 53}
+```
+
+- `from` is the place in `actions` of the first step that differs. Everything before it is as in the other match. The other
+  match may be a retry too: of all the ends the session has come to, it is the one with the most steps in common.
+- A retry goes into the record once the bot has ended a turn in it, or when it is won. One that is lost before that was
+  only a try.
+- **It is no second match.** Whoever counts matches, or learns from them, leaves out those with `retry`. Of its review only
+  the decisions are new that end with step `from` or later: `at + (human_luck ?? human.length) >= from` (`itsOwn` in
+  `ui/v2/src/model/retry.ts`). The others stand in the other match too.
+
+Until then the last end took the place of the first on the device, while the branch kept the longer of the two. So a few
+older matches end there in another way than on the device, or have half a review for good.
+
 ## The review of a match
 
 In the new client (`/`) every match is reviewed by itself when it is over (`docs/ui-v2.md`, "The review"). Until the end
@@ -57,7 +78,8 @@ it found goes up with the match again, in the same file, as `review`:
 | `turns[]` | the decisions, one or more of each turn: `turn`, `at` (where in `actions` it begins), `after` (the action of the same turn whose luck it follows, or null), `cost` (win chance lost to the bot's line however luck fell, negative when the human's was better, 0 when it is under 2 % or under two standard errors; since 31 December 2026 one `error` nearer to zero than the deals say), `error` (its standard error) from `deals` deals played to the end with each line, `missed_lethal` (true when the bot's line wins in this very turn whatever luck does and the human's turn did not; missing in reviews from before 30 December 2026), both lines to the end of the turn as actions (`human`, `bot`) and in words (`human_text`, `bot_text`), and the step of each whose luck ends this decision (`human_luck`, `bot_luck`, or null). In reviews from before 31 December 2026 the page shows the costs of `ui/public/rejudged.json` instead of these |
 
 The title of the commit says it too ("8 of 8 turns reviewed, better than the bot: turn 5 (+2 %), turn 7 (+18 %)"),
-so the turns that beat the bot are one command away:
+so the turns that beat the bot are one command away. In the title of a retry there is "retry" before that, because some of
+its turns stand in that of the other match too.
 
 ```bash
 git fetch origin captures && git log FETCH_HEAD --grep "better than the bot" --format="%cI %s"

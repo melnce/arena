@@ -94,6 +94,18 @@ export const playOut = (page: Page, policy = "h0") =>
     }
   }, policy);
 
+/** With Undo to the beginning of your turn with this number, in a match that you began. Returns how many steps that are. */
+export const takeBack = (page: Page, turn: number) =>
+  page.evaluate((turn) => {
+    const { match, actions } = window.__arena2!;
+    const ended = () => actions().filter((step) => "end_turn" in step).length;
+    while (ended() > 2 * (turn - 1) || !("end_turn" in actions().at(-1)!)) {
+      if (!match.state.get().canUndo) throw new Error("no way back");
+      match.undo();
+    }
+    return actions().length;
+  }, turn);
+
 type Point = { x: number; y: number };
 
 export type Hand = {

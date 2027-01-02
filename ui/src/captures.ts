@@ -1,7 +1,8 @@
 import { version } from "../pkg/arena_wasm.js";
+import { actionPlayer } from "./legal.ts";
 import { LATEST } from "./patches.ts";
 import type { Session } from "./session.ts";
-import type { LogStep, NeutralAction, SessionConfig } from "./types.ts";
+import type { LogStep, NeutralAction, PlayerId, SessionConfig } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 
 const DB_NAME = "arena-captures";
@@ -86,10 +87,18 @@ export type GameCapture = {
   /** `ranked`: played in the game itself, and written down from a recording of its replay (docs/captures.md). */
   source: "browser" | "ranked";
   session_id: string;
+  /** Since 2 January 2027: it is another try at a match that had ended. */
+  retry?: Retry;
   bot_meta: BotMetaEntry[];
   device: { cores: number; standalone: boolean; ua: string };
   review?: CaptureReview;
 };
+
+/** The match of the session `of` was taken back from its end, and played on in another way from this step of `actions` on. */
+export type Retry = { of: string; from: number };
+
+/** What a match is known by in the record. */
+type Place = { id: string; created: string; retry?: Retry };
 
 type StoredRecord = {
   key: string;
@@ -107,8 +116,7 @@ type SessionSnapshot = {
   cfg: SessionConfig;
   actions: LogStep[];
   botMeta: BotMetaEntry[];
-  sessionId: string;
-  created: string;
+  place: Place;
   phase: string;
   winner: "a" | "b" | null;
 };
@@ -122,9 +130,11 @@ let uploadAgain = false;
 const uploadKeyInFlight = new Set<string>();
 let uploadTimer: number | null = null;
 
-let activeSessionId: string | null = null;
-let activeCreated: string | null = null;
+/** The place of what is played now. */
+let active: Place | null = null;
 let botMeta: BotMetaEntry[] = [];
+/** How a match has ended, each time with its steps. That stays in the record, whatever is played after Undo. */
+const ended = new WeakMap<Session, Array<{ place: Place; steps: LogStep[] }>>();
 
 function shortUa(): string {
   const ua = navigator.userAgent;
@@ -266,28 +276,12 @@ function hasPostMulliganBotAction(s: Session): boolean {
   return s.past.some((p) => !p.human && !isMulliganAction(p.action));
 }
 
-function filterBotMeta(actions: LogStep[], meta: BotMetaEntry[]): BotMetaEntry[] {
-  return meta.filter((m) => {
-    if (m.ply >= actions.length) return false;
-    const step = actions[m.ply];
-    if (!step) return false;
-    const resolved = resolvePlyStep(actions, m.ply);
-    if (!resolved) return false;
-    return stepsMatch(resolved, step);
+/** Without what was noted of moves that have been taken back since: there stands one of yours now, or none. */
+function filterBotMeta(actions: LogStep[], meta: BotMetaEntry[], you: PlayerId): BotMetaEntry[] {
+  return meta.filter(({ ply }) => {
+    const step = actions[ply];
+    return step && !isReseedStep(step) && actionPlayer(step) !== you;
   });
-}
-
-function resolvePlyStep(actions: LogStep[], ply: number): LogStep | null {
-  if (ply >= actions.length) return null;
-  const step = actions[ply]!;
-  if (isReseedStep(step)) {
-    for (let j = ply + 1; j < actions.length; j++) {
-      const next = actions[j]!;
-      if (!isReseedStep(next)) return next;
-    }
-    return null;
-  }
-  return step;
 }
 
 function annotateActionsForCapture(actions: LogStep[], meta: BotMetaEntry[]): LogStep[] {
@@ -309,8 +303,7 @@ async function buildCaptureFromParts(
   cfg: SessionConfig,
   actions: LogStep[],
   meta: BotMetaEntry[],
-  sessionId: string,
-  created: string,
+  { id, created, retry }: Place,
   phase: string,
   winner: "a" | "b" | null,
 ): Promise<GameCapture> {
@@ -318,7 +311,7 @@ async function buildCaptureFromParts(
   const final = captureIsFinal(phase);
   const seed = cfg.seed.toString();
   const gameId = await makeGameId(seed, cfg.deckA, cfg.deckB, cfg.first);
-  const filtered = filterBotMeta(actions, meta);
+  const filtered = filterBotMeta(actions, meta, cfg.humanSide);
   return {
     v: 1,
     game_id: gameId,
@@ -329,7 +322,7 @@ async function buildCaptureFromParts(
     deckBId: cfg.deckBId,
     patch: LATEST.day,
     first: cfg.first,
-    actions: annotateActionsForCapture(actions, meta),
+    actions: annotateActionsForCapture(actions, filtered),
     policy: botPolicyForCfg(cfg),
     strong: __SERVED_STRONG__,
     engine: version(),
@@ -340,31 +333,59 @@ async function buildCaptureFromParts(
     updated: now,
     ...(final ? { finished: now } : {}),
     source: "browser",
-    session_id: sessionId,
+    session_id: id,
+    ...(retry && { retry }),
     bot_meta: filtered,
     device: deviceInfo(),
   };
 }
 
-async function buildCaptureFromSession(s: Session): Promise<GameCapture> {
-  const sessionId = activeSessionId ?? newSessionId();
-  const created = activeCreated ?? new Date().toISOString();
+const newPlace = (): Place => ({ id: newSessionId(), created: new Date().toISOString() });
+
+/** With how many of the same steps two logs begin. */
+function inCommon(a: LogStep[], b: LogStep[]): number {
+  const parting = a.findIndex((step, i) => step !== b[i] && !(b[i] && stepsMatch(step, b[i])));
+  return parting < 0 ? a.length : parting;
+}
+
+/**
+ * Where the match on the table belongs. Taken back from its end it is only looked back on: null. Played on in another way
+ * it is a retry, which is a match of its own.
+ */
+function placeOf(s: Session): Place | null {
+  active ??= newPlace();
+  const ends = ended.get(s) ?? [];
+  const common = ends.map(({ steps }) => inCommon(s.actions, steps));
+  const from = Math.max(...common);
+  const nearest = ends[common.indexOf(from)]?.place;
+  if (!nearest) return active;
+  if (from === s.actions.length) return s.game.phase() === "terminal" ? nearest : null;
+  if (ends.some(({ place }) => place.id === active!.id)) active = newPlace();
+  return { ...active, retry: { of: nearest.id, from } };
+}
+
+/** A retry is kept once the bot has ended a turn in it, or when it is won. Until then something is only tried out. */
+function isKept(s: Session, { retry }: Place): boolean {
+  const you = s.cfg.humanSide;
+  if (!retry || s.game.winner() === you) return true;
+  return s.actions.slice(retry.from).some((step) => "end_turn" in step && step.end_turn.player !== you);
+}
+
+/** Null: as it stands the match does not go into the record. */
+function placeInRecord(s: Session): Place | null {
+  if (!isRecorded(s.cfg) || !(hasPostMulliganBotAction(s) || s.game.phase() === "terminal")) return null;
+  const place = placeOf(s);
+  return place && isKept(s, place) ? place : null;
+}
+
+function buildCaptureFromSession(s: Session, place: Place): Promise<GameCapture> {
   const winner = (s.game.winner() as "a" | "b" | null) ?? null;
-  return buildCaptureFromParts(
-    s.cfg,
-    s.actions,
-    botMeta,
-    sessionId,
-    created,
-    s.game.phase(),
-    winner,
-  );
+  return buildCaptureFromParts(s.cfg, s.actions.slice(), botMeta, place, s.game.phase(), winner);
 }
 
 function takeSessionSnapshot(s: Session): SessionSnapshot | null {
-  if (!isRecorded(s.cfg)) return null;
-  if (!hasPostMulliganBotAction(s)) return null;
-  if (!activeSessionId || !activeCreated) return null;
+  const place = placeInRecord(s);
+  if (!place) return null;
   return {
     cfg: {
       ...s.cfg,
@@ -373,8 +394,7 @@ function takeSessionSnapshot(s: Session): SessionSnapshot | null {
     },
     actions: JSON.parse(JSON.stringify(s.actions)) as LogStep[],
     botMeta: botMeta.map((m) => ({ ...m })),
-    sessionId: activeSessionId,
-    created: activeCreated,
+    place,
     phase: s.game.phase(),
     winner: (s.game.winner() as "a" | "b" | null) ?? null,
   };
@@ -593,7 +613,7 @@ export function whenRecorded(listener: typeof hear): void {
 async function persistCapture(capture: GameCapture): Promise<void> {
   const key = `${capture.game_id}-${capture.session_id}`;
   const existing = await idbGet(key);
-  if (existing?.capture.final && !capture.final) return;
+  if (existing?.capture.final) return;
 
   const record: StoredRecord = {
     key,
@@ -640,8 +660,7 @@ async function persistSnapshot(snap: SessionSnapshot): Promise<void> {
     snap.cfg,
     snap.actions,
     snap.botMeta,
-    snap.sessionId,
-    snap.created,
+    snap.place,
     snap.phase,
     snap.winner,
   );
@@ -660,9 +679,13 @@ function onItsWay<T>(stored: Promise<T>): Promise<T> {
 export const matchesStored = (): Promise<unknown> => storing;
 
 export async function storeCaptureFromSession(s: Session): Promise<void> {
-  if (!isRecorded(s.cfg)) return;
-  if (!hasPostMulliganBotAction(s) && s.game.phase() !== "terminal") return;
-  await onItsWay(buildCaptureFromSession(s).then(persistCapture));
+  const place = placeInRecord(s);
+  if (!place) return;
+  const ends = ended.get(s) ?? [];
+  if (s.game.phase() === "terminal" && !ends.some(({ place: { id } }) => id === place.id)) {
+    ended.set(s, [...ends, { place, steps: s.actions.slice() }]);
+  }
+  await onItsWay(buildCaptureFromSession(s, place).then(persistCapture));
 }
 
 /** A match in the record of this device, by its session. */
@@ -724,29 +747,18 @@ export function recordBotStep(
   ms: number | null,
   value: number | null,
   error?: string | null,
+  ply = s.actions.length - 1,
 ): void {
-  if (!isRecorded(s.cfg)) return;
-  const ply = s.actions.length - 1;
-  if (ply < 0) return;
+  if (!isRecorded(s.cfg) || ply < 0) return;
   const entry: BotMetaEntry = { ply, backend, ms, value };
   if (error) entry.error = error;
-  botMeta.push(entry);
-}
-
-export function beginCaptureSession(_cfg: SessionConfig): void {
-  activeSessionId = newSessionId();
-  activeCreated = new Date().toISOString();
-  botMeta = [];
+  botMeta = [...botMeta.filter((m) => m.ply < ply), entry];
 }
 
 export function onSessionStart(cfg: SessionConfig, previous: Session | null): void {
   const snap = previous ? takeSessionSnapshot(previous) : null;
-  if (cfg.mode === "vs-bot") beginCaptureSession(cfg);
-  else {
-    activeSessionId = null;
-    activeCreated = null;
-    botMeta = [];
-  }
+  active = cfg.mode === "vs-bot" ? newPlace() : null;
+  botMeta = [];
   if (snap) void persistSnapshot(snap);
 }
 
@@ -754,9 +766,14 @@ export function onGameEnd(s: Session): void {
   void storeCaptureFromSession(s);
 }
 
-/** Tells the match being recorded from others with the same cards and seed. */
-export function captureSessionId(): string | null {
-  return activeSessionId;
+/**
+ * Tells the match on the table from others with the same cards and seed. Null: it does not go into the record as it
+ * stands. `retry`: it is another try at one that had ended.
+ */
+export function placeOnTable(s: Session): { id: string | null; retry?: Retry } {
+  const place = isRecorded(s.cfg) ? placeOf(s) : null;
+  const over = s.game.phase() === "terminal";
+  return { id: place && (!over || isKept(s, place)) ? place.id : null, retry: place?.retry };
 }
 
 /** Puts the review of a recorded match beside it, unless a fuller one is there. It goes up with the next upload. */

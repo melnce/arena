@@ -278,6 +278,11 @@ test("capture API: keep vs replace rules", async () => {
   expect(firstReview.message).toBe(
     "capture 42-deadbeef-abcdefghij (2 actions, final, 1 of 3 turns reviewed, better than the bot: mulligan (+3 %), turn 1 (+18 %))",
   );
+  // A retry says so: some of these turns are in the title of the other match too.
+  const retry = await run(storedPartial, { ...reviewed(1, [1]), retry: { of: "abcdefghij", from: 1 } });
+  expect(retry.message).toBe(
+    "capture 42-deadbeef-abcdefghij (2 actions, final, retry, 1 of 3 turns reviewed, better than the bot: turn 1 (+18 %))",
+  );
   // Several decisions of one turn: the turn counts once, with the best of them.
   const { review: long } = reviewed(1, [1]) as { review: { turns: object[] } };
   long.turns.unshift({ turn: 1, cost: 0 });

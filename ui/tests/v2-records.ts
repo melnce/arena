@@ -74,6 +74,24 @@ export function reviewed(match: GameCapture, judged: (turn: number) => Partial<R
   return { ...match, review: { policy: "h0:earlier", created: match.created, total: turns.length, better: [], mulligan, turns } };
 }
 
+/** Taken back after its end to the beginning of one of your turns. You end that one at once, and the quick bot plays both sides again. */
+export function retried(match: GameCapture, turn: number, n: number): GameCapture {
+  loadEngine();
+  const { seed, deckA, deckB, first, humanSide: you, session_id: of } = match;
+  const deal = [seed, JSON.stringify(deckA), JSON.stringify(deckB), first] as const;
+  const { startAt: from } = humanTurnsFromLog(...deal, match.actions, you).find((span) => span.turn === turn)!;
+  const actions: LogStep[] = [...match.actions.slice(0, from), { end_turn: { player: you } }];
+  const game = makeGameFromLog(...deal, actions, actions.length);
+  while (game.phase() !== "terminal") {
+    const action = game.botAction("h0", String(actions.length));
+    game.apply(action);
+    actions.push(JSON.parse(action) as NeutralAction);
+  }
+  const winner = (game.winner() ?? null) as PlayerId | null;
+  game.free();
+  return record({ seed, deckA, deckB, first, actions, winner, final: true, retry: { of, from } }, n);
+}
+
 /** Without the end of the turn, as in a review. */
 function restOfTurn(game: Game, seat: PlayerId): NeutralAction[] {
   const line: NeutralAction[] = [];
@@ -100,6 +118,15 @@ export async function putAway(page: Page, matches: GameCapture[]): Promise<void>
     db.close();
   }, matches);
 }
+
+/** You look at something else for a moment. What there is of the match goes into the record then. */
+export const lookAway = (page: Page) =>
+  page.evaluate(() => {
+    for (const state of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
 
 export const inRecord = (page: Page) =>
   page.evaluate(async () => {
