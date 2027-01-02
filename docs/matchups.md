@@ -13,7 +13,7 @@ keep the table up to date: once an hour the PC writes a new one, if there are ne
   `tools/deck-menu.mjs`), compared card by card. Other lists of the same archetype would move a matchup by some 14 points.
 - **Since the last patch** in `cards/official/patches.json`, and since the bots know card set 11 (27 December 2026).
 
-The archetype is the name in the menu without what stands in brackets, so "Vania Abyss" and "Vania Abyss (bot)" are one.
+The archetype is the name in the menu without what stands in brackets, so "Spell Rune" and "Spell Rune (bot)" are one.
 **A new list needs nothing but its place in the menu.** Its archetype comes into the table with its first hundred deals.
 
 ## How the numbers come about

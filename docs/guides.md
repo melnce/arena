@@ -2,7 +2,7 @@
 
 In the deck viewer "Guide" stands beside "Cards": what to keep, how the deck wins, what to watch out for, how to play
 against it, and what is different against one other archetype. The opening hand has a button that leads there. An
-archetype is the name in the menu without what stands in brackets, so "Vania Abyss" and "Vania Abyss (bot)" share a guide.
+archetype is the name in the menu without what stands in brackets, so "Spell Rune" and "Spell Rune (bot)" share a guide.
 
 The numbers come from the games of the bots. The words were written by hand after reading those games: which cards are
 played on which turn and evolved, what deals the last damage, on which turn the wins come. They are no copy of what some

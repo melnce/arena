@@ -220,7 +220,7 @@ fn s11_pool_neighbour_soak() {
 
 #[test]
 fn s11bot_pool_neighbour_soak() {
-    neighbour_soak("s11bot", 12, 91_000);
+    neighbour_soak("s11bot", 14, 91_000);
 }
 
 #[test]
