@@ -4,7 +4,7 @@ A list found by the bots. Amulets that turn into followers, removal on turns 5 t
 
 ## Opening hand
 - [Roaring Basilica](10961210) is the best card going first: a 4/4 with Rush and 4 damage on turn 3 if you pay 3 for it.
-- [Trident of Eroding Tides](10763210) is best going first, [Desolationist Tamer](11062110) going second.
+- [Trident of Eroding Tides](10763210) is best going first. [Winged Statue](10062210) stays too.
 - [Miraculous Al-mi'raj](10962120) stays, [Academy Hijinks](10863210) going second.
 - Everything that costs 5 or more goes back. Only [Zoe](10864120) may stay.
 
@@ -12,7 +12,7 @@ A list found by the bots. Amulets that turn into followers, removal on turns 5 t
 - **Turns 2 and 3.** [Basilica](10961210) on 2, speed it up on 3.
 - **Turn 4.** [Avian Statue](10061210). A 4/4 Falcon with Storm two turns later, or on turn 6 at once for 6 play points.
 - **Turns 5 and 6.** [Zoe](10864120), then [Erralde](10964110), both with the evolution. [Lapinette](11064110) is the other turn 6.
-- **Turn 7** (6 going second). [Verdilia & Castelle](10864110) super-evolved. They bring a super-evolved [Lilium](10861110) or [Unica](11163110), and with the crest super-evolved followers attack twice when they attack followers.
+- **Turn 7** (6 going second). [Verdilia & Castelle](10864110) super-evolved. They bring a super-evolved [Lilium](10861110), and with the crest super-evolved followers attack twice when they attack followers.
 - **Turn 8.** [Desolationist Rehabilitator](11063110) super-evolved: banish, two Bunnies, two cards.
 - **The end.** Bunnies deal almost half of the last damage, then Regal Falcon and [Theresa](10861120) with a Sister that has Storm.
 
