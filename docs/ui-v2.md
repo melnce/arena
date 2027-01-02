@@ -202,7 +202,7 @@ device (`arena2.mulligans`). They are no matches: nothing of this goes into the 
 
 ## The matchups
 
-"Matchups" on the start screen (`view/Matchups.tsx`): every archetype against every other, the best one on top. The
+"Matchups" on the start screen (`view/Matchups.tsx`): every deck of the menu against every other, the best one on top. The
 numbers are the wins of the deck on the left in %, greener or redder the further they are from even. The names stay in
 sight, whichever way the table is moved. The two decks chosen on the start screen are marked, and so is the matchup
 between them. A tap on a deck, in its row or on top, shows it alone against all the others: what it is good against, even

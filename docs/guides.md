@@ -101,7 +101,8 @@ Dragon), the guide says so and gives the count.
 **Everything else** is counted in some 18,000 recorded games between strong bots, the same that make the matchup table
 (`docs/matchups.md`). A matchup with few games leans on what is usual for its deck. In `clocks` it leans on the curves of
 both decks over the turns. The matchup table goes on when these numbers are made, so the page moves the curve of a matchup
-until its mean is the number of the table (`movedTo` in `ui/v2/src/model/guide.ts`).
+until its mean is the number of the table (`movedTo` in `ui/v2/src/model/guide.ts`): that of this list, against all lists of
+the other archetype (`winRate` in `ui/v2/src/model/matchups.ts`).
 
 The tools belong to the training and not to this repository: `claude/probe-code/guide-hands.txt` (the hands) and
 `claude/probe-code/guide-numbers.txt` (from there to the files) in the project of the arena.
