@@ -231,7 +231,7 @@ fn s11new_pool_neighbour_soak() {
         .unwrap_or(20);
     let db = load_db();
     let stems = pool_stems("s11new");
-    assert_eq!(stems.len(), 3, "s11new pool size");
+    assert_eq!(stems.len(), 7, "s11new pool size");
     let neighbour = load_deck_file(repo_root().join("oracle/decks/s11-sword-enhance.json"));
     assert!(
         deck_ready(&db, &neighbour),

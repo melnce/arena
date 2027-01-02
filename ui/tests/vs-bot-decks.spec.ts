@@ -105,16 +105,16 @@ const S11_MENU = [
 ] as const;
 
 const S11BOT_MENU = [
-  { id: "s11bot-portal-puppet-artifact", label: "Puppet Artifact Portal (bot)" },
+  { id: "s11bot-portal-puppet-artifact-0102", label: "Puppet Artifact Portal (bot)" },
   { id: "s11bot-abyss-midrange", label: "Midrange Abyss (bot)" },
   { id: "s11bot-portal-extinction", label: "Extinction Puppet Portal (bot)" },
   { id: "s11bot-abyss-vania", label: "Vania Abyss (bot)" },
   { id: "s11bot-abyss-vania-0102", label: "Vania Abyss (bot, new)" },
   { id: "s11bot-abyss-vania-aggro", label: "Aggro Vania Abyss (bot)" },
-  { id: "s11bot-forest-tempo", label: "Tempo Forest (bot)" },
-  { id: "s11bot-haven-bunny", label: "Bunny Haven (bot)" },
+  { id: "s11bot-forest-tempo-0102", label: "Tempo Forest (bot)" },
+  { id: "s11bot-haven-bunny-0102", label: "Bunny Haven (bot)" },
   { id: "s11bot-sword-midrange-1230", label: "Midrange Sword (bot)" },
-  { id: "s11bot-haven-verdilia-1230", label: "Verdilia Haven (bot)" },
+  { id: "s11bot-haven-verdilia-0102", label: "Verdilia Haven (bot)" },
   { id: "s11bot-sword-clue", label: "Clue Sword (bot)" },
   { id: "s11bot-rune-test-subject", label: "Test Subject Rune (bot)" },
   { id: "s11bot-dragon-aggro", label: "Aggro Dragon (bot)" },

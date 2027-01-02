@@ -8,8 +8,12 @@ const GENERIC_ARCHETYPES = new Set(["combo", "tempo", "ramp", "midrange", "aggro
 /** Pool `s11` / `s11bot` list id → newer menu list (pool `s11new`). Old files stay for tests and history. */
 export const S11_NEWER = {
   "s11-dragon-fennie": "s11-dragon-fennie-1229",
-  "s11bot-haven-verdilia": "s11bot-haven-verdilia-1230",
+  "s11bot-haven-verdilia": "s11bot-haven-verdilia-0102",
+  "s11bot-haven-verdilia-1230": "s11bot-haven-verdilia-0102",
   "s11bot-sword-midrange": "s11bot-sword-midrange-1230",
+  "s11bot-portal-puppet-artifact": "s11bot-portal-puppet-artifact-0102",
+  "s11bot-forest-tempo": "s11bot-forest-tempo-0102",
+  "s11bot-haven-bunny": "s11bot-haven-bunny-0102",
 };
 
 export function titleCase(s) {
@@ -50,17 +54,21 @@ const S11_LABELS = {
 
 const S11BOT_LABELS = {
   "s11bot-portal-puppet-artifact": "Puppet Artifact Portal (bot)",
+  "s11bot-portal-puppet-artifact-0102": "Puppet Artifact Portal (bot)",
   "s11bot-abyss-midrange": "Midrange Abyss (bot)",
   "s11bot-portal-extinction": "Extinction Puppet Portal (bot)",
   "s11bot-abyss-vania": "Vania Abyss (bot)",
   "s11bot-abyss-vania-0102": "Vania Abyss (bot, new)",
   "s11bot-abyss-vania-aggro": "Aggro Vania Abyss (bot)",
   "s11bot-forest-tempo": "Tempo Forest (bot)",
+  "s11bot-forest-tempo-0102": "Tempo Forest (bot)",
   "s11bot-haven-bunny": "Bunny Haven (bot)",
+  "s11bot-haven-bunny-0102": "Bunny Haven (bot)",
   "s11bot-sword-midrange": "Midrange Sword (bot)",
   "s11bot-sword-midrange-1230": "Midrange Sword (bot)",
   "s11bot-haven-verdilia": "Verdilia Haven (bot)",
   "s11bot-haven-verdilia-1230": "Verdilia Haven (bot)",
+  "s11bot-haven-verdilia-0102": "Verdilia Haven (bot)",
   "s11bot-sword-clue": "Clue Sword (bot)",
   "s11bot-rune-test-subject": "Test Subject Rune (bot)",
   "s11bot-dragon-aggro": "Aggro Dragon (bot)",

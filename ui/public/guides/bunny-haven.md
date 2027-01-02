@@ -4,7 +4,7 @@
 
 ## Opening hand
 - [Winged Statue](10062210) and [Miraculous Al-mi'raj](10962120) stay. Al-mi'raj is a card for 1: crystallized on turn 1, he comes back with Storm.
-- [Roaring Basilica](10961210) stays in the list that has it, [Lapinette](11064110) in the other one.
+- [Lapinette](11064110) stays in the list with [Winged Statue](10062210). In the list with [Avian Statue](10061210) she goes back, and [Dynames](11002110), [Trident of Eroding Tides](10763210) and, going second, [Desolationist Tamer](11062110) stay.
 - [Lilium](10861110) is best going first.
 - [Destructive Propagation](11062310), [Desolationist Rehabilitator](11063110) and [Erralde](10964110) go back.
 

@@ -78,7 +78,11 @@ S11 = [
 ]
 S11NEW = [
     "s11-dragon-fennie-1229",
+    "s11bot-forest-tempo-0102",
+    "s11bot-haven-bunny-0102",
+    "s11bot-haven-verdilia-0102",
     "s11bot-haven-verdilia-1230",
+    "s11bot-portal-puppet-artifact-0102",
     "s11bot-sword-midrange-1230",
 ]
 S11BOT = [
@@ -126,17 +130,21 @@ S11_LABELS = {
 }
 S11BOT_LABELS = {
     "s11bot-portal-puppet-artifact": "Puppet Artifact Portal (bot)",
+    "s11bot-portal-puppet-artifact-0102": "Puppet Artifact Portal (bot)",
     "s11bot-abyss-midrange": "Midrange Abyss (bot)",
     "s11bot-portal-extinction": "Extinction Puppet Portal (bot)",
     "s11bot-abyss-vania": "Vania Abyss (bot)",
     "s11bot-abyss-vania-0102": "Vania Abyss (bot, new)",
     "s11bot-abyss-vania-aggro": "Aggro Vania Abyss (bot)",
     "s11bot-forest-tempo": "Tempo Forest (bot)",
+    "s11bot-forest-tempo-0102": "Tempo Forest (bot)",
     "s11bot-haven-bunny": "Bunny Haven (bot)",
+    "s11bot-haven-bunny-0102": "Bunny Haven (bot)",
     "s11bot-sword-midrange": "Midrange Sword (bot)",
     "s11bot-sword-midrange-1230": "Midrange Sword (bot)",
     "s11bot-haven-verdilia": "Verdilia Haven (bot)",
     "s11bot-haven-verdilia-1230": "Verdilia Haven (bot)",
+    "s11bot-haven-verdilia-0102": "Verdilia Haven (bot)",
     "s11bot-sword-clue": "Clue Sword (bot)",
     "s11bot-rune-test-subject": "Test Subject Rune (bot)",
     "s11bot-dragon-aggro": "Aggro Dragon (bot)",
@@ -624,7 +632,7 @@ def test_s11new_decks_load_ready_in_engine(db) -> None:
 
     decks_dir = _decks_dir()
     loaded = [load_deck(decks_dir / f"{stem}.json") for stem in S11NEW]
-    assert len(loaded) == 3
+    assert len(loaded) == 7
     for i, deck in enumerate(loaded):
         arena.deck_fingerprint(deck)
         opp = load_deck(decks_dir / "s11-sword-enhance.json")
@@ -668,7 +676,11 @@ def test_ui_menu_stems_are_rotation_legal_s11_then_s11bot_then_wgp() -> None:
     assert "s11botOrder" in src
     assert "S11_NEWER" in src
     assert '"s11-dragon-fennie": "s11-dragon-fennie-1229"' in src
-    assert '"s11bot-haven-verdilia": "s11bot-haven-verdilia-1230"' in src
+    assert '"s11bot-haven-verdilia": "s11bot-haven-verdilia-0102"' in src
+    assert '"s11bot-haven-verdilia-1230": "s11bot-haven-verdilia-0102"' in src
+    assert '"s11bot-portal-puppet-artifact": "s11bot-portal-puppet-artifact-0102"' in src
+    assert '"s11bot-forest-tempo": "s11bot-forest-tempo-0102"' in src
+    assert '"s11bot-haven-bunny": "s11bot-haven-bunny-0102"' in src
     assert '"s11bot-sword-midrange": "s11bot-sword-midrange-1230"' in src
     assert "s11-portal-fusion-1229" not in src
     for stem, label in S11_LABELS.items():
