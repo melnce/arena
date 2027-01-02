@@ -868,5 +868,682 @@
   "cores": 8,
   "standalone": true,
   "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+ },
+ "review": {
+  "policy": "h0:nodes=8000,horizon=3,k=4,tkill=10000,tkroll=8,hbcheck=2000,fuseguard=1,okill=15,hbk=16,alloc=world,threads=8,lostrank=4000,order=h0-order-v60,oorder=h0-order-v60,oopen=1,ocut=1,onext=0,deal=block,net=h0-value-v112,mull=leaf,mulls=256,mullcards=h0-mullcards-v4,mulldeals=256,osteps=12,xrules=thestae1+pp4+keep1+combo3,endpts=h0-endpts-v7,hand=h0-hand-v2,plans=24,planw=4,planin=30,planoopen=3,planhres=1600,rounds=3,roundavg=4-4,roundw=32,roundp=24,roundin=30,roundshare=0.9/0.9/0.9/0.9/0.9,roundn0=8,roundbot=h0-quick-v9,beam=12,depth=10,roundown=0.4,planfirst=1,planbonus=1,planvar=3,planvarof=2,planbot=h0-quick-v8,roundline=1,planvarp=24,planvarin=60,rounddrop=0.02,roundeps=0.05,roundgrow=1,planrace=1,planpol=8,okcheck=32,endw=4096,endp=12,endcost=0.0002,endpk=8,endcap=5,endsd=27,endabs=4,endscreen=16,endearly=3,lostrace=1,trim=1,rsync=1,vardraw=1,drawfirst=1,planopen=1,earlycap=7",
+  "created": "2027-01-02T01:53:06.546Z",
+  "total": 7,
+  "better": [],
+  "mulligan": {
+   "at": 1,
+   "cost": 0.025897704790297293,
+   "human": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "bot": [
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "turns": [
+   {
+    "turn": 1,
+    "at": 3,
+    "after": null,
+    "cost": 0.04637576488363161,
+    "error": 0.01798937308322743,
+    "deals": 128,
+    "missed_lethal": false,
+    "human": [],
+    "bot": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10951110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [],
+    "bot_text": [
+     "Extra play point",
+     "Ruthless Blitzer: Play"
+    ]
+   },
+   {
+    "turn": 2,
+    "at": 6,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "10951110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10951110",
+       "hand_pos": 1,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Ruthless Blitzer: Play"
+    ],
+    "bot_text": [
+     "Ruthless Blitzer: Play"
+    ]
+   },
+   {
+    "turn": 3,
+    "at": 11,
+    "after": null,
+    "cost": 0,
+    "error": 0,
+    "deals": 0,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 4,
+       "card": "11154120"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90054120"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11154120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "90054120",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Coco, Left Paw Hellhound: Attack → Snow Knight",
+     "Ruthless Blitzer: Attack → Snow Knight"
+    ],
+    "bot_text": [
+     "Cerberus, Festive Hellfire: Play",
+     "Coco, Left Paw Hellhound: Play",
+     "Ruthless Blitzer: Attack → Snow Knight",
+     "Coco, Left Paw Hellhound: Attack → Snow Knight"
+    ]
+   },
+   {
+    "turn": 4,
+    "at": 26,
+    "after": null,
+    "cost": 0.04388757800102125,
+    "error": 0.014942875820197392,
+    "deals": 1024,
+    "missed_lethal": false,
+    "human": [
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "11154110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 2
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11152110",
+       "hand_pos": 5,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10851120",
+       "hand_pos": 6,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "choose": {
+       "option": {
+        "slot": 0
+       },
+       "player": "a"
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "11153310",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 1
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Extra play point",
+     "Vania, Moonlit Princess: Play",
+     "Vania, Moonlit Princess: Evolve",
+     "Vania, Moonlit Princess: Attack → Sammy & Marie, Flowers of Joy",
+     "Bat: Attack → Tico, Mysterian Spellcrafter",
+     "Bat: Attack → Tico, Mysterian Spellcrafter"
+    ],
+    "bot_text": [
+     "Seductive Spideress: Play",
+     "Lilith, Devilish Cutie: Play",
+     "Seductive Spideress: Evolve → Tico, Mysterian Spellcrafter",
+     "Extra play point",
+     "Hellhound's Snow Day: Play",
+     "Seductive Spideress: Attack → Sammy & Marie, Flowers of Joy",
+     "Wild Snowman: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 5,
+    "at": 42,
+    "after": null,
+    "cost": 0,
+    "error": 0.016131861648169352,
+    "deals": 256,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10753310"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "10851120"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 6,
+       "card": "10851120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11152110",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "card": "10753310",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 1,
+       "super": false
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Hark to the Night Song: Play",
+     "Lilith, Devilish Cutie: Play",
+     "Lilith, Devilish Cutie: Evolve",
+     "Lilith, Devilish Cutie: Attack → Frozen Fae Owl",
+     "Lilith, Devilish Cutie: Play"
+    ],
+    "bot_text": [
+     "Seductive Spideress: Play",
+     "Hark to the Night Song: Play",
+     "Bat: Evolve",
+     "Bat: Attack → Frozen Fae Owl"
+    ]
+   },
+   {
+    "turn": 6,
+    "at": 54,
+    "after": null,
+    "cost": 0,
+    "error": 0.015374503023557086,
+    "deals": 128,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 2,
+       "card": "11153110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 1,
+       "card": "11153310"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 1,
+       "target": "leader"
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 2,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 5,
+       "card": "90051120"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "11153110",
+       "hand_pos": 2,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "bonus_pp": {
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 1,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "11152110",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 2,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 4,
+       "player": "a"
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": "leader"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Nhilm & Hejve, Wishful Twins: Attack → Bergent, Destructive Festival",
+     "Hellhound's Snow Day: Play",
+     "Bat: Attack → Bergent, Destructive Festival",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader",
+     "Wild Snowman: Attack → the leader",
+     "Bat: Attack → Bergent, Destructive Festival",
+     "Extra play point",
+     "Bat: Play"
+    ],
+    "bot_text": [
+     "Nhilm & Hejve, Wishful Twins: Play",
+     "Nhilm & Hejve, Wishful Twins: Super-evolve",
+     "Extra play point",
+     "Nhilm & Hejve, Wishful Twins: Attack → Bergent, Destructive Festival",
+     "Bat: Attack → Bergent, Destructive Festival",
+     "Seductive Spideress: Play",
+     "Bat: Attack → Bergent, Destructive Festival",
+     "Bat: Play",
+     "Nhilm & Hejve, Wishful Twins: Attack → the leader"
+    ]
+   },
+   {
+    "turn": 7,
+    "at": 73,
+    "after": null,
+    "cost": 0,
+    "error": 0.007168436971166285,
+    "deals": 64,
+    "missed_lethal": false,
+    "human": [
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 0,
+       "card": "10953110"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "player": "a",
+       "attacker_slot": 0,
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "player": "a",
+       "hand_pos": 7,
+       "card": "10052110"
+      }
+     }
+    ],
+    "bot": [
+     {
+      "play": {
+       "card": "10953110",
+       "hand_pos": 0,
+       "player": "a"
+      }
+     },
+     {
+      "evolve": {
+       "player": "a",
+       "slot": 0,
+       "super": true
+      }
+     },
+     {
+      "attack": {
+       "attacker_slot": 0,
+       "player": "a",
+       "target": {
+        "slot": 0
+       }
+      }
+     },
+     {
+      "play": {
+       "card": "90051120",
+       "hand_pos": 3,
+       "player": "a"
+      }
+     }
+    ],
+    "human_luck": null,
+    "bot_luck": null,
+    "human_text": [
+     "Rampaging Commander: Play",
+     "Rampaging Commander: Super-evolve",
+     "Rampaging Commander: Attack → Ginger, Disastrous Word",
+     "Lilith, Enchanting Succubus: Play"
+    ],
+    "bot_text": [
+     "Rampaging Commander: Play",
+     "Rampaging Commander: Super-evolve",
+     "Rampaging Commander: Attack → Ginger, Disastrous Word",
+     "Bat: Play"
+    ]
+   }
+  ]
  }
 }
