@@ -86,6 +86,8 @@ S11BOT = [
     "s11bot-abyss-midrange",
     "s11bot-portal-extinction",
     "s11bot-abyss-vania",
+    "s11bot-abyss-vania-0102",
+    "s11bot-abyss-vania-aggro",
     "s11bot-forest-tempo",
     "s11bot-haven-bunny",
     "s11bot-sword-midrange",
@@ -99,7 +101,7 @@ S11_LABELS = {
     "s11-sword-enhance": "Enhance Sword",
     "s11-rune-spell": "Spell Rune",
     "s11-haven-elana": "Elana Haven",
-    "s11-abyss-vania": "Vania Abyss",
+    "s11-abyss-vania": "Aggro Vania Abyss",
     "s11-dragon-fennie": "Fennie Dragon",
     "s11-dragon-fennie-1229": "Fennie Dragon",
     "s11-portal-puppet-artifact": "Puppet Artifact Portal",
@@ -127,6 +129,8 @@ S11BOT_LABELS = {
     "s11bot-abyss-midrange": "Midrange Abyss (bot)",
     "s11bot-portal-extinction": "Extinction Puppet Portal (bot)",
     "s11bot-abyss-vania": "Vania Abyss (bot)",
+    "s11bot-abyss-vania-0102": "Vania Abyss (bot, new)",
+    "s11bot-abyss-vania-aggro": "Aggro Vania Abyss (bot)",
     "s11bot-forest-tempo": "Tempo Forest (bot)",
     "s11bot-haven-bunny": "Bunny Haven (bot)",
     "s11bot-sword-midrange": "Midrange Sword (bot)",
@@ -570,7 +574,7 @@ def test_s11bot_decks_load_ready_in_engine(db) -> None:
 
     decks_dir = _decks_dir()
     loaded = [load_deck(decks_dir / f"{stem}.json") for stem in S11BOT]
-    assert len(loaded) == 12
+    assert len(loaded) == 14
     for i, deck in enumerate(loaded):
         arena.deck_fingerprint(deck)
         opp = loaded[(i + 1) % len(loaded)]

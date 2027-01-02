@@ -60,7 +60,7 @@ The site menu is pool `s11` first (labels below, no suffix; Fennie Dragon uses t
 | `s11-sword-enhance` | Enhance Sword | 16.1 % |
 | `s11-rune-spell` | Spell Rune | 10.0 % |
 | `s11-haven-elana` | Elana Haven | 9.7 % |
-| `s11-abyss-vania` | Vania Abyss | 9.6 % |
+| `s11-abyss-vania` | Aggro Vania Abyss | 9.6 % |
 | `s11-dragon-fennie` | Fennie Dragon | 8.2 % |
 | `s11-portal-puppet-artifact` | Puppet Artifact Portal | 7.5 % |
 | `s11-forest-tempo` | Tempo Forest | 5.2 % |
@@ -88,6 +88,10 @@ Twelve lists from the bot's own deck search on **2026-12-27**: a model of the st
 
 Since **2026-12-30** the site deck menu shows newer `s11new` lists for Verdilia Haven and Midrange Sword instead of the 27 December bot versions, from a second bot search weighted against the Japanese tier list of that day. The original `s11bot-haven-verdilia` and `s11bot-sword-midrange` files stay for engine tests and saved matches.
 
+Since **2027-01-02** the pool also has `s11bot-abyss-vania-aggro`: the fast Vania deck that people play (`s11-abyss-vania`), made better by games between stronger bots. In: 3 Feena, 2 Devious Lesser Mummy, 2 Lulumi, 1 Itsurugi & Taketsumi, 1 Chains of the Past, 1 Gremory. Out: 3 Lilith, Enchanting Succubus, 3 Seductive Spideress, 2 Bladebound, 2 Hellhound's Snow Day. From that day on the fast lists are called "Aggro Vania Abyss" in the menu, because they share only 25 of 40 cards with `s11bot-abyss-vania` and have other good and bad matchups.
+
+The same day a deck search that plays whole lists and learns from every game found a better version of `s11bot-abyss-vania`: `s11bot-abyss-vania-0102`, "Vania Abyss (bot, new)". In: 3 Void Colonel, 2 Highwire Feline. Out: 2 Hellhound's Snow Day, 1 Allure of the Mightiest, 1 Dynames, 1 Snowball Scamps. The older list stays in the menu beside it for now.
+
 | file | label | takes the place of | in | out | points of win rate vs the 27 Dec list | official deck link |
 |------|-------|--------------------|----|-----|----------------------------------------|-------------------|
 | `s11bot-haven-verdilia-1230` | Verdilia Haven (bot) | `s11bot-haven-verdilia` | 3 Avian Statue, 2 Hedonistic Socialite, 2 Lapinette, 1 Theresa | 2 Olivia, 2 Unica, 1 Altaro, 1 Executor of the Vow, 1 Juratio, 1 Fruitless Testimony | +7 (small fast bots), +11 (stronger bot, error 1.6) | https://shadowverse-wb.com/en/deck/detail/?hash=1.6.cOMQ.cOMQ.cOMQ.er46.er46.f3lA.f3lA.fRes.fRes.fRes.fRf0.fS9g.fS9g.fSNk.fSNk.fSNk.fSNu.fSNu.fSNu.fq4w.fq4w.fq4w.fqJ8.fqM6.fqM6.fqM6.fqoE.fqoE.fqoE.gCjU.gCmc.gCmc.gCz6.gCz6.gCz6.gDCk.gDCk.gDCk.gbNc.gbQk |
@@ -99,6 +103,8 @@ Since **2026-12-30** the site deck menu shows newer `s11new` lists for Verdilia 
 | `s11bot-abyss-midrange` | Midrange Abyss (bot) | +4 | https://shadowverse-wb.com/en/deck/detail/?hash=1.5.f0oG.f11k.f11k.f11k.f1KU.f1KU.f1KU.f1W-.f1W-.f1W-.f1X8.f1X8.f1X8.fPCm.fPCm.fPCm.fPxU.fPxU.fPxU.fndG.fndG.fnsk.fnsk.fnsk.foL-.foL-.foL-.foM8.foM8.foM8.f-3-.gAme.gAme.gAme.gYxM.gZA-.gZA-.gZB8.gZB8.gZB8 |
 | `s11bot-portal-extinction` | Extinction Puppet Portal (bot) | +6 | https://shadowverse-wb.com/en/deck/detail/?hash=1.7.cQnG.cQnG.cQnG.cR2I.cR2I.cR2I.ejYs.ejlM.ejlM.fDkE.fUp-.fUp-.fUp-.fUq8.fUq8.fUq8.fslO.fslO.ftEe.ftEe.ftEe.gEw6.gF9k.gF9k.gF9k.gFCs.gFCs.gFCs.gFSU.gFe-.gdaE.gdaE.gdaE.gddM.gddM.gddM.gdps.ge3U.ge3U.ge3U |
 | `s11bot-abyss-vania` | Vania Abyss (bot) | +2 | https://shadowverse-wb.com/en/deck/detail/?hash=1.5.eegM.f11k.f1KU.f1KU.f1KU.f1W-.f1W-.f1W-.f1X8.f1X8.f1X8.fPCm.fPCm.fPCm.fPxU.fPxU.fo6M.foM8.foM8.foM8.f-3-.f-3-.f-3-.gAme.gAme.gAme.gYS6.gYVE.gYVE.gYxM.gYxM.gYxM.gY-U.gY-U.gZA-.gZA-.gZA-.gZB8.gZB8.gZB8 |
+| `s11bot-abyss-vania-0102` | Vania Abyss (bot, new) | +2 against `s11bot-abyss-vania` (quick bots, error 0.7), level with it (stronger bot) | https://shadowverse-wb.com/en/deck/detail/?hash=1.5.f11k.f11k.f11k.f1KU.f1KU.f1KU.f1W-.f1W-.f1W-.f1X8.f1X8.f1X8.fPCm.fPCm.fPCm.fPxU.fPxU.fnsk.fnsk.fnsk.fo6M.foM8.foM8.foM8.f-3-.f-3-.gAme.gAme.gAme.gYVE.gYVE.gYxM.gYxM.gYxM.gZA-.gZA-.gZA-.gZB8.gZB8.gZB8 |
+| `s11bot-abyss-vania-aggro` | Aggro Vania Abyss (bot) | +7 (stronger bot, error 1.3) | https://shadowverse-wb.com/en/deck/detail/?hash=1.5.cLuw.cLuw.cLuw.f0o6.f0o6.f1KU.f1KU.f1KU.f1W-.f1W-.fPCm.fPCm.fPCm.fPxU.fnd6.fnd6.fnd6.fnvs.fnvs.fnvs.fo6M.fo6M.fo6M.foM8.foM8.foM8.gAme.gMk6.gMk6.gMk6.gYxM.gYxM.gYxM.gY-U.gZA-.gZA-.gZA-.gZB8.gZB8.gZB8 |
 | `s11bot-forest-tempo` | Tempo Forest (bot) | +2 | https://shadowverse-wb.com/en/deck/detail/?hash=1.1.eVLU.eqqU.et1G.et1G.et1G.fGAU.fGAU.fGAU.fGAe.fGAe.fGAe.fds6.fds6.fe5k.fea-.fea-.fea-.g0WE.g0WE.g0WE.g0ZM.g0ZM.g0_U.g0_U.g0_U.gOh6.gOh6.gOh6.gOwu.gOwu.gOwu.gPAM.gPAM.gPAM.gPP-.gPP-.gPP-.gPQ8.gPQ8.gPQ8 |
 | `s11bot-haven-bunny` | Bunny Haven (bot) | +7 | https://shadowverse-wb.com/en/deck/detail/?hash=1.6.cOMQ.cOc2.f3lA.fRes.fRes.fRes.fS86.fS9g.fSNk.fSNk.fSNk.fSNu.fSNu.fSNu.fq4w.fqJ8.fqJ8.fqJ8.fqoE.fqoE.fqoE.f-3-.f-3-.f-3-.gCjU.gCjU.gCmc.gCmc.gCmc.gCz6.gCz6.gCz6.gD0E.gDCk.gDCk.gDCk.gbNc.gbNc.gbNc.gbQk |
 | `s11bot-sword-midrange` | Midrange Sword (bot) | +7 | https://shadowverse-wb.com/en/deck/detail/?hash=1.2.cEZs.cEZs.cEZs.eXnk.eXnk.eXnk.eXnu.eXnu.evTW.evTW.evi-.evi-.evi-.evyc.ewCE.ewCE.ewCE.ewCO.ewCO.ewCO.fIAc.fIck.fIck.fIck.fIcu.fIcu.fIcu.gRM-.gRM-.gRM-.gRN8.gRN8.gRcc.gRcc.gRfk.gRfk.gRsE.gRsE.gRsO.gRsO |
