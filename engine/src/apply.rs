@@ -15,7 +15,7 @@ use crate::db::CardDb;
 use crate::error::{Illegal, LoadError, Unsupported};
 use crate::event::{Event, EventTarget, Fighter, ZoneLabel};
 use crate::ids::{AttackTarget, First, PlayerId, Slot};
-use crate::rng::GameRng;
+use crate::rng::{is_ordered_seed, GameRng};
 use crate::search_key::same_content;
 use crate::side_resolve;
 use crate::state::{
@@ -145,9 +145,23 @@ pub fn new_game(db: &CardDb, cfg: GameConfig) -> Result<State, LoadError> {
             }
         }
     }
+    if is_ordered_seed(cfg.seed) {
+        shuffle_decks(&mut state);
+        state.rng = GameRng::ordered(cfg.seed);
+    }
     grant_starting_faiths(db, &mut state);
     state.phase = Phase::Mulligan { player: first };
     Ok(state)
+}
+
+/// What is left of both decks gets the order in which it will be drawn.
+fn shuffle_decks(state: &mut State) {
+    for who in PlayerId::ALL {
+        for last in (1..state.player(who).deck.len()).rev() {
+            let other = state.rng.gen_range(last as u32 + 1) as usize;
+            state.player_mut(who).deck.swap(last, other);
+        }
+    }
 }
 
 /// Sham-Nacha / engine-api: a Faith crest is granted at match start to every
@@ -493,13 +507,15 @@ fn draw_one(
         .collect();
     let mut emit = Vec::new();
     let among = if filter.is_some() { Some("deck") } else { None };
-    let synced = if matches!(state.rng, GameRng::Synced { .. }) {
-        let ids: Vec<u32> = idxs.iter().map(|&i| state.player(who).deck[i].id).collect();
-        state.rng.synced_draw(&ids)
-    } else {
-        None
+    let in_order = match state.rng {
+        GameRng::Ordered { .. } => state.rng.ordered_draw(),
+        GameRng::Synced { .. } => {
+            let ids: Vec<u32> = idxs.iter().map(|&i| state.player(who).deck[i].id).collect();
+            state.rng.synced_draw(&ids)
+        }
+        GameRng::Live(_) | GameRng::Scripted { .. } => None,
     };
-    let pick = match synced {
+    let pick = match in_order {
         Some(i) => {
             emit.push(Pick {
                 what: PickWhat::Draw,
@@ -515,8 +531,8 @@ fn draw_one(
             .map_err(Illegal::OraclePickNotLegal)?,
     };
     let rolled = idxs[pick.min(idxs.len() - 1)];
-    // A synced generator removes the very copy it has drawn: the others keep their places.
-    let deck_i = if synced.is_some() {
+    // Where the deck has an order the very copy is removed that was drawn: the others keep their places.
+    let deck_i = if in_order.is_some() {
         rolled
     } else {
         copy_taken(db, state, who, &idxs, rolled, &mut emit)
@@ -1500,7 +1516,7 @@ fn apply_mulligan(
         let _ = draw_one(db, state, player, None, &[], None)?;
     }
     for inst in returning {
-        state.player_mut(player).deck.push(inst);
+        insert_deck_random(state, player, inst);
     }
     events.push(Event::Mulligan { player, swapped });
     let next = if player == state.first {
@@ -7515,9 +7531,12 @@ fn return_deck_opt(db: &CardDb, state: &mut State, t: &TargetOpt) {
 /// `position: random` — the old emitter records a `raw` shuffle that replay
 /// ignores, so this must not emit a comparable pick. Deck order is not in
 /// CanonicalState (multiset). Append so the oldest copy of an id stays first;
-/// draws take that copy when the recorded pick is only the id.
+/// draws take that copy when the recorded pick is only the id. Only a deck that
+/// is drawn in its order gives the card a place by chance.
 fn insert_deck_random(state: &mut State, who: PlayerId, inst: CardInstance) {
-    state.player_mut(who).deck.push(inst);
+    let len = state.player(who).deck.len();
+    let at = state.rng.place_in_deck(who, len);
+    state.player_mut(who).deck.insert(at, inst);
 }
 
 /// Field → hand/deck is a fresh printed copy. `was_fused` is the one flag

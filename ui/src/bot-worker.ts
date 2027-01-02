@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import init, { Game, planJudgeReduce, version } from "../pkg/arena_wasm.js";
+import init, { Game, mixSeed, planJudgeReduce, version } from "../pkg/arena_wasm.js";
 import type { LogStep, NeutralAction } from "./types.ts";
 import { isReseedStep } from "./types.ts";
 import { stripPlanFollowKeys } from "./policy-labels.ts";
@@ -113,6 +113,35 @@ export type PoolJobRequest =
   | { type: "planViewKey"; id: number; planSlot?: number }
   | { type: "release"; id: number };
 
+/** A match that bots play from its first card on. */
+export type DealtMatch = {
+  seed: string;
+  deckA: string;
+  deckB: string;
+  first: string;
+  /** What one of the two sends back of its opening hand. Nothing said, the bot decides that as well. */
+  swap?: { player: string; swap: boolean[] };
+};
+
+/**
+ * A bot plays the turn of whoever is to move, in a match of its own beside the position that is held. One turn a message:
+ * a whole match takes seconds, and something else may have to come first.
+ */
+export type PlayTurnRequest = {
+  type: "playTurn";
+  id: number;
+  /** A new match begins with this. Without it the last one goes on. */
+  match?: DealtMatch;
+  /** For both sides. */
+  policy: string;
+  /** Of the whole match. */
+  botSeed: string;
+};
+
+export type PlayTurnReply =
+  | { type: "turnPlayed"; id: number; over: boolean; winner: string | null }
+  | { type: "error"; id: number; message: string };
+
 export type PrepareReply =
   | { type: "prepared"; id: number }
   | { type: "error"; id: number; message: string };
@@ -176,12 +205,14 @@ export type WorkerInbound =
   | DecideRequest
   | PrepareRequest
   | PoolJobRequest
+  | PlayTurnRequest
   | BenchRequest;
 
 export type WorkerOutbound =
   | DecideReply
   | PrepareReply
   | PoolJobReply
+  | PlayTurnReply
   | BenchReply;
 
 function cleanStep(step: LogStep): LogStep {
@@ -523,6 +554,40 @@ function handlePoolJob(req: PoolJobRequest): PoolJobReply {
   }
 }
 
+/** The match that bots play here, and how many moves they have made. */
+let between: { game: Game; swap: DealtMatch["swap"]; botSeed: string; moves: number } | null = null;
+
+/** Nobody has ever needed so many. */
+const MOST_MOVES = 900;
+
+function handlePlayTurn({ id, match, policy, botSeed }: PlayTurnRequest): PlayTurnReply {
+  try {
+    if (match) {
+      between?.game.free();
+      between = null;
+      between = { game: createWasmGame(match.seed, match.deckA, match.deckB, match.first), swap: match.swap, botSeed, moves: 0 };
+    }
+    if (between?.botSeed !== botSeed) throw new Error("no such match to play on");
+    const { game, swap } = between;
+    const mover = game.acting();
+    const going = () => game.phase() !== "terminal" && between!.moves < MOST_MOVES;
+    while (going() && game.acting() === mover) {
+      const known = game.phase() === "mulligan" && swap?.player === mover;
+      game.apply(known ? JSON.stringify({ mulligan: swap }) : game.botAction(policy, mixSeed(botSeed, String(between.moves))));
+      between.moves += 1;
+    }
+    const over = !going();
+    const winner = game.winner() ?? null;
+    if (over) {
+      game.free();
+      between = null;
+    }
+    return { type: "turnPlayed", id, over, winner };
+  } catch (err) {
+    return { type: "error", id, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 function handleBench(req: BenchRequest): BenchReply {
   const lines: BenchLine[] = [];
   const total = req.positions.length;
@@ -606,6 +671,8 @@ self.onmessage = (ev: MessageEvent<WorkerInbound>) => {
         msg.type === "release"
       ) {
         self.postMessage(handlePoolJob(msg));
+      } else if (msg.type === "playTurn") {
+        self.postMessage(handlePlayTurn(msg));
       } else if (msg.type === "bench") {
         self.postMessage(handleBench(msg));
       }

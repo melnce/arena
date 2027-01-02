@@ -36,7 +36,9 @@ returned a root value. Other fields align with the local server: `policy`,
 `final`, timestamps, and the action log. Since 28 December 2026 there are also `deckAId` and `deckBId`, the ids of
 the lists in the deck menu, and `patch`, the day of the balance patch whose cards it was played with
 (`cards/official/patches.json`). Matches from before that go by `created` and by `here` in that file, when the arena
-got the patch.
+got the patch. Since 2 January 2027 a `seed` ends in the hex digits `dea1ed`, unless somebody has typed it: then the decks
+keep their order (`docs/engine-api.md`, "A seed that keeps the order of the decks"), and only an engine from that day or
+later deals the same cards.
 
 The device keeps the latest 3,000 matches. They are also the match history of the client (`docs/ui-v2.md`). A line
 that is tried out or watched from a match of the history is not a match and is not recorded.
@@ -91,6 +93,16 @@ The client reads `human_text` and `bot_text` as well: its list of costly turns i
 A match that has not been reviewed has no `review`. In reviews from before 26 December 2026 (no `after` in `turns[]`) the
 cost of a turn still holds the luck it met. The review is only as good as its bot: play both lines on with a stronger
 one before drawing conclusions from one turn.
+
+## How often the bot wins the deal
+
+A match that was lost has `odds` since 2 January 2027: bots have played its deal out, one of them with the human's cards
+(`docs/ui-v2.md`, "How often the bot wins a deal"). It goes up with the review.
+
+| Field | Holds |
+|---|---|
+| `won`, `of` | how many of how many matches the one with the human's cards has won |
+| `policy` | the bot that played both sides. It is a small one: its share is not that of Full strength, and `chanceOf` in `ui/v2/src/model/odds.ts` says what follows from it |
 
 ## Ranked matches
 

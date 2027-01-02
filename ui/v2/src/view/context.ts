@@ -7,6 +7,7 @@ import type { Guides } from "../app/guides.ts";
 import type { History } from "../app/history.ts";
 import type { Match, MatchState } from "../app/match.ts";
 import type { Matchups } from "../app/matchups.ts";
+import type { DealOdds } from "../app/odds.ts";
 import type { Playback } from "../app/playback.ts";
 import type { Review } from "../app/review.ts";
 import type { SettingsStore } from "../app/settings.ts";
@@ -44,6 +45,7 @@ export type App = {
   trainer: Trainer;
   turnTrainer: TurnTrainer;
   backlog: Backlog;
+  odds: DealOdds;
   history: History;
   matchups: Matchups;
   guides: Guides;

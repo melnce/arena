@@ -469,7 +469,7 @@ test("the match just played goes first, then the ones asked for in the list, wha
   await startMatch(page, { ...DECKS, seed: "7" });
   await playOut(page, "random");
   const id = await onTable(page);
-  await expect.poll(async () => (await looksAt(page)).of).toBe(id);
+  await expect.poll(async () => (await looksAt(page)).of, LONG).toBe(id);
   expect(await order(), "one has been begun, and is interrupted").toEqual([latest, id]);
   expect(await decisionsIn(page, latest)).toBe(2);
   expect(await waiting(page)).toEqual([oldest, middle, latest, id]);

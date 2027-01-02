@@ -122,6 +122,20 @@ The random-legal *policy* (`arena-trace`, soak) uses a **separate** xoshiro256**
 
 No global RNG.
 
+**A seed that keeps the order of the decks** (since 2 January 2027; `is_ordered_seed`, `GameRng::Ordered`). With one stream for
+everything, two matches with the same seed deal other cards as soon as one of them has rolled once more than the other: in
+matches that were played again that was after some four to seven draws. So a seed whose last six hex digits are `dea1ed`
+shuffles what is left of both decks after the opening hands, and from then on:
+
+- a draw takes the first card of the deck that may be drawn, and rolls nothing;
+- a card that goes into the deck, also out of an opening hand, gets a place by chance. It follows from the seed, the player
+  and how many have gone in before, so the other player has no part in it;
+- every other roll comes from a stream that begins anew with every turn.
+
+`State.players[..].deck` lies in the order in which it will be drawn. Nothing shows it, and the bots do not see it: they think
+in copies with a stream of their own (`determinize_with`, `reseed`), where each draw is rolled. `reseed` also ends it in a match.
+The client gives its matches such seeds (`inOrder` in `ui/v2/src/model/deal.ts`). Every other seed means what it always did.
+
 ## Construction
 
 ```text

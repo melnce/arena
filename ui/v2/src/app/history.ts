@@ -8,6 +8,7 @@ import {
   recordedMatches,
   type CaptureReview,
   type GameCapture,
+  type Odds,
 } from "../../../src/captures.ts";
 import { breathe, missedLethals } from "../../../src/review-driver.ts";
 import { sessionLog } from "../../../src/review-session.ts";
@@ -38,6 +39,8 @@ export class History {
   }>({ matches: null, filter: AT_FIRST, view: "matches", lethals: false, opened: null, turn: null, coming: 0 });
 
   private readonly record = new Map<string, GameCapture>();
+  /** How often the bot wins the deals that were lost, as far as that is known. */
+  private readonly odds = new Map<string, Odds>();
   /** Until they are there the reviews say what they have always said. */
   private rejudged: Rejudged | null = null;
   private fetching: Promise<void> | null = null;
@@ -48,9 +51,23 @@ export class History {
     const captures = recorded.map((capture) => judgedAgain(capture, rejudged));
     captures.sort((a, b) => b.created.localeCompare(a.created));
     this.record.clear();
-    for (const capture of captures) this.record.set(keyOf(capture), capture);
-    this.state.set({ matches: captures.map((capture) => pastMatch(capture, deckAsPlayed)) });
+    for (const capture of captures) {
+      this.record.set(keyOf(capture), capture);
+      if (capture.odds) this.odds.set(capture.game_id, capture.odds);
+    }
+    this.state.set({ matches: captures.map((capture) => this.line(capture)) });
     if (!this.amending) void this.amend();
+  }
+
+  private line(capture: GameCapture): PastMatch {
+    return pastMatch(capture, deckAsPlayed, this.odds.get(capture.game_id));
+  }
+
+  /** One of its matches has told how often the bot wins this deal. It holds for all of them. */
+  learn(deal: string, odds: Odds): void {
+    this.odds.set(deal, odds);
+    const { matches } = this.state.get();
+    if (matches) this.state.set({ matches: matches.map((match) => (match.deal === deal ? this.line(this.record.get(match.key)!) : match)) });
   }
 
   private async newCosts(): Promise<Rejudged> {
@@ -71,7 +88,7 @@ export class History {
       const amended = { ...capture, review };
       this.record.set(key, amended);
       if (review.turns.some((turn) => turn.missed_lethal)) {
-        const found = pastMatch(amended, deckAsPlayed);
+        const found = this.line(amended);
         this.state.set({ matches: this.state.get().matches!.map((match) => (match.key === key ? found : match)) });
       }
       await amendReview(key, review);

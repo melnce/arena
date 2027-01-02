@@ -1,13 +1,15 @@
 /**
  * Every match gets its review without being asked for: when it is over, and beside the next one if that has begun by
- * then. What is not finished when the arena is closed goes on when it is opened again.
+ * then. What is not finished when the arena is closed goes on when it is opened again. One that was lost is played out by
+ * bots before that.
  */
-import { giveReview, type ReviewShare } from "../../../src/bot-client.ts";
+import { giveReview, terminateReviewWorkers, type ReviewShare } from "../../../src/bot-client.ts";
 import { recordedMatch, whenRecorded, type CaptureReview, type GameCapture } from "../../../src/captures.ts";
 import { readKey, writeKey } from "../lib/storage.ts";
 import { createStore } from "../lib/store.ts";
 import { nextReview } from "../model/backlog.ts";
 import { needsReview } from "../model/history.ts";
+import { wantsOdds } from "../model/odds.ts";
 import { ofBoth } from "../model/retry.ts";
 import type { App } from "../view/context.ts";
 import { asPlayed } from "./history.ts";
@@ -133,6 +135,30 @@ export class Backlog {
     }
   }
 
+  /** How often the bot wins a deal that was lost. */
+  private async odds(capture: GameCapture, stop: () => boolean): Promise<void> {
+    const { odds, history } = this.app;
+    let failed: unknown;
+    for (let tries = 0; tries < TRIES; tries++) {
+      try {
+        const found = await odds.find(capture, stop);
+        if (found) history.learn(capture.game_id, found);
+        return;
+      } catch (err) {
+        // Something else has taken the workers, or it is the deal. New ones go on from where these were.
+        if (stop()) return;
+        failed = err;
+      }
+    }
+    console.debug(`the deal of match ${capture.session_id} was not played out:`, failed);
+  }
+
+  /** The workers are 100 MB each. But a review that somebody has opened may have them by now, or a trainer. */
+  private letGo(): void {
+    const { review, trainer, turnTrainer } = this.app;
+    if (!review.state.get().working && !trainer.state.get().drill && !turnTrainer.state.get().open) terminateReviewWorkers();
+  }
+
   private async take(id: string): Promise<void> {
     const { review, history, screen } = this.app;
     const tries = stored()[id] ?? 0;
@@ -141,18 +167,23 @@ export class Backlog {
     this.tried(id, tries + 1);
     try {
       const capture = await recordedMatch(id);
-      if (!capture || !needsReview(capture)) return this.drop(id);
+      if (!capture) return this.drop(id);
+      // First: whoever has just lost wonders whether to try the same deal again.
+      if (wantsOdds(capture)) await this.odds(capture, () => this.next() !== id);
+      if (this.next() !== id) return this.tried(id, tries); // another one goes first
+      if (!needsReview(capture)) return this.drop(id);
       const { match } = asPlayed(capture);
       // The record does not take the review of half a match.
       if (match.cutShort) return this.giveUp(id);
       match.review ??= await foundBefore(capture);
       if (this.next() === id) await review.open(match, false);
       if (review.whole && review.state.get().of === id) this.drop(id);
-      else if (this.next() !== id) this.tried(id, tries); // another one goes first
+      else if (this.next() !== id) this.tried(id, tries);
     } catch (err) {
       console.debug(`no review of match ${id}:`, err);
     } finally {
       this.now = null;
+      this.letGo();
       if (screen.get().panel === "history") void history.load();
     }
   }

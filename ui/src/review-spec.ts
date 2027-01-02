@@ -51,3 +51,19 @@ export const QUICK_REVIEW: ReviewEffort = {
   spec: "h0:nodes=800,k=2,alloc=world,threads=1,horizon=1,deal=block,tt=0,plans=4,planw=4,planin=12,rounds=2,roundw=8,roundp=8,roundin=12,roundbot=h0-quick-v8,roundshare=0.65/0.85/0.45/0.75/0.7,roundn0=8",
   deals: { first: 16, most: 16 },
 };
+
+/** What a smaller bot has from Full strength, so that new networks and tables are new ones there too. */
+const asFull = (...keys: string[]): string[] => keys.flatMap((key) => new RegExp(`\\b${key}=[^,]+`).exec(REVIEW_SPEC) ?? []);
+
+/**
+ * Who plays a lost deal out, on both sides, to say how often the bot wins it (`ui/v2/src/model/odds.ts`): a small bot with
+ * the networks of Full strength. A match takes it about a second on one core, Full strength four minutes. It looks at the
+ * opening hand as Full strength does, only without playing it on, and sends back the same cards in 84 of 120 hands.
+ */
+export const DEAL_SPEC = [
+  "h0:nodes=60,horizon=3,k=1,tkill=200,tkroll=1,hbcheck=0,fuseguard=1,okill=15,hbk=16,alloc=world,threads=1,lostrank=60",
+  ...asFull("order", "oorder", "oopen", "ocut", "onext", "deal", "net", "mull", "mulls", "mullcards", "osteps", "xrules", "hand"),
+  "plans=4,planw=2,planin=8,planoopen=3,planhres=0,rounds=2,roundw=4,roundp=4,roundin=20",
+  ...asFull("roundshare", "roundbot", "roundown"),
+  "roundn0=4,beam=2,depth=10,endpts=h0-endpts-quick-v6,planfirst=0,planbonus=1,planvar=0,roundline=1,rounddrop=0.1,roundeps=0.3,roundgrow=1,pnet=h0-policy-v3,pk=64,rsync=1",
+].join(",");

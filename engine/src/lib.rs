@@ -137,7 +137,7 @@ pub use policy::{
 };
 #[cfg(feature = "h0-prof")]
 pub use policy::{merge_decisions, reset_decision, take_decision, DecisionProf, DupRow, ZoneRow};
-pub use rng::{policy_rng, GameRng, Xoshiro256ss};
+pub use rng::{is_ordered_seed, policy_rng, GameRng, Xoshiro256ss, ORDERED_SEED};
 pub use search_key::{lethal_key, search_key, search_key_id};
 pub use snapshot::{hash, public_id, snapshot, snapshot_json};
 pub use state::{

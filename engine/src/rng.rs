@@ -41,6 +41,13 @@
 //!
 //! The random-legal *policy* (arena-trace) uses a **separate** xoshiro256**
 //! stream so the trace's `rng` array contains only the game's rolls.
+//!
+//! # A deal that can be played again
+//!
+//! With one stream for everything, two matches with the same seed part as soon as one of them has rolled once more than
+//! the other: from then on each draw is another card. A seed that ends in [`ORDERED_SEED`] shuffles both decks once
+//! instead, and the cards come in that order whatever is played ([`GameRng::Ordered`]). The client makes its seeds so
+//! since 2 January 2027. Every other seed rolls each draw, as in all matches recorded before.
 
 use crate::error::OraclePickNotLegal;
 use crate::ids::PlayerId;
@@ -49,6 +56,14 @@ use crate::trace::{Pick, PickChose, PickWhat};
 const SPLITMIX_GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
 const SPLITMIX_M1: u64 = 0xBF58_476D_1CE4_E5B9;
 const SPLITMIX_M2: u64 = 0x94D0_49BB_1331_11EB;
+
+/// The last six hex digits of a seed whose decks keep their order.
+pub const ORDERED_SEED: u64 = 0xDE_A1ED;
+
+/// Does this seed deal the same cards in the same order, whatever is played?
+pub fn is_ordered_seed(seed: u64) -> bool {
+    seed & 0xFF_FFFF == ORDERED_SEED
+}
 
 fn splitmix64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(SPLITMIX_GAMMA);
@@ -134,6 +149,15 @@ pub enum GameRng {
         order: u64,
         drawn: u32,
     },
+    /// A match whose seed has shuffled both decks ([`is_ordered_seed`]): a draw takes the first card of the deck that may
+    /// be drawn, a card that goes into the deck gets a place by chance, and all other rolls start afresh with every turn.
+    Ordered {
+        g: Xoshiro256ss,
+        seed: u64,
+        drawn: u32,
+        /// So many cards have gone into the deck of each player.
+        placed: [u32; 2],
+    },
     Scripted {
         picks: Vec<Pick>,
         index: usize,
@@ -167,11 +191,21 @@ impl GameRng {
         }
     }
 
-    /// Start of a turn: rolls of a synced generator depend only on the number of the turn.
+    /// For a match whose decks have been shuffled with this seed.
+    pub fn ordered(seed: u64) -> Self {
+        GameRng::Ordered {
+            g: Xoshiro256ss::from_seed(!seed),
+            seed,
+            drawn: 0,
+            placed: [0, 0],
+        }
+    }
+
+    /// Start of a turn: where the order of the decks is fixed, the other rolls depend only on the number of the turn.
     pub fn next_turn(&mut self, turn: u32, second: bool) {
-        if let GameRng::Synced { g, order, .. } = self {
+        if let GameRng::Synced { g, order: seed, .. } | GameRng::Ordered { g, seed, .. } = self {
             let mut z =
-                *order ^ (u64::from(turn) * 2 + u64::from(second) + 1).wrapping_mul(SPLITMIX_M1);
+                *seed ^ (u64::from(turn) * 2 + u64::from(second) + 1).wrapping_mul(SPLITMIX_M1);
             *g = Xoshiro256ss::from_seed(splitmix64(&mut z));
         }
     }
@@ -189,6 +223,29 @@ impl GameRng {
         (0..ids.len()).min_by_key(|&i| key(ids[i]))
     }
 
+    /// Where the decks keep their order the first of the candidates is drawn.
+    pub fn ordered_draw(&mut self) -> Option<usize> {
+        let GameRng::Ordered { drawn, .. } = self else {
+            return None;
+        };
+        *drawn += 1;
+        Some(0)
+    }
+
+    /// Where a card goes that is put into a deck of `len` cards: simply to its end, unless the order of the deck counts.
+    /// Then the seed has a place for the first such card of each player, for the second and so on, whatever the other
+    /// one does.
+    pub fn place_in_deck(&mut self, who: PlayerId, len: usize) -> usize {
+        let GameRng::Ordered { seed, placed, .. } = self else {
+            return len;
+        };
+        let second = usize::from(who == PlayerId::B);
+        placed[second] += 1;
+        let nth = u64::from(placed[second]) * 2 + second as u64;
+        let mut z = *seed ^ nth.wrapping_mul(SPLITMIX_M2);
+        Xoshiro256ss::from_seed(splitmix64(&mut z)).gen_range(len as u32 + 1) as usize
+    }
+
     pub fn is_scripted(&self) -> bool {
         matches!(self, GameRng::Scripted { .. })
     }
@@ -204,6 +261,15 @@ impl GameRng {
                     ^ order.rotate_left(9)
                     ^ u64::from(*drawn).wrapping_mul(SPLITMIX_GAMMA)
             }
+            GameRng::Ordered {
+                g,
+                seed,
+                drawn,
+                placed: [a, b],
+            } => {
+                let moved = u64::from(*drawn) | u64::from(*a) << 16 | u64::from(*b) << 32;
+                g.fingerprint() ^ seed.rotate_left(9) ^ moved.wrapping_mul(SPLITMIX_GAMMA)
+            }
             GameRng::Scripted {
                 index, fallback, ..
             } => fallback
@@ -216,20 +282,22 @@ impl GameRng {
     pub fn peek_what(&self) -> Option<PickWhat> {
         match self {
             GameRng::Scripted { picks, index, .. } => picks.get(*index).map(|p| p.what),
-            GameRng::Live(_) | GameRng::Synced { .. } => None,
+            GameRng::Live(_) | GameRng::Synced { .. } | GameRng::Ordered { .. } => None,
         }
     }
 
     pub fn peek_chose_key(&self) -> Option<String> {
         match self {
             GameRng::Scripted { picks, index, .. } => picks.get(*index).map(|p| p.chose.as_key()),
-            GameRng::Live(_) | GameRng::Synced { .. } => None,
+            GameRng::Live(_) | GameRng::Synced { .. } | GameRng::Ordered { .. } => None,
         }
     }
 
     pub fn gen_range(&mut self, n: u32) -> u32 {
         match self {
-            GameRng::Live(g) | GameRng::Synced { g, .. } => g.gen_range(n),
+            GameRng::Live(g) | GameRng::Synced { g, .. } | GameRng::Ordered { g, .. } => {
+                g.gen_range(n)
+            }
             GameRng::Scripted { fallback, .. } => fallback.gen_range(n),
         }
     }
@@ -256,7 +324,7 @@ impl GameRng {
             return Ok(0);
         }
         match self {
-            GameRng::Live(g) | GameRng::Synced { g, .. } => {
+            GameRng::Live(g) | GameRng::Synced { g, .. } | GameRng::Ordered { g, .. } => {
                 let i = g.gen_range(candidates.len() as u32) as usize;
                 emit.push(Pick {
                     what,
@@ -315,7 +383,7 @@ impl GameRng {
             return Ok(0);
         }
         match self {
-            GameRng::Live(g) | GameRng::Synced { g, .. } => {
+            GameRng::Live(g) | GameRng::Synced { g, .. } | GameRng::Ordered { g, .. } => {
                 let i = g.gen_range(candidates.len() as u32) as usize;
                 emit.push(Pick {
                     what,
@@ -362,11 +430,13 @@ impl GameRng {
                     }),
                 }
             }
-            GameRng::Live(_) | GameRng::Synced { .. } => Err(OraclePickNotLegal {
-                what: PickWhat::RandomSplit,
-                chose: "<live>".into(),
-                candidates: vec![],
-            }),
+            GameRng::Live(_) | GameRng::Synced { .. } | GameRng::Ordered { .. } => {
+                Err(OraclePickNotLegal {
+                    what: PickWhat::RandomSplit,
+                    chose: "<live>".into(),
+                    candidates: vec![],
+                })
+            }
         }
     }
 }
